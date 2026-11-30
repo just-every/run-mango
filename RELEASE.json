@@ -1,8 +1,8 @@
 {
   "version": "0.5.2",
-  "publicReleaseNotes": "Sign-in through Run Edit Run's relay works on day one: the first scheduled run no longer pauses email when the relay (which has no health probe) is the mailer, and an installation (or a restored backup) already paused that way is released at its next scheduled run. deploy.json takes MAIL_PROVIDER and MAIL_RELAY_URL from the deploy's environment, so the relay sender's values deploy with no edit. An unsent sign-in mail logs its cause.",
+  "publicReleaseNotes": "Sign-in through Run Edit Run's relay works on day one: the first scheduled run no longer pauses email when the relay (which has no health probe) is the mailer, and an installation (or a restored backup) already paused that way is released at its next scheduled run. With MAIL_PROVIDER=rer in the deploy's environment, the dry run now asks for the relay's inputs, not SendGrid's. An unsent sign-in mail logs its cause.",
   "previousVersion": "0.5.1",
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation, update to the tagged source and redeploy with rer deploy; there is no new migration. For relay mail, give MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY in the deploy's environment or --env-file; do not edit deploy.json for them. A Worker that already holds a MAIL_PROVIDER secret keeps it until a deploy sets another value.",
+  "agentUpdateInstructions": "Back up the installation, update to the tagged source and redeploy with rer deploy; there is no new migration. For relay mail, give MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY in the deploy's environment or --env-file; they replace deploy.json's sendgrid default, so do not edit deploy.json.",
   "migrations": []
 }
