@@ -124,16 +124,6 @@
       "binding": "MAIL_FROM",
       "environment": "MAIL_FROM",
       "optional": true
-    },
-    {
-      "binding": "MAIL_PROVIDER",
-      "environment": "MAIL_PROVIDER",
-      "optional": true
-    },
-    {
-      "binding": "MAIL_RELAY_URL",
-      "environment": "MAIL_RELAY_URL",
-      "optional": true
     }
   ],
   "vars": {
@@ -148,10 +138,6 @@
     "MARKETING_MAIL_PROVIDER": "",
     "MARKETING_MAIL_WEBHOOK_ID": ""
   },
-  "publicSettings": [
-    "MAIL_PROVIDER",
-    "MAIL_RELAY_URL"
-  ],
   "originVar": "MANGO_PUBLIC_BASE_URL",
   "platforms": [
     "workers",

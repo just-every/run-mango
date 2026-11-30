@@ -70,8 +70,11 @@ export const commandAdapter=commands(lifecycle,{dev:development,preview:previewT
 // Not enumerable: the setup seed loader spreads the adapter for every verb, and only verify's hosted check may read
 // deploy.json and write the declaration it resolves.
 Object.defineProperty(commandAdapter,'deployDeclaration',{enumerable:false,get(){
- // With MAIL_PROVIDER=none in the environment (rer's mail-off deploy) no mail sender or key is declared, so none is required.
- return resolveDeclaration(fileURLToPath(new URL('../../',import.meta.url)),'verify',process.env.MAIL_PROVIDER?.trim()==='none'?{MAIL_PROVIDER:'none'}:{});
+ // The environment's MAIL_PROVIDER chooses the mail inputs a real deploy needs, as it does for the deploy itself:
+ // none (rer's mail-off deploy) declares no sender or key; rer (a relay sender's values) declares MAIL_FROM, MAIL_API_KEY
+ // and MAIL_RELAY_URL instead of deploy.json's sendgrid default. Nothing else from the environment enters verify.
+ const provider=process.env.MAIL_PROVIDER?.trim();
+ return resolveDeclaration(fileURLToPath(new URL('../../',import.meta.url)),'verify',provider==='none'||provider==='rer'?{MAIL_PROVIDER:provider}:{});
 }});
 
 // Supply the old inventory to Base's existing state validator so it refuses
