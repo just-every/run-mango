@@ -12,6 +12,9 @@ import { prepareAuthMailCost } from '@/core/features/auth/mail-cost';
 export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailOff' | 'mailProvider' | 'mailProviderApiKey' | 'mailRelayUrl' | 'emailHandoffsPerMinute' | 'deliveryPolicies'>, database: Pick<Database, '$client'>): MailSender {
   // Mail off: no sign-in mail leaves; Base records the refusal and the owner signs in with `rer signin`.
   if (config.mailOff) return { send: async () => ({ status: 'rejected', provider: 'none', providerMessageId: null, code: 'mail_off' }) };
+  // Sign-in through RER's relay is its own transport. A paused platform mailer (a newsletter provider) is not its outage;
+  // holds below stay scoped to the provider that sends.
+  const ownTransport = !config.authMail;
   if (config.authMail) config = {...config, mailProvider: config.authMail.provider, mailProviderApiKey: config.authMail.apiKey, mailRelayUrl: config.authMail.relayUrl};
   let retryAfterSeconds = 0;
   const sender = createMailSender({ provider: config.mailProvider, mode: 'production', apiKey: config.mailProviderApiKey,
@@ -29,12 +32,12 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
   });
   const provider = config.mailProvider;
   if (!provider) throw new Error('Mail provider is not configured.');
-  return { async send(message) {
+  const deliver = async (message: Parameters<MailSender['send']>[0]): ReturnType<MailSender['send']> => {
     // Base owns the token, authorization and envelope. Accounting never changes or retries its transport.
     const policy=await boundPolicy(config.deliveryPolicies?.[provider],config.mailProviderApiKey);
     if(config.deliveryPolicies?.[provider]&&!policy)throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-policy-unavailable');
     const held=await database.$client.prepare("SELECT 1 FROM provider_holds WHERE provider=? AND held=1 AND (scope='account' OR scope=?)").bind(provider,`domain:${senderDomain(message.from)}`).first();
-    const outage=await database.$client.prepare("SELECT 1 FROM provider_outages WHERE channel='email' AND state='paused'").first();
+    const outage=ownTransport&&await database.$client.prepare("SELECT 1 FROM provider_outages WHERE channel='email' AND state='paused'").first();
     if(held||outage)throw new ProviderDeferredError(new Date(Date.now()+60000),held?'provider-hold':'provider-outage');
     await reserveTransport(database,`${provider}:${policy?.account??'installation'}`,Math.min(config.emailHandoffsPerMinute,policy?.providerPerMinute??config.emailHandoffsPerMinute));
     const settle = await prepareAuthMailCost(database, provider, message.deliveryId);
@@ -53,5 +56,18 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
         .bind(Date.now() + retryAfterSeconds * 1000, `${provider}:${policy?.account ?? 'installation'}`).run();
     }
     return result;
+  };
+  return { async send(message) {
+    // Base answers every unsent sign-in link with one uniform mail_unavailable. The cause goes to the Worker log,
+    // without the address or the link.
+    try {
+      const result = await deliver(message);
+      if (result.status !== 'accepted') console.error('Mail not sent', JSON.stringify({provider, deliveryId: message.deliveryId, status: result.status, code: result.code ?? null}));
+      return result;
+    } catch (error) {
+      console.error('Mail not sent', JSON.stringify({provider, deliveryId: message.deliveryId,
+        error: error instanceof Error ? error.name : 'unknown', code: (error as {code?: unknown})?.code ?? null}));
+      throw error;
+    }
   } };
 }

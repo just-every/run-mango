@@ -431,13 +431,15 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       const adapter = sender(channel);
       // An installation without a provider (a copy on a computer) has nothing to probe.
       if (!adapter || !(await adapter.capabilities()).configured) return;
+      // RER's relay offers no health probe. Nothing observed is not an outage: pausing on it stopped every
+      // sign-in link and confirmation at the first Cron tick. Its outages come only from real send failures.
       const now=new Date();
-      const due=await repository.claimOutageProbe(adapterName(channel),channel,now,runtime.platform.config.providerReconciliationIntervalMinutes*60000);
+      const due=adapter.probeHealth&&await repository.claimOutageProbe(adapterName(channel),channel,now,runtime.platform.config.providerReconciliationIntervalMinutes*60000);
       if(due) {
-        const health=await adapter.probeHealth?.();
-        await repository.recordProviderHealth(adapterName(channel),channel,health?.reachable??false,health?.code??'provider-health-unavailable',new Date());
-        if(health?.reachable)await repository.recoverProvider(adapterName(channel),channel,new Date());
-        else await repository.recordProviderFailure(adapterName(channel),channel,health?.code??'Authenticated provider probe unavailable.',new Date(),true);
+        const health=await adapter.probeHealth!();
+        await repository.recordProviderHealth(adapterName(channel),channel,health.reachable,health.code,new Date());
+        if(health.reachable)await repository.recoverProvider(adapterName(channel),channel,new Date());
+        else await repository.recordProviderFailure(adapterName(channel),channel,health.code,new Date(),true);
       }
       if(channel==='email')await notifyProviderOutages(runtime.platform);
     },
