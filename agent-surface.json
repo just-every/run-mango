@@ -54,10 +54,7 @@
     "owner": {
       "bindings": {
         "RER_MANAGEMENT_ORIGIN": "issuer",
-        "RER_INSTALLATION_ID": "installationId",
-        "MAIL_PROVIDER": {
-          "module": "tests/agent-mail-off.mjs"
-        }
+        "RER_INSTALLATION_ID": "installationId"
       },
       "initializer": "tests/agent-owner.mjs"
     }

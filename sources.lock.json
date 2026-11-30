@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "parent": null,
   "edition": "just-every/mango",
-  "manifest": "947ec6c5d408a57e46b0fd52eebcb95a11d8ca10591f231a6e9666a515e2b280",
+  "manifest": "09852cac3d9828a8aa0231628fc08b52d0ae78cbc99bba5c3774e740470a015a",
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
@@ -20,7 +20,6 @@
           "src/vendor/base/business-settings",
           "src/vendor/foundation",
           "tests/agent-owner.mjs",
-          "tests/agent-mail-off.mjs",
           "src/ext",
           "src/routes",
           "src/router.tsx",
@@ -984,7 +983,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "2c6c0202fb1419275684fdd2a4e6027c6cd2e9dd5b2a37e12a79265ee8b78638",
+      "sha256": "081018c70e75ee8218b473baac076a57008c7e7e215d97ad049b7616b3dc3ceb",
       "executable": false
     },
     ".gitignore": {
@@ -1008,7 +1007,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "c622ce1183281869d7cc764ca7111f027baf038f225a5e0969e819ca9931c4fa",
+      "sha256": "c68a2b5f9217a4b1a9d6a560e84e4a967fab5a93d32aeabad725fadf53bae039",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -1020,7 +1019,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6b312b8d8cd81ea00f3a681ce74903db1448f1ffbcdc792d8d591a9b872469d7",
+      "sha256": "c3d686aa82ab9f3975a93331d7d298bdb377a3e6b5223ab6c1be7f48f44ee3ed",
       "executable": false
     },
     "BASELINE.md": {
@@ -1160,7 +1159,7 @@
       "executable": false
     },
     "edition.json": {
-      "sha256": "947ec6c5d408a57e46b0fd52eebcb95a11d8ca10591f231a6e9666a515e2b280",
+      "sha256": "09852cac3d9828a8aa0231628fc08b52d0ae78cbc99bba5c3774e740470a015a",
       "executable": false
     },
     "extensions/mango-pixel/INSTALL.md": {
@@ -8869,10 +8868,6 @@
     },
     "src/vendor/foundation/runtime/theme-frame.ts": {
       "sha256": "70d2024eae2a29772e577924dc2542e33685ef25b4f99d32aa12b6f8540dce0b",
-      "executable": false
-    },
-    "tests/agent-mail-off.mjs": {
-      "sha256": "7452b6e8229a3cc3306ff9977be46d6e30813cb93acc886fb197434ca14c35c2",
       "executable": false
     },
     "tests/agent-owner.mjs": {

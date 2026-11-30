@@ -18,7 +18,6 @@
           "src/vendor/base/business-settings",
           "src/vendor/foundation",
           "tests/agent-owner.mjs",
-          "tests/agent-mail-off.mjs",
           "src/ext",
           "src/routes",
           "src/router.tsx",
