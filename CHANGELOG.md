@@ -2,9 +2,9 @@
 
 ## 0.5.2 — 2026-11-30
 
-Sign-in through Run Edit Run's relay works on day one: the first scheduled run no longer pauses email when the relay (which has no health probe) is the mailer, and 0112_relay_probe_outage_repair.sql recovers an installation already paused that way. deploy.json takes MAIL_PROVIDER and MAIL_RELAY_URL from the deploy's environment, so the relay sender's values deploy with no edit. An unsent sign-in mail logs its cause.
+Sign-in through Run Edit Run's relay works on day one: the first scheduled run no longer pauses email when the relay (which has no health probe) is the mailer, and an installation (or a restored backup) already paused that way is released at its next scheduled run. deploy.json takes MAIL_PROVIDER and MAIL_RELAY_URL from the deploy's environment, so the relay sender's values deploy with no edit. An unsent sign-in mail logs its cause.
 
-Back up the installation, update to the tagged source and apply the new migration with rer setup or rer deploy. For relay mail, give MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY in the deploy's environment or --env-file; do not edit deploy.json for them. A deploy that does not set MAIL_PROVIDER keeps sendgrid.
+Back up the installation, update to the tagged source and redeploy with rer deploy; there is no new migration. For relay mail, give MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY in the deploy's environment or --env-file; do not edit deploy.json for them. A Worker that already holds a MAIL_PROVIDER secret keeps it until a deploy sets another value.
 
 ## 0.5.1 — 2026-11-30
 

@@ -431,9 +431,11 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       const adapter = sender(channel);
       // An installation without a provider (a copy on a computer) has nothing to probe.
       if (!adapter || !(await adapter.capabilities()).configured) return;
-      // RER's relay offers no health probe. Nothing observed is not an outage: pausing on it stopped every
-      // sign-in link and confirmation at the first Cron tick. Its outages come only from real send failures.
       const now=new Date();
+      // RER's relay offers no health probe. Nothing observed is not an outage: up to 0.5.1 this path paused email at
+      // the first Cron tick and refused every sign-in link and confirmation. Release such a pause (also one a restored
+      // backup brings back); this adapter's outages come only from real send failures.
+      if(!adapter.probeHealth) await repository.releaseUnprobedOutage(adapterName(channel),channel,now);
       const due=adapter.probeHealth&&await repository.claimOutageProbe(adapterName(channel),channel,now,runtime.platform.config.providerReconciliationIntervalMinutes*60000);
       if(due) {
         const health=await adapter.probeHealth!();

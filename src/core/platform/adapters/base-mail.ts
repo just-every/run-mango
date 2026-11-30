@@ -58,15 +58,17 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
     return result;
   };
   return { async send(message) {
-    // Base answers every unsent sign-in link with one uniform mail_unavailable. The cause goes to the Worker log,
-    // without the address or the link.
+    // Base answers an unsent sign-in link with one uniform mail_unavailable. The cause goes to the Worker log: status,
+    // error class and code only, never the address, the link or a provider's words. (Base operator-auth from rer
+    // 0.2.153 logs this itself; when the vendored copy is refreshed past it, drop this log.)
+    const token = (value: unknown) => typeof value === 'string' && /^[a-z][a-z0-9_-]{0,63}$/.test(value) ? value : null;
     try {
       const result = await deliver(message);
-      if (result.status !== 'accepted') console.error('Mail not sent', JSON.stringify({provider, deliveryId: message.deliveryId, status: result.status, code: result.code ?? null}));
+      if (result.status !== 'accepted') console.error('Mail not accepted', JSON.stringify({provider, deliveryId: message.deliveryId, status: result.status, code: token(result.code)}));
       return result;
     } catch (error) {
-      console.error('Mail not sent', JSON.stringify({provider, deliveryId: message.deliveryId,
-        error: error instanceof Error ? error.name : 'unknown', code: (error as {code?: unknown})?.code ?? null}));
+      console.error('Mail not accepted', JSON.stringify({provider, deliveryId: message.deliveryId,
+        error: error instanceof Error ? error.name : 'unknown', code: token((error as {code?: unknown})?.code)}));
       throw error;
     }
   } };

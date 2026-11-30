@@ -32,6 +32,22 @@ export function outageRepository(database:Database) {
       ]);
       return {paused:Boolean(await this.channelOutage(adapter,channel))};
     },
+    /** Up to 0.5.1 an adapter with no health probe (RER's relay) was recorded as unavailable at every probe, with this
+     * exact text, which no other path writes. Recover that outage as recoverProvider does, and drop its never-attempted
+     * notices and the unreachable health row the same probe wrote. One read when there is nothing to release. */
+    async releaseUnprobedOutage(adapter:string,channel:Channel,now:Date) {
+      const unprobed='Authenticated provider probe unavailable.';
+      const open=await db.prepare("SELECT id FROM provider_outages WHERE adapter=? AND channel=? AND state IN ('observing','paused') AND last_error=?")
+        .bind(adapter,channel,unprobed).first<{id:string}>();
+      if(!open)return;
+      const time=now.getTime();
+      await db.batch([
+        db.prepare("UPDATE campaign_channel_pauses SET resumed_at=?,updated_at=? WHERE channel=? AND reason='provider-outage' AND resumed_at IS NULL").bind(time,time,channel),
+        db.prepare("DELETE FROM provider_outage_notifications WHERE outage_id=? AND state='pending' AND attempt_count=0").bind(open.id),
+        db.prepare("DELETE FROM provider_health WHERE adapter=? AND channel=? AND reachable=0 AND code='provider-health-unavailable'").bind(adapter,channel),
+        db.prepare("UPDATE provider_outages SET state='recovered',recovered_at=?,updated_at=? WHERE id=? AND state IN ('observing','paused') AND last_error=?").bind(time,time,open.id,unprobed),
+      ]);
+    },
     async channelOutage(adapter:string,channel:Channel) {
       const row=await db.prepare("SELECT id,last_error FROM provider_outages WHERE adapter=? AND channel=? AND state='paused'").bind(adapter,channel).first<{id:string;last_error:string}>();
       return row?{id:row.id,detail:row.last_error}:undefined;
