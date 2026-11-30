@@ -1,0 +1,112 @@
+{
+  "version": "0.5.0",
+  "previousVersion": "0.4.0",
+  "date": "2026-11-27",
+  "contractChanges": {},
+  "extensionPointChanges": [],
+  "migrations": [
+    {
+      "id": "0081_imported_engagement.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Imported observations are distinct from Mango sends and their results. Generic portability discovers these tables; no credentials or replay are needed. Existing revisions retain their historical default. New authored drafts copy the installation policy, then carry it through approval and dispatch."
+    },
+    {
+      "id": "0082_campaign_attribution_policy.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Report policy is independent of immutable clicks, sources and the historical seven-day financial ledger. A read projects the selected policy over facts. Remember a received order even when a later update voids it. The legacy ledger may never have attributed it: the operator can now choose a longer w"
+    },
+    {
+      "id": "0083_failed_operations.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. STORE-004: a verified webhook the commerce adapter cannot read and proposal generation refused by a failed source record a failed operation on the same record as a failed sync, carrying the adapter's error. A provider delivery records at most one row; its retry after recovery completes that row."
+    },
+    {
+      "id": "0084_paid_tier.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. PUB-002: one paid tier on the owner's own Stripe account. Mango stores Stripe ids, states and the tax figures Stripe reports; never card data, never funds. A paid subscription never creates consent: paid-topic membership is read at review time from an active row and the contact's own confirmed conse"
+    },
+    {
+      "id": "0085_woocommerce_connection.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Connection authority is private installation state, excluded from archives."
+    },
+    {
+      "id": "0086_woocommerce_plugin_flows.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged."
+    },
+    {
+      "id": "0087_paid_state_authority.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Existing subscriptions retain their state; the first fresh read supersedes event-second ordering. No payment or consent record is recreated. The hand-off claim fences every paid-state write, including replay/restore."
+    },
+    {
+      "id": "0089_signup_capacity.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Capacity revisions activate at a UTC window boundary. No contact data is held."
+    },
+    {
+      "id": "0090_analytics_tagging.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. NULL preserves issued and historical message URLs and their approval digests."
+    },
+    {
+      "id": "0091_capture_opt_in_modes.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged."
+    },
+    {
+      "id": "0092_link_host_sources.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged."
+    },
+    {
+      "id": "0093_recipient_unsubscribe_method.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Methods: 1 visible link, 2 RFC 8058 one-click, 3 authenticated SMS reply. Numeric outcomes contain no personal text."
+    },
+    {
+      "id": "0094_sender_renewal_deliveries.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Operator-only reminder claims survive replay. No contact identities or mail bodies."
+    },
+    {
+      "id": "0095_saved_report_schedules.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Reports contain aggregate figures and native operator IDs, never contact rows."
+    },
+    {
+      "id": "0096_review_loyalty_adapters.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Encrypted inbound-only connection authority is excluded from account exports. Receipt identifiers/digests contain no address, payload or contact link."
+    },
+    {
+      "id": "0097_sending_connection.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Installation authority never travels in an audience export or restored archive."
+    },
+    {
+      "id": "0098_incumbent_attestations.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. A reviewed import cannot restore subscription from authority revoked while its native stream was paused. Historical evidence may remain non-subscribed."
+    },
+    {
+      "id": "0099_flow_draft_revisions.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Inert visual flow revisions. They grant no enrolment or delivery authority."
+    },
+    {
+      "id": "0100_incumbent_review_counts.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Historical reviews do not assert a count that was never calculated."
+    },
+    {
+      "id": "0101_reusable_email_blocks.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged."
+    },
+    {
+      "id": "0102_incumbent_images.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Import attempts are durable so continuation never fetches an image twice. Keep the restore engine's proven CHECK-only rebuild shape and every rowid. > statement-breakpoint > statement-breakpoint Recovery: stop writers and restore the matching pre-upgrade D1/R2 backup through rer import into an empty"
+    },
+    {
+      "id": "0103_contact_property_definitions.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Additive: legacy profile JSON is retained byte-for-byte. Typed changes use the existing contact ledger, so import undo, portability and erasure share custody. Property reads participate in Mango's existing audience-authority fence."
+    },
+    {
+      "id": "0104_sending_event_silence.sql",
+      "buyerSteps": "Back up matching source, data and private settings, then apply pending migrations in filename order before starting the new code. Additive recipient timestamps and a connection generation record only new accepted marketing and signed event provenance; earlier traffic is not inferred. Existing recipient authority, destinations and outcomes remain unchanged."
+    },
+    {
+      "id": "0105_incumbent_restrictions.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged."
+    },
+    {
+      "id": "0106_contact_bulk_actions.sql",
+      "buyerSteps": "Back up the matching source, D1/R2 data and private settings, then apply all pending migrations in filename order (rer setup locally, rer deploy hosted) before starting this release. Additive; existing rows are unchanged. Frozen selections contain references only; receipts resolve identities live. Native erasure also operates when a restore tool disables foreign keys."
+    }
+  ],
+  "breaking": false,
+  "agentUpdateInstructions": "Back up the matching source, D1 database, R2 bucket and private settings (.dev.vars, or .rer/hosted.env and the deploy receipt for a hosted copy) and exercise a restored copy. Stop rer dev, run git pull --ff-only to v0.5.0, pnpm install --frozen-lockfile, then rer setup locally or rer deploy --environment <name> hosted: both apply the 25 new migrations (0081_imported_engagement.sql through 0106_contact_bulk_actions.sql) in filename order. @runeditrun/rer moves from 0.2.85 to 0.2.134. MAIL_PROVIDER=none is new: it needs no sender or key, refuses every send as mail_off, and the owner signs in with rer signin; an existing mail configuration is unchanged.",
+  "publicReleaseNotes": "Mango 0.5.0 brings the release up to Run Edit Run 0.2.134 and lets a Business run Mango with mail off: MAIL_PROVIDER=none needs no sender or key, every send is refused as mail_off, and the owner signs in with rer signin. Since 0.4.0 it adds a paid tier on the owner's own Stripe account, WooCommerce and review/loyalty connections, imported engagement and incumbent move-in (consent attestations, restrictions, images), attribution policy, saved report schedules, analytics tagging, opt-in modes per capture point, reusable email blocks, visual flow drafts, typed contact properties and contact bulk actions, and the Decision Desk as the owner's first screen. Migrations: 0081_imported_engagement.sql, 0082_campaign_attribution_policy.sql, 0083_failed_operations.sql, 0084_paid_tier.sql, 0085_woocommerce_connection.sql, 0086_woocommerce_plugin_flows.sql, 0087_paid_state_authority.sql, 0089_signup_capacity.sql, 0090_analytics_tagging.sql, 0091_capture_opt_in_modes.sql, 0092_link_host_sources.sql, 0093_recipient_unsubscribe_method.sql, 0094_sender_renewal_deliveries.sql, 0095_saved_report_schedules.sql, 0096_review_loyalty_adapters.sql, 0097_sending_connection.sql, 0098_incumbent_attestations.sql, 0099_flow_draft_revisions.sql, 0100_incumbent_review_counts.sql, 0101_reusable_email_blocks.sql, 0102_incumbent_images.sql, 0103_contact_property_definitions.sql, 0104_sending_event_silence.sql, 0105_incumbent_restrictions.sql, 0106_contact_bulk_actions.sql."
+}

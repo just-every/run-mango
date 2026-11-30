@@ -145,6 +145,8 @@ jobs:
         env:
           MANGO_TEST_WORK_DIR: ${{ runner.temp }}/mango-verification/static
         run: node scripts/verification/ci.mjs static
+      - name: Agent door conformance
+        run: node node_modules/@runeditrun/rer/cli/agent-door.mjs "$PWD"
       - name: Share the verified production build
         uses: actions/upload-artifact@v4
         with:

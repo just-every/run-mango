@@ -1,3 +1,4 @@
+import { agentResponse } from '@/core/features/agent-door/index.ts'
 import {safeReturnTo} from '@/vendor/base/operator-auth/policy.mjs';
 import { loadSignupSettings } from '@/core/features/audience/signup-settings';
 import { requestPlatform, requestApi, documentAdmission } from './request-platform';
@@ -38,6 +39,8 @@ export async function dispatchDocuments(
     }
     return Response.json({error: 'not_found'}, {status: 404});
   }
+  const agent = await agentResponse(request, environment, platform)
+  if (agent) return agent
   // Hosted deploy claims the native owner before they save a sender profile.
   // Local first-run setup still leads its automatic owner through that profile.
   // The signed-in /setup and /app gates below check sender completeness separately.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 — 2026-11-30
+
+Pair Mango to a Business and inspect native setup readiness with its owner-authorized MCP door. Add 0107_business_settings.sql, 0108_business_people.sql, 0109_agent_door.sql, 0110_agent_door_relay_upgrade.sql, 0111_business_retired.sql.
+
+Back up the installation, update to the tagged source and apply all new migrations with rer setup or rer deploy. Pair through the Business using the installation owner. Apply setup changes through the existing native screens.
+
 ## 0.5.0 (2026-11-27)
 
 **Back up first.** Back up your source, D1 database, R2 bucket and private settings (`.dev.vars`, or `.rer/hosted.env` and the deploy receipt for a hosted copy). Stop `rer dev`, run `git pull --ff-only`, `pnpm install --frozen-lockfile`, then `rer setup` locally or `rer deploy --environment <name>` hosted; both apply the 25 new migrations (0081_imported_engagement.sql through 0106_contact_bulk_actions.sql) in filename order.

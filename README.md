@@ -159,3 +159,10 @@ Large contact import lifecycle operations target [Cloudflare D1’s Workers Paid
 ## Move your data
 
 The local `rer export --output FILE` and `rer import --input FILE --yes` commands use the maintained Base archive engine for complete Mango D1 records and original uploaded R2 assets. Keep matching private settings separately and restore into an empty local destination before ordinary setup. See [restore requirements](OPERATIONS.md#complete-data-export-and-restore). Remote CLI transfer is unsupported. Authentication credentials are re-established separately. The CSV audience export remains available for contact interoperability.
+
+### Connect a company agent
+
+Pair Mango through your Business using the installation owner. Connect the agent to
+`/mcp` at the installation origin with a Business-issued credential carrying
+`setup:read`. Call `mango.setup.status` to see which setup steps are complete.
+Review the policy and audit trail at `/agents` in an owner session.

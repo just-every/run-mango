@@ -1,0 +1,65 @@
+{
+  "schema": "rer-agent-surface/1",
+  "seed": "mango",
+  "specialist": "marketing",
+  "capabilities": [
+    "tools",
+    "policy",
+    "pause",
+    "audit",
+    "idempotency"
+  ],
+  "tools": [
+    {
+      "name": "mango.setup.status",
+      "scope": "setup:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MGMT-001"
+      ]
+    }
+  ],
+  "notTools": [
+    {
+      "clauses": [
+        "MAIL-001"
+      ],
+      "reason": "installation"
+    }
+  ],
+  "resources": [],
+  "witness": {
+    "tool": "mango.setup.status",
+    "args": {}
+  },
+  "journey": [
+    {
+      "id": "setup-status",
+      "tool": "mango.setup.status",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "owner": {
+      "bindings": {
+        "RER_MANAGEMENT_ORIGIN": "issuer",
+        "RER_INSTALLATION_ID": "installationId",
+        "MAIL_PROVIDER": {
+          "module": "tests/agent-mail-off.mjs"
+        }
+      },
+      "initializer": "tests/agent-owner.mjs"
+    }
+  }
+}
