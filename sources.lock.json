@@ -1027,7 +1027,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "86af9a17c0905cee558716a770763d3d0eaa63bab1bc61edf41eb83b642cabbe",
+      "sha256": "f293e8d6f3eaccc141967f78ae0e7be12abfb210710b13ef72d9c643bc114631",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1055,7 +1055,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "809fb15d0e0688d99721069ba9093c04b529474e7386eb2bb7f12a542b0ccfcf",
+      "sha256": "13794b9af32887ac17072c77c8035c9ab713f3d2b2a0f407f449b2cff9c5c5cd",
       "executable": false
     },
     "deploy/wrangler.local.template.toml": {
@@ -1215,7 +1215,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "896cbbb3000c78848eaa903bffcc882e2a4548a356573594f01176db21a7de73",
+      "sha256": "e16e24f25f01ccfb2b6b54b48f14696cad56cd31e85b15b6258fa5d10723bcf0",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -1662,6 +1662,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0112_relay_probe_outage_repair.sql": {
+      "sha256": "3385bbc8b5a2be07057c032371d2c3ac2e82d916d6a655210e046c4b36e9261b",
+      "executable": false
+    },
     "OPERATIONS.json": {
       "sha256": "8029760365a7124b086861181227d902195bc4eea38b25308fffa691d834f1ed",
       "executable": false
@@ -1699,7 +1703,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5ce3213692260c55409d5d35e8875fe2d0ffa8136b5564ac74996c16d5c56454",
+      "sha256": "4bf23b19259ceb8689ca1f2bd1ce033c8f887c7d64ec2bc24c0e46aabfab00d5",
       "executable": false
     },
     "playwright.config.js": {
@@ -1778,12 +1782,16 @@
       "sha256": "34b0748da43df2f4cd44428b12b5f7a2ab7c45af5cf19e5a2e11b454b3f5b7f1",
       "executable": false
     },
+    "release-history/0.5.1.json": {
+      "sha256": "f390b51abc08981b8e63ac185fc53a8d458abf5e7c631746e5537d108f2492bb",
+      "executable": false
+    },
     "RELEASE-STATUS.md": {
-      "sha256": "7cad1df9ab96fd69de5ca91dddb8a59cee08f6f8bc39994eb61b23b9c06d5a07",
+      "sha256": "e7f1aff88fbeb305bcea580df5da9f1019c82d8473bab81152f59814d5f70f68",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f390b51abc08981b8e63ac185fc53a8d458abf5e7c631746e5537d108f2492bb",
+      "sha256": "8695f0e2ca550523b36f559f11521b41a101d02c89977450401407df88aaa9db",
       "executable": false
     },
     "RENDERING.md": {
@@ -2723,7 +2731,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "1037c6dd26aaff66d4fa5ce7070a803652d9fa2afafba7399459518b9440c076",
+      "sha256": "7c3b81bd635bbb0e705a850c7836c44810615dba0813fa2344572fd1f614fbde",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -5247,7 +5255,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/delivery.ts": {
-      "sha256": "23be0a4b82a9fd3aa9f85d6b5a00d035f94d322edb89123f907f66218a37e44a",
+      "sha256": "9a63518de33ff8402a3c761c74d0a4f5c97b1487526dce7c5546aa0aedb21573",
       "executable": false
     },
     "src/core/features/lifecycle/digest.ts": {
@@ -6119,7 +6127,7 @@
       "executable": false
     },
     "src/core/platform/adapters/base-mail.ts": {
-      "sha256": "d83e88ba79780d2968bc0e78b06dbca4ac760c2d625c8bc14f1406c1813fbb98",
+      "sha256": "54d0cfe38bb52bf654482e72131b41ec4275da675736656b2f348fb083d0f387",
       "executable": false
     },
     "src/core/platform/adapters/bounded-read.ts": {

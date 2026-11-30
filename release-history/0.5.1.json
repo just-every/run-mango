@@ -1,0 +1,14 @@
+{
+  "version": "0.5.1",
+  "publicReleaseNotes": "Pair Mango to a Business and inspect native setup readiness with its owner-authorized MCP door. Add 0107_business_settings.sql, 0108_business_people.sql, 0109_agent_door.sql, 0110_agent_door_relay_upgrade.sql, 0111_business_retired.sql.",
+  "previousVersion": "0.5.0",
+  "breaking": false,
+  "agentUpdateInstructions": "Back up the installation, update to the tagged source and apply all new migrations with rer setup or rer deploy. Pair through the Business using the installation owner. Apply setup changes through the existing native screens.",
+  "migrations": [
+    "migrations/core/0107_business_settings.sql",
+    "migrations/core/0108_business_people.sql",
+    "migrations/core/0109_agent_door.sql",
+    "migrations/core/0110_agent_door_relay_upgrade.sql",
+    "migrations/core/0111_business_retired.sql"
+  ]
+}
