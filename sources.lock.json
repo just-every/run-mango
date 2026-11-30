@@ -1055,7 +1055,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "13794b9af32887ac17072c77c8035c9ab713f3d2b2a0f407f449b2cff9c5c5cd",
+      "sha256": "a979ee0d3c9a6eda362dbc551ccf2727c0e4661f0eefe1fc10e5f1548755f9fd",
       "executable": false
     },
     "deploy/wrangler.local.template.toml": {
@@ -2579,7 +2579,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "7c9fad2fa53b731ac270a46a4938495194ceec781865dd1b0e30223544e13162",
+      "sha256": "908b1b785211898535bcb6947e22ebd115b9b3d537a4a78cfbf3a81576ec1107",
       "executable": false
     },
     "scripts/installer/migration-replay.mjs": {
