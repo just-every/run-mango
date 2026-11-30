@@ -16,7 +16,7 @@
       },
       "acknowledged": {
         ".github/workflows/run-demo.yml": {
-          "sha256": "cd478e5acaa5b7ecac7c8d93069a928886b59bc48e72c495700e42aa3c1b5232",
+          "sha256": "ff3a123d4ca5e1ad7eb4982d1e2fba24064a15fd1a104394f95e6b745e264d5b",
           "mode": "100644"
         }
       }

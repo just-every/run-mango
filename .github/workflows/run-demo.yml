@@ -110,3 +110,40 @@ jobs:
             sleep 15
           done
           ! curl --silent --show-error --doh-url "$doh" -D - -o /dev/null "https://$domain/" | grep -qi '^set-cookie:'
+      - name: Start a test demo
+        if: ${{ inputs.test_only && !inputs.remove }}
+        env:
+          RER_DEMO_MEASUREMENT_TOKEN: ${{ secrets.RER_DEMO_MEASUREMENT_TOKEN }}
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          node --input-type=module <<'SMOKE'
+          import assert from 'node:assert/strict'
+          import { readFileSync } from 'node:fs'
+          import { chromium } from '@playwright/test'
+
+          const { domain } = JSON.parse(readFileSync('deploy-demo.json', 'utf8'))
+          const origin = 'https://demo.' + domain
+          const token = process.env.RER_DEMO_MEASUREMENT_TOKEN
+          assert.ok(token, 'The test demo needs its existing measurement token.')
+          const browser = await chromium.launch({ headless: true })
+          try {
+            const context = await browser.newContext()
+            await context.addCookies([{
+              name: 'rer_demo_measure', value: token, url: origin,
+              secure: true, httpOnly: true, sameSite: 'Lax',
+            }])
+            const page = await context.newPage()
+            page.on('response', response => {
+              const url = new URL(response.url())
+              if (url.origin === origin && ['/__demo/start', '/__demo/status'].includes(url.pathname)) {
+                console.log(new Date().toISOString(), url.pathname, response.status())
+              }
+            })
+            await page.goto(origin)
+            await page.waitForURL(url => url.origin === origin && url.pathname === '/app', { timeout: 120_000 })
+            await page.waitForFunction(() => /\bDemo\b/.test(document.title))
+            console.log(new Date().toISOString(), 'Demo session started', origin, await page.title())
+          } finally {
+            await browser.close()
+          }
+          SMOKE
