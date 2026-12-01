@@ -3,7 +3,7 @@ import {effectiveRole} from '@/core/features/auth/product-roles';
 import { ulid } from '@/core/shared/ids';
 import type { Platform } from '@/core/shared/platform';
 import { senderWriteAuthority, senderWriteGuard, SenderAuthorityChanged } from '@/core/features/settings/sender-authority';
-const embedOrigin = z.string().max(300).refine(value => {
+export const embedOrigin = z.string().max(300).refine(value => {
   try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && url.origin === value && !value.includes('*'); }
   catch { return false; }
 }, 'Use an exact HTTP or HTTPS origin without a path, wildcard or credentials.');

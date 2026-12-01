@@ -8,6 +8,7 @@ import { SignupChallenge } from './signup-challenge';
 import { StandaloneFrame } from '@/core/app/client/ui/standalone-frame';
 import { Art } from '@/core/features/site/drawings/Art';
 import { Envelope } from '@/core/features/site/drawings/Envelope';
+import { signupCopyTest } from '../signup-copy';
 
 export type SubscribeInfo = {
   sms?: {sender:string;brand:string;programme:string;frequency:string;jurisdiction:string;consentText:string;disclosure:string};
@@ -21,6 +22,26 @@ export type SubscribeInfo = {
   challengeEnabled?: boolean;
   turnstileSiteKey?: string;
 };
+
+type FormView = {receipt:string; headline:string};
+
+async function measureSignupView(): Promise<FormView | null> {
+  const search = new URLSearchParams(window.location.search);
+  if (search.get('submitted') === '1') return null;
+  const medium = search.get('utm_medium');
+  const referrer = document.referrer ? new URL(document.referrer) : undefined;
+  const response = await requestJson<FormView>('/subscribe/info', {
+    method:'POST',
+    credentials:'omit',
+    signal:AbortSignal.timeout(3000),
+    body:JSON.stringify({
+      embedded:window.parent !== window,
+      ...(medium && medium.length <= 32 ? {medium} : {}),
+      ...(referrer && ['http:','https:'].includes(referrer.protocol) ? {referrerOrigin:referrer.origin} : {}),
+    }),
+  });
+  return response?.status === 201 ? response.data : null;
+}
 
 type ApiMessage = {
   status?: string;
@@ -76,6 +97,16 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
   useEffect(() => {
     if (popupOrigin && message) popupStatus.current?.focus();
   }, [popupOrigin, message]);
+  const [formView,setFormView] = useState<FormView | null>();
+  const measurement = useRef<Promise<FormView | null> | undefined>(undefined);
+
+  useEffect(() => {
+    if (!ready || sms || popupOrigin) return;
+    measurement.current ??= measureSignupView().catch(() => null);
+    let active = true;
+    void measurement.current.then(view => { if (active) setFormView(view); });
+    return () => { active = false; };
+  }, [ready,sms,popupOrigin]);
 
   const submit = async () => {
     if (busy) return;
@@ -92,6 +123,7 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
           consent,
           website,
           disclosure,
+          ...(!sms && formView ? {formReceipt:formView.receipt} : {}),
           ...(info.turnstileSiteKey ? {'cf-turnstile-response':challenge} : {}),
         }),
       });
@@ -124,7 +156,8 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
     <StandaloneFrame className={popupOrigin ? 'subscribe-page subscribe-page--popup' : 'subscribe-page'} card={{ w: 576, h: 720, seed: 67, children: (
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
-        <h1 id="subscribe-title" className="standalone-title">{sms?info.sms!.programme:'Get the newsletter'}</h1>
+        <h1 id="subscribe-title" className="standalone-title">{sms ? info.sms!.programme
+          : !popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a}</h1>
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
         <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}</p>
         {verificationUnavailable ? <p ref={popupStatus} className="inline-error" role="alert" tabIndex={-1}>Signup verification is unavailable. Please try again later.</p> : popupOrigin && success ? success : <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>
@@ -148,7 +181,7 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
           {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} onToken={setChallenge} /> : null}
           {error ? <p className="inline-error" role="alert">{error}</p> : null}
           {success}
-          <button className="primary-action" type="submit" disabled={!ready || busy || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : 'Request confirmation'}</button>
+          <button className="primary-action" type="submit" disabled={!ready || (!sms && !popupOrigin && formView === undefined) || busy || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : 'Request confirmation'}</button>
         </ValidationForm>}
       </section>
     ) }} />

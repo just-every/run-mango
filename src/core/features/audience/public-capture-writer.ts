@@ -6,12 +6,13 @@ import {recipientOptOutSql,recipientSuppressionSql} from './public-resubscribe-p
 import type {Database} from '@/core/platform/db/client';
 import type {consentEvidence} from './schema';
 import {manualEmailEligibility} from './manual-email-policy';
+import {signupFormCapture, type SignupFormAttribution} from './signup-form-analytics';
 
 /** Public capture records confirmed-only reconsent. All identity/profile/evidence
  * writes share the D1 transaction that checks the destination's current state. */
 export function createPublicCaptureWriter(database: Database) {
   const db = database.$client;
-  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority}) => {
+  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority}, form?:SignupFormAttribution) => {
     const {id, contactId, destination} = evidence, now = evidence.createdAt.getTime(), occurred = evidence.occurredAt.getTime();
     const single=evidence.confirmationRequired===false;
     const manual=policy?.mode?.point==='manual' && Boolean(policy.operator) && policy.allowResubscribe===false;
@@ -92,6 +93,7 @@ export function createPublicCaptureWriter(database: Database) {
       db.prepare(`UPDATE contact_email_addresses SET channel_status='subscribed',channel_status_at=CASE WHEN channel_status='subscribed' THEN channel_status_at ELSE ? END,updated_at=?
         WHERE changes()=1 AND email=? AND contact_id=(SELECT contact_id FROM consent_evidence WHERE id=? AND confirmation_required=0) AND channel_status NOT IN ('unsubscribed','suppressed')`).bind(occurred,now,destination,id)
     );
+    if (form) statements.push(signupFormCapture(db, form, id, now));
     const result = await db.batch(statements);
     // D1's change count includes reporting triggers; only the evidence row
     // returned by this guarded insert authorizes confirmation delivery.

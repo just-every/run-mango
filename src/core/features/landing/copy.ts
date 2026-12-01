@@ -47,7 +47,7 @@ export const copy = {
     title: 'Every reader said yes.',
     sub: 'Your list is built on consent, not assumptions.',
     features: [
-      { icon: 'userPlus', title: "A signup page that's ready", text: 'Share your hosted signup page; new readers confirm their address before they get a single letter.' },
+      { icon: 'userPlus', title: "A signup page that's ready", text: 'Readers sign up on your hosted page and confirm by email. Track the funnel and compare two headlines in Insights.' },
       { icon: 'consent', title: 'Consent on record', text: 'Mango keeps when and how each reader agreed, and the exact wording they saw.' },
       { icon: 'upload', title: 'Imports keep their history', text: 'Bring your list as CSV. Opt-outs and suppressions are applied first and never undone by a later import.' },
       { icon: 'unsubscribe', title: 'Readers set their preferences', text: 'Every letter carries a visible unsubscribe link, and an opt-out is recorded before the reader is told it worked. The same letter lets readers choose topics, change how often they hear from you, or pause marketing.' },

@@ -1,6 +1,7 @@
 import {SavedReports} from './saved-reports';
 import {OverviewDashboard} from './overview-dashboard';
 import { ListGrowth } from './list-growth';
+import { SignupForms } from './signup-forms';
 import { RetentionAnalytics } from './retention-report';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import {OpenEstimates} from './open-estimates';
@@ -46,6 +47,7 @@ export function InsightsPage() {
         </div>
       </header>
       <OverviewDashboard/>
+      <SignupForms/>
       <SavedReports/>
       <OpenEstimates onSettingsChanged={() => setSettingsVersion(version => version + 1)} />
       <AttributionSettings onSettingsChanged={() => setSettingsVersion(version => version + 1)} />

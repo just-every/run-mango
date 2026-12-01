@@ -689,6 +689,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_signup_form_analytics.sql",
+      "sha256": "011829ec75b4adebc01369bb20ef936d86f0f68519a265fb2cf96776e83381b7",
+      "sql": "-- Hosted email form impressions contain only coarse acquisition dimensions and\n-- a one-form receipt. The consent link is severed on erasure; counts survive.\nCREATE TABLE signup_form_views (\n  id INTEGER PRIMARY KEY,\n  receipt TEXT NOT NULL UNIQUE,\n  experiment TEXT NOT NULL,\n  ordinal INTEGER NOT NULL,\n  variant TEXT NOT NULL CHECK (variant IN ('a','b')),\n  device TEXT NOT NULL,\n  page TEXT NOT NULL,\n  source TEXT NOT NULL,\n  viewed_at INTEGER NOT NULL,\n  UNIQUE (experiment, ordinal)\n);\nCREATE INDEX signup_form_views_cohort ON signup_form_views(experiment,variant,id);\n\nCREATE TABLE signup_form_events (\n  hour INTEGER NOT NULL,\n  device TEXT NOT NULL,\n  page TEXT NOT NULL,\n  source TEXT NOT NULL,\n  experiment TEXT NOT NULL,\n  variant TEXT NOT NULL,\n  kind TEXT NOT NULL,\n  count INTEGER NOT NULL CHECK (count > 0),\n  PRIMARY KEY (hour,device,page,source,experiment,variant,kind)\n);\n\nCREATE TABLE signup_form_captures (\n  id TEXT PRIMARY KEY NOT NULL,\n  evidence_id TEXT UNIQUE REFERENCES consent_evidence(id) ON DELETE SET NULL,\n  view_id INTEGER REFERENCES signup_form_views(id),\n  device TEXT NOT NULL,\n  page TEXT NOT NULL,\n  source TEXT NOT NULL,\n  confirmed_at INTEGER,\n  confirmation_required INTEGER NOT NULL,\n  resubscribe INTEGER NOT NULL CHECK (resubscribe IN (0,1))\n);\nCREATE INDEX signup_form_captures_view ON signup_form_captures(view_id,confirmed_at);\n\nCREATE TRIGGER signup_form_capture_confirmation\nAFTER UPDATE OF confirmed_at ON consent_evidence\nWHEN OLD.confirmed_at IS NULL AND NEW.confirmed_at IS NOT NULL\nBEGIN\n  UPDATE signup_form_captures SET confirmed_at=NEW.confirmed_at WHERE evidence_id=NEW.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_signup_popup.sql",
       "sha256": "cad5f640adb84851bd9558e860b2bd8812a76f4553edf617b6cc3056c870573e",
       "sql": "ALTER TABLE signup_settings ADD COLUMN popup_dismiss_days INTEGER\n  CHECK (popup_dismiss_days IS NULL OR (typeof(popup_dismiss_days) = 'integer' AND popup_dismiss_days BETWEEN 1 AND 365));\n"

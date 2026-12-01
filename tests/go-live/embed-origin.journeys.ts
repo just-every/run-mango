@@ -45,6 +45,7 @@ test('[FORM-001] configured origins admit signup while unlisted ancestors and re
     const snapshot=async()=>({
       contacts:await site.count('contacts'),consent:await site.count('consent_evidence'),
       confirmations:await site.count('consent_confirmations'),requests:await site.count('audience_signup_requests'),
+      views:await site.count('signup_form_views'),
       mail:edge.sends.length,relayMail:edge.relaySends.length,signupPosts,
     });
     async function denied(label:string,width:number,url:string,nested=false,reload=false) {
@@ -79,6 +80,10 @@ test('[FORM-001] configured origins admit signup while unlisted ancestors and re
       await frame.getByRole('button',{name:'Request confirmation'}).click();
       expect((await submitted).status()).toBe(202);
       await expect(frame.getByRole('status')).toContainText('Request received');
+      const report = await json(await site.call('/api/insights/signup-forms',{cookie}),200);
+      expect(report.breakdown).toContainEqual(expect.objectContaining({
+        page:'Embedded /subscribe',source:'Embed',submissions:width===1440?1:2,
+      }));
       const captured=await site.rows(`SELECT c.email_status,e.channel,e.capture_source,e.capture_method,e.confirmation_required,e.consent_text,
         f.confirmed_at FROM contacts c JOIN consent_evidence e ON e.contact_id=c.id
         JOIN consent_confirmations f ON f.consent_evidence_id=e.id WHERE c.email='${email}'`);

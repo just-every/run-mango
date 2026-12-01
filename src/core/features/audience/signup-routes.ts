@@ -5,7 +5,8 @@ import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
 import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings, popupAllowed } from './signup-settings';
 import { signupPopupScript } from './signup-popup-script';
-import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals';
+import { countSignupRefusal, type SignupRefusalReason, isSignupAllowanceRefusal } from './signup-refusals';
+import { recordSignupFormView, signupFormAttribution, signupFormEvent, signupViewSchema, type SignupFormAttribution } from './signup-form-analytics';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { sha256 } from '@/core/shared/ids';
@@ -53,6 +54,29 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     context.header('Content-Type', 'text/javascript; charset=utf-8');
     return context.body(`'use strict';\n${signupPopupScript.trim()}(${settings.popupDismissDays});\n`);
   });
+  routes.post('/subscribe/info', async context => {
+    context.header('Cache-Control','no-store');
+    if (context.req.header('origin') !== new URL(context.req.url).origin) return context.json({error:'invalid_origin'},403);
+    const body = await limitedBody(context.req.raw).then(text => JSON.parse(text) as unknown).catch(() => null);
+    const view = signupViewSchema.safeParse(body);
+    if (!view.success) return context.json({error:'invalid_signup_view'},400);
+    if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
+    const settings = await loadSignupSettings(platform);
+    if (settings.kioskEnabled) return context.body(null,204);
+    if (view.data.embedded && (!settings.embedOrigins.length
+      || (view.data.referrerOrigin && !settings.embedOrigins.includes(view.data.referrerOrigin)))) {
+      return context.json({error:'invalid_embedding_origin'},403);
+    }
+    // Bound anonymous measurement writes independently of signup admission.
+    if (!await reserveSignupAllowance(db,'signup-view','minute',1000)) {
+      const clock = await db.prepare("SELECT 60-CAST(strftime('%s','now') AS INTEGER)%60 AS remaining").first<{remaining:number}>();
+      context.header('Retry-After', String(clock!.remaining));
+      return context.json({error:'rate_limited'},429);
+    }
+    const recorded = await recordSignupFormView(db,context.req.raw,view.data);
+    if (!recorded) return context.json({error:'signup_view_unavailable'},503);
+    return context.json(recorded,201);
+  });
   routes.post('/subscribe', async context => {
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
     const site = context.req.query('popup');
@@ -62,7 +86,12 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     if (popup && !popupAllowed(settings, site)) return context.json({error:'popup_unavailable',detail:'This signup popup is no longer available.'},404);
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
     const description = await loadSignupDescription(platform, settings, popup);
-    const refuse = (reason: SignupRefusalReason) => countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason);
+    let attribution: SignupFormAttribution | undefined;
+    const refuse = (reason: SignupRefusalReason) => {
+      const now = Date.now();
+      const event = attribution && isSignupAllowanceRefusal(reason) ? signupFormEvent(db, attribution, reason, now) : undefined;
+      return countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason, now, event);
+    };
     const rateLimited = async (reason: SignupRefusalReason,retryAfter?:number) => {
       await badAttempt();await refuse(reason);
       const clock=await db.prepare("SELECT 3600-CAST(strftime('%s','now') AS INTEGER)%3600 AS remaining").first<{remaining:number}>();
@@ -80,6 +109,10 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     let body:unknown;
     try {const text=await limitedBody(context.req.raw);body=isJson?JSON.parse(text):Object.fromEntries(new URLSearchParams(text));}
     catch{await badAttempt();return context.json({error:'invalid_signup_body'},400);}
+    if (!popup && !description.kioskEnabled) {
+      const receipt = body && typeof body === 'object' && 'formReceipt' in body ? body.formReceipt : undefined;
+      attribution = await signupFormAttribution(db, context.req.raw, receipt);
+    }
     const challenge = body && typeof body === 'object' && 'cf-turnstile-response' in body ? body['cf-turnstile-response'] : undefined;
     const challenged=Boolean(description.turnstileSiteKey);
     if (!challenged) {
@@ -91,6 +124,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const parsed = signup.safeParse(body);
     if (!parsed.success) {await badAttempt();return context.json({ error: 'invalid_signup', detail: 'A valid email and affirmative consent are required.', fields: parsed.error.flatten().fieldErrors }, 400);}
     if(parsed.data.disclosure!==description.disclosure){await badAttempt();return context.json({error:'signup_disclosure_changed',detail:'The newsletter details changed. Reload the form and review your consent before subscribing.'},409);}
+    if (attribution) await signupFormEvent(db, attribution, 'submission').run();
     const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});
     if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
     const email=parsed.data.email;
@@ -119,7 +153,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
         destinationJurisdiction: 'Not provided', captureMethod: popup ? 'exit-intent-popup' : description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:captureUrl.toString(),
         captureIp: ip, consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
-        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now));
+        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now), attribution);
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {
