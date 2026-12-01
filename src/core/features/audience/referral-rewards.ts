@@ -11,9 +11,13 @@ const activeEmail = `a.contact_id = c.id AND a.channel_status = 'subscribed'
   AND c.email_status = 'subscribed' AND c.merge_lock IS NULL
   AND EXISTS (SELECT 1 FROM consent_evidence e WHERE e.contact_id = c.id AND e.destination = a.email
     AND e.channel = 'email' AND e.confirmed_at IS NOT NULL)`;
+const retryWindowMs = 60 * 60_000;
 
 type Award = {
   id: string;
+  milestoneId: string;
+  awardedAt: number;
+  attemptedAt: number | null;
   title: string;
   kind: 'code' | 'file' | 'manual';
   reward: string;
@@ -44,16 +48,25 @@ export function createReferralRewards(platform: Platform) {
         AND NOT EXISTS (SELECT 1 FROM audience_erasures WHERE state = 'pending')`).bind(state, state, award.kind, now, award.id, from, now).run();
   }
 
+  async function retry(award: Award, availableAt: number) {
+    if (availableAt >= award.awardedAt + retryWindowMs) return settle(award, 'failed', 'sending');
+    await db.prepare("UPDATE subscriber_referral_awards SET state = 'queued', available_at = ? WHERE id = ? AND state = 'sending'")
+      .bind(availableAt, award.id).run();
+  }
+
   async function deliver(award: Award) {
     if (!award.email || platform.config.local) return settle(award, 'withheld', 'queued');
+    if (award.attemptedAt !== null && Date.now() >= award.awardedAt + retryWindowMs) return settle(award, 'failed', 'queued');
     const sender = senderIdentitySchema.safeParse(await loadSenderSettings(platform));
     const capabilities = await platform.mailer.capabilities();
     // Managed service mail is authorized for sign-in and confirmation only.
-    if (!sender.success || !capabilities.configured || capabilities.provider === 'rer') {
+    if (!sender.success || !capabilities.configured || !['sendgrid', 'resend'].includes(capabilities.provider ?? '')) {
       return settle(award, 'failed', 'queued');
     }
     let details: string;
     if (award.kind === 'file') {
+      // An erasure can remove the original object while retaining the milestone record.
+      if (!await platform.blobs.head(referralRewardFileKey(award.milestoneId))) return settle(award, 'failed', 'queued');
       const token = await platform.publicTokens.issue({
         id: award.id, purpose: referralRewardFilePurpose, expiresAt: new Date(Date.now() + 30 * 86400_000),
       });
@@ -92,10 +105,11 @@ export function createReferralRewards(platform: Platform) {
       });
     } catch (error) {
       if (error instanceof ProviderDeferredError) {
-        // The provider adapter proves that pacing/holds stopped the attempt before handoff.
-        await db.prepare("UPDATE subscriber_referral_awards SET state = 'queued', available_at = ? WHERE id = ? AND state = 'sending'")
-          .bind(error.retryAt.getTime(), award.id).run();
-        return;
+        return retry(award, error.retryAt.getTime());
+      }
+      if (error instanceof ProviderTransportError && !error.failure.permanent) {
+        const delay = Math.max(60, error.failure.retryAfterSeconds ?? 0);
+        return retry(award, Date.now() + delay * 1_000);
       }
       return settle(award, error instanceof ProviderTransportError ? 'failed' : 'uncertain', 'sending');
     }
@@ -109,7 +123,8 @@ export function createReferralRewards(platform: Platform) {
       await db.prepare("UPDATE subscriber_referral_awards SET state = 'uncertain' WHERE state = 'sending' AND attempted_at < ?")
         .bind(now - 15 * 60_000).run();
     }
-    const rows = await db.prepare(`SELECT w.id, m.title, m.kind, m.reward,
+    const rows = await db.prepare(`SELECT w.id, w.awarded_at AS awardedAt, w.attempted_at AS attemptedAt,
+      m.id AS milestoneId, m.title, m.kind, m.reward,
       (SELECT a.email FROM contacts c JOIN contact_email_addresses a ON ${activeEmail}
         WHERE c.id = w.referrer_id ORDER BY a.email = c.email DESC, a.email LIMIT 1) AS email
       FROM subscriber_referral_awards w JOIN subscriber_referral_milestones m ON m.id = w.milestone_id

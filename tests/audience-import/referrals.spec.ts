@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createApp } from '../../src/core/app/app';
+import { runScheduled } from '../../src/core/app/scheduled';
 import { createBlobStore } from '../../src/core/platform/blobs';
 import { requests } from '../audience-controls/runtime';
 import { fixture } from '../prior-approval/fixture';
@@ -83,10 +84,30 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
 
     await subscribe('third@example.test', referral.href);
     const third = latestConfirmation('third@example.test');
+    let refusals = 0;
+    f.respondToSend(mail => {
+      if (typeof mail.text !== 'string' || !mail.text.includes(codeMilestone.reward)) return;
+      refusals++;
+      return Response.json({name: 'rate_limit_exceeded'}, {status: 429, headers: {'Retry-After': '90'}});
+    });
     const race = await Promise.all([confirm(third), confirm(third)]);
     expect(race.filter(response => response.status === 200)).toHaveLength(1);
     expect((await confirm(third)).status).toBe(410);
     await subscribe('THIRD@EXAMPLE.TEST', referral.href);
+    expect(refusals).toBe(1);
+    expect(rewardMail()).toHaveLength(0);
+    const [queued] = await readAwards();
+    expect(queued).toMatchObject({kind: 'code', state: 'queued', fulfilledAt: null});
+
+    // Advance the due time without waiting for the provider's retry interval.
+    const pending = await f.db.prepare('SELECT available_at, attempted_at FROM subscriber_referral_awards WHERE id = ?')
+      .bind(queued.id).first<{available_at: number; attempted_at: number}>();
+    expect(pending!.available_at - pending!.attempted_at).toBeGreaterThanOrEqual(90_000);
+    await f.db.prepare('UPDATE subscriber_referral_awards SET available_at = ? WHERE id = ?').bind(Date.now(), queued.id).run();
+    f.respondToSend();
+    const cron = () => runScheduled({scheduledTime: Date.now()} as ScheduledController, f.bindings, async () => f.services.lifecycleRuntime);
+    await cron();
+    await cron();
     expect(rewardMail()).toHaveLength(1);
     expect(rewardMail()[0]).toMatchObject({to: [reader], text: expect.stringContaining('READ-TOGETHER')});
     expect(await readAwards()).toEqual([expect.objectContaining({kind: 'code', state: 'sent', fulfilledAt: expect.any(Number)})]);
@@ -113,7 +134,12 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
     expect(recorded.fulfilledAt).toEqual(expect.any(Number));
     expect(await operator.json(`${path}/awards/${manual.id}/fulfill`, {})).toEqual(recorded);
     expect((await readAwards()).find((award: {id: string}) => award.id === manual.id)).toMatchObject(recorded);
-    expect((await configure({threshold: 6, title: 'Another reward', kind: 'code', reward: 'NEXT-REWARD'})).status).toBe(201);
+    file.set('threshold', '6');
+    file.set('title', 'Missing reading guide');
+    const added = await configure(file);
+    expect(added.status).toBe(201);
+    const {id: missingFile} = await added.json() as {id: string};
+    await f.platform.blobs.delete(`referral-rewards/${missingFile}`);
     const originalFirst = latestConfirmation('first@example.test');
     const first = (await operator.json('/api/contacts/search?address=first%40example.test')).contacts[0];
     const unsubscribe = await f.services.audienceService.issueUnsubscribeToken(first.id, 'email');
@@ -121,6 +147,10 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
     await subscribe('first@example.test', referral.href);
     expect(latestConfirmation('first@example.test')).not.toBe(originalFirst);
     expect((await confirm(latestConfirmation('first@example.test'))).status).toBe(200);
+    expect(await readAwards()).toHaveLength(3);
+    await subscribe('sixth@example.test', referral.href);
+    expect((await confirm(latestConfirmation('sixth@example.test'))).status).toBe(200);
+    expect(await readAwards()).toContainEqual(expect.objectContaining({title: 'Missing reading guide', state: 'failed', fulfilledAt: null}));
     expect(rewardMail()).toHaveLength(3);
   } finally {
     await harness.dispose();

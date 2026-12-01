@@ -1143,7 +1143,7 @@
       "executable": false
     },
     "docs/signup-and-consent.md": {
-      "sha256": "ff53a021e6be6be00258a072602e5044a20933df2caf5aaab14bb3d4c7ac3fcb",
+      "sha256": "d781376dc885b78a51accf31fc67a520985a065898d2915ed9bb52931fa4bf12",
       "executable": false
     },
     "docs/site.json": {
@@ -3107,7 +3107,7 @@
       "executable": false
     },
     "src/core/app/scheduled.ts": {
-      "sha256": "20e38d9ad737ed914ea84b185b439cc011e369fbf091da3a870b00a261098a90",
+      "sha256": "9717894c8dc89b3492ddca3b7e5fd91bbccdbd03afa483ae6757dd2f47852502",
       "executable": false
     },
     "src/core/app/worker.dev.ts": {
@@ -3547,7 +3547,7 @@
       "executable": false
     },
     "src/core/features/audience/referral-rewards.ts": {
-      "sha256": "1115918f2e7e032947fd86e602635a938618fdf22a48403e91cbe119355d93fd",
+      "sha256": "e25ddd3cf2506e59fb3e28607bd4a39d98d0dbf97a1d1612ca681c31a27e698b",
       "executable": false
     },
     "src/core/features/audience/referral-routes.ts": {
@@ -9055,7 +9055,7 @@
       "executable": false
     },
     "tests/audience-import/referrals.spec.ts": {
-      "sha256": "f4c5684b45e7c49b27ad4f06992a2b283f4d6506f1cb8602c1a601e539b8fc3a",
+      "sha256": "652595e9bf6f2ab9c650a9a09a8f26810ac1ea2448978bc7b0cd14a291ffd8d6",
       "executable": false
     },
     "tests/audience-import/signup-reservation-clock.spec.ts": {
@@ -10179,7 +10179,7 @@
       "executable": false
     },
     "tests/sender-verification/test-runtime.ts": {
-      "sha256": "46596bc02a7c1001ecc1dd943bc463c3291389e228400e550e86daf199507d89",
+      "sha256": "0e31b49eca7f01cd6b1773b89084c5b1cc768ac7eff80a628754b0813b7de0b0",
       "executable": false
     },
     "tests/settings-sender/config.js": {

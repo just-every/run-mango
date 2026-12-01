@@ -65,7 +65,7 @@ After confirming an email subscription, a reader can copy their personal signup 
 
 In **Audience → Referral rewards**, an Owner or Admin can add a milestone for a number of confirmed referrals. Choose a code, upload a PDF or UTF-8 text file up to 1 MB, or write instructions for a manual gift. Each reader can earn a milestone once. Codes arrive in the reward email, and file downloads use a private link that expires after 30 days. After delivering a manual gift, select **Mark gift fulfilled** to record it.
 
-Reward email uses your company's SendGrid or Resend connection. Local development suppresses reward email. **Earned rewards** shows each handoff outcome and the fulfillment date. If provider acceptance cannot be established, Mango shows the uncertainty and does not send the reward a second time.
+Reward email uses your company's SendGrid or Resend connection. Local development suppresses reward email. **Earned rewards** shows each handoff outcome and the fulfillment date. Mango can retry a temporary refusal for up to one hour when the provider confirms it did not accept the email. If provider acceptance cannot be established, Mango shows the uncertainty and does not send the reward a second time.
 
 ## Saved segments
 
