@@ -150,7 +150,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     }
     let prepared;
     try{prepared=await prepareDeliveryRequest(runtime,{...beforeClaim,recipient:{...beforeClaim.recipient,outboundRequestJson:claimed.outboundRequestJson}},eligibility,now);}
-    catch(error){if(error instanceof CatalogDeliverySkip){await repository.markSkipped(claimed.id,claimed.leaseToken,error.reason,now);return;}throw error;}
+    catch(error){if(error instanceof CatalogDeliverySkip){await repository.markSkipped(claimed.id,claimed.leaseToken,error.reason,now,error.hidden?JSON.stringify(error.hidden):null);return;}throw error;}
     // Persisted outbound JSON is authoritative on restart, including content.from.
     const request = prepared.request;
     if(claimed.channel==='email' && 'html' in request.content && (utf8Bytes(request.content.html ?? '')>emailByteLimit||utf8Bytes(request.content.text)>emailByteLimit)) {

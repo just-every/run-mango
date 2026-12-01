@@ -1,11 +1,17 @@
 import {parseFragment,serialize,type DefaultTreeAdapterTypes as Tree} from 'parse5';
 import {z} from 'zod';
-import {mobileEnvelope,mobileDocument} from './email-mobile';
+import {generateMobileStyle,mobileClass,mobileEnvelope,mobileDocument} from './email-mobile';
 const reference=z.object({productId:z.string().regex(/^gid:\/\/shopify\/Product\/\d+$/),variantId:z.string().regex(/^gid:\/\/shopify\/ProductVariant\/\d+$/)}).strict();
-export const catalogBlockSchema=z.object({version:z.literal(1),provider:z.literal('shopify'),layout:z.enum(['product','product-grid']),empty:z.enum(['hide','skip']),items:z.array(reference).min(1).max(6)}).strict().refine(value=>value.layout!=='product'||value.items.length===1,'A product block chooses one product.');
+export const catalogGridLimit=6;
+export const bestsellerDays=90;
+const catalogFields={provider:z.literal('shopify'),empty:z.enum(['hide','skip'])};
+const chosenBlock=z.object({version:z.literal(1),provider:catalogFields.provider,layout:z.enum(['product','product-grid']),empty:catalogFields.empty,items:z.array(reference).min(1).max(catalogGridLimit)}).strict().refine(value=>value.layout!=='product'||value.items.length===1,'A product block chooses one product.');
+const bestsellerBlock=z.object({version:z.literal(2),...catalogFields,layout:z.literal('product-grid'),source:z.literal('bestsellers')}).strict();
+export const catalogBlockSchema=z.discriminatedUnion('version',[chosenBlock,bestsellerBlock]);
 export type CatalogBlock=z.infer<typeof catalogBlockSchema>;
 export type CatalogReference=z.infer<typeof reference>;
-export type CatalogRendering={html:string;text:string;readAt:string;items:Array<{productId:string;variantId:string;title:string;price:string;compareAtPrice:string|null;image:string|null;url:string}>;hidden:Array<{productId:string;variantId:string;reason:'deleted'|'unpublished'|'out-of-stock'}>;skip:boolean};
+export type CatalogHidden=CatalogReference & {reason:'deleted'|'unpublished'|'out-of-stock'|'link-host-not-allowed'};
+export type CatalogRendering={html:string;text:string;readAt:string;items:Array<{productId:string;variantId:string;title:string;price:string;compareAtPrice:string|null;image:string|null;url:string}>;hidden:CatalogHidden[];skip:boolean};
 export type CatalogRenderings=Record<string,CatalogRendering>;
 export class CatalogUnavailable extends Error {constructor(){super('The chosen catalog values are unavailable. Sync the connected catalog and try again.');}}
 export const encodeCatalogBlock=(input:CatalogBlock)=>btoa(JSON.stringify(catalogBlockSchema.parse(input)));
@@ -20,19 +26,36 @@ export function catalogBlocks(source:string){
 }
 export function catalogBlockContent(state:CatalogBlock){return `<div data-mango-catalog="${encodeCatalogBlock(state)}"></div>`;}
 export const catalogTextMarker=(key:string)=>'MANGO_CATALOG_'+key;
+function emptyGridWrapper(node:Tree.Element,fragment:Tree.DocumentFragment){
+  let current=node;
+  // The builder wraps each block in a one-cell presentation table.
+  for(const tag of ['td','tr','tbody','table']){
+    const parent=current.parentNode;
+    if(!parent||!('tagName' in parent)||parent.tagName!==tag||parent.childNodes.length!==1)return node;
+    current=parent;
+  }
+  return current.parentNode===fragment?current:node;
+}
 /** Expand only typed placeholder elements, after ordinary personalization has
  * rendered, so catalog titles can never introduce managed or contact tokens. */
 export function insertCatalogHtml(source:string,renderings:CatalogRenderings,retainBlocks=false){
   const envelope=mobileEnvelope(source),fragment=parseFragment(envelope.body);
+  const removedClasses=new Set<string>();
   for(const node of elements(fragment)){
     const key=node.attrs.find(attr=>attr.name==='data-mango-catalog')?.value;if(!key||!node.parentNode)continue;
     const value=renderings[key];if(!value)throw new CatalogUnavailable();
-    const children=parseFragment(value.html).childNodes,parent=node.parentNode,index=parent.childNodes.indexOf(node);
+    const replaced=!retainBlocks&&!value.html&&decodeCatalogBlock(key)?.version===2?emptyGridWrapper(node,fragment):node;
+    const parent=replaced.parentNode!,index=parent.childNodes.indexOf(replaced);
+    if(!retainBlocks&&!value.html){
+      for(const element of [replaced,...elements(replaced)])for(const attr of element.attrs)if(attr.name==='class')removedClasses.add(attr.value);
+    }
+    const children=parseFragment(value.html).childNodes;
     for(const child of children)child.parentNode=parent;
     if(retainBlocks){node.childNodes=children;for(const child of children)child.parentNode=node;}
     else parent.childNodes.splice(index,1,...children);
   }
-  return mobileDocument(serialize(fragment),envelope.style);
+  const style=removedClasses.size?generateMobileStyle(envelope.settings.filter(row=>!removedClasses.has(mobileClass(row.block)))):envelope.style;
+  return mobileDocument(serialize(fragment),style);
 }
 /** Used only for link inspection and byte accounting, never as a second
  * personalization pass over recipient or catalog values. */

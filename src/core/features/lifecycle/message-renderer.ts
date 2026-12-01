@@ -2,6 +2,7 @@ import {liveCatalogValues,CatalogBlocked} from '@/core/features/campaigns/catalo
 import {catalogBlocks,insertCatalogHtml,catalogTextValues,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
 import {CatalogDeliverySkip} from '@/core/features/campaigns/catalog-outcomes';
 import {inspectRevisionLinks} from './link-checks';
+import {messageDestinationInspector} from '@/core/features/campaigns/destination-inspection';
 import {analyticsContext} from '@/core/features/settings/analytics-policy';
 import {appendOpenPixel} from '@/core/features/insights/open-tracking';
 import { managedSmsText } from '@/core/features/sms/content';
@@ -40,11 +41,13 @@ export async function prepareDeliveryRequest(
   }
   let catalog:CatalogRenderings|undefined;
   const demoOrigin=demoLinkOrigin(runtime.platform.config);
-  if(catalogBlocks(envelope.revision.emailBody).length){
-    try{catalog=await liveCatalogValues(runtime.platform,envelope.revision.emailBody);}catch(error){throw new CatalogDeliverySkip(error instanceof CatalogBlocked?'catalog-blocked':'catalog-unavailable');}
-    if(Object.values(catalog).some(value=>value.skip))throw new CatalogDeliverySkip('catalog-empty');
+  const blocks=catalogBlocks(envelope.revision.emailBody);
+  if(blocks.length){
+    const inspect=await messageDestinationInspector(runtime.platform);
+    try{catalog=await liveCatalogValues(runtime.platform,envelope.revision.emailBody,now,inspect);}catch(error){throw new CatalogDeliverySkip(error instanceof CatalogBlocked?'catalog-blocked':'catalog-unavailable');}
+    if(Object.values(catalog).some(value=>value.skip))throw new CatalogDeliverySkip('catalog-empty',blocks.flatMap(({key})=>catalog![key].hidden));
     const expanded={emailBody:insertCatalogHtml(envelope.revision.emailBody,catalog),emailText:catalogTextValues(envelope.revision.emailText,catalog),smsBody:envelope.revision.smsBody};
-    if(inspectEmailHtml(expanded.emailBody,undefined,demoOrigin).issues.length||(await inspectRevisionLinks({revision:expanded,links:[]},runtime.platform)).some(row=>!row.inspection.ok))throw new CatalogDeliverySkip('catalog-blocked');
+    if(inspectEmailHtml(expanded.emailBody,undefined,demoOrigin).issues.length||(await inspectRevisionLinks({revision:expanded,links:[]},runtime.platform,inspect)).some(row=>!row.inspection.ok))throw new CatalogDeliverySkip('catalog-blocked');
   }
   const htmlPolicy = inspectEmailHtml(envelope.revision.emailBody, undefined, demoOrigin);
   const invalidTokens = invalidMessagePersonalisation(envelope.revision);
@@ -74,7 +77,7 @@ export async function prepareDeliveryRequest(
     : {text: managedSmsText(rendered.sms,smsPolicy!,smsApproval!.sender)};
   const request: DeliveryRequest = {
     purpose:'marketing',
-    ...(catalog?{catalog:{readAt:Object.values(catalog)[0].readAt,hidden:catalogBlocks(envelope.revision.emailBody).flatMap(row=>catalog![row.key].hidden),emptyBlocks:catalogBlocks(envelope.revision.emailBody).filter(row=>catalog![row.key].items.length===0).length}}:{}),
+    ...(catalog?{catalog:{readAt:Object.values(catalog)[0].readAt,hidden:blocks.flatMap(row=>catalog![row.key].hidden),emptyBlocks:blocks.filter(row=>catalog![row.key].items.length===0).length}}:{}),
     ...(smsApproval?{smsAuthority:{policyDigest:smsApproval.policy_digest,expiresAt:envelope.recipient.sendByAt.getTime()}}:{}),
     recipientStepId: envelope.recipient.id,
     idempotencyKey: envelope.recipient.idempotencyKey,
