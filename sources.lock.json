@@ -3827,7 +3827,7 @@
       "executable": false
     },
     "src/core/features/auth/permissions.ts": {
-      "sha256": "029a8b39ba1b317d6cd5a0fc3d5a9a0b94e6f99a44b169199bd58522e083bfa2",
+      "sha256": "1e3d8c7db7cb655d265813a1b274aecf5c3676a93eecef0a34bf0a26cf7ac5e6",
       "executable": false
     },
     "src/core/features/auth/product-roles.ts": {
@@ -9727,7 +9727,7 @@
       "executable": false
     },
     "tests/go-live/roles.journeys.ts": {
-      "sha256": "1a0b2625ec9c500d1c7d1ff14235b9918b086015f5fbad5dafd36581c7023759",
+      "sha256": "83edf604769c834842435f891de92cf0b3009df05cf9dfce771fa8870f2e1779",
       "executable": false
     },
     "tests/go-live/saved-report-journey.ts": {
