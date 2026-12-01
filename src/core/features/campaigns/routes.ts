@@ -52,7 +52,10 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     if (result.kind === 'written') return context.json(result.revision, 201);
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
     if (result.kind === 'sponsor_link_conflict') {
-      return context.json({ error: result.kind, detail: 'Use a sponsor link that does not appear elsewhere in this draft.' }, 409);
+      return context.json({ error: result.kind, detail: 'Choose a sponsor link that is trackable in plain text and appears only in the sponsor block.' }, 409);
+    }
+    if (result.kind === 'sponsor_link_limit') {
+      return context.json({ error: result.kind, detail: 'This draft has reached its link limit. Remove a link before booking a sponsor.' }, 409);
     }
     if (result.kind === 'slot_booked') {
       return context.json({ error: result.kind, detail: 'This issue already has a sponsor booked.' }, 409);
@@ -153,7 +156,9 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
     if (result.kind === 'not_draft') return context.json({ error: 'revision_not_draft' }, 409);
     if (result.kind === 'stale_revision') return context.json({error:'stale_revision',detail:'This draft changed while saving. Reload it and review your changes before saving again.'},409);
-    if (result.kind === 'sponsor_link_conflict') return context.json({error:result.kind,detail:'Keep the booked sponsor block and use a link distinct from the other links in the issue.'},409);
+    if (result.kind === 'sponsor_link_conflict') return context.json({error:result.kind,detail:'Keep the visible sponsor label and use its link only in the sponsor block.'},409);
+    if (result.kind === 'sponsorship_tracking_required') return context.json({error:result.kind,detail:'Keep click tracking enabled for this booked sponsorship.'},409);
+    if (result.kind === 'sponsorship_email_required') return context.json({error:result.kind,detail:'Keep an email step for this booked sponsorship.'},409);
     if (result.kind === 'written') {
       const revision = result.revision;
       // Checks must follow the guarded write; the canonical read must follow

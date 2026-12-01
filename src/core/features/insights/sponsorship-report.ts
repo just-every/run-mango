@@ -29,7 +29,7 @@ export async function sponsorshipReport(database: Database, id: string) {
     .bind(campaignId, id).all<{ id: string; emailBody: string }>();
   const destinations = revisions.results.flatMap(revision => {
     const link = sponsorLink(revision.emailBody, id);
-    return link.kind === 'link' ? [{ revisionId: revision.id, destination: link.destination }] : [];
+    return link ? [{ revisionId: revision.id, destination: link }] : [];
   });
   const counts = await db.prepare(`SELECT COUNT(f.id) AS clicks
     FROM json_each(?) s

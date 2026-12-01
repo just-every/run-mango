@@ -181,10 +181,11 @@ export function createRecipientLifecycleRepository(database: Database) {
         client.prepare(
           `SELECT r.*, v.name, v.email_subject, v.email_body, v.email_text, v.preheader, v.sms_body,
              v.sender_name, v.from_email, v.reply_to_email, v.sms_sender, v.physical_address,
-             v.dormancy_policy_json, v.utm_policy_json, v.tracking_enabled, v.source_types_json, v.inclusion_rule_json, v.exclusion_rules_json, s.timezone
+             v.dormancy_policy_json, v.utm_policy_json, v.tracking_enabled, v.source_types_json, v.inclusion_rule_json, v.exclusion_rules_json, s.timezone, sponsor.id AS sponsorship_id
            FROM recipient_steps r
            JOIN campaign_revisions v ON v.id = r.revision_id
            JOIN campaign_steps s ON s.id = r.step_id
+           LEFT JOIN newsletter_sponsorships sponsor ON sponsor.campaign_id = r.campaign_id
            WHERE r.id = ?`,
         ).bind(recipientStepId).first<Row>(),
         client.prepare(
@@ -196,6 +197,7 @@ export function createRecipientLifecycleRepository(database: Database) {
       return {
         recipient: recipientFromRow(row),
         timezone: String(row.timezone),
+        sponsorshipId: row.sponsorship_id == null ? undefined : String(row.sponsorship_id),
         sourceTypes: JSON.parse(String(row.source_types_json || '[]')) as string[],
         dormancyPolicyJson: String(row.dormancy_policy_json),
         inclusionRuleJson: String(row.inclusion_rule_json),
@@ -236,7 +238,7 @@ export function createRecipientLifecycleRepository(database: Database) {
       id: string;
       leaseToken: string;
       requestJson: string;
-      trackedLinks: Array<{ tokenDigest: string; destinationUrl: string; originalDestinationUrl?:string; expiresAt: Date; sharedDestination?: boolean }>;
+      trackedLinks: Array<{ tokenDigest: string; destinationUrl: string; originalDestinationUrl?:string; expiresAt: Date; catalogOnly?: boolean }>;
       now: Date;
     }) {
       const statements = input.trackedLinks.map((link) => client.prepare(
@@ -245,7 +247,7 @@ export function createRecipientLifecycleRepository(database: Database) {
            JOIN recipient_steps r ON r.revision_id=l.revision_id
            WHERE r.id=? AND l.destination_url=? AND ?=0 HAVING COUNT(*)=1)) ON CONFLICT(token_digest) DO NOTHING`,
       ).bind(link.tokenDigest, input.id, link.destinationUrl, link.expiresAt.getTime(), input.now.getTime(), link.originalDestinationUrl??link.destinationUrl,
-        input.id, link.originalDestinationUrl??link.destinationUrl, Number(link.sharedDestination ?? false)));
+        input.id, link.originalDestinationUrl??link.destinationUrl, Number(link.catalogOnly ?? false)));
       statements.push(client.prepare(
         `UPDATE recipient_steps SET outbound_request_json = CASE WHEN attempt_count=0 AND handoff_started_at IS NULL AND json_type(outbound_request_json,'$.catalog')='object' THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
          WHERE id = ? AND lease_token = ? AND transport_disposition = 'queued'`,

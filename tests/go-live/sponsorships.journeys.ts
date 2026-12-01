@@ -1,10 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { parseCsv } from '../../src/core/features/audience/csv';
+import { catalogBlockContent } from '../../src/core/features/campaigns/catalog-blocks';
 import { transferClient } from '../../src/vendor/base/portability/http-client.mjs';
-import { openPage } from '../support/navigation';
+import { hydrated, openPage } from '../support/navigation';
+import { scratchDirectory } from '../support/artifacts.mjs';
 import { providerEdge } from './edge';
 import { eventSigner } from './sendgrid-events';
+import { chosenCatalogEdge } from './chosen-catalog-edge';
 import { approve, confirmedContact, dispatch, draftCampaign, installation, json, sender, type Installation } from './harness';
 
 const transfers = (site: Installation, cookie: string) => transferClient({
@@ -36,18 +40,20 @@ async function restoreArchive(source: Installation, sourceCookie: string, target
 }
 
 test('[PUB-004] books a newsletter sponsor and shares only that issue’s recorded human sponsor clicks', async ({ page }) => {
-  const edge = await providerEdge();
+  const catalog = chosenCatalogEdge();
+  const edge = await providerEdge({ commerce: catalog.commerce, links: catalog.links });
   const signer = eventSigner();
   let site: Installation | undefined;
   let restored: Installation | undefined;
+  let restoreDirectory: string | undefined;
   try {
-    const mango = site = await installation(edge, signer);
+    const mango = site = await installation(edge, signer, { commerce: true, networkHosts: ['cdn.shopify.com'] });
     const cookie = await mango.open();
     const [cookieName, cookieValue] = cookie.split('=');
     await page.context().addCookies([{ name: cookieName, value: cookieValue, url: mango.runtime.url }]);
     await json(await mango.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
     await json(await mango.call('/api/settings/link-hosts', {
-      method: 'PUT', cookie, body: { hosts: 'mango.example.test,shop.example.test' },
+      method: 'PUT', cookie, body: { hosts: 'mango.example.test,shop.example.test,cdn.shopify.com' },
     }), 200);
     await mango.control('/_golive/sender-evidence');
     const sponsorReader = 'sponsor-reader@example.test';
@@ -60,6 +66,7 @@ test('[PUB-004] books a newsletter sponsor and shares only that issue’s record
     const issueName = 'December studio letter';
     const sponsorName = 'Oak & Ash';
     const destinationUrl = 'https://shop.example.test/studio?from=letter&offer=wood';
+    catalog.url(160, destinationUrl);
     const editorialUrl = 'https://shop.example.test/notes';
     const issue = await draftCampaign(mango, cookie, issueName, [sponsorReader], due);
     const other = await draftCampaign(mango, cookie, 'January studio letter', [otherReader], otherDue);
@@ -74,18 +81,31 @@ test('[PUB-004] books a newsletter sponsor and shares only that issue’s record
     });
     expect((await mango.call(slotsPath)).status).toBe(401);
     expect(await json(await book(), 409)).toMatchObject({ error: 'sponsor_link_conflict' });
-    await json(await revise(issue.revisionId, { emailBody: `${editorial}<p><a href="${editorialUrl}">Read the studio notes</a></p>` }), 200);
+    const product = catalogBlockContent({ version: 1, provider: 'shopify', layout: 'product', empty: 'hide',
+      items: [{ productId: 'gid://shopify/Product/160', variantId: 'gid://shopify/ProductVariant/1601' }] });
+    await json(await revise(issue.revisionId, { emailBody: `${editorial}<p><a href="${editorialUrl}">Read the studio notes</a></p>${product}` }), 200);
 
     await openPage(page, mango.runtime.url + '/app/campaigns');
-    await page.getByLabel('Available issue').selectOption(issue.revisionId);
+    const agenda = page.getByRole('group', { name: 'Available issue slots' });
+    await expect(agenda.locator('time')).toHaveCount(2);
+    expect(await agenda.locator('time').evaluateAll(times => times.map(time => time.getAttribute('datetime'))))
+      .toEqual([due.toISOString(), otherDue.toISOString()]);
+    await agenda.getByRole('radio', { name: new RegExp(issueName) }).check();
     await page.getByLabel('Sponsor name').fill(sponsorName);
     await page.getByLabel('Sponsor link').fill(destinationUrl);
+    const booking = page.waitForResponse(response => new URL(response.url()).pathname === slotsPath
+      && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Book sponsor slot' }).click();
-    await expect(page).toHaveURL(`${mango.runtime.url}/app/campaigns/${issue.campaignId}/review`);
+    expect((await booking).status()).toBe(201);
+    await expect(page).toHaveURL(`${mango.runtime.url}/app/campaigns/${issue.campaignId}/review`, { timeout: 30000 });
+    await hydrated(page);
     const editor = page.getByRole('textbox', { name: 'Email body', exact: true });
     await expect(editor).toContainText('News from the studio.');
     await expect(editor).toContainText(`Sponsored by ${sponsorName}`);
     await expect(editor.getByRole('link', { name: `Visit ${sponsorName}` })).toHaveAttribute('href', destinationUrl);
+    const tracking = page.getByRole('checkbox', { name: 'Track link clicks' });
+    await expect(tracking).toBeChecked();
+    await expect(tracking).toBeDisabled();
 
     expect(await json(await book('Other sponsor'), 409)).toMatchObject({ error: 'slot_booked' });
     const available = await json(await mango.call(slotsPath, { cookie }), 200);
@@ -98,7 +118,17 @@ test('[PUB-004] books a newsletter sponsor and shares only that issue’s record
       .toMatchObject({ error: 'sponsor_link_conflict' });
     expect(await json(await revise(issue.revisionId, { emailBody: editorial }), 409))
       .toMatchObject({ error: 'sponsor_link_conflict' });
-    await json(await revise(issue.revisionId, { emailBody: review.revision.emailBody, preheader: 'News and notes from the studio' }), 200);
+    expect(await json(await revise(issue.revisionId, { emailBody: review.revision.emailBody.replace('Sponsored by', 'Featured') }), 409))
+      .toMatchObject({ error: 'sponsor_link_conflict' });
+    expect(await json(await revise(issue.revisionId, { trackingEnabled: false }), 409))
+      .toMatchObject({ error: 'sponsorship_tracking_required' });
+    expect(await json(await revise(issue.revisionId, { steps: [] }), 409))
+      .toMatchObject({ error: 'sponsorship_email_required' });
+    await page.getByRole('textbox', { name: /Email preheader/ }).fill('News and notes from the studio');
+    const saved = page.waitForResponse(response => new URL(response.url()).pathname === `/api/campaign-revisions/${issue.revisionId}`
+      && response.request().method() === 'PATCH');
+    await page.getByRole('button', { name: 'Save full draft' }).click();
+    expect((await saved).status()).toBe(200);
 
     const reportList = '/api/insights/sponsorships';
     const { issues } = await json(await mango.call(reportList, { cookie }), 200);
@@ -107,6 +137,11 @@ test('[PUB-004] books a newsletter sponsor and shares only that issue’s record
     const readReport = async () => json(await mango.call(reportPath, { cookie }), 200);
     expect(await readReport()).toEqual({ id: issues[0].id, issueName, sponsorName, clicks: 0 });
     expect((await mango.call(`${reportPath}?format=csv`)).status).toBe(401);
+    const analyst = await mango.open('sponsor-analyst@example.test', 'sponsor-analyst');
+    await json(await mango.call('/api/operators/sponsor-analyst/role', { method: 'PUT', cookie, body: { role: 'analyst' } }), 200);
+    expect((await mango.call(`${reportPath}?format=csv`, { cookie: analyst })).status).toBe(200);
+    expect((await mango.call(slotsPath, { method: 'POST', cookie: analyst,
+      body: { revisionId: other.revisionId, sponsorName, destinationUrl } })).status).toBe(403);
 
     await approve(mango, cookie, issue);
     await approve(mango, cookie, other);
@@ -134,10 +169,17 @@ test('[PUB-004] books a newsletter sponsor and shares only that issue’s record
 
     const sponsorLink = deliveredLink(sponsorReader, `Visit ${sponsorName}`);
     const editorialLink = deliveredLink(sponsorReader, 'Read the studio notes');
+    const catalogLink = deliveredLink(sponsorReader, 'View product');
+    expect(catalogLink === sponsorLink).toBe(false);
+    const deliveredText = edge.sends.findLast(item => item.to === sponsorReader && item.body.headers?.['List-Unsubscribe'])!
+      .body.content.find((part: { type: string }) => part.type === 'text/plain').value as string;
+    expect(deliveredText.includes(`Visit ${sponsorName} (${sponsorLink})`)).toBe(true);
+    expect(deliveredText.includes(`\n${catalogLink}\n`)).toBe(true);
     const otherIssueLink = deliveredLink(otherReader, 'The editorial studio link');
     expect(await click(sponsorLink, 'sponsor-scan', true)).toContain(destinationUrl);
     expect(await click(otherIssueLink, 'other-issue')).toContain(destinationUrl);
     expect(await click(editorialLink, 'editorial')).toContain(editorialUrl);
+    expect(await click(catalogLink, 'catalog')).toContain(destinationUrl);
     expect((await readReport()).clicks).toBe(0);
     await click(sponsorLink, 'sponsor-human-1');
     await click(sponsorLink, 'sponsor-human-1'); // request replay
@@ -156,16 +198,29 @@ test('[PUB-004] books a newsletter sponsor and shares only that issue’s record
       { issue: issueName, sponsor: sponsorName, 'recorded human clicks': '2' },
     ]);
 
-    restored = await installation(edge, signer, { token: mango.runtime.token, restore: true, origin: 'https://restored-sponsors.example.test' });
+    const scratch = scratchDirectory('go-live');
+    await mkdir(scratch, { recursive: true });
+    restoreDirectory = await mkdtemp(join(scratch, 'sponsor-restore-'));
+    const restoreOptions = { token: mango.runtime.token, origin: 'https://restored-sponsors.example.test',
+      stateDirectory: join(restoreDirectory, 'state') };
+    restored = await installation(edge, signer, { ...restoreOptions, restore: true });
     const restoredCookie = await restored.open();
     expect(await restored.count('newsletter_sponsorships')).toBe(0);
+    expect(await json(await restored.call(reportPath, { cookie: restoredCookie }), 503)).toEqual({ error: 'restore_in_progress' });
     await restoreArchive(mango, cookie, restored, restoredCookie);
+    await restored.runtime.close();
+    restored = await installation(edge, signer, restoreOptions);
     for (const table of ['newsletter_sponsorships', 'link_click_facts']) {
       const rows = `SELECT * FROM ${table} ORDER BY id`;
       expect(await restored.rows(rows)).toEqual(await mango.rows(rows));
     }
+    const reopenedCookie = await restored.open();
+    const foreignCookie = `${reopenedCookie.split('=')[0]}=${cookie.split('=')[1]}`;
+    expect((await restored.call(reportPath, { cookie: foreignCookie })).status).toBe(401);
+    expect(await json(await restored.call(reportPath, { cookie: reopenedCookie }), 200)).toEqual(await readReport());
   } finally {
     await restored?.runtime.close();
+    if (restoreDirectory) await rm(restoreDirectory, { recursive: true, force: true });
     await site?.runtime.close();
     await edge.close();
   }

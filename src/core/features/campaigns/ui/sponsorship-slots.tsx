@@ -4,6 +4,7 @@ import { requestJson } from '@/core/app/client/lib/api';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { LoadState } from '@/core/app/client/ui/layout';
+import { sponsorNameLimit } from '../sponsorships';
 
 type Slot = { campaignId: string; revisionId: string; name: string; scheduledAt: number | null };
 
@@ -45,15 +46,21 @@ export function SponsorshipSlots() {
     <h2 id="sponsorship-slots-title">Newsletter sponsorship slots</h2>
     {!data ? <LoadState error={error} /> : data.slots.length ? (
       <form className="sponsorship-form" onSubmit={book}>
-        <label>Available issue
-          <select required value={slot?.revisionId ?? ''} disabled={busy || loading} onChange={event => setSelected(event.target.value)}>
-            <option value="">Choose an issue</option>
-            {data.slots.map(row => <option key={row.revisionId} value={row.revisionId}>
-              {row.name || 'Untitled campaign'} · {row.scheduledAt === null ? 'Unscheduled' : formatDate(row.scheduledAt)}
-            </option>)}
-          </select>
-        </label>
-        <label>Sponsor name<input name="sponsorName" type="text" required maxLength={160} disabled={busy} /></label>
+        <fieldset disabled={busy || loading}>
+          <legend>Available issue slots</legend>
+          <ul className="sponsorship-agenda">
+            {data.slots.map(row => <li key={row.revisionId}>
+              <label>
+                <input type="radio" name="issue" value={row.revisionId} checked={slot?.revisionId === row.revisionId}
+                  onChange={() => setSelected(row.revisionId)} required />
+                <span>{row.name || 'Untitled campaign'}</span>
+                {row.scheduledAt === null ? <span>Unscheduled</span>
+                  : <time dateTime={new Date(row.scheduledAt).toISOString()}>{formatDate(row.scheduledAt)}</time>}
+              </label>
+            </li>)}
+          </ul>
+        </fieldset>
+        <label>Sponsor name<input name="sponsorName" type="text" required maxLength={sponsorNameLimit} disabled={busy} /></label>
         <label>Sponsor link<input name="destinationUrl" type="url" required maxLength={2000} disabled={busy} /></label>
         <p className="muted-copy">Booking adds a labeled sponsor block and enables click tracking for the issue.</p>
         <div className="detail-actions"><button type="submit" className="secondary-action" disabled={!slot || busy}>Book sponsor slot</button></div>

@@ -4465,7 +4465,7 @@ Core · target · **done** · Rules D-2
 1. A booking calendar shows available campaign/issue slots; booking a slot inserts that sponsor block into the chosen draft.
 2. Sponsor clicks are tracked and the shareable sponsor report lists the issue’s recorded clicks.
 
-**Evidence.** `tests/go-live/sponsorships.journeys.ts` exercises dated slots in Campaigns, duplicate refusal, insertion in the saved issue editor, approval and local mail-edge handoff, then verifies the Insights CSV against recorded human clicks on the issue's own sponsor link. The fixture also exercises private export and restoration.
+**Evidence.** `tests/go-live/sponsorships.journeys.ts` books a dated slot in Campaigns, rejects duplicates and edits that remove the disclosure, tracking or email step, then approves and sends via the local mail edge. The Insights CSV counts the issue's human sponsor clicks, including when a catalog link uses the same destination. An independent installation has no report until private export and restoration reproduce it.
 **Gap.** Hosted mail delivery is outside this local evidence.
 
 #### PUB-005 — Paid signup page and payer consent
