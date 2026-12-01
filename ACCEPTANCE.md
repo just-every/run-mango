@@ -1818,7 +1818,7 @@ Core · target · **done** · Cites BASE-PUBLIC-001 · Rules D-2
 3. The page reveals no other contact.
 4. After a topic change and 30-day pause confirmed from a sent-message link, following campaigns record topic-unsubscribed and paused-by-recipient exclusions.
 
-**Evidence.** `tests/go-live/subscriber-preferences.journeys.ts` exercises a sent email’s private link, read-only scanner fetch, explicit per-recipient confirmation and later review and dispatch exclusions.
+**Evidence.** `tests/go-live/subscriber-preferences.journeys.ts` exercises a sent email’s private link, read-only scanner fetch, explicit per-recipient confirmation, installation isolation, attributed unsubscribe-all, and later review and dispatch exclusions. `tests/portability.spec.ts` compares all preference fields across native export and restore.
 **Gap.** None.
 
 #### CONT-017 — Contact profile and event timeline

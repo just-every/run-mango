@@ -22,6 +22,8 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
     await confirmedContact(site, edge, cookie, first, 'Dahlia');
     await confirmedContact(site, edge, cookie, first, 'Dahlia', 'promotions');
     await confirmedContact(site, edge, cookie, second, 'Iris');
+    const historicalTopic = `Garden archive ${'subscription '.repeat(13).trim()}`;
+    await confirmedContact(site, edge, cookie, first, 'Dahlia', historicalTopic);
 
     const settings = '/api/settings/subscriber-preferences';
     expect((await site.call(settings, { method: 'PUT', body: {} })).status).toBe(401);
@@ -63,12 +65,27 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
     };
     const readerUrl = sentLink(first), otherUrl = sentLink(second);
     expect(readerUrl).not.toBe(otherUrl);
+    const otherCompany = await installation(edge, eventSigner(), { origin: 'https://another-mango.example.test' });
+    try {
+      const foreignLink = otherCompany.runtime.url + new URL(readerUrl).pathname;
+      const response = await fetch(foreignLink);
+      expect(response.status).toBe(404);
+      expect(await response.text()).not.toContain(first);
+      expect(await otherCompany.count('subscriber_preferences')).toBe(0);
+    } finally {
+      await otherCompany.runtime.close();
+    }
 
     await advance(48 * hour);
     await site.control('/_golive/sender-evidence');
     const nextDue = new Date((await now()).now + hour);
     const queued = await draftCampaign(site, cookie, 'Already approved', [first, second], nextDue);
     await approve(site, cookie, queued);
+    const queuedPromotion = await draftCampaign(site, cookie, 'Approved promotions', [first], nextDue);
+    await json(await site.call(`/api/campaign-revisions/${queuedPromotion.revisionId}`, {
+      method: 'PATCH', cookie, body: { messageCategory: 'promotions' },
+    }), 200);
+    await approve(site, cookie, queuedPromotion);
     const evidence = () => site.rows(`SELECT contact_id, kind, detail, occurred_at FROM contact_history
       WHERE kind IN ('subscriber-preferences', 'preference-unsubscribe') ORDER BY occurred_at, id`);
     const scanner = await fetch(readerUrl, { headers: { 'User-Agent': 'SecurityScanner' } });
@@ -102,7 +119,8 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
     await topic.selectOption('no');
     await page.getByLabel('Email frequency').selectOption('7');
     await page.getByLabel('Pause marketing').selectOption('30');
-    await page.getByLabel('Display name').fill('Dahlia Reader');
+    const longName = 'Dahlia '.repeat(26).trim();
+    await page.getByLabel('Display name').fill(longName);
     await page.getByLabel('Garden name').fill('The Spring Beds');
     const filled = await page.locator('form').first().evaluate(form => new URLSearchParams(
       [...new FormData(form as HTMLFormElement).entries()].map(([key, value]) => [key, String(value)]),
@@ -120,7 +138,7 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
       topics: [{ name: 'newsletter', subscribed: false }], frequency: 7, pausedUntil: record.occurred_at + 30 * 24 * hour,
     });
     const profile = await json(await site.call(`/api/contacts/${record.contact_id}/personalisation`, { cookie }), 200);
-    expect(profile.values).toMatchObject({ displayName: 'Dahlia Reader', garden: 'The Spring Beds' });
+    expect(profile.values).toMatchObject({ displayName: longName, garden: 'The Spring Beds' });
 
     await page.goto(otherUrl);
     await expect(page.getByLabel('Email topic: newsletter')).toHaveValue('yes');
@@ -139,6 +157,9 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
     expect(dispatched).toEqual([
       expect.objectContaining({ email: first, transport_disposition: 'skipped', skip_reason: 'topic-unsubscribed' }),
       expect.objectContaining({ email: second, transport_disposition: 'accepted' }),
+    ]);
+    expect(await dispatch(site, queuedPromotion.campaignId, nextDue)).toEqual([
+      expect.objectContaining({ email: first, transport_disposition: 'skipped', skip_reason: 'paused-by-recipient' }),
     ]);
 
     const promotions = await draftCampaign(site, cookie, 'Seasonal promotions', [first], new Date((await now()).now + hour));
@@ -166,6 +187,42 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
       .toEqual([{ channel: 'email' }, { channel: 'sms' }]);
     expect(await site.rows(`SELECT channel_status FROM contact_phones WHERE phone_e164='${phone}'`))
       .toEqual([{ channel_status: 'unsubscribed' }]);
+    expect(await site.rows(`SELECT message_unsubscribed_at, unsubscribe_method FROM recipient_steps
+      WHERE campaign_id='${opening.campaignId}' AND destination='${first}'`)).toEqual([
+      { message_unsubscribed_at: (await evidence()).at(-1)?.occurred_at, unsubscribe_method: 1 },
+    ]);
+  } finally {
+    await site.runtime.close();
+    await edge.close();
+  }
+});
+
+test('[CAMP-003][CAMP-007] a queued approval preserves the earlier email footer', async () => {
+  const edge = await providerEdge();
+  const site = await installation(edge, eventSigner());
+  try {
+    const cookie = await site.open();
+    await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
+    await site.control('/_golive/sender-evidence');
+    const email = 'historic-reader@example.test';
+    await confirmedContact(site, edge, cookie, email, 'Historic Reader');
+    const due = new Date((await site.control('/_golive/clock')).now + hour);
+    const campaign = await draftCampaign(site, cookie, 'Previously approved letter', [email], due);
+    await approve(site, cookie, campaign);
+    // Recreate the saved flag supplied by the migration for a queued legacy approval.
+    await site.runtime.sql(`UPDATE campaign_revisions SET preference_link_enabled=0 WHERE id='${campaign.revisionId}' RETURNING id`);
+    await site.control('/_golive/clock', { advanceMs: hour + 1 });
+    expect(await dispatch(site, campaign.campaignId, due)).toEqual([
+      expect.objectContaining({ email, transport_disposition: 'accepted' }),
+    ]);
+    const sent = edge.sends.find(message => message.to === email && message.body.headers?.['List-Unsubscribe']);
+    expect(sent).toBeDefined();
+    for (const part of sent!.body.content) {
+      expect(part.value).toContain('/unsubscribe/');
+      expect(part.value).not.toContain('/preferences/');
+    }
+    expect(await site.count('public_action_tokens')).toBeGreaterThan(0);
+    expect(await site.rows("SELECT id FROM public_action_tokens WHERE purpose='subscriber-preferences'")).toEqual([]);
   } finally {
     await site.runtime.close();
     await edge.close();

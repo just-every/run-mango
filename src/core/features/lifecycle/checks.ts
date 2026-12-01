@@ -177,7 +177,9 @@ export async function runApprovalChecks(input: {
   const configured = platform.config.mailSender;
   if (selected.has('email')) {
     try{
-    const size=await savedEmailSize(platform.database,snapshot.revision,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true,audienceContactIds:input.candidates.filter(candidate=>candidate.channels.email).map(candidate=>candidate.contactId)},false);
+    const size=await savedEmailSize(platform.database,snapshot.revision,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true,
+      includePreferenceLink:snapshot.revision.state==='draft'||snapshot.revision.preferenceLinkEnabled,
+      audienceContactIds:input.candidates.filter(candidate=>candidate.channels.email).map(candidate=>candidate.contactId)},false);
     checks.push(check('message.email-size',!size.exceedsLimit,formatEmailSize(size)));
     const sizeAdvisory=emailSizeAdvisory(size);
     if(sizeAdvisory)checks.push(sizeAdvisory);

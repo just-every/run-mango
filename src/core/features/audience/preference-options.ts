@@ -2,6 +2,7 @@ import { z } from 'zod';
 import seed from '../../../../seed.json' with { type: 'json' };
 
 export const preferenceDay = 86_400_000;
+export const preferenceDisplayNameLimit = 200;
 export const preferenceFrequencies = { 7: 'At most once a week', 30: 'At most once every 30 days' } as const;
 export const preferenceFrequency = z.union([z.literal(7), z.literal(30)]);
 export const preferenceOptions = z.object({

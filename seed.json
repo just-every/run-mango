@@ -829,6 +829,7 @@
     "operatorRequestsPerMinute": 300,
     "publicRequestsPerMinutePerIp": 60,
     "unsubscribeRequestsPerMinutePerToken": 10,
+    "preferenceRequestsPerMinutePerToken": 10,
     "mediaRequestsPerMinutePerAsset": 6000,
     "providerWebhooksPerMinute": 5000,
     "providerReconciliationIntervalMinutes": 15,

@@ -78,7 +78,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         smsPolicy: smsPolicy?.digest,
         openTracking,
         rendererVersion: messageRendererVersion,
-        revision: snapshot.revision,
+        revision: { ...snapshot.revision, preferenceLinkEnabled: snapshot.steps.some(step => step.channel === 'email') },
         steps: snapshot.steps,
         links: snapshot.links,
         personalisationUsage,

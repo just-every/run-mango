@@ -43,6 +43,7 @@ function revisionFromRow(row: Row) {
     messageCategory: String(row.message_category),
     ...(row.utm_policy_json==null?{}:{utmPolicyJson:String(row.utm_policy_json)}),
     trackingEnabled: bool(row.tracking_enabled),
+    preferenceLinkEnabled: bool(row.preference_link_enabled),
     updatedAt: timestamp(row.updated_at),
   };
 }
@@ -308,7 +309,7 @@ export function createCampaignLifecycleRepository(database: Database) {
       statements.push(
         client.prepare(
           `UPDATE campaign_revisions SET state = 'approved', content_digest = ?, approved_at = ?,
-             approved_by_operator_id = ?, source_types_json = ?, updated_at = ?
+             approved_by_operator_id = ?, source_types_json = ?, preference_link_enabled = ?, updated_at = ?
            WHERE id = ? AND state = 'draft' AND updated_at = ?
              AND ${approvalGuard}`,
         ).bind(
@@ -316,6 +317,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           nowMs,
           operatorId,
           snapshot.revision.sourceTypesJson,
+          Number(needsSender),
           nowMs,
           snapshot.revision.id,
           snapshot.revision.updatedAt.getTime(),

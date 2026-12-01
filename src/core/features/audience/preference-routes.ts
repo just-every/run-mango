@@ -4,14 +4,14 @@ import { z } from 'zod';
 import type { MessageField } from '../site/message-forms';
 import { invalidLink, messagePage, tooManyRequests } from './message-response';
 import type { createPreferenceCenter, PreferenceForm } from './preference-center';
-import { preferenceFrequencies } from './preference-options';
+import { preferenceDisplayNameLimit, preferenceFrequencies } from './preference-options';
 import { preferencePath } from './preference-path';
 
 const action = z.object({ revision: z.string().max(26), settingsRevision: z.string().max(26), action: z.enum(['save', 'unsubscribe']) });
 const pause = z.enum(['-1', '0', '30', '60', '90']).transform(Number);
 const frequency = z.enum(['0', '7', '30']).transform(Number);
 const fieldText = z.string().max(2000);
-const nameText = z.string().trim().max(160).refine(value => !/[\u0000-\u001f\u007f]/u.test(value));
+const topicName = z.string().min(1).max(2000);
 const validToken = z.string().min(16).max(512);
 type Ready = Extract<Awaited<ReturnType<ReturnType<typeof createPreferenceCenter>['read']>>, { kind: 'ready' }>;
 
@@ -24,8 +24,10 @@ function readForm(raw: string): PreferenceForm | undefined {
   if (base.data.action === 'unsubscribe') return { ...base.data, action: 'unsubscribe' };
   for (const [key, value] of form) {
     if (key.startsWith('topic:')) {
-      if (key.length > 166 || !['yes', 'no'].includes(value)) return;
-      topics[key.slice(6)] = value === 'yes';
+      let name: string;
+      try { name = decodeURIComponent(key.slice(6)); } catch { return; }
+      if (!topicName.safeParse(name).success || Object.hasOwn(topics, name) || !['yes', 'no'].includes(value)) return;
+      topics[name] = value === 'yes';
     }
     if (key.startsWith('field:')) {
       const parsed = fieldText.safeParse(value.replaceAll('\r\n', '\n'));
@@ -35,9 +37,8 @@ function readForm(raw: string): PreferenceForm | undefined {
   }
   const days = pause.safeParse(form.get('pause'));
   const interval = frequency.optional().safeParse(form.get('frequency') || undefined);
-  const name = nameText.optional().safeParse(form.get('displayName') ?? undefined);
-  if (!days.success || !interval.success || !name.success) return;
-  return { ...base.data, action: 'save', topics, fields, pause: days.data, frequency: interval.data, displayName: name.data };
+  if (!days.success || !interval.success) return;
+  return { ...base.data, action: 'save', topics, fields, pause: days.data, frequency: interval.data, displayName: form.get('displayName')?.trim() };
 }
 
 function preferencePage(page: Ready, token: string) {
@@ -47,7 +48,7 @@ function preferencePage(page: Ready, token: string) {
     { kind: 'hidden', name: 'settingsRevision', value: page.settings.revision },
   ];
   const fields: MessageField[] = [...hidden, ...page.topics.map(({ name, checked }): MessageField => ({
-    kind: 'select', name: `topic:${name}`, label: `Email topic: ${name}`, value: checked ? 'yes' : 'no',
+    kind: 'select', name: `topic:${encodeURIComponent(name)}`, label: `Email topic: ${name}`, value: checked ? 'yes' : 'no',
     options: [{ value: 'yes', label: 'Receive this topic' }, { value: 'no', label: 'Skip this topic' }],
   }))];
   const offered = page.settings.options.frequencies;
@@ -65,7 +66,7 @@ function preferencePage(page: Ready, token: string) {
       ...[30, 60, 90].map(days => ({ value: String(days), label: `Pause for ${days} days` })),
     ],
   });
-  if (page.displayName !== undefined) fields.push({ kind: 'text', name: 'displayName', label: 'Display name', value: page.displayName, maxLength: 160, autocomplete: 'name' });
+  if (page.displayName !== undefined) fields.push({ kind: 'text', name: 'displayName', label: 'Display name', value: page.displayName, maxLength: preferenceDisplayNameLimit, autocomplete: 'name' });
   for (const field of page.fields) fields.push({ kind: 'textarea', name: `field:${field.key}`, label: field.label, value: field.value, maxLength: 2000 });
   return {
     title: 'Marketing preferences', heading: 'Marketing preferences',

@@ -63,7 +63,7 @@ export async function prepareDeliveryRequest(
   const {trackedLinks,rewritten}=await renderTracking(runtime.platform,{analytics:analyticsContext(envelope.revision),channel:envelope.recipient.channel,enabled:envelope.revision.trackingEnabled,smsBody:envelope.revision.smsBody,links:[...envelope.links,...Object.values(catalog??{}).flatMap(value=>value.items.map(item=>({destinationUrl:item.url})))],sendByAt:envelope.recipient.sendByAt});
   const unsubscribeUrl = `${publicBaseUrl}${confirmationUnsubscribePath(unsubscribe.token)}`;
   const oneClickUrl = `${publicBaseUrl}${oneClickUnsubscribePath(unsubscribe.token)}`;
-  const preferenceUrl = envelope.recipient.channel === 'email' ? publicBaseUrl + preferencePath(await runtime.audience.issuePreferenceLink({
+  const preferenceUrl = envelope.recipient.channel === 'email' && envelope.revision.preferenceLinkEnabled ? publicBaseUrl + preferencePath(await runtime.audience.issuePreferenceLink({
     contactId: envelope.recipient.contactId, recipientStepId: envelope.recipient.id, expiresAt,
   }, now)) : undefined;
   const rendered = renderMessageContent(envelope.revision, {catalog,analytics:analyticsContext(envelope.revision), values: eligibility.contact.personalisation, unsubscribeUrl, preferenceUrl, rewrittenLinks: rewritten});

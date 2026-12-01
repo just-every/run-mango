@@ -181,7 +181,8 @@ export function createRecipientLifecycleRepository(database: Database) {
         client.prepare(
           `SELECT r.*, v.name, v.email_subject, v.email_body, v.email_text, v.preheader, v.sms_body,
              v.sender_name, v.message_category, v.from_email, v.reply_to_email, v.sms_sender, v.physical_address,
-             v.dormancy_policy_json, v.utm_policy_json, v.tracking_enabled, v.source_types_json, v.inclusion_rule_json, v.exclusion_rules_json, s.timezone
+             v.dormancy_policy_json, v.utm_policy_json, v.tracking_enabled, v.preference_link_enabled,
+             v.source_types_json, v.inclusion_rule_json, v.exclusion_rules_json, s.timezone
            FROM recipient_steps r
            JOIN campaign_revisions v ON v.id = r.revision_id
            JOIN campaign_steps s ON s.id = r.step_id
@@ -206,6 +207,7 @@ export function createRecipientLifecycleRepository(database: Database) {
           emailText: String(row.email_text), preheader: String(row.preheader), smsBody: String(row.sms_body),
           senderName: String(row.sender_name), messageCategory: String(row.message_category), fromEmail: String(row.from_email), replyToEmail: String(row.reply_to_email),
           smsSender: String(row.sms_sender), physicalAddress: String(row.physical_address), trackingEnabled: bool(row.tracking_enabled),
+          preferenceLinkEnabled: bool(row.preference_link_enabled),
         },
         links: links.results.map((link) => ({ label: String(link.label), destinationUrl: String(link.destination_url) })),
       };

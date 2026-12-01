@@ -176,6 +176,7 @@ export type CampaignRevisionSnapshot = {
     physicalAddress: string;
     messageCategory: string;
     trackingEnabled: boolean;
+    preferenceLinkEnabled: boolean;
     updatedAt: Date;
   };
   campaign: {

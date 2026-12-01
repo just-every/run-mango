@@ -1,6 +1,7 @@
 import { sha256, ulid } from '@/core/shared/ids';
+import seed from '../../../../seed.json' with { type: 'json' };
 import { loadPreferenceSettings, preferenceTextFields } from './preference-settings';
-import { preferenceDay } from './preference-options';
+import { preferenceDay, preferenceDisplayNameLimit } from './preference-options';
 import { preparePreferenceOptOut } from './preference-opt-out';
 import { readPropertyFields, readTypedProperty } from './properties/read';
 import { PropertyError } from './properties/types';
@@ -46,7 +47,7 @@ export function createPreferenceCenter(
       COALESCE((SELECT revision FROM subscriber_preferences WHERE contact_id=c.id),'') AS revision ${recipient}`)
       .bind(...key).first<{ id: string; email: string | null; displayName: string; destination: string; sender: string; revision: string }>();
     if (!contact) return { kind: 'invalid' as const };
-    if (await repository.takePublicTokenAllowance(digest, now) > 10) return { kind: 'rate-limited' as const };
+    if (await repository.takePublicTokenAllowance(digest, now) > seed.limits.preferenceRequestsPerMinutePerToken) return { kind: 'rate-limited' as const };
     const [settings, state, evidence, withdrawn, definitions, values] = await Promise.all([
       loadPreferenceSettings(db),
       db.prepare('SELECT email_interval_days AS frequency, paused_until AS pausedUntil FROM subscriber_preferences WHERE contact_id=?')
@@ -65,7 +66,7 @@ export function createPreferenceCenter(
     return {
       kind: 'ready' as const, key, contact, settings,
       topics: available.map(name => ({ name, checked: !optedOut.has(name) })),
-      displayName: settings.options.displayName ? contactPersonalisation(contact, contact.destination).displayName ?? '' : undefined,
+      displayName: settings.options.displayName ? (contactPersonalisation(contact, contact.destination).displayName ?? '').replace(/[\r\n]/g, '').trim() : undefined,
       fields: definitions.filter(field => settings.options.textFields.includes(field.key))
         .map(field => ({ ...field, value: String(readTypedProperty(field, values).value ?? '') })),
       pausedUntil: state?.pausedUntil ?? 0, frequency: state?.frequency ?? 0,
@@ -104,6 +105,7 @@ export function createPreferenceCenter(
           .bind(contact.id, contact.sender, at, JSON.stringify(topicChanges.filter(topic => !topic.subscribed).map(topic => topic.name)), operation),
       ];
       if (form.displayName !== undefined && form.displayName !== page.displayName) {
+        if (form.displayName.length > preferenceDisplayNameLimit || /[\u0000-\u001f\u007f]/u.test(form.displayName)) return { kind: 'invalid-input' as const };
         changes.push(db.prepare(`UPDATE contacts SET display_name=?,updated_at=max(updated_at,?) WHERE id=? AND ${recorded.sql}`)
           .bind(form.displayName || (contact.email ?? contact.destination), at, contact.id, operation));
       }
@@ -140,7 +142,12 @@ export function createPreferenceCenter(
             paused_until=excluded.paused_until,revision=excluded.revision,updated_at=excluded.updated_at`)
           .bind(contact.id, frequency, pausedUntil, operation, at, operation),
         ...changes,
-        ...(optOut?.statements(operation) ?? []),
+        ...(optOut ? [
+          ...optOut.statements(operation),
+          db.prepare(`UPDATE public_action_tokens SET used_at=?,used_method=1,updated_at=?
+            WHERE id=? AND used_at IS NULL AND EXISTS (SELECT 1 FROM contact_history WHERE id=?)`)
+            .bind(at, at, key[0], operation),
+        ] : []),
       ]);
     } catch (error) {
       if (String(error).includes('ik_d1_assertions')) return { kind: 'stale' as const };

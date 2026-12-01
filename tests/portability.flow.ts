@@ -63,6 +63,7 @@ export const walk0 = async () => {
     expect(await source.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     expect(await source.db.prepare("SELECT display_name FROM contacts WHERE id='prior-upgrade'").first()).toEqual({display_name:'Prior data'});
     expect(await source.db.prepare("SELECT contact_id FROM subscriber_preferences WHERE contact_id='prior-upgrade'").first()).toBeNull();
+    expect(await source.db.prepare("SELECT preference_link_enabled FROM campaign_revisions WHERE id='synthetic-mango-old-revision'").first()).toEqual({preference_link_enabled:0});
     const preferences = { frequencies: [7], displayName: false, textFields: [] };
     expect((await source.call('/api/settings/subscriber-preferences', { method: 'PUT', cookie: source.cookie, body: preferences })).status).toBe(200);
     await source.db.batch([
@@ -198,8 +199,12 @@ export const walk0 = async () => {
     expect((await target.db.prepare("SELECT * FROM contact_history WHERE kind='property-change' ORDER BY id").all()).results).toEqual(propertyHistory);
     expect(await target.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first());
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
-    expect(await target.db.prepare("SELECT email_interval_days,paused_until FROM subscriber_preferences WHERE contact_id='prior-upgrade'").first()).toEqual({email_interval_days:7,paused_until:100});
-    expect(await target.db.prepare("SELECT sender,topic FROM subscriber_topic_opt_outs WHERE contact_id='prior-upgrade'").first()).toEqual({sender:'Mango',topic:'promotions'});
+    for (const table of ['subscriber_preferences', 'subscriber_topic_opt_outs', 'subscriber_preference_settings']) {
+      const restored = (await target.db.prepare(`SELECT * FROM ${table}`).all()).results;
+      expect(restored).toHaveLength(1);
+      expect(restored).toEqual(original.filter(row => row.table === table).map(({row}) => row));
+    }
+    expect(await target.db.prepare("SELECT preference_link_enabled FROM campaign_revisions WHERE id='synthetic-mango-old-revision'").first()).toEqual({preference_link_enabled:0});
     await target.resume();
     expect((await (await target.call('/api/settings/subscriber-preferences', { cookie: target.cookie })).json()).options).toEqual(preferences);
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);

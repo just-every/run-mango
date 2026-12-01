@@ -40,6 +40,7 @@ export const campaignRevisions = sqliteTable(
     authoredExclusionReasonsJson: text('authored_exclusion_reasons_json').notNull().default('[]'),
     sourceTypesJson: text('source_types_json').notNull(),
     trackingEnabled: integer('tracking_enabled', { mode: 'boolean' }).notNull(),
+    preferenceLinkEnabled: integer('preference_link_enabled', { mode: 'boolean' }).notNull().default(false),
     utmPolicyJson: text('utm_policy_json'),
     contentDigest: text('content_digest'),
     approvedAt: integer('approved_at', { mode: 'timestamp_ms' }),
