@@ -93,12 +93,9 @@ rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
 
 ### Update the same installation
 
-Keep your private inputs, deployment receipt and data backups. Load `.rer/hosted.env` as above, then run:
+Keep your private inputs, deployment receipt and data backups. If you adapted the source, follow the [fork upgrade guide](https://github.com/just-every/run-mango/blob/main/ADOPTING.md) to merge and rehearse the update. Run `rer install` and `rer build` from the verified source, load `.rer/hosted.env` as above, then run:
 
 ```bash
-git pull --ff-only
-rer install
-rer build
 rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
 ```
 

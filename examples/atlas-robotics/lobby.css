@@ -1,0 +1,6 @@
+/* Apply these three tokens to the :root in public/rer-theme.css. */
+:root {
+  --rer-accent: #204f7a;
+  --rer-accent-text: #ffffff;
+  --rer-link: #204f7a;
+}

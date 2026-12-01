@@ -29,6 +29,28 @@ Filter by operator, agent, action, object (a campaign, revision or contact refer
 
 An Owner or Admin uses **Operators** in Settings: enter the person's address in **Operator email** and press **Add operator**. Mango emails an invitation. The person must open it and press **Confirm** before they have access, and until then the list shows "Invitation pending". If the address already has access, Mango tells you so.
 
+For a teammate who writes newsletters, choose **Author**. Have the invitation
+recipient wait before confirming. From the Owner session, set **Role for
+their address** to **Author** while their invitation is pending, then have
+them confirm. Invitations default to Admin, and a recipient who confirms
+before the role change has Admin access until the change takes effect. An
+Admin can invite people, but the Owner must set their narrower role.
+
+### Rehearse with a local Author
+
+Save sender identity as the local Owner first. Run `rer dev --as author` and
+open its private `RER_OPEN` link in a separate browser profile from the Owner.
+This signs in `author@dev.localhost` with Mango's Author role in a fresh
+checkout. Use the Owner's browser to confirm the role under **Settings →
+Operators** if that dev operator already exists. The older `teammate` persona
+starts as Admin.
+
+As Author, create a draft, save it and request approval. Use the Owner's
+browser to review the request for the saved revision. The Author cannot
+approve the revision or download a contacts CSV. The local persona uses the
+same product permissions as an invited Author. It is available only in dev
+and does not exercise invitation delivery or confirmation.
+
 ## Remove an operator
 
 Press **Remove** next to a name, then **Confirm removal**. Removal revokes that person's active sessions, and the campaigns, approvals and other history attributed to them are preserved. Removing someone with a pending invitation cancels the invitation, and its links stop working. If you remove yourself, you are signed out immediately.

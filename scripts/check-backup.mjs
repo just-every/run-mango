@@ -1,4 +1,7 @@
 import { fileRecords } from '../src/vendor/base/portability/files.mjs';
+import { readFileSync } from 'node:fs';
+
+const { id: product } = JSON.parse(readFileSync(new URL('../edition.json', import.meta.url), 'utf8'));
 
 async function check(path) {
   let manifest, closing;
@@ -6,7 +9,7 @@ async function check(path) {
     if (record.kind === 'manifest') manifest = record;
     if (record.kind === 'closing') closing = record;
   }
-  if (manifest.product !== 'mango') throw new Error('different_product');
+  if (manifest.product !== product) throw new Error('different_product');
   return {
     contentHash: closing.contentHash,
     tables: manifest.tables.length,

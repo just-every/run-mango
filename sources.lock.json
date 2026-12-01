@@ -1006,16 +1006,20 @@
       "sha256": "6ea16f38b35826de284c9968b12d28519f7f2fe278f60d1e80bc45276bc26c78",
       "executable": false
     },
+    "ADOPTING.md": {
+      "sha256": "d0d5a8df9f5582ed55a2216f8d8ef2c8d2cc22386dd760879a71e6b03e2d180d",
+      "executable": false
+    },
     "agent-surface.json": {
       "sha256": "c68a2b5f9217a4b1a9d6a560e84e4a967fab5a93d32aeabad725fadf53bae039",
       "executable": false
     },
     "AGENTS.consumer.md": {
-      "sha256": "96d61edc7d9fccc80ec952c82ce12c8a9de1f49d052dcd8dc264c22a21747d20",
+      "sha256": "65e22743f02696ea3839245f42be5356e9523a5e6e471c2b0382b6df5485872f",
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "457df93e8e342a641a71e219fd39641fe20e5d02b1ccc3d23ad0196f379e7faf",
+      "sha256": "f4a91d916fb7d57983aafe70bc3e75a5772bf1c42369ac138cca236261014e3e",
       "executable": false
     },
     "base-copies.json": {
@@ -1075,7 +1079,7 @@
       "executable": false
     },
     "docs/backup-and-export.md": {
-      "sha256": "232d78d6ee28187a8df886d2977b713ed4961bc8d7de0cb7c8466befa47195a6",
+      "sha256": "92ba2c491de1b450622e811830d144d283efb333914b25056a89851e14034acc",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -1115,7 +1119,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "4a3045a4739acf3a8eeb3cbac5195212b45e334be01100ba80eb22c8577ad2e4",
+      "sha256": "d9513ec02feb9cc8986afb8d37a9521054d8e46b8a2c5316a8892a3d8451a8cb",
       "executable": false
     },
     "docs/going-live.md": {
@@ -1147,11 +1151,11 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "ccbd0039eed74a5fcd9d078a749144c7e90e1d9c7d0adda4b7268117b70d9a3d",
+      "sha256": "91b16a685a05fedb2fcad08f6bc51de1a85f3d5d49b227f4998fb718aa3157aa",
       "executable": false
     },
     "docs/team-and-settings.md": {
-      "sha256": "95cf9a376d7529daba7d6c5eab4301277603d7c338adbad882aa7d4cd0821e01",
+      "sha256": "54d1e043777bc711f2e92ddeaba73d8c410aa8b40516512e39eaef98e5c0971c",
       "executable": false
     },
     "drizzle.config.ts": {
@@ -1160,6 +1164,18 @@
     },
     "edition.json": {
       "sha256": "09852cac3d9828a8aa0231628fc08b52d0ae78cbc99bba5c3774e740470a015a",
+      "executable": false
+    },
+    "examples/atlas-robotics/config.ts": {
+      "sha256": "305f751822ab78c44a81fe624cb86ad3494557dacdc09028a7fb18dc9f1ba90e",
+      "executable": false
+    },
+    "examples/atlas-robotics/lobby.css": {
+      "sha256": "5107adced906504ca33f82fd2ce10045e6e6f60f4188eeb35a96bb3fa90a3a47",
+      "executable": false
+    },
+    "examples/atlas-robotics/README.md": {
+      "sha256": "2861cca2613badb7ae6e76c5f6ce57f154f23face9d58f8bdfb3efdf680951e0",
       "executable": false
     },
     "extensions/mango-pixel/INSTALL.md": {
@@ -1667,7 +1683,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "3b28989f54c0b2cf8c253ab0018e2b163b9d33aa47bdfc4df801308311410f33",
+      "sha256": "7e8db9b45a4a0a64e356cabd7705688b9627270084179bea1c310e952aa0e7c7",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -1771,7 +1787,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "718e236b2832dc4246f8541cbedb9bc75cb13f857aed93780447c32bd8609df8",
+      "sha256": "7342b76ae13127942d30b696ae9808edb3ee5124043a6f928294f43e65e32921",
       "executable": false
     },
     "release-history/0.5.0.json": {
@@ -1811,7 +1827,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "a838513186828ac8f59ddb08af86c8d3496951358791b4c003f5c7dd36bb484a",
+      "sha256": "b85e8b302065bd0b5f212ff25ff1d6f3ff833e9e8612bff2e13cfcea031d152f",
       "executable": false
     },
     "sample-data/initial.json": {
@@ -1823,7 +1839,7 @@
       "executable": false
     },
     "scripts/check-backup.mjs": {
-      "sha256": "f97a4531d4bfc9c3c052ab1615830d30540e4481b49b5c993d05a170f12172c2",
+      "sha256": "5b376f6fcae9c7c3150fdcba90600854588eb5c65db6c791ed94dee4aa82fa43",
       "executable": false
     },
     "scripts/ci/chromium-probe.mjs": {
@@ -3803,7 +3819,7 @@
       "executable": false
     },
     "src/core/features/auth/dev-personas.ts": {
-      "sha256": "cd72823cd887100a219e935f3b0ce624c13eb48f756afcf6ac112d0f46acea7f",
+      "sha256": "e07d241d905047796bf4ba739c52af2204d99ab4aa42727522a90d884298e7fe",
       "executable": false
     },
     "src/core/features/auth/mail-cost.ts": {
@@ -9867,7 +9883,7 @@
       "executable": false
     },
     "tests/local-start/command-data.journey.ts": {
-      "sha256": "39af65e7b6eea29a8d5b9b802ee33e3b519416cb54a03fbefffd65aaa3592c9a",
+      "sha256": "d8efdcafd0a5a893d9698359669dc15f4afe0d1d4a07ff17991d300d7188e498",
       "executable": false
     },
     "tests/local-start/config.js": {

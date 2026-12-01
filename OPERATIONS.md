@@ -87,12 +87,9 @@ If hosted sign-in email fails, correct the mail connection in Configure and requ
 
 To remove a deployment and everything rer created for it (Worker, D1, R2, Queue), run `rer deploy --environment "$MANGO_DEPLOY_ENV" --remove --yes`; rer reads back that each is gone and touches nothing else. Export data first if you want to keep it.
 
-For an update, preserve private inputs, the deploy receipt and your data backups, then run:
+For a fork update, preserve private inputs, the deploy receipt and your data backups. Prepare and verify the source candidate using [Adapt and upgrade](ADOPTING.md). From the verified checkout, load the original environment settings and deploy:
 
 ```sh
-git pull --ff-only
-rer install
-rer build
 set -a
 . ./.rer/hosted.env
 set +a
@@ -182,9 +179,9 @@ Shopify source observations and sync receipts are retained until explicit erasur
 
 ## Complete data export and restore
 
-After an upgrade run `rer build`; with dev stopped, `rer export --output exports/mango.jsonl` creates a new private archive. It contains every product D1 table and original R2 asset with metadata: contacts, consent, surviving opt-outs, source records, campaigns/revisions, approvals, outcomes, settings, audit and import history. Attribution profiles carry no login authority. Auth sessions/tokens, owner-claim admission, outbox, transfer bookkeeping, secrets/provider credentials and queue transport envelopes and installation-local scheduler observations are excluded. Remote CLI targets are unsupported and fail visibly.
+Use the [local backup and restore sequence](docs/backup-and-export.md#export-and-restore-a-local-copy), including its offline integrity and round-trip check. After an upgrade run `rer build`; with dev stopped, `rer export --output exports/mango.rer` creates a new private archive. It contains every product D1 table and original R2 asset with metadata: contacts, consent, surviving opt-outs, source records, campaigns/revisions, approvals, outcomes, settings, audit and import history. Attribution profiles carry no login authority. Auth sessions/tokens, owner-claim admission, outbox, transfer bookkeeping, secrets/provider credentials and queue transport envelopes and installation-local scheduler observations are excluded. Remote CLI targets are unsupported and fail visibly.
 
-Back up matching private settings separately, including contact and signing authority. The archive binds restoration to their fingerprint and cannot recover them. Copy the archive and private settings into a new empty local destination with no writer running, then run `rer import --input exports/mango.jsonl --yes`. The shared CLI locks state, applies migrations and validates/stages data before atomic restoration; wrong schema, integrity, key fingerprint or nonempty destinations are refused. Re-export to a new filename and compare content before ordinary setup and fresh sign-in. Reconfigure provider inputs separately; never rotate authority during restore.
+Back up matching private settings separately, including contact and signing authority. The archive binds restoration to their fingerprint and cannot recover them. Copy the archive and private settings into a new empty local destination with no writer running, then run `rer import --input exports/mango.rer --yes`. The shared CLI locks state, applies migrations and validates/stages data before atomic restoration; wrong schema, integrity, key fingerprint or nonempty destinations are refused. Re-export to a new filename and compare content before ordinary setup and fresh sign-in. Reconfigure provider inputs separately; never rotate authority during restore.
 
 The authenticated transfer API enforces maintenance: product reads/writes and scheduled work stop, queue jobs retry, and only health/auth/transfer remain available. Erasure retires current snapshots and advances a source-wide epoch floor without retaining per-row hashes. Every older archive is refused against a known local floor or supplied current matching authority, even if it contains no erased row. Upgrade 0044 raises all known source floors, removes legacy journals and transfer metadata, and queues dynamic copies and unfinished transfer objects for idempotent retirement before application or native transfer work. Nonempty legacy journals are refused before staging. Native CLI restore enforces locally known floors; supplying current authority on a fresh destination uses the authenticated HTTP restore API. A cold offline destination cannot infer future erasure from an old archive alone. Offline backups remain subject to owner retention/privacy policy.
 

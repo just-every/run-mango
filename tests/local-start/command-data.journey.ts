@@ -3,6 +3,7 @@ import {expect,test} from '@playwright/test';
 import {readFile,writeFile,stat,access} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
+import {spawnSync} from 'node:child_process';
 import {authorityRuntime} from './authority-runtime.mjs';
 import {nativeDatabase} from './authority-data.mjs';
 
@@ -28,8 +29,15 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
     await writeFile(join(runtime.checkout,'.dev.vars'),settings,{mode:0o600});
     await runtime.command(['import','--input','exports/source.jsonl','--yes']);
     await runtime.command(['export','--output','exports/restored.jsonl']);
-    const closing=async(name:string)=>JSON.parse((await readFile(join(runtime.checkout,'exports',name),'utf8')).trim().split('\n').at(-1)!);
-    expect((await closing('restored.jsonl')).contentHash).toBe((await closing('source.jsonl')).contentHash);
+    const checkBackup=(...names:string[])=>spawnSync(process.execPath, [
+      'scripts/check-backup.mjs', ...names.map(name=>join('exports',name)),
+    ], {cwd:runtime.checkout,encoding:'utf8'});
+    const comparison=checkBackup('source.jsonl','restored.jsonl');
+    expect(comparison.status,comparison.stderr).toBe(0);
+    expect(JSON.parse(comparison.stdout)).toMatchObject({equal:true});
+    const archive=await readFile(join(runtime.checkout,'exports/source.jsonl'),'utf8');
+    await writeFile(join(runtime.checkout,'exports/truncated.jsonl'),archive.slice(0,archive.trimEnd().lastIndexOf('\n')+1),{mode:0o600});
+    expect(checkBackup('truncated.jsonl').status).toBe(2);
     expect((await stat(join(runtime.checkout,'exports/source.jsonl'))).mode&0o777).toBe(0o600);
     db=await nativeDatabase(runtime.checkout);
     try {expect(db.prepare("SELECT email,display_name FROM contacts WHERE id='command-contact'").get()).toMatchObject({email:'contact@example.test',display_name:'Retained contact'});}finally{db.close();}

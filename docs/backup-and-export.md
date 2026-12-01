@@ -46,9 +46,50 @@ The Audience CSV contains contacts only. It does not include:
 
 ## Export and restore a local copy
 
-With `dev` stopped, `rer export --output exports/mango.jsonl` writes a new private archive of a local copy. It holds every record in the database and every original file with its metadata: contacts, consent, opt-outs, saved segments, campaigns and their revisions, campaign images as their original files, approvals, delivery outcomes, settings, audit and import history. Operators appear only as names on that history and carry no sign-in. Sessions and sign-in links, the development outbox, secrets, provider credentials and installation-local scheduler observations are not in it. A restored new installation must observe its own first scheduler tick.
+With `dev` stopped, `rer export --output exports/mango.rer` writes a new private
+archive of a local copy. It holds the product records and original files with
+their metadata, including contacts, consent, opt-outs, saved segments,
+campaigns and revisions, campaign images, approvals, delivery outcomes,
+settings, audit and import history. Operators appear as historical
+attribution. Operator roles and credentials, provider connections and
+credentials, queue transport envelopes, and local scheduler observations
+are excluded. A restored installation observes its own first scheduler tick.
 
-To restore, copy the archive and your matching `.dev.vars` into a new, empty local copy with nothing running, then run `rer import --input exports/mango.jsonl --yes`. The archive is bound to the keys in that `.dev.vars` and cannot recover them. An archive from an earlier Mango version restores into a newer one: import replays the destination's own migration files to place the archive in their history, and the migrations since then may only add tables, columns with a default or indexes, or backfills that import replays. A copy whose database Run Edit Run Platform migrated (its `rer_migrations` ledger) restores in place without Wrangler: every migration file must match that ledger by SHA-256, and import refuses with `migration_ledger:unapplied:<file>` until Platform has applied it. Import refuses an archive from an unrelated or newer schema, a damaged archive, mismatched keys or a destination that already has data, and a refused import writes nothing. After a restore, sign in again with a fresh link. Sender evidence is tied to the installation's public address, provider credentials and keys, and every approval and send checks the provider and DNS again; a restored copy with a different address or provider key cannot send until it passes its own sender check. Opt-outs and suppressions do carry over, and provider events that arrive again after the move add no second fact. Restore runs with the ordinary app stopped: its maintenance mode refuses contact deletion, while the ordinary app refuses archive import and finalisation. Do not run separately configured app instances against the same data during a restore.
+1. Stop all writers, including `rer dev --stop` and `rer preview --stop`.
+   Run `rer build` for this source revision before exporting, particularly
+   after an update.
+2. Run `rer export --output exports/mango.rer`, then
+   `npm run backup:check -- exports/mango.rer`. The check reads the whole
+   archive and verifies the records, binary assets and integrity receipt.
+   Its report shows counts and the content hash. Store the archive, exact source
+   revision and matching private `.dev.vars` securely. Keep the private settings
+   separately protected with mode 0600. The archive cannot recover the contact
+   and signing authority tied to those settings.
+3. In a fresh checkout of the **same source revision**, run `rer install`
+   and `rer build`. Place the archive in its `exports/` directory and restore
+   the matching `.dev.vars`. Leave D1/R2 empty and the app stopped. Run
+   `rer import --input exports/mango.rer --yes` before ordinary setup.
+4. Before opening the app, run `rer export --output exports/restored.rer`
+   and `npm run backup:check -- exports/mango.rer exports/restored.rer`.
+   For a same-schema restore the content hashes should match even if archive
+   metadata differs. A difference exits 1. An unreadable or damaged archive
+   exits 2. If you are rehearsing an upgrade, compare the restored records and
+   assets you rely on after migration. Schema or backfill changes can change
+   the content hash.
+5. Run `rer setup` with the owner email saved in the local settings. Start with
+   `rer dev` and use its new private sign-in. Check the sender settings, a known
+   contact with consent and an opt-out, and a campaign with an original image.
+   Re-establish teammate access and provider connections separately. Sender
+   evidence must pass at the restored address before sending.
+
+For a restore directly onto newer source, import uses the archived migration
+ledger to find the matching point in the destination's history and replay
+supported forward changes. Preserve the original migration files. A
+Platform-migrated database must already have every destination migration
+recorded by SHA-256 in `rer_migrations`; pending migrations cause
+`migration_ledger:unapplied:<file>`. Import rejects an unrelated or newer
+schema, damaged archive, mismatched authority or a destination with product
+data. Keep other app processes away from the data throughout restoration.
 
 ## Erasure and older archives
 

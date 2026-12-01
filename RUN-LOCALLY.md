@@ -60,8 +60,7 @@ failure; check the command result and wait for `RER_READY` when starting dev.
 ## Install for a real owner
 
 rer itself needs Node 22 or later already installed (nodejs.org, `brew install node` or nvm).
-Pinned rer 0.2.85 selects and acquires Node 22.20.0 and pnpm 10.12.4 for this
-checkout; neither needs a separate manual install. To install with a real owner
+rer selects the project pins in [package.json](package.json). To install with a real owner
 mailbox, run the verbs yourself from the runnable
 edition's root: install locked dependencies, prepare its local owner, then start
 development:
@@ -153,7 +152,7 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The nav and title read Mango Dev. Use `dev --as PERSONA` for another persona or `signed-out`; there is no injected bar or outbox, and local mail is silently suppressed.
+computer. The nav and title read Mango Dev. Use [`rer dev --as author`](docs/team-and-settings.md#rehearse-with-a-local-author) for a narrower role or `rer dev --as signed-out`; there is no injected bar or outbox, and local mail is silently suppressed.
 
 Dev and preview are managed servers. Dev returns once ready and serves source edits in the background; `--foreground` keeps it attached. Use `rer dev --stop` or `rer preview --stop` to stop them. `--idle-timeout SECONDS` sets inactivity cleanup. Compatible repeated starts reuse the registered server, print readiness and exit. Preview serves a fixed build.
 Both retain the same owner and `.wrangler/state`.
@@ -206,7 +205,7 @@ legacy local mail records, CLI and installer bookkeeping, and generated private 
 keeps source, dependencies, exports and deployment receipts. It refuses active
 operations and ambiguous or linked state.
 
-Local export creates a private archive with an integrity receipt and explicit
+Follow the [backup and restore sequence](docs/backup-and-export.md#export-and-restore-a-local-copy) to verify an archive and rehearse recovery. Local export creates a private archive with an integrity receipt and explicit
 exclusions. Import validates the archive and restores into an empty destination.
 After import, run setup to establish the owner and local configuration. Auth,
 legacy local mail records, private settings and transient runtime state are excluded. Remote
@@ -219,10 +218,11 @@ then commit locally with `git add src/ext/config.ts` and
 needed; deploy refuses uncommitted tracked changes.
 `rer deploy --dry-run` validates and builds locally without a
 provider request. The default environment is `production`; select another with
-`--environment NAME`. Pinned rer 0.2.85 claims the first hosted owner after the
+`--environment NAME`. The pinned rer claims the first hosted owner after the
 health check and removes the one-time setup token. Repeated deployments retain
 the existing owner. Preserve your private inputs, receipt, backups and local
-customizations when updating: run `git pull --ff-only`, then
+customizations when updating. Follow [Adapt and upgrade](ADOPTING.md) to merge
+and verify upstream changes on a candidate. Then run
 `rer deploy --environment NAME` for the same environment with the same private
 inputs loaded. rer installs locked dependencies; no separate owner claim or
 manual dependency installation is required. Local validation does not establish provider acceptance,

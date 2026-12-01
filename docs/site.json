@@ -102,6 +102,14 @@
   ],
   "githubOnly": [
     {
+      "source": "ADOPTING.md",
+      "reason": "Git and recovery workflow for coding agents maintaining an adapted seed"
+    },
+    {
+      "source": "examples/atlas-robotics/README.md",
+      "reason": "Fictional working example for owners adapting a source checkout"
+    },
+    {
       "source": "ACCEPTANCE.md",
       "reason": "Release evidence gates for the contract clauses, for maintainers"
     },
