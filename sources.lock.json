@@ -9423,7 +9423,7 @@
       "executable": false
     },
     "tests/campaign-assets.spec.ts": {
-      "sha256": "7e7d80ae30657ef92e62334d5cd1898986ab508f16754b8469078728069ffc69",
+      "sha256": "4edc753a818b382dcb5299ad61019353482ca1400031b8a47ae24d7312a9e441",
       "executable": false
     },
     "tests/campaign-authoring/advisory-worker.ts": {

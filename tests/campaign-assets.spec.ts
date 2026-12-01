@@ -10,8 +10,9 @@ import { png, pngHeaderOnly } from './support/images';
 import { createDatabase } from '../src/core/platform/db/client';
 import { createBlobStore } from '../src/core/platform/blobs';
 import { runApprovalChecks } from '../src/core/features/lifecycle/checks';
-import type { LifecycleRepository } from '../src/core/features/lifecycle/repository';
-import type { CampaignRevisionSnapshot, LifecyclePlatform } from '../src/core/features/lifecycle/types';
+import { createLifecycleRepository } from '../src/core/features/lifecycle/repository';
+import { planRecipientLocalSteps } from '../src/core/features/lifecycle/schedule';
+import type { CampaignRevisionSnapshot, FrozenCandidate, LifecyclePlatform } from '../src/core/features/lifecycle/types';
 
 const limits = JSON.parse(readFileSync('seed.json', 'utf8')).limits;
 type Runtime = Awaited<ReturnType<typeof portabilityRuntime>>;
@@ -176,7 +177,7 @@ test('[CAMP-012] approval verifies this deployment\'s own images in storage, nev
       mailSender: { displayName: 'Mango', fromEmail: 'offers@example.test', replyToEmail: 'help@example.test', physicalAddress: '5 Main Street' } },
     linkInspector: { async inspect(url: string) { inspected.push(url); return { ok: url.startsWith('https://shop.example.test/'), finalUrl: url, detail: 'Network edge fake' }; } },
   } as unknown as LifecyclePlatform;
-  const repository = { async reputation() { return { delivered: 0, complained: 0, hardBounced: 0, attempted: 0, complaintRate: 0, hardBounceRate: 0 }; } } as unknown as LifecycleRepository;
+  const repository = createLifecycleRepository(platform.database);
   const offer = 'https://shop.example.test/offer';
   async function approve(imageHash: string) {
     const src = new URL(`/media/${imageHash}`, publicBaseUrl).toString();
@@ -191,8 +192,11 @@ test('[CAMP-012] approval verifies this deployment\'s own images in storage, nev
       steps: [{ id: 'step', channel: 'email', sequence: 0, timezone: 'Etc/UTC', scheduledAt: now, sendByAt: new Date(now.getTime() + 86400000), whyThisTime: 'Fixture' }],
       links: [{ id: 'link', label: 'Offer', destinationUrl: offer, sequence: 0 }],
     };
-    const result = await runApprovalChecks({ snapshot, platform, repository, now,
-      candidates: [{ contactId: 'contact', contactIdentityKey: 'contact', channels: { email: { destination: 'reader@example.test', consents: [{ destination: 'reader@example.test', brandOrLegalSender: 'Mango', category: 'offers', jurisdiction: 'email' }] } } }] });
+    const candidates: FrozenCandidate[] = [{ contactId: 'contact', contactIdentityKey: 'contact', channels: {
+      email: { destination: 'reader@example.test', consents: [{ destination: 'reader@example.test', brandOrLegalSender: 'Mango', category: 'offers', jurisdiction: 'email' }] },
+    } }];
+    const {schedule} = planRecipientLocalSteps(snapshot.steps, candidates, now);
+    const result = await runApprovalChecks({ snapshot, platform, repository, now, candidates, recipientLocalSchedule: schedule });
     return { src, checks: new Map(result.checks.map(item => [item.kind, item])) };
   }
   const stored = await approve(asset.sha256);
