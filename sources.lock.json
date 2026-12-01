@@ -2723,7 +2723,7 @@
       "executable": false
     },
     "scripts/verification/test-budget.mjs": {
-      "sha256": "0c28ea0edd58c4afc605349dfff58136da8e12ecc8ca2800cb98c6178666e9a4",
+      "sha256": "85136e4552c995aea9f296c5ed4b140062597763e6dfc31e321a51641d0aa2b8",
       "executable": false
     },
     "scripts/verification/time-command.mjs": {
@@ -10311,7 +10311,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "131465cd22243ddf8cdbff3df33d353b5d215a3d21addd5eea5a73040a3b2f4f",
+      "sha256": "b140dfb105e1797ed08f6884b3b44fe79e1bf239e9b44a77d2507f45aeb2a288",
       "executable": false
     },
     "vite.config.ts": {

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { run } from 'node:test';
 import { spec } from 'node:test/reporters';
 import { configs, playwrightSelection } from './plan.mjs';
@@ -21,7 +21,9 @@ function countBrowserStage(stage) {
 }
 
 const browserCases = Object.keys(configs).reduce((count, stage) => count + countBrowserStage(stage), 0);
-const operations = run({ files: ['operations/deploy-optional-secrets.test.mjs', 'operations/mail-off.test.mjs'] });
+const operationFiles = globSync('operations/**/*.test.mjs').sort();
+if (!operationFiles.length) throw new Error('No Node operations tests found');
+const operations = run({ files: operationFiles });
 let summary;
 operations.on('test:summary', result => {
   if (!result.file) summary = result;

@@ -8,8 +8,8 @@ export/restore. `pnpm test` runs routine tests without repeating static checks
 and the build. Install Chromium once with `pnpm exec playwright install chromium`
 before browser checks.
 
-Verify runs on branch pushes. It builds once, checks the built output and hydration,
-and share that production build with eleven jobs of whole public-door journeys, including the newer safety
+Branch pushes start routine Verify. It builds once, checks the built output and hydration,
+and shares that production build with eleven jobs of whole public-door journeys, including the newer safety
 and complete phone journeys retained from main.
 `scripts/verification/plan.mjs` declares the file selections for each job; files
 run with bounded workers against separate installations. Shared mutable browser
@@ -59,7 +59,8 @@ migration custody, erasure, delivery evidence and native restore flows retain
 their behaviour assertions. One phone smoke uses a 390-pixel viewport; other
 browser journeys use 1440 pixels. `test-budget.json` records the 200-case cap
 and the last measured count. `node scripts/verification/test-budget.mjs` lists
-the routine and nightly Playwright cases and runs the Node operations cases.
+the routine and nightly Playwright cases and discovers and runs the Node tests
+under `operations/` that match `*.test.mjs`.
 The static verification stage enforces the cap. Prove changed public flows and
 fold useful behaviour into a surviving journey before deleting duplicate
 coverage. Do not add copy, version, hash, file-list or presentation-threshold
