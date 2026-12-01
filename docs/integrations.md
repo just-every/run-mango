@@ -53,7 +53,7 @@ curl --fail-with-body "$MANGO_URL/api/integrations/v1/events?cursor=0&limit=50" 
 
 Each event has a stable `id`, increasing `sequence`, `type` (`unsubscribe`, `bounce`, `complaint` or `suppression`), `channel`, `email`, `contactId`, `cause` and `occurredAt` in milliseconds since the Unix epoch. An empty page keeps the cursor. Deduplicate by event ID, record no-email against the matching donor, and save the page cursor in the same durable client operation where possible. Re-reading a cursor gives the same events, so interruption is safe. Events erased with a contact disappear; sequence gaps are normal. An unmatched provider event can have no readable email, to preserve Mango's erasure protection; skip it when no destination is available. Email bounces are delivered as facts, including soft bounces: the client can conservatively mark no-email or use the cause to apply its own policy. Mango's own suppression policy still governs its sends.
 
-This feed includes confirmed unsubscribe clicks, mailbox one-click unsubscribes and verified provider events. This pull API provides a replayable cursor. Configure push delivery separately in Outbound webhooks. Poll it before preparing an audience and before sending from the client. Do not reflect an imported refusal into an endless new refusal event.
+This feed includes confirmed unsubscribe clicks, mailbox one-click unsubscribes and verified provider events. This pull API provides a replayable cursor. Configure push delivery separately in [Outbound webhooks](#outbound-webhooks). Poll it before preparing an audience and before sending from the client. Do not reflect an imported refusal into an endless new refusal event.
 
 ## Dispatch an approved segment campaign
 
@@ -68,21 +68,7 @@ curl --fail-with-body "$MANGO_URL/api/integrations/v1/campaigns/CAMPAIGN_ID/send
 
 This preserves approval, the frozen audience, schedule, provider readiness and last-moment suppression checks. It cannot approve, change a revision, bring a schedule forward or send to an arbitrary address. A request accepted for queueing is not a delivery receipt. See [Approval and sending](approval-and-sending.md).
 
-## Errors and hosting
-
-Missing or revoked credentials return `401`; missing scopes return `403`; invalid input returns `400`; a conflict with approval, consent or a segment returns `409`. Rate-limited requests return `429` with `Retry-After`. Wait before retrying. Do not retry a send with a changed campaign revision to bypass an approval conflict.
-
-Subscriber writes and the inbound change feed need no outbound provider request. Outbound webhook delivery requires HTTPS egress to the selected endpoint and DNS resolver. Self-hosted installations can use the scoped API with their configured sending connection. A connection cannot grant access to the hosting account or its operator session.
-
-## Stripe
-
-An Owner connects Stripe in Settings with a restricted key granting read access to customers, charges and PaymentIntents (and, for a paid tier, write access to Checkout Sessions and read access to Prices and Subscriptions), and the webhook signing secret. Mango shows test/live mode, the key’s last four characters and the connecting operator/time. Only Owners can connect, replace or disconnect. Both secrets are encrypted under the installation signing key, never returned by the API and excluded from account exports. Restore requires reconnecting Stripe in the destination. Keep the installation signing key safe.
-
-Configure Stripe to send customer, payment-intent, charge, Checkout session, invoice, subscription and refund events to `/webhooks/commerce/stripe` on your Mango origin. Match test/live mode to the key. Mango verifies Stripe-Signature over the exact request bytes with a five-minute tolerance before reading the event, refuses mode mismatches and imports allowlisted facts through `commerce.store.v1`. Event identity is Stripe’s event id; a replay adds no event. Customers resolve by their Stripe customer’s email, without granting marketing consent. A cancellation still applies by subscription id when Stripe has deleted the customer; Mango retains the existing contact association where available and never invents an address or consent. When a verified event needs a Stripe read during a Stripe outage, Mango answers with a retryable failure and records one failed operation carrying Stripe’s error on the Store page; Stripe’s retry after recovery imports it once.
-
-The connection declares customer, payment, checkout-session, subscription and refund sources. Timelines include subscription.started, subscription.renewed, subscription.past_due and subscription.canceled facts; invoice.payment_failed is recorded as a payment failure, and past_due is recorded only from Stripe’s subscription status. Payment Links use the same Checkout event format. These are positive observations, not an exhaustive store snapshot or proof that an absent event did not occur. Renewal reminders that start from Stripe subscription events are not available yet, and the connection has not yet been tried against a live Stripe account.
-
-### Outbound webhooks
+## Outbound webhooks
 
 An Owner can open **Settings → Integration credentials → Outbound webhooks**, enter a public HTTPS endpoint and choose the events it should receive. Use an endpoint you control or trust with your installation’s contact IDs. Mango accepts public hostnames on the default HTTPS port, checks public DNS before delivery and refuses redirects. Each endpoint has its own signing secret. Save it when you subscribe and put it in the receiver’s private configuration. Disable an endpoint to stop new deliveries and retries. To replace a secret or change the event selection, disable the endpoint and subscribe again. New subscriptions receive future events.
 
@@ -102,6 +88,20 @@ Mango sends an HTTP POST with a JSON body containing `version`, `id`, `type`, `o
 Verify `Mango-Signature` against `v1=` followed by the lowercase hex HMAC-SHA256 of `Mango-Timestamp + "." + rawBody`. Use the displayed secret as UTF-8 text and compare signatures in constant time before acting. Check that the timestamp (Unix seconds) is recent and that the signed body’s `id` matches `Mango-Event-Id`. The body, event ID and `Idempotency-Key` are stable across retries. The timestamp and signature are recomputed for each attempt.
 
 Return a 2xx response after durably accepting the event. Keep a record of processed event IDs and return 2xx for any repeat of a processed event. Mango retries unacknowledged deliveries with exponential backoff for up to 24 hours from capture. The delivery log shows pending, delivered, disabled and expired deliveries with attempt times and HTTP outcomes. The log covers the most recent 30 days. Contact erasure removes related webhook history. Account exports exclude the local subscriptions, secrets and delivery history. Recreate subscriptions on a restored installation.
+
+## Errors and hosting
+
+Missing or revoked credentials return `401`; missing scopes return `403`; invalid input returns `400`; a conflict with approval, consent or a segment returns `409`. Rate-limited requests return `429` with `Retry-After`. Wait before retrying. Do not retry a send with a changed campaign revision to bypass an approval conflict.
+
+Subscriber writes and the inbound change feed need no outbound provider request. Outbound webhook delivery requires HTTPS egress to the selected endpoint and DNS resolver. Self-hosted installations can use the scoped API with their configured sending connection. A connection cannot grant access to the hosting account or its operator session.
+
+## Stripe
+
+An Owner connects Stripe in Settings with a restricted key granting read access to customers, charges and PaymentIntents (and, for a paid tier, write access to Checkout Sessions and read access to Prices and Subscriptions), and the webhook signing secret. Mango shows test/live mode, the key’s last four characters and the connecting operator/time. Only Owners can connect, replace or disconnect. Both secrets are encrypted under the installation signing key, never returned by the API and excluded from account exports. Restore requires reconnecting Stripe in the destination. Keep the installation signing key safe.
+
+Configure Stripe to send customer, payment-intent, charge, Checkout session, invoice, subscription and refund events to `/webhooks/commerce/stripe` on your Mango origin. Match test/live mode to the key. Mango verifies Stripe-Signature over the exact request bytes with a five-minute tolerance before reading the event, refuses mode mismatches and imports allowlisted facts through `commerce.store.v1`. Event identity is Stripe’s event id; a replay adds no event. Customers resolve by their Stripe customer’s email, without granting marketing consent. A cancellation still applies by subscription id when Stripe has deleted the customer; Mango retains the existing contact association where available and never invents an address or consent. When a verified event needs a Stripe read during a Stripe outage, Mango answers with a retryable failure and records one failed operation carrying Stripe’s error on the Store page; Stripe’s retry after recovery imports it once.
+
+The connection declares customer, payment, checkout-session, subscription and refund sources. Timelines include subscription.started, subscription.renewed, subscription.past_due and subscription.canceled facts; invoice.payment_failed is recorded as a payment failure, and past_due is recorded only from Stripe’s subscription status. Payment Links use the same Checkout event format. These are positive observations, not an exhaustive store snapshot or proof that an absent event did not occur. Renewal reminders that start from Stripe subscription events are not available yet, and the connection has not yet been tried against a live Stripe account.
 
 ### Paid tier
 

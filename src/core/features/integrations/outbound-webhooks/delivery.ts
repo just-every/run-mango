@@ -6,7 +6,7 @@ const backlogBatch = 12;
 const encoder = new TextEncoder();
 
 type Handoff = {
-  deliveryId: number; number: number; expiresAt: number; secret: string; url: string;
+  expiresAt: number; secret: string; url: string;
   eventId: string; type: string; occurredAt: number; contactId: string; details: string;
 };
 type Outcome = {code: string; status: number | null};
@@ -47,7 +47,7 @@ async function deliver(db: D1Database, id: number, sessionKey: string, checkHost
   ]);
   const attempt = claim.results[0]?.attempt_count;
   if (attempt === undefined) return;
-  const readAuthority = db.prepare(`SELECT d.id AS deliveryId,d.attempt_count AS number,d.expires_at AS expiresAt,s.secret_cipher AS secret,s.url,
+  const readAuthority = db.prepare(`SELECT d.expires_at AS expiresAt,s.secret_cipher AS secret,s.url,
     e.id AS eventId,e.type,e.occurred_at AS occurredAt,e.contact_id AS contactId,e.detail_json AS details
     FROM outbound_webhook_deliveries d JOIN outbound_webhook_subscriptions s ON s.id=d.subscription_id
     JOIN outbound_webhook_events e ON e.id=d.event_id

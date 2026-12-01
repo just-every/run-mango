@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 9 | 100 | 97 | 206 |
+| All | 36 | 183 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4305,7 +4305,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `INT-005` | Square | target | missing |  | not implemented |
 | `INT-006` | Stall and Orbit | target | missing |  | not implemented |
 | `INT-007` | Events and profiles API | target | done | `tests/go-live/sync-integrations.journeys.ts` — “[CONT-014][CONT-026][CONT-025] [INT-007][INT-014][INT-011][OPER-007][CONT-004][CONT-006] scoped custom events and client sync, replayable refusals and last-moment send suppression”; allowed subscription confirmation; missing consent refuses without a contact, address, profile, consent record, confirmation record or handoff. `tests/go-live/custom-event-journey.ts` — “proveCustomEvents”: concurrent idempotent client events, conflict refusal, rule-derived memberships, independent per-key allowances, event attribution and declared write scope. `tests/go-live/custom-property-journey.ts` — “proveCustomProperties”: attributed API property writes. | |
-| `INT-008` | Outbound webhooks | target | missing |  | not implemented |
+| `INT-008` | Outbound webhooks | target | done | `tests/go-live/outbound-webhooks.journeys.ts` — “[INT-008] owner subscriptions deliver signed events with durable retries and an attempt log”. The local Worker and HTTP receiver exercise all nine event types, including both conversion sources, stable signed retries across Cron ticks, expiry, owner access, and Settings delivery history. |  |
 | `INT-009` | Zapier and Crank | target | missing |  | not implemented |
 | `INT-010` | Segment | target | missing |  | not implemented |
 | `INT-011` | CRM sync | target | partial | `tests/go-live/sync-integrations.journeys.ts` · `docs/integrations.md` | Scoped subscriber sync and a cursor-paged refusal feed support a sibling CRM client. The Coffer client is supplied as a patch in the integration round, not landed in Coffer here. Full CRM field mapping UI and flow-created CRM tasks remain unmet. |

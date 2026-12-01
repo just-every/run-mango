@@ -140,7 +140,7 @@ test('[INT-008] owner subscriptions deliver signed events with durable retries a
     const unsubscribe = await site.control('/_golive/unsubscribe-link', {contactId});
     expect((await fetch(site.local(unsubscribe.url), {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'confirm=true'})).status).toBe(200);
 
-    const expected = ['clicked', 'confirmed', 'converted', 'flow.entered', 'flow.exited', 'form.submitted', 'message.sent', 'subscribed', 'unsubscribed'];
+    const expected = ['clicked', 'confirmed', 'converted', 'converted', 'flow.entered', 'flow.exited', 'form.submitted', 'message.sent', 'subscribed', 'unsubscribed'];
     expect((await log()).map(row => row.type).sort()).toEqual(expected);
     await Promise.all([site.control('/_golive/cron'), site.control('/_golive/cron')]);
     expect([...receipts.values()].every(attempts => attempts.length === 1)).toBe(true);
@@ -165,10 +165,12 @@ test('[INT-008] owner subscriptions deliver signed events with durable retries a
       expect(new Set(attempts.map(row => row.time)).size).toBe(3);
       expect(JSON.parse(attempts[0].raw)).toMatchObject({id: delivery.eventId, type: delivery.type, data: {contactId}});
     }
+    expect([...receipts.values()].map(attempts => JSON.parse(attempts[0].raw))
+      .filter(event => event.type === 'converted').map(event => event.data.source).sort()).toEqual(['custom', 'placed-order']);
 
     await section.getByRole('button', {name: 'Delivery log'}).click();
-    await expect(section.getByRole('heading', {name: 'Converted · Delivered'})).toBeVisible();
-    const conversionLog = section.locator('article').filter({hasText: 'Converted · Delivered'});
+    const conversionLog = section.locator('article').filter({hasText: 'Converted · Delivered'}).first();
+    await expect(conversionLog.getByRole('heading', {name: 'Converted · Delivered'})).toBeVisible();
     await expect(conversionLog.getByRole('listitem').filter({hasText: 'HTTP 503'})).toHaveCount(2);
     await expect(conversionLog.getByRole('listitem').filter({hasText: 'HTTP 204'})).toBeVisible();
     await section.getByRole('button', {name: 'Disable endpoint'}).click();
