@@ -12,6 +12,7 @@ import { CampaignStatusPill } from './campaign-status-pill';
 import { campaignStates, campaignStateLabel } from '../result-model';
 import { useCampaignCollection } from './data';
 import { dispositionLabel } from './result-copy';
+import { SponsorshipSlots } from './sponsorship-slots';
 
 export function CampaignsPage() {
   const filters = useSearch({from:'/app/campaigns'});
@@ -29,6 +30,7 @@ export function CampaignsPage() {
     </header>
     {data.marketingConnectionRequired ? <aside className="panel" role="status"><h2>Connect a newsletter provider</h2><p>Newsletters need your own SendGrid or Resend connection. Add the optional marketing connection in RER Configure, then verify your business sender in Settings. Managed mail handles sign-in and subscription confirmations.</p></aside> : null}
     <Can permission="draft.write"><NewCampaign open={starting} commerceEnabled={data.commerceEnabled} aiEnabled={data.aiEnabled} /></Can>
+    <Can permission="draft.write"><SponsorshipSlots /></Can>
     <section className="campaigns-history" aria-label="Campaign history">
       {!data.total ? <EmptyState id="campaigns-empty-title" title="Nothing drafted yet" art={<CampaignsEmptyArt />}><p>No campaigns yet. Start with New campaign.</p></EmptyState> : <div className="panel campaign-list">
         <div className="campaign-filters">

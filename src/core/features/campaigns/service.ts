@@ -11,6 +11,7 @@ import { proposalReviewSnapshot } from './review-snapshot';
 import { authoringSourceCheck, authoringSourceStatus } from './authoring-source-status';
 import { persistedProposalClaims, projectExclusionClaims, unavailableProposalClaims } from './persisted-proposal-claims';
 import type { LinkCheckInput, blockedLinkHosts } from '@/core/features/lifecycle/link-checks';
+import type { SponsorshipBooking } from './sponsorships';
 
 export function createCampaignService(
   repository: ReturnType<typeof createCampaignRepository>,
@@ -104,6 +105,10 @@ export function createCampaignService(
     },
 
     campaignDetail,
+    sponsorshipSlots: compositionRepository.sponsorshipSlots,
+    bookSponsorship(booking: SponsorshipBooking, actorId: string) {
+      return compositionRepository.saveDraft(booking.revisionId, {}, new Date(), true, actorId, { booking, actorId });
+    },
     async editSchedule(id:string,operatorId:string) {
       const detail=await campaignDetail(id);if(!detail?.revision)return undefined;
       const {revision,steps,links}=detail;

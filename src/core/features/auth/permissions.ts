@@ -76,6 +76,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/(?:forms(?:\/[^/]+(?:\/(?:publish|kiosk))?)?|audience\/signup)$/.test(p)) return 'form.manage';
   if (/^\/api\/audience\/segments(?:\/[^/]+)?$/.test(p)) return read ? 'segment.read' : 'segment.manage';
   if (/^\/api\/reusable-email-blocks(?:\/[^/]+(?:\/(?:place|placements))?)?$/.test(p)) return read ? 'campaign.read' : 'draft.write';
+  if (p === '/api/sponsorship-slots' && (read || verb === 'POST')) return 'draft.write';
   if (p === '/api/campaigns/export') return 'audience.export';
   if (p === '/api/audience/export') return 'audience.export';
   if (/^\/api\/audience\/(?:import[^/]*|archives|archive-preview|attestations)(?:\/|$)/.test(p)) return 'audience.import';
@@ -92,6 +93,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/insights(?:\/(?:open-tracking|attribution-policy|retention|deliverability|list-growth|campaign-performance))?$/.test(p)) {
     return read ? (location.searchParams.get('format') === 'csv' ? 'audience.export' : 'report.read') : 'settings.manage';
   }
+  if (read && /^\/api\/insights\/sponsorships(?:\/[^/]+)?$/.test(p)) return 'report.read';
   if (/^\/api\/campaigns\/[^/]+\/test-sends?$/.test(p)) return 'campaign.test';
   if (/^\/api\/campaigns\/[^/]+\/(?:recipients|clickers|engagement|results)$/.test(p) && read) {
     return location.searchParams.get('format') === 'csv' ? 'audience.export' : 'report.read';

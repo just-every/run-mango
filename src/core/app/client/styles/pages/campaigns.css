@@ -109,3 +109,5 @@
   .scheduled-head__art { display: none; }
   .step-result__timing { grid-template-columns: minmax(0, 1fr); }
 }
+.sponsorship-form { display: grid; gap: var(--sp-3); max-width: 32rem; }
+.sponsorship-form .muted-copy { margin: 0; }

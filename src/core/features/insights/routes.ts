@@ -5,6 +5,7 @@ import { createListGrowthRoutes } from './list-growth-routes';
 import { createRetentionRoutes } from './retention-routes';
 import { createCampaignReportRoutes } from './campaign-report-routes';
 import { createCampaignPerformanceRoutes } from './campaign-performance-routes';
+import { sponsorshipReportRoutes } from './sponsorship-report-routes';
 import type { Database } from '@/core/platform/db/client';
 import { Hono } from 'hono';
 
@@ -15,6 +16,7 @@ export function createInsightsRoutes(service: ReturnType<typeof createInsightsSe
   routes.route('/',savedReportRoutes(database));
   routes.route('/',createCampaignReportRoutes(database));
   routes.route('/',createCampaignPerformanceRoutes(database));
+  routes.route('/',sponsorshipReportRoutes(database));
   routes.route('/',createRetentionRoutes(database));
   routes.route('/',createListGrowthRoutes(database));
   routes.get('/insights', async context => {
