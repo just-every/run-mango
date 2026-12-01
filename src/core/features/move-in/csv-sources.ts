@@ -8,10 +8,10 @@ const key=(s:string)=>s.toLowerCase().replace(/[\s_-]/g,'');
 Object.assign(sourcePresets,brevoSourceNames);
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
-  const files=input.files.filter(f=>Object.hasOwn(sourcePresets,f.preset));
+  const files=input.files.filter(f=>Object.hasOwn(sourcePresets,f.preset)&&f.preset!=='brevo-blocklisted');
   if(!files.length)return [];
   const digest=await sha256(JSON.stringify(files.map(f=>({name:f.name,preset:f.preset,csv:f.csv}))));
-  return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,input.consent as AttestationScope,input.attestations??[],db);
+  return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);
 }
 const statuses:Record<string,string>={active:'subscribed',subscribed:'subscribed',unsubscribed:'unsubscribed',bounced:'suppressed','hard-bounced':'suppressed',cleaned:'suppressed',suppressed:'suppressed',complained:'suppressed',inactive:'non-subscribed',pending:'non-subscribed','non-subscribed':'non-subscribed',nonsubscribed:'non-subscribed',never_subscribed:'non-subscribed',never:'non-subscribed',unconfirmed:'non-subscribed'};
 const rank:Record<string,number>={subscribed:0,'non-subscribed':1,unsubscribed:2,suppressed:3};

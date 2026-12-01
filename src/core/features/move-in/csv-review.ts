@@ -17,7 +17,7 @@ export function csvCounts(plan:ImportPlan) {
 export function csvReview(plan:ImportPlan){
   const rows=plan.entries.map(e=>e.source.payload as unknown as NormalizedImportRow),records=rows.flatMap(r=>r.sourceAttestation?[r.sourceAttestation]:[]);
   const evidenceKinds:Record<string,number>={};
-  for(const entry of plan.entries){const row=entry.source.payload as unknown as NormalizedImportRow;const kind=entry.rejection?'rejected':row.incumbent&&row.status==='subscribed'?'incumbent-held':row.status==='subscribed'?'confirmed':'none';evidenceKinds[kind]=(evidenceKinds[kind]??0)+1;}
+  for(const entry of plan.entries){const row=entry.source.payload as unknown as NormalizedImportRow;const subscribed=entry.effects.length&&row.status==='subscribed';const kind=entry.rejection?'rejected':subscribed?(row.incumbent?'incumbent-held':'confirmed'):'none';evidenceKinds[kind]=(evidenceKinds[kind]??0)+1;}
   return {attestationSources:records.map(({sourceKey,sourceName,accepted,reason})=>({sourceKey,sourceName,accepted,reason})),evidenceKinds};
 }
 export async function recordCsvAttestations(db:D1Database,plan:ImportPlan,operator:{id:string;role:string},request:Request,local:boolean){
@@ -30,6 +30,14 @@ export function csvReconciliation(plan:ImportPlan){
   const summary=csvReview(plan),counts=csvCounts(plan);
   const cell=(value:unknown)=>String(value??'').replaceAll('|','\\|').replace(/[\r\n]+/g,' ');
   const extras=extrasOf(plan);
+  const evidence=new Map<string,{timeQuality:string;id:string;total:number}>();
+  for(const entry of plan.entries){
+    const row=entry.source.payload as unknown as NormalizedImportRow;
+    if(entry.rejection||!entry.effects.length||row.status!=='subscribed'||!row.incumbent)continue;
+    const {timeQuality,id}=row.incumbent,key=`${timeQuality}:${id}`;
+    const prior=evidence.get(key);
+    evidence.set(key,{timeQuality,id,total:(prior?.total??0)+1});
+  }
   const outcomes=plan.entries.map(entry=>{
     const row=entry.source.payload as unknown as NormalizedImportRow;
     const outcome=entry.rejection?'rejected':row.held?'updated':entry.effects.length
@@ -41,8 +49,11 @@ export function csvReconciliation(plan:ImportPlan){
     '## Reviewed totals','','| Input | Created | Updated | Rejected | Other |',
     '| ---: | ---: | ---: | ---: | ---: |',
     `| ${counts.input} | ${counts.created} | ${counts.updated} | ${counts.rejected} | ${counts.input-counts.created-counts.updated-counts.rejected} |`,'',
+    `Suppressed: ${counts.suppressed}. Unsubscribed: ${counts.unsubscribed}.`,'',
     '## Consent evidence','','| Kind | Rows |','| --- | ---: |',
     ...Object.entries(summary.evidenceKinds).map(([kind,total])=>`| ${cell(kind)} | ${total} |`),'',
+    ...(evidence.size?['| Incumbent time source | Attestation | Rows |','| --- | --- | ---: |',
+      ...[...evidence.values()].map(row=>`| ${cell(row.timeQuality)} | ${cell(row.id)} | ${row.total} |`),'']:[]),
     '## Source attestations','',
     ...summary.attestationSources.map(s=>`${s.sourceName}: ${s.accepted?'affirmed':s.reason??'not affirmed'}`),'',
     '## Source outlines and review snapshots','',...(extras?.notes??[]),

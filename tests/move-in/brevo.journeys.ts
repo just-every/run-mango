@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { providerEdge } from '../go-live/edge';
-import { json, type Installation } from '../go-live/harness';
+import { draftCampaign, json, type Installation } from '../go-live/harness';
 import { eventSigner } from '../go-live/sendgrid-events';
 import { openPage } from '../support/navigation';
 import { installation } from './support';
@@ -12,6 +12,7 @@ const fixtures = presets.map(preset => ({
   name: preset + '.csv',
   path: fileURLToPath(new URL('./fixtures/' + preset + '.csv', import.meta.url)),
 }));
+test.use({ timezoneId: 'UTC' });
 
 async function apply(site: Installation, cookie: string, fingerprint: string) {
   const result = await json(await site.call('/api/audience/imports', {
@@ -34,6 +35,14 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
     const site = await installation(edge, signer);
     try {
       const cookie = await site.open();
+      const blocklistOnly = await json(await site.call('/api/audience/import-preview', { method: 'POST', cookie, body: {
+        files: [
+          { name: 'empty.csv', preset: 'brevo-subscribed', csv: 'EMAIL;FIRSTNAME\r\n' },
+          { name: 'email-blocklist.csv', preset: 'brevo-blocklisted', csv: 'EMAIL\nrestricted@example.test\n' },
+        ],
+      } }), 200);
+      expect(blocklistOnly.counts).toMatchObject({ input: 1, created: 1, rejected: 0, suppressed: 1 });
+      expect(blocklistOnly.attestationSources).toEqual([]);
       const split = cookie.indexOf('=');
       await page.context().addCookies([{ name: cookie.slice(0, split), value: cookie.slice(split + 1), url: site.runtime.url }]);
       await openPage(page, site.runtime.url + '/app/audience/import');
@@ -63,13 +72,15 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
       };
 
       const initial = (await preview('Preview import')).review;
-      expect(initial.counts).toMatchObject({ input: 16, created: 11, updated: 0, rejected: 3, suppressed: 2 });
+      expect(initial.counts).toMatchObject({ input: 16, created: 11, updated: 0, rejected: 3, suppressed: 3, unsubscribed: 1 });
       expect(initial.evidenceKinds['incumbent-held']).toBeUndefined();
       expect(initial.columns).toMatchObject(fixtures.map(({ name }) => ({
         name, mapping: { email: 'EMAIL', first_name: 'FIRSTNAME', last_name: 'LASTNAME' },
       })));
       expect(initial.rows.find(row => row.email === 'clara@example.test')).toMatchObject({ status: 'non-subscribed' });
+      expect(page.getByLabel('Email in ' + fixtures[0].name, { exact: true })).toHaveCount(0);
       expect(initial.warnings.filter(warning => warning.includes('Duplicate destination'))).toHaveLength(2);
+      expect(initial.warnings.filter(warning => warning.includes('kept in the source CSV only'))).toHaveLength(2);
       expect(initial.rows.filter(row => row.reason)).toEqual(expect.arrayContaining([
         expect.objectContaining({ row: 5, reason: expect.stringContaining('Brevo EMAIL column') }),
         expect.objectContaining({ row: 6, reason: expect.stringContaining('valid address') }),
@@ -87,7 +98,9 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
       const exportTime = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
       await attestation.getByLabel('Export creation time', { exact: false }).fill(exportTime);
       const { review, input } = await preview('Preview import');
-      expect(review.rows.find(row => row.email === 'clara@example.test').incumbent).toMatchObject({
+      expect(review.attestationSources).toEqual([expect.objectContaining({ sourceName: subscribedName, accepted: true })]);
+      const clara = review.rows.find(row => row.email === 'clara@example.test');
+      expect(clara.incumbent).toMatchObject({
         evidenceAt: Date.parse(exportTime + 'Z'), timeQuality: 'time-unknown',
       });
 
@@ -107,6 +120,9 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
         { email: 'blank-name@example.test', display_name: 'blank-name@example.test', email_status: 'subscribed' },
         { email: 'both@example.test', display_name: 'Andrés Silva', email_status: 'suppressed' },
         { email: 'blocked@example.test', display_name: 'Zoë O’Sullivan', email_status: 'suppressed' },
+        { email: 'arjun@example.test', display_name: 'Arjun Patel', email_status: 'suppressed' },
+        { email: 'timezone@example.test', display_name: 'Noor Khan', email_status: 'non-subscribed' },
+        { email: 'sam@example.test', display_name: 'Sam Rivera', email_status: 'unsubscribed' },
       ]));
       expect(await site.count('contact_phones')).toBe(0);
       const history = await site.rows(`SELECT email,detail FROM contact_history JOIN contacts ON contacts.id=contact_history.contact_id
@@ -115,17 +131,35 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
       expect(JSON.parse(history[1].detail).fields).toMatchObject({
         birthday: '1988-05-04', organization: 'Plants, "Actually"',
         'last changed': '2026-09-11 13:20:45', 'creation date': '2025-07-18 09:01:12',
+        sms: '+61491570002', __mango_csv_encoding: 'mango-apostrophe-v1', __parse_error: "'original note",
       });
       const report = await site.call('/api/audience/imports/' + job.id + '/report', { cookie });
       expect(report.status).toBe(200);
-      expect(await report.text()).toContain('CSV row does not have the same number of fields as the header.');
+      const reconciliation = await report.text();
+      expect(reconciliation).toContain('CSV row does not have the same number of fields as the header.');
+      expect(reconciliation).toContain('Brevo attributes from this duplicate row were kept in the source CSV only.');
+      expect(reconciliation).toContain('Suppressed: 3. Unsubscribed: 1.');
+      expect(reconciliation).toContain(`| time-unknown | ${clara.incumbent.id} | 6 |`);
 
-      const replay = await json(await site.call('/api/audience/import-preview', { method: 'POST', cookie, body: input }), 200);
+      const reupload = {
+        ...input,
+        files: input.files.map(({ mapping, ...file }) => ({ ...file, mapping: { email: 'ORGANIZATION', phone: 'SMS', last_changed: 'LAST CHANGED' } })),
+        attestations: input.attestations.map(attestation => ({ ...attestation, nonce: crypto.randomUUID() })),
+      };
+      const replay = await json(await site.call('/api/audience/import-preview', { method: 'POST', cookie, body: reupload }), 200);
       expect(replay.fingerprint).toBe(review.fingerprint);
       const historyCount = await site.count('contact_history');
       expect((await apply(site, cookie, replay.fingerprint)).id).toBe(job.id);
       expect(await site.rows('SELECT email,display_name,email_status FROM contacts ORDER BY email')).toEqual(contacts);
       expect(await site.count('contact_history')).toBe(historyCount);
+
+      const campaign = await draftCampaign(site, cookie, 'Brevo audience review', [
+        'clara@example.test', 'both@example.test', 'arjun@example.test', 'timezone@example.test', 'sam@example.test',
+      ], new Date(Date.now() + 86400000));
+      const audience = await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`, {
+        method: 'POST', cookie, body: { revisionId: campaign.revisionId },
+      }), 200);
+      expect(audience).toMatchObject({ candidateCount: 5, eligibleCount: 1, incumbentHeldCount: 1 });
 
       const other = await installation(edge, signer);
       try {

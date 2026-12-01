@@ -1,7 +1,7 @@
 export type CsvRecord = Record<string, string>;
 
 /** RFC 4180 records, including embedded newlines and doubled quotation marks. */
-export function csvRows(csv: string, separator: ',' | ';' = ','): string[][] {
+export function csvRows(csv: string, separator: ',' | ';' = ',', keepEmptyFields = false): string[][] {
   const rows: string[][] = []; let row: string[] = []; let field = ''; let quoted = false; let closed = false;
   const input = csv.replace(/^\uFEFF/u, '');
   for (let index = 0; index < input.length; index++) {
@@ -12,16 +12,16 @@ export function csvRows(csv: string, separator: ',' | ';' = ','): string[][] {
       else field += char;
     } else if (char === separator || char === '\n' || char === '\r') {
       row.push(field); field = ''; closed = false;
-      if (char !== separator) { if (row.some(Boolean)) rows.push(row); row = []; if (char === '\r' && input[index + 1] === '\n') index++; }
+      if (char !== separator) { if ((keepEmptyFields && row.length > 1) || row.some(Boolean)) rows.push(row); row = []; if (char === '\r' && input[index + 1] === '\n') index++; }
     } else if (char === '"' && !field) quoted = true;
     else { if (closed && char.trim()) throw new Error('CSV contains text after a quoted field.'); field += char; }
   }
   if (quoted) throw new Error('CSV contains an unclosed quoted field.');
-  row.push(field); if (row.some(Boolean)) rows.push(row);
+  row.push(field); if ((keepEmptyFields && row.length > 1) || row.some(Boolean)) rows.push(row);
   return rows;
 }
-export function parseCsv(csv: string, separator: ',' | ';' = ','): CsvRecord[] {
-  const rows = csvRows(csv, separator);
+export function parseCsv(csv: string): CsvRecord[] {
+  const rows = csvRows(csv);
   if (rows.length < 2) throw new Error('CSV must include a header and at least one row.');
   const headers = rows[0].map(header => header.trim().toLowerCase());
   if (headers.some(header => !header)) throw new Error('CSV has an empty header.');

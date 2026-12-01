@@ -3,6 +3,7 @@ import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
 import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
+import {isBrevoPreset} from '../move-in/brevo-contacts';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
@@ -65,6 +66,7 @@ export function createAudienceImportService(platform: Platform) {
       const csvSources=Object.fromEntries(input.files.flatMap(file=>{const id=sourceIdentity(file.preset,file.name),record=csvProof.find(r=>r.sourceKey===id.sourceKey);return record?[[file.name,{...record,exportCreatedAt:record.exportCreatedAt}]]:[];}));
       const incumbentSources=options.incumbentSources??csvSources;
       const normalized = normalizeImport(input,incumbentSources);
+      const brevoFiles = new Set(input.files.filter(file => isBrevoPreset(file.preset)).map(file => file.name));
       if(input.sourceExtras&&normalized.rows.length)normalized.rows[0].sourceExtras=input.sourceExtras;
       for(const proof of csvProof){const file=input.files.find(f=>sourceIdentity(f.preset,f.name).sourceKey===proof.sourceKey);const row=normalized.rows.find(r=>r.file===file?.name);if(row)row.sourceAttestation=proof;}
       const previewContext = {...context,storage:{...context.storage,database:previewDb}};
@@ -124,6 +126,9 @@ export function createAudienceImportService(platform: Platform) {
             effects.set(sourceId,{targetKind:'contact',targetId:native.id,value:native.snapshot as unknown as Json,...(current?{expectedRevision:current.revision}:{})});
           } catch(error) { row.reason=error instanceof Error ? error.message : 'Invalid audience row.'; }
         } else if (!row.reason) row.warnings.push('Duplicate destination combined with its most restrictive channel statuses in this import.');
+        if (!row.reason && brevoFiles.has(row.file) && winners.get(row.email) !== row) {
+          row.warnings.push('Brevo attributes from this duplicate row were kept in the source CSV only.');
+        }
         source.records.push({namespace:context.namespace,kind:'contact',sourceId,payload:row as unknown as Json,payloadHash:await sha256(canonicalJson(row)),artifactHash:artifacts.find(artifact=>artifact.name===row.file)!.sha256,location:{artifact:row.file,row:row.row}});
       }
       const plan = await planD1Import(source,{version:context.mappingVersion,map:record=>{
@@ -141,7 +146,21 @@ export function createAudienceImportService(platform: Platform) {
       // semantics affect a typed review; labels and unrelated definitions do not.
       const mappedKeys=new Set(input.files.flatMap(file=>Object.entries(file.mapping??{}).filter(([key,header])=>key.startsWith('property:')&&header).map(([key])=>key.slice(9))));
       const definitions=mappedKeys.size?(await propertyDefinitions(previewDb)).filter(d=>mappedKeys.has(d.key)).map(({key,type,options})=>({key,type,options})).sort((a,b)=>a.key.localeCompare(b.key)):undefined;
-      const sourceDigest=await sha256(canonicalJson({input,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
+      // Reopening the import form creates fresh attestation nonces. Bind a Brevo
+      // replay to the reviewed fields and answers so it can find the original job.
+      const brevoFiles = input.files.filter(file => isBrevoPreset(file.preset));
+      const brevoSources = new Set(brevoFiles.map(file => sourceIdentity(file.preset, file.name).sourceKey));
+      const reviewInput = brevoFiles.length ? {
+        ...input,
+        files: input.files.map(file => isBrevoPreset(file.preset)
+          ? { ...file, mapping: normalized.columns.find(column => column.name === file.name)!.mapping } : file),
+        ...(input.attestations ? { attestations: input.attestations.map(choice => {
+          if (!brevoSources.has(choice.sourceKey)) return choice;
+          const { nonce, ...answers } = choice;
+          return answers;
+        }) } : {}),
+      } : input;
+      const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(existing){
         // Reuse a review while every row still targets the same contact revision, or

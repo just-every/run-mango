@@ -1139,7 +1139,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "fabaee9a79c3c84b1292dbcfca5af7c4e0960ef562a0ce32f2f7f7b8efc42467",
+      "sha256": "d97d469b265d1d944252858173b934d5281953339d58c4d1990129a037dbe783",
       "executable": false
     },
     "docs/signup-and-consent.md": {
@@ -3219,7 +3219,7 @@
       "executable": false
     },
     "src/core/features/audience/csv.ts": {
-      "sha256": "2ee276141ebebba33fde877be3d0f14dee349c9fa79481e21a480875149cdac9",
+      "sha256": "42cc3daea0a3d8ee7fee4bece57dcbe079f98d2f2a06dbaa7992da6430553852",
       "executable": false
     },
     "src/core/features/audience/dormancy-policy.ts": {
@@ -3375,7 +3375,7 @@
       "executable": false
     },
     "src/core/features/audience/import-normalize.ts": {
-      "sha256": "e5313b83d0ef8d9a49fbc8ecd2701bda1a5b0f2eb3eec55051a124de40b222e5",
+      "sha256": "5806f8a79f46ca6cfbd5005f372045fadedcb65889d8674a4508e8a757208a54",
       "executable": false
     },
     "src/core/features/audience/import-opt-out-lines.ts": {
@@ -3411,7 +3411,7 @@
       "executable": false
     },
     "src/core/features/audience/import-service.ts": {
-      "sha256": "9518b1aa4ffa8a117e680872073657a264e423830b5fec05d1b8f8dcc0dcc554",
+      "sha256": "72f631b58b15856bdbde86b01c79661835d0ebbfd19da9e125541c516303f322",
       "executable": false
     },
     "src/core/features/audience/import-snapshot.ts": {
@@ -3643,7 +3643,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/audience-import-source-form.tsx": {
-      "sha256": "fb8fa97e5afd8f23c00502e251617eb7814bc2ed773e1ae2a176ba4a1dfa7ed1",
+      "sha256": "cfdfaebd7a87d4ba9d60dde3090f06f5d3b2f28e55f111c5c3d80a1cee90c8c7",
       "executable": false
     },
     "src/core/features/audience/ui/audience-import-types.ts": {
@@ -5435,7 +5435,7 @@
       "executable": false
     },
     "src/core/features/move-in/brevo-contacts.ts": {
-      "sha256": "0b547a5a6623a4043a3f8e5f209b30dd00424aeb25fac42a6a10a15bfb8bd807",
+      "sha256": "e869ee3de06c4064e5f6bb3b9cf3fea5644b13fef0555e237d36debe1f8a0a5d",
       "executable": false
     },
     "src/core/features/move-in/conversion-report.ts": {
@@ -5443,11 +5443,11 @@
       "executable": false
     },
     "src/core/features/move-in/csv-review.ts": {
-      "sha256": "996e5ef268a4ef948d335c43e6b076b34740d84fa1c6fe56bc03d1cc9b0d7ef8",
+      "sha256": "1ec1617ad2f8df8b341237cd94c2f8ae477ba4b2094413fc45b7d12cfecdfd10",
       "executable": false
     },
     "src/core/features/move-in/csv-sources.ts": {
-      "sha256": "4abf0a8e54b25116a6fd711ea25da28cc737384b3ace315a5a4093ebf618a4d5",
+      "sha256": "5cf936c2123f03e1cdaedea6084475efd3e8a3665fd6e50f9e7fa8a9dc43e4c7",
       "executable": false
     },
     "src/core/features/move-in/html-import.ts": {
@@ -9919,7 +9919,7 @@
       "executable": false
     },
     "tests/move-in/brevo.journeys.ts": {
-      "sha256": "7870d2c3e102d6387b7dab8f381be578d7be4a1402a09847e4b642b3f6e03226",
+      "sha256": "ef5305c65eb152277b29aa9110aef3c3daacd1186762bf13770c2ed0303264e0",
       "executable": false
     },
     "tests/move-in/csv-rules-journey.ts": {
@@ -10015,7 +10015,7 @@
       "executable": false
     },
     "tests/move-in/fixtures/brevo-subscribed.csv": {
-      "sha256": "ad28aa6bc4c0de1799d9dd2c7b3d76257237ae98b0f0f02535fc6c3eb078fa7b",
+      "sha256": "074f9e4f170e5431dd0951ff05e17f484bb80f92d6aa32f86597f127b5588d95",
       "executable": false
     },
     "tests/move-in/held.flow.ts": {
