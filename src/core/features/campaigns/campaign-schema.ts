@@ -1,3 +1,4 @@
+import type { SubjectTest } from './subject-test';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const campaigns = sqliteTable(
@@ -23,6 +24,8 @@ export const campaignRevisions = sqliteTable(
     state: text('state').notNull(),
     name: text('name').notNull(),
     emailSubject: text('email_subject').notNull(),
+    subjectTest: text('subject_test_json', { mode: 'json' }).$type<SubjectTest>(),
+    subjectTestEndsAt: integer('subject_test_ends_at', { mode: 'timestamp_ms' }),
     emailBody: text('email_body').notNull(),
     emailText: text('email_text').notNull(),
     preheader: text('preheader').notNull(),

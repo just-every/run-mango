@@ -29,6 +29,7 @@ const revisionColumns: Record<MutableRevisionField, string> = {
   name: 'name',
   audienceRule: 'audience_rule',
   emailSubject: 'email_subject',
+  subjectTest: 'subject_test_json',
   emailBody: 'email_body',
   emailText: 'email_text',
   preheader: 'preheader',
@@ -56,7 +57,8 @@ function draftGuard(revisionId: string, savedAt: Date) {
 
 function revisionUpdate(composition: DraftComposition, updatedAt: Date, revisionId: string, savedAt: Date) {
   const fields = (Object.keys(revisionColumns) as MutableRevisionField[]).flatMap((field) =>
-    composition[field] === undefined ? [] : [[revisionColumns[field], composition[field]] as const],
+    composition[field] === undefined ? [] : [[revisionColumns[field],
+      field === 'subjectTest' && composition.subjectTest !== null ? JSON.stringify(composition.subjectTest) : composition[field]] as const],
   );
   const assignments = [...fields.map(([column]) => `${column} = ?`), 'updated_at = MAX(updated_at + 1, ?)'];
   const values = [...fields.map(([, value]) => value), updatedAt.getTime()];

@@ -201,7 +201,7 @@
     },
     {
       "id": "campaign-results",
-      "description": "Reports campaign history, engagement, attribution, cost, tracked-link activity, and deliverability without presenting forecasts as facts. Optional privacy-sensitive open estimates require a persisted operator opt-in in Insights and are disabled by default. A signed first-party /o/:token pixel counts at most one image-load estimate per recipient-step, never reads or delivery, click, attribution or confidence evidence. Disabling revokes old tokens, and contact erasure removes recipient-specific tokens and facts.",
+      "description": "Reports campaign history, engagement, attribution, cost, tracked-link activity, and deliverability without presenting forecasts as facts. Single-email subject-line tests declare a click-rate sample-size plan before approval and report accepted sample sizes, observed differences and confidence intervals at their fixed cutoff. Optional privacy-sensitive open estimates require a persisted operator opt-in in Insights and are disabled by default. A signed first-party /o/:token pixel counts at most one image-load estimate per recipient-step, never reads or delivery, click, attribution or confidence evidence. Disabling revokes old tokens, and contact erasure removes recipient-specific tokens and facts.",
       "clauses": [
         "RESULT-001",
         "RESULT-002",
@@ -253,7 +253,7 @@
     "Store transactional messaging (order, shipping, and account notifications)",
     "Autonomous sends",
     "Visual journey automation",
-    "A/B and multivariate testing",
+    "Multivariate testing and A/B tests beyond single-email subject lines",
     "Predictive send-time models",
     "Multi-touch attribution",
     "Purchased-list prospecting",

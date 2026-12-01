@@ -2,8 +2,9 @@ import type { Database } from '@/core/platform/db/client';
 import { digestJson } from './digest';
 
 type Row = Record<string, string | number | null>;
-const volatile = new Set(['created_at', 'updated_at', 'state', 'content_digest', 'approved_at', 'approved_by_operator_id']);
-const content = (row: Row) => Object.fromEntries(Object.entries(row).filter(([key]) => !volatile.has(key)));
+const volatile = new Set(['created_at', 'updated_at', 'state', 'content_digest', 'approved_at', 'approved_by_operator_id', 'subject_test_ends_at']);
+const content = (row: Row) => Object.fromEntries(Object.entries(row).filter(([key, value]) =>
+  !volatile.has(key) && (key !== 'subject_test_json' || value !== null)));
 
 /** Bind all saved content, including audience, sender, schedule and destinations. */
 export async function advisorySnapshot(database: Database, revisionId: string) {

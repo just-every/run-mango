@@ -13,7 +13,7 @@ const contentBlocks = new Set(['p', 'div', 'li', 'blockquote', 'td', 'th', 'h1',
 const hasBlock = (nodes: EmailNode[]): boolean => nodes.some(node => node.kind === 'element' && (contentBlocks.has(node.tag) || hasBlock(node.children)));
 
 /** Editorial guidance only. HTML safety, contrast and required content are separate blocking checks. */
-export function emailContentAdvisories(revision: AdvisoryRevision): ApprovalCheck[] {
+export function emailContentAdvisories(revision: AdvisoryRevision, subjectVariants?: readonly string[]): ApprovalCheck[] {
   const findings = new Map<string, string[]>();
   const add = (kind: string, detail: string) => findings.set(kind, [...(findings.get(kind) ?? []), detail]);
   const spam = (text: string, location: string) => {
@@ -48,7 +48,8 @@ export function emailContentAdvisories(revision: AdvisoryRevision): ApprovalChec
   const {nodes} = parseEmailHtml(revision.emailBody);
   if (!hasBlock(nodes)) spam(textOf(nodes), 'HTML body');
   visit(nodes, 'HTML body');
-  spam(revision.emailSubject, 'Email subject');
+  if (subjectVariants) subjectVariants.forEach((subject, index) => spam(subject, `Subject line ${index + 1}`));
+  else spam(revision.emailSubject, 'Email subject');
   spam(revision.preheader, 'Preheader');
   spam(revision.emailText, 'Plain-text body');
   return [...findings].map(([kind, details]) => ({kind, status: 'advisory', blocking: false,

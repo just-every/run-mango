@@ -1,3 +1,4 @@
+import type { SubjectTestResult } from '@/core/features/campaigns/subject-test';
 import {sql} from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
@@ -10,6 +11,7 @@ export const stepDispatches = sqliteTable('step_dispatches', {
   startedAt: integer('started_at', { mode: 'timestamp_ms' }),
   completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
   estimatedCompletionAt: integer('estimated_completion_at', { mode: 'timestamp_ms' }),
+  subjectTestResult: text('subject_test_result_json', { mode: 'json' }).$type<SubjectTestResult>(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
@@ -53,6 +55,7 @@ export const recipientSteps = sqliteTable(
     lastErrorCode: text('last_error_code'),
     lastErrorDetail: text('last_error_detail'),
     outboundRequestJson: text('outbound_request_json'),
+    subjectTestVariant: integer('subject_test_variant'),
     sendByAt: integer('send_by_at', { mode: 'timestamp_ms' }).notNull(),
     terminalAt: integer('terminal_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),

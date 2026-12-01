@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 8 | 102 | 96 | 206 |
+| All | 35 | 185 | 96 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4265,11 +4265,11 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `FLOW-014` | Priority and cross-message frequency | target | missing |  | not implemented |
 | `FLOW-015` | Sequences | target | missing |  | not implemented |
 | `FLOW-016` | Flow portability | target | missing |  | not implemented |
-| `EXP-001` | Campaign A/B tests | target | missing |  | not implemented |
+| `EXP-001` | Campaign A/B tests | target | partial | `tests/go-live/subject-test.journeys.ts` exercises approval of three subject lines, frozen allocation and cutoff dispatch to the remainder. | Single-email subject variants use unique click rate. Preheader, sender name, content, send-time variants and other winner metrics remain open. |
 | `EXP-002` | Multivariate tests | target | missing |  | not implemented |
 | `EXP-003` | Flow splits and flow holdouts | target | missing |  | not implemented |
 | `EXP-004` | Global holdout | target | missing |  | not implemented |
-| `EXP-005` | Honest test statistics | target | missing |  | not implemented |
+| `EXP-005` | Honest test statistics | target | partial | `tests/go-live/subject-test.journeys.ts` exercises the sample-size calculator, immutable approved effect and cutoff reporting. A small click-rate lead sends the default. A sufficiently powered and reliable lead sends the winner. | Local journey covers fixed-cutoff subject-line tests. Wider experiment types and hosted provider evidence remain open. |
 | `EXP-006` | Send-time optimization | target | missing |  | not implemented |
 | `SMS-001` | US SMS through Twilio | target | partial | `src/core/platform/adapters/mobile-message.ts` | acceptance not yet met: The go-live journey with a Twilio edge sends an approved SMS step, ingests signed delivered and undelivered callbacks once each, and a replayed callback adds no fact, run on a connection made through SMS-008; done only once SMS-008 is done. |
 | `SMS-002` | Carrier registration status | target | missing |  | not implemented |

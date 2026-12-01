@@ -1,6 +1,7 @@
 import { emailContentAdvisories } from '@/core/features/campaigns/email-advisories';
 import { emailSizeAdvisory } from '@/core/features/campaigns/email-size-advisory';
 import { savedEmailSize } from '@/core/features/campaigns/saved-email-size';
+import { storedSubjectTestSchema } from '@/core/features/campaigns/subject-test';
 import type { EmailSizeOptions } from '@/core/features/campaigns/email-size';
 import type { Database } from '@/core/platform/db/client';
 import { ulid } from '@/core/shared/ids';
@@ -26,7 +27,13 @@ async function recorded(database: Database, identity: string): Promise<Acknowled
 async function currentFindings(database: Database, snapshot: NonNullable<Awaited<ReturnType<typeof advisorySnapshot>>>, sizeOptions: AdvisorySizeOptions, includeSize: boolean) {
   const row=snapshot.revision;
   const revision={id:String(row.id),name:String(row.name??''),utmPolicyJson:typeof row.utm_policy_json==='string'?row.utm_policy_json:null,inclusionRuleJson:String(row.inclusion_rule_json??''),exclusionRulesJson:String(row.exclusion_rules_json??'[]'),dormancyPolicyJson:typeof row.dormancy_policy_json==='string'?row.dormancy_policy_json:undefined,emailSubject:String(row.email_subject),emailBody:String(row.email_body),emailText:String(row.email_text),preheader:String(row.preheader??''),physicalAddress:String(row.physical_address),smsBody:String(row.sms_body),trackingEnabled:Boolean(row.tracking_enabled)};
-  const findings=[emailSubjectAdvisory(revision.emailSubject),...emailContentAdvisories(revision)];
+  const test = row.state !== 'erasure-invalidated' && typeof row.subject_test_json === 'string'
+    ? storedSubjectTestSchema.parse(JSON.parse(row.subject_test_json)) : undefined;
+  const subjects = test?.subjects ?? [revision.emailSubject];
+  const findings = [
+    ...subjects.map((subject, index) => emailSubjectAdvisory(subject, test ? index : undefined)),
+    ...emailContentAdvisories(revision, test?.subjects),
+  ];
   if(includeSize){
     const {resolveAudience,...measurement}=sizeOptions;
     const audienceContactIds=resolveAudience?await resolveAudience(revision):measurement.audienceContactIds;
