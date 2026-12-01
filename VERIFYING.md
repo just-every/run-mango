@@ -8,7 +8,7 @@ export/restore. `pnpm test` runs routine tests without repeating static checks
 and the build. Install Chromium once with `pnpm exec playwright install chromium`
 before browser checks.
 
-Push and pull-request Verify build once, check the built output and hydration,
+Verify runs on branch pushes. It builds once, checks the built output and hydration,
 and share that production build with eleven jobs of whole public-door journeys, including the newer safety
 and complete phone journeys retained from main.
 `scripts/verification/plan.mjs` declares the file selections for each job; files
