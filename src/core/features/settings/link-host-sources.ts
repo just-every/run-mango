@@ -1,3 +1,4 @@
+import {loadBrandKit} from './brand-kit-store';
 import type {Platform} from '@/core/shared/platform';
 export type HostSource={host:string;source:string;sourceId:string};
 import {socialNetworks} from '@/core/shared/social-networks';
@@ -27,4 +28,11 @@ export async function refreshHostSources(platform:Pick<Platform,'database'>,next
   db.prepare(`INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)
    SELECT ?,?,'link-host',?,?,'system','link-host-sources',?,?,? WHERE changes()=1`).bind(operation,operation,row.host,row.added?'link-host.source-added':'link-host.source-removed',JSON.stringify({host:row.host,source:row.source}),now,now)
  ]);}
+}
+
+export async function brandHostSources(db:D1Database): Promise<HostSource[]> {
+ const {kit}=await loadBrandKit(db);
+ if(!kit)return [];
+ const hosts=[...new Set([kit.website,kit.logo,...kit.socialLinks.map(link=>link.url)].map(urlHost).filter((host):host is string=>Boolean(host)))];
+ return hosts.map(host=>({host,source:'Brand kit',sourceId:'brand-kit'}));
 }

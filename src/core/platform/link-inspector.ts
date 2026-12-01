@@ -1,3 +1,4 @@
+import {isIP} from 'node:net';
 import { contactLink } from '@/core/features/campaigns/contact-links';
 import { allowedLinkHost } from '@/core/features/settings/link-hosts-validation';
 import type { LinkInspection, LinkInspector } from '@/core/shared/platform';
@@ -20,7 +21,7 @@ function privateAddress(value: string) {
     || (first === 198 && (second === 18 || second === 19));
 }
 
-async function addressesFor(host: string, request: typeof fetch): Promise<string[]> {
+async function addressesFor(host: string, request: typeof fetch, addressRecordsOnly = false): Promise<string[]> {
   const found = new Set<string>();
   for (const type of ['A', 'AAAA']) {
     const response = await request(`${resolver}?name=${encodeURIComponent(host)}&type=${type}`, {
@@ -29,8 +30,10 @@ async function addressesFor(host: string, request: typeof fetch): Promise<string
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) throw new Error(`DNS resolver returned HTTP ${response.status}.`);
-    const body = await response.json() as { Answer?: Array<{ data?: unknown }> };
-    for (const answer of body.Answer ?? []) if (typeof answer.data === 'string') found.add(answer.data);
+    const body = await response.json() as { Answer?: Array<{ data?: unknown; type?: number }> };
+    for (const answer of body.Answer ?? []) {
+      if (typeof answer.data === 'string' && (!addressRecordsOnly || answer.type === 1 || answer.type === 28)) found.add(answer.data);
+    }
   }
   return [...found];
 }
@@ -83,13 +86,37 @@ export async function readInspectedImage(value: string, allowedHosts: string[], 
   if (addresses.some(privateAddress)) throw new Error('Image host resolves to a private-network address.');
   const response = await request(url, {redirect:'manual', signal:AbortSignal.timeout(timeoutMs)});
   if (!response.ok) { await response.body?.cancel(); throw new Error(`Image returned HTTP ${response.status}.`); }
-  if (Number(response.headers.get('Content-Length') ?? 0) > limit) { await response.body?.cancel(); throw new Error('Image exceeds the byte limit.'); }
+  return readBoundedBody(response, limit, 'Image');
+}
+
+/** The proposal reads only one HTTPS document. The Worker uses public outbound fetch. */
+export async function readStorefrontPage(url: URL, request: typeof fetch = fetch) {
+  const addresses = await addressesFor(url.hostname, request, true);
+  if (!addresses.length || addresses.some(address => {
+    const family = isIP(address);
+    // Admit only global unicast IPv6, excluding the IPv4 transition allocations.
+    if (family === 6) return !/^[23][a-f0-9]{3}:/i.test(address) || /^(?:2001:0?:|2002:)/i.test(address);
+    return family !== 4 || privateAddress(address) || /^(?:169\.254\.|192\.0\.0\.|192\.88\.99\.)/.test(address);
+  })) throw new Error('The storefront must resolve to public addresses.');
+  const response = await request(url, {
+    method:'GET', redirect:'manual', credentials:'omit',
+    headers:{Accept:'text/html'}, signal:AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok || !/^text\/html(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
+    await response.body?.cancel();
+    throw new Error('Use the direct HTTPS address of a public HTML page.');
+  }
+  return new TextDecoder().decode(await readBoundedBody(response, 512 * 1024, 'Storefront page'));
+}
+
+async function readBoundedBody(response: Response, limit: number, subject: string) {
+  if (Number(response.headers.get('Content-Length') ?? 0) > limit) { await response.body?.cancel(); throw new Error(subject + ' exceeds the byte limit.'); }
   const reader = response.body?.getReader(), chunks: Uint8Array[] = [];
   let total = 0;
   if (reader) try { for (;;) {
     const {done,value} = await reader.read(); if (done) break;
     total += value.length;
-    if (total > limit) throw new Error('Image exceeds the byte limit.');
+    if (total > limit) throw new Error(subject + ' exceeds the byte limit.');
     chunks.push(value);
   } } catch (error) { await reader.cancel().catch(() => undefined); throw error; }
   const bytes = new Uint8Array(total); let offset = 0;

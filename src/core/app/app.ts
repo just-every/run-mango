@@ -7,6 +7,7 @@ import {advisorySizeOptions} from '@/core/features/lifecycle/advisory-size-optio
 import {reusableBlockRoutes} from '@/core/features/campaigns/reusable-block-routes';
 import {flowDraftRoutes} from '@/core/features/flows/routes';
 import {optInRoutes} from '@/core/features/audience/opt-in-modes';
+import {brandKitRoutes} from '@/core/features/settings/brand-kit-routes';
 import {analyticsSettingsRoutes} from '@/core/features/settings/analytics-settings';
 import {signupCapacityRoutes} from '@/core/features/audience/signup-capacity-routes';
 import {reviewLoyaltyRoutes} from '@/core/features/integrations/reviews-loyalty/routes';
@@ -400,6 +401,7 @@ export function createApp(
   app.route('/api', createAudienceImportRoutes(platform));
   app.route('/api', optInRoutes(platform));
   app.route('/api', analyticsSettingsRoutes(platform));
+  app.route('/api', brandKitRoutes(platform));
   app.route('/api', signupCapacityRoutes(platform));
   app.route('/api', createMoveInRoutes(platform));
   app.route('/api', restrictionRoutes(platform,lifecycleRuntime.synchronizeIncumbent!));

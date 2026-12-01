@@ -87,6 +87,13 @@ export const walk0 = async () => {
     expect(hand.status,await hand.clone().text()).toBe(201);const handEvidence=(await hand.json()).evidence;
     expect(await source.db.prepare('SELECT hosts,auto_sources FROM link_host_settings WHERE id=1').first()).toEqual({hosts:'legacy.example.test',auto_sources:0});
     expect((await source.call('/api/settings/link-hosts',{method:'PUT',cookie:source.cookie,body:{hosts:'portable.example.test'}})).status).toBe(200);
+    const brand = {website:'https://gardens.example.test/',logo:'',primaryColor:'#112233',secondaryColor:'#ddeeaa',
+      headingFont:'georgia, serif',bodyFont:'arial, sans-serif',linkColor:'#224488',buttonStyle:'rounded',footer:'From the market',socialLinks:[]};
+    const brandPath = '/api/settings/brand-kit';
+    expect(await (await source.call(brandPath,{cookie:source.cookie})).json()).toEqual({kit:null,version:0});
+    const brandSave = await source.call(brandPath,{method:'PUT',cookie:source.cookie,body:{kit:brand,version:0}});
+    expect(brandSave.status,await brandSave.clone().text()).toBe(200);
+    const savedBrand = await brandSave.json();
     const flowDraft={name:'synthetic-mango-103',trigger:'Email confirmation',nodes:[{id:'start',kind:'trigger',label:'Confirmed',next:['end']},{id:'end',kind:'exit',label:'Exit',next:[]}]};
     expect((await source.call('/api/flow-drafts',{method:'POST',cookie:source.cookie,body:flowDraft})).status).toBe(201);
     const sourceBundle={files:[{name:'synthetic-mango-150.csv',preset:'klaviyo',csv:'email,status,consent_timestamp,capture_method,lists\nsynthetic-mango-150@example.test,subscribed,2026-03-01T00:00:00Z,signup form,Garden topic'}],consent:consentEvidence,attestations:[{nonce:crypto.randomUUID(),sourceKey:'klaviyo:synthetic-mango-150.csv',typedSource:'Klaviyo — synthetic-mango-150.csv',answers:{brand:'yes',category:'yes',frequency:'yes',jurisdiction:'yes',wording:'yes',notPurchased:'yes'}}],sourceExtras:{notes:['Abandoned cart stays an unsupported outline.'],templates:[{name:'synthetic-mango-150-template',html:'<p>Portable source template</p>'}],segments:[{name:'Garden topic',conditions:'Imported membership snapshot.'}],history:[{email:'synthetic-mango-150@example.test',kind:'order',occurredAt:'2026-03-02T00:00:00Z',data:{orderId:'synthetic-mango-150-order'}}]}};
@@ -192,7 +199,8 @@ export const walk0 = async () => {
     expect(await target.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first());
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     await target.resume();
-    expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
+    expect(await (await target.call(brandPath,{cookie:target.cookie})).json()).toEqual(savedBrand);
+    expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test','gardens.example.test']);
     await writeFile(session, target.cookie, { mode: 0o600 });
     expect((await target.call('/api/portability/imports',{method:'POST',cookie:target.cookie,body:{confirmed:true,manifest}})).status).toBe(401);
     expect((await target.call('/api/portability/imports/prior-transfer/finalize',{method:'POST',cookie:target.cookie,body:{}})).status).toBe(401);
