@@ -21,6 +21,7 @@ import {stripeRoutes} from '@/core/features/store/stripe/routes';
 import {hasPermission,requiredPermission} from '@/core/features/auth/permissions';
 import {contactPrivacyRole,projectPrivateResponse} from '@/core/features/auth/response-privacy';
 import {contactSupportRoutes} from '@/core/features/auth/contact-actions';
+import {campaignApprovalPolicyRoutes} from '@/core/features/auth/campaign-approval-policy';
 import {approvalRequestRoutes} from '@/core/features/auth/approval-requests';
 import {activityRoutes} from '@/core/features/auth/activity';
 import {reviewLinkHostRoutes} from '@/core/features/settings/review-link-hosts';
@@ -361,7 +362,8 @@ export function createApp(
     }
   });
   app.route('/api',contactSupportRoutes(environment.DB,audienceService));
-  app.route('/api',approvalRequestRoutes(environment.DB,campaignService));
+  app.route('/api',campaignApprovalPolicyRoutes(platform));
+  app.route('/api',approvalRequestRoutes(platform,campaignService));
   app.route('/api',activityRoutes(environment.DB));
   app.route('/api', createOperatorRoutes(authService, { secureCookie }));
   app.route('/api', createIntegrationSettingsRoutes(integrations));
@@ -408,7 +410,7 @@ export function createApp(
   app.route('/api', createCampaignAssetRoutes(environment.DB, platform.blobs, platform.config.publicBaseUrl));
   app.route('/api', createDesignGenerationRoutes(environment.DB, platform));
   app.route('/api',createCatalogRoutes(platform));
-  app.route('/api', createCampaignRoutes(campaignService, createAuthoringService(platform, lifecycleRuntime, storeService), platform.config.publicBaseUrl.origin,
+  app.route('/api', createCampaignRoutes(campaignService, createAuthoringService(platform, lifecycleRuntime, storeService), platform.config.publicBaseUrl.origin, environment.DB,
     (campaignId, revisionId) => lifecycleServices.approval.preview({campaignId, revisionId})));
   app.route('/api', createInsightsRoutes(insightsService,platform.database));
   app.route('/api', createOpenTrackingSettingsRoutes(platform));

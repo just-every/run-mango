@@ -1,3 +1,4 @@
+import {ApprovalInbox} from '@/core/features/auth/ui/approval-inbox';
 import { Link, useLoaderData } from '@tanstack/react-router';
 import { useState } from 'react';
 
@@ -48,6 +49,7 @@ export function DecisionDeskPage() {
       </header>
       {generationNotice?<p className={generationSuccess?'action-notice':'inline-error'} role={generationSuccess?'status':'alert'}>{plainServiceText(generationNotice)}</p>:null}
       <DeskAttention campaigns={campaigns.data?.campaigns} sources={sourceStatus?.sourceSyncs} capabilities={capabilities} store={modules.store} />
+      <ApprovalInbox />
       <DeskWork data={campaigns.data} loading={campaigns.loading} />
       {data ? <>
         <DeskSuggestions desk={data} ai={modules.ai} selectedId={selectedId} onSelect={setChosenId} onDismiss={() => void desk.reload()} />

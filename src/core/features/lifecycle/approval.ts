@@ -1,3 +1,4 @@
+import {campaignApprovalPolicy, campaignApprovalRestriction} from '../auth/campaign-approval-policy';
 import {incumbentReliance} from '../move-in/incumbent-review';
 import { digestJson } from './digest';
 import { messageRendererVersion } from '@/core/features/campaigns/message-content';
@@ -39,6 +40,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       revisionId: string;
       operatorId: string;
       idempotencyKey: string;
+      savedAt?: number;
       now?: Date;
     }) {
       const now = input.now ?? new Date();
@@ -60,6 +62,15 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         return { kind: 'approved' as const, revisionDigest: digest, idempotent: true };
       }
       if (snapshot.revision.state !== 'draft') return { kind: 'conflict' as const, detail: 'Revision is immutable after approval.' };
+      const db = runtime.platform.database.$client;
+      const policy = await campaignApprovalPolicy(db);
+      if (policy.enabled) {
+        const restriction = campaignApprovalRestriction(snapshot.revision.lastEditorOperatorId, input.operatorId);
+        if (restriction) return {kind:'conflict' as const, detail:restriction};
+      }
+      if ((policy.enabled || input.savedAt !== undefined) && input.savedAt !== snapshot.revision.updatedAt.getTime()) {
+        return {kind:'conflict' as const, detail:'Reload and review the current saved revision before approving it.'};
+      }
       const linkedProposal=await runtime.platform.database.$client.prepare('SELECT c.proposal_id,p.state,p.send_by_at FROM campaigns c LEFT JOIN proposals p ON p.id=c.proposal_id WHERE c.id=?').bind(snapshot.campaign.id).first<{proposal_id:string|null;state:string|null;send_by_at:number|null}>();
       if (linkedProposal?.proposal_id && (linkedProposal.state !== 'proposed' || !linkedProposal.send_by_at || linkedProposal.send_by_at <= now.getTime())) return {kind:'conflict' as const,detail:'Only an unexpired proposed suggestion can be approved.'};
 
@@ -74,11 +85,12 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
 
       const smsPolicy=snapshot.steps.some(step=>step.channel==='sms')?await smsPolicyAuthority(runtime.platform.config):undefined;
       const openTracking = await openTrackingSettings(runtime.platform.database.$client);
+      const {lastEditorOperatorId: _editor, ...approvedRevision} = snapshot.revision;
       const revisionDigest = await digestJson({
         smsPolicy: smsPolicy?.digest,
         openTracking,
         rendererVersion: messageRendererVersion,
-        revision: { ...snapshot.revision, preferenceLinkEnabled: snapshot.steps.some(step => step.channel === 'email') },
+        revision: { ...approvedRevision, preferenceLinkEnabled: snapshot.steps.some(step => step.channel === 'email') },
         steps: snapshot.steps,
         links: snapshot.links,
         personalisationUsage,
@@ -96,6 +108,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         smsPolicy,
         openTracking,
         operatorId: input.operatorId,
+        reviewedAt: input.savedAt,
         idempotencyKey: input.idempotencyKey,
         candidates,
         audienceSummary: audience.status === 'ok' ? {
@@ -136,6 +149,10 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       if (snapshot.revision.state !== 'approved' || snapshot.campaign.activeRevisionId !== input.revisionId
         || !['scheduled', 'dispatching', 'paused'].includes(snapshot.campaign.state)) {
         return { kind: 'conflict' as const, detail: 'Only the active approved revision can be explicitly reapproved.' };
+      }
+      if ((await campaignApprovalPolicy(runtime.platform.database.$client)).enabled) {
+        const restriction = campaignApprovalRestriction(snapshot.revision.lastEditorOperatorId, input.operatorId);
+        if (restriction) return {kind:'conflict' as const, detail:restriction};
       }
       const approval = await repository.readApprovalIdentity(input.campaignId, input.revisionId);
       if (!approval || !snapshot.steps.some(step => step.channel === 'email')) {

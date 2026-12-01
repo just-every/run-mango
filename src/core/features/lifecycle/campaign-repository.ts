@@ -1,3 +1,4 @@
+import {approvalPolicyEnabled, campaignDraftForReview, separateCampaignApprover} from '../auth/campaign-approval-policy';
 import {reputationGuard} from './reputation-guard';
 import {providerHoldGuard} from './provider-holds';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
@@ -44,6 +45,7 @@ function revisionFromRow(row: Row) {
     ...(row.utm_policy_json==null?{}:{utmPolicyJson:String(row.utm_policy_json)}),
     trackingEnabled: bool(row.tracking_enabled),
     preferenceLinkEnabled: bool(row.preference_link_enabled),
+    lastEditorOperatorId: row.last_editor_operator_id == null ? null : String(row.last_editor_operator_id),
     updatedAt: timestamp(row.updated_at),
   };
 }
@@ -84,12 +86,14 @@ export function createCampaignLifecycleRepository(database: Database) {
   const client = database.$client;
 
   async function readRevisionSnapshot(campaignId: string, revisionId: string): Promise<CampaignRevisionSnapshot | undefined> {
-    const [campaign, revision, steps, links] = await Promise.all([
-      client.prepare('SELECT * FROM campaigns WHERE id = ?').bind(campaignId).first<Row>(),
-      client.prepare('SELECT * FROM campaign_revisions WHERE id = ? AND campaign_id = ?').bind(revisionId, campaignId).first<Row>(),
-      client.prepare('SELECT * FROM campaign_steps WHERE revision_id = ? ORDER BY sequence').bind(revisionId).all<Row>(),
-      client.prepare('SELECT * FROM campaign_revision_links WHERE revision_id = ? ORDER BY sequence').bind(revisionId).all<Row>(),
+    const [campaignRows, revisionRows, steps, links] = await client.batch<Row>([
+      client.prepare('SELECT * FROM campaigns WHERE id = ?').bind(campaignId),
+      client.prepare('SELECT * FROM campaign_revisions WHERE id = ? AND campaign_id = ?').bind(revisionId, campaignId),
+      client.prepare('SELECT * FROM campaign_steps WHERE revision_id = ? ORDER BY sequence').bind(revisionId),
+      client.prepare('SELECT * FROM campaign_revision_links WHERE revision_id = ? ORDER BY sequence').bind(revisionId),
     ]);
+    const [campaign] = campaignRows.results;
+    const [revision] = revisionRows.results;
     if (!campaign || !revision) return undefined;
     return {
       campaign: {
@@ -223,6 +227,7 @@ export function createCampaignLifecycleRepository(database: Database) {
       smsPolicy?:{digest:string;sender:string;json:string};
       openTracking: {enabled:boolean;generation:number};
       operatorId: string;
+      reviewedAt?: number;
       idempotencyKey: string;
       candidates: FrozenCandidate[];
       audienceSummary?: {incumbentHeldCount?:number;noHistoryCount?:number;dormancyIncludedCount?:number;openOnlyCount?:number;candidateCount: number; exclusions: Record<string, number>; personalisationUsage?: PersonalisationUsage[]};
@@ -271,6 +276,8 @@ export function createCampaignLifecycleRepository(database: Database) {
              SELECT 1 FROM campaign_revisions r JOIN campaigns c ON c.id = r.campaign_id
              WHERE r.id = ? AND r.campaign_id = ? AND r.state = 'draft' AND r.updated_at = ?
                AND c.updated_at = ? AND ${replaceGuard} AND ${senderGuard}
+               AND ${separateCampaignApprover}
+               AND (NOT ${approvalPolicyEnabled} OR (r.updated_at=? AND r.id=${campaignDraftForReview}))
                AND EXISTS(SELECT 1 FROM audience_source_authority WHERE id=1 AND generation=?)
                AND COALESCE((SELECT enabled FROM open_tracking_settings WHERE id=1),0)=?
                AND COALESCE((SELECT generation FROM open_tracking_settings WHERE id=1),0)=?
@@ -294,6 +301,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           snapshot.revision.updatedAt.getTime(),
           snapshot.campaign.updatedAt.getTime(),
           ...senderValues,
+          operatorId, operatorId, input.reviewedAt ?? null,
           input.sourceGeneration??null,
           Number(input.openTracking.enabled),
           input.openTracking.generation,

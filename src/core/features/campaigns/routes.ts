@@ -1,3 +1,4 @@
+import {campaignApprovalPolicy, campaignApprovalRestriction} from '@/core/features/auth/campaign-approval-policy';
 import {CatalogUnavailable} from './catalog-blocks';
 import {ReusableBlockError} from './reusable-block-model';
 import {MobileEmailError} from './email-mobile';
@@ -35,9 +36,16 @@ const settled = async <T,>(save: Promise<T>) => {
 
 /** `mediaOrigin` is the deployment's own origin: campaign pages use it to recognise the draft's own images (CAMP-023). */
 export function createCampaignRoutes(service: ReturnType<typeof createCampaignService>, authoring: ReturnType<typeof createAuthoringService>, mediaOrigin: string,
-  refreshChecks: (campaignId: string, revisionId: string) => Promise<{kind: string}>) {
+  db: D1Database, refreshChecks: (campaignId: string, revisionId: string) => Promise<{kind: string}>) {
   const routes = new Hono<{Variables:AuthVariables}>();
   routes.route('/',createCampaignReuseRoutes(authoring.reuse));
+  async function reviewForOperator(campaignId: string, operatorId: string) {
+    const [review,policy] = await Promise.all([service.review(campaignId),campaignApprovalPolicy(db)]);
+    if (!review) return;
+    const approvalRestriction = policy.enabled && review.revision?.state==='draft'
+      ? campaignApprovalRestriction(review.revision.lastEditorOperatorId, operatorId) : undefined;
+    return {...review, mediaOrigin, secondPersonApproval:policy.enabled, approvalRestriction};
+  }
 
   routes.get('/campaign-starters', async context => context.json(await authoring.starters()));
   routes.get('/campaign-authoring', context => context.json(authoring.defaults()));
@@ -118,8 +126,8 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
   routes.get('/campaigns/:id/review', async (context) => {
     const parsed = readParams(context, identifier);
     if ('error' in parsed) return parsed.error;
-    const review = await service.review(parsed.data.id);
-    return review ? context.json({ ...review, mediaOrigin }) : context.json({ error: 'not_found' }, 404);
+    const review = await reviewForOperator(parsed.data.id,context.get('operator').id);
+    return review ? context.json(review) : context.json({ error: 'not_found' }, 404);
   });
   routes.patch('/campaign-revisions/:id', async (context) => {
     const params = readParams(context, identifier);
@@ -141,10 +149,10 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
       // checks. Keep that order in one request instead of three network trips.
       const checks = await refreshChecks(revision.campaignId, revision.id);
       const checked = performance.now();
-      const review = await service.review(revision.campaignId);
+      const review = await reviewForOperator(revision.campaignId,context.get('operator').id);
       context.header('Server-Timing', `draft_write;dur=${(written-started).toFixed(1)}, draft_checks;dur=${(checked-written).toFixed(1)}, draft_read;dur=${(performance.now()-checked).toFixed(1)}`);
       return context.json({revision,
-        checksRefreshed: checks.kind === 'preview', review: review ? {...review, mediaOrigin} : undefined});
+        checksRefreshed: checks.kind === 'preview', review});
     }
     return context.json({ revision: result.composition.revision, composition: result.composition });
   });

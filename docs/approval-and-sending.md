@@ -48,6 +48,10 @@ Under **Settings → Audience inactivity default**, an Owner or Admin can change
 
 With passing checks and no unsaved edits, press **Approve & schedule**. The page confirms "The exact saved revision is approved and scheduled." If checks fail you see "Campaign unchanged" and the blockers. Approval applies to that saved revision only, freezes the recipient list at that moment (a contact who starts matching later is not added), and is repeat-safe: approving twice creates one schedule. Before each message goes out, Mango rechecks that the contact is still subscribed, not suppressed and outside the 24-hour frequency window.
 
+## Ask another operator to approve
+
+The owner can turn on **Require two-person campaign approval** under **Settings → Operators**. It starts off. Once enabled, the operator who last saved a draft chooses **Request approval** on the campaign review. Other active operators who can approve receive a link on their Decision Desk and by email through the installation’s operator mail service. Both links open the same saved version. If someone saves again, request approval for the new version. A legacy draft whose editor cannot be identified needs a new save before it can be approved.
+
 ## Edits require re-approval
 
 While a campaign is a draft, every save discards the previous checks, so you always approve what you last saved. After approval the revision is locked: a scheduled campaign shows previews but no editor. To change it, cancel it if sends can still be stopped, and write a new campaign. If you change your sender identity in Settings after approving, the approved content no longer matches and its queued emails are held. No screen releases them; only the API route `POST /api/campaigns/:id/reapprove` does.

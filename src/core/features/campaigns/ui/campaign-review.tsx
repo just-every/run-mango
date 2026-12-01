@@ -14,7 +14,7 @@ import { type FieldErrors } from '@/core/app/client/ui/field-errors';
 import { compositionFieldErrors } from './composition-field-errors';
 import { approvalFieldErrors } from './approval-field-errors';
 import { summarizeAudienceRules } from '../audience-summary';
-import { Link, useParams, useBlocker, useLoaderData } from '@tanstack/react-router';
+import { Link, useParams, useBlocker, useLoaderData, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { requestJson } from '@/core/app/client/lib/api';
@@ -30,12 +30,14 @@ import { DeliveryPlan } from './delivery-plan';
 import { toDraftComposition, type DraftComposition } from './draft-composition';
 import { RevisionPreviews } from './revision-previews';
 
-type ReviewData = CampaignDetail & { blockers: ApprovalBlocker[] };
+type ReviewData = CampaignDetail & { blockers: ApprovalBlocker[]; secondPersonApproval:boolean; approvalRestriction?:string };
 
 export function CampaignReviewPage() {
   const {can}=usePermissions();
   const { id } = useParams({ from: '/app/campaigns_/$id_/review' });
   const { modules } = useLoaderData({ from: '/app' });
+  const navigate = useNavigate();
+  const search = new URLSearchParams(useLocation({select:location => location.searchStr}));
   const { data, error, loading, reload, replace } = useResource<ReviewData>(`/api/campaigns/${id}/review`);
   const testAccess=useResource<TestSendAccess>(`/api/campaigns/${id}/test-sends`);
   const [draft, setDraft] = useState<DraftComposition | undefined>(() => data?.revision ? toDraftComposition(data.revision, data.links, data.steps) : undefined);
@@ -81,13 +83,23 @@ export function CampaignReviewPage() {
   if (!data || !data.revision) return <LoadState error={error ?? 'This review could not find a saved revision.'} />;
   if (!draft) return <LoadState />;
   const revision = data.revision;
-  const editable = data.campaign.state === 'draft' && can('draft.write');
+  const savedAt = Date.parse(revision.updatedAt);
+  const linkedRevision = search.get('revisionId'), linkedSave = search.get('savedAt');
+  if ((linkedRevision !== null || linkedSave !== null)
+      && (linkedRevision !== revision.id || linkedSave !== String(savedAt) || revision.state !== 'draft')) {
+    return <section className="panel" aria-labelledby="stale-review-title">
+      <h1 id="stale-review-title">This saved revision is no longer awaiting approval</h1>
+      <p>The campaign changed after the request. Open the campaign to review its current saved revision.</p>
+      <Link to="/app/campaigns/$id/review" params={{id}}>Open current campaign review</Link>
+    </section>;
+  }
+  const editable = revision.state === 'draft' && ['draft','scheduled'].includes(data.campaign.state) && can('draft.write');
   const savedDraft = toDraftComposition(revision, data.links, data.steps);
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
   const findings = [...(actionBlockers ?? data.blockers), ...(data.checks ?? [])].filter((check, index, all) =>
     all.findIndex(other => other.kind === check.kind && other.detail === check.detail && other.status === check.status && other.blocking === check.blocking) === index);
   const blockingFindings = findings.filter(check => check.blocking);
-  const approvalBlocked = needsCanonicalRead || blockingFindings.length > 0;
+  const approvalBlocked = needsCanonicalRead || Boolean(data.approvalRestriction) || blockingFindings.length > 0;
   const sourceBlocked = blockingFindings.some(check => check.kind === 'audience.source-freshness');
 
   const recheckSources = async () => {
@@ -117,13 +129,13 @@ export function CampaignReviewPage() {
     setNotice(undefined);
     setActionBlockers(undefined);
     try {
-    const response = await requestJson<{ status?: string; blockers?: ApprovalBlocker[]; error?: string; disposition?: 'accepted' | 'handoff-unknown'; results?: Array<{to:string}> }>(
+    const response = await requestJson<{ status?: string; blockers?: ApprovalBlocker[]; error?: string; detail?:string; disposition?: 'accepted' | 'handoff-unknown'; results?: Array<{to:string}> }>(
       `/api/campaigns/${id}/${kind === 'test' ? 'test-send' : 'approve'}`,
       {
         method: 'POST',
         body: JSON.stringify(kind === 'test'
           ? { revisionId: revision.id, channel: testChannel, to: testAccess.data?.canType ? testDestination.split(',').map(value=>value.trim()).filter(Boolean) : testDestination }
-          : { revisionId: revision.id, idempotencyKey: crypto.randomUUID() }),
+          : { revisionId: revision.id, savedAt, idempotencyKey: crypto.randomUUID() }),
       },
     );
     if (response.status === 409 && response.data.blockers) {
@@ -136,7 +148,8 @@ export function CampaignReviewPage() {
     if (response.status < 300 && response.data.status === 'scheduled') {
       setNoticeKind('success');
       setNotice('The exact saved revision is approved and scheduled.');
-      await reload();
+      if (linkedRevision) await navigate({to:'/app/campaigns/$id/scheduled',params:{id}});
+      else await reload();
       return;
     }
     if (response.status < 300 && response.data.status === 'test-sent') {
@@ -145,6 +158,10 @@ export function CampaignReviewPage() {
         ? 'The test send was accepted by the provider.'
         : 'The test send has an unknown provider outcome and will be reconciled.');
       await reload();
+      return;
+    }
+    if (kind === 'approve' && response.data.error === 'approval_conflict' && response.data.detail) {
+      setNotice(response.data.detail);
       return;
     }
     if (kind === 'test') setTestErrors({destination: response.data.error === 'test_destination_not_allowed' ? 'Use a destination approved by your operator in the test allowlist.' : 'Check the approved destination and sender in Settings before sending a test.'});
@@ -233,7 +250,8 @@ export function CampaignReviewPage() {
   return (
     <div className="page-flow review-page">
       <FollowupParent campaignId={id} />
-      <ApprovalRequests campaignId={id} revisionId={revision.id} dirty={dirty}/>
+      <ApprovalRequests key={`${revision.id}:${savedAt}`} campaignId={id} revisionId={revision.id} savedAt={savedAt} editable={editable}
+        dirty={dirty||needsCanonicalRead||Boolean(busy)} secondPerson={data.secondPersonApproval} restriction={data.approvalRestriction}/>
       <Modal open={navigation.status === 'blocked'} onClose={() => {if (navigation.status === 'blocked') navigation.reset();}} title="Leave without saving?" description="Your changes to this draft will be discarded.">
         <div className="detail-actions"><button className="secondary-action" type="button" onClick={() => {if (navigation.status === 'blocked') navigation.reset();}}>Keep editing</button><button className="danger-action--line" type="button" onClick={() => {if (navigation.status === 'blocked') navigation.proceed();}}>Discard and leave</button></div>
       </Modal>

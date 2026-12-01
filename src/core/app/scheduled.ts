@@ -1,3 +1,4 @@
+import {sendApprovalRequestMail} from '@/core/features/auth/approval-request-mail';
 import { runLifecycleCron, type LifecycleRuntime } from '@/core/features/lifecycle';
 import { summariseSignupRefusals } from '@/core/features/audience/signup-refusals';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
@@ -14,6 +15,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     await services.synchronizeIncumbent?.();
     const outcome=await runLifecycleCron(controller,services);
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
+    await sendApprovalRequestMail(services.platform);
     await observations.finish(runId,outcome);
   } catch(error) {
     await observations.finish(runId,'failed');

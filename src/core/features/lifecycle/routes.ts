@@ -13,6 +13,7 @@ const identifier = z.object({ id: z.string().min(1), token: z.string().min(32).o
 const approvalBody = z.object({
   revisionId: z.string().min(1),
   idempotencyKey: z.string().min(16).max(200),
+  savedAt: z.number().int().nonnegative().optional(),
 });
 const testSendBody = z.object({
   revisionId: z.string().min(1),
@@ -68,6 +69,7 @@ export function registerLifecycleHttpRoutes(
       campaignId: params.data.id,
       revisionId: body.data.revisionId,
       idempotencyKey: body.data.idempotencyKey,
+      savedAt: body.data.savedAt,
       operatorId: actor,
     });
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);

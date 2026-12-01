@@ -177,6 +177,7 @@ export type CampaignRevisionSnapshot = {
     messageCategory: string;
     trackingEnabled: boolean;
     preferenceLinkEnabled: boolean;
+    lastEditorOperatorId: string | null;
     updatedAt: Date;
   };
   campaign: {

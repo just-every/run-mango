@@ -49,6 +49,6 @@ export function targetWrites(platform:Platform,value:ReusableTarget,content:Draf
     db.prepare(`DELETE FROM campaign_audiences WHERE revision_id=? AND ${guard}`).bind(id),
     db.prepare(`DELETE FROM campaign_revision_links WHERE revision_id=? AND ${guard}`).bind(id)];
   for(const [index,link] of (content.links??[]).entries())writes.push(db.prepare(`INSERT INTO campaign_revision_links(id,revision_id,sequence,label,destination_url,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${guard}`).bind(crypto.randomUUID(),id,index+1,link.label,link.destinationUrl,now,now));
-  writes.push(db.prepare(`UPDATE campaign_revisions SET email_body=?,email_text=?,content_digest=NULL,updated_at=MAX(updated_at+1,?) WHERE id=? AND state='draft' AND ${guard}`).bind(content.emailBody!,content.emailText!,now,id));
+  writes.push(db.prepare(`UPDATE campaign_revisions SET email_body=?,email_text=?,content_digest=NULL,last_editor_operator_id=?,updated_at=MAX(updated_at+1,?) WHERE id=? AND state='draft' AND ${guard}`).bind(content.emailBody!,content.emailText!,actor,now,id));
   return writes;
 }
