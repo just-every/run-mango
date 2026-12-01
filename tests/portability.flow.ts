@@ -12,6 +12,7 @@ import { stageArchive } from './portability/flows';
 import { png } from './support/images';
 import { signupCopyTest } from '../src/core/features/audience/signup-copy';
 import { sender } from './go-live/harness';
+import type { FlowGraph } from '../src/core/features/flows/graph';
 
 // Admission refusals reuse the smaller archives already produced by the erasure
 // journey, leaving the populated CLI round-trip within its existing time budget.
@@ -146,6 +147,12 @@ export const walk0 = async () => {
     expect(savedBrand.kit).toEqual(brand);
     const flowDraft={name:'synthetic-mango-103',trigger:'Email confirmation',nodes:[{id:'start',kind:'trigger',label:'Confirmed',next:['end']},{id:'end',kind:'exit',label:'Exit',next:[]}]};
     expect((await source.call('/api/flow-drafts',{method:'POST',cookie:source.cookie,body:flowDraft})).status).toBe(201);
+    const library = await source.call('/api/flow-drafts/starters', {cookie: source.cookie});
+    expect(library.status).toBe(200);
+    const checkoutDraft: FlowGraph = (await library.json()).starters.find(({id}: {id: string}) => id === 'abandoned-checkout').graph;
+    const checkout = await source.call('/api/flow-drafts', {method: 'POST', cookie: source.cookie, body: checkoutDraft});
+    expect(checkout.status).toBe(201);
+    const {revisionId: checkoutId} = await checkout.json();
     const sourceBundle={files:[{name:'synthetic-mango-150.csv',preset:'klaviyo',csv:'email,status,consent_timestamp,capture_method,lists\nsynthetic-mango-150@example.test,subscribed,2026-03-01T00:00:00Z,signup form,Garden topic'}],consent:consentEvidence,attestations:[{nonce:crypto.randomUUID(),sourceKey:'klaviyo:synthetic-mango-150.csv',typedSource:'Klaviyo — synthetic-mango-150.csv',answers:{brand:'yes',category:'yes',frequency:'yes',jurisdiction:'yes',wording:'yes',notPurchased:'yes'}}],sourceExtras:{notes:['Abandoned cart stays an unsupported outline.'],templates:[{name:'synthetic-mango-150-template',html:'<p>Portable source template</p>'}],segments:[{name:'Garden topic',conditions:'Imported membership snapshot.'}],history:[{email:'synthetic-mango-150@example.test',kind:'order',occurredAt:'2026-03-02T00:00:00Z',data:{orderId:'synthetic-mango-150-order'}}]}};
     const sourcePreview=await source.call('/api/audience/import-preview',{method:'POST',cookie:source.cookie,body:sourceBundle});expect(sourcePreview.status,await sourcePreview.clone().text()).toBe(200);
     const sourceImport=await source.call('/api/audience/imports',{method:'POST',cookie:source.cookie,body:{fingerprint:(await sourcePreview.json()).fingerprint}});expect(sourceImport.status,await sourceImport.clone().text()).toBe(200);expect((await sourceImport.json()).job.state).toBe('completed');
@@ -240,6 +247,9 @@ export const walk0 = async () => {
     expect(original.some(row=>row.table==='campaign_templates'&&row.row.name==='synthetic-mango-150-template')).toBe(true);
     expect(original.some(row=>row.table==='contact_history'&&row.row.kind==='incumbent-order'&&row.row.occurred_at===Date.parse('2026-03-02T00:00:00Z'))).toBe(true);
     expect(original.some(row=>row.table==='flow_draft_revisions'&&JSON.parse(row.row.graph_json).name===flowDraft.name)).toBe(true);
+    const archivedCheckout = original.find(({table, row}) => table === 'flow_draft_revisions' && row.id === checkoutId);
+    expect(archivedCheckout).toBeDefined();
+    expect(JSON.parse(archivedCheckout!.row.graph_json)).toEqual(checkoutDraft);
     expect(original.some(row => row.table === 'campaign_templates' && row.row.name === 'Portable newsletter template')).toBe(true);
     expect(original.some(row=>row.table==='reusable_email_blocks'&&row.row.id===portableBlock.id)).toBe(true);expect(original.some(row=>row.table==='reusable_email_block_placements'&&row.row.block_id===portableBlock.id)).toBe(true);
     expect(original.some(row => row.table === 'campaign_followups' && row.row.campaign_id === followupDraft.campaignId)).toBe(true);
@@ -319,6 +329,9 @@ export const walk0 = async () => {
     expect(new Uint8Array(await (await target.bucket.get('campaigns/original.png'))!.arrayBuffer())).toEqual(bytes);
     expect((await target.call('/api/operator', { cookie: source.cookie })).status).toBe(401);
     expect((await target.call('/api/operator', { cookie: target.cookie })).status).toBe(200);
+    const restoredDrafts = await target.call('/api/flow-drafts', {cookie: target.cookie});
+    expect(restoredDrafts.status).toBe(200);
+    expect((await restoredDrafts.json()).revisions).toContainEqual(expect.objectContaining({id: checkoutId, graph: checkoutDraft}));
     const restoredFollowup=await target.call(`/api/campaigns/${followupDraft.campaignId}/followup-parent`,{cookie:target.cookie});
     expect(restoredFollowup.status).toBe(200);expect((await restoredFollowup.json()).followup.sourceCampaignId).toBe(followupSource!.campaignId);
     const media = await target.call(`/media/${campaignImage.sha256}`);

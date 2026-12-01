@@ -37,6 +37,7 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
     const cases=[
       ['GET','/api/insights/signup-forms',['owner','admin','manager','analyst']],
       ['GET','/api/flow-drafts',['owner','admin','manager','author','analyst']],
+      ['GET','/api/flow-drafts/starters',['owner','admin','manager','author','analyst']],
       ['POST','/api/flow-drafts',['owner','admin','manager','author']],
       ['POST','/api/campaigns/absent/approve',['owner','admin','manager']],
       ['PUT','/api/campaigns/absent/dormancy',['owner','admin','manager']],
