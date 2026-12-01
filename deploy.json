@@ -46,6 +46,21 @@
       "environment": "CONTACT_HASH_SALT"
     },
     {
+      "binding": "MAIL_PHYSICAL_ADDRESS",
+      "environment": "MAIL_PHYSICAL_ADDRESS",
+      "verifyStandIn": "1 Example Street, Brisbane QLD 4000"
+    },
+    {
+      "binding": "MAIL_SENDER_NAME",
+      "environment": "MAIL_SENDER_NAME",
+      "optional": true
+    },
+    {
+      "binding": "MAIL_REPLY_TO",
+      "environment": "MAIL_REPLY_TO",
+      "optional": true
+    },
+    {
       "binding": "MAIL_PROVIDER_API_KEY",
       "environment": "MAIL_PROVIDER_API_KEY",
       "optional": true
@@ -142,5 +157,10 @@
   "platforms": [
     "workers",
     "container"
+  ],
+  "publicSettings": [
+    "MAIL_PHYSICAL_ADDRESS",
+    "MAIL_SENDER_NAME",
+    "MAIL_REPLY_TO"
   ]
 }
