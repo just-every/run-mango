@@ -70,7 +70,6 @@ export function klaviyoListRow(raw: Record<string, string>, mapped: Record<strin
     values: {
       ...mapped,
       country: cells('country').find(Boolean) ?? cells('countrycode').find(Boolean) ?? mapped.country,
-      display_name: '',
       // Email consent comes from the provider's channel fields. Profile dates,
       // custom statuses and manual column mapping cannot supply that evidence.
       occurred_at: cells('emailmarketingconsenttimestamp').find(Boolean) ?? '',

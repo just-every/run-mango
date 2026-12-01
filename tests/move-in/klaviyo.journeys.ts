@@ -82,6 +82,14 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
     } }), 200);
     expect(incomplete.rows[0]).toMatchObject({ status: 'non-subscribed', warnings: expect.arrayContaining([expect.stringContaining('Email Suppressions was not exported')]) });
 
+    const customColumns = await json(await site.call(previewPath, { method: 'POST', cookie, body: {
+      files: [{ name, preset, mapping: { display_name: 'Preferred Name' },
+        csv: 'Email,Preferred Name,__parse_error\nprofile@example.test,María,Original note\n,,',
+      }],
+    } }), 200);
+    expect(customColumns.counts).toMatchObject({ input: 2, created: 1, rejected: 1 });
+    expect(customColumns.rows.find(item => item.email === 'profile@example.test')).toMatchObject({ displayName: 'María' });
+
     const remapped = await json(await site.call(previewPath, { method: 'POST', cookie, body: {
       consent, attestations, files: [{
         name, preset, mapping: { email: 'Alternate Email' },

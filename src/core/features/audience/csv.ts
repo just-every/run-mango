@@ -1,4 +1,6 @@
-export type CsvRecord = Record<string, string>;
+// Source files may have a profile column with any name, including __parse_error.
+export const csvRowError = Symbol('CSV row error');
+export type CsvRecord = Record<string, string> & { [csvRowError]?: string };
 
 /** RFC 4180 records, including embedded newlines and doubled quotation marks. */
 export function csvRows(csv: string, separator: ',' | ';' = ',', keepEmptyFields = false): string[][] {
@@ -21,14 +23,14 @@ export function csvRows(csv: string, separator: ',' | ';' = ',', keepEmptyFields
   return rows;
 }
 export function parseCsv(csv: string, decodeMangoEncoding = true): CsvRecord[] {
-  const rows = csvRows(csv);
+  const rows = csvRows(csv, ',', true);
   if (rows.length < 2) throw new Error('CSV must include a header and at least one row.');
   const headers = rows[0].map(header => header.trim().toLowerCase());
   if (headers.some(header => !header)) throw new Error('CSV has an empty header.');
   if (new Set(headers).size !== headers.length) throw new Error('CSV has duplicate headers.');
   const encodingIndex=decodeMangoEncoding ? headers.indexOf('__mango_csv_encoding') : -1;
   return rows.slice(1).map(fields => fields.length !== headers.length
-    ? { __parse_error: 'CSV row does not have the same number of fields as the header.' }
+    ? { [csvRowError]: 'CSV row does not have the same number of fields as the header.' }
     : Object.fromEntries(headers.flatMap((header, index) => {
       const encoded=encodingIndex>=0&&fields[encodingIndex]==='mango-apostrophe-v1';
       if(index===encodingIndex&&encoded)return [];

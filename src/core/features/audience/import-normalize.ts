@@ -3,8 +3,8 @@ import {csvSourceRow,sourcePresets} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import {attestedCountryMatches,type IncumbentFile} from '../move-in/incumbent-policy';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
-import { csvRows, parseCsv } from './csv';
-import { brevoColumnCanMap, brevoRowError, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
+import { csvRowError, csvRows, parseCsv } from './csv';
+import { brevoColumnCanMap, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
 import { exportedPropertyColumns, resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
@@ -68,7 +68,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
       const propertyColumns=Object.fromEntries(Object.entries(mapping).filter(([key,header])=>key.startsWith('property:')&&header).map(([key,header])=>[key.slice(9),header]));
       const row: NormalizedImportRow = {file:file.name,row:index+2,email:'',phone:'',smsStatus:'non-subscribed',displayName:'',status:file.preset==='mango'?(values.email_status || 'non-subscribed'):presetStatuses[file.preset],warnings:[],values,...(Object.keys(propertyColumns).length?{propertyColumns}:{})};
       try {
-        const parseError = brevo ? brevo.rows[index][brevoRowError] : original.__parse_error;
+        const parseError = original[csvRowError];
         if (parseError) throw new Error(parseError);
         if (file.preset !== 'mango' && original.ledger_json && mangoEncoding) {
           throw new Error('Choose the Mango audience export preset to retain the consent ledger and restrictions.');

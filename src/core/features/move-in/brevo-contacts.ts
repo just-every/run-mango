@@ -1,4 +1,4 @@
-import { csvRows } from '../audience/csv';
+import { csvRowError, csvRows, type CsvRecord } from '../audience/csv';
 import type { ImportInput } from '../audience/import-types';
 
 // Brevo's Email campaigns subscriptions filter supplies the state for each
@@ -28,8 +28,6 @@ function brevoCsvSeparator(csv: string): ',' | ';' {
   return ',';
 }
 
-export const brevoRowError = Symbol('Brevo CSV row error');
-
 export function readBrevoCsv(csv: string) {
   const [headers = [], ...rows] = csvRows(csv, brevoCsvSeparator(csv), true);
   const keys = headers.map(header => header.trim().toLowerCase());
@@ -37,9 +35,9 @@ export function readBrevoCsv(csv: string) {
   if (keys.some(key => !key) || new Set(keys).size !== keys.length) {
     throw new Error('Brevo exports must have distinct, nonempty column names.');
   }
-  return { headers, rows: rows.map((fields): Record<string, string> & { [brevoRowError]?: string } =>
+  return { headers, rows: rows.map((fields): CsvRecord =>
     fields.length !== headers.length
-      ? { [brevoRowError]: 'CSV row does not have the same number of fields as the header.' }
+      ? { [csvRowError]: 'CSV row does not have the same number of fields as the header.' }
       : Object.fromEntries(keys.map((key, index) => [key, fields[index]])),
   ) };
 }

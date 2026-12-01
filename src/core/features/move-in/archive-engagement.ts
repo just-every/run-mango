@@ -1,4 +1,4 @@
-import { csvRows, parseCsv } from '@/core/features/audience/csv';
+import { csvRowError, csvRows, parseCsv } from '@/core/features/audience/csv';
 import { canonicalEmail } from '@/core/features/audience/identity';
 import { type NormalizedImportRow } from '@/core/features/audience/import-normalize';
 import type { ImportPlan } from '@/vendor/base/import-kit/src/types';
@@ -71,7 +71,7 @@ export function reviewEngagement(parts: Array<{entry:ArchiveEntry;part:ArchivePa
     }
     for(const [index,row] of rows.entries()) {
       summary.rows++;
-      if(row.__parse_error){drop('malformed-row');continue;}
+      if(row[csvRowError]){drop('malformed-row');continue;}
       const email=canonicalEmail(row.email ?? row['email address']);
       if(!email){drop('invalid-address');continue;}
       if(!addresses.has(email)){drop('address-not-in-move-in');continue;}
