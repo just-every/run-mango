@@ -108,7 +108,8 @@ export function createReferralRewards(platform: Platform) {
         return retry(award, error.retryAt.getTime());
       }
       if (error instanceof ProviderTransportError && !error.failure.permanent) {
-        const delay = Math.max(60, error.failure.retryAfterSeconds ?? 0);
+        const retryAfter = error.failure.retryAfterSeconds ?? 0;
+        const delay = Number.isFinite(retryAfter) ? Math.max(60, retryAfter) : 60;
         return retry(award, Date.now() + delay * 1_000);
       }
       return settle(award, error instanceof ProviderTransportError ? 'failed' : 'uncertain', 'sending');

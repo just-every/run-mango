@@ -97,7 +97,7 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
     f.respondToSend(mail => {
       if (typeof mail.text !== 'string' || !mail.text.includes('Reading guide')) return;
       refusals++;
-      return Response.json({name: 'rate_limit_exceeded'}, {status: 429, headers: {'Retry-After': '90'}});
+      return Response.json({name: 'rate_limit_exceeded'}, {status: 429, headers: {'Retry-After': refusals === 1 ? '90' : 'malformed'}});
     });
     await subscribe('fourth@example.test', referral.href);
     expect((await confirm(latestConfirmation('fourth@example.test'))).status).toBe(200);
@@ -107,12 +107,19 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
     expect(queued).toMatchObject({state: 'queued', fulfilledAt: null});
 
     // Advance the due time without waiting for the provider's retry interval.
-    const pending = await f.db.prepare('SELECT available_at, attempted_at FROM subscriber_referral_awards WHERE id = ?')
-      .bind(queued.id).first<{available_at: number; attempted_at: number}>();
-    expect(pending!.available_at - pending!.attempted_at).toBeGreaterThanOrEqual(90_000);
-    await f.db.prepare('UPDATE subscriber_referral_awards SET available_at = ? WHERE id = ?').bind(Date.now(), queued.id).run();
-    f.respondToSend();
+    async function makeRetryDue(minDelayMs: number) {
+      const pending = await f.db.prepare('SELECT available_at, attempted_at FROM subscriber_referral_awards WHERE id = ?')
+        .bind(queued.id).first<{available_at: number; attempted_at: number}>();
+      expect(pending!.available_at - pending!.attempted_at).toBeGreaterThanOrEqual(minDelayMs);
+      await f.db.prepare('UPDATE subscriber_referral_awards SET available_at = ? WHERE id = ?').bind(Date.now(), queued.id).run();
+    }
     const cron = () => runScheduled({scheduledTime: Date.now()} as ScheduledController, f.bindings, async () => f.services.lifecycleRuntime);
+    await makeRetryDue(90_000);
+    await cron();
+    expect(refusals).toBe(2);
+    expect(rewardMail()).toHaveLength(1);
+    await makeRetryDue(60_000);
+    f.respondToSend();
     await cron();
     await cron();
     expect(rewardMail()).toHaveLength(2);
