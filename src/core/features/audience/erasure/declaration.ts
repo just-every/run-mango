@@ -47,7 +47,6 @@ export const contactErasureTables:ErasureTable[]=[
   contact('commerce_privacy_controls'),{...contact('commerce_observations'),literal:true},{...contact('source_activities'),literal:true},{...contact('source_records'),literal:true},
   {table:'public_token_rate_limits',where:s=>({sql:'token_digest IN (SELECT token_digest FROM public_action_tokens WHERE contact_id IN (SELECT value FROM json_each(?)) UNION SELECT token_digest FROM consent_confirmations WHERE contact_id IN (SELECT value FROM json_each(?)))',params:[JSON.stringify(s.ids),JSON.stringify(s.ids)]})},
   contact('sms_frequency_claims'),contact('sms_service_messages'),contact('sms_inbound_receipts'),contact('consent_handoff_claims'),
-  contact('subscriber_preferences'), {...contact('subscriber_topic_opt_outs'),literal:true,mode:'contact-data'},
   contact('public_action_tokens'),contact('consent_confirmations'),contact('contact_bounce_facts'),contact('contact_bounce_states'),
   {...contact('sms_compliance_replies'),literal:true},contact('contact_import_rows'),
   {table:'audience_signup_requests',where:s=>set('destination_hash',s.signupHashes)},
@@ -117,11 +116,12 @@ export const contactErasureTables:ErasureTable[]=[
   {...contact('contact_tag_overrides'),literal:true,mode:'contact-data'},
   {...contact('contact_topic_memberships'),literal:true,mode:'contact-data'},
   {table:'contact_bulk_jobs',literal:true,mode:'redact'},
+  // Keep the existing reconciliation pass at its durable stage index.
+  portableHashes,
+  contact('subscriber_preferences'), {...contact('subscriber_topic_opt_outs'),literal:true,mode:'contact-data'},
   {table:'signup_landing_pages',literal:true,mode:'redact'},
   // The foreign key deletes this link with its consent evidence.
   {table:'signup_landing_captures',where:()=>({sql:'0',params:[]})},
-  // Keep the existing reconciliation pass at its durable stage index.
-  portableHashes,
   contact('global_holdout_contacts'),
   {table:'global_holdouts',where:()=>({sql:'0',params:[]})},
   {table:'subscriber_referrals',where:s=>({sql:'referrer_id IN (SELECT value FROM json_each(?)) OR referred_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.ids)]})},

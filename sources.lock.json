@@ -2787,7 +2787,7 @@
       "executable": false
     },
     "scripts/verification/plan.mjs": {
-      "sha256": "5655d2b6098317f695e6b9606d3263563bd29256302841a1fe0eb6cfb3905331",
+      "sha256": "5c3f2104df52ff70e0e183d6175141f0ca66ac9eea3750104ae9a8c6d7d681ef",
       "executable": false
     },
     "scripts/verification/public-timing.mjs": {
@@ -3351,7 +3351,7 @@
       "executable": false
     },
     "src/core/features/audience/erasure/declaration.ts": {
-      "sha256": "5d88988628c89e770e648f159eea0480c07d1eec6ee75cb76acbdbece882d644",
+      "sha256": "1d68822f9d2c4b48745015fac609724918f20ab6cf9618aa32114bb11a033c07",
       "executable": false
     },
     "src/core/features/audience/erasure/discovery.ts": {
@@ -3491,7 +3491,7 @@
       "executable": false
     },
     "src/core/features/audience/import-normalize.ts": {
-      "sha256": "44d5389421644cba4bd1711303339f6102484a729d2c331f0e83a3578762d92e",
+      "sha256": "b79850a158fbff285d56875813a7d08207280b13d99292b085aa066618b16efc",
       "executable": false
     },
     "src/core/features/audience/import-opt-out-lines.ts": {
@@ -5755,7 +5755,7 @@
       "executable": false
     },
     "src/core/features/move-in/brevo-contacts.ts": {
-      "sha256": "9871c06f92bb3d9b23c4159ebdedd98d1d43b389cec593c43ce40b72a992a130",
+      "sha256": "f75ea0d214e8b1f315f99ec89670e850859bf51f91d5389971fe5da639f0832c",
       "executable": false
     },
     "src/core/features/move-in/conversion-report.ts": {
@@ -5783,7 +5783,7 @@
       "executable": false
     },
     "src/core/features/move-in/incumbent-policy.ts": {
-      "sha256": "35252b730061e44587086993af9b009e69c11bf7d60cd8960409cc41706fac3e",
+      "sha256": "01f3cb252091bd40007ba80729b27e014e84aa4f81f4b0f3b6b8860cd8ffeffa",
       "executable": false
     },
     "src/core/features/move-in/incumbent-review.ts": {
@@ -5791,7 +5791,7 @@
       "executable": false
     },
     "src/core/features/move-in/klaviyo-list.ts": {
-      "sha256": "6b6cb79371889b4ba2df9d481270c27d9ade65abeaa8694393c572fab90758e3",
+      "sha256": "25fd479a9e52487b9482c5f48808d3ea7a67f0742d014291130c6c378a13a716",
       "executable": false
     },
     "src/core/features/move-in/mailchimp-transport.ts": {
@@ -9235,7 +9235,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "a92662117b09b59bb9f9b13e0b1cf6feb75567022657c7cebae227aecd220dd9",
+      "sha256": "cf389bba05a2d576e1b4e7c800f4c2dea6342e64faeb01422b93f7bdd0aab523",
       "executable": false
     },
     "tests/agent-owner.mjs": {
@@ -9399,7 +9399,7 @@
       "executable": false
     },
     "tests/audience-import/privacy-portability.spec.ts": {
-      "sha256": "b730f09a435ad8384540669c5b2be4d56ad30863fe13a55f2280cab77365a98b",
+      "sha256": "a6e38f4fd2ae381d8da4c09c2ec1714e03bbd4475fc3bd457428bb6b4871fe12",
       "executable": false
     },
     "tests/audience-import/referrals.spec.ts": {
@@ -10443,7 +10443,7 @@
       "executable": false
     },
     "tests/move-in/fixtures/brevo-subscribed.csv": {
-      "sha256": "074f9e4f170e5431dd0951ff05e17f484bb80f92d6aa32f86597f127b5588d95",
+      "sha256": "d1c033298620df6e8c77f64a4b9814e59baccfcf5e0568569771d1d67056ec34",
       "executable": false
     },
     "tests/move-in/fixtures/klaviyo-garden-newsletter.csv": {
@@ -10755,7 +10755,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "b140dfb105e1797ed08f6884b3b44fe79e1bf239e9b44a77d2507f45aeb2a288",
+      "sha256": "232184b2b2f555cf60e69233f0d22e813f1f3eab49b4d7e4eedde2a9112a0f93",
       "executable": false
     },
     "vite.config.ts": {

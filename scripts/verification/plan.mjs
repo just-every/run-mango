@@ -9,6 +9,7 @@ export const configs = {
   'campaign-results': 'tests/campaign-results/playwright.config.js',
   'go-live': 'tests/go-live/playwright.config.js',
   'move-in': 'tests/move-in/playwright.config.js',
+  fernleaf: 'examples/fernleaf-field-services/playwright.config.ts',
 };
 export const stageNames = ['static', ...Object.keys(configs)];
 const slowLocalFiles = ['local.journey.ts'];
@@ -31,6 +32,7 @@ export const packs = [
   {name:'campaigns',members:[member('go-live',['go-live.journeys.ts','contact-links.journeys.ts','subscriber-preferences.journeys.ts','presend-checks.journeys.ts','typed-tests.journeys.ts','campaign-calendar.journeys.ts','recurrence.journeys.ts'])]},
   {name:'delivery',members:[member('go-live',['delivery.journeys.ts','delivery-recovery.journeys.ts','multistep.journeys.ts','subject-test.journeys.ts'])]},
   {name:'connections',members:[member('go-live',['source-freshness.journeys.ts','roles.journeys.ts','campaign-approval-policy.journeys.ts','sync-integrations.journeys.ts'])]},
+  {name:'adaptation',members:[member('fernleaf')]},
 ];
 
 export function options(args, env = {}) {

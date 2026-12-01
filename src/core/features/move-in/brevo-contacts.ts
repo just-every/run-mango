@@ -115,6 +115,7 @@ export function brevoContactRow(preset: keyof typeof brevoPresets, raw: Record<s
     values: {
       ...mapped,
       email: raw.email,
+      country: raw.country?.trim() || mapped.country,
       source_status: blocked ? 'Blocklisted' : status,
       source_properties_json: JSON.stringify(raw),
     },

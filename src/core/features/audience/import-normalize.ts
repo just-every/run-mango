@@ -1,8 +1,8 @@
 import type {SourceExtras} from '../move-in/source-api';
 import {csvSourceRow,sourcePresets} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
-import type {IncumbentFile} from '../move-in/incumbent-policy';
-import {klaviyoCountryMatches,klaviyoListPreset} from '../move-in/klaviyo-list';
+import {attestedCountryMatches,type IncumbentFile} from '../move-in/incumbent-policy';
+import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRows, parseCsv } from './csv';
 import { brevoColumnCanMap, brevoRowError, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
 import { canonicalEmail, canonicalPhone } from './identity';
@@ -173,7 +173,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
               if(/^(abuse|postmaster)@/i.test(row.email))reason='reserved-role-mailbox';
               const country = (values.country ?? '').trim().toUpperCase();
               const scope = input.consent?.destinationJurisdiction ?? '';
-              const covered = isKlaviyoList ? klaviyoCountryMatches(country, scope) : scope.toUpperCase().split(/[,;\s]+/).includes(country);
+              const covered = (isKlaviyoList || brevo) ? attestedCountryMatches(country, scope) : scope.toUpperCase().split(/[,;\s]+/).includes(country);
               if (country && !covered) reason = 'outside-attested-jurisdiction';
               const choices=[['CONFIRM_TIME',values.confirmed_at],['OPTIN_TIME',values.occurred_at],['LAST_CHANGED',values.last_changed]] as const;
               const selected=choices.find(([,value])=>Boolean(value?.trim()));

@@ -4,7 +4,6 @@ import { invitationRuntime } from '../../operations/fixtures/invitation-runtime.
 import { eraseHttp } from './erase';
 import { consent } from './native';
 import { archiveRecords, durableRows as dump } from '../portability/flows';
-import { contactErasureTables } from '../../src/core/features/audience/erasure/declaration';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 async function importCsv(f: any, cookie: string, csv: string, preset = 'mango') {
@@ -83,8 +82,9 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
         pending = await f.db.prepare('SELECT stage,cursor,scope_json FROM audience_erasures WHERE reference=?').bind(reference).first<any>();
         return receipt;
       };
-      const mappingStage = contactErasureTables.findIndex(table => table.table === 'audience_portable_hashes');
-      const reconciliationStage = contactErasureTables.findLastIndex(table => table.table === 'audience_portable_hashes');
+      // These stage numbers were persisted by the pre-integration Worker.
+      const mappingStage = 100;
+      const reconciliationStage = 133;
       while (pending.stage < mappingStage) await advance();
       expect(pending.stage).toBe(mappingStage);
       // Before this upgrade, this exact stage removed the local key and advanced

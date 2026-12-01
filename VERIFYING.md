@@ -9,8 +9,8 @@ and the build. Install Chromium once with `pnpm exec playwright install chromium
 before browser checks.
 
 Branch pushes start routine Verify. It builds once, checks the built output and hydration,
-and shares that production build with eleven jobs of whole public-door journeys, including the newer safety
-and complete phone journeys retained from main.
+and shares that production build with twelve jobs of whole public-door journeys, including
+the retained safety and phone journeys and the Fernleaf adaptation.
 `scripts/verification/plan.mjs` declares the file selections for each job; files
 run with bounded workers against separate installations. Shared mutable browser
 state stays within its journey, and each job retains its own database, caches
