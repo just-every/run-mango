@@ -1007,7 +1007,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "de6dcb729cc3427d07c612a96d95f16686663021855b3e23d6843730ea551dec",
+      "sha256": "156ab4ed578ddbef32f983b87b0017f3808615b8c4ad1bebde9463d87c6799ea",
       "executable": false
     },
     "agent-surface.json": {
@@ -1179,7 +1179,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "72507e3877d37a82ebe1fa50d91824728d019109ded0d3f586398e562c47a146",
+      "sha256": "31b4494dea69a09a572102cf0e9560241653c990f59c3400a313bfbb29fc6a7b",
       "executable": false
     },
     "examples/juniper-legal/config.ts": {
@@ -10167,7 +10167,7 @@
       "executable": false
     },
     "tests/go-live/signup-popup.journeys.ts": {
-      "sha256": "0fa6201776b3a02d3781a357417d92e7c55446b10f17450b902c21422c100c74",
+      "sha256": "8c1d895d3fd95c25bd5bd686cb48d11929b81e9a783825a013ae5db0f0760f58",
       "executable": false
     },
     "tests/go-live/signup-refusal-screens.ts": {

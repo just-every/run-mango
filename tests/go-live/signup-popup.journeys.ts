@@ -69,10 +69,14 @@ test('[FORM-002] configured desktop exit popup contains focus, remembers dismiss
 
     const unavailable = await visitor.newPage();
     try {
+      // Load the signup document before exercising the storefront's exit event.
+      // The iframe still has to load the same document under its own origin restrictions.
+      await openPage(unavailable, site.runtime.url + popupUrl(allowed.url));
+      await expect(unavailable.getByRole('alert')).toContainText('Signup verification is unavailable');
       await unavailable.goto(allowed.url);
       await exitAtTop(unavailable);
       const blockedForm = unavailable.frameLocator('dialog iframe');
-      await expect(blockedForm.getByRole('alert')).toContainText('Signup verification is unavailable');
+      await expect(blockedForm.getByRole('alert')).toContainText('Signup verification is unavailable', {timeout:15000});
       await expect(blockedForm.getByRole('button', {name:'Request confirmation'})).toHaveCount(0);
     } finally { await unavailable.close(); }
     const offered = await json(await site.call('/subscribe/info'), 200);
