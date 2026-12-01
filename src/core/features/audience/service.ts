@@ -36,6 +36,10 @@ export type AudienceDependencies = {
   contactHashSalt: string;
   publicTokens: PublicTokenSigner;
   confirmationDispatcher: ConfirmationDispatcher;
+  referrals?: {
+    link(contactId: string, requestUrl?: URL): Promise<string | undefined>;
+    deliverForConfirmation(evidenceId: string): Promise<void>;
+  };
   store: Pick<ReturnType<typeof createStoreService>, 'freshness' | 'ingestSuccessfulCommerceBatch' | 'recordCommerceSyncFailure' | 'sourceActivities' | 'sourceRecords' | 'moveSourceData'>;
   moveLifecycleData(mergedContactId: string, survivorContactId: string): Promise<void>;
 };
@@ -58,6 +62,7 @@ export type ConsentCapture = {
   consentVersion: string;
   occurredAt: Date;
   confirmationRequired?: boolean;
+  referral?: string;
   optInPolicy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPageId?:string};
   idempotencyKey?: string;
 };
@@ -283,7 +288,7 @@ export function createAudienceService(
     const destination = canonicalEmail(input.contact.email)!;
     const publicInput = {...input, confirmationRequired: input.confirmationRequired!==false || (!manual && await publicSignupState(destination)==='resubscribe')};
     const values = consentValues(publicInput, ulid(now.getTime()), destination, now);
-    const captured = await repository.capturePublicSignupAtomic(values, await hashDestination(destination), input.contact.displayName, input.captureIp,input.optInPolicy,form);
+    const captured = await repository.capturePublicSignupAtomic(values, await hashDestination(destination), input.contact.displayName, input.captureIp,input.optInPolicy,form,input.referral);
     if (!captured) return undefined;
     const evidence = await repository.getConsent(values.id);
     const contact = evidence && await repository.getContact(evidence.contactId);
@@ -414,7 +419,7 @@ export function createAudienceService(
     return { kind: 'confirmation-required' as const };
   }
 
-  async function confirmConsent(token: string, now = new Date(), confirmationIp?: string) {
+  async function confirmConsent(token: string, now = new Date(), confirmationIp?: string, requestUrl?: URL) {
     const verified = await requiredDependencies().publicTokens.verifyPublicToken(token, 'consent-confirmation');
     if (!verified) return { kind: 'invalid' as const };
     const confirmation = await repository.getConfirmationByTokenDigest(await sha256(token));
@@ -431,7 +436,12 @@ export function createAudienceService(
     }
     const contact = await repository.confirmConsentAtomic(confirmation, evidence, await hashDestination(evidence.destination), now, confirmationIp);
     if (!contact) return { kind: 'blocked-by-later-opt-out' as const };
-    return { kind: 'confirmed' as const, contact };
+    const referrals = dependencies?.referrals;
+    if (confirmation.channel !== 'email' || !referrals) return { kind: 'confirmed' as const, contact };
+    // Consent is already committed. Queued awards can still be processed by the scheduler
+    // if this request stops, and delivery errors cannot turn confirmation into a failure.
+    const [link] = await Promise.allSettled([referrals.link(contact.id, requestUrl), referrals.deliverForConfirmation(evidence.id)]);
+    return { kind: 'confirmed' as const, contact, referralLink: link.status === 'fulfilled' ? link.value : undefined };
   }
 
   async function issueMarketingUnsubscribe(input: { contactId: string; channel: Channel; recipientStepId: string; expiresAt: Date }, now = new Date()) {

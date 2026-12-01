@@ -10,10 +10,11 @@ import '@/core/app/client/ui/materials';
 const flag = (value: unknown) => value === '1' || value === 1 || value === true;
 
 export const Route = createFileRoute('/subscribe')({
-  validateSearch: (search: Record<string, unknown>): {paid?: 1; returned?: 1; popup?: string} => ({
+  validateSearch: (search: Record<string, unknown>): {paid?: 1; returned?: 1; popup?: string; ref?:string} => ({
     ...(flag(search.paid) ? {paid: 1 as const} : {}),
     ...(flag(search.returned) ? {returned: 1 as const} : {}),
     ...(typeof search.popup === 'string' ? {popup: search.popup} : {}),
+    ...(typeof search.ref === 'string' && /^r_[0-9a-f]{32}$/.test(search.ref) ? {ref: search.ref} : {}),
   }),
   loaderDeps: ({search}) => ({paid: search.paid === 1, popup: search.popup}),
   loader: async ({deps}) => deps.paid && !deps.popup
@@ -24,5 +25,5 @@ export const Route = createFileRoute('/subscribe')({
 
 function SubscribeRoute() {
   const data = Route.useLoaderData(), search = Route.useSearch();
-  return data.kind === 'paid' ? <PaidSubscribePage info={data.info} returned={search.returned === 1}/> : <SubscribePage info={data.info} popupOrigin={search.popup} />;
+  return data.kind === 'paid' ? <PaidSubscribePage info={data.info} returned={search.returned === 1}/> : <SubscribePage info={data.info} popupOrigin={search.popup} referral={search.ref} />;
 }

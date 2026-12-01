@@ -1,3 +1,4 @@
+import { ContactReferralLink } from './referral-settings';
 import {ContactProperties} from './contact-properties';
 import {Can} from '@/core/features/auth/ui/permissions';
 import {ContactSupport} from '@/core/features/auth/ui/contact-support';
@@ -72,6 +73,7 @@ function ContactPage() {
       <div className="contact-layout">
         <div className="contact-layout__records">
           <ContactProfilePanels data={data} reload={reload}/>
+          {data.contact.emailStatus === 'subscribed' ? <Can permission="form.manage"><ContactReferralLink key={id} id={id} /></Can> : null}
           <Can permission="report.read"><ContactRetention contactId={id} /></Can>
           <Can permission="contact.privacy-request"><ContactSupport contactId={id} reload={reload}/></Can>
           <ContactConsentEvidencePanel consent={data.consent} observations={data.importObservations} restricted={data.masked} />

@@ -82,7 +82,7 @@ max_retries = 5
       throw error;
     });
     if (reuseEmptySchema && freshState) {
-      const key = process.cwd();
+      const key = JSON.stringify([process.cwd(), batchMigrations]);
       let schema = emptySchemas.get(key);
       if (!schema) {
         schema = (async () => {

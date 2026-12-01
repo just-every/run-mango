@@ -47,6 +47,8 @@ import { createIntegrationService } from '@/core/features/integrations/service';
 import { createIntegrationApiRoutes, createIntegrationSettingsRoutes } from '@/core/features/integrations/routes';
 import { createAudienceImportRoutes } from '@/core/features/audience/import-routes';
 import { landingOperatorRoutes } from '@/core/features/audience/landing-pages/operator-routes';
+import { createReferralRewards } from '@/core/features/audience/referral-rewards';
+import { referralOperatorRoutes, referralDownloadRoutes } from '@/core/features/audience/referral-routes';
 import { createSignupRoutes } from '@/core/features/audience/signup-routes';
 import { createPortabilityRoutes } from '@/core/features/portability/routes';
 import { createMediaRoutes } from '@/core/features/campaign-assets/media-routes';
@@ -123,6 +125,7 @@ function audienceDependencies(
     restrictionChanged:(destination:string,channel:'email'|'sms')=>writeRestriction(platform,destination,channel),
     validateConsent(input: import('@/core/features/audience/service').ConsentCapture){if(input.channel==='sms')validateSmsConsent(platform,input);},
     contactHashSalt: platform.config.contactHashSalt,
+    referrals: createReferralRewards(platform),
     publicTokens: {
       issuePublicToken: (id: string, purpose: string, expiresAt: Date) => platform.publicTokens.issue({ id, purpose, expiresAt }),
       async verifyPublicToken(token: string, purpose: string) {
@@ -330,6 +333,7 @@ export function createApp(
   app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client,platform));
   app.route('/', createSenderCheckRoutes(platform));
   app.route('/', createSignupRoutes(audienceService, platform, environment.DB));
+  app.route('/', referralDownloadRoutes(platform));
   app.route('/', createSmsSignupRoutes(platform,audienceService));
   app.route('/', createMediaRoutes(environment.DB, platform.blobs));
   const woo = wooCommerceRoutes(platform, audienceService, storeService);
@@ -407,6 +411,7 @@ export function createApp(
   app.route('/api', createPreferenceSettingsRoutes(platform));
   app.route('/api', createAudienceRoutes(audienceService,environment.DB,platform,environment));
   app.route('/api', createAudienceImportRoutes(platform));
+  app.route('/api', referralOperatorRoutes(platform));
   app.route('/api', optInRoutes(platform));
   app.route('/api', analyticsSettingsRoutes(platform));
   app.route('/api', brandKitRoutes(platform));

@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import { campaignAssetKey } from '@/core/features/campaign-assets/limits';
 import { findCampaignAsset } from '@/core/features/campaign-assets/repository';
-import { readCapped } from '@/core/features/campaign-assets/upload-routes';
+import { readCapped } from '@/core/api/read-capped';
 import { ulid } from '@/core/shared/ids';
 import type { Platform } from '@/core/shared/platform';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';

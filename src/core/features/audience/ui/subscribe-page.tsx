@@ -63,11 +63,11 @@ type ApiMessage = {
   fields?: unknown;
 };
 
-export function SubscribePage({info, popupOrigin}:{info:SubscribeInfo; popupOrigin?: string}) {
-  return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info} popupOrigin={popupOrigin}/>;
+export function SubscribePage({info, popupOrigin, referral}:{info:SubscribeInfo; popupOrigin?: string; referral?:string}) {
+  return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info} popupOrigin={popupOrigin} referral={referral}/>;
 }
 
-export function NewsletterSubscribePage({ info, popupOrigin, landing }: { info: SubscribeInfo; popupOrigin?: string; landing?: LandingSignupPage }) {
+export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }: { info: SubscribeInfo; popupOrigin?: string; landing?: LandingSignupPage; referral?:string }) {
   const verificationUnavailable = Boolean(popupOrigin && info.challengeEnabled && !info.turnstileSiteKey);
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
@@ -133,7 +133,7 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing }: { info: 
         ...(landing ? {credentials:'omit' as const} : {}),
         method: 'POST',
         body: JSON.stringify({
-          ...(sms?{phone:phone.trim(),timeZone}:{email:email.trim()}),
+          ...(sms?{phone:phone.trim(),timeZone}:{email:email.trim(),referral}),
           ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
           consent,
           website,

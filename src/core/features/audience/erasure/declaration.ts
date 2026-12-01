@@ -124,4 +124,8 @@ export const contactErasureTables:ErasureTable[]=[
   portableHashes,
   contact('global_holdout_contacts'),
   {table:'global_holdouts',where:()=>({sql:'0',params:[]})},
+  {table:'subscriber_referrals',where:s=>({sql:'referrer_id IN (SELECT value FROM json_each(?)) OR referred_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.ids)]})},
+  contact('subscriber_referral_awards','referrer_id'),
+  contact('subscriber_referral_links'),
+  {table:'subscriber_referral_milestones',literal:true,mode:'redact'},
 ];

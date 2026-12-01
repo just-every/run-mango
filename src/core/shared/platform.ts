@@ -7,7 +7,7 @@ export type Channel = 'email' | 'sms';
 export type DeliveryRequest = {
   catalog?: {readAt:string;hidden:Array<{productId:string;variantId:string;reason:string}>;emptyBlocks:number};
   smsAuthority?: {policyDigest:string;expiresAt:number};
-  purpose?: 'marketing' | 'consent-confirmation' | 'sms-compliance';
+  purpose?: 'marketing' | 'consent-confirmation' | 'sms-compliance' | 'referral-reward';
   recipientStepId: string;
   idempotencyKey: string;
   handoffStartedAt: Date;

@@ -1,5 +1,8 @@
 import {sendApprovalRequestMail} from '@/core/features/auth/approval-request-mail';
 import { runLifecycleCron, type LifecycleRuntime } from '@/core/features/lifecycle';
+import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
+import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
+import { createReferralRewards } from '@/core/features/audience/referral-rewards';
 import { summariseSignupRefusals } from '@/core/features/audience/signup-refusals';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 
@@ -18,6 +21,9 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     await sendApprovalRequestMail(services.platform);
     await environment.DB.prepare("DELETE FROM oa_limits WHERE key GLOB 'signup-landing-read:*' AND window<?")
       .bind(Math.floor(controller.scheduledTime / 60_000)).run();
+    await withErasureWriteFence(environment.DB, async () => {
+      if (!await pendingErasure(environment.DB)) await createReferralRewards(services.platform).deliverQueued();
+    });
     await observations.finish(runId,outcome);
   } catch(error) {
     await observations.finish(runId,'failed');

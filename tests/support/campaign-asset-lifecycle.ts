@@ -19,7 +19,9 @@ export async function campaignAssetLifecycle() {
   const work = await mkdtemp(join(tmpdir(), 'mango-campaign-images-'));
   let source: Installation | undefined, destination: Installation | undefined;
   try {
-    source = await installation(edge, signer);
+    // Use Wrangler's migration ledger for both persistent installations so
+    // reopening the restored destination recognizes the applied migrations.
+    source = await installation(edge, signer, { stateDirectory: join(work, 'source-state'), reuseEmptySchema: true });
     const site = source, cookie = await site.open();
     await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
     await site.control('/_golive/sender-evidence');
@@ -77,7 +79,9 @@ export async function campaignAssetLifecycle() {
       expect(new Uint8Array(Buffer.concat(parts.map((part: any) => Buffer.from(part.data, 'base64'))))).toEqual(bytes);
     }
     const stateDirectory = join(work, 'restored-state'), origin = 'https://restored-images.example.test';
-    destination = await installation(edge, signer, { token: site.runtime.token, stateDirectory, restore: true, origin });
+    // Seed the new destination from the empty migrated schema. Its restored data still
+    // lives in a separate, persistent directory that the next startup must reopen.
+    destination = await installation(edge, signer, { token: site.runtime.token, stateDirectory, restore: true, origin, reuseEmptySchema: true });
     const targetCookie = await destination.open(), target = transferDoor(destination, targetCookie);
     const id = await stageArchive(target, records);
     await json(await transferRequest(target, `imports/${id}/finalize`, { contentHash: records.at(-1).contentHash, archiveHash: records.at(-1).archiveHash }), 200);

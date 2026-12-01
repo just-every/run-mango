@@ -23,6 +23,7 @@ export type MessagePage = {
   form?: MessageForm;
   extraForm?: MessageForm;
   links?: { href: string; label: string }[];
+  shareLink?: { label: string; url: string };
   mark?: 'stamp' | 'posted';
 };
 
@@ -49,11 +50,12 @@ const posted = (() => {
 const pencil = (w: number, h: number, seed: number) => `<svg class="paper-pencil" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true" focusable="false">`
   + `<path d="${pencilPath(w, h, seed)}"/><path class="paper-pencil-ghost" d="${pencilPath(w, h, seed + 17)}"/></svg>`;
 
-function body({ heading, text, form, extraForm, links, mark: drawn }: Omit<MessagePage, 'title'>) {
+function body({ heading, text, form, extraForm, links, shareLink, mark: drawn }: Omit<MessagePage, 'title'>) {
   const face = (drawn ? stamp : '') + (drawn === 'posted' ? posted : '')
     + `<h1>${escape(heading)}</h1>`
     + (text ? `<p>${escape(text)}</p>` : '')
     + (links?.length ? `<p class="links">${links.map(({ href, label }) => `<a href="${escape(href)}">${escape(label)}</a>`).join('')}</p>` : '')
+    + (shareLink ? `<p><label>${escape(shareLink.label)}<input class="share-link" type="url" readonly value="${escape(shareLink.url)}"></label></p>` : '')
     + (form ? renderMessageForm(form, escape) : '')
     + (extraForm ? renderMessageForm(extraForm, escape) : '');
   return `<header class="head"><span class="brand">${mark('brand-mark')}${escape(productConfig.productName)}</span></header>`

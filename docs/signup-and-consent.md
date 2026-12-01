@@ -91,6 +91,14 @@ The built-in headline test assigns each pair of form views one of each headline 
 
 The report starts recording when the feature is installed. A form view is recorded when the browser loads the email form. A fresh receipt credits its submission without a tracking cookie, including submissions after the test's outcome window. Mango admits up to 1,000 measured views per minute per installation. Additional visitors can still sign up. The form report stores coarse categories and connects successful submissions to the existing consent evidence for purchase attribution. Erasing a contact removes that link and leaves anonymous funnel counts.
 
+## Referral rewards
+
+After confirming an email subscription, a reader can copy their personal signup link from the confirmation page. Eligible operators can also find it on that reader's contact record. The link opens the hosted signup form. A new reader who uses a valid referral link must confirm by email, even when ordinary signup uses single opt-in. Pending signups, disposable email addresses, self-referrals, and repeat confirmations do not earn credit.
+
+In **Audience → Referral rewards**, an Owner or Admin can add a milestone for a number of confirmed referrals. Choose a code, upload a PDF or UTF-8 text file up to 1 MB, or write instructions for a manual gift. Each reader can earn a milestone once. Codes arrive in the reward email, and file downloads use a private link that expires after 30 days. After delivering a manual gift, select **Mark gift fulfilled** to record it.
+
+Reward email uses your company's SendGrid or Resend connection. Local development suppresses reward email. **Earned rewards** shows each handoff outcome and the fulfillment date. Mango can retry a temporary refusal for up to one hour when the provider confirms it did not accept the email. If provider acceptance cannot be established, Mango shows the uncertainty and does not send the reward a second time.
+
 ## Saved segments
 
 In **Audience**, choose **Create segment**, give it a name and use the same audience conditions as the campaign editor. Choose **All conditions** or **Any condition**, add exclusions, and inspect the live candidates, eligible contacts and exclusion reasons for the selected preview channel. These counts use campaign review's eligibility calculation. Unsubscribed, suppressed, pending and non-subscribed contacts cannot become eligible through a segment. Commerce conditions remain unavailable without their required store evidence.
