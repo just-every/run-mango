@@ -45,6 +45,11 @@ checkout. Use the Owner's browser to confirm the role under **Settings →
 Operators** if that dev operator already exists. The older `teammate` persona
 starts as Admin.
 
+If the CLI's browser readiness check times out while the app is running,
+open the Owner's private dev entry in the second profile. In that profile,
+visit `/signin` and select **Sign in as Dev author**. Leave the original Owner
+profile open for review.
+
 As Author, create a draft, save it and request approval. Use the Owner's
 browser to review the request for the saved revision. The Author cannot
 approve the revision or download a contacts CSV. The local persona uses the
