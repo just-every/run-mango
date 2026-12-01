@@ -160,6 +160,7 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
       if (preset === 'csv-non-subscribed') {
         expect(preview.columns[0].mapping['property:'+key]).toBe('Property: '+key);
         expect(preview.rows[0].warnings).toContainEqual(expect.stringContaining('Contact ID is not imported'));
+        expect(preview.rows[0].warnings).toContainEqual(expect.stringContaining('reports email marketing status as subscribed. The reviewed import uses non-subscribed'));
       } else {
         expect(preview.warnings).toEqual([]);
         const rows = parseCsv(csv);

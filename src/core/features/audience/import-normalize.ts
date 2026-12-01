@@ -137,6 +137,16 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
               row.status = 'non-subscribed'; row.warnings.push('Original consent scope, opt-in time and confirmation time are required before this contact can receive marketing.');
             } else if (timestamp(values.confirmed_at)! < timestamp(values.occurred_at)!) throw new Error('Confirmation precedes opt-in.');
           }
+          if (selectedExport) {
+            const emailStatus = row.email ? row.status : 'non-subscribed';
+            const smsStatus = row.phone ? row.smsStatus : 'non-subscribed';
+            for (const [header, status] of [['email marketing status', emailStatus], ['sms marketing status', smsStatus]]) {
+              const exported = original[header]?.trim().toLowerCase();
+              if (exported && exported !== status) {
+                row.warnings.push(`The selected CSV reports ${header} as ${exported}. The reviewed import uses ${status}. To transfer original consent evidence, use the full Mango audience export.`);
+              }
+            }
+          }
         }
       } catch (error) { row.reason = error instanceof Error ? error.message : 'Invalid CSV row.'; }
       rows.push(row);
