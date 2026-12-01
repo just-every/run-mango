@@ -5,6 +5,7 @@ import { readParams } from '@/core/api/input';
 
 import { invalidLink, messagePage } from './message-response';
 import type { createAudienceService } from './service';
+import { registerPreferenceRoutes } from './preference-routes';
 import { registerUnsubscribeRoutes } from './unsubscribe-routes';
 
 const tokenParams = z.object({ token: z.string().min(16) });
@@ -21,6 +22,7 @@ export function createAudiencePublicRoutes(service: ReturnType<typeof createAudi
   routes.use('*',async(context,next)=>{context.header('Cache-Control','no-store');context.header('Referrer-Policy','no-referrer');await next();});
 
   registerUnsubscribeRoutes(routes, service, database);
+  registerPreferenceRoutes(routes, service.preferences);
 
   routes.get('/consent/confirm/:token', async (context) => {
     const params = readParams(context, tokenParams);

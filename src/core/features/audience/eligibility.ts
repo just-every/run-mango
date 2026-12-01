@@ -1,3 +1,4 @@
+import { preferenceExclusions, readPreferenceRestriction, type PreferenceCampaign } from './preference-eligibility';
 import {propertyRuleIssue} from './properties/rule-validation';
 import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/rules';
 import {createRuleMatcher} from './rule-matcher';
@@ -95,6 +96,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
   async function recheckHandoffEligibility(input: {
     contactId: string;
     dormancyPolicyJson?: string;
+    preferenceCampaign?: PreferenceCampaign;
     channel: Channel;
     sourceTypes: string[];
     productId?: string;
@@ -120,6 +122,9 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     if (contact.mergeLock) return {eligible:false as const,reason:'contact-merging',detail:'The contact is being merged.'};
     const channelData = await selectedChannel(repository, contact.id, input.channel, now, isSuppressed);
     if (!channelData) return { eligible: false as const, reason: 'channel-not-subscribed', detail: 'Only a subscribed destination with confirmed consent is eligible for marketing.' };
+    const restriction = await readPreferenceRestriction(repository.preferenceDatabase, contact.id, input.preferenceCampaign);
+    const [preferenceReason] = preferenceExclusions(restriction, input.channel, now, input.lastMarketingAt);
+    if (preferenceReason) return { eligible: false as const, reason: preferenceReason, detail: 'A recipient marketing preference excludes this message.' };
     if ((await dormancy(contact.id,now,input.dormancyPolicyJson)).excluded) {
       return { eligible: false as const, reason: 'dormant', detail: 'No click, order, or consent change was recorded in the dormancy window.' };
     }
@@ -167,6 +172,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
 
   async function resolveFrozenCandidates(input: {
     dormancyPolicyJson?: string;
+    preferenceCampaign?: PreferenceCampaign;
     inclusionRule: unknown;
     exclusionRules: unknown[];
     sourceTypes: string[];
@@ -209,7 +215,15 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         const reason=status==='subscribed'?`${channel}-consent-or-suppression`:`${channel}-${status}`;
         counts.set(reason,(counts.get(reason)??0)+1);
       }
-      for(const reason of reasons) counts.set(reason,(counts.get(reason)??0)+1);
+      const restriction = await readPreferenceRestriction(repository.preferenceDatabase, contact.id, input.preferenceCampaign);
+      const preferenceReasons = new Set<string>();
+      for (const channel of input.channels) {
+        if (!channels[channel]) continue;
+        const excluded = preferenceExclusions(restriction, channel, input.now);
+        for (const reason of excluded) preferenceReasons.add(reason);
+        if (excluded.length) delete channels[channel];
+      }
+      for (const reason of new Set([...reasons, ...preferenceReasons])) counts.set(reason, (counts.get(reason) ?? 0) + 1);
       if(reasons.size || !Object.keys(channels).length) continue;
       if(inactivity.noHistory)noHistoryContactIds.push(contact.id);
       if(inactivity.dormant)dormancyIncludedContactIds.push(contact.id);

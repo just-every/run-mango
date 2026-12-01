@@ -10,6 +10,7 @@ import {renderTracking} from './message-tracking';
 import { renderMessageContent, invalidMessagePersonalisation } from '@/core/features/campaigns/message-content';
 import { inspectEmailHtml } from '@/core/features/campaigns/email-html-policy';
 import { demoLinkOrigin } from '@/core/features/bootstrap/demo-links';
+import { preferencePath } from '@/core/features/audience/preference-path';
 import { confirmationUnsubscribePath, oneClickUnsubscribePath } from '@/core/features/audience/unsubscribe-paths';
 import type { DeliveryRequest, EligibilityResult, LifecycleRuntime } from './types';
 import type { LifecycleRepository } from './repository';
@@ -52,16 +53,20 @@ export async function prepareDeliveryRequest(
     throw new Error(`Saved content is outside the allowed authoring set: ${[...htmlPolicy.issues, ...invalidTokens].join(' ')}`);
   }
   const publicBaseUrl = runtime.platform.config.publicBaseUrl.toString().replace(/\/$/, '');
+  const expiresAt = new Date(now.getTime() + 365 * 86_400_000);
   const unsubscribe = await runtime.audience.issueMarketingUnsubscribe({
     contactId: envelope.recipient.contactId,
     channel: envelope.recipient.channel,
     recipientStepId: envelope.recipient.id,
-    expiresAt: new Date(now.getTime() + 365 * 86_400_000),
+    expiresAt,
   });
   const {trackedLinks,rewritten}=await renderTracking(runtime.platform,{analytics:analyticsContext(envelope.revision),channel:envelope.recipient.channel,enabled:envelope.revision.trackingEnabled,smsBody:envelope.revision.smsBody,links:[...envelope.links,...Object.values(catalog??{}).flatMap(value=>value.items.map(item=>({destinationUrl:item.url})))],sendByAt:envelope.recipient.sendByAt});
   const unsubscribeUrl = `${publicBaseUrl}${confirmationUnsubscribePath(unsubscribe.token)}`;
   const oneClickUrl = `${publicBaseUrl}${oneClickUnsubscribePath(unsubscribe.token)}`;
-  const rendered = renderMessageContent(envelope.revision, {catalog,analytics:analyticsContext(envelope.revision), values: eligibility.contact.personalisation, unsubscribeUrl, rewrittenLinks: rewritten});
+  const preferenceUrl = envelope.recipient.channel === 'email' ? publicBaseUrl + preferencePath(await runtime.audience.issuePreferenceLink({
+    contactId: envelope.recipient.contactId, recipientStepId: envelope.recipient.id, expiresAt,
+  }, now)) : undefined;
+  const rendered = renderMessageContent(envelope.revision, {catalog,analytics:analyticsContext(envelope.revision), values: eligibility.contact.personalisation, unsubscribeUrl, preferenceUrl, rewrittenLinks: rewritten});
   const smsApproval=envelope.recipient.channel==='sms'?await runtime.platform.database.$client.prepare('SELECT policy_digest,sender,policy_json FROM sms_approval_policies WHERE revision_id=?').bind(envelope.recipient.revisionId).first<{policy_digest:string;sender:string;policy_json:string}>():undefined;
   if(envelope.recipient.channel==='sms'&&!smsApproval)throw new Error('SMS approval lacks its frozen programme policy; review the revision again.');
   const smsPolicy=smsApproval?smsProgrammeSchema.parse(JSON.parse(smsApproval.policy_json).policy):undefined;

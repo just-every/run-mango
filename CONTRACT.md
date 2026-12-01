@@ -4026,7 +4026,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | 11 | Share your hosted signup page; new readers confirm their address before they get a single letter. | FORM-001, CONT-009, CONT-028, AUD-002 |
 | 12 | Mango keeps when and how each reader agreed, and the exact wording they saw. | CONT-003 |
 | 13 | Bring your list as CSV. Opt-outs and suppressions are applied first and never undone by a later import. | CONT-004, CONT-006, CONT-010 |
-| 14 | Every letter carries a visible unsubscribe link, and an opt-out is recorded before the reader is told it worked. | MSG-003, MSG-010, CONT-004 |
+| 14 | Every letter carries a visible unsubscribe link, and an opt-out is recorded before the reader is told it worked. The same letter lets readers choose topics, change how often they hear from you, or pause marketing. | MSG-003, MSG-010, CONT-004, CONT-016 |
 | 15 | What you approve is exactly what goes out. | CAMP-003, CAMP-022, CAMP-004, CAMP-007 |
 | 16 | Mango records who approved the letter and when, against the exact content they saw. | CAMP-004, CAMP-005 |
 | 17 | After approval the letter can't be edited. To send something different, write it and approve it on its own. | CAMP-007 |
@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 9 | 100 | 97 | 206 |
+| All | 36 | 183 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4174,7 +4174,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `OPER-007` | Activity log | target | partial | `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/auth/activity.ts` · `src/core/features/auth/activity-query.ts` · `src/core/features/auth/ui/activity-page.tsx` · `src/core/features/auth/activity-record.ts` | Owners and Admins can read, filter, page and export Activity; Authors and signed-out callers are refused. Saved drafts, approval requests and approvals, campaign pause/resume/cancel, imports and exports, consent entries, opt-outs, anonymised erasures, signup settings, role changes and refusal summaries appear once with actor and time at desktop and phone widths. Flow and agent activity remain obligations of FLOW-008 and AGENT-010. Remaining: completed restore must appear with actor and time and be filterable and exportable. |
 | `CONT-014` | Custom properties | target | partial | `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/integrations/contacts.ts` | The scoped API persists contact fields with contact identity and consent source. Typed property definitions, UI editing, date/money semantics, segments and personalization remain unimplemented. |
 | `CONT-015` | Topics and tags | target | partial | `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/integrations/contacts.ts` · `src/core/features/lifecycle/email-consent-scope.ts` | Scoped subscriber sync stores deduplicated tags without granting consent, and maintains saved integration lists. Topic preference-center acceptance and general tag-driven segmentation remain unmet. |
-| `CONT-016` | Preference center | target | missing |  | not implemented |
+| `CONT-016` | Preference center | target | done | `tests/go-live/subscriber-preferences.journeys.ts` exercises a sent email’s private link, read-only scanner fetch, explicit per-recipient confirmation and later review and dispatch exclusions. | |
 | `CONT-017` | Contact profile and event timeline | target | partial | `tests/audience-controls/segments.spec.ts` | Identities, channel/topic evidence, properties, segment membership, original-time events and masked Analyst/Support views are exercised. Apply the recorded routing of enrollment/current-node display to FLOW-002 and predictions to SEG-004; independent topic withdrawal remains CONT-015/016. No unavailable panel establishes completion. |
 | `CONT-018` | Onsite behavior | target | partial | `tests/shopify/connection.spec.ts` | Shopify signed identified ingest and current privacy controls are exercised. The snippet and Stall carriers, expanded WooCommerce parity, shared switch/click identity and full four-carrier browser journeys remain unproved. INT-002’s separately approved plugin semantic remains distinct. The owner’s tracking default is already in force; no ct approval remains pending. |
 | `CONT-031` | Per-site tracking switch | target | partial | `tests/shopify/connection.spec.ts` | Shopify pixel controls exercise part of the privacy rule. The shared per-site Mango switch, full role/control/activity matrix, off/on identity reset and every-carrier journey remain unproved. |

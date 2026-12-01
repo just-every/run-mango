@@ -33,7 +33,7 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   const rendered = useMemo(() => renderMessageContent({...previewRevision, preheader: revision.preheader ?? '', physicalAddress: revision.physicalAddress ?? ''}, {
     catalog:catalogValues,analytics:analyticsContext(revision),
     values: contact ? propertyValues?.id===contact.id?propertyValues.values:contactPersonalisation(contact, contact.email ?? '') : {displayName: 'Alex Example'},
-    unsubscribeUrl: 'https://preview.invalid/unsubscribe/example',
+    unsubscribeUrl: 'https://preview.invalid/unsubscribe/example', preferenceUrl: 'https://preview.invalid/preferences/example',
   }), [revision, contact, catalogValues,propertyValues,propertyError]);
   const responsive=mobileEnvelope(revision.emailBody);
   const dependent=[responsive.settings.some(row=>row.hideOnMobile)?'hide on mobile':'',responsive.settings.some(row=>row.hideOnDesktop)?'hide on desktop':'',responsive.settings.some(row=>row.orientation)?'mobile orientation':'',responsive.settings.some(row=>row.fontSize!==undefined)?'mobile font size':'',responsive.settings.some(row=>row.lineHeight!==undefined)?'mobile line height':'',responsive.settings.some(row=>row.padding!==undefined)?'mobile padding':'',responsive.settings.some(row=>row.alignment)?'mobile alignment':''].filter(Boolean);

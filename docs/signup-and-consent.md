@@ -28,6 +28,12 @@ Each consent record on a contact (Audience, then the contact) shows:
 
 Every marketing email carries a visible **Unsubscribe** link. It opens a "Confirm unsubscribe" page, and pressing **Unsubscribe** opts the person out. Opening the page changes nothing. Links stay valid for a year. An opt-out is applied before the request is acknowledged, and Mango checks it again right before each message is handed to your provider. Imports never reverse it. Signing up again changes it only after a fresh confirmation.
 
+## Managing marketing preferences
+
+The **Manage marketing preferences** link in a marketing email opens the reader's page without a sign-in. A reader can skip individual email topics, choose an offered frequency limit, edit the profile fields you make available, pause marketing for 30, 60 or 90 days, or unsubscribe from all marketing email and SMS. Changes take effect when the reader confirms them. The original consent remains on record, and a topic choice cannot create new consent. Use the campaign's **Consent message category** to select its topic.
+
+In **Settings → Subscriber preference center**, an Owner or Admin can offer weekly or 30-day email limits and expose the display name or selected text properties. Removing a frequency choice keeps any limit a reader already set. A pause applies to marketing on both channels, and the reader can end it early. Campaign reviews and dispatch use current preferences. After two contacts merge, links sent before the merge expire and the surviving contact keeps the more restrictive preferences.
+
 ## Resubscribing
 
 A person who unsubscribed can use the hosted form, an embedded copy or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.

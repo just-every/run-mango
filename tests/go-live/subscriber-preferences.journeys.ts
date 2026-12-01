@@ -1,0 +1,151 @@
+import { expect, test } from '@playwright/test';
+import { approve, confirmedContact, dispatch, draftCampaign, installation, json, sender } from './harness';
+import { providerEdge } from './edge';
+import { eventSigner } from './sendgrid-events';
+
+const hour = 3_600_000;
+
+test('[CONT-016] a sent preference link applies confirmed choices only to its reader', async ({ page }) => {
+  const edge = await providerEdge();
+  const site = await installation(edge, eventSigner());
+  try {
+    const cookie = await site.open();
+    await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
+    await site.control('/_golive/sender-evidence');
+    const first = 'dahlia@example.test', second = 'iris@example.test';
+    await confirmedContact(site, edge, cookie, first, 'Dahlia');
+    await confirmedContact(site, edge, cookie, first, 'Dahlia', 'promotions');
+    await confirmedContact(site, edge, cookie, second, 'Iris');
+
+    const settings = '/api/settings/subscriber-preferences';
+    expect((await site.call(settings, { method: 'PUT', body: {} })).status).toBe(401);
+    await json(await site.call('/api/settings/properties', {
+      method: 'POST', cookie, body: { key: 'garden', label: 'Garden name', type: 'text', options: [] },
+    }), 201);
+    await json(await site.call(settings, { method: 'PUT', cookie, body: {
+      frequencies: [7], displayName: true, textFields: ['garden'],
+    } }), 200);
+
+    const now = () => site.control('/_golive/clock');
+    const advance = (advanceMs: number) => site.control('/_golive/clock', { advanceMs });
+    const due = new Date((await now()).now + hour);
+    const opening = await draftCampaign(site, cookie, 'Welcome to the garden', [first, second], due);
+    await approve(site, cookie, opening);
+    await advance(hour + 1);
+    expect((await dispatch(site, opening.campaignId, due)).map(row => row.transport_disposition)).toEqual(['accepted', 'accepted']);
+
+    const sentLink = (email: string) => {
+      const sent = edge.sends.find(message => message.to === email && message.body.headers?.['List-Unsubscribe']);
+      const html = sent?.body.content.find((part: { type: string }) => part.type === 'text/html').value;
+      const text = sent?.body.content.find((part: { type: string }) => part.type === 'text/plain').value;
+      const link = /https:\/\/[^\s]+\/preferences\/[^\s]+/.exec(text)?.[0];
+      expect(link).toBeTruthy();
+      expect(html).toContain(`href="${link}"`);
+      return site.local(link!);
+    };
+    const readerUrl = sentLink(first), otherUrl = sentLink(second);
+    expect(readerUrl).not.toBe(otherUrl);
+
+    await advance(48 * hour);
+    const nextDue = new Date((await now()).now + hour);
+    const queued = await draftCampaign(site, cookie, 'Already approved', [first, second], nextDue);
+    await approve(site, cookie, queued);
+    const evidence = () => site.rows(`SELECT contact_id, kind, detail, occurred_at FROM contact_history
+      WHERE kind IN ('subscriber-preferences', 'preference-unsubscribe') ORDER BY occurred_at, id`);
+    const scanner = await fetch(readerUrl, { headers: { 'User-Agent': 'SecurityScanner' } });
+    expect(scanner.status).toBe(200);
+    expect(scanner.headers.get('Cache-Control')).toBe('no-store');
+    expect(scanner.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(scanner.headers.get('Set-Cookie')).toBeNull();
+    expect(await scanner.text()).not.toContain(second);
+    expect((await fetch(readerUrl, { method: 'HEAD' })).status).toBe(200);
+    const submit = (url: string, body: URLSearchParams, origin?: string) => fetch(url, {
+      method: 'POST', body, ...(origin ? { headers: { Origin: origin } } : {}),
+    });
+    expect((await submit(readerUrl, new URLSearchParams({ pause: '30' }))).status).toBe(400);
+    expect((await fetch(readerUrl + 'invalid')).status).toBe(404);
+    expect(await evidence()).toEqual([]);
+
+    const checks = async (campaign: { campaignId: string; revisionId: string }) => json(await site.call(
+      `/api/campaigns/${campaign.campaignId}/checks`, { method: 'POST', cookie, body: { revisionId: campaign.revisionId } },
+    ), 200);
+    const later = await draftCampaign(site, cookie, 'Later newsletter', [first, second], nextDue);
+    expect((await checks(later)).eligibleCount).toBe(2);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(readerUrl);
+    const topic = page.getByLabel('Email topic: newsletter');
+    await expect(topic).toHaveValue('yes');
+    await expect(page.getByLabel('Email topic: promotions')).toHaveValue('yes');
+    await expect(page.getByLabel('Email frequency').locator('option')).toHaveCount(2);
+    await expect(page.getByLabel('Pause marketing').locator('option[value="60"]')).toHaveCount(1);
+    await expect(page.getByLabel('Pause marketing').locator('option[value="90"]')).toHaveCount(1);
+    await topic.selectOption('no');
+    await page.getByLabel('Email frequency').selectOption('7');
+    await page.getByLabel('Pause marketing').selectOption('30');
+    await page.getByLabel('Display name').fill('Dahlia Reader');
+    await page.getByLabel('Garden name').fill('The Spring Beds');
+    const filled = await page.locator('form').first().evaluate(form => new URLSearchParams(
+      [...new FormData(form as HTMLFormElement).entries()].map(([key, value]) => [key, String(value)]),
+    ).toString());
+    const change = new URLSearchParams(filled);
+    change.set('action', 'save');
+    expect((await submit(readerUrl, change, 'https://elsewhere.example.test')).status).toBe(403);
+    await page.getByRole('button', { name: 'Confirm changes' }).click();
+    await expect(page.getByRole('heading', { name: 'Preferences saved' })).toBeVisible();
+    expect((await submit(readerUrl, change)).status).toBe(409);
+
+    const [record] = await evidence();
+    expect(await evidence()).toHaveLength(1);
+    expect(JSON.parse(record.detail)).toMatchObject({
+      topics: [{ name: 'newsletter', subscribed: false }], frequency: 7, pausedUntil: record.occurred_at + 30 * 24 * hour,
+    });
+    const profile = await json(await site.call(`/api/contacts/${record.contact_id}/personalisation`, { cookie }), 200);
+    expect(profile.values).toMatchObject({ displayName: 'Dahlia Reader', garden: 'The Spring Beds' });
+
+    await page.goto(otherUrl);
+    await expect(page.getByLabel('Email topic: newsletter')).toHaveValue('yes');
+    await expect(page.getByLabel('Email topic: promotions')).toHaveCount(0);
+    await expect(page.getByLabel('Display name')).toHaveValue('Iris');
+    await expect(page.getByLabel('Email frequency')).toHaveValue('0');
+    expect(await page.locator('main').innerText()).not.toContain(first);
+    const review = await checks(later);
+    expect(review.eligibleCount).toBe(1);
+    expect(review.exclusions).toEqual(expect.arrayContaining([
+      { reason: 'topic-unsubscribed', count: 1 }, { reason: 'paused-by-recipient', count: 1 },
+    ]));
+
+    await advance(hour + 1);
+    const dispatched = await dispatch(site, queued.campaignId, nextDue);
+    expect(dispatched).toEqual([
+      expect.objectContaining({ email: first, transport_disposition: 'skipped', skip_reason: 'topic-unsubscribed' }),
+      expect.objectContaining({ email: second, transport_disposition: 'accepted' }),
+    ]);
+
+    const promotions = await draftCampaign(site, cookie, 'Seasonal promotions', [first], new Date((await now()).now + hour));
+    await json(await site.call(`/api/campaign-revisions/${promotions.revisionId}`, {
+      method: 'PATCH', cookie, body: { messageCategory: 'promotions' },
+    }), 200);
+    expect((await checks(promotions)).exclusions).toContainEqual({ reason: 'paused-by-recipient', count: 1 });
+    await page.goto(readerUrl);
+    await page.getByLabel('Pause marketing').selectOption('0');
+    await page.getByRole('button', { name: 'Confirm changes' }).click();
+    await expect(page.getByRole('heading', { name: 'Preferences saved' })).toBeVisible();
+    expect((await checks(promotions)).exclusions).toContainEqual({ reason: 'recipient-frequency-window', count: 1 });
+    await advance(7 * 24 * hour);
+    expect((await checks(promotions)).eligibleCount).toBe(1);
+
+    await page.goto(readerUrl);
+    await page.getByRole('button', { name: 'Confirm unsubscribe from all' }).click();
+    await expect(page.getByRole('heading', { name: 'You are unsubscribed' })).toBeVisible();
+    expect((await checks(promotions)).eligibleCount).toBe(0);
+    expect((await evidence()).filter(row => row.kind === 'preference-unsubscribe')).toEqual([
+      expect.objectContaining({ contact_id: record.contact_id }),
+    ]);
+    expect(await site.rows("SELECT channel, reason FROM surviving_opt_outs WHERE reason='preference-unsubscribe'"))
+      .toEqual([{ channel: 'email', reason: 'preference-unsubscribe' }]);
+  } finally {
+    await site.runtime.close();
+    await edge.close();
+  }
+});

@@ -5,6 +5,7 @@ import type { SyncWriteFence } from '@/core/features/store/sync-write-fence';
 import type { CommerceSourceType, NormalizedCommerceRecord, createStoreService } from '@/core/features/store/service';
 import { sha256, ulid } from '@/core/shared/ids';
 
+import { createPreferenceCenter } from './preference-center';
 import { createAudienceEligibility, selectedChannel } from './eligibility';
 import { destinationForChannel, canonicalEmail, canonicalPhone } from './identity';
 import type { createAudienceRepository } from './repository';
@@ -656,6 +657,7 @@ export function createAudienceService(
     previewConsentConfirmation,
     confirmConsent,
     issueUnsubscribeToken,
+    preferences: createPreferenceCenter(repository.preferenceDatabase, repository, dependencies),
     issueMarketingUnsubscribe,
     previewUnsubscribeToken,
     unsubscribeWithToken,

@@ -1,3 +1,4 @@
+import { mergePreferenceStatements } from './preference-eligibility';
 import {preparePropertyMerge} from './properties/merge';
 import {settleMergeStatus} from './merge-status';
 import {recordManualSmsCapture} from './manual-sms-capture';
@@ -101,6 +102,7 @@ export function createAudienceRepository(database: Database) {
     findMerge(id: string) {
       return database.select().from(contactMerges).where(eq(contactMerges.mergedContactId,id)).then(rows=>rows[0]);
     },
+    preferenceDatabase: database.$client,
     findContactByEmail: contactForEmail,
     findContactByPhone: contactForPhone,
 
@@ -546,7 +548,8 @@ export function createAudienceRepository(database: Database) {
         createdAt: occurredAt,
         updatedAt: occurredAt,
       });
-      await database.$client.batch([...settleMergeStatus(database.$client,survivorContactId,mergedContactId,occurredAt.getTime()),
+      await database.$client.batch([...mergePreferenceStatements(database.$client, survivorContactId, mergedContactId, occurredAt.getTime()),
+        ...settleMergeStatus(database.$client,survivorContactId,mergedContactId,occurredAt.getTime()),
         database.$client.prepare('DELETE FROM contacts WHERE id=?').bind(mergedContactId)]);
     },
 

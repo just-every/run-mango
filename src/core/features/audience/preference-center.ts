@@ -1,0 +1,149 @@
+import { sha256, ulid } from '@/core/shared/ids';
+import { loadPreferenceSettings, preferenceTextFields } from './preference-settings';
+import { preferenceDay } from './preference-options';
+import { preparePreferenceOptOut } from './preference-opt-out';
+import { readPropertyFields, readTypedProperty } from './properties/read';
+import { propertyWriteStatements } from './properties/write';
+import { contactPersonalisation } from './contact-personalisation';
+import type { createAudienceRepository } from './repository';
+import type { AudienceDependencies } from './service';
+
+const purpose = 'subscriber-preferences';
+const recipient = `
+  FROM public_action_tokens t JOIN recipient_steps r ON r.id=t.recipient_step_id AND r.contact_id=t.contact_id
+  JOIN campaign_revisions v ON v.id=r.revision_id
+  JOIN contacts c ON c.id=r.contact_id AND c.merge_lock IS NULL
+  JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=r.destination
+  WHERE t.id=? AND t.token_digest=? AND t.purpose='subscriber-preferences' AND t.expires_at>?
+    AND t.channel='email' AND r.channel='email' AND r.first_attempt_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM contact_merges m WHERE m.survivor_contact_id=c.id AND m.occurred_at>=r.first_attempt_at)`;
+
+export type PreferenceForm = { revision: string; settingsRevision: string } & (
+  | { action: 'unsubscribe' }
+  | { action: 'save'; topics: Record<string, boolean>; frequency?: number; pause: number; displayName?: string; fields: Record<string, string> }
+);
+
+export function createPreferenceCenter(
+  db: D1Database, repository: ReturnType<typeof createAudienceRepository>, dependencies?: AudienceDependencies,
+) {
+  async function issue(input: { contactId: string; recipientStepId: string; expiresAt: Date }, now = new Date()) {
+    if (!dependencies) throw new Error('Subscriber preference links require a token signer.');
+    const id = ulid(now.getTime());
+    const token = await dependencies.publicTokens.issuePublicToken(id, purpose, input.expiresAt);
+    await repository.createPublicActionToken({
+      ...input, id, purpose, channel: 'email', tokenDigest: await sha256(token), usedAt: null, createdAt: now, updatedAt: now,
+    });
+    return token;
+  }
+
+  async function read(token: string, now: Date) {
+    const verified = await dependencies?.publicTokens.verifyPublicToken(token, purpose);
+    if (!verified) return { kind: 'invalid' as const };
+    const digest = await sha256(token);
+    if (await repository.takePublicTokenAllowance(digest, now) > 10) return { kind: 'rate-limited' as const };
+    const key = [verified.id, digest, now.getTime()] as const;
+    const contact = await db.prepare(`SELECT c.id, c.email, c.display_name AS displayName, r.destination, v.sender_name AS sender,
+      COALESCE((SELECT revision FROM subscriber_preferences WHERE contact_id=c.id),'') AS revision ${recipient}`)
+      .bind(...key).first<{ id: string; email: string | null; displayName: string; destination: string; sender: string; revision: string }>();
+    if (!contact) return { kind: 'invalid' as const };
+    const [settings, state, evidence, withdrawn, definitions, values] = await Promise.all([
+      loadPreferenceSettings(db),
+      db.prepare('SELECT email_interval_days AS frequency, paused_until AS pausedUntil FROM subscriber_preferences WHERE contact_id=?')
+        .bind(contact.id).first<{ frequency: number; pausedUntil: number }>(),
+      repository.listConsent(contact.id),
+      db.prepare('SELECT topic FROM subscriber_topic_opt_outs WHERE contact_id=? AND sender=? ORDER BY topic')
+        .bind(contact.id, contact.sender).all<{ topic: string }>(),
+      preferenceTextFields(db),
+      readPropertyFields(db, contact.id),
+    ]);
+    if (!await db.prepare(`SELECT 1 ${recipient}`).bind(...key).first()) return { kind: 'invalid' as const };
+    const available = [...new Set(evidence.filter(row => row.channel === 'email' && row.destination === contact.destination
+      && row.brandOrLegalSender === contact.sender && ((row.confirmedAt && row.confirmedAt <= now) || (row.incumbentAt && row.incumbentAt <= now)))
+      .map(row => row.messageCategory))].sort();
+    const optedOut = new Set(withdrawn.results.map(row => row.topic));
+    return {
+      kind: 'ready' as const, key, contact, settings,
+      topics: available.map(name => ({ name, checked: !optedOut.has(name) })),
+      displayName: settings.options.displayName ? contactPersonalisation(contact, contact.destination).displayName ?? '' : undefined,
+      fields: definitions.filter(field => settings.options.textFields.includes(field.key))
+        .map(field => ({ ...field, value: String(readTypedProperty(field, values).value ?? '') })),
+      pausedUntil: state?.pausedUntil ?? 0, frequency: state?.frequency ?? 0,
+    };
+  }
+
+  async function confirm(token: string, form: PreferenceForm, now: Date) {
+    const page = await read(token, now);
+    if (page.kind !== 'ready') return page;
+    const { contact, key } = page;
+    if (contact.revision !== form.revision || page.settings.revision !== form.settingsRevision) return { kind: 'stale' as const };
+    const at = now.getTime(), operation = ulid(at);
+    const isSave = form.action === 'save';
+    const optOut = isSave ? undefined : await preparePreferenceOptOut(db, contact.id, dependencies!.contactHashSalt, at);
+    let changes: D1PreparedStatement[] = [];
+    let frequency = page.frequency, pausedUntil = page.pausedUntil;
+    let topicChanges: { name: string; subscribed: boolean }[] = [];
+    if (isSave) {
+      const fields = new Set(page.fields.map(field => field.key));
+      if (Object.keys(form.topics).some(topic => !page.topics.some(offered => offered.name === topic))
+        || (form.frequency && !page.settings.options.frequencies.some(value => value === form.frequency))
+        || (form.displayName !== undefined && page.displayName === undefined)
+        || Object.keys(form.fields).some(field => !fields.has(field))) return { kind: 'invalid-input' as const };
+
+      frequency = form.frequency ?? frequency;
+      pausedUntil = form.pause === -1 ? pausedUntil : form.pause === 0 ? 0 : at + form.pause * preferenceDay;
+      topicChanges = page.topics.filter(topic => Object.hasOwn(form.topics, topic.name) && topic.checked !== form.topics[topic.name])
+        .map(topic => ({ name: topic.name, subscribed: form.topics[topic.name] }));
+      const recorded = { sql: 'EXISTS (SELECT 1 FROM contact_history WHERE id=?)', params: [operation] };
+      changes = [
+        db.prepare(`DELETE FROM subscriber_topic_opt_outs WHERE contact_id=? AND sender=?
+          AND topic IN (SELECT value FROM json_each(?)) AND ${recorded.sql}`)
+          .bind(contact.id, contact.sender, JSON.stringify(topicChanges.filter(topic => topic.subscribed).map(topic => topic.name)), operation),
+        db.prepare(`INSERT INTO subscriber_topic_opt_outs(contact_id,sender,topic,occurred_at)
+          SELECT ?,?,value,? FROM json_each(?) WHERE ${recorded.sql} ON CONFLICT DO NOTHING`)
+          .bind(contact.id, contact.sender, at, JSON.stringify(topicChanges.filter(topic => !topic.subscribed).map(topic => topic.name)), operation),
+      ];
+      if (form.displayName !== undefined && form.displayName !== page.displayName) {
+        changes.push(db.prepare(`UPDATE contacts SET display_name=?,updated_at=max(updated_at,?) WHERE id=? AND ${recorded.sql}`)
+          .bind(form.displayName || (contact.email ?? contact.destination), at, contact.id, operation));
+      }
+      if (Object.keys(form.fields).length) {
+        const values = Object.fromEntries(Object.entries(form.fields).map(([field, value]) => [field, value || null]));
+        const properties = await propertyWriteStatements(db, contact.id, values,
+          { kind: 'recipient', label: 'Subscriber preference center' }, at, false, recorded);
+        changes.push(...properties.statements);
+      }
+    }
+
+    // One transaction records the confirming action and applies every change.
+    // The old form revision makes concurrent submissions and replays harmless.
+    let results: D1Result[];
+    try {
+      results = await db.batch([
+        db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at)
+          SELECT ?,c.id,?,?,?,?,? ${recipient}
+            AND COALESCE((SELECT revision FROM subscriber_preferences WHERE contact_id=c.id),'')=?
+            AND COALESCE((SELECT revision FROM subscriber_preference_settings WHERE id=1),'')=?
+            ${optOut ? `AND (${optOut.guard.sql})` : ''}`)
+          .bind(operation, isSave ? 'subscriber-preferences' : 'preference-unsubscribe',
+            JSON.stringify(isSave ? { source: 'Subscriber preference center', sender: contact.sender, topics: topicChanges, frequency, pausedUntil }
+              : { source: 'Subscriber preference center', action: 'unsubscribe-all' }), at, at, at,
+            ...key, form.revision, form.settingsRevision, ...(optOut?.guard.params ?? [])),
+        db.prepare(`INSERT INTO subscriber_preferences(contact_id,email_interval_days,paused_until,revision,updated_at)
+          SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM contact_history WHERE id=?)
+          ON CONFLICT(contact_id) DO UPDATE SET email_interval_days=excluded.email_interval_days,
+            paused_until=excluded.paused_until,revision=excluded.revision,updated_at=excluded.updated_at`)
+          .bind(contact.id, frequency, pausedUntil, operation, at, operation),
+        ...changes,
+        ...(optOut?.statements(operation) ?? []),
+      ]);
+    } catch (error) {
+      if (String(error).includes('ik_d1_assertions')) return { kind: 'stale' as const };
+      throw error;
+    }
+    if (!results[0].meta.changes) return { kind: 'stale' as const };
+    if (optOut) for (const { address, channel } of optOut.destinations) await dependencies?.restrictionChanged?.(address, channel);
+    return { kind: isSave ? 'saved' as const : 'unsubscribed' as const };
+  }
+
+  return { issue, read, confirm };
+}

@@ -8,7 +8,7 @@ export type MessageRevision = {
   utmPolicyJson?:string|null; name?:string; id?:string;
   emailSubject: string; emailBody: string; emailText: string; preheader: string; smsBody: string; physicalAddress: string;
 };
-export const messageRendererVersion = 'mango-message-v2';
+export const messageRendererVersion = 'mango-message-v3';
 function personalisationValue(values: Record<string, string | null | undefined>, key: string | undefined) {
   return key && Object.hasOwn(values, key) && typeof values[key] === 'string' ? values[key] : undefined;
 }
@@ -43,7 +43,7 @@ export function invalidMessagePersonalisation(revision:Pick<MessageRevision,'ema
 }
 /** Pure rendering: no capabilities, writes, contacts or network are acquired here. */
 export function renderMessageContent(revision: MessageRevision, options: {
-  catalog?:CatalogRenderings; catalogDiagnostics?:boolean; analytics?:AnalyticsContext; values?: Record<string, string | null | undefined>; unsubscribeUrl: string; rewrittenLinks?: ReadonlyMap<string, string>;
+  catalog?:CatalogRenderings; catalogDiagnostics?:boolean; analytics?:AnalyticsContext; values?: Record<string, string | null | undefined>; unsubscribeUrl: string; preferenceUrl?: string; rewrittenLinks?: ReadonlyMap<string, string>;
 }) {
   const chosen=catalogBlocks(revision.emailBody);
   if(chosen.length&&(!options.catalog||chosen.some(row=>!options.catalog![row.key])))throw new CatalogUnavailable();
@@ -68,9 +68,11 @@ export function renderMessageContent(revision: MessageRevision, options: {
   });
   const preheader = render(revision.preheader);
   const envelope=mobileEnvelope(html);
+  const preferenceFooter = options.preferenceUrl ? `<p><a href="${escapeHtml(options.preferenceUrl)}">Manage marketing preferences</a></p>` : '';
+  const preferenceText = options.preferenceUrl ? `\n\nManage marketing preferences: ${options.preferenceUrl}` : '';
   return {
     subject: render(revision.emailSubject), preheader,
-    html: mobileDocument(`<div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(preheader)}</div>${envelope.body}`,envelope.style),
-    text: replaceTextLinks(render(revision.emailText,false,true),'email'), sms: replaceTextLinks(render(revision.smsBody),'sms'),
+    html: mobileDocument(`<div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(preheader)}</div>${envelope.body}${preferenceFooter}`,envelope.style),
+    text: replaceTextLinks(render(revision.emailText,false,true),'email')+preferenceText, sms: replaceTextLinks(render(revision.smsBody),'sms'),
   };
 }

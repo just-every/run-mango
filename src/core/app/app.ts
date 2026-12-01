@@ -1,3 +1,4 @@
+import { createPreferenceSettingsRoutes } from '@/core/features/audience/preference-settings-routes';
 import {createContactBulkRoutes} from '@/core/features/audience/bulk/routes';
 import {createPropertyRoutes} from '@/core/features/audience/properties/routes';
 import {createCatalogRoutes} from '@/core/features/campaigns/catalog-routes';
@@ -396,6 +397,7 @@ export function createApp(
   app.route('/api', createPropertyRoutes(environment.DB));
   app.route('/api', createSegmentRoutes(environment.DB));
   app.route('/api', createContactBulkRoutes(platform));
+  app.route('/api', createPreferenceSettingsRoutes(platform));
   app.route('/api', createAudienceRoutes(audienceService,environment.DB,platform,environment));
   app.route('/api', createAudienceImportRoutes(platform));
   app.route('/api', optInRoutes(platform));
