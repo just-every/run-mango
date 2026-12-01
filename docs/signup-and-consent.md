@@ -61,11 +61,11 @@ An address-independent allowance refusal returns 429 with `Retry-After` in secon
 
 ## Signup form performance
 
-Open **Insights → Signup form performance** to see views, submissions, confirmations, resubscriptions and allowance refusals for the hosted email form. Rows group the hosted page and approved embeds by device class and source. Use a recognised `utm_medium` such as `email`, `social`, `search`, `referral` or `paid` to categorise campaign links. Mango records the category and discards the original URL and query values. Hourly refusals break down by reason. The later-purchaser count uses qualifying orders after a contact's signup and counts the contact once within each row.
+Open **Insights → Signup form performance** to see views, submissions, confirmations, resubscriptions and allowance refusals for the hosted email form. Rows group the hosted page and approved embeds by device class and source. Use a recognised `utm_medium` such as `email`, `social`, `search`, `referral` or `paid` to categorise campaign links. Mango stores the category. Hourly refusals break down by reason for the last seven days. The later-purchaser count uses qualifying orders after a contact's signup and counts the contact once within each row.
 
 The built-in headline test assigns each pair of form views one of each headline in random order. Insights shows separate funnels and the observed difference with a confidence interval. The winner metric is completed email signups within seven days per form view. A decision requires the predeclared sample size for both headlines, the full outcome window and an interval that excludes zero. Changes to the headline wording or winner metric in a customised seed require a new experiment identifier.
 
-The report starts recording when the feature is installed. A form view carries a fresh receipt for crediting its submission without a tracking cookie. The form report stores coarse categories and connects successful submissions to the existing consent evidence for purchase attribution. Erasing a contact removes that link and leaves anonymous funnel counts.
+The report starts recording when the feature is installed. A form view is recorded when the browser loads the email form. A fresh receipt credits its submission without a tracking cookie, including submissions after the test's outcome window. Mango admits up to 1,000 measured views per minute per installation. Additional visitors can still sign up. The form report stores coarse categories and connects successful submissions to the existing consent evidence for purchase attribution. Erasing a contact removes that link and leaves anonymous funnel counts.
 
 ## Saved segments
 

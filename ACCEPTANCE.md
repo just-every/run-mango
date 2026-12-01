@@ -2562,8 +2562,8 @@ Core · target · **partial** · Rules D-2
 2. Copy, incentive and timing variants use a predeclared winner metric under EXP-005.
 3. An equal-session two-variant journey reads separate views, submissions and confirmations, and names no winner before the evidence threshold.
 
-**Evidence.** `tests/go-live/signup-forms.journeys.ts` · `src/core/features/insights/signup-forms-report.ts`
-**Gap.** Hosted email funnel, confirmed returns, hourly refusal reasons and later qualifying purchasers are grouped by device, page and source. The local browser journey gives the two built-in headlines equal views and checks separate counts and no winner below the fixed sample threshold. Incentive and timing variants and additional form carriers remain open.
+**Evidence.** `tests/go-live/signup-forms.journeys.ts` · `tests/go-live/embed-origin.journeys.ts` · `tests/portability.spec.ts` · `src/core/features/insights/signup-forms-report.ts`
+**Gap.** Hosted email funnel, confirmed returns, hourly refusal reasons and later qualifying purchasers are grouped by device, page and source. The local browser journeys check equal headline views, separate counts, the evidence threshold and exclusion of blocked embeds. Backup restoration retains late signup attribution beyond the experiment window. Incentive and timing variants and additional form carriers remain open.
 
 #### FORM-006 — Referral program
 

@@ -14,9 +14,7 @@ const flag = (value: unknown) => value === '1' || value === 1 || value === true;
 export const Route = createFileRoute('/subscribe')({
   validateSearch: (search: Record<string, unknown>): {paid?: 1; returned?: 1} => ({...(flag(search.paid) ? {paid: 1 as const} : {}), ...(flag(search.returned) ? {returned: 1 as const} : {})}),
   loaderDeps: ({search}) => ({paid: search.paid === 1}),
-  loader: async ({deps, preload}) => deps.paid
-    ? {kind:'paid' as const, info: await loadPaidSubscribeInfo()}
-    : {kind:'free' as const, info: await loadSubscribeInfo({data:!preload})},
+  loader: async ({deps}) => deps.paid ? {kind:'paid' as const, info: await loadPaidSubscribeInfo()} : {kind:'free' as const, info: await loadSubscribeInfo()},
   component: editorLeaf(SubscribeRoute),
 });
 

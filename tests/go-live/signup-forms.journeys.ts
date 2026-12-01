@@ -32,6 +32,8 @@ test('[FORM-005] equal hosted signup traffic produces separate copy funnels and 
       openPage(emailPage,site.runtime.url+'/subscribe?utm_medium=email'),
       openPage(socialPage,site.runtime.url+'/subscribe?utm_medium=social'),
     ]);
+    await Promise.all([emailPage,socialPage].map(page =>
+      expect(page.getByRole('button',{name:'Request confirmation',exact:true})).toBeEnabled()));
     const emailCopy = await emailPage.locator('h1').innerText();
     const socialCopy = await socialPage.locator('h1').innerText();
     expect(emailCopy).not.toBe(socialCopy);
@@ -61,12 +63,18 @@ test('[FORM-005] equal hosted signup traffic produces separate copy funnels and 
 
     // Use synthetic order facts around the real confirmation time, including
     // a repeat purchase. The funnel counts buyers once, after signup.
-    await site.runtime.sql(`INSERT INTO commerce_orders(source_record_id,provider_order_id,contact_id,purchased_at,
+    const addOrders = (offsets: string) => site.runtime.sql(`INSERT INTO commerce_orders(source_record_id,provider_order_id,contact_id,purchased_at,
       gross_amount_minor,reported_refund_minor,currency,qualifying,financial_status,updated_at)
-      SELECT 'form-order-'||offset,'order-'||offset,e.contact_id,e.confirmed_at+offset,2000,0,'USD',
+      SELECT 'form-order-'||offset,'order-'||offset,e.contact_id,e.confirmed_at+offset,2000,
+        CASE WHEN offset=4 THEN 2000 ELSE 0 END,'USD',
         CASE WHEN offset=3 THEN 0 ELSE 1 END,'PAID',e.confirmed_at+offset
-      FROM consent_evidence e CROSS JOIN (SELECT -1 offset UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3)
+      FROM consent_evidence e CROSS JOIN (${offsets})
       WHERE e.contact_id='${returningId}' AND e.capture_method='hosted-signup-form' AND e.confirmed_at IS NOT NULL`);
+    await addOrders('SELECT -1 offset UNION ALL SELECT 3 UNION ALL SELECT 4');
+    const excludedOrders = await report();
+    expect(excludedOrders.ordersAvailable).toBe(true);
+    expect(excludedOrders.breakdown.map(row => row.purchasers)).toEqual([0,0]);
+    await addOrders('SELECT 1 offset UNION ALL SELECT 2');
     expect((await report()).breakdown.map(row => row.purchasers)).toEqual([0,1]);
 
     const [name,value] = site.cookie.split('=');

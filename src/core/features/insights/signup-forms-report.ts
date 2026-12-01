@@ -25,12 +25,14 @@ export async function signupFormsReport(db: D1Database, now = Date.now()) {
           COUNT(CASE WHEN c.confirmation_required=1 THEN c.confirmed_at END),
           COUNT(CASE WHEN c.resubscribe=1 THEN c.confirmed_at END),0,
           COUNT(DISTINCT CASE WHEN EXISTS(
-            SELECT 1 FROM commerce_orders o WHERE o.contact_id=e.contact_id AND o.purchased_at>c.confirmed_at
-              AND o.qualifying=1 AND o.cancelled_at IS NULL
+            SELECT 1 FROM commerce_orders o JOIN commerce_order_amounts a USING(provider_order_id)
+            WHERE o.contact_id=e.contact_id AND o.purchased_at>c.confirmed_at AND o.purchased_at<=?
+              AND o.qualifying=1 AND o.cancelled_at IS NULL AND o.financial_status<>'VOIDED'
+              AND o.gross_amount_minor>a.reversed_minor
           ) THEN e.contact_id END)
         FROM signup_form_captures c LEFT JOIN consent_evidence e ON e.id=c.evidence_id
         GROUP BY c.device,c.page,c.source
-      ) GROUP BY device,page,source ORDER BY page,device,source`),
+      ) GROUP BY device,page,source ORDER BY page,device,source`).bind(now),
     db.prepare(`SELECT v.variant,COUNT(DISTINCT v.id) views,COUNT(c.id) captures,COALESCE(SUM(c.confirmation_required),0) confirmationRequests,
       COUNT(CASE WHEN c.confirmation_required=1 THEN c.confirmed_at END) confirmations,
       COUNT(CASE WHEN c.resubscribe=1 THEN c.confirmed_at END) resubscriptions,

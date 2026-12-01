@@ -46,7 +46,7 @@ function SignupFormsReportContent({report}: {report:SignupFormsReport}) {
     {!ordersAvailable && <p>Later purchaser counts become available when order data is recorded.</p>}
 
     <h3>Signup headline comparison</h3>
-    <p>The metric is completed email signups within {experiment.outcomeDays} days per form view. The test uses the first {experiment.samplePerVariant.toLocaleString()} views per variant, powered at {percent.format(experiment.power)} to detect a {experiment.minimumEffect * 100}-percentage-point difference at {percent.format(experiment.confidence)} confidence. The decision waits for both samples to complete their full outcome window.</p>
+    <p>The two-proportion test compares completed email signups within {experiment.outcomeDays} days per form view. It uses the first {experiment.samplePerVariant.toLocaleString()} views per variant, powered at {percent.format(experiment.power)} to detect a {experiment.minimumEffect * 100}-percentage-point difference at {percent.format(experiment.confidence)} confidence. The decision waits for both samples to complete their full outcome window.</p>
     <ReportTable label="Signup copy variant funnel" columns={['Variant','Headline','Views','Submissions','Confirmations','Sample views','Completed signups']}>
       {experiment.variants.map(row => <tr key={row.variant}>
         <th scope="row">{row.variant.toUpperCase()}</th><td data-label="Headline">{experiment.headlines[row.variant]}</td>
@@ -69,5 +69,6 @@ function SignupFormsReportContent({report}: {report:SignupFormsReport}) {
         <td data-label="Reason">{reasons[row.reason] ?? row.reason}</td><td data-label="Refusals">{row.refusals}</td>
       </tr>)}
     </ReportTable> : <p>No hosted signup allowance refusals in the last seven days.</p>}
+    {refusals.length > 0 && <p>Shows the last seven days of recorded allowance refusals.</p>}
   </>;
 }

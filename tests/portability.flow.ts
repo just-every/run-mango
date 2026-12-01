@@ -10,7 +10,7 @@ import { readArchive } from '../src/vendor/base/portability/index.mjs';
 import { platformTable } from '../src/vendor/base/portability/bookkeeping.mjs';
 import { stageArchive } from './portability/flows';
 import { png } from './support/images';
-import { recordSignupFormView } from '../src/core/features/audience/signup-form-analytics';
+import { signupCopyTest } from '../src/core/features/audience/signup-copy';
 import { sender } from './go-live/harness';
 
 // Admission refusals reuse the smaller archives already produced by the erasure
@@ -95,16 +95,22 @@ export const walk0 = async () => {
     expect((await signupReport(source)).breakdown).toEqual([]);
     expect((await source.call('/api/settings/sender',{method:'PUT',cookie:source.cookie,body:sender})).status).toBe(200);
     const signupUrl = source.origin + '/subscribe';
-    const view = await recordSignupFormView(source.db,new Request(signupUrl),[]);
-    expect(view).toBeDefined();
+    expect((await target.call('/subscribe/info',{method:'POST',body:{embedded:false}})).status).toBe(503);
+    const measurement = await source.call('/subscribe/info',{method:'POST',body:{embedded:false,medium:'email'}});
+    expect(measurement.status).toBe(201);
+    const {receipt} = await measurement.json();
+    await source.db.prepare('UPDATE signup_form_views SET viewed_at=viewed_at-? WHERE receipt=?')
+      .bind((signupCopyTest.outcomeDays+1)*86_400_000,receipt).run();
     const {disclosure} = await (await source.call('/subscribe/info')).json();
     const signup = await fetch(signupUrl,{
       method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.12'},
-      body:JSON.stringify({email:'portable-hosted@example.test',consent:true,disclosure,formReceipt:view!.receipt}),
+      body:JSON.stringify({email:'portable-hosted@example.test',consent:true,disclosure,formReceipt:receipt}),
     });
     expect(signup.status,await signup.text()).toBe(202);
     const signupBeforeExport = await signupReport(source);
-    expect(signupBeforeExport.breakdown).toEqual([expect.objectContaining({views:1,submissions:1,captures:1,confirmationRequests:0})]);
+    expect(signupBeforeExport.breakdown).toEqual([expect.objectContaining({source:'Email',views:1,submissions:1,captures:1,confirmationRequests:0})]);
+    expect(signupBeforeExport.experiment.result.a.conversions+signupBeforeExport.experiment.result.b.conversions).toBe(0);
+    expect((await target.call('/api/insights/signup-forms',{cookie:source.cookie})).status).toBe(503);
     expect(await source.db.prepare('SELECT hosts,auto_sources FROM link_host_settings WHERE id=1').first()).toEqual({hosts:'legacy.example.test',auto_sources:0});
     expect((await source.call('/api/settings/link-hosts',{method:'PUT',cookie:source.cookie,body:{hosts:'portable.example.test'}})).status).toBe(200);
     const flowDraft={name:'synthetic-mango-103',trigger:'Email confirmation',nodes:[{id:'start',kind:'trigger',label:'Confirmed',next:['end']},{id:'end',kind:'exit',label:'Exit',next:[]}]};
@@ -213,6 +219,7 @@ export const walk0 = async () => {
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     await target.resume();
     expect(await signupReport(target)).toEqual(signupBeforeExport);
+    expect((await target.call('/api/insights/signup-forms',{cookie:source.cookie})).status).toBe(401);
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
     await writeFile(session, target.cookie, { mode: 0o600 });
     expect((await target.call('/api/portability/imports',{method:'POST',cookie:target.cookie,body:{confirmed:true,manifest}})).status).toBe(401);

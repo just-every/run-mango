@@ -5,7 +5,7 @@ import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
 import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings } from './signup-settings';
 import { countSignupRefusal, isSignupAllowanceRefusal, type SignupRefusalReason } from './signup-refusals';
-import { recordSignupFormView, signupFormAttribution, signupFormEvent, type SignupFormAttribution } from './signup-form-analytics';
+import { recordSignupFormView, signupFormAttribution, signupFormEvent, signupViewSchema, type SignupFormAttribution } from './signup-form-analytics';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { sha256 } from '@/core/shared/ids';
@@ -21,13 +21,11 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
   const disclosure=JSON.stringify({sender,consentText,frequencyDisclosure,version:'newsletter-signup-v1'});
   return {sms:smsSignupDescription(platform),sender,consentText,frequencyDisclosure,disclosure,...(platform.config.signupTurnstile ? {turnstileSiteKey:platform.config.signupTurnstile.siteKey}:{}),privacyNote:'Your email address and consent evidence are stored by this newsletter operator.'};
 }
-export async function loadSignupDescription(platform: Platform, request?: Request) {
+export async function loadSignupDescription(platform: Platform) {
   const settings=await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
-  const copyTest = request && !settings.kioskEnabled && senderIdentitySchema.safeParse(platform.config.mailSender).success
-    ? await recordSignupFormView(platform.database.$client, request, settings.embedOrigins) : undefined;
-  return {...description,copyTest,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
+  return {...description,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
 }
 export async function limitedBody(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0)>8192) throw new Error('too_large');
@@ -40,6 +38,29 @@ export async function limitedBody(request: Request) {
 export function createSignupRoutes(service: ReturnType<typeof createAudienceService>, platform: Platform, db: D1Database) {
   const routes = new Hono();
   routes.get('/subscribe/info', async context => context.json(await loadSignupDescription(platform)));
+  routes.post('/subscribe/info', async context => {
+    context.header('Cache-Control','no-store');
+    if (context.req.header('origin') !== new URL(context.req.url).origin) return context.json({error:'invalid_origin'},403);
+    const body = await limitedBody(context.req.raw).then(text => JSON.parse(text) as unknown).catch(() => null);
+    const view = signupViewSchema.safeParse(body);
+    if (!view.success) return context.json({error:'invalid_signup_view'},400);
+    if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
+    const settings = await loadSignupSettings(platform);
+    if (settings.kioskEnabled) return context.body(null,204);
+    if (view.data.embedded && (!settings.embedOrigins.length
+      || (view.data.referrerOrigin && !settings.embedOrigins.includes(view.data.referrerOrigin)))) {
+      return context.json({error:'invalid_embedding_origin'},403);
+    }
+    // Bound anonymous measurement writes independently of signup admission.
+    if (!await reserveSignupAllowance(db,'signup-view','minute',1000)) {
+      const clock = await db.prepare("SELECT 60-CAST(strftime('%s','now') AS INTEGER)%60 AS remaining").first<{remaining:number}>();
+      context.header('Retry-After', String(clock!.remaining));
+      return context.json({error:'rate_limited'},429);
+    }
+    const recorded = await recordSignupFormView(db,context.req.raw,view.data);
+    if (!recorded) return context.json({error:'signup_view_unavailable'},503);
+    return context.json(recorded,201);
+  });
   routes.post('/subscribe', async context => {
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
     const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect('/subscribe?submitted=1', 303);
