@@ -1,11 +1,13 @@
 import type {AudienceSnapshot} from './import-types';
 import {canonicalEmail,canonicalPhone} from './identity';
-export const contactLedgerColumns = 'id,email,display_name,email_status,sms_status,email_status_at,sms_status_at,source_customer_record_id,merge_lock,last_activity_at,created_at,updated_at';
+import {isIanaTimeZone} from '@/core/features/lifecycle/schedule';
+
+export const emailTimeZoneLedgerColumns = ['email_time_zone', 'email_time_zone_source', 'email_time_zone_recorded_at'] as const;
 const columns:Record<string,string>= {
  incumbent_consent_links:'id,contact_id,attestation_id,evidence_at,time_quality,source_facts_json',
  audience_import_observations:'id,contact_id,source_file,source_row,source_status,source_display_name,capture_method,capture_source,optin_time,confirm_time,capture_ip,confirmation_ip,created_at,updated_at',
  consent_confirmations:'id,consent_evidence_id,contact_id,channel,token_digest,sent_at,expires_at,confirmed_at,created_at,updated_at',
- contacts:contactLedgerColumns,
+ contacts:'id,email,display_name,email_status,sms_status,email_status_at,sms_status_at,source_customer_record_id,merge_lock,last_activity_at,created_at,updated_at',
  contact_email_addresses:'id,contact_id,email,channel_status,channel_status_at,created_at,updated_at',
  contact_phones:'id,contact_id,phone_e164,channel_status,channel_status_at,identity_status,time_zone,location_source,location_recorded_at,created_at,updated_at',
  consent_evidence:'id,contact_id,channel,destination,brand_or_legal_sender,sms_program,message_category,frequency_disclosure,destination_jurisdiction,capture_method,capture_source,consent_text,consent_version,occurred_at,confirmation_required,confirmed_at,created_at,updated_at',
@@ -19,12 +21,24 @@ const statuses=new Set(['subscribed','pending','non-subscribed','unsubscribed','
 export function validateLedger(snapshot:AudienceSnapshot){
  const contact=snapshot.tables.contacts[0];
  for(const [table,rows] of Object.entries(snapshot.tables)){
-  const expected=columns[table]?.split(',').sort().join(',');if(!expected)throw new Error('Unknown audience ledger table.');
+  const required = columns[table]?.split(',');
+  if (!required) throw new Error('Unknown audience ledger table.');
+  const expected = required.sort().join(',');
+  const withZone = table === 'contacts' ? [...required, ...emailTimeZoneLedgerColumns].sort().join(',') : expected;
   const ids=new Set();
   for(const row of rows){
    // An observation whose file had no name carries no name column (see import-read).
    const keys=table==='audience_import_observations'&&!Object.hasOwn(row,'source_display_name')?[...Object.keys(row),'source_display_name']:Object.keys(row);
-   if(keys.sort().join(',')!==expected)throw new Error(`Invalid ${table} columns.`);
+   const hasZone = table === 'contacts' && emailTimeZoneLedgerColumns.some(column => Object.hasOwn(row, column));
+   if(keys.sort().join(',')!==(hasZone ? withZone : expected))throw new Error(`Invalid ${table} columns.`);
+   if (hasZone) {
+    const {email_time_zone: zone, email_time_zone_source: source, email_time_zone_recorded_at: recordedAt} = row;
+    if (typeof zone !== 'string' || zone.length > 100 || !isIanaTimeZone(zone)
+      || typeof source !== 'string' || !source.trim() || source.length > 200
+      || typeof recordedAt !== 'number' || !Number.isSafeInteger(recordedAt) || recordedAt < 0 || recordedAt > Date.now()) {
+     throw new Error('Invalid email time zone evidence.');
+    }
+   }
    if(typeof row.id!=='string'||!row.id||ids.has(row.id))throw new Error('Invalid or duplicate ledger identity.');ids.add(row.id);
    if('contact_id' in row && row.contact_id!==contact.id && !(table==='contact_suppressions'&&row.contact_id===null))throw new Error('Cross-contact ledger ownership is invalid.');
    for(const [key,value] of Object.entries(row)){

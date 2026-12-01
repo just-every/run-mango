@@ -91,7 +91,10 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
       evidence: z.object({
         timeZone: z.string().trim().min(1).max(100).refine(isIanaTimeZone, 'Choose a valid IANA time zone.'),
         source: z.string().trim().min(1).max(200),
-        recordedAt: z.string().datetime().refine(value => Date.parse(value) <= Date.now(), 'Evidence cannot be from the future.'),
+        recordedAt: z.string().datetime().refine(value => {
+          const recordedAt = Date.parse(value);
+          return recordedAt >= 0 && recordedAt <= Date.now();
+        }, 'Choose an evidence date between 1970 and now.'),
       }).strict().nullable(),
     }).strict());
     if ('error' in parsed) return parsed.error;

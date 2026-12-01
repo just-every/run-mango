@@ -2,6 +2,7 @@ import type {D1Sql} from '@/vendor/base/import-kit/src/d1/index';
 import type {TargetRow} from '@/vendor/base/import-kit/src/types';
 import type {AudienceSnapshot} from './import-types';
 import {ownedTables} from './import-read';
+import {emailTimeZoneLedgerColumns} from './import-validation';
 
 export function audienceSelector(table: string, id: string, snapshot?: AudienceSnapshot): D1Sql {
   if (table === 'contacts') return { sql: 'id = ?', params: [id] };
@@ -13,6 +14,10 @@ export function audienceSelector(table: string, id: string, snapshot?: AudienceS
 }
 /** Every column a table's rows carry: a row may omit a column that is null (import-read). */
 export const snapshotColumns=(entries:Array<Record<string,unknown>>)=>[...new Set(entries.flatMap(entry=>Object.keys(entry)))];
+function matchColumns(table: string, entries: Array<Record<string, unknown>>) {
+ const columns = snapshotColumns(entries);
+ return table === 'contacts' ? [...new Set([...columns, ...emailTimeZoneLedgerColumns])] : columns;
+}
 /** Opt-outs and suppressions only ever accumulate: an import writes the snapshot's own and
  * never removes another, so a destination may carry more than its snapshot. */
 export const restrictionTables=['surviving_opt_outs','contact_suppressions'];
@@ -34,7 +39,7 @@ export function matchAudienceSnapshot(id:string,snapshot:AudienceSnapshot):D1Sql
   }
   predicates.push({sql:`(SELECT count(*) FROM ${table} WHERE (${selected.sql}))=?`,params:[...selected.params!,entries.length]});
   if(entries.length){
-   const columns=snapshotColumns(entries);
+   const columns=matchColumns(table,entries);
    predicates.push({sql:`NOT EXISTS(SELECT 1 FROM json_each(?) expected WHERE NOT EXISTS(SELECT 1 FROM ${table} actual WHERE ${columns.map(column=>columnMatches(table,column,`json_extract(expected.value,'$.${column}')`)).join(' AND ')}))`,params:[JSON.stringify(entries)]});
   }
  }
@@ -46,7 +51,7 @@ export function matchAudienceSnapshots(rows:TargetRow[]):D1Sql[]{
  const predicates:D1Sql[]=[{sql:'(SELECT count(*) FROM contacts)=?',params:[rows.length]}];
  for(const table of ownedTables){
   const snapshots=rows.map(row=>({id:row.targetId,hashes:(row.value as unknown as AudienceSnapshot).hashes,rows:(row.value as unknown as AudienceSnapshot).tables[table]}));
-  const columns=snapshotColumns(snapshots.flatMap(snapshot=>snapshot.rows));
+  const columns=matchColumns(table,snapshots.flatMap(snapshot=>snapshot.rows));
   const id="json_extract(expected.value,'$.id')";
   const hashes="SELECT value FROM json_each(expected.value,'$.hashes')";
   const selected=table==='contacts'?`actual.id=${id}`:table==='surviving_opt_outs'?`actual.destination_hash IN (${hashes})`:table==='contact_suppressions'?`actual.contact_id=${id} OR actual.destination_hash IN (${hashes})`:`actual.contact_id=${id}`;

@@ -1075,7 +1075,7 @@
       "executable": false
     },
     "docs/backup-and-export.md": {
-      "sha256": "232d78d6ee28187a8df886d2977b713ed4961bc8d7de0cb7c8466befa47195a6",
+      "sha256": "38ef7c6da798d37617a2c895731fd5854eb352f0178c18b2f4bb559cf9f78c4a",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -3375,7 +3375,7 @@
       "executable": false
     },
     "src/core/features/audience/import-match.ts": {
-      "sha256": "9059d37dcc9f8fbc0ba3a54988612ff2856b2567d5a65210dca6ab0f5fa018b1",
+      "sha256": "808875758256f8b2329db4db64f606e58d78135c009916753d3c4729f9721c9e",
       "executable": false
     },
     "src/core/features/audience/import-normalize.ts": {
@@ -3399,7 +3399,7 @@
       "executable": false
     },
     "src/core/features/audience/import-read.ts": {
-      "sha256": "75a287ca8c6a52329fc70f3b925792d12b45faa478cf186fb2d52eedcc54ec46",
+      "sha256": "5dd1eeebb722b55dc71fc597d42f39de9162cc63f9ed1622399e9fe43d54064f",
       "executable": false
     },
     "src/core/features/audience/import-recorded.ts": {
@@ -3447,7 +3447,7 @@
       "executable": false
     },
     "src/core/features/audience/import-validation.ts": {
-      "sha256": "c9d24bd68d694b59ff10c79c6f56cf938c872c436a06d8de75a4b73220556aa6",
+      "sha256": "b364d0b9d068fae27b3a18b39e725ff9a67728987b218d5e9caf1e927ff70a05",
       "executable": false
     },
     "src/core/features/audience/index.ts": {
@@ -3543,7 +3543,7 @@
       "executable": false
     },
     "src/core/features/audience/routes.ts": {
-      "sha256": "c4c4746775a4e5ea06a2f4f1e2801fa18bd118866c208acdd6f6917ef92dd9f1",
+      "sha256": "7c419562652c15db2311b3f874564c819d7aff9baacfca804741a9070058812a",
       "executable": false
     },
     "src/core/features/audience/rule-matcher.ts": {
@@ -9035,7 +9035,7 @@
       "executable": false
     },
     "tests/audience-import/privacy-portability.spec.ts": {
-      "sha256": "9da6d86d97d3a21f1fc0da042ddf56185c161edc8551643065578169d1904a08",
+      "sha256": "1377bd0df4040fa9dada66e15cd0c449047719a2eb7e91276e4badaa010b329c",
       "executable": false
     },
     "tests/audience-import/signup-reservation-clock.spec.ts": {
