@@ -5,7 +5,7 @@ import { senderWriteAuthority, senderWriteGuard, SenderAuthorityChanged } from '
 import { seal } from '@/core/features/store/stripe/secrets';
 import type { Platform } from '@/core/shared/platform';
 import { ulid } from '@/core/shared/ids';
-import { newsletterOrigin, newsletterPartners, partnerOrigin, partnerPairing, partnerPairingFingerprint, partnerSettings, recommendationReference } from './newsletter-partners';
+import { newsletterOrigin, newsletterPartners, partnerOrigin, partnerPairingFingerprint, partnerPairingInUse, partnerSettings, recommendationReference } from './newsletter-partners';
 
 export function newsletterPartnerSettings(platform: Platform) {
   const routes = new Hono<{Variables: AuthVariables}>();
@@ -43,11 +43,7 @@ export function newsletterPartnerSettings(platform: Platform) {
       let save: D1PreparedStatement;
       if (pairing) {
         const fingerprint = await partnerPairingFingerprint(platform, pairing);
-        const otherCodes = await db.prepare(`SELECT pairing_cipher FROM newsletter_partners
-          WHERE origin<>? AND pairing_fingerprint IS NULL AND disconnected_at IS NULL`).bind(origin).all<{pairing_cipher:string}>();
-        for (const other of otherCodes.results) {
-          if (await partnerPairing(platform, other) === pairing) return context.json({error:'partner_pairing_in_use'},409);
-        }
+        if (await partnerPairingInUse(platform, origin, pairing, fingerprint)) return context.json({error:'partner_pairing_in_use'},409);
         save = db.prepare(`INSERT INTO newsletter_partners(id,origin,name,offered,pairing_cipher,incoming_reference,outgoing_reference,updated_at,pairing_fingerprint)
           SELECT ?,?,?,?,?,?,?,?,? WHERE ${guard}
             AND NOT EXISTS(SELECT 1 FROM newsletter_partners WHERE pairing_fingerprint=? AND origin<>?)

@@ -37,8 +37,8 @@ export async function newsletterPartners(db: D1Database) {
 }
 
 export function referringPartner(db: D1Database, reference: string) {
-  return db.prepare('SELECT id,pairing_cipher FROM newsletter_partners WHERE incoming_reference=? AND disconnected_at IS NULL')
-    .bind(reference).first<Pick<StoredPartner,'id'|'pairing_cipher'>>();
+  return db.prepare('SELECT id,origin,pairing_cipher,pairing_fingerprint FROM newsletter_partners WHERE incoming_reference=? AND disconnected_at IS NULL')
+    .bind(reference).first<Pick<StoredPartner,'id'|'origin'|'pairing_cipher'> & {pairing_fingerprint:string | null}>();
 }
 
 export function recommendationReference(pairing: string, source: string, destination: string) {
@@ -51,6 +51,16 @@ export function partnerPairing(platform: Platform, partner: Pick<StoredPartner,'
 
 export function partnerPairingFingerprint(platform: Platform, pairing: string) {
   return hmacSha256(platform.config.sessionSigningKey, `mango-recommendation-pairing-v1\0${pairing}`);
+}
+
+export async function partnerPairingInUse(platform: Platform, origin: string, pairing: string, fingerprint: string) {
+  const otherCodes = await platform.database.$client.prepare(`SELECT pairing_cipher,pairing_fingerprint FROM newsletter_partners
+    WHERE origin<>? AND (pairing_fingerprint=? OR (pairing_fingerprint IS NULL AND disconnected_at IS NULL))`)
+    .bind(origin,fingerprint).all<{pairing_cipher:string;pairing_fingerprint:string | null}>();
+  for (const other of otherCodes.results) {
+    if (other.pairing_fingerprint || await partnerPairing(platform, other) === pairing) return true;
+  }
+  return false;
 }
 
 export async function signupRecommendations(db: D1Database) {

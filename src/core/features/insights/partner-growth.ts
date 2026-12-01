@@ -4,7 +4,7 @@ import { hmacSha256, timingSafeEqual } from '@/core/platform/crypto';
 import { readPartnerReport } from '@/core/platform/partner-report-transport';
 import type { Platform } from '@/core/shared/platform';
 import { sha256 } from '@/core/shared/ids';
-import { newsletterPartners, partnerOrigin, partnerPairing, referringPartner } from '@/core/features/audience/newsletter-partners';
+import { newsletterPartners, partnerOrigin, partnerPairing, partnerPairingFingerprint, partnerPairingInUse, referringPartner } from '@/core/features/audience/newsletter-partners';
 import { referralReference } from '@/core/features/audience/newsletter-referral';
 import { reserveSignupAllowance, signupNetwork } from '@/core/features/audience/signup-security';
 import { growthPeriod } from './growth-period';
@@ -34,7 +34,14 @@ export function partnerGrowthRoutes(platform: Platform) {
     if (!period || !context.req.query('from') || !context.req.query('to')) return context.json({error:'invalid_growth_period'},400);
     if (!reference.success || !proof) return context.json({error:'invalid_partner_proof'},401);
     const partner = await referringPartner(db,reference.data);
-    if (!partner || !timingSafeEqual(proof,await reportProof(await partnerPairing(platform,partner),reference.data,period.from,period.to))) {
+    if (!partner) return context.json({error:'invalid_partner_proof'},401);
+    const pairing = await partnerPairing(platform,partner);
+    if (!timingSafeEqual(proof,await reportProof(pairing,reference.data,period.from,period.to))) {
+      return context.json({error:'invalid_partner_proof'},401);
+    }
+    // Installations upgraded from the initial pairing schema have no fingerprint.
+    // An old code shared with another partner must be rotated before it can authorize a report.
+    if (partner.pairing_fingerprint === null && await partnerPairingInUse(platform,partner.origin,pairing,await partnerPairingFingerprint(platform,pairing))) {
       return context.json({error:'invalid_partner_proof'},401);
     }
     const result = await db.prepare(`SELECT coalesce(sum(g.confirmed),0) confirmed FROM newsletter_partners p

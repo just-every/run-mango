@@ -3487,11 +3487,11 @@
       "executable": false
     },
     "src/core/features/audience/newsletter-partner-settings.ts": {
-      "sha256": "e8664d401f187ebd8a31741605556a9eace64bbe59360980d7e9601323c77cf8",
+      "sha256": "98e775b941a7695abe9630fb696a6d02775b567aad6c7dedbd57a47ff96f31f0",
       "executable": false
     },
     "src/core/features/audience/newsletter-partners.ts": {
-      "sha256": "bc7972daabc2aab7960654392eeaca87dff6d14fa155a8e9bf250388c7055cdd",
+      "sha256": "bbc1d3b498dcd8568d58f0910db5bc4b541e4123f1d64d07daad4651529e295f",
       "executable": false
     },
     "src/core/features/audience/newsletter-referral.ts": {
@@ -4867,7 +4867,7 @@
       "executable": false
     },
     "src/core/features/insights/partner-growth.ts": {
-      "sha256": "dc44e356ba747ad8fea26048d7013470907b043cbcee792b2d5cd937420f67c6",
+      "sha256": "c9a01ed71a613fbcbfdd224d6d12449c5995e594f62e5a8142c20fde506f37a6",
       "executable": false
     },
     "src/core/features/insights/report-authority.ts": {
@@ -10095,7 +10095,7 @@
       "executable": false
     },
     "tests/portability.flow.ts": {
-      "sha256": "8d4f9f2c7e394c068bcce5cb4a7fc8fb6a132c76ec882c1e4f024789b5f37d0b",
+      "sha256": "0068bce13e7ddccbc94ff2ab4af84d34894b12196cd2fab56afaf34a6b764d73",
       "executable": false
     },
     "tests/portability.spec.ts": {

@@ -68,6 +68,19 @@ export const walk0 = async () => {
     const pairing = randomBytes(32).toString('base64url');
     expect((await source.call('/api/audience/signup/partners',{method:'PUT',cookie:source.cookie,body:{...partner,pairing}})).status).toBe(200);
     await source.db.prepare("INSERT INTO newsletter_partner_growth(partner_id,day,confirmed) SELECT id,'2026-01-21',4 FROM newsletter_partners WHERE origin=?").bind(partner.origin).run();
+    expect((await source.call('/api/settings/sender',{method:'PUT',cookie:source.cookie,body:{
+      displayName:'Portable Newsletter',fromEmail:'sender@example.test',replyToEmail:'sender@example.test',
+      physicalAddress:'12 Market Lane, Brisbane QLD 4000, Australia',
+    }})).status).toBe(200);
+    const {incoming_reference: incomingReference} = (await source.db.prepare('SELECT incoming_reference FROM newsletter_partners WHERE origin=?')
+      .bind(partner.origin).first<{incoming_reference:string}>())!;
+    const {disclosure} = await (await source.call('/subscribe/info')).json();
+    const pendingSignup = await fetch(source.origin+'/subscribe',{
+      method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.71'},
+      body:JSON.stringify({email:'portable-referral@example.test',consent:true,disclosure,recommendedBy:incomingReference}),
+    });
+    expect(pendingSignup.status).toBe(202);
+    const pendingReferral = (await source.db.prepare('SELECT evidence_id,partner_id FROM newsletter_partner_signups').first())!;
     const openingProperties=JSON.stringify({synthetic_mango_1491_date:'2026-04-15',synthetic_mango_1492_money:'$1,234.56',synthetic_mango_1493_date:'yesterday'});
     await source.db.prepare("INSERT INTO integration_contact_profiles(contact_id,fields_json,tags_json) VALUES('prior-upgrade',?,'[]')").bind(openingProperties).run();
     expect(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual({fields_json:openingProperties});
@@ -154,6 +167,9 @@ export const walk0 = async () => {
     const savedPartner = original.find(row=>row.table==='newsletter_partners' && row.row.origin===partner.origin);
     expect(Boolean(savedPartner?.row.pairing_cipher) && !JSON.stringify(savedPartner).includes(pairing)).toBe(true);
     expect(original.find(row=>row.table==='newsletter_partner_growth')?.row).toMatchObject({partner_id:savedPartner.row.id,confirmed:4});
+    expect(original.find(row=>row.table==='newsletter_partner_signups')?.row).toEqual({
+      evidence_id:expect.any(String),partner_id:savedPartner.row.id,
+    });
     expect(original.some(row=>row.table==='consent_attestations'&&row.row.source_name==='Klaviyo — synthetic-mango-150.csv')).toBe(true);
     expect(original.some(row=>row.table==='campaign_templates'&&row.row.name==='synthetic-mango-150-template')).toBe(true);
     expect(original.some(row=>row.table==='contact_history'&&row.row.kind==='incumbent-order'&&row.row.occurred_at===Date.parse('2026-03-02T00:00:00Z'))).toBe(true);
@@ -202,12 +218,14 @@ export const walk0 = async () => {
     await target.resume();
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
     expect((await(await target.call('/api/audience/signup/partners',{cookie:target.cookie})).json()).partners).toEqual([{...partner,disconnected:false}]);
+    expect(await target.db.prepare('SELECT evidence_id,partner_id FROM newsletter_partner_signups').first()).toEqual(pendingReferral);
     const from = '2026-01-21', to = from;
     const reference = savedPartner.row.incoming_reference;
     const proof = createHmac('sha256',pairing).update(`mango-recommendation-report-v1\0${reference}\0${from}\0${to}`).digest('base64url');
-    const restoredReport = await fetch(`${target.origin}/partner-recommendations/report?${new URLSearchParams({from,to})}`,{
+    const readRestoredReport = () => fetch(`${target.origin}/partner-recommendations/report?${new URLSearchParams({from,to})}`,{
       headers:{'X-Mango-Recommendation':reference,Authorization:`Bearer ${proof}`},
     });
+    const restoredReport = await readRestoredReport();
     expect(restoredReport.status).toBe(200);
     expect(await restoredReport.json()).toEqual({confirmed:4});
     await writeFile(session, target.cookie, { mode: 0o600 });
@@ -235,6 +253,15 @@ export const walk0 = async () => {
     // Authentication adds only its current profile after import; domain records are unchanged.
     expect(rows.filter(row => row.table !== 'operators')).toEqual(original.filter(row => row.table !== 'operators'));
     expect((await target.db.prepare('SELECT id FROM oa_operators').all()).results).toEqual([{ id: target.actor.id }]);
+    // A pairing from before the fingerprint migration retains its report.
+    // Two legacy partners using the same code cannot authenticate either report.
+    await target.db.prepare('UPDATE newsletter_partners SET pairing_fingerprint=NULL WHERE origin=?').bind(partner.origin).run();
+    expect((await readRestoredReport()).status).toBe(200);
+    await target.db.prepare(`INSERT INTO newsletter_partners(id,origin,name,offered,pairing_cipher,incoming_reference,outgoing_reference,updated_at)
+      SELECT 'legacy-partner','https://harbor.example.com','Legacy partner',0,pairing_cipher,?,?,updated_at
+      FROM newsletter_partners WHERE origin=?`)
+      .bind(randomBytes(32).toString('base64url'),randomBytes(32).toString('base64url'),partner.origin).run();
+    expect((await readRestoredReport()).status).toBe(401);
     // Restored triggers fence paid-state writes; restore itself resumes no sends.
     const generation=async()=>Number((await target.db.prepare('SELECT generation FROM audience_source_authority WHERE id=1').first()).generation);
     for (const sql of [
