@@ -10,6 +10,7 @@ import { smsProgrammeSchema } from '@/core/features/sms/policy';
 import {renderTracking} from './message-tracking';
 import { renderMessageContent, invalidMessagePersonalisation } from '@/core/features/campaigns/message-content';
 import { inspectEmailHtml } from '@/core/features/campaigns/email-html-policy';
+import { sponsorLink } from '@/core/features/campaigns/sponsorships';
 import { demoLinkOrigin } from '@/core/features/bootstrap/demo-links';
 import { preferencePath } from '@/core/features/audience/preference-path';
 import { confirmationUnsubscribePath, oneClickUnsubscribePath } from '@/core/features/audience/unsubscribe-paths';
@@ -63,13 +64,21 @@ export async function prepareDeliveryRequest(
     recipientStepId: envelope.recipient.id,
     expiresAt,
   });
-  const {trackedLinks,rewritten}=await renderTracking(runtime.platform,{analytics:analyticsContext(envelope.revision),channel:envelope.recipient.channel,enabled:envelope.revision.trackingEnabled,smsBody:envelope.revision.smsBody,links:[...envelope.links,...Object.values(catalog??{}).flatMap(value=>value.items.map(item=>({destinationUrl:item.url})))],sendByAt:envelope.recipient.sendByAt});
+  const catalogDestinations = new Set(Object.values(catalog ?? {}).flatMap(value => value.items.map(item => item.url)));
+  const tracking = {analytics:analyticsContext(envelope.revision),channel:envelope.recipient.channel,enabled:envelope.revision.trackingEnabled,smsBody:envelope.revision.smsBody,sendByAt:envelope.recipient.sendByAt};
+  const {trackedLinks,rewritten}=await renderTracking(runtime.platform,{...tracking,links:[...envelope.links,...Array.from(catalogDestinations,destinationUrl=>({destinationUrl}))]});
+  // Only a catalog placement sharing the sponsor URL needs a second token.
+  const sponsorDestination = catalogDestinations.size && tracking.enabled && tracking.channel === 'email' && envelope.sponsorshipId
+    ? sponsorLink(envelope.revision.emailBody, envelope.sponsorshipId) : undefined;
+  const catalogTracking = sponsorDestination && catalogDestinations.has(sponsorDestination)
+    ? await renderTracking(runtime.platform, {...tracking, links: [{destinationUrl:sponsorDestination}]})
+    : undefined;
   const unsubscribeUrl = `${publicBaseUrl}${confirmationUnsubscribePath(unsubscribe.token)}`;
   const oneClickUrl = `${publicBaseUrl}${oneClickUnsubscribePath(unsubscribe.token)}`;
   const preferenceUrl = envelope.recipient.channel === 'email' && envelope.revision.preferenceLinkEnabled ? publicBaseUrl + preferencePath(await runtime.audience.issuePreferenceLink({
     contactId: envelope.recipient.contactId, recipientStepId: envelope.recipient.id, expiresAt,
   }, now)) : undefined;
-  const rendered = renderMessageContent(revision, {catalog,analytics:analyticsContext(revision), values: eligibility.contact.personalisation, unsubscribeUrl, preferenceUrl, rewrittenLinks: rewritten});
+  const rendered = renderMessageContent(revision, {catalog,analytics:tracking.analytics, values: eligibility.contact.personalisation, unsubscribeUrl, preferenceUrl, rewrittenLinks: rewritten, catalogRewrites: catalogTracking?.rewritten});
   const smsApproval=envelope.recipient.channel==='sms'?await runtime.platform.database.$client.prepare('SELECT policy_digest,sender,policy_json FROM sms_approval_policies WHERE revision_id=?').bind(envelope.recipient.revisionId).first<{policy_digest:string;sender:string;policy_json:string}>():undefined;
   if(envelope.recipient.channel==='sms'&&!smsApproval)throw new Error('SMS approval lacks its frozen programme policy; review the revision again.');
   const smsPolicy=smsApproval?smsProgrammeSchema.parse(JSON.parse(smsApproval.policy_json).policy):undefined;
@@ -94,5 +103,8 @@ export async function prepareDeliveryRequest(
     callbackUrl: `${publicBaseUrl}/webhooks/${envelope.recipient.channel === 'email' ? 'mail' : 'sms'}/status`,
     handoffStartedAt: now,
   };
-  return { request, trackedLinks };
+  return { request, trackedLinks: [
+    ...trackedLinks,
+    ...catalogTracking?.trackedLinks.map(link => ({...link, catalogOnly:true})) ?? [],
+  ] };
 }

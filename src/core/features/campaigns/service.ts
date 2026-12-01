@@ -13,6 +13,7 @@ import { persistedProposalClaims, projectExclusionClaims, unavailableProposalCla
 import type { LinkCheckInput, blockedLinkHosts } from '@/core/features/lifecycle/link-checks';
 import type { CalendarMove } from './edit-schedule';
 import type { CalendarView } from './calendar';
+import type { SponsorshipBooking } from './sponsorships';
 
 export function createCampaignService(
   repository: ReturnType<typeof createCampaignRepository>,
@@ -109,6 +110,10 @@ export function createCampaignService(
     },
 
     campaignDetail,
+    sponsorshipSlots: compositionRepository.sponsorshipSlots,
+    bookSponsorship(booking: SponsorshipBooking, actorId: string) {
+      return compositionRepository.saveDraft(booking.revisionId, {}, new Date(), true, actorId, { booking, actorId });
+    },
     async editSchedule(id:string,operatorId:string,move?:CalendarMove) {
       if (move) return repository.moveScheduledStep(id, move, operatorId, productConfig.storeTimezone, options.now?.() ?? new Date());
       const detail=await campaignDetail(id);if(!detail?.revision)return undefined;

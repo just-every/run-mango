@@ -232,6 +232,13 @@
       ]
     },
     {
+      "id": "newsletter-sponsorships",
+      "description": "Campaigns lists available newsletter issues by send date. Booking one slot adds a labeled sponsor block to the saved draft and enables link tracking. Insights offers an aggregate CSV of recorded human clicks for that issue's sponsor link.",
+      "clauses": [
+        "PUB-004"
+      ]
+    },
+    {
       "id": "mailbox-provider-reporting",
       "description": "Correlated signed email outcomes and non-automated clicks by exact recipient mailbox domain, with a diagnostic bounce taxonomy.",
       "clauses": [

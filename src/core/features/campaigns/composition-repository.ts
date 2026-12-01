@@ -4,13 +4,16 @@ import { savedEmailSize } from './saved-email-size';
 import type { EmailSizeOptions } from './email-size';
 import {editSchedule} from './edit-schedule';
 import { summarizeAudienceRules, withDerivedAudience } from './audience-summary';
-import { normalizeAuthoredContent } from './authoring-content';
+import { authoredBody, normalizeAuthoredContent } from './authoring-content';
+import { mobileDocument, mobileEnvelope } from './email-mobile';
+import { sponsorBlock, sponsorLink, type BookedSponsor, type SponsorshipBooking } from './sponsorships';
+import { draftLinkLimit } from './draft-composition';
 import { parseStructuredRules } from '@/core/features/lifecycle/rules';
 import { normalizeCampaignActivityRules } from '@/core/features/audience/campaign-activity-rules';
 import { createDraft } from './create-draft';
 import { authoredExclusionReasons, persistedClaimIsGrounded, restoreExclusionClaims, unavailableTimingClaim } from './persisted-proposal-claims';
 import { campaignClaimProjection } from './campaign-claim-projection';
-import { asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
 
 import type { Database } from '@/core/platform/db/client';
 
@@ -69,11 +72,25 @@ function revisionUpdate(composition: DraftComposition, updatedAt: Date, revision
   };
 }
 
+const emailSlot = `c.state = 'draft' AND r.state = 'draft' AND c.active_revision_id = r.id
+  AND (EXISTS (SELECT 1 FROM campaign_steps WHERE revision_id = r.id AND channel = 'email')
+    OR (NOT EXISTS (SELECT 1 FROM campaign_steps WHERE revision_id = r.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM campaign_draft_step_settings d, json_each(d.settings_json) step
+        WHERE d.revision_id = r.id
+        GROUP BY d.revision_id HAVING SUM(json_extract(step.value, '$.channel') = 'email') = 0
+      )))`;
+
 export function createCampaignCompositionRepository(database: Database, sizeOptions: EmailSizeOptions = {}) {
   async function read(revisionId: string) {
     const reads = await Promise.allSettled([
       database.batch([
-        database.select().from(campaignRevisions).where(eq(campaignRevisions.id, revisionId)),
+        database.select({
+          ...getTableColumns(campaignRevisions),
+          hasSponsorship: sql<number>`EXISTS (
+            SELECT 1 FROM newsletter_sponsorships WHERE campaign_id = ${campaignRevisions.campaignId}
+          )`.as('has_sponsorship'),
+        }).from(campaignRevisions).where(eq(campaignRevisions.id, revisionId)),
         database.select().from(campaignSteps).where(eq(campaignSteps.revisionId, revisionId)).orderBy(asc(campaignSteps.sequence)),
         database.select().from(campaignRevisionLinks).where(eq(campaignRevisionLinks.revisionId, revisionId)).orderBy(asc(campaignRevisionLinks.sequence)),
       ]),
@@ -103,7 +120,7 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       ? {...step,whyThisTime:'',claimsUnavailable:unavailableTimingClaim} : step);
 
     return {
-      revision: withDerivedAudience({...revision,stepSettings: pending ? JSON.parse(pending.settings_json) as import('./reuse-service').UnscheduledStep[] : [],exclusionRulesJson:projection?.exclusionRulesJson??revision.exclusionRulesJson}),
+      revision: withDerivedAudience({...revision,hasSponsorship: Boolean(revision.hasSponsorship),stepSettings: pending ? JSON.parse(pending.settings_json) as import('./reuse-service').UnscheduledStep[] : [],exclusionRulesJson:projection?.exclusionRulesJson??revision.exclusionRulesJson}),
       steps: displayedSteps,
       links,
       ...campaignReviewSnapshot(revision, steps, audience&&projection?{...audience,exclusions:projection.exclusionsJson(audience.exclusions)}:audience, audienceChannelCounts),
@@ -112,6 +129,16 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
 
   return {
     read,
+    async sponsorshipSlots() {
+      const {results} = await database.$client.prepare(`SELECT c.id AS campaignId, r.id AS revisionId, r.name,
+        (SELECT MIN(scheduled_at) FROM campaign_steps WHERE revision_id = r.id AND channel = 'email') AS scheduledAt
+        FROM campaigns c JOIN campaign_revisions r ON r.id = c.active_revision_id
+        WHERE ${emailSlot} AND NOT EXISTS (SELECT 1 FROM newsletter_sponsorships WHERE campaign_id = c.id)
+        ORDER BY scheduledAt IS NULL, scheduledAt, r.created_at, r.id`).all<{
+          campaignId: string; revisionId: string; name: string; scheduledAt: number | null;
+        }>();
+      return results;
+    },
     async editable(campaignId:string) {
       // An active draft remains the editor's authority even if historical draft
       // copies exist. Approved campaigns instead expose their latest replacement.
@@ -123,12 +150,29 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
     editSchedule:(campaignId:string,composition:DraftComposition,operatorId:string)=>editSchedule(database,campaignId,composition,operatorId,sizeOptions),
     createDraft: (composition: DraftComposition, operatorId: string) => createDraft(database, composition, operatorId, undefined, sizeOptions),
 
-    async saveDraft(id: string, composition: DraftComposition, updatedAt: Date, deferRead = false, actorId?: string) {
+    async saveDraft(id: string, composition: DraftComposition, updatedAt: Date, deferRead = false, actorId?: string,
+      sponsorship?: { booking: SponsorshipBooking; actorId: string }) {
       // Saving uses raw persisted authority, never the display-only claim projection.
       const storedRevision = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,id),
-        extras:{reusablePlacements:sql<string>`(SELECT COALESCE(json_group_array(json_object('position',u.position,'block_json',u.block_json)),'[]') FROM reusable_email_block_placements u WHERE u.target_kind='campaign' AND u.target_id=${id})`.as('reusable_placements')}});
+        extras:{
+          reusablePlacements:sql<string>`(SELECT COALESCE(json_group_array(json_object('position',u.position,'block_json',u.block_json)),'[]') FROM reusable_email_block_placements u WHERE u.target_kind='campaign' AND u.target_id=${id})`.as('reusable_placements'),
+          bookedSponsor:sql<string | null>`(SELECT json_object('id', id, 'name', sponsor_name) FROM newsletter_sponsorships
+            WHERE campaign_id=(SELECT campaign_id FROM campaign_revisions WHERE id=${id}))`.as('booked_sponsor'),
+        }});
       if (!storedRevision) return { kind: 'not_found' as const };
+      if (sponsorship && storedRevision.bookedSponsor) return { kind: 'slot_booked' as const };
       if (storedRevision.state !== 'draft') return { kind: 'not_draft' as const };
+      const bookingId = sponsorship ? ulid(updatedAt.getTime()) : undefined;
+      const sponsor: BookedSponsor | undefined = sponsorship
+        ? { id: bookingId!, name: sponsorship.booking.sponsorName }
+        : storedRevision.bookedSponsor ? JSON.parse(storedRevision.bookedSponsor) : undefined;
+      if (sponsorship) {
+        const envelope = mobileEnvelope(authoredBody(storedRevision.emailBody));
+        composition = {
+          emailBody: mobileDocument(envelope.body + sponsorBlock(bookingId!, sponsorship.booking), envelope.style),
+          trackingEnabled: true,
+        };
+      }
       const [storedLinks, storedSteps] = await Promise.all([
         composition.links===undefined && composition.emailBody===undefined
           ? database.select().from(campaignRevisionLinks).where(eq(campaignRevisionLinks.revisionId,id)).orderBy(asc(campaignRevisionLinks.sequence))
@@ -138,6 +182,15 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
 
       composition = normalizeAuthoredContent({...composition, emailBody:composition.emailBody ?? storedRevision.emailBody, links:composition.links ?? (composition.emailBody !== undefined ? [] : storedLinks.map(({label,destinationUrl})=>({label,destinationUrl})))});
       assertReusableDraft(JSON.parse(storedRevision.reusablePlacements),composition.emailBody!);
+      if (sponsor) {
+        if (!sponsorLink(composition.emailBody!, sponsor.id, sponsor.name)) return { kind: 'sponsor_link_conflict' as const };
+        if (sponsorship && (composition.links?.length ?? 0) > draftLinkLimit) return { kind: 'sponsor_link_limit' as const };
+        if (composition.trackingEnabled === false) return { kind: 'sponsorship_tracking_required' as const };
+        if (composition.steps && (composition.steps.length > 0 || storedSteps.some(step => step.channel === 'email')) &&
+            !composition.steps.some(step => step.channel === 'email')) {
+          return { kind: 'sponsorship_email_required' as const };
+        }
+      }
       await savedEmailSize(database, {...storedRevision,...composition}, sizeOptions);
       // Persist the complete rule pair and its summary in the same guarded update.
       // Partial edits and concurrent saves must never combine prose with another rule pair.
@@ -152,7 +205,12 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       Object.assign(composition, activity.rules);
       composition.audienceRule = summarizeAudienceRules(composition.inclusionRuleJson, composition.exclusionRulesJson);
       composition.sourceTypesJson = JSON.stringify(rules.sourceTypes);
-      const guard = draftGuard(id, storedRevision.updatedAt);
+      const bookingGuard = sponsorship ? ` AND EXISTS (
+        SELECT 1 FROM campaign_revisions r JOIN campaigns c ON c.id = r.campaign_id
+        WHERE r.id = '${id.replaceAll("'", "''")}' AND ${emailSlot}
+          AND NOT EXISTS (SELECT 1 FROM newsletter_sponsorships WHERE campaign_id = c.id)
+      )` : '';
+      const guard = draftGuard(id, storedRevision.updatedAt) + bookingGuard;
       const statements: D1PreparedStatement[] = [];
       const prepare = (query: string, ...values: unknown[]) =>
         statements.push(database.$client.prepare(query).bind(...values));
@@ -232,10 +290,21 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
           SELECT ?,?,?,?,?,?,? WHERE ${guard} ON CONFLICT(id) DO NOTHING`,templateId,source.name,JSON.stringify(value),actorId,actorId,updatedAt.getTime(),updatedAt.getTime());
       }
       const update = revisionUpdate(composition, updatedAt, id, storedRevision.updatedAt, actorId);
-      prepare(update.sql, ...update.values);
+      const updateIndex = statements.length;
+      prepare(update.sql + bookingGuard, ...update.values);
+      if (sponsorship) {
+        prepare(`INSERT INTO newsletter_sponsorships(id,campaign_id,revision_id,sponsor_name,booked_by,booked_at)
+          SELECT ?,?,?,?,?,? WHERE changes() = 1`,
+          bookingId, storedRevision.campaignId, id, sponsorship.booking.sponsorName, sponsorship.actorId, updatedAt.getTime());
+      }
       const results = await database.$client.batch(statements);
-      const updateResult = results.at(-1);
+      const updateResult = results[updateIndex];
       if (!updateResult?.meta.changes) {
+        if (sponsorship) {
+          const taken = await database.$client.prepare('SELECT id FROM newsletter_sponsorships WHERE campaign_id=?')
+            .bind(storedRevision.campaignId).first();
+          return { kind: taken ? 'slot_booked' as const : 'slot_unavailable' as const };
+        }
         const current = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,id)});
         return !current ? {kind:'not_found' as const}
           : current.state !== 'draft' ? {kind:'not_draft' as const}

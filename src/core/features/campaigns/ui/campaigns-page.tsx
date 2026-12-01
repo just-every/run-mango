@@ -14,6 +14,7 @@ import { useCampaignCollection } from './data';
 import { dispositionLabel } from './result-copy';
 import { CampaignCalendarView } from './campaign-calendar';
 import type { CalendarView } from '../calendar';
+import { SponsorshipSlots } from './sponsorship-slots';
 
 export function CampaignsPage() {
   const {view,date,state,channel} = useSearch({from:'/app/campaigns'});
@@ -33,6 +34,7 @@ export function CampaignsPage() {
     </header>
     {data.marketingConnectionRequired ? <aside className="panel" role="status"><h2>Connect a newsletter provider</h2><p>Newsletters need your own SendGrid or Resend connection. Add the optional marketing connection in RER Configure, then verify your business sender in Settings. Managed mail handles sign-in and subscription confirmations.</p></aside> : null}
     <Can permission="draft.write"><NewCampaign open={starting} commerceEnabled={data.commerceEnabled} aiEnabled={data.aiEnabled} /></Can>
+    <Can permission="draft.write"><SponsorshipSlots /></Can>
     <div className="campaign-view-controls" role="group" aria-label="Campaign view">
       <button type="button" className="secondary-action" aria-pressed={!view} onClick={() => show()}>List</button>
       <button type="button" className="secondary-action" aria-pressed={view === 'week'} onClick={() => show('week')}>Week</button>

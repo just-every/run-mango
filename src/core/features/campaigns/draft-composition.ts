@@ -50,6 +50,7 @@ const draftLink = z.object({
   label: z.string().min(1).max(160),
   destinationUrl: z.string().url().max(2_000),
 });
+export const draftLinkLimit = 50;
 
 export const draftCompositionSchema = z
   .object({
@@ -75,7 +76,7 @@ export const draftCompositionSchema = z
     sourceTypesJson: z.string().min(2).max(2_000).optional(),
     trackingEnabled: z.boolean().optional(),
     utmPolicyJson: z.string().max(2000).nullable().refine(value=>{try{if(value!==null)parseAnalyticsPolicy(JSON.parse(value));return true;}catch{return false;}},'Use valid static analytics defaults.').optional(),
-    links: z.array(draftLink).max(50).optional(),
+    links: z.array(draftLink).max(draftLinkLimit).optional(),
     steps: z.array(draftStep).max(25).optional(),
   })
   .strict()

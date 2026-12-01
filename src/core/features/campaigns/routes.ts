@@ -22,6 +22,7 @@ import { campaignStates } from './result-model';
 import { draftCompositionSchema } from './draft-composition';
 import type { createCampaignService } from './service';
 import { isCalendarDate } from './calendar';
+import { sponsorshipBookingSchema } from './sponsorships';
 
 const identifier = z.object({ id: z.string().min(1) });
 const calendarQuery = z.object({
@@ -66,6 +67,26 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
 
   routes.get('/campaign-starters', async context => context.json(await authoring.starters()));
   routes.get('/campaign-authoring', context => context.json(authoring.defaults()));
+  routes.get('/sponsorship-slots', async context => context.json({ slots: await service.sponsorshipSlots() }));
+  routes.post('/sponsorship-slots', async context => {
+    const body = await readJson(context, sponsorshipBookingSchema);
+    if ('error' in body) return body.error;
+    const outcome = await settled(service.bookSponsorship(body.data, context.get('operator').id));
+    if ('refused' in outcome) return context.json(outcome.refused, 400);
+    const result = outcome.saved;
+    if (result.kind === 'written') return context.json(result.revision, 201);
+    if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
+    if (result.kind === 'sponsor_link_conflict') {
+      return context.json({ error: result.kind, detail: 'Choose a sponsor link that is trackable in plain text and appears only in the sponsor block.' }, 409);
+    }
+    if (result.kind === 'sponsor_link_limit') {
+      return context.json({ error: result.kind, detail: 'This draft has reached its link limit. Remove a link before booking a sponsor.' }, 409);
+    }
+    if (result.kind === 'slot_booked') {
+      return context.json({ error: result.kind, detail: 'This issue already has a sponsor booked.' }, 409);
+    }
+    return context.json({ error: 'slot_unavailable', detail: 'This draft changed or is no longer available. Refresh the slots and try again.' }, 409);
+  });
   routes.post('/campaign-authoring/audience', async context => {
     const body = await readJson(context, authoringAudienceSchema);
     if ('error' in body) return body.error;
@@ -172,6 +193,9 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
     if (result.kind === 'not_draft') return context.json({ error: 'revision_not_draft' }, 409);
     if (result.kind === 'stale_revision') return context.json({error:'stale_revision',detail:'This draft changed while saving. Reload it and review your changes before saving again.'},409);
+    if (result.kind === 'sponsor_link_conflict') return context.json({error:result.kind,detail:'Keep the visible sponsor label and use its link only in the sponsor block.'},409);
+    if (result.kind === 'sponsorship_tracking_required') return context.json({error:result.kind,detail:'Keep click tracking enabled for this booked sponsorship.'},409);
+    if (result.kind === 'sponsorship_email_required') return context.json({error:result.kind,detail:'Keep an email step for this booked sponsorship.'},409);
     if (result.kind === 'written') {
       const revision = result.revision;
       // Checks must follow the guarded write; the canonical read must follow
@@ -183,7 +207,8 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
       return context.json({revision,
         checksRefreshed: checks.kind === 'preview', review});
     }
-    return context.json({ revision: result.composition.revision, composition: result.composition });
+    if (result.kind === 'updated') return context.json({ revision: result.composition.revision, composition: result.composition });
+    return context.json({ error: result.kind }, 409);
   });
   routes.post('/campaigns/:id/approve', async (context) => {
     const parsed = readParams(context, identifier);

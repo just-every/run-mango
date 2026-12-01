@@ -41,9 +41,16 @@ export function invalidPersonalisation(template: string) {
 export function invalidMessagePersonalisation(revision:Pick<MessageRevision,'emailSubject'|'preheader'|'emailBody'|'emailText'|'smsBody'>) {
   return [revision.emailSubject,revision.preheader,mobileEnvelope(revision.emailBody).body,revision.emailText,revision.smsBody].flatMap(invalidPersonalisation);
 }
+function rewriteEmailHrefs(html: string, target: (destination: string) => string | undefined) {
+  return html.replace(/\bhref\s*=\s*(["'])(.*?)\1/gi, (attribute, quote: string, url: string) => {
+    const replacement = target(url.replaceAll('&amp;', '&'));
+    return replacement ? `href=${quote}${escapeHtml(replacement)}${quote}` : attribute;
+  });
+}
 /** Pure rendering: no capabilities, writes, contacts or network are acquired here. */
 export function renderMessageContent(revision: MessageRevision, options: {
   catalog?:CatalogRenderings; catalogDiagnostics?:boolean; analytics?:AnalyticsContext; values?: Record<string, string | null | undefined>; unsubscribeUrl: string; preferenceUrl?: string; rewrittenLinks?: ReadonlyMap<string, string>;
+  catalogRewrites?: ReadonlyMap<string, string>;
 }) {
   const chosen=catalogBlocks(revision.emailBody);
   if(chosen.length&&(!options.catalog||chosen.some(row=>!options.catalog![row.key])))throw new CatalogUnavailable();
@@ -52,20 +59,21 @@ export function renderMessageContent(revision: MessageRevision, options: {
     const encode = html ? escapeHtml : (value: string) => value;
     // One pass prevents contact values and fallbacks from introducing new managed tokens.
     return template.replace(/\{\{([\s\S]*?)\}\}|MANGO_CATALOG_([A-Za-z0-9+/]+={0,2})/g, (match, token: string|undefined, key:string|undefined) => {
-      if(key){if(!catalogText||!decodeCatalogBlock(key))return match;const value=options.catalog?.[key];if(!value)throw new CatalogUnavailable();return value.text;}
+      if(key){if(!catalogText||!decodeCatalogBlock(key))return match;const value=options.catalog?.[key];if(!value)throw new CatalogUnavailable();return rewriteTextLinks(value.text,options.catalogRewrites);}
       const parsed = parseToken(token!);
       if (!parsed) return match;
       const value = personalisationValue(values, parsed.key);
       return encode(parsed.managed === 'unsubscribe_url' ? options.unsubscribeUrl : parsed.managed === 'physical_address' ? revision.physicalAddress : value || parsed.fallback!);
     });
   };
-  const replaceTextLinks = (text:string,channel:'email'|'sms') => {const links=new Map(textLinkDestinations(text).map(url=>[url,analyticsUrl(url,options.analytics,channel)]));for(const [url,target] of options.rewrittenLinks??[])links.set(url,target);return rewriteTextLinks(text,links);};
+  const catalogTokens = new Set(options.catalogRewrites?.values());
+  const replaceTextLinks = (text:string,channel:'email'|'sms') => {const links=new Map(textLinkDestinations(text).map(url=>[url,analyticsUrl(url,options.analytics,channel)]));for(const [url,target] of options.rewrittenLinks??[])links.set(url,target);for(const token of catalogTokens)links.set(token,token);return rewriteTextLinks(text,links);};
   const personalHtml=render(revision.emailBody,true);
-  const html = (chosen.length?insertCatalogHtml(personalHtml,options.catalog!,options.catalogDiagnostics):personalHtml).replace(/\bhref\s*=\s*(["'])(.*?)\1/gi, (attribute, quote: string, url: string) => {
-    const decoded=url.replaceAll('&amp;', '&');
-    const replacement = options.rewrittenLinks?.get(decoded)??analyticsUrl(decoded,options.analytics,'email');
-    return replacement ? `href=${quote}${escapeHtml(replacement)}${quote}` : attribute;
-  });
+  const catalog = options.catalogRewrites && options.catalog ? Object.fromEntries(Object.entries(options.catalog).map(([key, value]) =>
+    [key, {...value, html:rewriteEmailHrefs(value.html,url=>options.catalogRewrites?.get(url))}])) : options.catalog;
+  const expanded = chosen.length ? insertCatalogHtml(personalHtml,catalog!,options.catalogDiagnostics) : personalHtml;
+  const html = rewriteEmailHrefs(expanded, url => catalogTokens.has(url) ? undefined
+    : options.rewrittenLinks?.get(url) ?? analyticsUrl(url,options.analytics,'email'));
   const preheader = render(revision.preheader);
   const envelope=mobileEnvelope(html);
   const preferenceFooter = options.preferenceUrl ? `<p><a href="${escapeHtml(options.preferenceUrl)}">Manage marketing preferences</a></p>` : '';

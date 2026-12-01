@@ -56,6 +56,7 @@ export type Revision = {
   audienceMasked?: boolean;
   trackingEnabled?: boolean;
   preferenceLinkEnabled?: boolean;
+  hasSponsorship?: boolean;
   stepSettings?: Array<{channel:'email'|'sms';timezone:string;whyThisTime:string}>;
   inclusionRuleJson: string;
   exclusionRulesJson: string;

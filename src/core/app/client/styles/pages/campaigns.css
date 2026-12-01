@@ -135,3 +135,8 @@
   .scheduled-head__art { display: none; }
   .step-result__timing { grid-template-columns: minmax(0, 1fr); }
 }
+.sponsorship-form { display: grid; gap: var(--sp-3); max-width: 32rem; }
+.sponsorship-form .muted-copy { margin: 0; }
+.sponsorship-agenda { list-style: none; margin: 0; padding: 0; max-height: 14rem; overflow: auto; }
+.sponsorship-agenda label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2); }
+.sponsorship-agenda :is(time, span:last-child) { margin-inline-start: auto; }
