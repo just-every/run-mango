@@ -118,8 +118,10 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             if(row.status==='subscribed') {
               let reason=source.accepted?undefined:source.reason;
               if(/^(abuse|postmaster)@/i.test(row.email))reason='reserved-role-mailbox';
-              const country=(values.country??'').trim().toUpperCase(),jurisdictions=(input.consent?.destinationJurisdiction??'').toUpperCase().split(/[,;\s]+/).filter(Boolean);
-              if(country&&!jurisdictions.includes(country)&&!(isKlaviyoList&&klaviyoCountryMatches(country,jurisdictions)))reason='outside-attested-jurisdiction';
+              const country = (values.country ?? '').trim().toUpperCase();
+              const scope = input.consent?.destinationJurisdiction ?? '';
+              const covered = isKlaviyoList ? klaviyoCountryMatches(country, scope) : scope.toUpperCase().split(/[,;\s]+/).includes(country);
+              if (country && !covered) reason = 'outside-attested-jurisdiction';
               const choices=[['CONFIRM_TIME',values.confirmed_at],['OPTIN_TIME',values.occurred_at],['LAST_CHANGED',values.last_changed]] as const;
               const selected=choices.find(([,value])=>Boolean(value?.trim()));
               const at=selected?timestamp(selected[1]):source.exportCreatedAt;

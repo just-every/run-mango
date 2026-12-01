@@ -1139,7 +1139,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "1482fb408e6686adbf5455cf98a6b58fc56fc5798f29635f1a95977e0d521a84",
+      "sha256": "4d784ff4bae0280e8f6e1c141c7950199cf20268628c26bed4c225bf95369353",
       "executable": false
     },
     "docs/signup-and-consent.md": {
@@ -3375,7 +3375,7 @@
       "executable": false
     },
     "src/core/features/audience/import-normalize.ts": {
-      "sha256": "558700db1580cfd18f480cceb6b08a7def802b5b4fcaa18a9d9a2d222a6fe80d",
+      "sha256": "95d9ac6df36b12888114041bdf581c1ddb32f4b96fe3339a160a2a7ac1f31f56",
       "executable": false
     },
     "src/core/features/audience/import-opt-out-lines.ts": {
@@ -5467,7 +5467,7 @@
       "executable": false
     },
     "src/core/features/move-in/klaviyo-list.ts": {
-      "sha256": "49a65342118125e631b86dd2806d50c1849223190820c51ed1dc51c447eadfdb",
+      "sha256": "6b6cb79371889b4ba2df9d481270c27d9ade65abeaa8694393c572fab90758e3",
       "executable": false
     },
     "src/core/features/move-in/mailchimp-transport.ts": {
@@ -10007,7 +10007,7 @@
       "executable": false
     },
     "tests/move-in/fixtures/klaviyo-garden-newsletter.csv": {
-      "sha256": "bdf67af10b965bee38dd2e3f9961dd01244b807004b9b26eb03194b49d7e7ff2",
+      "sha256": "c0d2abbb02cb815fb9f16ca12fbea72e40c9f8c5d55c8801c1f45e196ffacb8c",
       "executable": false
     },
     "tests/move-in/held.flow.ts": {
@@ -10027,7 +10027,7 @@
       "executable": false
     },
     "tests/move-in/klaviyo.journeys.ts": {
-      "sha256": "82d8966cf9ee634cdebe7708645cde47ad72b0c5336e290bbab3b95cf21b0d4c",
+      "sha256": "545939b4662341a057668785b8b2f30c7e0d8866dfe4a5f8573fb4f7ad704363",
       "executable": false
     },
     "tests/move-in/phone-csv-journey.ts": {

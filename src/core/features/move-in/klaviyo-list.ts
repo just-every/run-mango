@@ -84,7 +84,20 @@ export function klaviyoListRow(raw: Record<string, string>, mapped: Record<strin
   };
 }
 
-export function klaviyoCountryMatches(country: string, jurisdictions: string[]) {
-  const regions = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
-  return jurisdictions.some(code => /^[A-Z]{2}$/.test(code) && regions.of(code)?.toUpperCase() === country);
+const regions = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+const regionCode = /^[A-Z]{2}$/;
+
+function countryName(country: string) {
+  return regionCode.test(country) ? regions.of(country)?.toUpperCase() ?? country : country;
+}
+
+export function klaviyoCountryMatches(country: string, scope: string) {
+  const source = countryName(country);
+  return scope.toUpperCase().split(/[,;]/).some(entry => {
+    const jurisdiction = entry.trim();
+    const codes = jurisdiction.split(/\s+/);
+    return codes.every(code => regionCode.test(code))
+      ? codes.some(code => countryName(code) === source)
+      : jurisdiction === source;
+  });
 }

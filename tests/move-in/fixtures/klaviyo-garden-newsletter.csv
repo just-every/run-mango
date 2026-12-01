@@ -1,5 +1,5 @@
 Email,$first_name,$last_name,Phone Number,Country,Email Marketing Consent,Email Marketing Consent Timestamp,Email Suppressions,SMS Marketing Consent,SMS Marketing Consent Timestamp,Profile Created On,Favorite Collection,Status
-sara@example.test,Sára,"Díaz, ""Núñez""",,United States,Subscribed,2025-05-09 16:15:00,,,,2024-11-14 09:00:03,"Citrus, herbs and ""heirlooms""",Customer
+sara@example.test,Sára,"Díaz, ""Núñez""",,United States,Subscribed,2025-05-09 16:15:00.3451,,,,2024-11-14 09:00:03,"Citrus, herbs and ""heirlooms""",Customer
 visitor@example.test,,,,,Never Subscribed,,,,,2025-01-04 20:31:17,,Prospect
 IDA@example.test,Ida,Anders,,US,Subscribed,2025-02-05 13:42:00,,,,2025-01-03 10:14:00,Seed starting,Customer
 ida@example.test,Ida,Anders,,US,Subscribed,2025-02-05 13:42:00,Hard Bounce,,,2025-01-03 10:14:00,Seed starting,Customer

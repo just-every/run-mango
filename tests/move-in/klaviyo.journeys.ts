@@ -11,7 +11,7 @@ const name = 'klaviyo-garden-newsletter.csv';
 const preset = 'klaviyo-list';
 const previewPath = '/api/audience/import-preview';
 const jobsPath = '/api/audience/imports';
-const consent = { ...consentEvidence, destinationJurisdiction: 'US' };
+const consent = { ...consentEvidence, destinationJurisdiction: 'United States' };
 
 async function apply(site: Installation, cookie: string, fingerprint: string) {
   let { job } = await json(await site.call(jobsPath, { method: 'POST', cookie, body: { fingerprint } }), 200);
@@ -56,7 +56,12 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
     const cookie = await site.open();
     const [cookieName, ...cookieValue] = cookie.split('=');
     await page.context().addCookies([{ name: cookieName, value: cookieValue.join('='), url: site.runtime.url }]);
-    const bytes = await readFile(fixture);
+    const clock = await site.control('/_golive/clock');
+    // The first campaign should have one recently consented contact under the default dormancy policy.
+    const recentConsent = new Date(clock.now - 7 * 86400_000);
+    recentConsent.setUTCMilliseconds(345);
+    const exportTime = recentConsent.toISOString().replace('T', ' ').replace('Z', '1');
+    const bytes = Buffer.from((await readFile(fixture, 'utf8')).replace('2025-05-09 16:15:00.3451', exportTime));
     const preview = await reviewInBrowser(page, site.runtime.url, bytes);
     expect(await site.count('contacts')).toBe(0);
 
@@ -113,8 +118,8 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
       expect(reportText).toContain('Invalid timestamp: not-a-date');
       expect(reportText).toContain('Email must be a valid address.');
       expect(reportText).toContain('Duplicate destination');
-      expect(reportText).toContain('Profile fields from this duplicate row were retained in the source file only.');
-      expect(reportText).toContain('without the original collection point and disclosure');
+      expect(reportText).toMatch(/profile fields.*source file only/i);
+      expect(reportText).toMatch(/SMS.*original collection point and disclosure/i);
 
       const contacts = () => site.rows('SELECT id, email, display_name, email_status, sms_status FROM contacts ORDER BY id');
       const imported = await contacts();
@@ -132,15 +137,16 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
       const evidence = await site.rows('SELECT destination, occurred_at, confirmed_at FROM consent_evidence ORDER BY destination');
       expect(evidence).toEqual([
         { destination: 'lee@example.test', occurred_at: Date.parse('2025-04-21T10:14:50+02:00'), confirmed_at: null },
-        { destination: 'sara@example.test', occurred_at: Date.parse('2025-05-09T16:15:00Z'), confirmed_at: null },
+        { destination: 'sara@example.test', occurred_at: recentConsent.getTime(), confirmed_at: null },
       ]);
-      const fields = await site.rows(`SELECT json_extract(h.detail, '$.fields."favorite collection"') AS collection
+      const fields = await site.rows(`SELECT json_extract(h.detail, '$.fields."favorite collection"') AS collection,
+          json_extract(h.detail, '$.fields."profile created on"') AS created,
+          json_extract(h.detail, '$.fields.status') AS status
         FROM contact_history h JOIN contacts c ON h.contact_id=c.id WHERE h.kind='incumbent-profile' AND c.email='sara@example.test'`);
-      expect(fields).toEqual([{ collection: 'Citrus, herbs and "heirlooms"' }]);
+      expect(fields).toEqual([{ collection: 'Citrus, herbs and "heirlooms"', created: '2024-11-14 09:00:03', status: 'Customer' }]);
 
       await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
       await site.control('/_golive/sender-evidence');
-      const clock = await site.control('/_golive/clock');
       const campaign = await draftCampaign(site, cookie, 'Klaviyo move-in review',
         ['sara@example.test', 'ida@example.test', 'marco@example.test'], new Date(clock.now + 3600000));
       const checks = await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`, {
