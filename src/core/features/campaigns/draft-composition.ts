@@ -1,5 +1,5 @@
 import {mobileSettingsSchema} from './email-mobile';
-import { completeInclusionRuleSchema, completeExclusionRuleSchema } from '@/core/features/lifecycle/rules';
+import { completeInclusionRuleSchema, completeExclusionRuleSchema, maxAudienceRuleJson } from '@/core/features/lifecycle/rules';
 import { z } from 'zod';
 import {parseAnalyticsPolicy} from '@/core/features/settings/analytics-policy';
 import { localDayEnd, resolveLocalInstant } from '@/core/features/lifecycle/schedule';
@@ -69,8 +69,8 @@ export const draftCompositionSchema = z
     smsSender: z.string().max(160).optional(),
     physicalAddress: z.string().max(500).optional(),
     messageCategory: z.string().min(1).max(160).optional(),
-    inclusionRuleJson: z.string().min(1).max(20_000).refine(value=>{try{const result=completeInclusionRuleSchema.safeParse(JSON.parse(value));return result.success;}catch{return false;}}, 'Use valid structured audience conditions.').optional(),
-    exclusionRulesJson: z.string().min(2).max(20_000).refine(value=>{try{const result=z.array(completeExclusionRuleSchema).max(50).safeParse(JSON.parse(value));return result.success;}catch{return false;}}, 'Use valid structured exclusions.').optional(),
+    inclusionRuleJson: z.string().min(1).max(maxAudienceRuleJson).refine(value=>{try{const result=completeInclusionRuleSchema.safeParse(JSON.parse(value));return result.success;}catch{return false;}}, 'Use valid structured audience conditions.').optional(),
+    exclusionRulesJson: z.string().min(2).max(maxAudienceRuleJson).refine(value=>{try{const result=z.array(completeExclusionRuleSchema).max(50).safeParse(JSON.parse(value));return result.success;}catch{return false;}}, 'Use valid structured exclusions.').optional(),
     sourceTypesJson: z.string().min(2).max(2_000).optional(),
     trackingEnabled: z.boolean().optional(),
     utmPolicyJson: z.string().max(2000).nullable().refine(value=>{try{if(value!==null)parseAnalyticsPolicy(JSON.parse(value));return true;}catch{return false;}},'Use valid static analytics defaults.').optional(),

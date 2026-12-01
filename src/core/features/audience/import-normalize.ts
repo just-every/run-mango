@@ -77,7 +77,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           row.email = canonicalEmail(values.email) ?? '';
           row.phone = canonicalPhone(values.phone) ?? '';
           if (!row.email && !row.phone && !row.ledger?.tables.contact_phones?.length) throw new Error('An email address or E.164 phone number is required.');
-          if (sourceRow?.smsStatus) row.smsStatus = sourceRow.smsStatus;
+          if (sourceRow && 'smsStatus' in sourceRow && sourceRow.smsStatus) row.smsStatus = sourceRow.smsStatus;
           else {
             const smsState = (raw: string) => {
               const status = raw.trim().toLowerCase().replace(/[_\s]+/g, '-');

@@ -7,6 +7,7 @@ import type {LifecycleRuntime} from './types';
 export function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date) {
   const rules=parseStructuredRules(envelope.inclusionRuleJson,envelope.exclusionRulesJson);
   return repository.lastMarketingAt(envelope.recipient.contactId,envelope.recipient.channel).then(lastMarketingAt=>runtime.audience.recheckHandoffEligibility({
+    campaignId: envelope.recipient.campaignId,
     dormancyPolicyJson:envelope.dormancyPolicyJson,
     preferenceCampaign:envelope.revision,
     contactId:envelope.recipient.contactId,channel:envelope.recipient.channel,sourceTypes:envelope.sourceTypes,

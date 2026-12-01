@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import { maxAudienceRuleJson } from '@/core/features/lifecycle/rules';
 
 /** Channels-only clients represent one step per selected channel. */
 export const authoringAudienceSchema = z.object({
-  inclusionRuleJson:z.string().max(20_000),
-  exclusionRulesJson:z.string().max(20_000),
+  campaignId: z.string().min(1).max(160).optional(),
+  inclusionRuleJson:z.string().max(maxAudienceRuleJson),
+  exclusionRulesJson:z.string().max(maxAudienceRuleJson),
   messageCategory:z.string().min(1).max(160).optional(),
   senderName:z.string().min(1).max(160).optional(),
   channels:z.array(z.enum(['email','sms'])).min(1).max(2),

@@ -32,7 +32,8 @@ export async function readContactProfile(platform:Platform, contactId:string):Pr
   const segments:ContactProfile['segments']=[];
   if(contact)for(const segment of saved.results) {
     const rules=parseStructuredRules(segment.inclusion,segment.exclusions);
-    if(!rules.ok || propertyRuleIssue(profile.definitions,rules.inclusion,rules.exclusions) || (await segmentAvailability(repository,rules.inclusion,rules.exclusions)).length ||
+    if(!rules.ok || propertyRuleIssue(profile.definitions,rules.inclusion,rules.exclusions) ||
+      await matcher.campaignRuleIssue(rules.inclusion,rules.exclusions) || (await segmentAvailability(repository,rules.inclusion,rules.exclusions)).length ||
       (await store.freshness(rules.sourceTypes.filter(type=>type!=='contact'&&type!=='campaign').map(type=>type==='browsing'?'browsing-event':type) as Parameters<typeof store.freshness>[0],now)).length) {
       segments.push({id:segment.id,name:segment.name,state:'unavailable'});continue;
     }

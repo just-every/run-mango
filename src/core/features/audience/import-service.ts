@@ -165,15 +165,15 @@ export function createAudienceImportService(platform: Platform) {
       // contents, mapping, scope and answers still identify the same review.
       const klaviyoKeys = new Set(input.files.filter(file => file.preset === klaviyoListPreset)
         .map(file => sourceIdentity(file.preset, file.name).sourceKey));
-      const klaviyoReviewInput = klaviyoKeys.size && input.attestations ? {
-        ...input,
-        attestations: input.attestations.map(choice => {
+      const brevoInput = brevoReplayInput(input, normalized.columns, sourceIdentity);
+      const reviewInput = klaviyoKeys.size && brevoInput.attestations ? {
+        ...brevoInput,
+        attestations: brevoInput.attestations.map(choice => {
           if (!klaviyoKeys.has(choice.sourceKey)) return choice;
           const { nonce, ...answer } = choice;
           return answer;
         }),
-      } : input;
-      const reviewInput=brevoReplayInput(klaviyoReviewInput,normalized.columns,sourceIdentity);
+      } : brevoInput;
       const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(existing){

@@ -94,6 +94,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     return {dormant,noHistory:history.noHistory,openOnly,excluded:policy.enabled&&dormant&&!(policy.includeOpenOnly&&openOnly)};
   }
   async function recheckHandoffEligibility(input: {
+    campaignId?: string;
     contactId: string;
     dormancyPolicyJson?: string;
     preferenceCampaign?: PreferenceCampaign;
@@ -108,9 +109,13 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     now?: Date;
   }) {
     const now = input.now ?? new Date();
-    const matcher=createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed));
+    const matcher=createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed),input.campaignId);
     const sourceGeneration=await repository.sourceGeneration();
     if(input.inclusionRule){const issue=propertyRuleIssue(await repository.segmentPropertyDefinitions(),input.inclusionRule,input.exclusionRules??[]);if(issue)return {eligible:false as const,reason:issue.error,detail:issue.error+': '+issue.property};}
+    if (input.inclusionRule) {
+      const detail = await matcher.campaignRuleIssue(input.inclusionRule, input.exclusionRules ?? [], false);
+      if (detail) return { eligible: false as const, reason: 'campaign-activity-unavailable', detail };
+    }
     const products = input.productIds ?? (input.productId ? [input.productId] : []);
     const ruleSources=input.inclusionRule?[...flattenPredicates(input.inclusionRule),...(input.exclusionRules??[]).map(rule=>rule.predicate)].flatMap(predicateSourceTypes):[];
     const sourceTypes = [...new Set([...[...input.sourceTypes,...ruleSources].map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
@@ -151,7 +156,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     if(sourceGeneration!==await repository.sourceGeneration()) return {eligible:false as const,reason:'source-authority-changed',detail:'Store authority changed while eligibility was being checked.',retryAt:new Date(now.getTime()+60_000)};
     if (!included) return {
       eligible: false as const,
-      reason: input.inclusionRule&&flattenPredicates(input.inclusionRule).some(predicate => predicate.sourceType === 'campaign') ? 'followup-not-eligible' : 'audience-no-longer-matches',
+      reason: input.inclusionRule&&flattenPredicates(input.inclusionRule).some(predicate => predicate.sourceType === 'campaign' && predicate.field === 'followup') ? 'followup-not-eligible' : 'audience-no-longer-matches',
       detail: 'This person is outside the saved audience conditions.',
     };
     if (exclusions.length) return {eligible: false as const, reason: exclusions[0], detail: 'This person now matches a saved audience exclusion.'};
@@ -171,6 +176,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
   }
 
   async function resolveFrozenCandidates(input: {
+    campaignId?: string;
     dormancyPolicyJson?: string;
     preferenceCampaign?: PreferenceCampaign;
     inclusionRule: unknown;
@@ -182,13 +188,12 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const parsed = parseStructuredRules(JSON.stringify(input.inclusionRule), JSON.stringify(input.exclusionRules));
     if (!parsed.ok) return { status: 'unavailable' as const, sourceTypes: [], detail: parsed.detail };
     const propertyIssue=propertyRuleIssue(await repository.segmentPropertyDefinitions(),parsed.inclusion,parsed.exclusions);if(propertyIssue)return {status:'unavailable' as const,sourceTypes:[],detail:propertyIssue.error+': '+propertyIssue.property};
-    for(const predicate of [...flattenPredicates(parsed.inclusion),...parsed.exclusions.map(rule=>rule.predicate)].filter(p=>p.sourceType==='campaign')) {
-      if(!await repository.followupExists(String(predicate.value)))return {status:'unavailable' as const,sourceTypes:[],detail:'The saved follow-up audience is unavailable. Choose an existing source before review.'};
-    }
+    const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed),input.campaignId);
+    const campaignIssue = await matcher.campaignRuleIssue(parsed.inclusion, parsed.exclusions);
+    if (campaignIssue) return {status:'unavailable' as const,sourceTypes:[],detail:campaignIssue};
     const products = productIdsFromRules(parsed.inclusion, parsed.exclusions);
     const requiredSources = [...new Set([...parsed.sourceTypes.map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
     const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now),...await segmentAvailability(repository,parsed.inclusion,parsed.exclusions)];
-    const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
     const [contacts, preferences] = await Promise.all([
       repository.listContacts(),
       readPreferenceRestrictions(repository.preferenceDatabase, input.preferenceCampaign),

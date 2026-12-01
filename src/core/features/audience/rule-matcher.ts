@@ -1,9 +1,10 @@
 import {matchesProperty} from './properties/comparison';
 import {rfmRuleValue} from '@/core/features/insights/retention';
-import type {AudiencePredicate, InclusionGroup} from '@/core/features/lifecycle/rules';
+import {flattenPredicates,type AudiencePredicate,type ExclusionRule,type InclusionGroup} from '@/core/features/lifecycle/rules';
 import type {createAudienceRepository} from './repository';
 import type {createStoreService} from '@/core/features/store/service';
 import {asRecord,fieldValue,eventFieldValue,matchesComparator} from './rule-values';
+import {unavailableCampaignActivity} from './campaign-activity-facts';
 import {distanceBetweenZipsMiles} from './geo';
 
 type Repository=ReturnType<typeof createAudienceRepository>;
@@ -12,7 +13,7 @@ const dayMs=86_400_000;
 type ChannelEvidence={consents:Array<{category:string}>}|undefined;
 
 /** Caches only within one review/handoff; no membership survives a fact change. */
-export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>) {
+export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>,campaignId?:string) {
   const sourceCache=new Map<string,ReturnType<Store['sourceRecords']>>();
   const activityCache=new Map<string,ReturnType<Store['sourceActivities']>>();
   let rfm:ReturnType<Repository['segmentRfm']>|undefined;
@@ -68,7 +69,9 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
     return values.some(value=>matchesComparator(value,p.comparator==='contains'?'eq':p.comparator,p.value));
   }
   async function predicateMatches(id:string,p:AudiencePredicate,contact:Record<string,unknown>):Promise<boolean> {
-    if(p.sourceType==='campaign')return repository.followupMember(String(p.value),id);
+    if(p.sourceType==='campaign')return p.field==='followup'
+      ? repository.followupMember(String(p.value),id)
+      : repository.segmentCampaignActivity(id,p,now,campaignId);
     if(p.sourceType==='contact') {
       if(p.field==='property'){const profile=await repository.segmentProfile(id),definition=profile.definitions.find(d=>d.key===p.property);if(definition)return matchesProperty(definition,profile.fields,p,now);}
       const value=await contactValue(id,p,contact);
@@ -102,5 +105,16 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
     const results=await Promise.all([...group.predicates.map(p=>predicateMatches(id,p,contact)),...(group.groups??[]).map(child=>groupMatches(id,child,contact))]);
     return group.operator==='all'?results.every(Boolean):results.some(Boolean);
   }
-  return {predicateMatches,groupMatches};
+  async function campaignRuleIssue(inclusion: InclusionGroup, exclusions: ExclusionRule[], checkFollowups = true) {
+    for (const p of [...flattenPredicates(inclusion), ...exclusions.map(rule => rule.predicate)]) {
+      if (p.sourceType !== 'campaign') continue;
+      if (p.field === 'followup' && checkFollowups && !await repository.followupExists(String(p.value))) {
+        return 'The saved follow-up audience is unavailable. Choose an existing source before review.';
+      }
+      if (p.field === 'activity' && !await repository.campaignActivityExists(String(p.value), p.linkId, now)) {
+        return unavailableCampaignActivity;
+      }
+    }
+  }
+  return {predicateMatches,groupMatches,campaignRuleIssue};
 }

@@ -49,7 +49,18 @@ async function refuseOpeningHistory(target: Awaited<ReturnType<typeof portabilit
 
 export const walk0 = async () => {
 
+  const campaignActivityLink = 'portable-catalog-link';
+  let followupSource: Awaited<ReturnType<typeof seedFollowup>>;
   const source = await portabilityRuntime({beforeMigration:async(file:string,db:D1Database)=>{
+    if(file==='0112_campaign_activity_segments.sql') {
+      followupSource=await seedFollowup(db,{config:{mailSender:{displayName:'Orchard Studio'}}} as any);
+      await db.batch([
+        db.prepare(`INSERT INTO campaign_revision_links(id,revision_id,sequence,label,destination_url,created_at,updated_at)
+          VALUES (?,?,1,'Portable catalog','https://studio.example.test',?,?)`)
+          .bind(campaignActivityLink, `${followupSource.campaignId}-revision`, followupSource.sent, followupSource.sent),
+        db.prepare("UPDATE link_click_facts SET revision_link_id=? WHERE request_digest='clicker'").bind(campaignActivityLink),
+      ]);
+    }
     if(file==='0093_recipient_unsubscribe_method.sql')await db.batch([
       db.prepare("INSERT INTO recipient_steps(id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,destination,idempotency_key,transport_disposition,attempt_count,send_by_at,created_at,updated_at) VALUES('synthetic-mango-historic-recipient','synthetic-mango-old-campaign','synthetic-mango-old-revision','synthetic-mango-old-step','prior-upgrade','prior-upgrade','email','prior@example.test','synthetic-mango-historic-recipient','accepted',1,3,1,1)"),
       db.prepare("INSERT INTO public_action_tokens(id,contact_id,channel,recipient_step_id,purpose,token_digest,expires_at,used_at,created_at,updated_at) VALUES('synthetic-mango-historic-unsubscribe','prior-upgrade','email','synthetic-mango-historic-recipient','unsubscribe','synthetic-mango-historic-digest',3,2,1,2)")]);
@@ -150,8 +161,16 @@ export const walk0 = async () => {
 
     await source.db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at) VALUES('portable-contact','contact@example.test','Contact','unsubscribed','never-subscribed',1,1)").run();
     await source.db.prepare("INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at) VALUES('portable-opt-out','already-hashed','email','unsubscribed',1,1,1)").run();
-    const followupSource=await seedFollowup(source.db,{config:{mailSender:{displayName:'Orchard Studio'}}} as any);
-    const followup=await source.call(`/api/campaigns/${followupSource.campaignId}/followup`,{method:'POST',cookie:source.cookie,body:{subject:'A portable follow-up',delayHours:48,metric:'click'}});
+    const savedActivity = await source.call('/api/audience/segments', {method:'POST', cookie:source.cookie, body:{
+      name:'Portable catalog clickers', inclusionRuleJson:JSON.stringify({version:1, operator:'all', predicates:[{
+        sourceType:'campaign', field:'activity', comparator:'eq', value:followupSource!.campaignId, activity:'clicked-link', linkId:campaignActivityLink,
+      }]}), exclusionRulesJson:'[]',
+    }});
+    expect(savedActivity.status, await savedActivity.clone().text()).toBe(201);
+    const {segment: activitySegment} = await savedActivity.json();
+    const sourceClicker = await source.call('/api/contacts/followup-clicker', {cookie:source.cookie});
+    expect((await sourceClicker.json()).profile.segments).toContainEqual({id:activitySegment.id, name:activitySegment.name, state:'member'});
+    const followup=await source.call(`/api/campaigns/${followupSource!.campaignId}/followup`,{method:'POST',cookie:source.cookie,body:{subject:'A portable follow-up',delayHours:48,metric:'click'}});
     expect(followup.status).toBe(201);const followupDraft=await followup.json();
     const bytes = Uint8Array.from([0, 255, 127, 1]);
     await source.bucket.put('campaigns/original.png', bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: { label: 'Original' } });
@@ -261,6 +280,10 @@ export const walk0 = async () => {
     expect((await (await target.call('/api/settings/subscriber-preferences', { cookie: target.cookie })).json()).options).toEqual(preferences);
     expect(await signupReport(target)).toEqual(signupBeforeExport);
     expect((await target.call('/api/insights/signup-forms',{cookie:source.cookie})).status).toBe(401);
+    const restoredClicker = await target.call('/api/contacts/followup-clicker', {cookie:target.cookie});
+    expect((await restoredClicker.json()).profile.segments).toContainEqual({id:activitySegment.id, name:activitySegment.name, state:'member'});
+    const restoredSegments = await target.call('/api/audience/segments', {cookie:target.cookie});
+    expect((await restoredSegments.json()).segments).toContainEqual(activitySegment);
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
     const restoredLanding = await target.call('/join/portable-waitlist/info');
     expect(restoredLanding.status).toBe(200);
@@ -275,7 +298,7 @@ export const walk0 = async () => {
     expect((await target.call('/api/operator', { cookie: source.cookie })).status).toBe(401);
     expect((await target.call('/api/operator', { cookie: target.cookie })).status).toBe(200);
     const restoredFollowup=await target.call(`/api/campaigns/${followupDraft.campaignId}/followup-parent`,{cookie:target.cookie});
-    expect(restoredFollowup.status).toBe(200);expect((await restoredFollowup.json()).followup.sourceCampaignId).toBe(followupSource.campaignId);
+    expect(restoredFollowup.status).toBe(200);expect((await restoredFollowup.json()).followup.sourceCampaignId).toBe(followupSource!.campaignId);
     const media = await target.call(`/media/${campaignImage.sha256}`);
     expect(media.status).toBe(200);
     expect(media.headers.get('content-type')).toBe('image/png');
