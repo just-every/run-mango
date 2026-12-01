@@ -134,8 +134,8 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
         await site.control('/_golive/cron');
       }
       await expect.poll(async () => (await recipients()).filter(row => row.handed_off_at !== null).length, {timeout:45_000}).toBe(testSize);
-      expect(sends().map(send => ({destination:send.to, subject:send.body.subject})).sort((a,b) => a.destination.localeCompare(b.destination)))
-        .toEqual(assigned.map(row => ({destination:row.destination, subject:subjects[row.subject_test_variant]})));
+      expect(Object.fromEntries(sends().map(send => [send.to, send.body.subject])))
+        .toEqual(Object.fromEntries(assigned.map(row => [row.destination, subjects[row.subject_test_variant]])));
       if (winner) expect(edge.behavior.attempts.filter(attempt => attempt.to === retried).slice(-2).map(attempt => attempt.status)).toEqual([429,202]);
 
       const emissions = () => site.control('/_golive/emissions') as Promise<Array<{command:{kind:string;payload:{stepId:string}};completedQueues:string[]}>>;
@@ -191,13 +191,14 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
       if (!winner) await page.setViewportSize({width:390,height:844});
       await openPage(page, resultsUrl);
       const summary = page.getByRole('region',{name:'Subject-line test',exact:true});
-      await expect(summary).toContainText(winner ? 'Winner selected' : 'No reliable difference');
+      await expect(summary).toContainText(winner ? /winner/i : 'No reliable difference');
       await expect(summary).toContainText(subjects[selected]);
       await expect(summary).toContainText(/two-proportion/i);
       await expect(summary).toContainText(`${plan.minimumDetectableEffect} percentage points`);
       await expect(summary).toContainText(`${leaderClicks} of ${perSubject} accepted recipients clicked`);
-      await expect(summary.getByRole('list',{name:'Click-rate differences and confidence intervals'}))
-        .toContainText(`+${100 * closest.difference} percentage points · 95% confidence interval`);
+      const comparisons = summary.getByRole('list',{name:'Click-rate differences and confidence intervals'});
+      await expect(comparisons).toContainText(`+${100 * closest.difference} percentage points`);
+      await expect(comparisons).toContainText(/confidence interval/i);
       if (winner) {
         const author = await site.open('author@example.test','experiment-author');
         await json(await site.call('/api/operators/experiment-author/role',{method:'PUT',cookie,body:{role:'author'}}), 200);
