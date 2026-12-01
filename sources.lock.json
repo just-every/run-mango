@@ -1215,7 +1215,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e7eef7dfb6699923171a08ed2540de1ff7a05e98907b59d8597e8de733f2fa21",
+      "sha256": "e80252d6f5008815614972ffde1de1f45e22aeb21347e2c3f804bac1b6b27575",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
