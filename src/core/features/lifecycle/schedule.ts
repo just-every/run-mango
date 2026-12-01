@@ -97,6 +97,24 @@ export function resolveLocalInstant(localDateTime: string, timeZone: string) {
   return { status: 'resolved' as const, instant: matches[0].toISOString() };
 }
 
+/** Use the earlier instant in an overlap and move forward by the size of a gap. */
+export function resolveRecurringLocalInstant(local: string, timeZone: string) {
+  const wallClock = new Date(`${local}:00Z`);
+  if (!Number.isFinite(wallClock.getTime()) || wallClock.toISOString().slice(0, 16) !== local) return;
+  const result = resolveLocalInstant(local, timeZone);
+  if (result.status === 'resolved') return Date.parse(result.instant);
+  if (result.status === 'ambiguous') return Date.parse(result.choices[0]);
+  if (result.status !== 'nonexistent') return;
+
+  const wallTime = (instant: Date) => {
+    const { year, month, day, hour, minute } = localParts(instant, timeZone);
+    return Date.UTC(year, month - 1, day, hour, minute);
+  };
+  const before = new Date(wallClock.getTime() - 2 * 86_400_000);
+  const shifted = wallClock.getTime() - (wallTime(before) - before.getTime());
+  if (wallTime(new Date(shifted)) > wallClock.getTime()) return shifted;
+}
+
 export function isInsideSmsWindow(now: Date, timeZone: string, startHour = 9, endHour = 20) {
   const parts = localParts(now, timeZone);
   return parts.hour >= startHour && parts.hour < endHour;

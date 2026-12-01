@@ -110,6 +110,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/campaigns\/[^/]+\/(?:send|pause|resume|cancel)$/.test(p) && !read) return 'campaign.send';
   if(read&&/^\/api\/campaigns\/[^/]+\/approval-requests$/.test(p))return 'campaign.read';
   if (/^\/api\/campaigns\/[^/]+\/request-approval$/.test(p)) return 'draft.write';
+  if (/^\/api\/campaigns\/[^/]+\/recurrence$/.test(p)) return read ? 'campaign.read' : 'draft.write';
   if (/^\/api\/campaigns\/[^/]+\/design-jobs$/.test(p)
     || /^\/api\/design-jobs\/[^/]+\/(?:choose|close|layerdoc|candidates\/[^/]+\/image)$/.test(p)
     || /^\/api\/(?:campaign-assets|campaign-templates(?:\/[^/]+\/start)?|campaign-authoring(?:\/(?:audience|email-size))?|campaign-starters|campaign-revisions\/[^/]+)$/.test(p)) return 'draft.write';
