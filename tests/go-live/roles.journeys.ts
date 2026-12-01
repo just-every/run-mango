@@ -36,6 +36,7 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
     expect((await site.call('/api/operators/go-live-owner/role',{method:'PUT',cookie:owner,body:{role:'author'}})).status).toBe(409);
     const cases=[
       ['GET','/api/flow-drafts',['owner','admin','manager','author','analyst']],
+      ['GET','/api/flow-drafts/starters',['owner','admin','manager','author','analyst']],
       ['POST','/api/flow-drafts',['owner','admin','manager','author']],
       ['POST','/api/campaigns/absent/approve',['owner','admin','manager']],
       ['PUT','/api/campaigns/absent/dormancy',['owner','admin','manager']],

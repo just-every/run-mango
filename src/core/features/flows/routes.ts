@@ -4,9 +4,11 @@ import type {Platform} from '@/core/shared/platform';
 import {activityStatement} from '@/core/features/auth/activity-record';
 import {starterTemplates} from '../campaigns/starter-templates';
 import {graphSchema,validateGraph} from './graph';
+import {readFlowStarterLibrary} from './starter-library';
 /** Draft custody only. No activation, enrolment, scheduling or transport door. */
 export function flowDraftRoutes(platform:Platform) {
   const db=platform.database.$client, routes=new Hono<{Variables:AuthVariables}>();
+  routes.get('/flow-drafts/starters', async c => c.json(await readFlowStarterLibrary(db)));
   routes.get('/flow-drafts/templates',async c=>c.json({templates:[...starterTemplates.map(({id,name})=>({id,name})),...(await db.prepare('SELECT id,name FROM campaign_templates ORDER BY updated_at DESC LIMIT 100').all()).results]}));
   routes.get('/flow-drafts/templates/:id',async c=>{
     const id=c.req.param('id'),starter=starterTemplates.find(item=>item.id===id);
