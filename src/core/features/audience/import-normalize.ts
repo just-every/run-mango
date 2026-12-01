@@ -2,6 +2,7 @@ import type {SourceExtras} from '../move-in/source-api';
 import {csvSourceRow,sourcePresets} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
+import {klaviyoCountryMatches,klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRows, parseCsv } from './csv';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
@@ -27,7 +28,7 @@ export function timestamp(value: string | undefined) {
   if (!value?.trim()) return null;
   value=value.trim();
   // Treat timezone-less CSV timestamps as UTC, never in the server timezone.
-  const normalized = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(value) ? value.replace(' ', 'T') + 'Z' : value;
+  const normalized = /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/.test(value) ? value.replace(' ', 'T') + 'Z' : value;
   const time = Date.parse(normalized);
   if (!Number.isFinite(time)) throw new Error(`Invalid timestamp: ${value}`);
   return time;
@@ -40,9 +41,10 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
   for (const file of input.files) {
     if (!(file.preset in presetStatuses)) throw new Error(`Unknown CSV preset: ${file.preset}`);
     const headers = csvRows(file.csv)[0] ?? [];
-    const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping);
+    const isKlaviyoList = file.preset === klaviyoListPreset;
+    const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping, file.preset);
     columns.push({name:file.name,headers,mapping});
-    for (const [index, original] of parseCsv(file.csv).entries()) {
+    for (const [index, original] of parseCsv(file.csv, !isKlaviyoList).entries()) {
       const values = { ...original };
       for (const [field, header] of Object.entries(mapping)) if(!field.startsWith('property:')||header)values[field] = original[header.trim().toLowerCase()] ?? '';
       let sourceRow:ReturnType<typeof csvSourceRow>|undefined;
@@ -51,7 +53,15 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
       try {
         if (original.__parse_error) throw new Error(original.__parse_error);
         // An opt-out whose address no contact holds carries only its portable identity (import-opt-out-lines).
-        if(Object.hasOwn(sourcePresets,file.preset)){sourceRow=csvSourceRow(file.preset,original,values);Object.assign(values,sourceRow.values);row.status=sourceRow.status;if(sourceRow.unknown)row.warnings.push('Unknown source subscription state; kept non-subscribed.');}
+        if (Object.hasOwn(sourcePresets, file.preset)) {
+          sourceRow = csvSourceRow(file.preset, original, values);
+          Object.assign(values, sourceRow.values);
+          row.status = sourceRow.status;
+          row.warnings.push(...sourceRow.warnings);
+          if (sourceRow.unknown) row.warnings.push(isKlaviyoList
+            ? 'Unknown source subscription state; no consent inferred.'
+            : 'Unknown source subscription state; kept non-subscribed.');
+        }
         const optOuts = file.preset === 'mango' && values.ledger_json ? optOutLedger(JSON.parse(values.ledger_json)) : undefined;
         if (optOuts) { row.optOuts = optOuts; row.status = optOutStatus(optOuts); values.source_status = row.status; }
         else {
@@ -59,14 +69,21 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           row.email = canonicalEmail(values.email) ?? '';
           row.phone = canonicalPhone(values.phone) ?? '';
           if (!row.email && !row.phone && !row.ledger?.tables.contact_phones?.length) throw new Error('An email address or E.164 phone number is required.');
-          const smsStatus = (values.sms_status || 'non-subscribed').trim().toLowerCase().replace(/[_\s]+/g, '-');
-          row.smsStatus = statusAliases[smsStatus] ?? smsStatus;
-          if (!Object.hasOwn(restrictiveRank, row.smsStatus)) throw new Error('Unknown source SMS status.');
-          // Explicit mapping cannot conceal another SMS column's restriction.
-          for(const [,raw] of Object.entries(original).filter(([header,value])=>Boolean(value)&&isSmsStatusHeader(header))){
-            const normalized=raw.trim().toLowerCase().replace(/[_\s]+/g,'-'),status=statusAliases[normalized]??normalized;
-            if(!Object.hasOwn(restrictiveRank,status))throw new Error('Unknown source SMS status.');
-            if(restrictiveRank[status]>restrictiveRank[row.smsStatus])row.smsStatus=status;
+          if (sourceRow?.smsStatus) row.smsStatus = sourceRow.smsStatus;
+          else {
+            const smsState = (raw: string) => {
+              const status = raw.trim().toLowerCase().replace(/[_\s]+/g, '-');
+              return statusAliases[status] ?? status;
+            };
+            row.smsStatus = smsState(values.sms_status || 'non-subscribed');
+            if (!Object.hasOwn(restrictiveRank, row.smsStatus)) throw new Error('Unknown source SMS status.');
+            // Explicit mapping cannot conceal another SMS column's restriction.
+            for (const [header, raw] of Object.entries(original)) {
+              if (!raw || !isSmsStatusHeader(header)) continue;
+              const status = smsState(raw);
+              if (!Object.hasOwn(restrictiveRank, status)) throw new Error('Unknown source SMS status.');
+              if (restrictiveRank[status] > restrictiveRank[row.smsStatus]) row.smsStatus = status;
+            }
           }
           if (row.phone && row.smsStatus === 'subscribed' && file.preset !== 'mango') {
             const required = ['sms_brand','sms_program','sms_category','sms_frequency','sms_jurisdiction','sms_consent_text','sms_consent_version','sms_capture_method','sms_capture_source'];
@@ -101,8 +118,10 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             if(row.status==='subscribed') {
               let reason=source.accepted?undefined:source.reason;
               if(/^(abuse|postmaster)@/i.test(row.email))reason='reserved-role-mailbox';
-              const country=(values.country??'').trim().toUpperCase(),jurisdictions=(input.consent?.destinationJurisdiction??'').toUpperCase().split(/[,;\s]+/).filter(Boolean);
-              if(country&&!jurisdictions.includes(country))reason='outside-attested-jurisdiction';
+              const country = (values.country ?? '').trim().toUpperCase();
+              const scope = input.consent?.destinationJurisdiction ?? '';
+              const covered = isKlaviyoList ? klaviyoCountryMatches(country, scope) : scope.toUpperCase().split(/[,;\s]+/).includes(country);
+              if (country && !covered) reason = 'outside-attested-jurisdiction';
               const choices=[['CONFIRM_TIME',values.confirmed_at],['OPTIN_TIME',values.occurred_at],['LAST_CHANGED',values.last_changed]] as const;
               const selected=choices.find(([,value])=>Boolean(value?.trim()));
               const at=selected?timestamp(selected[1]):source.exportCreatedAt;

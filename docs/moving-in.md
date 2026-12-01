@@ -1,11 +1,11 @@
 # Moving in from an email tool
 
-Use **Audience → Import contacts** to review an audience CSV before applying it. This guide covers Mailchimp and Kit as a **documented format, tested on synthetic files shaped from the published help page, not on a real export**. No real export was supplied. Review your own headers, statuses and original consent records before importing.
+Use **Audience → Import contacts** to review a CSV or account archive before applying it. The examples use synthetic files based on the providers' published formats. Review your own headers, statuses and original consent records before importing.
 
 ## Prepare and review
 
 1. Export your email contacts, including opt-outs and suppressions. Unzip the download and keep each status file separate. Choose CSV files, not campaign reports or SMS exports.
-2. Choose the generic preset shown below for each file. A preset establishes a minimum restriction. Every recognized status column can make a row more restrictive, even if you map another status column.
+2. Choose the preset listed for your export. A preset establishes how Mango reads that file's consent and restrictions.
 3. Press **Preview import**. Review the suggested field mapping, change it if needed, then refresh the preview. Suggestions ignore case, spaces and underscores; absent fields stay unmapped.
 4. Check the created, updated, rejected, unsubscribed and suppressed counts and every warning. Preview saves a review plan but changes no contacts. Correct rejected rows before starting.
 5. Press **Start import**. The journal shows progress and offers resume or retry after an interruption. Repeating the same reviewed file is safe. Use **Undo import** to reverse that job's changes; a later opt-out or other conflicting edit prevents undo from overwriting it.
@@ -172,6 +172,16 @@ starts the reviewed contact import: it creates no campaign, flow or delivery.
 These presets read CSV files; they do not pull APIs or run parallel synchronization. SMS still requires its independent original evidence and never inherits
 an email subscription.
 
+## Klaviyo list or segment CSV
+
+In Klaviyo, open **Audience → Lists & segments**, choose the list or segment, then choose **Manage list** or **Manage segment → Export to CSV**. Select **Email**, **First Name**, **Last Name**, **Email Marketing Consent**, **Email Marketing Consent Timestamp** and **Email Suppressions**, along with any profile properties you want to keep. The suppression column matters because Klaviyo can report a suppressed profile as subscribed. To also move global suppressions outside this list, export **Audience → Profiles → View suppressed profiles** and apply that file first using **CSV: cleaned**. [Klaviyo export instructions](https://help.klaviyo.com/hc/en-us/articles/115005078687) · [Klaviyo migration instructions](https://help.klaviyo.com/hc/en-us/articles/4401830387099) · [Klaviyo consent and suppression](https://help.klaviyo.com/hc/en-us/articles/360037101072)
+
+In Mango, open **Audience → Import contacts**, upload the list or segment file and choose **Klaviyo list or segment CSV**. Preview the contact mapping, statuses and any rejected rows. Suppression takes precedence over consent, unsubscribe stays in force and never-subscribed profiles stay non-subscribed. If you can attest to the original email consent, complete **Source-held consent** and preview again. Where the suppression column is missing, subscribed rows stay non-subscribed. Imported SMS opt-outs stay tied to the exported phone number. The list export’s SMS status and timestamp are retained for reference, and Mango requires the original SMS collection point and disclosure to enable SMS marketing.
+
+Press **Start import** and check the reconciliation report. Imported profile properties and timestamps, including activity dates and predictive fields if exported, are kept as source profile fields. When duplicate rows are consolidated, the report flags rows whose profile fields stay only in the source file. The first campaign review uses the original consent date and may exclude dormant contacts under its inactivity policy. The separate **CSV: cleaned** import uses the address and suppression state from a global suppression export. Keep that file for its original reasons, timestamps and any unmapped fields.
+
+A list or segment CSV carries the profiles in that export. Klaviyo does not include segment rules, complete event history or other list memberships in this file. Use the API move-in below for reviewable list and segment snapshots and supported history. The CSV path was tested with synthetic files shaped from Klaviyo’s published format.
+
 ## Read an ActiveCampaign or Klaviyo API export
 
 The Import page can read one export using an Owner/Admin credential. Supply the
@@ -197,7 +207,7 @@ remain in the report; they are not silently translated into live rules. Neither
 membership nor payment grants consent. Templates go through Mango's existing
 restricted HTML conversion into the library. Source history retains its original
 time; opens do not count as a click or purchase. Nothing activates an abandoned
-cart flow. CSV exports can use the Klaviyo preset too.
+cart flow. Use **Klaviyo list or segment CSV** for a file downloaded from the Klaviyo dashboard.
 
 Conservative SMS default: the API export preserves source SMS evidence for
 review but leaves the phone non-subscribed. A missing per-row time or collection

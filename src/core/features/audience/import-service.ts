@@ -3,6 +3,7 @@ import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
 import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
+import {klaviyoListPreset} from '../move-in/klaviyo-list';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
@@ -100,6 +101,7 @@ export function createAudienceImportService(platform: Platform) {
             AND EXISTS(SELECT 1 FROM ik_d1_stream_pages q JOIN ik_jobs k ON k.id=q.job_id WHERE q.stream_id=s.id AND k.checkpoint>0))))`)
         .bind(JSON.stringify(unwritten),context.destination,JSON.stringify(unfinished)).all<{email:string}>()).results.map(row=>row.email):[]);
       const source: SourceBundle = {records:[],artifacts,diagnostics:[]};
+      const klaviyoFiles = new Set(input.files.filter(file => file.preset === klaviyoListPreset).map(file => file.name));
       for (const [index,row] of normalized.rows.entries()) {
         const sourceId = `${input.origin?`${input.origin}:`:''}${artifacts.find(artifact=>artifact.name===row.file)!.sha256}:${index}:${row.file}:${row.row}`;
         // An opt-out-only line takes no contact effect: the import writes it when it starts (import-start).
@@ -123,7 +125,10 @@ export function createAudienceImportService(platform: Platform) {
             const current=state.targets.get(native.id);
             effects.set(sourceId,{targetKind:'contact',targetId:native.id,value:native.snapshot as unknown as Json,...(current?{expectedRevision:current.revision}:{})});
           } catch(error) { row.reason=error instanceof Error ? error.message : 'Invalid audience row.'; }
-        } else if (!row.reason) row.warnings.push('Duplicate destination combined with its most restrictive channel statuses in this import.');
+        } else if (!row.reason) {
+          row.warnings.push('Duplicate destination combined with its most restrictive channel statuses in this import.');
+          if (klaviyoFiles.has(row.file)) row.warnings.push('Profile fields from this duplicate row were retained in the source file only.');
+        }
         source.records.push({namespace:context.namespace,kind:'contact',sourceId,payload:row as unknown as Json,payloadHash:await sha256(canonicalJson(row)),artifactHash:artifacts.find(artifact=>artifact.name===row.file)!.sha256,location:{artifact:row.file,row:row.row}});
       }
       const plan = await planD1Import(source,{version:context.mappingVersion,map:record=>{
@@ -141,7 +146,19 @@ export function createAudienceImportService(platform: Platform) {
       // semantics affect a typed review; labels and unrelated definitions do not.
       const mappedKeys=new Set(input.files.flatMap(file=>Object.entries(file.mapping??{}).filter(([key,header])=>key.startsWith('property:')&&header).map(([key])=>key.slice(9))));
       const definitions=mappedKeys.size?(await propertyDefinitions(previewDb)).filter(d=>mappedKeys.has(d.key)).map(({key,type,options})=>({key,type,options})).sort((a,b)=>a.key.localeCompare(b.key)):undefined;
-      const sourceDigest=await sha256(canonicalJson({input,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
+      // Uploading the same Klaviyo CSV again gives its form a fresh nonce. The
+      // contents, mapping, scope and answers still identify the same review.
+      const klaviyoKeys = new Set(input.files.filter(file => file.preset === klaviyoListPreset)
+        .map(file => sourceIdentity(file.preset, file.name).sourceKey));
+      const reviewInput = klaviyoKeys.size && input.attestations ? {
+        ...input,
+        attestations: input.attestations.map(choice => {
+          if (!klaviyoKeys.has(choice.sourceKey)) return choice;
+          const { nonce, ...answer } = choice;
+          return answer;
+        }),
+      } : input;
+      const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(existing){
         // Reuse a review while every row still targets the same contact revision, or

@@ -20,13 +20,13 @@ export function csvRows(csv: string): string[][] {
   row.push(field); if (row.some(Boolean)) rows.push(row);
   return rows;
 }
-export function parseCsv(csv: string): CsvRecord[] {
+export function parseCsv(csv: string, decodeMangoEncoding = true): CsvRecord[] {
   const rows = csvRows(csv);
   if (rows.length < 2) throw new Error('CSV must include a header and at least one row.');
   const headers = rows[0].map(header => header.trim().toLowerCase());
   if (headers.some(header => !header)) throw new Error('CSV has an empty header.');
   if (new Set(headers).size !== headers.length) throw new Error('CSV has duplicate headers.');
-  const encodingIndex=headers.indexOf('__mango_csv_encoding');
+  const encodingIndex=decodeMangoEncoding ? headers.indexOf('__mango_csv_encoding') : -1;
   return rows.slice(1).map(fields => fields.length !== headers.length
     ? { __parse_error: 'CSV row does not have the same number of fields as the header.' }
     : Object.fromEntries(headers.flatMap((header, index) => {

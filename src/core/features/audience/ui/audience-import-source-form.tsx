@@ -3,6 +3,7 @@ import { BodyText } from '@/core/features/site/BodyText';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { maxContactImportRows } from '../import-limits';
 import { archiveLimits } from '@/core/features/move-in/archive-limits';
+import { klaviyoConsentFields, klaviyoListPreset } from '../../move-in/klaviyo-list';
 
 import type { ImportConsent, ImportField, ImportPreset, ImportPreview } from './audience-import-types';
 
@@ -172,7 +173,7 @@ export function AudienceImportSourceForm({
                     <p className="quiet-caption">Mango exports use their lossless consent-ledger mapping.</p>
                   ) : (
                     <div className="audience-import-mapping-grid">
-                      {fields.map((field) => (
+                      {fields.filter((field) => preset !== klaviyoListPreset || !klaviyoConsentFields.has(field.id)).map((field) => (
                         <label key={field.id}>
                           <span>{fieldLabel(field)}</span>
                           <Field name={`mapping.${column.name}.${field.id}`} label={`${fieldLabel(field)} in ${column.name}`} validate={field.id === 'email' || field.id === 'phone' ? destinationError : undefined}><select
