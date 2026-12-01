@@ -46,7 +46,9 @@ async function refuseOpeningHistory(target: Awaited<ReturnType<typeof portabilit
 
 
 export const walk0 = async () => {
-
+  const engagementAt=Date.now()-60_000;
+  const engagementWeights={click:2,order:5,form:0,reply:3,visit:4};
+  const minimum=Object.values(engagementWeights).reduce((total,weight)=>total+weight,0);
   const source = await portabilityRuntime({beforeMigration:async(file:string,db:D1Database)=>{
     if(file==='0093_recipient_unsubscribe_method.sql')await db.batch([
       db.prepare("INSERT INTO recipient_steps(id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,destination,idempotency_key,transport_disposition,attempt_count,send_by_at,created_at,updated_at) VALUES('synthetic-mango-historic-recipient','synthetic-mango-old-campaign','synthetic-mango-old-revision','synthetic-mango-old-step','prior-upgrade','prior-upgrade','email','prior@example.test','synthetic-mango-historic-recipient','accepted',1,3,1,1)"),
@@ -58,8 +60,39 @@ export const walk0 = async () => {
     if(file==='0087_paid_state_authority.sql') await db.batch([
       db.prepare("INSERT INTO paid_subscriptions(subscription_id,customer_id,contact_id,state,stripe_status,tax_amount,currency,state_event_id,state_at,created_at,updated_at) VALUES('synthetic-mango-21','synthetic-mango-22','prior-upgrade','active','active',80,'usd','synthetic-mango-23',1,1,1)"),
       db.prepare("INSERT INTO commerce_receipts(id,digest,received_at) VALUES('synthetic-mango-24','synthetic-mango-25',1)")]);
+    if(file.endsWith('_engagement_score_authority.sql'))await db.batch([
+      ...([
+        ['portable-order','order',{test:false}],['portable-test-order','order',{test:true}],
+        ['portable-visit','browsing-event',{observation:'product_viewed'}],
+      ] as const).map(([id,kind,payload])=>db.prepare(`INSERT INTO source_records
+        (id,provider,source_type,provider_source_id,contact_id,occurred_at,payload,payload_digest,created_at,updated_at)
+        VALUES (?,'shopify',?,?,'prior-upgrade',?,?,?,?,?)`)
+        .bind(id,kind,id,engagementAt,JSON.stringify(payload),id,engagementAt,engagementAt)),
+      db.prepare(`INSERT INTO sms_inbound_receipts (id,contact_id,destination_hash,action,occurred_at,created_at)
+        VALUES ('portable-reply','prior-upgrade','portable-reply-hash','none',?,?)`).bind(engagementAt,engagementAt),
+      ...[0,1].map(automated=>db.prepare(`INSERT INTO link_click_facts(id,recipient_step_id,request_digest,occurred_at,automated,created_at)
+        VALUES (?,'synthetic-mango-historic-recipient',?,?,?,?)`)
+        .bind(`portable-click-${automated}`,`portable-click-${automated}`,engagementAt,automated,engagementAt)),
+    ]);
   }}), target = await portabilityRuntime({ restore: true });
   try {
+    const segment=await source.call('/api/audience/segments',{method:'POST',cookie:source.cookie,body:{
+      name:'Portable engagement history',exclusionRulesJson:'[]',inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{
+        sourceType:'contact',field:'engagementScore',comparator:'gte',value:minimum,engagementScore:{decayDays:7,weights:engagementWeights},
+      }]}),
+    }});
+    expect(segment.status,await segment.clone().text()).toBe(201);
+    async function engagementProfile(runtime:typeof source) {
+      const detail=await runtime.call('/api/contacts/prior-upgrade',{cookie:runtime.cookie});
+      expect(detail.status,await detail.clone().text()).toBe(200);
+      const {profile}=await detail.json();
+      expect(profile.segments).toEqual([expect.objectContaining({name:'Portable engagement history',state:'member'})]);
+      expect(profile.engagementScores).toMatchObject([{total:minimum,events:(['click','order','reply','visit'] as const).map(kind=>({
+        kind,occurredAt:engagementAt,points:engagementWeights[kind],
+      }))}]);
+      return profile.engagementScores;
+    }
+    const upgradedScores=await engagementProfile(source);
     expect(await source.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     expect(await source.db.prepare("SELECT display_name FROM contacts WHERE id='prior-upgrade'").first()).toEqual({display_name:'Prior data'});
     expect((await source.db.prepare('SELECT count(*) n FROM imported_engagement_facts').first()).n).toBe(0);
@@ -192,6 +225,7 @@ export const walk0 = async () => {
     expect(await target.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first());
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     await target.resume();
+    expect(await engagementProfile(target)).toEqual(upgradedScores);
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
     await writeFile(session, target.cookie, { mode: 0o600 });
     expect((await target.call('/api/portability/imports',{method:'POST',cookie:target.cookie,body:{confirmed:true,manifest}})).status).toBe(401);

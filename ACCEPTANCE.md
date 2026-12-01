@@ -2775,8 +2775,8 @@ Core · target · **partial**
 3. Two clicks and a form submission produce the configured score, which decays after the configured period.
 4. Imported clicks use their original times for scoring and decay; imported opens change nothing.
 
-**Evidence.** `tests/audience-controls/segments.spec.ts` · `tests/audience-controls/engagement-score-journey.ts`
-**Gap.** Saved segment and campaign audience rules use weighted recorded clicks, orders, form submissions, SMS replies and visits. The contact profile shows points and expired events. Local evidence covers two imported clicks, signup, original-time decay and zero points for opens. Live flow splits remain unimplemented.
+**Evidence.** `tests/audience-controls/segments.spec.ts` · `tests/audience-controls/engagement-score-journey.ts` · `tests/portability.spec.ts`
+**Gap.** Saved segment and campaign audience rules use weighted recorded clicks, orders, form submissions, SMS replies and visits. The contact profile shows points and expired events. Local journeys cover original-time decay, zero points for opens and scores from existing activity across populated upgrade and restore. Live flow splits remain unimplemented.
 
 #### SEG-006 — Campaign and flow activity conditions
 

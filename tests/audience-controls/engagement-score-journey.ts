@@ -14,14 +14,13 @@ export async function engagementScoreJourney(page:Page) {
       const cookie=await site.open(), email='scoring-reader@example.test', openOnly='open-only@example.test';
       await json(await site.call('/api/settings/sender',{method:'PUT',cookie,body:sender}),200);
       await site.control('/_golive/sender-evidence');
+      await json(await site.call('/api/settings/opt-in/hosted',{method:'PUT',cookie,body:{mode:'single'}}),200);
       const signup=await json(await site.call('/subscribe/info'),200);
       const submitted=await site.call('/subscribe',{method:'POST',headers:{'CF-Connecting-IP':'192.0.2.18'},
         body:{email,displayName:'Scoring reader',consent:true,disclosure:signup.disclosure}});
-      expect(submitted.status).toBe(200);
-      const delivery=edge.sends.find(send=>send.to===email&&send.body.subject==='Confirm your Mango Garden subscription');
-      expect(delivery).toBeDefined();
-      const confirmation=delivery!.body.content.find((part:any)=>part.type==='text/plain').value.match(/https:\/\/\S+\/consent\/confirm\/\S+/)[0];
-      expect((await fetch(site.local(confirmation),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=true'})).status).toBe(200);
+      expect(submitted.status).toBe(202);
+      const [form]=await site.rows("SELECT occurred_at FROM consent_evidence WHERE destination='scoring-reader@example.test' AND capture_method='hosted-signup-form'");
+      expect(form).toBeDefined();
 
       const {now}=await site.control('/_golive/clock',{hold:true});
       const day=86_400_000, decayDays=7, clickPoints=2, formPoints=3, minimum=2*clickPoints+formPoints;
@@ -66,7 +65,7 @@ export async function engagementScoreJourney(page:Page) {
       const initial=await scores(contact.id);
       expect(initial.segments).toEqual([{id:saved.id,name,state:'member'}]);
       expect(initial.engagementScores[0]).toMatchObject({total:minimum,events:[
-        {kind:'form',points:formPoints},
+        {kind:'form',occurredAt:form.occurred_at,points:formPoints},
         {kind:'click',occurredAt:newer,points:clickPoints},
         {kind:'click',occurredAt:older,points:clickPoints},
       ]});
