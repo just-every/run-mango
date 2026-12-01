@@ -11,6 +11,7 @@ import { completeLocalSetup } from './setup-complete';
 import { ownerSignin } from './owner-signin';
 import { productAuthority, assignProductRole } from './product-roles';
 import { hasPermission, type ProductRole } from './permissions';
+import { productConfig } from '@/ext/config';
 
 export type AuthenticatedOperator = InferSelectModel<typeof operators> & {role: ProductRole; unmaskedContacts: boolean};
 
@@ -55,7 +56,7 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     OWNER_EMAIL: config.initialOperatorEmails[0] ?? 'local@example.test',
     SESSION_SECRET: config.sessionSigningKey, SETUP_TOKEN: config.authSetupToken,
     MAIL_FROM: config.mailAuthFrom || undefined, local,
-    branding: { productName: 'Mango', accentColor: '#ffcf47', signInPath: '/signin', theme: '/rer-theme.css' },
+    branding: { productName: productConfig.productName, accentColor: '#ffcf47', signInPath: '/signin', theme: '/rer-theme.css' },
   });
   function core(request: Request) {
     return createOperatorAuth({ db, config: authConfig(request), mailSender: local || config.demo ? { async send() { return { status: 'accepted' as const, provider: 'development', providerMessageId: null }; } } : createBaseMailSender(config, repository.database),

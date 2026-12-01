@@ -60,8 +60,8 @@ failure; check the command result and wait for `RER_READY` when starting dev.
 ## Install for a real owner
 
 rer itself needs Node 22 or later already installed (nodejs.org, `brew install node` or nvm).
-Pinned rer 0.2.85 selects and acquires Node 22.20.0 and pnpm 10.12.4 for this
-checkout; neither needs a separate manual install. To install with a real owner
+rer selects the Node and pnpm versions declared in this checkout’s
+`package.json`. To install with a real owner
 mailbox, run the verbs yourself from the runnable
 edition's root: install locked dependencies, prepare its local owner, then start
 development:
@@ -153,7 +153,7 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The nav and title read Mango Dev. Use [`rer dev --as author`](docs/team-and-settings.md#rehearse-with-a-local-author) for a narrower role or `rer dev --as signed-out`; there is no injected bar or outbox, and local mail is silently suppressed.
+computer. The nav and title read Mango Dev. Use the [local sign-in screen](docs/team-and-settings.md#rehearse-with-a-local-author) to switch to Author; there is no injected bar or outbox, and local mail is silently suppressed.
 
 Dev and preview are managed servers. Dev returns once ready and serves source edits in the background; `--foreground` keeps it attached. Use `rer dev --stop` or `rer preview --stop` to stop them. `--idle-timeout SECONDS` sets inactivity cleanup. Compatible repeated starts reuse the registered server, print readiness and exit. Preview serves a fixed build.
 Both retain the same owner and `.wrangler/state`.

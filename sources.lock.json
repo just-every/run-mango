@@ -1015,11 +1015,11 @@
       "executable": false
     },
     "AGENTS.consumer.md": {
-      "sha256": "f9a19d28769cf21bc28e86607945225e23b7c5a92395672096a372a6a901b7fe",
+      "sha256": "1281da573649979333e849ec53ab32e2199097684bf881df68d76508bf9cb2a6",
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "661c0f8f709b32c2e79ef2c9e553751480195a8bbc5886117cef5d34fe5f2f4e",
+      "sha256": "841008a77c5da3b877f8b199135d489e4becbf2454e3a6a7de26ebc6f54c3906",
       "executable": false
     },
     "base-copies.json": {
@@ -1079,7 +1079,7 @@
       "executable": false
     },
     "docs/backup-and-export.md": {
-      "sha256": "f770824d837013197e69e9821d8bd3f5a17bf90aa48be14dcb49787c28817011",
+      "sha256": "2fffe293f143114dce7026bf8a8de1c249bbf07b0b41845a9352d730a598f9c9",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -1119,7 +1119,7 @@
       "executable": false
     },
     "docs/getting-started.md": {
-      "sha256": "d9513ec02feb9cc8986afb8d37a9521054d8e46b8a2c5316a8892a3d8451a8cb",
+      "sha256": "116f1c48da4466e168fa3e5a4c545cc73ea4dece4b65221885039cbddd6e45cd",
       "executable": false
     },
     "docs/going-live.md": {
@@ -1155,7 +1155,7 @@
       "executable": false
     },
     "docs/team-and-settings.md": {
-      "sha256": "c56e1d56b2c006fc29d6167e4f2dbc9758d23225c2dccb0959a6845f02d7ba37",
+      "sha256": "ede73ae5aeb390114fbbb60d0ba9f87304ffe78cf4ab3fcc1f805494559fc8a0",
       "executable": false
     },
     "drizzle.config.ts": {
@@ -1223,7 +1223,7 @@
       "executable": false
     },
     "HANDOVER.md": {
-      "sha256": "da75a008d7f68ceb5ef29fa934d1983360cec23fdc0c457d85a5f83de9a9de44",
+      "sha256": "8a879d775d838a86dbc36a1322d2116a18bfbabf12ae99345acedf16c2f36c7e",
       "executable": false
     },
     "LICENSE": {
@@ -1683,7 +1683,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "7e8db9b45a4a0a64e356cabd7705688b9627270084179bea1c310e952aa0e7c7",
+      "sha256": "33992ac95bc2e24e202e30ed32065570a6fa8907a09d33e680ac373cee58d1ce",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -1787,7 +1787,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "ad7bc25fba366fc9525a0ef120241a5f46cee342cad77d9ab5de8ba391a585b2",
+      "sha256": "d3f6db1135567be4f55b2c6fc8044c33fff3ac86b664ee91c23d03de396b0a4c",
       "executable": false
     },
     "release-history/0.5.0.json": {
@@ -1803,7 +1803,7 @@
       "executable": false
     },
     "RELEASE-STATUS.md": {
-      "sha256": "173e1ccad9f60930e84d527a9c4a6871b9ae24930cc7626bf12706d77ccc1f02",
+      "sha256": "ccd6affa549155eed8306dc7c52f1d1d17d299f64ad9bb9fad311baf7bf338b5",
       "executable": false
     },
     "RELEASE.json": {
@@ -1827,7 +1827,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "f09e088a10005f17896957acaafcb5ae3b4223e076f433d809dfaf350f39dd1b",
+      "sha256": "875e16b2b56d84abf6683dfdd8410f9b97a9a5f9d9b26cc4b57725781fbb857c",
       "executable": false
     },
     "sample-data/initial.json": {
@@ -2611,7 +2611,7 @@
       "executable": false
     },
     "scripts/installer/portability.mjs": {
-      "sha256": "b83a1b0abae76761ef1c9b6af2c0e1c05041616c5bb6fc7a0170511f37195fe8",
+      "sha256": "69eca3f8f32fc60cce42d1a105c579d0c83953614376cb53c5b3aa37dfb04d53",
       "executable": false
     },
     "scripts/installer/preview-runtime.mjs": {
@@ -2635,7 +2635,7 @@
       "executable": false
     },
     "scripts/installer/transfer-archive.mjs": {
-      "sha256": "10575bf1c7a02e2c73398c4ab1e57e613c7de5d52f5b2d4fc51ee38ed6a5691d",
+      "sha256": "9c4698a8f7687580a8073e6d8778f2ff07a041a7ac89da4fbcceba3b472ed827",
       "executable": false
     },
     "scripts/installer/ui/background.svg": {
@@ -3123,7 +3123,7 @@
       "executable": false
     },
     "src/core/app/worker.dev.ts": {
-      "sha256": "e50ac03c59a3e273c489db5546c9ec59a94f20d30f1f26e46b27880a1ad04ecc",
+      "sha256": "7f4cad0bb1d27ea48507e8907bd0568519a7abbbc043b259724600a87664f07c",
       "executable": false
     },
     "src/core/app/worker.local.ts": {
@@ -3827,7 +3827,7 @@
       "executable": false
     },
     "src/core/features/auth/owner-claim.ts": {
-      "sha256": "56e6719871449cb62a6b3d99ba6664cf82fae1af11e530c2d67797040fa13505",
+      "sha256": "7239f18af65fad0c06227f4d2325e7af5f110250de70ffe567a5d9c7355b4e31",
       "executable": false
     },
     "src/core/features/auth/owner-signin.ts": {
@@ -3859,7 +3859,7 @@
       "executable": false
     },
     "src/core/features/auth/service.ts": {
-      "sha256": "05d1b769616056c5feb84decac779ff6f8acbbf4215998948aadaa1a79627787",
+      "sha256": "937d48aeb60f37c84d2176665f542d0f2ced7fb257603176bf8886a8e170c356",
       "executable": false
     },
     "src/core/features/auth/setup-complete.ts": {
@@ -9315,7 +9315,7 @@
       "executable": false
     },
     "tests/docs.spec.ts": {
-      "sha256": "89be542a5be926991a08d126734d000f58b40cdb2b2cdd7247d7fb7b33476fcb",
+      "sha256": "5b0dcc1e61455cbef62373f9701d6875279281311bacbfb2c9519943e2efd58b",
       "executable": false
     },
     "tests/evidence/allowed-host-approved-1440.png": {
@@ -9875,7 +9875,7 @@
       "executable": false
     },
     "tests/local-start/authority-runtime.mjs": {
-      "sha256": "06ef577bc1423fab28c6d024502f6dc2653f87d7c11d34c7c809bd3bedd3a7dd",
+      "sha256": "f2f179a27fd4f99446260f769e338916e5da71ab14f2d9c6510f99bb1ce81c54",
       "executable": false
     },
     "tests/local-start/authority.journey.ts": {
@@ -9883,7 +9883,7 @@
       "executable": false
     },
     "tests/local-start/command-data.journey.ts": {
-      "sha256": "d8efdcafd0a5a893d9698359669dc15f4afe0d1d4a07ff17991d300d7188e498",
+      "sha256": "b5792cf00e617ff772928e504e25a3f43f67f0d873d6ae4146f2ee36a972200b",
       "executable": false
     },
     "tests/local-start/config.js": {
@@ -9919,7 +9919,7 @@
       "executable": false
     },
     "tests/local-start/retained-backup-flow.ts": {
-      "sha256": "aee13c36a45c6842d43118ed93f15bfeeedbf970902f71dcc1a59486a3bf722f",
+      "sha256": "b3832089f57eb0670884de021c5ca5e247e9d2b2c8db7097536ad1422281a34c",
       "executable": false
     },
     "tests/move-in/archive.flow.ts": {

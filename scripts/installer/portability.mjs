@@ -35,7 +35,10 @@ async function run(direction,{root,path,store,signal,operationToken,acknowledgeU
     const policy=portabilityPolicy({contactHashSalt:localContactHashSalt(vars),sessionSigningKey:vars.SESSION_SIGNING_KEY});
     const service=await createPortability({db:proxy.env.DB,buckets:{ASSETS_BUCKET:proxy.env.ASSETS_BUCKET},policy,
       migrations:()=>restoreMigrations(proxy.env.DB,root,policy,split)});
-    return await transferArchive(service,direction,path,signal,{acknowledgeUnverifiedSchemaObjects:acknowledgeUnverifiedSchemaObjects===true});
+    return await transferArchive(service,direction,path,signal,{
+      acknowledgeUnverifiedSchemaObjects:acknowledgeUnverifiedSchemaObjects===true,
+      report: message => store.report(message),
+    });
   } catch(error) {
     if(error instanceof PortabilityError)throw refused(error);
     if(error.code==='EEXIST')throw refuse('Export requires a new archive path.');

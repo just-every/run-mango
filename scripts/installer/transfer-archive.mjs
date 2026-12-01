@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { readArchive } from '../../src/vendor/base/portability/index.mjs';
 import { ledgerReader } from '../../src/vendor/base/portability/ledgers.mjs';
+import { skippedTablesLine } from '../../src/vendor/base/portability/bookkeeping.mjs';
 
 async function* records(path) {
   const file=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW);
@@ -33,8 +34,22 @@ export async function transferArchive(service,direction,path,signal,options={}) 
         else closing=record;
       }
       status=await service.imports.finalize(id,{contentHash:closing.contentHash,archiveHash:closing.archiveHash});complete=true;
+      if (status.skippedTables?.length) options.report?.(skippedTablesLine(status.skippedTables));
     }
-    return {target:'local',contentHash:closing.contentHash,tables:manifest.tables.map(({name,count})=>({name,count})),objects:manifest.objects.length,payloads:manifest.payloads.length,requiredConfiguration:manifest.requiredConfiguration,exclusions:{tables:manifest.excludedTables,columns:manifest.excludedColumns,configuration:true,transient:['local caches and logs']},...(status?.schemaUnverified?{schemaUnverified:status.schemaUnverified}:{})};
+    const { skippedTables, bridged, schemaUnverified, safetyChanges } = status ?? {};
+    return {
+      target: 'local',
+      contentHash: closing.contentHash,
+      tables: manifest.tables.map(({ name, count }) => ({ name, count })),
+      objects: manifest.objects.length,
+      payloads: manifest.payloads.length,
+      requiredConfiguration: manifest.requiredConfiguration,
+      exclusions: { tables: manifest.excludedTables, columns: manifest.excludedColumns, configuration: true, transient: ['local caches and logs'] },
+      ...(skippedTables?.length ? { skippedTables } : {}),
+      ...(bridged ? { bridged } : {}),
+      ...(schemaUnverified ? { schemaUnverified } : {}),
+      ...(safetyChanges?.length ? { safetyChanges } : {}),
+    };
   } finally {
     await file?.close();if(temporary)await unlink(temporary).catch(error=>{if(error.code!=='ENOENT')throw error;});
     if(id&&(direction==='export'||!complete))await (direction==='export'?service.exports:service.imports).abort(id);

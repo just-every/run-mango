@@ -1,11 +1,13 @@
 import {restoreRetainedBackup} from './retained-backup-flow';
 import {expect,test} from '@playwright/test';
-import {readFile,writeFile,stat,access} from 'node:fs/promises';
+import {readFile,writeFile,stat,access,copyFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
-import {authorityRuntime} from './authority-runtime.mjs';
+import {authorityRuntime,signIn} from './authority-runtime.mjs';
 import {nativeDatabase} from './authority-data.mjs';
+import {openGate} from './dev-gate.mjs';
+import {productConfig as atlas} from '../../examples/atlas-robotics/config';
 
 test('[DATA-001] rer upgrades a retained backup, exports private local records and assets, refuses overwrite, restores into an empty installation and retains the backup after reset',async()=>{
   test.setTimeout(600000);
@@ -38,10 +40,54 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
     const archive=await readFile(join(runtime.checkout,'exports/source.jsonl'),'utf8');
     await writeFile(join(runtime.checkout,'exports/truncated.jsonl'),archive.slice(0,archive.trimEnd().lastIndexOf('\n')+1),{mode:0o600});
     expect(checkBackup('truncated.jsonl').status).toBe(2);
+    const different=checkBackup('source.jsonl','retained.rer');
+    expect(different.status,different.stderr).toBe(1);
+    expect(JSON.parse(different.stdout)).toMatchObject({equal:false});
     expect((await stat(join(runtime.checkout,'exports/source.jsonl'))).mode&0o777).toBe(0o600);
     db=await nativeDatabase(runtime.checkout);
     try {expect(db.prepare("SELECT email,display_name FROM contacts WHERE id='command-contact'").get()).toMatchObject({email:'contact@example.test',display_name:'Retained contact'});}finally{db.close();}
     store=await proxy();
     try {const object=await store.env.ASSETS_BUCKET.get('command-original');expect(Array.from(new Uint8Array(await object.arrayBuffer()))).toEqual([0,1,7,128,255]);expect(object.customMetadata.purpose).toBe('roundtrip');}finally{await store.dispose();}
   } finally {await runtime.close();}
+});
+
+test('[OPER-004] the branded local sign-in supports an Author approval handoff', async ({browser}) => {
+  test.setTimeout(300000);
+  const runtime = await authorityRuntime();
+  const owner = await browser.newContext(), author = await browser.newContext();
+  try {
+    await copyFile('examples/atlas-robotics/config.ts', join(runtime.checkout, 'src/ext/config.ts'));
+    await runtime.setup(false);
+    await runtime.start();
+    const ownerPage = await owner.newPage();
+    await signIn(ownerPage, runtime.url);
+    const authorPage = await author.newPage();
+    await authorPage.goto(runtime.url + '/subscribe');
+    await expect(authorPage).toHaveTitle(atlas.productName + ' Dev');
+    expect((await author.request.get(runtime.url + '/auth/dev/enter?as=author', {maxRedirects: 0})).status()).toBe(404);
+    await openGate(author, runtime.url);
+    await authorPage.goto(runtime.url + '/signin');
+    await expect(authorPage).toHaveTitle(new RegExp(atlas.productName));
+    await authorPage.getByRole('link', {name: 'Sign in as Dev author'}).click();
+    await authorPage.waitForURL(runtime.url + '/app');
+    const operator = await author.request.get(runtime.url + '/api/operator');
+    expect(await operator.json()).toMatchObject({operator: {role: 'author'}});
+
+    const headers = {Origin: runtime.url};
+    const created = await author.request.post(runtime.url + '/api/campaigns', {headers, data: {}});
+    expect(created.status()).toBe(201);
+    const {campaignId, revisionId} = await created.json();
+    const campaign = runtime.url + '/api/campaigns/' + campaignId;
+    const requested = await author.request.post(campaign + '/request-approval', {headers, data: {revisionId}});
+    expect(requested.ok()).toBe(true);
+    const received = await owner.request.get(campaign + '/approval-requests');
+    expect(await received.json()).toMatchObject({requests: [{revisionId, operator: 'Dev author'}]});
+    expect((await author.request.post(campaign + '/approve', {headers, data: {revisionId}})).status()).toBe(403);
+    expect((await author.request.get(runtime.url + '/api/audience/export')).status()).toBe(403);
+    expect((await owner.request.get(runtime.url + '/api/audience/export')).status()).toBe(200);
+  } finally {
+    await owner.close();
+    await author.close();
+    await runtime.close();
+  }
 });

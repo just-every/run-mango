@@ -38,17 +38,15 @@ Admin can invite people, but the Owner must set their narrower role.
 
 ### Rehearse with a local Author
 
-Save sender identity as the local Owner first. Run `rer dev --as author` and
-open its private `RER_OPEN` link in a separate browser profile from the Owner.
-This signs in `author@dev.localhost` with Mango's Author role in a fresh
-checkout. Use the Owner's browser to confirm the role under **Settings →
-Operators** if that dev operator already exists. The older `teammate` persona
-starts as Admin.
+Run `rer dev`, open the private `RER_OPEN` link and save sender identity as
+the local Owner. Keep the Owner profile open for review. In a second browser
+profile you control, open the same private link, visit `/signin` and select
+**Sign in as Dev author**. This creates `author@dev.localhost` with Mango's
+Author role on first use. If that operator already exists, check its role
+under **Settings → Operators** from the Owner profile.
 
-If the CLI's browser readiness check times out while the app is running,
-open the Owner's private dev entry in the second profile. In that profile,
-visit `/signin` and select **Sign in as Dev author**. Leave the original Owner
-profile open for review.
+Use both profiles yourself. The private link lets its holder enter as the
+local Owner. For a real teammate, use the invitation steps above.
 
 As Author, create a draft, save it and request approval. Use the Owner's
 browser to review the request for the saved revision. The Author cannot

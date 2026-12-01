@@ -31,8 +31,16 @@ async function restore(runtime: Awaited<ReturnType<typeof authorityRuntime>>, fi
   await writeFile(join(runtime.checkout, 'exports/retained.rer'), source, { mode: 0o600 });
   await expect(runtime.command(['import', '--input', 'exports/retained.rer', '--yes'])).rejects.toBeInstanceOf(Error);
   // Retained v2 fixtures need the owner's explicit recovery acknowledgment.
-  await runtime.command(['import', '--input', 'exports/retained.rer', '--yes', '--acknowledge-unverified-schema-objects']);
-  return source.toString('utf8').trim().split('\n').map(line => JSON.parse(line));
+  let output = '';
+  await runtime.command(['import', '--input', 'exports/retained.rer', '--yes', '--acknowledge-unverified-schema-objects', '--json'], chunk => { output += chunk; });
+  const records = source.toString('utf8').trim().split('\n').map(line => JSON.parse(line));
+  const skippedTables = records[0].tables.map((table: {name: string}) => table.name).filter(platformTable);
+  expect(skippedTables.length).toBeGreaterThan(0);
+  const result = output.trim().split('\n').flatMap(line => {
+    try { return [JSON.parse(line)]; } catch { return []; }
+  }).find(event => event.event === 'result');
+  expect(result).toMatchObject({ok: true, skippedTables});
+  return records;
 }
 
 // Every archived product row and the original R2 object come back exactly.

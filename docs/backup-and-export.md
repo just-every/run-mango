@@ -90,7 +90,9 @@ Platform-migrated database must already have every destination migration
 recorded by SHA-256 in `rer_migrations`; pending migrations cause
 `migration_ledger:unapplied:<file>`. Import rejects an unrelated or newer
 schema, damaged archive, mismatched authority or a destination with product
-data. Keep other app processes away from the data throughout restoration.
+data. Some older archives include platform bookkeeping tables. Import reports
+those tables when it skips them. Keep other app processes away from the data
+throughout restoration.
 
 ## Erasure and older archives
 
