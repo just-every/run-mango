@@ -49,6 +49,16 @@ test('[CONT-010][CONT-014][CONT-022] selected CSV import preserves typed propert
     expect(contact.profile.properties).toMatchObject(fields);
     expect(contact.consent).toEqual([]);
     expect((await review()).fingerprint).toBe(preview.fingerprint);
+
+    const legacyCsv = encodeCsv([
+      [...selectionHeaders, 'property:interests', 'property:note'],
+      ['legacy-id', 'Legacy Reader', 'legacy@example.test', '', 'non-subscribed', 'non-subscribed',
+        'Leave; accommodations; Workplace policies', ''],
+    ]);
+    const legacy = await destination.json('/api/audience/import-preview', {
+      files:[{name:'legacy-selection.csv', csv:legacyCsv, preset:'csv-non-subscribed'}],
+    });
+    expect(legacy.warnings).toContain('Legacy selection list "interests" may use semicolons in option labels. Re-export it to import this property.');
   } finally {
     await destination.dispose();
   }

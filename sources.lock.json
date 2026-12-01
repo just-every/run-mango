@@ -8979,7 +8979,7 @@
       "executable": false
     },
     "tests/audience-controls/selection-csv.spec.ts": {
-      "sha256": "3bf164f911635118514bba7f046472a6ecefba2a8c69de85c02f529e5a15d0d5",
+      "sha256": "a24f60e51db123fb6ff49b5f0dd04b07f40a1da5b4c749b9e9e7f46d5168083c",
       "executable": false
     },
     "tests/audience-import/config.js": {
