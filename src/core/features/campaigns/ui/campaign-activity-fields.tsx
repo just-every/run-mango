@@ -59,7 +59,7 @@ export function CampaignActivityFields({ predicate, onChange, label }: Props) {
   const recent = predicate.field === 'recentActivity';
   return <>
     <label>{label} activity
-      <select value={predicate.activity} onChange={event => onChange({
+      <select aria-label={`${label} activity`} value={predicate.activity} onChange={event => onChange({
         ...predicate, activity: event.target.value as Predicate['activity'], linkId: undefined, linkLabel: undefined,
       })}>
         {(recent ? recentCampaignActivities : campaignActivities).map(activity =>
@@ -68,7 +68,7 @@ export function CampaignActivityFields({ predicate, onChange, label }: Props) {
     </label>
     {recent ? <>
       <label>{label} match campaigns
-        <select value={predicate.campaignMatch} onChange={event => onChange({...predicate, campaignMatch: event.target.value as 'any' | 'all'})}>
+        <select aria-label={`${label} match campaigns`} value={predicate.campaignMatch} onChange={event => onChange({...predicate, campaignMatch: event.target.value as 'any' | 'all'})}>
           <option value="all">All of the latest campaigns</option>
           <option value="any">Any of the latest campaigns</option>
         </select>

@@ -6,6 +6,7 @@ import { openPage } from '../support/navigation';
 import { activityAddress, activityCampaign, activityPeople } from './campaign-activity-fixture';
 
 export async function campaignActivityJourney(page: Page) {
+  page.setDefaultTimeout(15_000);
   const edge = await providerEdge();
   try {
     const site = await installation(edge, eventSigner(), {providerKey: 'synthetic-mango-1'});
@@ -77,7 +78,7 @@ export async function campaignActivityJourney(page: Page) {
           segment === recent ? due : new Date(due.getTime() + 3_600_000));
         if (segment === link) {
           await openPage(page, `${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`);
-          await field('Saved segment').selectOption(segment.id);
+          await page.getByRole('combobox', {name: 'Saved segment', exact: true}).selectOption(segment.id);
           await button('Copy segment into draft').click();
           await expect(field('Audience conditions summary')).toContainText('Seed catalog');
           await expect(estimate).toContainText('1 eligible contact');

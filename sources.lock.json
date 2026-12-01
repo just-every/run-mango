@@ -1215,7 +1215,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e7eef7dfb6699923171a08ed2540de1ff7a05e98907b59d8597e8de733f2fa21",
+      "sha256": "8afc78638fc51765c11dcce334aa3db4d9236b2c5509864ebd5135895fec31b4",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -4227,7 +4227,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-activity-fields.tsx": {
-      "sha256": "fcbd621e331762d595dbdd112b6e521484ef88a1d5f34540d6d6643bdec3e9ad",
+      "sha256": "395859f50b1568105c911d6b31994517579d723fa7a6669fac990590638678ee",
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-attribution.tsx": {
@@ -8931,7 +8931,7 @@
       "executable": false
     },
     "tests/audience-controls/campaign-activity-journey.ts": {
-      "sha256": "60bd5206f7af99b1d1899760650baa7252f19300ca04f33eef78d92cca4b0a36",
+      "sha256": "8a2a6a5c5ba690f4cf800798f199faf7dac867fb13e1539b3fbc0a2466dcc283",
       "executable": false
     },
     "tests/audience-controls/channel-snapshot-journey.ts": {
