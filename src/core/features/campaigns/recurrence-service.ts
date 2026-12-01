@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { Database } from '@/core/platform/db/client';
 import { createDraft } from './create-draft';
 import type { DraftComposition } from './draft-composition';
@@ -28,7 +28,7 @@ export function createRecurrenceService(database: Database, snapshot: (revisionI
     const [schedule, latest] = await Promise.all([
       current(id),
       database.select({ campaignId: drafts.campaignId, sendAt: drafts.sendAt }).from(drafts)
-        .where(eq(drafts.sourceCampaignId, id)).orderBy(sql`${drafts.sendAt} DESC`).get(),
+        .where(eq(drafts.sourceCampaignId, id)).orderBy(desc(drafts.sendAt)).get(),
     ]);
     return {
       schedule: schedule ? {
@@ -67,8 +67,10 @@ export function createRecurrenceService(database: Database, snapshot: (revisionI
     const steps = [{ channel: 'email' as const, timezone: schedule.timezone,
       scheduledAt: new Date(schedule.nextSendAt).toISOString(), sendByAt: new Date(schedule.nextSendAt + sendWindowMs).toISOString(),
       whyThisTime: 'Newsletter recurrence.' }];
+    const title = (saved.composition.name || 'Newsletter').slice(0, 147);
+    const name = `${title} · ${schedule.nextLocalSend.slice(0, 10)}`;
     try {
-      await createDraft(database, { ...saved.composition, steps }, 'newsletter-recurrence', ({ campaignId }) => [
+      await createDraft(database, { ...saved.composition, name, steps }, 'newsletter-recurrence', ({ campaignId }) => [
         // A missing match produces NULL and rolls back the entire batch. This
         // guards both the cursor and the content read before rendering the draft.
         database.insert(drafts).values({ sourceCampaignId: sql`(
