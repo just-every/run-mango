@@ -394,7 +394,7 @@ export function createApp(
   app.route('/api', createStoreRoutes(storeService,platform.commerce));
   app.route('/api', createSyncRoutes(platform, services.storeService));
   app.route('/api', createPropertyRoutes(environment.DB));
-  app.route('/api', createSegmentRoutes(environment.DB));
+  app.route('/api', createSegmentRoutes(platform));
   app.route('/api', createContactBulkRoutes(platform));
   app.route('/api', createAudienceRoutes(audienceService,environment.DB,platform,environment));
   app.route('/api', createAudienceImportRoutes(platform));

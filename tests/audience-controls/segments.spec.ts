@@ -6,6 +6,12 @@ import {test} from '@playwright/test';
 import {channelStatusJourney} from './channel-status-journey';
 import {walk0 as section0} from "./segments.flow";
 import {walk0 as section1} from "./merge.flow";
+import { liveMembershipJourney } from './live-membership';
+
+test('[SEG-002] a repeat buyer joins once, preserves history while stale and leaves when an order ages out', async ({ page }) => {
+  test.setTimeout(240000);
+  await liveMembershipJourney(page);
+});
 
 test("[CONT-008][CONT-017][AUD-001][AUD-002][AUD-005][AUD-007][SEG-001][CONT-011] build and copy a saved segment, inspect its saved audience time and separate channel step counts, freeze recipients and merge identities without widening consent", async ({page,browser,request}, info) => {
   test.setTimeout(600000);

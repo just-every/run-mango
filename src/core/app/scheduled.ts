@@ -1,6 +1,7 @@
 import { runLifecycleCron, type LifecycleRuntime } from '@/core/features/lifecycle';
 import { summariseSignupRefusals } from '@/core/features/audience/signup-refusals';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
+import { reconcileSegmentMembership } from '@/core/features/audience/segment-membership';
 
 /** Records the production Worker scheduler entry, never an HTTP read or a deployment. */
 export async function runScheduled<Environment extends {DB:D1Database; MANGO_RESTORE_MODE?:string}>(
@@ -13,6 +14,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     const services=await runtime(environment);
     await services.synchronizeIncumbent?.();
     const outcome=await runLifecycleCron(controller,services);
+    if (outcome === 'completed') await reconcileSegmentMembership(services.platform, new Date());
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
     await observations.finish(runId,outcome);
   } catch(error) {

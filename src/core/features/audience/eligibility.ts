@@ -2,12 +2,13 @@ import {propertyRuleIssue} from './properties/rule-validation';
 import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/rules';
 import {createRuleMatcher} from './rule-matcher';
 import {segmentAvailability} from './segment-availability';
+import { audienceRuleFreshness, readAudienceRules, storeSourceType } from './audience-rule-sources';
 import {readDormancyPolicy} from './dormancy-policy';
 import { contactPersonalisation } from './contact-personalisation';
 import {productCoverage,ruleCoverage,type CoverageStore} from './source-coverage';
 import {commerceExclusions} from './commerce-exclusions';
-import { productIdsFromRules, parseStructuredRules, type ExclusionRule, type FrozenCandidate, type InclusionRule } from '@/core/features/lifecycle';
-import type { CommerceSourceType, createStoreService } from '@/core/features/store/service';
+import type { ExclusionRule, FrozenCandidate, InclusionRule } from '@/core/features/lifecycle';
+import type { createStoreService } from '@/core/features/store/service';
 
 import type { Channel } from './service';
 import type { createAudienceRepository } from './repository';
@@ -17,10 +18,6 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 type AudienceRepository = ReturnType<typeof createAudienceRepository>;
 type Store = Pick<ReturnType<typeof createStoreService>, 'freshness' | 'sourceActivities' | 'sourceRecords'> & CoverageStore;
-
-function storeSourceType(sourceType: string): CommerceSourceType {
-  return (sourceType === 'browsing' ? 'browsing-event' : sourceType) as CommerceSourceType;
-}
 
 export async function selectedChannel(
   repository: AudienceRepository,
@@ -173,15 +170,10 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     channels: Channel[];
     now: Date;
   }) {
-    const parsed = parseStructuredRules(JSON.stringify(input.inclusionRule), JSON.stringify(input.exclusionRules));
+    const parsed = await readAudienceRules(repository, JSON.stringify(input.inclusionRule), JSON.stringify(input.exclusionRules));
     if (!parsed.ok) return { status: 'unavailable' as const, sourceTypes: [], detail: parsed.detail };
-    const propertyIssue=propertyRuleIssue(await repository.segmentPropertyDefinitions(),parsed.inclusion,parsed.exclusions);if(propertyIssue)return {status:'unavailable' as const,sourceTypes:[],detail:propertyIssue.error+': '+propertyIssue.property};
-    for(const predicate of [...flattenPredicates(parsed.inclusion),...parsed.exclusions.map(rule=>rule.predicate)].filter(p=>p.sourceType==='campaign')) {
-      if(!await repository.followupExists(String(predicate.value)))return {status:'unavailable' as const,sourceTypes:[],detail:'The saved follow-up audience is unavailable. Choose an existing source before review.'};
-    }
-    const products = productIdsFromRules(parsed.inclusion, parsed.exclusions);
-    const requiredSources = [...new Set([...parsed.sourceTypes.map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
-    const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now),...await segmentAvailability(repository,parsed.inclusion,parsed.exclusions)];
+    const products = parsed.products;
+    const freshnessIssues = await audienceRuleFreshness(repository, store, parsed, input.now);
     const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
     const contacts = await repository.listContacts();
     const counts = new Map<string, number>();

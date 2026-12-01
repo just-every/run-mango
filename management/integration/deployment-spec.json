@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_live_segment_membership.sql",
+      "sha256": "5a21505b088c5da3060a6e893c8efb35bb714ee79f2edfa88c34bfe5c68a147c",
+      "sql": "ALTER TABLE audience_segments ADD COLUMN membership_checked_at INTEGER;\n\n-- Membership transitions live in the contact ledger and follow contact merges, erasure and backup.\nCREATE INDEX contact_history_segment_membership ON contact_history(\n  json_extract(CASE WHEN json_valid(detail) THEN detail END, '$.segmentId'), contact_id, occurred_at DESC, id DESC\n) WHERE kind IN ('segment-joined', 'segment-left');\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
