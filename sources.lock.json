@@ -1003,7 +1003,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "157e7e6cf4b373dc9c0b6a7d28665bd8cd625fe46a400620fc7cd5ac422c7adf",
+      "sha256": "55866db17fce72d5feca04fe438f55c23e14489d53abe089807dd490f440319e",
       "executable": false
     },
     "agent-surface.json": {
@@ -1039,7 +1039,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a09cabd18db6f550f091fe46519da0be6f0756a5f5f656990b441c59bb3d697e",
+      "sha256": "26bd4ccfd7530cdd2bb78ba24c6be9c67d2834d78e7d7ab8e91fffc9796c907e",
       "executable": false
     },
     "DEMO.md": {
@@ -2699,7 +2699,7 @@
       "executable": false
     },
     "scripts/verification/plan.mjs": {
-      "sha256": "a37b2cfc3ced12f9740c674c9b3d93fb54f54c5c3daf4bd1afb4dfe927a38df0",
+      "sha256": "0088e0c95e78d9f294470c6046ab837de32a60a03381e7b209b64ea876c748ef",
       "executable": false
     },
     "scripts/verification/public-timing.mjs": {
@@ -3551,7 +3551,7 @@
       "executable": false
     },
     "src/core/features/audience/referral-routes.ts": {
-      "sha256": "dcf1a7605737c335275e9cf852fe5b5ea31bf426f6ace08bb22296895e7c20aa",
+      "sha256": "bb21c41b56fdb321889abbe159e9a7ec6af64b375e1b73ecd9b0f1b8c8db23a9",
       "executable": false
     },
     "src/core/features/audience/repository.ts": {
@@ -9055,7 +9055,7 @@
       "executable": false
     },
     "tests/audience-import/referrals.spec.ts": {
-      "sha256": "652595e9bf6f2ab9c650a9a09a8f26810ac1ea2448978bc7b0cd14a291ffd8d6",
+      "sha256": "f1120894a288ed5a789bdd9684c3da8c65dc2aab5dc357b774b8f2c4680dff07",
       "executable": false
     },
     "tests/audience-import/signup-reservation-clock.spec.ts": {
@@ -9682,6 +9682,10 @@
       "sha256": "6f2cafc6ea11a6322cedd8b6dc58dacabcf14b055e7e4ad1f98933c10fe7205e",
       "executable": false
     },
+    "tests/go-live/referral-link.journeys.ts": {
+      "sha256": "d3e818a09e53825fdbe82338a9ad93ef55b88144bf28e92b62861a87aa0acb36",
+      "executable": false
+    },
     "tests/go-live/resend-bindings.ts": {
       "sha256": "2dc6dbb10585f0c0ea7734ea14d5f813983ebd5b57397ac652c4c917c14d0abe",
       "executable": false
@@ -10079,7 +10083,7 @@
       "executable": false
     },
     "tests/portability.flow.ts": {
-      "sha256": "1cfc6c95d13b93f02fc3e8e28996ca6008553fcf002589d7577c5187dea96a91",
+      "sha256": "00553f9cdb9a7f634aff2561c7655527c6129504c15dcc280dcc8163ec33ba96",
       "executable": false
     },
     "tests/portability.spec.ts": {

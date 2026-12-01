@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import seed from '../../../../seed.json' with {type: 'json'};
 import { readCapped } from '@/core/api/read-capped';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import type { Platform } from '@/core/shared/platform';
@@ -7,10 +8,10 @@ import { ulid } from '@/core/shared/ids';
 import { createReferralRewards, referralRewardFileKey, referralRewardFilePurpose } from './referral-rewards';
 import { reserveSignupAllowance } from './signup-security';
 
-const maxFileBytes = 1_048_576;
+const maxFileBytes = seed.limits.maxReferralRewardFileBytes;
 const maxRequestBytes = maxFileBytes + 16_384;
-const rewardTypes = ['application/pdf', 'text/plain'] as const;
-const maxDownloadsPerMinute = 10;
+const rewardTypes = seed.limits.allowedReferralRewardFileContentTypes;
+const maxDownloadsPerMinute = seed.limits.referralRewardDownloadsPerMinute;
 const fields = {
   threshold: z.coerce.number().int().min(1).max(10_000),
   title: z.string().trim().min(1).max(100),

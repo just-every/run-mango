@@ -2577,8 +2577,8 @@ Core · target · **done** · Rules D-2
 3. Self-referrals, disposable domains and unconfirmed referrals do not count.
 4. Three qualifying referrals unlock the fixture milestone and send one reward email; an unconfirmed fourth and self-referral add nothing.
 
-**Evidence.** `tests/audience-import/referrals.spec.ts` · `tests/portability.spec.ts`
-**Gap.** Local signup and operator routes cover all four acceptance outcomes, with reward delivery at the test transport boundary. Hosted provider delivery remains unverified.
+**Evidence.** `tests/audience-import/referrals.spec.ts` · `tests/go-live/referral-link.journeys.ts` · `tests/portability.spec.ts`
+**Gap.** The local browser follows a reader's share link through hosted signup and confirmation. Operator and public routes exercise reward delivery at the test transport boundary, installation isolation and archival restoration. Hosted provider delivery remains unverified.
 
 #### FORM-007 — Abuse resistance
 

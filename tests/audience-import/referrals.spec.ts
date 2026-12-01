@@ -84,20 +84,27 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
 
     await subscribe('third@example.test', referral.href);
     const third = latestConfirmation('third@example.test');
-    let refusals = 0;
-    f.respondToSend(mail => {
-      if (typeof mail.text !== 'string' || !mail.text.includes(codeMilestone.reward)) return;
-      refusals++;
-      return Response.json({name: 'rate_limit_exceeded'}, {status: 429, headers: {'Retry-After': '90'}});
-    });
     const race = await Promise.all([confirm(third), confirm(third)]);
     expect(race.filter(response => response.status === 200)).toHaveLength(1);
     expect((await confirm(third)).status).toBe(410);
     await subscribe('THIRD@EXAMPLE.TEST', referral.href);
+    expect(rewardMail()).toHaveLength(1);
+    expect(rewardMail()[0]).toMatchObject({to: [reader], text: expect.stringContaining(codeMilestone.reward)});
+    expect(await readAwards()).toEqual([expect.objectContaining({kind: 'code', state: 'sent', fulfilledAt: expect.any(Number)})]);
+
+    expect((await operator.call('/api/settings/opt-in/hosted', {mode: 'single'}, 'PUT')).status).toBe(200);
+    let refusals = 0;
+    f.respondToSend(mail => {
+      if (typeof mail.text !== 'string' || !mail.text.includes('Reading guide')) return;
+      refusals++;
+      return Response.json({name: 'rate_limit_exceeded'}, {status: 429, headers: {'Retry-After': '90'}});
+    });
+    await subscribe('fourth@example.test', referral.href);
+    expect((await confirm(latestConfirmation('fourth@example.test'))).status).toBe(200);
     expect(refusals).toBe(1);
-    expect(rewardMail()).toHaveLength(0);
-    const [queued] = await readAwards();
-    expect(queued).toMatchObject({kind: 'code', state: 'queued', fulfilledAt: null});
+    expect(rewardMail()).toHaveLength(1);
+    const queued = (await readAwards()).find((award: {kind: string}) => award.kind === 'file');
+    expect(queued).toMatchObject({state: 'queued', fulfilledAt: null});
 
     // Advance the due time without waiting for the provider's retry interval.
     const pending = await f.db.prepare('SELECT available_at, attempted_at FROM subscriber_referral_awards WHERE id = ?')
@@ -108,15 +115,10 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
     const cron = () => runScheduled({scheduledTime: Date.now()} as ScheduledController, f.bindings, async () => f.services.lifecycleRuntime);
     await cron();
     await cron();
-    expect(rewardMail()).toHaveLength(1);
-    expect(rewardMail()[0]).toMatchObject({to: [reader], text: expect.stringContaining('READ-TOGETHER')});
-    expect(await readAwards()).toEqual([expect.objectContaining({kind: 'code', state: 'sent', fulfilledAt: expect.any(Number)})]);
+    expect(rewardMail()).toHaveLength(2);
 
-    expect((await operator.call('/api/settings/opt-in/hosted', {mode: 'single'}, 'PUT')).status).toBe(200);
-    for (const email of ['fourth@example.test', 'fifth@example.test']) {
-      await subscribe(email, referral.href);
-      expect((await confirm(latestConfirmation(email))).status).toBe(200);
-    }
+    await subscribe('fifth@example.test', referral.href);
+    expect((await confirm(latestConfirmation('fifth@example.test'))).status).toBe(200);
     expect(rewardMail()).toHaveLength(3);
     const fileMessage = rewardMail().find(mail => mail.text.includes('Reading guide'));
     const download = new URL(fileMessage!.text.match(/https:\/\/\S+/)![0]);
@@ -126,6 +128,27 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
     expect(response.headers.get('Content-Disposition')).toMatch(/^attachment;/);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.text()).toBe('The reading guide');
+
+    // Exercise separate D1 and R2 bindings even though the test signing authority matches.
+    const other = await fixture(false, true);
+    try {
+      const company = other.current;
+      company.platform.blobs = createBlobStore(await other.bucket());
+      company.platform.config.publicBaseUrl = new URL('https://another-company.example.test');
+      const otherApp = createApp(company.bindings, company.platform, undefined, true);
+      const otherCall = (target: string, body?: unknown) => otherApp.fetch(new Request(new URL(target, company.platform.config.publicBaseUrl), {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: {'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.44'},
+        ...(body === undefined ? {} : {body: JSON.stringify(body)}),
+      }), company.bindings);
+      expect((await otherCall(download.pathname)).status).toBe(404);
+      const info = await (await otherCall('/subscribe/info')).json() as {disclosure: string};
+      expect((await otherCall(referral.pathname + referral.search, {email: 'other-reader@example.test', consent: true, disclosure: info.disclosure})).status).toBe(202);
+      expect((await company.db.prepare('SELECT evidence_id FROM subscriber_referrals').all()).results).toEqual([]);
+      expect((await company.db.prepare('SELECT id FROM subscriber_referral_awards').all()).results).toEqual([]);
+    } finally {
+      await other.dispose();
+    }
 
     const manual = (await readAwards()).find((award: {kind: string}) => award.kind === 'manual');
     expect(manual).toMatchObject({state: 'sent', fulfilledAt: null});

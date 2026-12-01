@@ -156,6 +156,24 @@ export const walk0 = async () => {
     });
     expect(milestoneResponse.status).toBe(201);
     const milestone = await milestoneResponse.json();
+    const manualResponse = await source.call(`${referralPath}/milestones`, {method:'POST', cookie:source.cookie,
+      body:{threshold:1, title:'Portable gift', kind:'manual', reward:'Arrange pickup with the reader.'}});
+    expect(manualResponse.status).toBe(201);
+    const manual = await manualResponse.json();
+    const awardId = 'portable-referral-award';
+    await source.db.batch([
+      source.db.prepare('INSERT INTO subscriber_referrals (evidence_id, referrer_id, referred_id, confirmed_at) VALUES (?,?,?,?)')
+        .bind(handEvidence.id, priorReferralContact!, handEvidence.contactId, 3),
+      source.db.prepare(`INSERT INTO subscriber_referral_awards (id, milestone_id, referrer_id, state, awarded_at, available_at, attempted_at)
+        VALUES (?,?,?,'sent',4,5,6)`).bind(awardId, manual.id, priorReferralContact!),
+    ]);
+    const fulfillment = await source.call(`${referralPath}/awards/${awardId}/fulfill`, {method:'POST', cookie:source.cookie, body:{}});
+    expect(fulfillment.status).toBe(200);
+    const earnedGift = await fulfillment.json();
+    const referralTables = ['subscriber_referral_links', 'subscriber_referrals', 'subscriber_referral_milestones', 'subscriber_referral_awards'];
+    const referralRows = async (db: D1Database) => Promise.all(referralTables.map(async table =>
+      (await db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all()).results));
+    const expectedReferralRows = await referralRows(source.db);
 
     const archive = join(source.directory, 'source.ndjson'), session = join(source.directory, 'session');
     await writeFile(session, source.cookie, { mode: 0o600 });
@@ -223,13 +241,16 @@ export const walk0 = async () => {
     expect((await target.db.prepare("SELECT * FROM contact_history WHERE kind='property-change' ORDER BY id").all()).results).toEqual(propertyHistory);
     expect(await target.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first());
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
+    expect(await referralRows(target.db)).toEqual(expectedReferralRows);
     await target.resume();
     const restoredLink = await target.call(priorLinkPath, {method:'POST',cookie:target.cookie,body:{}});
     expect(restoredLink.status).toBe(200);
     expect(new URL((await restoredLink.json()).url).searchParams.get('ref')).toBe(referralCode);
     const restoredReferrals = await target.call(referralPath, {cookie:target.cookie});
     expect(restoredReferrals.status).toBe(200);
-    expect((await restoredReferrals.json()).milestones).toContainEqual(expect.objectContaining({id:milestone.id,kind:'file'}));
+    const restoredRewards = await restoredReferrals.json();
+    expect(restoredRewards.milestones).toContainEqual(expect.objectContaining({id:milestone.id,kind:'file'}));
+    expect(restoredRewards.awards).toContainEqual(expect.objectContaining({id:awardId,kind:'manual',...earnedGift}));
     expect(await (await target.bucket.get(`referral-rewards/${milestone.id}`))?.text()).toBe('Keep the guide');
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
     await writeFile(session, target.cookie, { mode: 0o600 });
