@@ -2292,6 +2292,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 1. An approved flow message obtains a unique Shopify-edge code per recipient with the approved discount, expiry and usage limit.
 2. Failed store-side creation records the coupon-unavailable reason and sends nothing for that recipient.
 3. No discount is created outside the exact approved revision.
+4. An operator saves and reopens a campaign draft with an existing promo code, discount, expiry and usage terms. Approval requires all four fields, and the local mail hand-off contains the exact approved values in HTML and plain text.
 
 #### BUILD-008 — Previews and pre-send checks
 
@@ -4053,8 +4054,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 8 | 101 | 97 | 206 |
+| All | 35 | 184 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4235,13 +4236,13 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `SEG-004` | Predictions | target | missing |  | not implemented |
 | `SEG-005` | Engagement and lead scoring | target | missing |  | not implemented |
 | `SEG-006` | Campaign and flow activity conditions | target | missing |  | not implemented |
-| `BUILD-001` | Drag-and-drop email builder | target | partial | `tests/proposals-decision/decision-routes.spec.ts` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/canonical-save.spec.ts` · `tests/campaign-authoring/full-promotional-email-journey.ts` | The editor offers text, image, button, 1–4 columns, spacer, divider, header, footer, product, a six-item manual product grid and a closed-list social links block, with existing per-block and mobile settings through the MSG-009/012 grammar. Gap: video thumbnail, cart items, coupon and restricted HTML blocks remain unbuilt; exhaustive public-door coverage of every block/settings combination and the complete builder acceptance remain unproved. |
+| `BUILD-001` | Drag-and-drop email builder | target | partial | `tests/proposals-decision/decision-routes.spec.ts` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/canonical-save.spec.ts` · `tests/campaign-authoring/full-promotional-email-journey.ts` · `tests/campaign-authoring/static-coupon-journey.ts` | The editor offers text, image, button, 1–4 columns, spacer, divider, header, footer, product, a six-item manual product grid, a closed-list social links block and a static coupon block, with existing per-block and mobile settings through the MSG-009/012 grammar. Gap: video thumbnail, cart items and restricted HTML blocks remain unbuilt; exhaustive public-door coverage of every block/settings combination and the complete builder acceptance remain unproved. |
 | `BUILD-002` | Template library | target | partial | `tests/campaign-authoring/browser.spec.ts` · `tests/portability.spec.ts` · `tests/move-in/archive.journeys.ts` · `tests/campaign-authoring/design-import.spec.ts` · `tests/campaign-authoring/design-generation.spec.ts` · `tests/go-live/contact-links.journeys.ts` · `tests/campaign-authoring/canonical-save.spec.ts` · `tests/campaign-authoring/flow-template-journey.ts` | Starter and saved templates create independent unscheduled campaigns; updating a template preserves existing drafts and approvals. Mailchimp archive templates enter the library, held conversions stay held, and undo removes an untouched template while preserving edits and independent drafts. The first saved DESIGN-004 import or DESIGN-002 application files its own library template. Library proof at 1440/390 is in the archive journey. Gap: executable migrated flows (FLOW-002), full importer coverage and real-provider sandbox proof remain; MOVE-002/003/005 now have the partial import paths recorded in their own rows.  FLOW-001 email nodes now retain independent subject, preheader, HTML and plain-text copies from the library; they remain draft only. |
 | `BUILD-003` | Brand kit | target | missing |  | not implemented |
 | `BUILD-004` | Reusable blocks | target | partial | `tests/proposals-decision/decision-routes.spec.ts` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/reusable-block-journey.ts` · `tests/portability.spec.ts` | Gap: live flow revisions and activation (FLOW-008 unbuilt) and template-library sync beyond BUILD-002's copy rule. |
 | `BUILD-005` | Conditional content | target | missing |  | not implemented |
 | `BUILD-006` | Dynamic product content | target | missing |  | not implemented |
-| `BUILD-007` | Coupons | target | missing |  | not implemented |
+| `BUILD-007` | Coupons | target | partial | `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/static-coupon-journey.ts` | A static campaign coupon saves and reopens all four fields. Approval requires complete fixed text, and local dispatch proves the approved code, discount, expiry and usage terms at the mail adapter in HTML and plain text. Gap: per-recipient store and Stripe issuance, store-side failure handling and hosted evidence remain open. |
 | `BUILD-008` | Previews and pre-send checks | target | done | `tests/go-live/presend-checks.journeys.ts` — “[BUILD-008][BUILD-012] preview a saved newsletter, resolve pre-send blockers and refuse unsafe handoff expansion”: `tests/go-live/presend-checks.flow.ts` proves chosen-contact and fallback previews, located advisories and size detail, contrast and stale-acknowledgement refusals, then the scheduled campaign, approved exact revision, operator and matching immutable approval digest; replay and refused edits preserve that record. `tests/go-live/email-size.flow.ts` proves the oversized save refusal with the saved revision and unsaved editor content retained. |  |
 | `BUILD-009` | SMS and MMS composer | target | partial | `src/core/features/sms/content.ts` · `src/core/features/sms/review-preview.ts` | acceptance not yet met: A message with an emoji switches to UCS-2 and shows the new segment count and cost; the preview shows the short link and STOP text that will be sent. |
 | `BUILD-010` | Mobile layout the checker can prove | target | partial | `tests/campaign-authoring/canonical-save.spec.ts` · `tests/campaign-authoring/mobile-presentation-journey.ts` · `tests/support/adversarial-email.mjs` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/design-import.spec.ts` · `tests/proposals-decision/decision-routes.spec.ts` | Per-block mobile controls are available. Preview names the style-dependent hide, font-size, line-height, padding and alignment choices. Remaining: nested and horizontal orientation and the complete responsive editor acceptance are unbuilt or unproved. |

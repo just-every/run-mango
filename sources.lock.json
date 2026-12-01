@@ -1003,7 +1003,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6ea16f38b35826de284c9968b12d28519f7f2fe278f60d1e80bc45276bc26c78",
+      "sha256": "f6c48ba4893c80ed71dc266e05631e4f07b373f45b8e213075210ec1a61802ba",
       "executable": false
     },
     "agent-surface.json": {
@@ -1039,7 +1039,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e4165deb1677b6fba1fea328fd351089524b881c96ddfb89b565733af793556c",
+      "sha256": "23632406149cad675fa4aca0eee0e52d6eb7907ef8ee04f9d76eb9cc207f727e",
       "executable": false
     },
     "DEMO.md": {
@@ -4023,15 +4023,19 @@
       "executable": false
     },
     "src/core/features/campaigns/email-block-content.ts": {
-      "sha256": "8ffe8cdcebe30126357c8e42f296f6f72eddd85db327edbe5b836ffd6eb2cf3d",
+      "sha256": "01f8ef5546bbcaf23e804feabf0821c130d1a9cab458eea4ce3da6a9cc8a2abf",
       "executable": false
     },
     "src/core/features/campaigns/email-blocks.ts": {
-      "sha256": "6146597cc2270cdd34123c1c573b982602b10d6248d6af4f08cb4a04479230eb",
+      "sha256": "4b41456468b5b497cf384dc623bddbec2f997f5bdd0f1fb7ae5e86dbf5c46167",
       "executable": false
     },
     "src/core/features/campaigns/email-contrast.ts": {
       "sha256": "cb56b7ed5e9e92d731789f8e4d6ff56c648af9179523d58643753bce2c2d3486",
+      "executable": false
+    },
+    "src/core/features/campaigns/email-coupon.ts": {
+      "sha256": "d7aea55d5bfb1b546a63458d41cdc3446af73ab6ce6213538d91d8c142d919af",
       "executable": false
     },
     "src/core/features/campaigns/email-html-parse.ts": {
@@ -4039,7 +4043,7 @@
       "executable": false
     },
     "src/core/features/campaigns/email-html-policy.ts": {
-      "sha256": "21bc6e94f8ba7fa2da173bce51bacf69f0479cdf9cc1f0ab692a14379bde1ffb",
+      "sha256": "18ef6391d524f97cc82ca774bac743d255f5db96093609fcab822724500edd5e",
       "executable": false
     },
     "src/core/features/campaigns/email-limits.ts": {
@@ -4335,7 +4339,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/email-block-fields.tsx": {
-      "sha256": "0af2172c6c13f0524022491fa9e984e1bc3df78ab745a10fa452496614e71741",
+      "sha256": "cfe3271e43084daa93dbe7eb211284bc044523e7a7c9a4bc7b3288ae625a56ee",
       "executable": false
     },
     "src/core/features/campaigns/ui/email-promo-fields.tsx": {
@@ -9067,7 +9071,7 @@
       "executable": false
     },
     "tests/campaign-authoring/browser.spec.ts": {
-      "sha256": "de3c4836ad1b78fe34e41e9f746168d238f2833ce6f13618c0faa96213f2079e",
+      "sha256": "92e4dd4806dc0f2318650ceb53bc069cd5253b38a5194d45a1be0447c4775b20",
       "executable": false
     },
     "tests/campaign-authoring/canonical-content-journey.ts": {
@@ -9148,6 +9152,10 @@
     },
     "tests/campaign-authoring/reusable-block-journey.ts": {
       "sha256": "d62074ba7d51511f57b63dd76a99bc449a560b20665005089d711159bd7082ca",
+      "executable": false
+    },
+    "tests/campaign-authoring/static-coupon-journey.ts": {
+      "sha256": "4a90d95fc11c4dd7e8c7cde414be1bf4f7108f88d0993efff0258a0c68a0e23d",
       "executable": false
     },
     "tests/campaign-authoring/step-deadline-dispatch-journey.ts": {
