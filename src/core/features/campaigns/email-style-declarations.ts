@@ -25,14 +25,16 @@ const textFonts = new Set(['arial', 'helvetica', 'helvetica neue', 'verdana', 't
   'cambria', 'constantia', 'hoefler text', 'merriweather', 'playfair display', 'libre baskerville', 'newsreader',
   'courier new', 'courier', 'consolas', 'menlo', 'monaco', 'lucida console', 'serif', 'sans-serif', 'monospace']);
 const unquote = (name: string) => /^'[^']*'$|^"[^"]*"$/.test(name) ? name.slice(1, -1) : name;
-const fontFamily = (value: string) => {
-  const names = value.split(',').map(name => unquote(name.trim()));
-  return names.length <= 6 && names.every(name => textFonts.has(name)) && ['serif', 'sans-serif', 'monospace'].includes(names.at(-1)!);
+export function emailFontStack(value: string) {
+  const names = value.toLowerCase().split(',').map(name => unquote(name.trim()).replace(/\s+/g, ' '));
+  if (names.length <= 6 && names.every(name => textFonts.has(name)) && ['serif', 'sans-serif', 'monospace'].includes(names.at(-1)!)) {
+    return names.join(', ');
+  }
 };
 const properties: Record<string, (value: string) => boolean> = {
   'color': value => hex.test(value),
   'background-color': value => hex.test(value) || value === 'transparent',
-  'font-family': fontFamily,
+  'font-family': value => Boolean(emailFontStack(value)),
   'font-size': pixels(10, 72),
   'font-weight': value => /^(?:normal|bold|[1-9]00)$/.test(value),
   'font-style': oneOf('normal', 'italic'),

@@ -8,7 +8,8 @@ import { createDraft } from './create-draft';
 import { campaignRevisions } from './campaign-schema';
 import { draftCompositionSchema, type DraftComposition } from './draft-composition';
 import { draftStepSettings } from './reuse-schema';
-import { starterTemplates } from './starter-templates';
+import { loadBrandKit } from '../settings/brand-kit-store';
+import { starterComposition, starterTemplates } from './starter-templates';
 
 export type UnscheduledStep = { channel: 'email' | 'sms'; timezone: string; whyThisTime: string };
 type Snapshot = { composition: DraftComposition; stepSettings: UnscheduledStep[] };
@@ -65,7 +66,10 @@ export function createCampaignReuseService(database: Database, defaults: () => D
     },
     async fromTemplate(id:string,operatorId:string) {
       const starter=starterTemplates.find(item=>item.id===id);
-      if (starter) return start({composition:{...defaults(),...starter.composition},stepSettings:[{channel:'email',timezone,whyThisTime:'Selected by the operator.'}]},operatorId,starter.name);
+      if (starter) {
+        const {kit}=await loadBrandKit(db);
+        return start({composition:{...defaults(),...starterComposition(starter,kit)},stepSettings:[{channel:'email',timezone,whyThisTime:'Selected by the operator.'}]},operatorId,starter.name);
+      }
       const row=await db.prepare('SELECT id,name,composition_json,updated_at FROM campaign_templates WHERE id=?').bind(id).first<Template>();
       return row ? start(JSON.parse(row.composition_json),operatorId,row.name) : undefined;
     },

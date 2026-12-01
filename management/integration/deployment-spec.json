@@ -683,6 +683,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_brand_kit.sql",
+      "sha256": "e20701098b2189cefc09c71e222c3a00457f41e37b9746e2f0082b2877d892cf",
+      "sql": "CREATE TABLE brand_kit (\n  id INTEGER PRIMARY KEY CHECK (id = 1),\n  kit_json TEXT NOT NULL CHECK (json_valid(kit_json)),\n  updated_by TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_campaign_activity_segments.sql",
       "sha256": "339e4426e5733884099e9727bbd1d4ff7842189c71568748298e10ec386369f8",
       "sql": "CREATE INDEX recipient_steps_segment_activity_idx ON recipient_steps (contact_id, campaign_id);\n--> statement-breakpoint\nCREATE INDEX recipient_steps_segment_sent_idx ON recipient_steps (campaign_id, COALESCE(handed_off_at, provider_accepted_at, delivered_at));\n"

@@ -134,6 +134,15 @@ export const walk0 = async () => {
     expect((await target.call('/api/insights/signup-forms',{cookie:source.cookie})).status).toBe(503);
     expect(await source.db.prepare('SELECT hosts,auto_sources FROM link_host_settings WHERE id=1').first()).toEqual({hosts:'legacy.example.test',auto_sources:0});
     expect((await source.call('/api/settings/link-hosts',{method:'PUT',cookie:source.cookie,body:{hosts:'portable.example.test'}})).status).toBe(200);
+    const brand = {website:'https://gardens.example.test/',logo:'https://images.gardens.example.test/mark.png',logoWidth:136,logoHeight:37,
+      primaryColor:'#112233',secondaryColor:'#ddeeaa',headingFont:'georgia, serif',bodyFont:'arial, sans-serif',linkColor:'#224488',
+      buttonStyle:'rounded',footer:'From the market\nEvery Sunday',socialLinks:[{label:'Garden community',url:'https://neighbors.example.test/gardens'}]};
+    const brandPath = '/api/settings/brand-kit';
+    expect(await (await source.call(brandPath,{cookie:source.cookie})).json()).toEqual({kit:null,version:0});
+    const brandSave = await source.call(brandPath,{method:'PUT',cookie:source.cookie,body:{kit:brand,version:0}});
+    expect(brandSave.status,await brandSave.clone().text()).toBe(200);
+    const savedBrand = await brandSave.json();
+    expect(savedBrand.kit).toEqual(brand);
     const flowDraft={name:'synthetic-mango-103',trigger:'Email confirmation',nodes:[{id:'start',kind:'trigger',label:'Confirmed',next:['end']},{id:'end',kind:'exit',label:'Exit',next:[]}]};
     expect((await source.call('/api/flow-drafts',{method:'POST',cookie:source.cookie,body:flowDraft})).status).toBe(201);
     const sourceBundle={files:[{name:'synthetic-mango-150.csv',preset:'klaviyo',csv:'email,status,consent_timestamp,capture_method,lists\nsynthetic-mango-150@example.test,subscribed,2026-03-01T00:00:00Z,signup form,Garden topic'}],consent:consentEvidence,attestations:[{nonce:crypto.randomUUID(),sourceKey:'klaviyo:synthetic-mango-150.csv',typedSource:'Klaviyo — synthetic-mango-150.csv',answers:{brand:'yes',category:'yes',frequency:'yes',jurisdiction:'yes',wording:'yes',notPurchased:'yes'}}],sourceExtras:{notes:['Abandoned cart stays an unsupported outline.'],templates:[{name:'synthetic-mango-150-template',html:'<p>Portable source template</p>'}],segments:[{name:'Garden topic',conditions:'Imported membership snapshot.'}],history:[{email:'synthetic-mango-150@example.test',kind:'order',occurredAt:'2026-03-02T00:00:00Z',data:{orderId:'synthetic-mango-150-order'}}]}};
@@ -284,13 +293,17 @@ export const walk0 = async () => {
     expect((await restoredClicker.json()).profile.segments).toContainEqual({id:activitySegment.id, name:activitySegment.name, state:'member'});
     const restoredSegments = await target.call('/api/audience/segments', {cookie:target.cookie});
     expect((await restoredSegments.json()).segments).toContainEqual(activitySegment);
-    expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
     const restoredLanding = await target.call('/join/portable-waitlist/info');
     expect(restoredLanding.status).toBe(200);
     expect((await restoredLanding.json()).page).toMatchObject({title:'Portable waitlist',hasDownload:true});
     expect(await target.db.prepare('SELECT consent_id,page_id FROM signup_landing_captures WHERE consent_id=?').bind(landingCapture.consent_id).first()).toEqual(landingCapture);
     expect(new Uint8Array(await (await target.bucket.get(`signup-landing-downloads/${landingCapture.page_id}.pdf`))!.arrayBuffer())).toEqual(landingPdf);
 
+    expect(await (await target.call(brandPath,{cookie:target.cookie})).json()).toEqual(savedBrand);
+    expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual([
+      'portable.example.test','gardens.example.test','images.gardens.example.test','neighbors.example.test',
+    ]);
+    expect((await target.call(brandPath,{cookie:source.cookie})).status).toBe(401);
     await writeFile(session, target.cookie, { mode: 0o600 });
     expect((await target.call('/api/portability/imports',{method:'POST',cookie:target.cookie,body:{confirmed:true,manifest}})).status).toBe(401);
     expect((await target.call('/api/portability/imports/prior-transfer/finalize',{method:'POST',cookie:target.cookie,body:{}})).status).toBe(401);

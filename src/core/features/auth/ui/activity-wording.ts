@@ -21,6 +21,9 @@ const known: Record<string, string> = {
   'link-host.added': 'Added a link host',
   'link-host.removed': 'Removed a link host',
   'link-host.allowed': 'Allowed a link host',
+  'link-host.source-added': 'Added a link host source',
+  'link-host.source-removed': 'Removed a link host source',
+  'brand-kit.saved': 'Saved the brand kit',
   'newsletter.published': 'Published a letter to the archive',
   'newsletter.unpublished': 'Took a letter off the archive',
 };
