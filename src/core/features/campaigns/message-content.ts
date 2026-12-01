@@ -1,7 +1,9 @@
 import {catalogBlocks,decodeCatalogBlock,insertCatalogHtml,CatalogUnavailable,type CatalogRenderings} from './catalog-blocks';
 import {analyticsUrl,type AnalyticsContext} from '@/core/features/settings/analytics-policy';
 import {mobileEnvelope,mobileDocument} from './email-mobile';
-import {rewriteTextLinks,textLinkDestinations} from './message-links';
+import {rewriteHtmlLinks,rewriteTextLinks,textLinkDestinations} from './message-links';
+import {emailTextParts} from './authoring-content';
+import {couponAttribute} from './email-coupon';
 import { escapeHtml } from './email-html-policy';
 import { parsePersonalisationToken as parseToken } from './authoring-tokens';
 export type MessageRevision = {
@@ -60,17 +62,23 @@ export function renderMessageContent(revision: MessageRevision, options: {
     });
   };
   const replaceTextLinks = (text:string,channel:'email'|'sms') => {const links=new Map(textLinkDestinations(text).map(url=>[url,analyticsUrl(url,options.analytics,channel)]));for(const [url,target] of options.rewrittenLinks??[])links.set(url,target);return rewriteTextLinks(text,links);};
+  const renderEmailText = (text: string) => replaceTextLinks(render(text,false,true),'email');
+  const parts = revision.emailBody.includes(couponAttribute) ? emailTextParts(revision.emailBody) : undefined;
+  // Apply coupon boundaries only to the corresponding saved plain-text bytes.
+  const text = parts?.some(part => part.coupon) && parts.map(part => part.text).join('') === revision.emailText
+    ? parts.map(part => part.coupon ? part.text : renderEmailText(part.text)).join('')
+    : renderEmailText(revision.emailText);
   const personalHtml=render(revision.emailBody,true);
-  const html = (chosen.length?insertCatalogHtml(personalHtml,options.catalog!,options.catalogDiagnostics):personalHtml).replace(/\bhref\s*=\s*(["'])(.*?)\1/gi, (attribute, quote: string, url: string) => {
+  const html = rewriteHtmlLinks(chosen.length ? insertCatalogHtml(personalHtml,options.catalog!,options.catalogDiagnostics) : personalHtml, url => {
     const decoded=url.replaceAll('&amp;', '&');
     const replacement = options.rewrittenLinks?.get(decoded)??analyticsUrl(decoded,options.analytics,'email');
-    return replacement ? `href=${quote}${escapeHtml(replacement)}${quote}` : attribute;
+    return replacement && replacement !== decoded ? escapeHtml(replacement) : undefined;
   });
   const preheader = render(revision.preheader);
   const envelope=mobileEnvelope(html);
   return {
     subject: render(revision.emailSubject), preheader,
     html: mobileDocument(`<div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(preheader)}</div>${envelope.body}`,envelope.style),
-    text: replaceTextLinks(render(revision.emailText,false,true),'email'), sms: replaceTextLinks(render(revision.smsBody),'sms'),
+    text, sms: replaceTextLinks(render(revision.smsBody),'sms'),
   };
 }

@@ -29,9 +29,14 @@ function couponValues(node: EmailElement): CouponFields | undefined {
   return fields;
 }
 
-export function readCouponFields(html: string): CouponFields {
+export function readCouponFields(html: string): CouponFields | undefined {
   const node = parseEmailHtml(html).nodes.find(node => node.kind === 'element');
-  return (node && couponValues(node)) ?? {code: '', discount: '', expiry: '', terms: ''};
+  return node && couponValues(node);
+}
+
+export function couponText(node: EmailElement): string | undefined {
+  const fields = couponValues(node);
+  return fields && couponFields.map(([key, label]) => `${label}: ${fields[key]}`).join('\n');
 }
 
 export function couponIssue(node: EmailElement): string | undefined {

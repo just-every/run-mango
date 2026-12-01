@@ -10,6 +10,7 @@ import { readArchive } from '../src/vendor/base/portability/index.mjs';
 import { platformTable } from '../src/vendor/base/portability/bookkeeping.mjs';
 import { stageArchive } from './portability/flows';
 import { png } from './support/images';
+import { couponContent } from '../src/core/features/campaigns/email-blocks';
 
 // Admission refusals reuse the smaller archives already produced by the erasure
 // journey, leaving the populated CLI round-trip within its existing time budget.
@@ -107,10 +108,15 @@ export const walk0 = async () => {
     const importedCoverage=(await source.db.prepare('SELECT * FROM move_in_contact_history ORDER BY id').all()).results;
     const draft = await source.call('/api/campaigns' , { method: 'POST', cookie: source.cookie, body: { mode: 'blank' } });
     expect(draft.status).toBe(201);
-    const reusable=await source.call('/api/campaign-templates',{method:'POST',cookie:source.cookie,body:{revisionId:(await draft.clone().json()).revisionId,name:'Portable newsletter template'}});
+    const {campaignId, revisionId} = await draft.json();
+    const coupon = couponContent({code: 'MARKET&15', discount: '15% off', expiry: '7 December at 5 pm AEST', terms: 'One use per order.\n\n  Seed packs only.'});
+    expect((await source.call(`/api/campaign-revisions/${revisionId}`, {method: 'PATCH', cookie: source.cookie, body: {emailBody: coupon}})).status).toBe(200);
+    const reusable=await source.call('/api/campaign-templates',{method:'POST',cookie:source.cookie,body:{revisionId,name:'Portable newsletter template'}});
     expect(reusable.status).toBe(201);
     const portableReusable=await source.call('/api/reusable-email-blocks',{method:'POST',cookie:source.cookie,body:{name:'synthetic-mango-154 footer',block:{html:'<p>synthetic-mango-154 reusable footer</p>'}}});expect(portableReusable.status).toBe(201);const portableBlock=await portableReusable.json();
-    const portablePlacement=await source.call(`/api/reusable-email-blocks/${portableBlock.id}/place`,{method:'POST',cookie:source.cookie,body:{version:portableBlock.version,target:{kind:'campaign',id:(await draft.clone().json()).revisionId}}});expect(portablePlacement.status).toBe(200);
+    const portablePlacement=await source.call(`/api/reusable-email-blocks/${portableBlock.id}/place`,{method:'POST',cookie:source.cookie,body:{version:portableBlock.version,target:{kind:'campaign',id:revisionId}}});expect(portablePlacement.status).toBe(200);
+    const originalDraft = (await (await source.call(`/api/campaigns/${campaignId}`, {cookie: source.cookie})).json()).revision;
+    expect(originalDraft.emailText).toContain('Promo code: MARKET&15\nDiscount: 15% off\nExpiry: 7 December at 5 pm AEST\nUsage terms: One use per order.\n\n  Seed packs only.');
 
     await source.db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at) VALUES('portable-contact','contact@example.test','Contact','unsubscribed','never-subscribed',1,1)").run();
     await source.db.prepare("INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at) VALUES('portable-opt-out','already-hashed','email','unsubscribed',1,1,1)").run();
@@ -199,6 +205,9 @@ export const walk0 = async () => {
     expect(new Uint8Array(await (await target.bucket.get('campaigns/original.png'))!.arrayBuffer())).toEqual(bytes);
     expect((await target.call('/api/operator', { cookie: source.cookie })).status).toBe(401);
     expect((await target.call('/api/operator', { cookie: target.cookie })).status).toBe(200);
+    const restoredDraft = await target.call(`/api/campaigns/${campaignId}`, {cookie: target.cookie});
+    expect(restoredDraft.status).toBe(200);
+    expect((await restoredDraft.json()).revision).toMatchObject({emailBody: originalDraft.emailBody, emailText: originalDraft.emailText});
     const restoredFollowup=await target.call(`/api/campaigns/${followupDraft.campaignId}/followup-parent`,{cookie:target.cookie});
     expect(restoredFollowup.status).toBe(200);expect((await restoredFollowup.json()).followup.sourceCampaignId).toBe(followupSource.campaignId);
     const media = await target.call(`/media/${campaignImage.sha256}`);

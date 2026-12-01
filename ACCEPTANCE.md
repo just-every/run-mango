@@ -2888,8 +2888,8 @@ Core · target · **partial** · Rules D-1
 3. No discount is created outside the exact approved revision.
 4. An operator saves and reopens a campaign draft with an existing promo code, discount, expiry and usage terms. Approval requires all four fields, and the local mail hand-off contains the exact approved values in HTML and plain text.
 
-**Evidence.** `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/static-coupon-journey.ts`
-**Gap.** A static campaign coupon saves and reopens all four fields. Approval requires complete fixed text, and local dispatch proves the approved code, discount, expiry and usage terms at the mail adapter in HTML and plain text. Gap: per-recipient store and Stripe issuance, store-side failure handling and hosted evidence remain open.
+**Evidence.** `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/static-coupon-journey.ts` · `tests/portability.spec.ts`
+**Gap.** A static campaign coupon saves and reopens all four fields. Approval requires complete fixed text. Local dispatch proves the approved code, discount, expiry and usage terms at the mail adapter in HTML and plain text, including line breaks and literal URLs in the terms. Native export and restore retain both saved parts. Gap: per-recipient store and Stripe issuance and store-side failure handling remain open.
 
 #### BUILD-008 — Previews and pre-send checks
 

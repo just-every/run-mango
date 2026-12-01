@@ -11,6 +11,7 @@ export function EmailBlockFields({kind,html,busy,onChange,allowCatalog=true}:{ki
   if(kind==='product-grid')return <ProductGridFields html={html} busy={busy} onChange={onChange}/>;
   if (kind === 'coupon') {
     const fields = readCouponFields(html);
+    if (!fields) return <p role="alert">This coupon’s markup has changed. Correct it in HTML mode before editing its fields.</p>;
     return <fieldset><legend>Existing coupon</legend>
       {couponFields.map(([key, label]) => {
         const props = {disabled: busy, value: fields[key], onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>

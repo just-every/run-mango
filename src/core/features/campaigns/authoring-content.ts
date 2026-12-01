@@ -1,4 +1,5 @@
 import {decodeCatalogBlock,catalogTextMarker} from './catalog-blocks';
+import {couponText} from './email-coupon';
 import {assertMobileAuthority,applyMobileSettings,mobileEnvelope,mobileDocument} from './email-mobile';
 import { escapeHtml, inspectEmailHtml } from './email-html-policy';
 import { parseEmailHtml, type EmailNode } from './email-html-parse';
@@ -16,18 +17,41 @@ export function authoredBody(html: string) {
 const lineEnds = new Set(['p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'tr']);
 /** The plain-text part, read from the same tree as the HTML part: each link's text with its address, a line break
  * for each line break, rule and closed block. Personalisation tokens stay as written. */
+export function emailTextParts(html: string) {
+  const parts: {text: string; coupon?: true}[] = [];
+  let prose = '';
+  const flush = () => {
+    parts.push({text: prose.replaceAll(' ', ' ').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n')});
+    prose = '';
+  };
+  const visit = (node: EmailNode) => {
+    if (node.kind === 'comment') return;
+    if (node.kind === 'text') { prose += node.text; return; }
+    const coupon = couponText(node);
+    if (coupon !== undefined) {
+      flush();
+      parts.push({text: coupon, coupon: true});
+      prose += '\n';
+      return;
+    }
+    const catalog = node.attributes.get('data-mango-catalog');
+    if (catalog && decodeCatalogBlock(catalog)) { prose += catalogTextMarker(catalog) + '\n'; return; }
+    if (node.tag === 'br' || node.tag === 'hr') { prose += '\n'; return; }
+    if (node.tag === 'img') { prose += node.attributes.get('alt') ?? ''; return; }
+    node.children.forEach(visit);
+    if (node.tag === 'a' && node.attributes.has('href')) prose += ` (${node.attributes.get('href')})`;
+    if (lineEnds.has(node.tag)) prose += '\n';
+  };
+  parseEmailHtml(html).nodes.forEach(visit);
+  flush();
+  parts[0].text = parts[0].text.trimStart();
+  const last = parts.at(-1)!;
+  last.text = last.text.trimEnd();
+  return parts;
+}
+
 export function htmlToText(html: string) {
-  const text = (nodes: EmailNode[]): string => nodes.map(node => {
-    if (node.kind !== 'element') return node.kind === 'text' ? node.text : '';
-    const catalog=node.attributes.get('data-mango-catalog');
-    if(catalog&&decodeCatalogBlock(catalog))return catalogTextMarker(catalog)+'\n';
-    if (node.tag === 'br' || node.tag === 'hr') return '\n';
-    if(node.tag==='img')return node.attributes.get('alt')??'';
-    const inner = text(node.children);
-    if (node.tag === 'a' && node.attributes.has('href')) return `${inner} (${node.attributes.get('href')})`;
-    return lineEnds.has(node.tag) ? `${inner}\n` : inner;
-  }).join('');
-  return text(parseEmailHtml(html).nodes).replaceAll(' ', ' ').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return emailTextParts(html).map(part => part.text).join('');
 }
 export function authoredLinks(html:string) {
   return [...new Map(inspectEmailHtml(html).anchors.filter(anchor=>anchor.href !== '{{unsubscribe_url}}' && anchor.href).map(anchor=>[anchor.href,{label:anchor.label,destinationUrl:anchor.href}])).values()];

@@ -6,12 +6,14 @@ import {localSessionCookieName} from '../support/local-session';
 import {openPage, reloadPage} from '../support/navigation';
 
 export async function staticCouponJourney(page: Page) {
-  const edge = await providerEdge();
+  const rulesUrl = 'https://shop.example.test/promo-rules';
+  const edge = await providerEdge({links: {[rulesUrl]: {status: 200}}});
   try {
     const site = await installation(edge, eventSigner(), {reuseEmptySchema: true});
     try {
       const cookie = await site.open();
       await json(await site.call('/api/settings/sender', {method: 'PUT', cookie, body: sender}), 200);
+      await json(await site.call('/api/settings/link-hosts', {method: 'PUT', cookie, body: {hosts: 'shop.example.test'}}), 200);
       await site.control('/_golive/sender-evidence');
       const email = 'coupon-reader@example.test';
       await confirmedContact(site, edge, cookie, email, 'Coupon reader');
@@ -28,7 +30,7 @@ export async function staticCouponJourney(page: Page) {
       const code = 'Garden&Seed-25';
       const discount = '25% off seeds & tools';
       const expiry = '7 December 2027 at 5 pm AEST';
-      const terms = 'One use per customer & order.\nOnly on seed packs < 2 kg.';
+      const terms = `One use per customer & order.\n\n\n  Only on seed packs < 2 kg.\nFull terms: href="${rulesUrl}"`;
       const fields = [['Promo code', code], ['Discount', discount], ['Expiry', expiry], ['Usage terms', terms]];
       const field = (label: string) => page.getByRole('textbox', {name: label, exact: true});
       const save = async () => {
@@ -50,6 +52,10 @@ export async function staticCouponJourney(page: Page) {
       }), 200);
       expect(incomplete.blockers).toContainEqual(expect.objectContaining({kind: 'message.content'}));
       await field('Usage terms').fill(terms);
+      await page.getByText('Add a link to the message', {exact: true}).click();
+      await field('Link text').fill('Full promotion rules');
+      await field('Link URL').fill(rulesUrl);
+      await page.getByRole('button', {name: 'Insert link', exact: true}).click();
       await save();
       const saved = await read();
 
@@ -73,9 +79,19 @@ export async function staticCouponJourney(page: Page) {
       const part = (type: string): string => body.content.find((part: {type: string}) => part.type === type).value;
       expect(part('text/plain')).toContain(`Promo code: ${code}\nDiscount: ${discount}\nExpiry: ${expiry}\nUsage terms: ${terms}\n`);
       await page.setContent(part('text/html'));
+      const rulesLink = await page.getByRole('link', {name: 'Full promotion rules'}).getAttribute('href');
+      expect(rulesLink).toBeTruthy();
+      expect(rulesLink).not.toBe(rulesUrl);
       const coupon = page.locator('p').filter({hasText: 'Promo code:'}).locator('..');
-      const lines = await coupon.locator('p').evaluateAll(rows => rows.map(row => row.innerText));
-      expect(lines).toEqual(fields.map(([label, value]) => `${label}: ${value}`));
+      const rows = coupon.locator('p');
+      const expected = fields.map(([label, value]) => `${label}: ${value}`);
+      await expect(coupon).toBeVisible();
+      await expect(rows).toHaveText(expected, {useInnerText: true});
+      const lines = await rows.evaluateAll(rows => rows.map(row => {
+        for (const lineBreak of row.querySelectorAll('br')) lineBreak.replaceWith('\n');
+        return row.textContent;
+      }));
+      expect(lines).toEqual(expected);
     } finally {
       await site.runtime.close();
     }
