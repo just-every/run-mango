@@ -57,10 +57,13 @@ Keep a small set of whole user and business flows through HTTP routes, native
 commands and the browser. The six-role authorization, consent/suppression,
 migration custody, erasure, delivery evidence and native restore flows retain
 their behaviour assertions. One phone smoke uses a 390-pixel viewport; other
-browser journeys use 1440 pixels. There is no registration cap or cap-check
-script. Prove changed public flows and fold useful behaviour into a surviving
-journey before deleting duplicate coverage. Do not add copy, version, hash,
-file-list or presentation-threshold pins.
+browser journeys use 1440 pixels. `test-budget.json` records the 200-case cap
+and the last measured count. `node scripts/verification/test-budget.mjs` lists
+the routine and nightly Playwright cases and runs the Node operations cases.
+The static verification stage enforces the cap. Prove changed public flows and
+fold useful behaviour into a surviving journey before deleting duplicate
+coverage. Do not add copy, version, hash, file-list or presentation-threshold
+pins.
 
 Native startup waits for the CLI's complete `RER_READY` line after health checks
 and stops owned processes on exit, error or cancellation. Authentication uses

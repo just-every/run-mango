@@ -76,12 +76,31 @@ test('security: public capture preserves subscribed, suppressed, erased suppress
  }finally{await h.close();}
  });
 });
-test('security: IPv6 equivalent addresses and interface rotation share a /64 budget; invalid IP fails closed',async()=>{
- const h=await native();try{
-  const call=client(h.f);for(let i=0;i<30;i++)expect((await call(`v6-${i}@example.test`,`2001:db8:1:2::${i+1}`)).status).toBe(202);
-  expect((await call('v6-block@example.test','2001:0db8:0001:0002:ffff:0:0:1')).status).toBe(429);
-  for(const ip of ['invalid','999.1.2.3','2001:db8::1%eth0','192.0.2.1, 192.0.2.2'])expect((await call('invalid@example.test',ip)).status).toBe(400);
- }finally{await h.close();}
+test('security: equivalent IP addresses share a signup budget and invalid IPs fail closed', async () => {
+ test.setTimeout(240_000);
+ const h = await native();
+ try {
+  const call = client(h.f);
+  const networks = [
+   { name: 'IPv6 prefix', address: (index: number) => `2001:db8:1:2::${index + 1}`, equivalent: ['2001:0db8:0001:0002:ffff:0:0:1'] },
+   { name: 'IPv4 and mapped IPv6', address: () => '192.0.2.44', equivalent: ['::ffff:c000:22c', '::ffff:192.0.2.44'] },
+  ];
+  for (const [networkIndex, network] of networks.entries()) {
+   await test.step(network.name, async () => {
+    for (let index = 0; index < 30; index++) {
+     expect((await call(`network-${networkIndex}-${index}@example.test`, network.address(index))).status).toBe(202);
+    }
+    for (const [index, ip] of network.equivalent.entries()) {
+     expect((await call(`blocked-${networkIndex}-${index}@example.test`, ip)).status).toBe(429);
+    }
+   });
+  }
+  for (const ip of ['invalid', '999.1.2.3', '2001:db8::1%eth0', '192.0.2.1, 192.0.2.2']) {
+   expect((await call('invalid@example.test', ip)).status).toBe(400);
+  }
+ } finally {
+  await h.close();
+ }
 });
 test('security: durable global allowance advances monotonically, reserves its last slot atomically and survives restart',async()=>{
  const h=await native();try{
@@ -117,10 +136,6 @@ test('security: sender and Turnstile preflight fail closed before contact storag
   expect((await call('reused@example.test','192.0.2.46',{'cf-turnstile-response':'good-token'})).status).toBe(400);expect(h.f.outbound).toHaveLength(1);
   }finally{globalThis.fetch=original;}
  }finally{await h.close();}
-});
-
-test('security: IPv4 mapped IPv6 shares the IPv4 budget',async()=>{
- const h=await native();try{const call=client(h.f);for(let i=0;i<30;i++)expect((await call(`mapped-${i}@example.test`,'192.0.2.44')).status).toBe(202);expect((await call('mapped-block@example.test','::ffff:c000:22c')).status).toBe(429);expect((await call('mapped-block2@example.test','::ffff:192.0.2.44')).status).toBe(429);}finally{await h.close();}
 });
 
 test('security: production rejects one-sided Turnstile and publishes only the public widget key and action',async()=>{

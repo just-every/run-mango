@@ -48,11 +48,18 @@ test.describe('public documentation', () => {
       if (index < pages.length - 1) await expect(pager.locator('[rel="next"]')).toHaveAttribute('href', path(pages[index + 1].slug));
     }
     expect(await context.cookies()).toEqual([]);
+
+    const app = await request.get('/app', { maxRedirects: 0 });
+    expect(app.status()).toBe(303);
+    expect(app.headers().location).toBe('/signin?reason=session-required');
+    const home = await request.get('/docs', { headers: { cookie: 'operator_session_local=not-a-real-session' } });
+    expect(home.status()).toBe(200);
+    expect(home.headers()['set-cookie']).toBeUndefined();
   });
 
   contract('DOCS-001', 'lists the page sections under On this page and links the header to the app', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto('/docs');
+    await page.goto('/docs', { waitUntil: 'networkidle' });
     const headings = await page.locator('.docs-prose h2').allTextContents();
     expect(headings.length).toBeGreaterThan(0);
     await expect(page.getByRole('navigation', { name: 'On this page' }).getByRole('link')).toHaveText(headings);
@@ -106,14 +113,5 @@ test.describe('public documentation', () => {
         await expect(page.locator('details[open] [aria-current="page"]')).toHaveCount(1);
       } else await expect(contents).toBeHidden();
     }
-  });
-
-  contract('DOCS-001', 'documentation is public while the operator app still requires a session', async ({ request }) => {
-    const app = await request.get('/app', { maxRedirects: 0 });
-    expect(app.status()).toBe(303);
-    expect(app.headers().location).toBe('/signin?reason=session-required');
-    const home = await request.get('/docs', { headers: { cookie: 'operator_session_local=not-a-real-session' } });
-    expect(home.status()).toBe(200);
-    expect(home.headers()['set-cookie']).toBeUndefined();
   });
 });

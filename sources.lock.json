@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3af8589ddc0e7dadfe244e6362e4461345a52fdbe51433fcd940c96984e1a09c",
+      "sha256": "bbe0145f1a1a9c3ffdff5a1f2844a7bffabaf60b1135429e274d56d6eb770112",
       "executable": false
     },
     "BASELINE.md": {
@@ -2695,7 +2695,7 @@
       "executable": false
     },
     "scripts/verification/plan.mjs": {
-      "sha256": "73b96972446bee66dc7d4fc70328eca5f61142c4e637f94a29135e3f173753b4",
+      "sha256": "154fd1158533eef7754460589943f153e06c26e230137841862cca0507f3e56c",
       "executable": false
     },
     "scripts/verification/public-timing.mjs": {
@@ -2720,6 +2720,10 @@
     },
     "scripts/verification/terminal-output.mjs": {
       "sha256": "2c4efa674587af010e1c5674993a0ed68de4404aaf0866ca914771816a6e8130",
+      "executable": false
+    },
+    "scripts/verification/test-budget.mjs": {
+      "sha256": "0c28ea0edd58c4afc605349dfff58136da8e12ecc8ca2800cb98c6178666e9a4",
       "executable": false
     },
     "scripts/verification/time-command.mjs": {
@@ -8878,6 +8882,10 @@
       "sha256": "70d2024eae2a29772e577924dc2542e33685ef25b4f99d32aa12b6f8540dce0b",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "a92662117b09b59bb9f9b13e0b1cf6feb75567022657c7cebae227aecd220dd9",
+      "executable": false
+    },
     "tests/agent-owner.mjs": {
       "sha256": "e06591fbd00629e19f99375a8c5a5a3f306e720e045fb7aec3194bb8604d05b9",
       "executable": false
@@ -9035,7 +9043,7 @@
       "executable": false
     },
     "tests/audience-import/signup-security.spec.ts": {
-      "sha256": "9facf35759224be8e3207209da1d5d5c51fd9cf89b32bd86d44c03f9e26da80e",
+      "sha256": "011efae56f7e64943b533defa5381e0e6b30bd41e9e12325ec7315982c9c5b33",
       "executable": false
     },
     "tests/audience-import/signup.spec.ts": {
@@ -9295,7 +9303,7 @@
       "executable": false
     },
     "tests/docs.spec.ts": {
-      "sha256": "89be542a5be926991a08d126734d000f58b40cdb2b2cdd7247d7fb7b33476fcb",
+      "sha256": "eea4b0790abdf5fece60a8d8927302aaa462c15346cf2fdc2ce874caddf12ef0",
       "executable": false
     },
     "tests/evidence/allowed-host-approved-1440.png": {
@@ -10303,7 +10311,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "04eed06cbbfe9e5daf12d997e7b0a4bf916c3fd9244816a089dd0cf349d96462",
+      "sha256": "131465cd22243ddf8cdbff3df33d353b5d215a3d21addd5eea5a73040a3b2f4f",
       "executable": false
     },
     "vite.config.ts": {
