@@ -3075,7 +3075,7 @@
       "executable": false
     },
     "src/core/app/document-dispatch.ts": {
-      "sha256": "914d2fde6ba06c7ac17cf5c6b1ca2d0e8f5a73cd5cd4a37a380afca6c41f1e8c",
+      "sha256": "38b515392030b480eff8d532a6e2869bba85d9f2e6c5d60d3ded0efc7a040d9c",
       "executable": false
     },
     "src/core/app/loaders.ts": {
@@ -3799,7 +3799,7 @@
       "executable": false
     },
     "src/core/features/auth/approval-review-link.ts": {
-      "sha256": "42d45306c8bd801c34edfcd2268365b773d1a3adc687e94441e98d210b15eeb9",
+      "sha256": "c954fcad95cc67cded2a2e774ce01707b0b38798827e2f9bd73e639801d58cd6",
       "executable": false
     },
     "src/core/features/auth/base-policy.d.ts": {
@@ -9411,7 +9411,7 @@
       "executable": false
     },
     "tests/go-live/campaign-approval-policy.journeys.ts": {
-      "sha256": "d46c99ceec297b40228f9ece614652c514f9952baf5081d5a9f00fe52c2ec265",
+      "sha256": "f043accd7a7db3844bac59759d1155c4e5a866f688e43afbfc6713892867466c",
       "executable": false
     },
     "tests/go-live/cancellation-journey.ts": {

@@ -1,6 +1,7 @@
 import { agentResponse } from '@/core/features/agent-door/index.ts'
 import {safeReturnTo} from '@/vendor/base/operator-auth/policy.mjs';
 import { loadSignupSettings } from '@/core/features/audience/signup-settings';
+import { approvalReviewReturnTo } from '@/core/features/auth/approval-review-link';
 import { requestPlatform, requestApi, documentAdmission } from './request-platform';
 import { createAppServices } from './app';
 import type { AppBindings, Platform } from '@/core/shared/platform';
@@ -76,7 +77,12 @@ export async function dispatchDocuments(
   let admission: ReturnType<typeof documentAdmission.getStore>;
   if (path === '/setup' || path === '/app' || path.startsWith('/app/')) {
     const operator = await createAppServices(platform).authService.authenticate(request);
-    if (!operator) return new Response(null, {status: 303, headers: {Location: path === '/setup' ? '/signin?reason=session-required&returnTo=%2Fsetup' : '/signin?reason=session-required'}});
+    if (!operator) {
+      const signIn = new URLSearchParams({reason: 'session-required'});
+      const returnTo = path === '/setup' ? path : approvalReviewReturnTo(url);
+      if (returnTo) signIn.set('returnTo', returnTo);
+      return new Response(null, {status: 303, headers: {Location: `/signin?${signIn}`, 'Cache-Control': 'no-store'}});
+    }
     admission = {operator};
     const complete = senderIdentitySchema.safeParse(await loadSenderSettings(platform)).success;
     if (path === '/setup' ? complete : !complete) return new Response(null, {status: 303, headers: {Location: complete ? '/app' : '/setup', 'Cache-Control': 'no-store'}});

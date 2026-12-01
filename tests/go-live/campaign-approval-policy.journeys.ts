@@ -10,8 +10,10 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
   const site = await installation(edge,eventSigner(),{managed:'connected'});
   const ownerBrowser = await browser.newContext();
   const editorBrowser = await browser.newContext();
+  const emailBrowser = await browser.newContext();
   ownerBrowser.setDefaultTimeout(20_000);
   editorBrowser.setDefaultTimeout(20_000);
+  emailBrowser.setDefaultTimeout(20_000);
   try {
     const ownerEmail = 'owner@example.test';
     const owner = await site.open(ownerEmail);
@@ -117,6 +119,25 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     await notification.click();
     await hydrated(reviewPage);
     await expect(reviewPage.frameLocator('iframe[title="Saved email preview"]').locator('body')).toContainText('Plant the second batch next week.');
+
+    await availableTransport(site);
+    const emailReview = await emailBrowser.newPage();
+    await openPage(emailReview,site.local(newLink.href));
+    expect(new URL(emailReview.url()).searchParams.get('returnTo')).toBe(newLink.pathname+newLink.search);
+    const beforeSignIn = edge.relaySends.length;
+    await emailReview.getByLabel('Email address').fill(ownerEmail);
+    await emailReview.getByRole('button',{name:'Email sign-in link'}).click();
+    await expect.poll(() => edge.relaySends.length).toBe(beforeSignIn+1);
+    const signInLink = /https:\/\/\S+/.exec(edge.relaySends[beforeSignIn].body.text)![0];
+    await emailReview.goto(site.local(signInLink));
+    const [signInConfirmation] = await Promise.all([
+      emailReview.waitForResponse(r => new URL(r.url()).pathname==='/auth/confirm' && r.request().method()==='POST'),
+      emailReview.getByRole('button',{name:'Confirm',exact:true}).click(),
+    ]);
+    expect(signInConfirmation.status()).toBe(303);
+    expect((await signInConfirmation.allHeaders()).location).toBe(newLink.pathname+newLink.search);
+    await hydrated(emailReview);
+    await expect(emailReview.frameLocator('iframe[title="Saved email preview"]').locator('body')).toContainText('Plant the second batch next week.');
     await reviewPage.getByRole('button',{name:'Approve & schedule'}).click();
     const [approved] = await Promise.all([
       reviewPage.waitForResponse(r => new URL(r.url()).pathname===api+'/approve'),
@@ -129,7 +150,7 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     expect(scheduledCampaign.revision.approvedByOperatorId).toBe('go-live-owner');
     expect(await inbox(owner)).toEqual([]);
   } finally {
-    await Promise.all([ownerBrowser.close(),editorBrowser.close()]);
+    await Promise.all([ownerBrowser.close(),editorBrowser.close(),emailBrowser.close()]);
     await site.runtime.close();
     await edge.close();
   }
