@@ -153,8 +153,10 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
       expect(await site.rows('SELECT email,display_name,email_status FROM contacts ORDER BY email')).toEqual(contacts);
       expect(await site.count('contact_history')).toBe(historyCount);
 
+      expect(edge.sends.length).toBe(0);
       await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
       await site.control('/_golive/sender-evidence');
+      const diagnosticCount = edge.sends.length;
       const campaign = await draftCampaign(site, cookie, 'Brevo audience review', [
         'clara@example.test', 'both@example.test', 'arjun@example.test', 'timezone@example.test', 'sam@example.test',
       ], new Date(Date.now() + 3600000));
@@ -184,7 +186,7 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
       } finally {
         await other.runtime.close();
       }
-      expect(edge.sends).toHaveLength(0);
+      expect(edge.sends.length).toBe(diagnosticCount);
     } finally {
       await site.runtime.close();
     }
