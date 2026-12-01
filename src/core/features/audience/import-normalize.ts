@@ -73,12 +73,11 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
         if (optOuts) { row.optOuts = optOuts; row.status = optOutStatus(optOuts); values.source_status = row.status; }
         else {
           if(file.preset==='mango' && values.ledger_json)row.ledger=JSON.parse(values.ledger_json);
+          if (selectedExport && values.phone?.includes(';')) {
+            throw new Error('Use the full Mango audience export to transfer multiple phone numbers.');
+          }
           row.email = canonicalEmail(values.email) ?? '';
           row.phone = canonicalPhone(values.phone) ?? '';
-          if (selectedExport && values.phone && !row.phone) {
-            throw new Error('Phone is not a single E.164 number. Use the full Mango audience export to transfer multiple phone numbers.');
-          }
-          if (selectedExport && values.email && !row.email) throw new Error('Email Address is invalid.');
           if (!row.email && !row.phone && !row.ledger?.tables.contact_phones?.length) throw new Error('An email address or E.164 phone number is required.');
           const smsStatus = (values.sms_status || 'non-subscribed').trim().toLowerCase().replace(/[_\s]+/g, '-');
           row.smsStatus = statusAliases[smsStatus] ?? smsStatus;

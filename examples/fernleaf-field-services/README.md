@@ -22,4 +22,4 @@ pnpm exec playwright install chromium
 pnpm exec playwright test --config examples/fernleaf-field-services/playwright.config.ts
 ```
 
-In a Linux container that leaves zombie processes, run the commands from the [init-managed shell](../../RUN-LOCALLY.md#linux-containers). This uses an isolated local Worker and migrated D1, with no live mail delivery. It creates the example property through Settings and proves signup, contact entry, the ledger, property search, both CSV exports and the timezone default.
+In a Linux container that leaves zombie processes, run the commands from the [init-managed shell](../../RUN-LOCALLY.md#linux-containers). The proof uses isolated local Workers and migrated D1, with the test mail provider capturing the confirmation. It saves the sender identity, completes signup and confirmation, creates the example property through Settings, and checks contact entry, the ledger and property search. It also imports both CSV formats into fresh installations and verifies the campaign timezone default from a browser set to Tokyo.

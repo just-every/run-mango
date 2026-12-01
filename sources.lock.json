@@ -1171,7 +1171,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/fernleaf.spec.ts": {
-      "sha256": "8ca8e2a4c7107e16770c4a5d609cfe76ba4e8f2037357f693c88fb5e969538ec",
+      "sha256": "95ec44b41626bbf90a65610166c5a3a8a5ccc77eea5782ea00b65fc4bff00971",
       "executable": false
     },
     "examples/fernleaf-field-services/playwright.config.ts": {
@@ -1179,7 +1179,7 @@
       "executable": false
     },
     "examples/fernleaf-field-services/README.md": {
-      "sha256": "553adeb4cf8dca790d41df1adf5ebd1add7c3db50203fb7e346ff09034e5f1fa",
+      "sha256": "72507e3877d37a82ebe1fa50d91824728d019109ded0d3f586398e562c47a146",
       "executable": false
     },
     "extensions/mango-pixel/INSTALL.md": {
@@ -3395,7 +3395,7 @@
       "executable": false
     },
     "src/core/features/audience/import-normalize.ts": {
-      "sha256": "50bea3c1b12c4239c22def5dfed667d77268e15582770af592bdee327bf54223",
+      "sha256": "0f373f1bec6c84659d14ff85d9db469d7ef8cd3bda531fe6c94c645a82e95e63",
       "executable": false
     },
     "src/core/features/audience/import-opt-out-lines.ts": {
@@ -3515,7 +3515,7 @@
       "executable": false
     },
     "src/core/features/audience/properties/import.ts": {
-      "sha256": "c1755f9278af9ed40d2358e37b7fa350622f4c3d290bdf5b036c8aab687ffe49",
+      "sha256": "de7802589f30aaa3c6d8a6bb2ded1d81b87aaebf34eaabba47c3fc310efc6208",
       "executable": false
     },
     "src/core/features/audience/properties/merge.ts": {
@@ -3563,7 +3563,7 @@
       "executable": false
     },
     "src/core/features/audience/routes.ts": {
-      "sha256": "539b4c65a4d841ee96d11bb4721505a2569835e0e5372c1284c0ee91b8531111",
+      "sha256": "1b41011f4477a77ef55007f889e124362026d2fbaa68d8ab1d6cff9b0769cdd0",
       "executable": false
     },
     "src/core/features/audience/rule-matcher.ts": {

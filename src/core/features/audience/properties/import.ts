@@ -35,14 +35,15 @@ export function appendImportProperties(snapshot:AudienceSnapshot,row:NormalizedI
 export function reportMangoPropertyColumns(row:NormalizedImportRow,definitions:PropertyDefinition[]) {
   if (!row.ledger) return;
   const columns = Object.entries(exportedPropertyColumns(Object.keys(row.values)))
-    .filter(([,header]) => row.values[header] !== '');
+    .filter(([,header]) => row.values[header] !== '')
+    .map(([field,header]) => ({key:field.slice(9),header}));
   if (!columns.length) return;
   const history = row.ledger.tables.contact_history.toSorted((a,b) =>
     Number(a.occurred_at)-Number(b.occurred_at) || String(a.id).localeCompare(String(b.id)))
     .map(({kind,detail}) => ({kind:String(kind),detail:String(detail)}));
-  const values = propertyPersonalisation(definitions,propertyFields({},history));
-  for (const [field,header] of columns) {
-    const key = field.slice(9);
+  const relevant = definitions.filter(definition => columns.some(({key}) => key === definition.key));
+  const values = propertyPersonalisation(relevant,propertyFields({},history));
+  for (const {key,header} of columns) {
     if (!Object.hasOwn(values,key)) {
       row.warnings.push(`Define property "${key}" in this installation to read its restored history. CSV display values are not imported separately.`);
     } else if (values[key] !== row.values[header]) {

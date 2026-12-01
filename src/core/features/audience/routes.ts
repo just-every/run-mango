@@ -40,7 +40,18 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
       ...(columns.length ? {propertyColumns: columns.map(({key, label}) => ({key, label}))} : {}),
     });
   });
-  routes.get('/contacts/consent',async c=>{const description=await loadSignupDescription(platform);return c.json({...description,propertyColumns:await audiencePropertyColumns(database),mode:await loadOptInMode(database,'manual'),sms:description.sms?{...description.sms,available:true,category:programme(platform).category}:{available:false,detail:platform.config.modules.sms.enabled?'SMS transport is unavailable.':platform.config.modules.sms.detail}});});
+  routes.get('/contacts/consent', async context => {
+    const description = await loadSignupDescription(platform);
+    const canEnterContact = hasPermission(contactPrivacyRole(context.get('operator')), 'contact.subscribe');
+    return context.json({
+      ...description,
+      ...(canEnterContact ? {propertyColumns: await audiencePropertyColumns(database)} : {}),
+      mode: await loadOptInMode(database, 'manual'),
+      sms: description.sms
+        ? {...description.sms, available: true, category: programme(platform).category}
+        : {available: false, detail: platform.config.modules.sms.enabled ? 'SMS transport is unavailable.' : platform.config.modules.sms.detail},
+    });
+  });
   routes.get('/contacts/search', async context => {
     const query=z.object({address:z.string().trim().min(2).max(320)}).safeParse(context.req.query());
     if(!query.success)return context.json({error:'invalid_search'},400);

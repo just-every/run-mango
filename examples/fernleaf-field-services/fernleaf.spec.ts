@@ -4,7 +4,7 @@ import { productConfig as example } from './config';
 import { kioskInstallation } from '../../tests/go-live/kiosk-harness';
 import { confirmationLink, messagesFor, responseJson } from '../../tests/go-live/resubscribe-support';
 import { openPage } from '../../tests/support/navigation';
-import { parseCsv } from '../../src/core/features/audience/csv';
+import { encodeCsv, parseCsv } from '../../src/core/features/audience/csv';
 
 async function downloadCsv(page: Page, name: string) {
   const [download] = await Promise.all([
@@ -27,7 +27,6 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
   let fullCsv: string, selectedCsv: string;
   try {
     const headers = {Origin: url, Cookie: cookie};
-    await responseJson(await site.call('/api/settings/sender', undefined, headers), 200);
     const savedSender = await page.request.put(url + '/api/settings/sender', {headers, data: {
       displayName: example.productName, fromEmail: 'newsletter@example.test',
       replyToEmail: 'reply@example.test', physicalAddress: '123 Test Street, Portland OR 97201',
@@ -42,7 +41,7 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
     const background = `rgb(${accent.join(', ')})`;
     const submit = page.getByRole('button', {name: 'Request confirmation'});
     await expect(submit).toHaveCSS('background-color', background);
-    await page.getByLabel('Email address (required)').fill(reader);
+    await page.getByRole('textbox', {name: /email address/i}).fill(reader);
     await page.getByRole('checkbox', {name: new RegExp(example.productName)}).check();
     const requested = page.waitForResponse(response => new URL(response.url()).pathname === '/subscribe' && response.request().method() === 'POST');
     await submit.click();
@@ -51,7 +50,7 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
     expect(pending).toEqual([{email_status: 'pending'}]);
     const messages = await messagesFor(site, reader);
     expect(messages).toHaveLength(1);
-    await openPage(page, confirmationLink(site, messages[0]));
+    await page.goto(confirmationLink(site, messages[0]));
     await expect(page.getByText(example.readerSignup!.confirmationText)).toBeVisible();
     const confirm = page.getByRole('button', {name: 'Confirm subscription'});
     await expect(confirm).toHaveCSS('background-color', background);
@@ -107,6 +106,20 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
     selectedCsv = await downloadCsv(page, 'Download selected contacts CSV');
     expect(parseCsv(selectedCsv)).toEqual([expect.objectContaining({'email address': contactEmail, [column]: 'Eastside'})]);
 
+    const supportId = 'fernleaf-support';
+    await site.control('/_kiosk/open', {id:supportId});
+    const assigned = await page.request.put(url + `/api/operators/${supportId}/role`, {headers, data:{role:'support'}});
+    expect(assigned.status()).toBe(200);
+    const support = await site.control('/_kiosk/open', {id:supportId});
+    const maskedHeaders = {Cookie:support.cookie.split(';')[0]};
+    const masked = await responseJson(await site.call('/api/audience', undefined, maskedHeaders));
+    expect(masked.contacts).toHaveLength(full.length);
+    expect(masked).not.toHaveProperty('propertyColumns');
+    expect(masked.contacts.every((contact:Record<string,unknown>) => !('propertyValues' in contact))).toBe(true);
+    const maskedEntry = await responseJson(await site.call('/api/contacts/consent', undefined, maskedHeaders));
+    expect(maskedEntry).not.toHaveProperty('propertyColumns');
+    expect((await site.call('/api/audience/search?field=property&property='+key+'&value=Eastside', undefined, maskedHeaders)).status).toBe(403);
+
     const draft = await page.request.post(url + '/api/campaigns', {headers, data: {}});
     expect(draft.status()).toBe(201);
     const {campaignId} = await draft.json();
@@ -136,6 +149,10 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
       } else {
         const missing = await previewImport(csv, preset);
         expect(missing.rows[0].warnings).toContain(`property_not_found: ${key}; property skipped`);
+        const [row] = parseCsv(csv);
+        const multiplePhones = encodeCsv([Object.keys(row),Object.values({...row,phone:'+15035550101; +15035550102'})]);
+        const refused = await previewImport(multiplePhones, preset);
+        expect(refused.rows[0].reason).toContain('transfer multiple phone numbers');
       }
       await responseJson(await target.call('/api/settings/properties', {key,label,type:'list',options:crews}, options), 201);
       const preview = await previewImport(csv, preset);
@@ -145,6 +162,12 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
         expect(preview.rows[0].warnings).toContainEqual(expect.stringContaining('Contact ID is not imported'));
       } else {
         expect(preview.warnings).toEqual([]);
+        const rows = parseCsv(csv);
+        const projected = encodeCsv([Object.keys(rows[0]),...rows.map(row => Object.values(
+          row.email === contactEmail ? {...row,[column]:'West Hills'} : row,
+        ))]);
+        const report = await previewImport(projected, preset);
+        expect(report.warnings).toContainEqual(expect.stringContaining('Only the ledger value is restored'));
       }
       const {job} = await responseJson(await target.call('/api/audience/imports', {fingerprint:preview.fingerprint}, options));
       expect(job.state).toBe('completed');
