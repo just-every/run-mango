@@ -33,6 +33,7 @@
     "build:worker": "pnpm config:production && vite build",
     "export": "rer export",
     "import": "rer import",
+    "backup:check": "node scripts/check-backup.mjs",
     "verify:app": "node scripts/verification/run.mjs",
     "reset": "rer reset",
     "release": "rer release",

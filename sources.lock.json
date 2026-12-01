@@ -987,7 +987,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "adfc601fa3dd001efe804bae13d8b35177e036561a1496ea6833e757013c13a0",
+      "sha256": "6a41d6aebff6aada28db6d9ec6ab040c7f76447228fe55b513dc48ac13d448af",
       "executable": false
     },
     ".node-version": {
@@ -1699,7 +1699,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "a8263dfd66216399312712bef36bb716ef976eb87534c98fd4ed9f143ad43c2d",
+      "sha256": "87bac295507ae99afb6a7ad8f92348dc81e1db1d827712403d11c5b6539e2fea",
       "executable": false
     },
     "playwright.config.js": {
@@ -1820,6 +1820,10 @@
     },
     "scripts/build-delivery-artifact.mjs": {
       "sha256": "9dbc38b8fcfd40f9a15a6a76caa6b759ee31c2b4da450cc7a8aa071963b7b192",
+      "executable": false
+    },
+    "scripts/check-backup.mjs": {
+      "sha256": "f97a4531d4bfc9c3c052ab1615830d30540e4481b49b5c993d05a170f12172c2",
       "executable": false
     },
     "scripts/ci/chromium-probe.mjs": {

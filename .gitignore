@@ -24,6 +24,7 @@ wrangler.review.toml
 .task-*/
 .dev.vars
 .dev.vars.*
+exports/
 .seed/test-runtime/
 node_modules
 
