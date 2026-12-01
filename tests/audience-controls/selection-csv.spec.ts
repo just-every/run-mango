@@ -20,6 +20,8 @@ test('[CONT-010][CONT-014][CONT-022] selected CSV import preserves typed propert
       [...selectionHeaders, ...[...Object.keys(fields), 'unregistered'].map(key => `property:${key}`), selectionPropertyEncoding],
       ['source-contact', 'Casey Reader', 'casey@example.test', '+14165550122', 'pending', 'subscribed',
         ...Object.values(fields).map(value => JSON.stringify(value)), '"retained at source"', '1'],
+      ['source-restricted', 'Restricted Reader', 'restricted@example.test', '+14165550125', 'suppressed', 'unsubscribed',
+        '', '', '', '', '', '', '1'],
       ['source-multiple', 'Multiple Phones', 'multiple@example.test', '+14165550123; +14165550124', 'suppressed', 'non-subscribed',
         '', '', '', '', '', '', '1'],
     ]);
@@ -37,10 +39,13 @@ test('[CONT-010][CONT-014][CONT-022] selected CSV import preserves typed propert
     const imported = await destination.json('/api/audience/imports', {fingerprint:preview.fingerprint});
     expect(imported.job.state).toBe('completed');
     const {contacts} = await destination.json('/api/audience');
-    expect(contacts).toHaveLength(1);
-    expect(contacts[0]).toMatchObject({displayName:'Casey Reader', emailStatus:'non-subscribed', smsStatus:'non-subscribed'});
-    expect(contacts[0].id).not.toBe('source-contact');
-    const contact = await destination.json(`/api/contacts/${contacts[0].id}`);
+    expect(contacts).toHaveLength(2);
+    const casey = contacts.find((contact: {email:string}) => contact.email === 'casey@example.test');
+    expect(casey).toMatchObject({displayName:'Casey Reader', emailStatus:'non-subscribed', smsStatus:'non-subscribed'});
+    expect(casey.id).not.toBe('source-contact');
+    expect(contacts.find((contact: {email:string}) => contact.email === 'restricted@example.test'))
+      .toMatchObject({emailStatus:'suppressed', smsStatus:'unsubscribed'});
+    const contact = await destination.json(`/api/contacts/${casey.id}`);
     expect(contact.profile.properties).toMatchObject(fields);
     expect(contact.consent).toEqual([]);
     expect((await review()).fingerprint).toBe(preview.fingerprint);

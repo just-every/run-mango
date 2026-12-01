@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "3af8589ddc0e7dadfe244e6362e4461345a52fdbe51433fcd940c96984e1a09c",
+      "sha256": "fca7b2c19c6a3cb98e357490ef2918923efd1ba6220c23b861107d707abc5a07",
       "executable": false
     },
     "BASELINE.md": {
@@ -1799,7 +1799,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "c2fb9fa5f4420c68215e493d12742f8466473a24b110c9b4b3b837ed37db15a3",
+      "sha256": "9e5b86d4a72798b648d141bf0b7af66bcd17dff35db9da56e94637146764dca2",
       "executable": false
     },
     "RENDERING.md": {
@@ -2815,7 +2815,7 @@
       "executable": false
     },
     "src/base/lobby.ts": {
-      "sha256": "ca827c50f357a110153d94d5afa5116c99303abf2c2b5a292d4467636f134b07",
+      "sha256": "21809b4332c3884d972c69cdbec6fccc8d6c764e7b8e23f8567b52f6fc31c68a",
       "executable": false
     },
     "src/base/page-style.ts": {
@@ -3503,7 +3503,7 @@
       "executable": false
     },
     "src/core/features/audience/properties/import.ts": {
-      "sha256": "4bb566f255070316a578c842954e1b02bf4f6b495f0b5a46d91cf99b31e0ceaa",
+      "sha256": "ceecc1d3cadd34d105799cce9514703a6bc64ac8f1eb7ffda3768ba9690b5277",
       "executable": false
     },
     "src/core/features/audience/properties/merge.ts": {
@@ -8979,7 +8979,7 @@
       "executable": false
     },
     "tests/audience-controls/selection-csv.spec.ts": {
-      "sha256": "fdebad7f58fa99d967d0e52676c638718fc73e90a0a328fb89efb94e8239456d",
+      "sha256": "3bf164f911635118514bba7f046472a6ecefba2a8c69de85c02f529e5a15d0d5",
       "executable": false
     },
     "tests/audience-import/config.js": {
@@ -10063,7 +10063,7 @@
       "executable": false
     },
     "tests/newsletter-ui/representative-pages.journeys.ts": {
-      "sha256": "3c519321c208a0cdae92feb413c3f89a7a59c641d0069a2b4a5024e4d174debd",
+      "sha256": "a157c57093ffb581bf7ba71c7fa80076cb4064c38fb60b615ceba0408ec2ed21",
       "executable": false
     },
     "tests/newsletter-ui/sender-playwright.config.js": {

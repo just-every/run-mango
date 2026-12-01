@@ -5,8 +5,8 @@ import { rejectedResponse } from './rejected-response'
 // seed's floor art. Claimed, the button opens the app for a current session and
 // offers Sign in otherwise; before the owner's claim it is Finish setup. It
 // reveals no account details and works without JavaScript. Visual authority: the 12ui Lobby.
-// This file is copied unchanged to src/base by both maintained exporters.
-import { checkIdentity, type EditionIdentity } from './identity'
+// Mango renders its installation purpose above the shared setup status.
+import { checkIdentity, deploymentLine, type EditionIdentity } from './identity'
 import { admitted, baseOwnerClaim, setupState, type ClaimRead, type SetupState } from './setup-state'
 import { ink } from './theme-frame'
 
@@ -23,14 +23,15 @@ const STYLE = '*,*::before,*::after{box-sizing:border-box}html,body{margin:0;min
   + 'h1{margin:0;font-size:clamp(40px,6vw,68px);font-weight:inherit;line-height:1}'
   + '.lockup{display:inline-flex;align-items:center;gap:.3em;max-width:100%;color:var(--lobby-ink);text-decoration:none}.mark{flex:none;width:1.16em;height:1.16em;display:block}'
   + '.word{font-family:var(--rer-font-heading,var(--rer-font-body,inherit));font-weight:var(--rer-wordmark-weight,600);letter-spacing:var(--rer-wordmark-tracking,-.02em);line-height:1;text-wrap:balance}'
-  + '.line{margin:30px 0 0;font-size:25px;line-height:1.5;max-width:36ch;text-wrap:balance}'
+  + '.purpose{margin:30px 0 0;font-size:25px;line-height:1.5;max-width:36ch;text-wrap:balance}'
+  + '.line{margin:12px 0 0;font-size:17px;line-height:1.5;text-wrap:balance}'
   + '.btn{margin-top:36px;display:inline-flex;align-items:center;justify-content:center;gap:14px;min-height:58px;padding:0 32px;border-radius:var(--rer-button-radius,999px);'
   + 'background:linear-gradient(180deg,color-mix(in srgb,var(--lobby-accent) 90%,white),var(--lobby-accent));color:var(--lobby-accent-ink);text-decoration:none;font-size:19px;font-weight:600;letter-spacing:.005em;'
   + 'box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 14px 28px -16px color-mix(in srgb,var(--lobby-ink) 70%,transparent)}.btn svg{width:19px;height:19px}'
   + '.credit{margin:28px 0 0;font-size:15px;color:var(--rer-muted,#475569)}'
   + '.credit a{color:inherit;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px;text-decoration-color:color-mix(in srgb,var(--lobby-accent) 70%,var(--lobby-ink))}'
   + ':focus-visible{outline:3px solid var(--rer-focus,currentColor);outline-offset:3px;border-radius:4px}.btn:focus-visible{border-radius:var(--rer-button-radius,999px)}'
-  + '@media(max-width:640px){.door{padding:168px 16px 210px}.door-art{height:200px}h1{font-size:min(54px,11vw)}.line{font-size:21px;margin-top:26px}.btn{margin-top:32px;padding:0 30px;min-height:56px;font-size:18px}.credit{font-size:14px}}'
+  + '@media(max-width:640px){.door{padding:168px 16px 210px}.door-art{height:200px}h1{font-size:min(54px,11vw)}.purpose{font-size:21px;margin-top:26px}.btn{margin-top:32px;padding:0 30px;min-height:56px;font-size:18px}.credit{font-size:14px}}'
 
 const ARROW = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg>'
 const escape = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!))
@@ -59,7 +60,7 @@ export function lobbyHtml(identity: EditionIdentity, state: SetupState, loginHin
   return `<!doctype html><html lang="en" data-state="${state}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>`
     + `${iconHead}${identity.fonts ? `<link rel="stylesheet" href="${escape(identity.fonts)}">` : ''}<link rel="stylesheet" href="${escape(identity.theme)}"><style>${accentStyle(identity)}${STYLE}</style></head>`
     + `<body><main class="door">${art}<section class="door-card"><h1><a class="lockup" href="/"><img class="mark" src="${escape(identity.mark)}" alt=""><span class="word" data-rer-name>${product}</span></a></h1>`
-    + `<p class="line">${line}</p>${action}${ownerHelp}${credit}</section></main></body></html>`
+    + `<p class="purpose">${escape(deploymentLine(identity))}</p><p class="line">${line}</p>${action}${ownerHelp}${credit}</section></main></body></html>`
 }
 
 const loopbackHost = /^(?:localhost|127\.0\.0\.1|\[::1\]|(?:[a-z0-9-]+\.)+localhost)$/

@@ -9,14 +9,14 @@ import {selectionPropertyEncoding} from '../selection-csv';
  * remains under the existing import policy. A mapped value grants no consent. */
 export function importPropertyValues(row:NormalizedImportRow,definitions:PropertyDefinition[]) {
   const fields:Record<string,unknown>=Object.create(null);
+  const selectionJson = row.values[selectionPropertyEncoding] === '1';
   for(const key of Object.keys(row.propertyColumns??{})){
     const value=row.values['property:'+key],definition=definitions.find(d=>d.key===key);
+    // A blank selection cell has no exported value. Leave existing values alone.
+    if (selectionJson && value === '') continue;
     if(!definition){row.warnings.push(`property_not_found: ${key}; property skipped`);continue;}
     try{
-      if (row.values[selectionPropertyEncoding] === '1') {
-        // A blank cell in a selection means no exported value. Leave existing values alone.
-        if (value !== '') fields[key] = validateProperty(definition, JSON.parse(value));
-      } else fields[key]=validateProperty(definition,value,'import');
+      fields[key] = selectionJson ? validateProperty(definition, JSON.parse(value)) : validateProperty(definition, value, 'import');
     }
     catch(error){row.warnings.push(`${error instanceof Error&&error.name!=='SyntaxError'?error.message:`property_invalid_json: ${key}`}; property skipped`);}
   }
