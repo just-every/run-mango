@@ -42,7 +42,7 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
         blocking: blockingEligibility.size > 0,
         detail: blockingEligibility.size
           ? `Source eligibility changed during approval: ${[...blockingEligibility].join(', ')}.`
-          : 'Every frozen candidate was rechecked against commerce, dormancy, consent, and frequency policy.',
+          : 'Every frozen candidate was rechecked against commerce, inactivity, consent, and frequency policy.',
       });
       if (audience.status === 'ok') checkResult.checks.push({
         kind: 'audience.eligible',

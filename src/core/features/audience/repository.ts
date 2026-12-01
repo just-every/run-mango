@@ -230,6 +230,42 @@ export function createAudienceRepository(database: Database) {
       return {noHistory:coverage?.started!=null&&!coverage.hasHistory&&coverage.started>cutoff,importedOpens:Boolean(opens)};
     },
 
+    /** Use original activity times and give contacts with no history a full initial window. */
+    async hasRecentEngagement(contactId: string, now: Date, cutoff: number) {
+      const row = await database.$client.prepare(`WITH move_in AS (
+        SELECT MIN(a.applied_at) started_at, MAX(h.has_history) has_history
+        FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id
+        WHERE h.contact_id=?1 AND a.state='applied' AND a.applied_at<=?3
+      )
+      SELECT 1 WHERE EXISTS (
+        SELECT 1 FROM link_click_facts f JOIN recipient_steps r ON r.id=f.recipient_step_id
+        WHERE r.contact_id=?1 AND f.automated=0 AND f.occurred_at>?2 AND f.occurred_at<=?3
+      ) OR EXISTS (
+        SELECT 1 FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id
+        WHERE f.contact_id=?1 AND f.kind='click' AND f.occurred_at>?2 AND f.occurred_at<=?3 AND a.state='applied' AND a.applied_at<=?3
+      ) OR EXISTS (
+        SELECT 1 FROM commerce_orders WHERE contact_id=?1 AND was_qualifying=1 AND purchased_at>?2 AND purchased_at<=?3
+      ) OR EXISTS (
+        SELECT 1 FROM contact_history
+        WHERE contact_id=?1 AND kind IN ('incumbent-click','incumbent-order') AND occurred_at>?2 AND occurred_at<=?3
+      ) OR EXISTS (
+        SELECT 1 FROM sms_compliance_replies WHERE contact_id=?1 AND channel='sms' AND occurred_at>?2 AND occurred_at<=?3
+      ) OR EXISTS (
+        SELECT 1 FROM consent_evidence
+        WHERE contact_id=?1 AND capture_method IN ('hosted-signup-form','embedded-signup-form','kiosk','hosted-sms-signup')
+          AND occurred_at>?2 AND occurred_at<=?3
+      ) OR EXISTS (
+        SELECT 1 FROM contacts c CROSS JOIN move_in WHERE c.id=?1 AND (
+          (move_in.has_history=0 AND move_in.started_at>?2)
+          OR (move_in.started_at IS NULL AND c.created_at>?2 AND c.created_at<=?3 AND NOT EXISTS (
+            SELECT 1 FROM contact_history WHERE contact_id=?1 AND kind IN ('incumbent-click','incumbent-order','incumbent-open')
+              AND occurred_at<=?3
+          ))
+        )
+      )`).bind(contactId,cutoff,now.getTime()).first();
+      return Boolean(row);
+    },
+
     async listConsent(contactId: string) {
       const [evidence,links]=await Promise.all([
         database.select().from(consentEvidence).where(eq(consentEvidence.contactId, contactId)).orderBy(desc(consentEvidence.occurredAt)),

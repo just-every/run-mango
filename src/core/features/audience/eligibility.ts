@@ -2,7 +2,7 @@ import {propertyRuleIssue} from './properties/rule-validation';
 import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/rules';
 import {createRuleMatcher} from './rule-matcher';
 import {segmentAvailability} from './segment-availability';
-import {readDormancyPolicy} from './dormancy-policy';
+import {engagementWindowDays,readCampaignInactivityPolicy,type CampaignInactivityPolicy} from './dormancy-policy';
 import { contactPersonalisation } from './contact-personalisation';
 import {productCoverage,ruleCoverage,type CoverageStore} from './source-coverage';
 import {commerceExclusions} from './commerce-exclusions';
@@ -85,12 +85,17 @@ export async function selectedChannel(
 }
 
 export function createAudienceEligibility(repository: AudienceRepository, store: Store, isSuppressed: (channel: Channel, destination: string) => Promise<boolean>) {
-  async function dormancy(contactId:string,now:Date,policyJson?:string) {
-    const policy=readDormancyPolicy(policyJson),cutoff=now.getTime()-policy.windowDays*dayMs;
+  async function inactivity(contactId:string,now:Date,policy:CampaignInactivityPolicy) {
+    const cutoff=now.getTime()-policy.windowDays*dayMs;
     const [last,history]=await Promise.all([repository.lastQualifyingActivity(contactId,now),repository.importedHistoryWindow(contactId,now,cutoff)]);
     const dormant=(!last||last.getTime()<cutoff)&&!history.noHistory;
     const openOnly=dormant&&history.importedOpens;
-    return {dormant,noHistory:history.noHistory,openOnly,excluded:policy.enabled&&dormant&&!(policy.includeOpenOnly&&openOnly)};
+    const status={dormant,noHistory:history.noHistory,openOnly};
+    if(policy.enabled&&dormant&&!(policy.includeOpenOnly&&openOnly)) return {...status,exclusion:'dormant' as const};
+    if(policy.engagedOnly&&!await repository.hasRecentEngagement(contactId,now,now.getTime()-engagementWindowDays*dayMs)) {
+      return {...status,exclusion:'unengaged' as const};
+    }
+    return {...status,exclusion:undefined};
   }
   async function recheckHandoffEligibility(input: {
     contactId: string;
@@ -120,8 +125,12 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     if (contact.mergeLock) return {eligible:false as const,reason:'contact-merging',detail:'The contact is being merged.'};
     const channelData = await selectedChannel(repository, contact.id, input.channel, now, isSuppressed);
     if (!channelData) return { eligible: false as const, reason: 'channel-not-subscribed', detail: 'Only a subscribed destination with confirmed consent is eligible for marketing.' };
-    if ((await dormancy(contact.id,now,input.dormancyPolicyJson)).excluded) {
+    const {exclusion}=await inactivity(contact.id,now,readCampaignInactivityPolicy(input.dormancyPolicyJson));
+    if (exclusion==='dormant') {
       return { eligible: false as const, reason: 'dormant', detail: 'No click, order, or consent change was recorded in the dormancy window.' };
+    }
+    if (exclusion==='unengaged') {
+      return { eligible: false as const, reason: 'unengaged', detail: `No human click, order, SMS reply or form submission was recorded in the last ${engagementWindowDays} days.` };
     }
     if (input.frequencyWindowMs && input.lastMarketingAt && now.getTime() - input.lastMarketingAt.getTime() < input.frequencyWindowMs) {
       return { eligible: false as const, reason: 'frequency-window', detail: 'The channel frequency window has not elapsed.' };
@@ -185,6 +194,8 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
     const contacts = await repository.listContacts();
     const counts = new Map<string, number>();
+    const inactivityPolicy=readCampaignInactivityPolicy(input.dormancyPolicyJson);
+    if(inactivityPolicy.engagedOnly)counts.set('unengaged',0);
     const candidates: FrozenCandidate[] = [];
     let candidateCount = 0, openOnlyCount=0;
     const noHistoryContactIds:string[]=[],dormancyIncludedContactIds:string[]=[];
@@ -196,8 +207,9 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
       matchedContactIds.push(contact.id);
       const reasons = new Set<string>();
       for(const rule of parsed.exclusions)if(await matcher.predicateMatches(contact.id,rule.predicate,contact))reasons.add(rule.reason);
-      const inactivity=await dormancy(contact.id,input.now,input.dormancyPolicyJson);
-      if(inactivity.excluded){reasons.add('dormant');if(inactivity.openOnly)openOnlyCount++;}
+      const inactivityStatus=await inactivity(contact.id,input.now,inactivityPolicy);
+      if(inactivityStatus.exclusion)reasons.add(inactivityStatus.exclusion);
+      if(inactivityStatus.exclusion==='dormant'&&inactivityStatus.openOnly)openOnlyCount++;
       for (const reason of commerceExclusions(await store.sourceRecords(contact.id), products, input.now)) reasons.add(reason);
       if (contact.mergeLock) reasons.add('contact-merging');
       const channels = Object.fromEntries((await Promise.all(input.channels.map(async (channel) => [channel, await selectedChannel(repository, contact.id, channel, input.now, isSuppressed)] as const)))
@@ -211,8 +223,8 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
       }
       for(const reason of reasons) counts.set(reason,(counts.get(reason)??0)+1);
       if(reasons.size || !Object.keys(channels).length) continue;
-      if(inactivity.noHistory)noHistoryContactIds.push(contact.id);
-      if(inactivity.dormant)dormancyIncludedContactIds.push(contact.id);
+      if(inactivityStatus.noHistory)noHistoryContactIds.push(contact.id);
+      if(inactivityStatus.dormant)dormancyIncludedContactIds.push(contact.id);
       candidates.push({ contactId: contact.id, contactIdentityKey: contact.id, channels });
     }
     if (freshnessIssues.length) {

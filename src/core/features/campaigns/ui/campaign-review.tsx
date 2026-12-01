@@ -56,7 +56,7 @@ export function CampaignReviewPage() {
   const [validationRequest, setValidationRequest] = useState(0);
   const [testErrors, setTestErrors] = useState<FieldErrors>({});
   const [actionBlockers, setActionBlockers] = useState<ApprovalBlocker[]>();
-  const [busy, setBusy] = useState<'save' | 'approve' | 'test' | 'reload' | 'acknowledge' | undefined>();
+  const [busy, setBusy] = useState<'save' | 'approve' | 'test' | 'reload' | 'acknowledge' | 'inactivity' | undefined>();
   const [needsCanonicalRead, setNeedsCanonicalRead] = useState(false);
   const [testChannel, setTestChannel] = useState<'email' | 'sms'>('email');
   const [testDestination, setTestDestination] = useState('');
@@ -301,7 +301,12 @@ export function CampaignReviewPage() {
             </ValidationForm>
             <TestSendHistory tests={testAccess.data?.tests??[]} />
           </Disclosure> : null}
-          {data.campaign.state==='draft'&&can('campaign.approve')?<DormancyControls campaignId={id} revisionId={revision.id} policyJson={revision.dormancyPolicyJson} disabled={Boolean(busy)||dirty||needsCanonicalRead} onSaved={async()=>{await reload();setActionBlockers(undefined);}}/>:null}
+          {data.campaign.state==='draft'&&can('campaign.approve')?<DormancyControls campaignId={id} revisionId={revision.id} policyJson={revision.dormancyPolicyJson} disabled={Boolean(busy)||dirty||needsCanonicalRead}
+            onSaving={saving=>setBusy(saving?'inactivity':undefined)}
+            onSaved={async()=>{
+              if(!await reload()){setNeedsCanonicalRead(true);throw new Error('Saved review is unavailable.');}
+              setActionBlockers(undefined);
+            }}/>:null}
           <AudienceSnapshot revision={revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
           <DeliveryPlan steps={data.steps} />
         </div>

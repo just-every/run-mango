@@ -3,7 +3,7 @@ import {parseStructuredRules,productIdsFromRules} from './rules';
 import type {LifecycleRepository} from './repository';
 import type {LifecycleRuntime} from './types';
 
-/** The same current source, consent and frequency view drives dispatch and ETA. */
+/** Dispatch and ETA recheck current facts against the approved revision's inactivity policy. */
 export function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date) {
   const rules=parseStructuredRules(envelope.inclusionRuleJson,envelope.exclusionRulesJson);
   return repository.lastMarketingAt(envelope.recipient.contactId,envelope.recipient.channel).then(lastMarketingAt=>runtime.audience.recheckHandoffEligibility({

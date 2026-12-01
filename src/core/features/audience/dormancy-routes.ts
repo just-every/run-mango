@@ -4,7 +4,7 @@ import type {Platform} from '@/core/shared/platform';
 import type {AuthVariables} from '@/core/features/auth/routes';
 import {effectiveRole} from '@/core/features/auth/product-roles';
 import {senderWriteAuthority,senderWriteGuard,SenderAuthorityChanged} from '@/core/features/settings/sender-authority';
-import {dormancyPolicySchema,installationDormancyPolicy} from './dormancy-policy';
+import {campaignInactivityPolicySchema,dormancyPolicySchema,installationDormancyPolicy} from './dormancy-policy';
 
 /** Policy changes and their operator audit share one native transaction. */
 export function createDormancyRoutes(platform:Platform) {
@@ -12,7 +12,7 @@ export function createDormancyRoutes(platform:Platform) {
   routes.get('/settings/audience-exclusions',async c=>c.json({policy:await installationDormancyPolicy(db)}));
   for(const campaign of [false,true]) {
     routes.put(campaign?'/campaigns/:id/dormancy':'/settings/audience-exclusions',async c=>{
-      const schema=campaign?z.object({revisionId:z.string().min(1),policy:dormancyPolicySchema}).strict():z.object({policy:dormancyPolicySchema.omit({includeOpenOnly:true})}).strict();
+      const schema=campaign?z.object({revisionId:z.string().min(1),policy:campaignInactivityPolicySchema}).strict():z.object({policy:dormancyPolicySchema.omit({includeOpenOnly:true})}).strict();
       const input=schema.safeParse(await c.req.json().catch(()=>null));
       if(!input.success)return c.json({error:'invalid_dormancy_policy'},400);
       const policy={...input.data.policy,includeOpenOnly:'includeOpenOnly' in input.data.policy?input.data.policy.includeOpenOnly:false};
