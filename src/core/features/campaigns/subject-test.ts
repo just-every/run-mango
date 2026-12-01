@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
+export const subjectTestLineSchema = z.string().trim().min(1, 'Enter a subject line.').max(250)
+  .refine(subject => !/[\u0000-\u001f\u007f]|\{\{|\}\}/.test(subject), 'Use a single line of plain text.');
+
 export const subjectTestSchema = z.object({
-  subjects: z.array(z.string().trim().min(1).max(250)
-    .refine(subject => !/[\u0000-\u001f\u007f]|\{\{|\}\}/.test(subject), 'Use a single line of plain text.'))
-    .min(2).max(8).refine(subjects => new Set(subjects).size === subjects.length, 'Enter distinct subject lines.'),
+  subjects: z.array(subjectTestLineSchema).min(2).max(8)
+    .refine(subjects => new Set(subjects).size === subjects.length, 'Enter distinct subject lines.'),
   audiencePercent: z.number().int().min(1).max(99),
   durationMinutes: z.number().int().min(1).max(43_200),
   minimumClickPercent: z.number().gt(0).max(100),
