@@ -107,6 +107,8 @@ test('[CAMP-015] calendar shows newsletter-local sends and a move opens an unapp
     const draft = await json(await site.call(`${detail}/review`, { cookie }), 200);
     expect(draft.revision).toMatchObject({ state: 'draft', approvedAt: null, contentDigest: null,
       emailBody: approvedBefore.revision.emailBody, inclusionRuleJson: approvedBefore.revision.inclusionRuleJson });
+    expect(await site.rows(`SELECT last_editor_operator_id FROM campaign_revisions WHERE id='${draft.revision.id}'`))
+      .toEqual([{last_editor_operator_id:'go-live-owner'}]);
     expect(draft.revision.id).not.toBe(scheduled.revisionId);
     expect(draft.steps).toEqual([
       expect.objectContaining({ scheduledAt: movedDue.toISOString(), timezone: 'Australia/Brisbane',

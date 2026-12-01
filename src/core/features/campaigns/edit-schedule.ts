@@ -36,27 +36,27 @@ export async function moveScheduledStep(database: Database, campaignId: string, 
   // through the new revision so a stale request leaves no records behind.
   const writes = await db.batch([
     db.prepare(`INSERT INTO campaign_revisions (
-      id, campaign_id, version, state, name, email_subject, email_body, email_text, preheader, sms_body,
+      id, campaign_id, version, state, name, email_subject, subject_test_json, email_body, email_text, preheader, sms_body,
       audience_rule, sender_name, from_email, reply_to_email, sms_sender, physical_address, message_category,
       dormancy_policy_json, inclusion_rule_json, exclusion_rules_json, authored_exclusion_reasons_json,
-      source_types_json, tracking_enabled, utm_policy_json, created_at, updated_at)
+      source_types_json, tracking_enabled, utm_policy_json, last_editor_operator_id, created_at, updated_at)
       SELECT ?, c.id, (SELECT MAX(version) + 1 FROM campaign_revisions WHERE campaign_id = c.id), 'draft',
-        r.name, r.email_subject, r.email_body, r.email_text, r.preheader, r.sms_body,
+        r.name, r.email_subject, r.subject_test_json, r.email_body, r.email_text, r.preheader, r.sms_body,
         r.audience_rule, r.sender_name, r.from_email, r.reply_to_email, r.sms_sender, r.physical_address,
         r.message_category, r.dormancy_policy_json, r.inclusion_rule_json, r.exclusion_rules_json,
-        r.authored_exclusion_reasons_json, r.source_types_json, r.tracking_enabled, r.utm_policy_json, ?, ?
+        r.authored_exclusion_reasons_json, r.source_types_json, r.tracking_enabled, r.utm_policy_json, ?, ?, ?
       FROM campaigns c JOIN campaign_revisions r ON r.id = c.active_revision_id AND r.campaign_id = c.id
       JOIN campaign_steps s ON s.revision_id = r.id
       WHERE c.id = ? AND r.id = ? AND s.id = ? AND c.state = 'scheduled' AND r.state = 'approved'
         AND s.send_by_at > ? AND s.scheduled_at <> ?
         AND NOT EXISTS (SELECT 1 FROM step_dispatches WHERE revision_id = r.id AND started_at IS NOT NULL)
         AND NOT EXISTS (SELECT 1 FROM campaign_revisions WHERE campaign_id = c.id AND state = 'draft')`)
-      .bind(revisionId, timestamp, timestamp, campaignId, move.revisionId, move.stepId, timestamp, scheduledAt),
+      .bind(revisionId, operatorId, timestamp, timestamp, campaignId, move.revisionId, move.stepId, timestamp, scheduledAt),
     db.prepare(`INSERT INTO campaign_steps (
-      id, revision_id, sequence, channel, timezone, scheduled_at, send_by_at, why_this_time, timing_origin,
+      id, revision_id, sequence, channel, timezone, schedule_mode, scheduled_at, send_by_at, why_this_time, timing_origin,
       created_at, updated_at)
       SELECT ids.value, draft.id, s.sequence, s.channel,
-        CASE WHEN s.id = ? THEN ? ELSE s.timezone END,
+        CASE WHEN s.id = ? THEN ? ELSE s.timezone END, s.schedule_mode,
         CASE WHEN s.id = ? THEN ? ELSE s.scheduled_at END,
         CASE WHEN s.id = ? THEN ? + s.send_by_at - s.scheduled_at ELSE s.send_by_at END,
         CASE WHEN s.id = ? THEN 'Rescheduled by the operator.' ELSE s.why_this_time END,

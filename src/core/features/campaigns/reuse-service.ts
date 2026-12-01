@@ -15,7 +15,7 @@ import { createRecurrenceService } from './recurrence-service';
 export type UnscheduledStep = { channel: 'email' | 'sms'; timezone: string; scheduleMode?: 'fixed' | 'recipient-local'; whyThisTime: string };
 type Snapshot = { composition: DraftComposition; stepSettings: UnscheduledStep[] };
 type Template = { id: string; name: string; composition_json: string; updated_at: number };
-const contentFields = ['emailSubject','emailBody','emailText','preheader','smsBody','senderName','fromEmail','replyToEmail','smsSender','physicalAddress','messageCategory','inclusionRuleJson','exclusionRulesJson','trackingEnabled','utmPolicyJson'] as const;
+const contentFields = ['emailSubject','subjectTest','emailBody','emailText','preheader','smsBody','senderName','fromEmail','replyToEmail','smsSender','physicalAddress','messageCategory','inclusionRuleJson','exclusionRulesJson','trackingEnabled','utmPolicyJson'] as const;
 
 export function createCampaignReuseService({ database, config }: Pick<Platform, 'database' | 'config'>) {
   const db = database.$client;
