@@ -8971,7 +8971,7 @@
       "executable": false
     },
     "tests/audience-controls/segment-fixture.ts": {
-      "sha256": "97fec8695744c01534121cebb385ab20d1adacbd64d47c6552d600b95428b1fa",
+      "sha256": "2f7687b3b34bb07d6d4c2b0ee8368094a4c3d1ad54799647fbd5b8946247d760",
       "executable": false
     },
     "tests/audience-controls/segment-journey.ts": {

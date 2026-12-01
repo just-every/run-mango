@@ -27,7 +27,9 @@ export async function segmentFixture() {
     const cookie=await site.open();
     await json(await site.call('/api/settings/sender',{method:'PUT',cookie,body:sender}),200);
     await site.control('/_golive/sender-evidence');
-    let {now}=await site.control('/_golive/clock',{hold:true});
+    // Keep the exact order-window boundaries fixed while the browser works.
+    // D1 compares commerce leases to wall time even when the Worker's clock is held.
+    let {now}=await site.control('/_golive/clock',{advanceMs:60*60_000,hold:true});
     const credential=await json(await site.call('/api/settings/integrations',{method:'POST',cookie,body:{name:'Synthetic garden customers',scopes:['contacts:write']}}),201);
     const headers={Authorization:`Bearer ${credential.token}`};
     const people:Array<{id:string;email:string}>=[];
