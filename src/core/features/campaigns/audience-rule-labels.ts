@@ -1,3 +1,4 @@
+import { predictionFields, predictionFieldNames } from '../insights/retention/prediction-fields';
 import type { InclusionRule } from '../lifecycle/rules';
 
 type Predicate = InclusionRule['predicates'][number];
@@ -25,6 +26,7 @@ export const audienceRuleFields = [
   ['contact', 'rfmFrequencyScore', 'RFM frequency score'],
   ['contact', 'rfmMonetaryScore', 'RFM monetary score'],
   ['contact', 'rfmMonetaryMinor', 'RFM monetary value (minor currency units)'],
+  ...predictionFieldNames.map(field => ['contact', field, predictionFields[field]] as const),
   ['order', 'count', 'Placed Order count'],
   ['order', 'boughtProductId', 'Bought product ID'],
   ['order', 'boughtCollectionId', 'Bought collection ID'],

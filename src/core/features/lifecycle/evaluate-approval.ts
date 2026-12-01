@@ -18,8 +18,8 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
       const checkResult = await runApprovalChecks({ snapshot, candidates, platform: runtime.platform, repository, now, prepared: preparation.value });
       const sourceIssues = audience.status !== 'ok' && 'sourceIssues' in audience ? audience.sourceIssues : undefined;
       checkResult.checks.push({
-        // This finding contains only source names and our closed reason
-        // vocabulary. Legacy resolution findings still get scrubbed on read.
+        // Only local condition details and closed source reasons are shown.
+        // Legacy resolution findings still get scrubbed on read.
         kind: sourceIssues?.length ? 'audience.source-freshness' : 'audience.resolution',
         status: audience.status === 'ok' ? 'passed' : 'blocked',
         blocking: audience.status !== 'ok',

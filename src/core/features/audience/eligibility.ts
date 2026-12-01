@@ -85,6 +85,17 @@ export async function selectedChannel(
 }
 
 export function createAudienceEligibility(repository: AudienceRepository, store: Store, isSuppressed: (channel: Channel, destination: string) => Promise<boolean>) {
+  // A live review reuses its observation time for all candidate rechecks.
+  // Any source change forces a fresh fit, and the handoff fence still verifies generation.
+  const forecasts = new WeakMap<Date, {generation:number; result:ReturnType<AudienceRepository['segmentPredictions']>}>();
+  async function predictions(now: Date, generation?: number) {
+    generation ??= await repository.sourceGeneration();
+    const cached = forecasts.get(now);
+    if (cached?.generation === generation) return cached.result;
+    const result = repository.segmentPredictions(now);
+    forecasts.set(now, {generation, result});
+    return result;
+  }
   async function dormancy(contactId:string,now:Date,policyJson?:string) {
     const policy=readDormancyPolicy(policyJson),cutoff=now.getTime()-policy.windowDays*dayMs;
     const [last,history]=await Promise.all([repository.lastQualifyingActivity(contactId,now),repository.importedHistoryWindow(contactId,now,cutoff)]);
@@ -106,13 +117,13 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     now?: Date;
   }) {
     const now = input.now ?? new Date();
-    const matcher=createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed));
     const sourceGeneration=await repository.sourceGeneration();
+    const matcher=createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed),()=>predictions(now,sourceGeneration));
     if(input.inclusionRule){const issue=propertyRuleIssue(await repository.segmentPropertyDefinitions(),input.inclusionRule,input.exclusionRules??[]);if(issue)return {eligible:false as const,reason:issue.error,detail:issue.error+': '+issue.property};}
     const products = input.productIds ?? (input.productId ? [input.productId] : []);
     const ruleSources=input.inclusionRule?[...flattenPredicates(input.inclusionRule),...(input.exclusionRules??[]).map(rule=>rule.predicate)].flatMap(predicateSourceTypes):[];
     const sourceTypes = [...new Set([...[...input.sourceTypes,...ruleSources].map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
-    const freshnessIssues = [...await store.freshness(sourceTypes, now), ...await productCoverage(store,products,now), ...(input.inclusionRule ? [...await ruleCoverage(store,input.inclusionRule,input.exclusionRules??[],now),...await segmentAvailability(repository,input.inclusionRule,input.exclusionRules??[])] : [])];
+    const freshnessIssues = [...await store.freshness(sourceTypes, now), ...await productCoverage(store,products,now), ...(input.inclusionRule ? [...await ruleCoverage(store,input.inclusionRule,input.exclusionRules??[],now),...await segmentAvailability(repository,input.inclusionRule,input.exclusionRules??[],matcher.predictions)] : [])];
     const contact = await repository.getContact(input.contactId);
     if (!contact) return await repository.findMerge(input.contactId)
       ? {eligible:false as const,reason:'contact-merged',detail:'The approved contact was merged. This recipient is excluded; approval never transfers to another contact.'}
@@ -181,8 +192,9 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     }
     const products = productIdsFromRules(parsed.inclusion, parsed.exclusions);
     const requiredSources = [...new Set([...parsed.sourceTypes.map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
-    const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now),...await segmentAvailability(repository,parsed.inclusion,parsed.exclusions)];
-    const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
+    const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed),()=>predictions(input.now));
+    const segmentIssues = await segmentAvailability(repository,parsed.inclusion,parsed.exclusions,matcher.predictions);
+    const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now)];
     const contacts = await repository.listContacts();
     const counts = new Map<string, number>();
     const candidates: FrozenCandidate[] = [];
@@ -215,14 +227,18 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
       if(inactivity.dormant)dormancyIncludedContactIds.push(contact.id);
       candidates.push({ contactId: contact.id, contactIdentityKey: contact.id, channels });
     }
-    if (freshnessIssues.length) {
-      const unavailable = freshnessIssues.filter((issue) => issue.reason === 'source-unavailable').map((issue) => issue.sourceType);
+    const issues = [...freshnessIssues, ...segmentIssues];
+    if (issues.length) {
+      const unavailable = issues.some(issue => issue.reason === 'source-unavailable');
       return {
         observedExclusions: [...counts.entries()].map(([reason,count])=>({reason,count})),
-        status: unavailable.length ? 'unavailable' as const : 'stale' as const,
-        sourceTypes: [...new Set(freshnessIssues.map((issue) => issue.sourceType))],
-        sourceIssues: freshnessIssues.map(({sourceType, reason}) => ({sourceType, reason})),
-        detail: freshnessIssues.map((issue) => issue.detail).join(' '),
+        status: unavailable ? 'unavailable' as const : 'stale' as const,
+        sourceTypes: [...new Set(issues.map(issue => issue.sourceType))],
+        sourceIssues: [
+          ...segmentIssues.map(({sourceType, reason, detail}) => ({sourceType, reason, ruleDetail:detail})),
+          ...freshnessIssues.map(({sourceType, reason}) => ({sourceType, reason})),
+        ],
+        detail: issues.map(issue => issue.detail).join(' '),
       };
     }
     return {

@@ -1,7 +1,7 @@
 import {validateProperty} from '../properties/validation';
 import {z} from 'zod';
 import type {Platform} from '@/core/shared/platform';
-import {readContactProfile} from '../contact-profile';
+import {createContactProfileReader} from '../contact-profile';
 import {readTypedProperty,propertyFields,propertyDefinitions} from '../properties/read';
 
 export const contactSearchSchema=z.object({field:z.enum(['email','phone','name','property','tag','segment','consent']).default('name'),value:z.string().trim().max(320).default(''),property:z.string().max(100).optional(),channel:z.enum(['email','sms']).default('email')});
@@ -32,9 +32,10 @@ export async function searchContacts(platform:Platform,input:ContactSearch) {
   const requested=Array.isArray(wanted)?wanted:[wanted];
   const equal=(value:unknown)=>requested.some(want=>String(value).toLowerCase()===String(want).toLowerCase());
   const ids:string[]=[];
+  const readProfile = createContactProfileReader(platform);
   for(const row of rows) {
     if(input.field==='segment') {
-      const profile=await readContactProfile(platform,row.id);
+      const profile=await readProfile(row.id);
       if(!profile.segments.some(s=>s.id===input.value&&s.state==='member'))continue;
     } else {
       const values=propertyFields(fields.get(row.id)??{},history.get(row.id)??[]);

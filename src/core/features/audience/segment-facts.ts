@@ -1,4 +1,5 @@
 import {propertyDefinitions,propertyFields,propertyPersonalisation} from './properties/read';
+import { readPurchasePredictions } from '@/core/features/insights/retention/predictions';
 import { readContactRfm } from '@/core/features/insights/retention';
 
 /** Real local facts shared by the rule resolver, with no provider inference. */
@@ -6,6 +7,7 @@ export function createSegmentFacts(db:D1Database) {
   return {
     async propertyPersonalisation(contactId:string){if(!(await propertyDefinitions(db)).length)return {};const profile=await this.segmentProfile(contactId);return propertyPersonalisation(profile.definitions,profile.fields);},
     segmentPropertyDefinitions:()=>propertyDefinitions(db),
+    segmentPredictions:(now:Date)=>readPurchasePredictions(db,now),
     segmentRfm:(now:Date)=>readContactRfm(db,now),
     async segmentProfile(contactId:string) {
       const row=await db.prepare('SELECT fields_json fields,tags_json tags FROM integration_contact_profiles WHERE contact_id=?').bind(contactId).first<{fields:string;tags:string}>();

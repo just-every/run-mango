@@ -59,7 +59,6 @@ export const contactProfileJourney = async ({page,request},testInfo)=>{
       await expect(page.getByRole('region',{name:'Segment membership'})).toContainText('Harvest VIP');
       await expect(page.getByRole('region',{name:'Topics and channel consent'})).toContainText('newsletter');
       await expect(page.getByRole('region',{name:'Flow enrollments'})).toContainText('No flow enrollments.');
-      await expect(page.getByRole('region',{name:'Contact predictions'})).toContainText('Predictions not available.');
       const region=page.locator('section[aria-labelledby="timeline-title"]');
       await expect(region.locator('[data-timeline-kind="message-delivered"]')).toBeVisible();
       // Older facts stay reachable rather than being silently truncated.

@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { isPredictionField, predictionDateComparisons, predictionFieldNames, predictionNumberComparisons } from '@/core/features/insights/retention/prediction-fields';
 
 const comparator = z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'in', 'on', 'before', 'after', 'within_last', 'not_within_last']);
 const sourceType = z.enum(['campaign', 'contact', 'customer', 'product', 'variant', 'inventory', 'order', 'refund', 'cart', 'browsing']);
 const ruleValue = z.union([z.string(), z.number(), z.boolean(), z.array(z.string().min(1)).min(1)]);
 export const eventFilterSchema = z.object({field:z.string().min(1).max(160),comparator,value:ruleValue});
 export const contactRuleFields = ['id','email','displayName','emailStatus','smsStatus','property','tags','usState','zip','distanceMiles','consent','topic','clicked','paidMember',
-  'rfmStage','rfmRecencyDays','rfmRecencyScore','rfmFrequency','rfmFrequencyScore','rfmMonetaryScore','rfmMonetaryMinor'] as const;
+  'rfmStage','rfmRecencyDays','rfmRecencyScore','rfmFrequency','rfmFrequencyScore','rfmMonetaryScore','rfmMonetaryMinor', ...predictionFieldNames] as const;
 const predicate = z.object({
   sourceType,
   field: z.string().min(1).max(160),
@@ -20,7 +21,17 @@ const predicate = z.object({
   currency:z.string().regex(/^[A-Z]{3}$/).optional(),
 }).superRefine((value, context) => {
   const issue=(message:string)=>context.addIssue({code:'custom',message});
-  if(['on','before','after','within_last','not_within_last'].includes(value.comparator)&&!(value.sourceType==='contact'&&value.field==='property'))issue('Date comparisons require a defined contact property.');
+  const prediction = value.sourceType === 'contact' && isPredictionField(value.field);
+  if(['on','before','after','within_last','not_within_last'].includes(value.comparator)&&!(value.sourceType==='contact'&&(value.field==='property'||value.field==='predictedNextOrderDate')))issue('Date comparisons require a date field.');
+  if (prediction) {
+    if (value.field === 'predictedNextOrderDate') {
+      if (!predictionDateComparisons.some(comparison => comparison === value.comparator) || !z.iso.date().safeParse(value.value).success)
+        issue('Choose a UTC calendar date and an on, before or after comparison.');
+    } else if (!predictionNumberComparisons.some(comparison => comparison === value.comparator) || typeof value.value !== 'number' || value.value < 0 || (value.field === 'predictedChurnRisk' && value.value > 100)) {
+      issue('Use a numeric prediction comparison with a non-negative value (0 to 100 for churn risk).');
+    }
+    if (value.currency !== undefined) issue('Predicted spend uses USD.');
+  }
   if(value.sourceType==='campaign'&&(value.field!=='followup'||value.comparator!=='eq'||typeof value.value!=='string'||!value.value.trim()||value.value.length>160||value.lookbackDays!==undefined))issue('Use a valid saved follow-up audience.');
   if (value.sourceType === 'contact') {
     if (!(contactRuleFields as readonly string[]).includes(value.field) || (value.lookbackDays !== undefined && value.field!=='clicked')) issue('Use a recorded contact field; only clicks have a contact time window.');
@@ -77,7 +88,7 @@ export function productIdFromRules(inclusion: InclusionRule, exclusions: Exclusi
 }
 export function predicateSourceTypes(item:AudiencePredicate):string[] {
   if(item.sourceType==='campaign')return [];
-  if(item.sourceType==='contact')return ['usState','zip','distanceMiles'].includes(item.field)?['customer']:item.field.startsWith('rfm')?['order','refund']:[];
+  if(item.sourceType==='contact')return ['usState','zip','distanceMiles'].includes(item.field)?['customer']:(item.field.startsWith('rfm')||isPredictionField(item.field))?['order','refund']:[];
   return item.field==='boughtCollectionId'||item.field==='boughtCategory'?['order','product']:[item.sourceType];
 }
 export function parseStructuredRules(inclusionJson: string, exclusionJson: string) {

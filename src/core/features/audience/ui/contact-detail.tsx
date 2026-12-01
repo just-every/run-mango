@@ -1,3 +1,4 @@
+import {ContactPredictions} from './contact-predictions';
 import {ContactProperties} from './contact-properties';
 import {Can} from '@/core/features/auth/ui/permissions';
 import {ContactSupport} from '@/core/features/auth/ui/contact-support';
@@ -121,6 +122,6 @@ function ContactProfilePanels({data,reload}:{data:ContactDetail;reload:()=>Promi
       <p className="muted-copy">Calculated from current recorded facts using saved audience rules.</p>
     </section>
     <section className="panel" aria-label="Flow enrollments"><h2>Flow enrollments</h2><p>No flow enrollments.</p></section>
-    <section className="panel" aria-label="Contact predictions"><h2>Predictions</h2><p>Predictions not available.</p></section>
+    <ContactPredictions predictions={profile?.predictions} />
   </>;
 }

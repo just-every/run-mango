@@ -6,8 +6,9 @@ const sourceLabels: Record<string, string> = {
 };
 
 /** Authoring surfaces expose actionable status, never persisted provider diagnostics. */
-export function authoringSourceIssues(issues: readonly {sourceType: string; reason: string}[]) {
+export function authoringSourceIssues(issues: readonly {sourceType: string; reason: string; ruleDetail?: string}[]) {
   return [...new Set(issues.map(issue => {
+    if (issue.ruleDetail) return issue.ruleDetail;
     const source = Object.hasOwn(sourceLabels, issue.sourceType) ? sourceLabels[issue.sourceType] : 'Required store';
     if (issue.reason === 'source-unavailable') return `${source} source is unavailable. Check commerce settings and enable this source, then sync it.`;
     if (issue.reason === 'source-not-synced') return `${source} source has not synced successfully. Sync it before continuing.`;

@@ -1,5 +1,32 @@
 import type { RetentionDatabase, RetentionOrder } from './types';
 
+// Shared by retention reporting and forecasts so payment and erasure semantics agree.
+const qualifyingPurchases = `FROM commerce_orders o
+    JOIN commerce_order_amounts a ON a.provider_order_id=o.provider_order_id
+    JOIN contacts c ON c.id=o.contact_id
+    JOIN source_records s ON s.id=o.source_record_id
+    WHERE o.qualifying=1 AND o.cancelled_at IS NULL AND o.financial_status<>'VOIDED'
+      AND o.gross_amount_minor>a.reversed_minor AND o.purchased_at<=?1`;
+
+export type PurchasePeriod = {
+  contactId: string; period: 0 | 1 | 2; first: number; last: number;
+  orders: number; usdOrders: number; usdMinor: number;
+};
+
+/** Aggregate the three chronological windows in one snapshot. Forecasts need
+ * neither identity details nor order, product, or consent payloads. */
+export async function readPurchasePeriods(database: RetentionDatabase, now: number, holdoutFrom: number, calibrationFrom: number) {
+  const db = '$client' in database ? database.$client : database;
+  const result = await db.prepare(`SELECT o.contact_id contactId,
+    CASE WHEN o.purchased_at<=?3 THEN 0 WHEN o.purchased_at<=?2 THEN 1 ELSE 2 END period,
+    MIN(o.purchased_at) first, MAX(o.purchased_at) last, COUNT(*) orders,
+    COUNT(*) FILTER (WHERE o.currency='USD') usdOrders,
+    TOTAL(o.gross_amount_minor-a.reversed_minor) FILTER (WHERE o.currency='USD') usdMinor
+    ${qualifyingPurchases} AND c.merge_lock IS NULL GROUP BY o.contact_id,period`)
+    .bind(now,holdoutFrom,calibrationFrom).all<PurchasePeriod>();
+  return result.results;
+}
+
 type OrderRow = {
   id: string; contactId: string; contactName:string; purchasedAt: number; currency: string;
   gross: number; reversed: number; payload: string; refundPayloads: string; source: string | null; form: string | null;
@@ -11,11 +38,7 @@ type OrderRow = {
 export async function readOrders(database: RetentionDatabase, now: Date): Promise<RetentionOrder[]> {
   const db = '$client' in database ? database.$client : database;
   const result = await db.prepare(`WITH purchases AS (
-    SELECT o.*,c.display_name contactName,a.reversed_minor FROM commerce_orders o
-    JOIN commerce_order_amounts a ON a.provider_order_id=o.provider_order_id
-    JOIN contacts c ON c.id=o.contact_id
-    WHERE o.qualifying=1 AND o.cancelled_at IS NULL AND o.financial_status<>'VOIDED'
-      AND o.gross_amount_minor>a.reversed_minor AND o.purchased_at<=?1
+    SELECT o.*,c.display_name contactName,a.reversed_minor,s.payload ${qualifyingPurchases}
   ), first_orders AS (SELECT contact_id,MIN(purchased_at) first_at FROM purchases GROUP BY contact_id),
   captures AS (
     SELECT e.contact_id,e.capture_method,e.capture_source,
@@ -27,14 +50,14 @@ export async function readOrders(database: RetentionDatabase, now: Date): Promis
     FROM source_records s JOIN first_orders f ON f.contact_id=s.contact_id
     WHERE s.source_type='customer' AND s.occurred_at<=f.first_at
   ) SELECT o.provider_order_id id,o.contact_id contactId,o.contactName,o.purchased_at purchasedAt,o.currency,
-    o.gross_amount_minor gross,o.reversed_minor reversed,s.payload,
+    o.gross_amount_minor gross,o.reversed_minor reversed,o.payload,
     (SELECT json_group_array(fs.payload) FROM commerce_refunds f JOIN source_records fs ON fs.id=f.source_record_id
       WHERE f.provider_order_id=o.provider_order_id AND fs.source_type='refund' AND f.amount_minor>0) refundPayloads,
     CASE WHEN e.contact_id IS NOT NULL THEN e.capture_method||': '||e.capture_source ELSE g.provider END source,
     CASE WHEN instr(lower(e.capture_method),'form')>0 OR instr(lower(e.capture_method),'popup')>0
       OR instr(lower(e.capture_method),'landing')>0 OR instr(lower(e.capture_method),'kiosk')>0
       THEN e.capture_source ELSE NULL END form
-    FROM purchases o JOIN source_records s ON s.id=o.source_record_id
+    FROM purchases o
     LEFT JOIN captures e ON e.contact_id=o.contact_id AND e.position=1
     LEFT JOIN origins g ON g.contact_id=o.contact_id AND g.position=1
     ORDER BY o.contact_id,o.purchased_at,o.provider_order_id`).bind(now.getTime()).all<OrderRow>();

@@ -1,4 +1,5 @@
 import {matchesProperty} from './properties/comparison';
+import {isPredictionField} from '@/core/features/insights/retention/prediction-fields';
 import {rfmRuleValue} from '@/core/features/insights/retention';
 import type {AudiencePredicate, InclusionGroup} from '@/core/features/lifecycle/rules';
 import type {createAudienceRepository} from './repository';
@@ -12,10 +13,12 @@ const dayMs=86_400_000;
 type ChannelEvidence={consents:Array<{category:string}>}|undefined;
 
 /** Caches only within one review/handoff; no membership survives a fact change. */
-export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>) {
+export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>, readPredictions=()=>repository.segmentPredictions(now)) {
   const sourceCache=new Map<string,ReturnType<Store['sourceRecords']>>();
   const activityCache=new Map<string,ReturnType<Store['sourceActivities']>>();
   let rfm:ReturnType<Repository['segmentRfm']>|undefined;
+  let snapshot: ReturnType<Repository['segmentPredictions']> | undefined;
+  function predictions() { return snapshot ??= readPredictions(); }
   function records(id:string) {if(!sourceCache.has(id))sourceCache.set(id,store.sourceRecords(id));return sourceCache.get(id)!;}
   function activities(id:string) {if(!activityCache.has(id))activityCache.set(id,store.sourceActivities(id));return activityCache.get(id)!;}
   async function contactValue(id:string,p:AudiencePredicate,contact:Record<string,unknown>) {
@@ -71,6 +74,17 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
     if(p.sourceType==='campaign')return repository.followupMember(String(p.value),id);
     if(p.sourceType==='contact') {
       if(p.field==='property'){const profile=await repository.segmentProfile(id),definition=profile.definitions.find(d=>d.key===p.property);if(definition)return matchesProperty(definition,profile.fields,p,now);}
+      if (isPredictionField(p.field)) {
+        const forecast = await predictions();
+        if (forecast.status !== 'available') return false;
+        const value = forecast.values.get(id)?.[p.field];
+        if (typeof value === 'string' && typeof p.value === 'string') {
+          if (p.comparator === 'on') return value === p.value;
+          if (p.comparator === 'before') return value < p.value;
+          if (p.comparator === 'after') return value > p.value;
+        }
+        return matchesComparator(value, p.comparator, p.value);
+      }
       const value=await contactValue(id,p,contact);
       return p.field==='tags'?memberMatch(value as unknown[],p):matchesComparator(value,p.comparator,p.value);
     }
@@ -102,5 +116,5 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
     const results=await Promise.all([...group.predicates.map(p=>predicateMatches(id,p,contact)),...(group.groups??[]).map(child=>groupMatches(id,child,contact))]);
     return group.operator==='all'?results.every(Boolean):results.some(Boolean);
   }
-  return {predicateMatches,groupMatches};
+  return {predicateMatches,groupMatches,predictions};
 }

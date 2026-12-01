@@ -1,3 +1,4 @@
+import {purchasePredictionsJourney} from './predictions-journey';
 import {bulkRouteJourney} from './bulk.flow';
 import {bulkBrowserJourney} from './bulk-browser';
 import {audienceSummaryJourney} from './audience-summary-journey';
@@ -33,4 +34,9 @@ test("[AUD-010] campaign list and editor explain the saved nested inclusion and 
 test('[CONT-002] Channel status — complete acceptance',async({page},info)=>{
   test.setTimeout(240000);
   await channelStatusJourney(page,info);
+});
+
+test('[SEG-004] Prediction history gates, held-out error and saved audience membership',async({page})=>{
+  test.setTimeout(240000);
+  await purchasePredictionsJourney(page);
 });

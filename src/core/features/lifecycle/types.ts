@@ -80,7 +80,7 @@ export interface LifecycleAudience {
         candidates: FrozenCandidate[];
         exclusions: Array<{ reason: string; count: number }>;
       }
-    | { status: 'stale' | 'unavailable'; sourceTypes: string[]; detail: string; sourceIssues?: Array<{sourceType: string; reason: string}>; observedExclusions?: Array<{reason:string;count:number}> }
+    | { status: 'stale' | 'unavailable'; sourceTypes: string[]; detail: string; sourceIssues?: Array<{sourceType: string; reason: string; ruleDetail?: string}>; observedExclusions?: Array<{reason:string;count:number}> }
   >;
   recheckHandoffEligibility(input: {
     dormancyPolicyJson?:string;

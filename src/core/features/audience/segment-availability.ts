@@ -2,9 +2,21 @@ import {flattenPredicates,type InclusionRule,type ExclusionRule} from '@/core/fe
 import type {createAudienceRepository} from './repository';
 import type {SourceFreshnessIssue} from '@/core/features/store/service';
 import {hasZip} from './geo';
-export async function segmentAvailability(repository:ReturnType<typeof createAudienceRepository>,inclusion:InclusionRule,exclusions:ExclusionRule[]):Promise<SourceFreshnessIssue[]> {
+import {isPredictionField, predictionFields} from '@/core/features/insights/retention/prediction-fields';
+import type {createRuleMatcher} from './rule-matcher';
+export async function segmentAvailability(repository:ReturnType<typeof createAudienceRepository>,inclusion:InclusionRule,exclusions:ExclusionRule[],predictions:ReturnType<typeof createRuleMatcher>['predictions']):Promise<SourceFreshnessIssue[]> {
   const issues:SourceFreshnessIssue[]=[];
   const predicates=[...flattenPredicates(inclusion),...exclusions.map(rule=>rule.predicate)];
+  const forecastFields = new Set(predicates.filter(p => p.sourceType === 'contact').map(p => p.field).filter(isPredictionField));
+  if (forecastFields.size) {
+    const forecast = await predictions();
+    if (forecast.status === 'not-enough-history') {
+      issues.push({sourceType:'order', reason:'source-unavailable', detail:forecast.detail});
+    } else {
+      for (const field of forecastFields) if (!forecast.availableFields.has(field))
+        issues.push({sourceType:'order', reason:'source-unavailable', detail:`${predictionFields[field]} needs more qualifying order evidence.`});
+    }
+  }
   for(const p of predicates) {
     if(p.sourceType==='contact'&&p.field==='distanceMiles'&&!hasZip(p.originZip!))issues.push({sourceType:'customer',reason:'source-unavailable',detail:`Origin ZIP ${p.originZip} has no Census ZIP-area point; distance is unavailable.`});
     if(p.sourceType==='order'&&(p.field==='boughtCollectionId'||p.field==='boughtCategory')&&!await repository.segmentCatalogCoverage(p.field))issues.push({sourceType:'product',reason:'source-unavailable',detail:`${p.field==='boughtCollectionId'?'Collection':'Category'} purchase conditions require recorded catalog ${p.field==='boughtCollectionId'?'collection IDs':'categories'}; the connected source does not provide complete data.`});
