@@ -10255,7 +10255,7 @@
       "executable": false
     },
     "tests/support/campaign-asset-lifecycle.ts": {
-      "sha256": "1e038bc3d0983cb6e6ef4870fa8af844c919a045a920ca3f4e6231fb6a69d53b",
+      "sha256": "42d32aab8ff08d83fb04838ae35ff3de3bfca0c59a1d723bacb0663581155f27",
       "executable": false
     },
     "tests/support/designed-email.html": {

@@ -77,7 +77,9 @@ export async function campaignAssetLifecycle() {
       expect(new Uint8Array(Buffer.concat(parts.map((part: any) => Buffer.from(part.data, 'base64'))))).toEqual(bytes);
     }
     const stateDirectory = join(work, 'restored-state'), origin = 'https://restored-images.example.test';
-    destination = await installation(edge, signer, { token: site.runtime.token, stateDirectory, restore: true, origin });
+    // Seed the new destination from the empty migrated schema. Its restored data still
+    // lives in a separate, persistent directory that the next startup must reopen.
+    destination = await installation(edge, signer, { token: site.runtime.token, stateDirectory, restore: true, origin, reuseEmptySchema: true });
     const targetCookie = await destination.open(), target = transferDoor(destination, targetCookie);
     const id = await stageArchive(target, records);
     await json(await transferRequest(target, `imports/${id}/finalize`, { contentHash: records.at(-1).contentHash, archiveHash: records.at(-1).archiveHash }), 200);
