@@ -101,6 +101,7 @@ export function createAudienceImportService(platform: Platform) {
             AND EXISTS(SELECT 1 FROM ik_d1_stream_pages q JOIN ik_jobs k ON k.id=q.job_id WHERE q.stream_id=s.id AND k.checkpoint>0))))`)
         .bind(JSON.stringify(unwritten),context.destination,JSON.stringify(unfinished)).all<{email:string}>()).results.map(row=>row.email):[]);
       const source: SourceBundle = {records:[],artifacts,diagnostics:[]};
+      const klaviyoFiles = new Set(input.files.filter(file => file.preset === klaviyoListPreset).map(file => file.name));
       for (const [index,row] of normalized.rows.entries()) {
         const sourceId = `${input.origin?`${input.origin}:`:''}${artifacts.find(artifact=>artifact.name===row.file)!.sha256}:${index}:${row.file}:${row.row}`;
         // An opt-out-only line takes no contact effect: the import writes it when it starts (import-start).
@@ -124,7 +125,10 @@ export function createAudienceImportService(platform: Platform) {
             const current=state.targets.get(native.id);
             effects.set(sourceId,{targetKind:'contact',targetId:native.id,value:native.snapshot as unknown as Json,...(current?{expectedRevision:current.revision}:{})});
           } catch(error) { row.reason=error instanceof Error ? error.message : 'Invalid audience row.'; }
-        } else if (!row.reason) row.warnings.push('Duplicate destination combined with its most restrictive channel statuses in this import.');
+        } else if (!row.reason) {
+          row.warnings.push('Duplicate destination combined with its most restrictive channel statuses in this import.');
+          if (klaviyoFiles.has(row.file)) row.warnings.push('Profile fields from this duplicate row were retained in the source file only.');
+        }
         source.records.push({namespace:context.namespace,kind:'contact',sourceId,payload:row as unknown as Json,payloadHash:await sha256(canonicalJson(row)),artifactHash:artifacts.find(artifact=>artifact.name===row.file)!.sha256,location:{artifact:row.file,row:row.row}});
       }
       const plan = await planD1Import(source,{version:context.mappingVersion,map:record=>{

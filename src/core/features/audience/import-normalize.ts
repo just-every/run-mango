@@ -28,7 +28,7 @@ export function timestamp(value: string | undefined) {
   if (!value?.trim()) return null;
   value=value.trim();
   // Treat timezone-less CSV timestamps as UTC, never in the server timezone.
-  const normalized = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(value) ? value.replace(' ', 'T') + 'Z' : value;
+  const normalized = /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/.test(value) ? value.replace(' ', 'T') + 'Z' : value;
   const time = Date.parse(normalized);
   if (!Number.isFinite(time)) throw new Error(`Invalid timestamp: ${value}`);
   return time;
@@ -44,7 +44,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
     const isKlaviyoList = file.preset === klaviyoListPreset;
     const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping, file.preset);
     columns.push({name:file.name,headers,mapping});
-    for (const [index, original] of parseCsv(file.csv).entries()) {
+    for (const [index, original] of parseCsv(file.csv, !isKlaviyoList).entries()) {
       const values = { ...original };
       for (const [field, header] of Object.entries(mapping)) if(!field.startsWith('property:')||header)values[field] = original[header.trim().toLowerCase()] ?? '';
       let sourceRow:ReturnType<typeof csvSourceRow>|undefined;
@@ -69,17 +69,21 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           row.email = canonicalEmail(values.email) ?? '';
           row.phone = canonicalPhone(values.phone) ?? '';
           if (!row.email && !row.phone && !row.ledger?.tables.contact_phones?.length) throw new Error('An email address or E.164 phone number is required.');
-          const smsState = (raw: string) => {
-            const status = raw.trim().toLowerCase().replace(/[_\s]+/g, '-');
-            return isKlaviyoList && status === 'never-subscribed' ? 'non-subscribed' : statusAliases[status] ?? status;
-          };
-          row.smsStatus = smsState(values.sms_status || 'non-subscribed');
-          if (!Object.hasOwn(restrictiveRank, row.smsStatus)) throw new Error('Unknown source SMS status.');
-          // Explicit mapping cannot conceal another SMS column's restriction.
-          for(const [,raw] of Object.entries(original).filter(([header,value])=>Boolean(value)&&isSmsStatusHeader(header,file.preset))){
-            const status = smsState(raw);
-            if(!Object.hasOwn(restrictiveRank,status))throw new Error('Unknown source SMS status.');
-            if(restrictiveRank[status]>restrictiveRank[row.smsStatus])row.smsStatus=status;
+          if (sourceRow?.smsStatus) row.smsStatus = sourceRow.smsStatus;
+          else {
+            const smsState = (raw: string) => {
+              const status = raw.trim().toLowerCase().replace(/[_\s]+/g, '-');
+              return statusAliases[status] ?? status;
+            };
+            row.smsStatus = smsState(values.sms_status || 'non-subscribed');
+            if (!Object.hasOwn(restrictiveRank, row.smsStatus)) throw new Error('Unknown source SMS status.');
+            // Explicit mapping cannot conceal another SMS column's restriction.
+            for (const [header, raw] of Object.entries(original)) {
+              if (!raw || !isSmsStatusHeader(header)) continue;
+              const status = smsState(raw);
+              if (!Object.hasOwn(restrictiveRank, status)) throw new Error('Unknown source SMS status.');
+              if (restrictiveRank[status] > restrictiveRank[row.smsStatus]) row.smsStatus = status;
+            }
           }
           if (row.phone && row.smsStatus === 'subscribed' && file.preset !== 'mango') {
             const required = ['sms_brand','sms_program','sms_category','sms_frequency','sms_jurisdiction','sms_consent_text','sms_consent_version','sms_capture_method','sms_capture_source'];
