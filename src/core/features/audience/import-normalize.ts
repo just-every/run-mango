@@ -2,6 +2,7 @@ import type {SourceExtras} from '../move-in/source-api';
 import {csvSourceRow,sourcePresets} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
+import {klaviyoCountryMatches,klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRows, parseCsv } from './csv';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
@@ -40,7 +41,8 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
   for (const file of input.files) {
     if (!(file.preset in presetStatuses)) throw new Error(`Unknown CSV preset: ${file.preset}`);
     const headers = csvRows(file.csv)[0] ?? [];
-    const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping);
+    const isKlaviyoList = file.preset === klaviyoListPreset;
+    const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping, file.preset);
     columns.push({name:file.name,headers,mapping});
     for (const [index, original] of parseCsv(file.csv).entries()) {
       const values = { ...original };
@@ -51,7 +53,13 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
       try {
         if (original.__parse_error) throw new Error(original.__parse_error);
         // An opt-out whose address no contact holds carries only its portable identity (import-opt-out-lines).
-        if(Object.hasOwn(sourcePresets,file.preset)){sourceRow=csvSourceRow(file.preset,original,values);Object.assign(values,sourceRow.values);row.status=sourceRow.status;if(sourceRow.unknown)row.warnings.push('Unknown source subscription state; kept non-subscribed.');}
+        if (Object.hasOwn(sourcePresets, file.preset)) {
+          sourceRow = csvSourceRow(file.preset, original, values);
+          Object.assign(values, sourceRow.values);
+          row.status = sourceRow.status;
+          row.warnings.push(...sourceRow.warnings);
+          if (sourceRow.unknown) row.warnings.push('Unknown source subscription state; no consent inferred.');
+        }
         const optOuts = file.preset === 'mango' && values.ledger_json ? optOutLedger(JSON.parse(values.ledger_json)) : undefined;
         if (optOuts) { row.optOuts = optOuts; row.status = optOutStatus(optOuts); values.source_status = row.status; }
         else {
@@ -63,7 +71,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           row.smsStatus = statusAliases[smsStatus] ?? smsStatus;
           if (!Object.hasOwn(restrictiveRank, row.smsStatus)) throw new Error('Unknown source SMS status.');
           // Explicit mapping cannot conceal another SMS column's restriction.
-          for(const [,raw] of Object.entries(original).filter(([header,value])=>Boolean(value)&&isSmsStatusHeader(header))){
+          for(const [,raw] of Object.entries(original).filter(([header,value])=>Boolean(value)&&isSmsStatusHeader(header,file.preset))){
             const normalized=raw.trim().toLowerCase().replace(/[_\s]+/g,'-'),status=statusAliases[normalized]??normalized;
             if(!Object.hasOwn(restrictiveRank,status))throw new Error('Unknown source SMS status.');
             if(restrictiveRank[status]>restrictiveRank[row.smsStatus])row.smsStatus=status;
@@ -102,7 +110,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
               let reason=source.accepted?undefined:source.reason;
               if(/^(abuse|postmaster)@/i.test(row.email))reason='reserved-role-mailbox';
               const country=(values.country??'').trim().toUpperCase(),jurisdictions=(input.consent?.destinationJurisdiction??'').toUpperCase().split(/[,;\s]+/).filter(Boolean);
-              if(country&&!jurisdictions.includes(country))reason='outside-attested-jurisdiction';
+              if(country&&!jurisdictions.includes(country)&&!(isKlaviyoList&&klaviyoCountryMatches(country,jurisdictions)))reason='outside-attested-jurisdiction';
               const choices=[['CONFIRM_TIME',values.confirmed_at],['OPTIN_TIME',values.occurred_at],['LAST_CHANGED',values.last_changed]] as const;
               const selected=choices.find(([,value])=>Boolean(value?.trim()));
               const at=selected?timestamp(selected[1]):source.exportCreatedAt;
@@ -129,6 +137,6 @@ export const restrictiveRank: Record<string,number> = {subscribed:0,pending:1,'n
 
 const statusAliases: Record<string, string> = {
   cleaned: 'suppressed', bounced: 'suppressed', 'hard-bounce': 'suppressed',
-  complained: 'suppressed', blocked: 'suppressed', transactional: 'non-subscribed',
+  complained: 'suppressed', blocked: 'suppressed', transactional: 'non-subscribed', 'never-subscribed': 'non-subscribed',
   confirmed: 'subscribed', unconfirmed: 'pending', 'pending-confirmation': 'pending',
 };

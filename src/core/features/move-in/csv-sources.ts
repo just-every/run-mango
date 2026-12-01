@@ -2,7 +2,8 @@ import type {ImportInput} from '../audience/import-types';
 import {sha256} from '@/core/shared/ids';
 import {planAttestations,type PlannedAttestation} from './incumbent-attestation';
 import type {AttestationScope} from './incumbent-policy';
-export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo'};
+import {klaviyoListPreset,klaviyoListRow} from './klaviyo-list';
+export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo',[klaviyoListPreset]:'Klaviyo'};
 const key=(s:string)=>s.toLowerCase().replace(/[\s_-]/g,'');
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
@@ -16,6 +17,7 @@ const rank:Record<string,number>={subscribed:0,'non-subscribed':1,unsubscribed:2
 const list=(value:string|undefined)=>{if(!value)return [];const parsed=value.trim().startsWith('[')?JSON.parse(value):value.split(/[;,]/);if(!Array.isArray(parsed)||parsed.some(v=>typeof v!=='string'))throw new Error('Source tags and lists must be names.');return [...new Set(parsed.map(v=>v.trim()).filter(Boolean))];};
 /** Explicit source facts only. Missing and unfamiliar states never imply permission. */
 export function csvSourceRow(preset:string,raw:Record<string,string>,mapped:Record<string,string>) {
+  if(preset===klaviyoListPreset)return klaviyoListRow(raw,mapped);
   const fields=Object.fromEntries(Object.entries(raw).map(([name,value])=>[key(name),value]));
   const get=(...names:string[])=>names.map(n=>fields[key(n)]).find(v=>v?.trim())??'';
   const sourceStates=Object.entries(fields).filter(([name])=>['status','emailstatus','emailmarketingstatus','subscriptionstatus','subscriptionstate','emailconsent','emailconsentstatus'].includes(name)).map(([,v])=>v.trim().toLowerCase().replace(/\s+/g,'-')).filter(Boolean);
@@ -25,7 +27,7 @@ export function csvSourceRow(preset:string,raw:Record<string,string>,mapped:Reco
   for(const [name,state] of [['unsubscribed','unsubscribed'],['unsubscribedat','unsubscribed'],['emailunsubscribed','unsubscribed'],['bounced','suppressed'],['hardbounced','suppressed'],['suppressed','suppressed'],['issuppressed','suppressed']] as const)if(asserted(fields[name]??'')&&rank[state]>rank[status])status=state;
   const attributes=get('attributes','properties');let properties:Record<string,unknown>={...raw};
   if(attributes){const parsed=JSON.parse(attributes);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Source attributes must be an object.');properties={...properties,...parsed};}
-  return {status,unknown,values:{...mapped,email:mapped.email||get('email','email_address'),country:mapped.country||get('country','country_code'),display_name:mapped.display_name||get('name','full_name'),
+  return {status,unknown,warnings:[],values:{...mapped,email:mapped.email||get('email','email_address'),country:mapped.country||get('country','country_code'),display_name:mapped.display_name||get('name','full_name'),
     occurred_at:mapped.occurred_at||get('optin_time','consent_timestamp','email_consent_timestamp','subscribed_at'),confirmed_at:mapped.confirmed_at||get('confirm_time'),last_changed:mapped.last_changed||get('last_changed','updated_at'),
     source_properties_json:JSON.stringify(properties),source_tags_json:JSON.stringify(list(get('tags','tag'))),source_topics_json:JSON.stringify(list(get('lists','list_name','segments'))),source_status:sourceStates.join('; ')||'source-status-missing'}};
 }

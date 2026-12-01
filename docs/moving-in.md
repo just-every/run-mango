@@ -172,6 +172,12 @@ starts the reviewed contact import: it creates no campaign, flow or delivery.
 These presets read CSV files; they do not pull APIs or run parallel synchronization. SMS still requires its independent original evidence and never inherits
 an email subscription.
 
+## Klaviyo list or segment CSV
+
+In Klaviyo, open **Audience → Lists & segments**, choose the list or segment, then choose **Manage list** or **Manage segment → Export to CSV**. Select **Email**, **First Name**, **Last Name**, **Email Marketing Consent**, **Email Marketing Consent Timestamp** and **Email Suppressions**, along with any profile properties you want to keep. The suppression column matters because Klaviyo can report a suppressed profile as subscribed. To also move global suppressions outside this list, export **Audience → Profiles → View suppressed profiles** and apply that file first using **CSV: cleaned**. [Klaviyo export instructions](https://help.klaviyo.com/hc/en-us/articles/115005078687) · [Klaviyo migration instructions](https://help.klaviyo.com/hc/en-us/articles/4401830387099) · [Klaviyo consent and suppression](https://help.klaviyo.com/hc/en-us/articles/360037101072)
+
+In Mango, open **Audience → Import contacts**, upload the list or segment file and choose **Klaviyo list or segment CSV**. Preview the contact mapping, statuses and any rejected rows. Suppression takes precedence over consent, unsubscribe stays in force and never-subscribed profiles stay non-subscribed. Mango keeps the source timestamp and profile fields on the contact’s import history. If you can attest to the original email consent, complete **Source-held consent** and preview again. Where the suppression column is missing, subscribed rows stay non-subscribed. SMS uses its own evidence requirements. Press **Start import** and check the reconciliation report. This path has been tested with synthetic CSVs based on Klaviyo’s published format.
+
 ## Read an ActiveCampaign or Klaviyo API export
 
 The Import page can read one export using an Owner/Admin credential. Supply the

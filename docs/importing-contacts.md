@@ -9,7 +9,7 @@ Mango has exactly two kinds of import:
 - **Generic CSV.** You map your file's columns to Mango's fields. The presets are **CSV: subscribed**, **CSV: unsubscribed**, **CSV: cleaned**, **CSV: non-subscribed**, and the status each represents applies to the file's rows.
 - **Mango audience export.** A file you downloaded from Mango's own **Download contacts CSV** button. See [Backup and export](./backup-and-export.md).
 
-There are no named importers for other email services. Mango does not claim compatibility with any particular vendor's export; if your file is a CSV with an email column, use the generic import and review the suggested columns. The [move-in guide](./moving-in.md) explains documented file shapes tested with synthetic examples.
+Use the Klaviyo list or segment preset for CSV downloads from Klaviyo. For other CSVs with an email column, choose a generic preset and review the suggested columns. The [move-in guide](./moving-in.md) describes the supported exports and how to check them in preview.
 
 ## Limits and file rules
 
