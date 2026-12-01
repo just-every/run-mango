@@ -220,7 +220,7 @@ export function CampaignReviewPage() {
     setNotice(undefined);
     const response = await requestJson<{ revision?: Pick<Revision, 'id' | 'campaignId'>; review?: ReviewData; checksRefreshed?: boolean; error?: string; detail?:string; fields?: unknown; fieldErrors?: unknown; issues?: unknown }>(
       `/api/campaign-revisions/${revision.id}?review=true`,
-      { method: 'PATCH', body: JSON.stringify({...draft,steps:draft.steps.map(step=>({...step,scheduledAt:step.scheduledAt||undefined,sendByAt:step.sendByAt||undefined}))}) },
+      { method: 'PATCH', body: JSON.stringify({...draft,steps:draft.steps.map(({usesDefaultDeadline: _, ...step})=>({...step,scheduledAt:step.scheduledAt||undefined,sendByAt:step.sendByAt||undefined}))}) },
     );
     if (response.status < 300 && response.data.revision) {
       const saved = response.data.review;

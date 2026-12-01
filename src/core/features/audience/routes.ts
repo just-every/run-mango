@@ -1,5 +1,5 @@
 import {propertyDefinitions} from './properties/read';
-import {audiencePropertyColumns, withAudiencePropertyValues} from './properties/columns';
+import { audiencePropertyColumns } from './properties/columns';
 import {validatePropertyFields,editContactProperties} from './properties/write';
 import {PropertyError} from './properties/types';
 import {programme} from '@/core/features/sms/policy';
@@ -34,19 +34,16 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
 
   routes.get('/audience', async context => {
     const contacts = await service.list();
-    if (!hasPermission(contactPrivacyRole(context.get('operator')), 'contact.unmasked')) return context.json({contacts});
-    const columns = await audiencePropertyColumns(database);
-    return context.json({
-      contacts: await withAudiencePropertyValues(database, contacts, columns),
-      ...(columns.length ? {propertyColumns: columns.map(({key, label}) => ({key, label}))} : {}),
-    });
+    const unmasked = hasPermission(contactPrivacyRole(context.get('operator')), 'contact.unmasked');
+    const columns = unmasked ? await audiencePropertyColumns(database, contacts.map(contact => contact.id)) : {};
+    return context.json({ contacts, ...columns });
   });
   routes.get('/contacts/consent', async context => {
     const description = await loadSignupDescription(platform);
     const canEnterContact = hasPermission(contactPrivacyRole(context.get('operator')), 'contact.subscribe');
     return context.json({
       ...description,
-      ...(canEnterContact ? {propertyColumns: await audiencePropertyColumns(database)} : {}),
+      ...(canEnterContact ? {propertyColumns: (await audiencePropertyColumns(database)).propertyColumns} : {}),
       mode: await loadOptInMode(database, 'manual'),
       sms: description.sms
         ? {...description.sms, available: true, category: programme(platform).category}

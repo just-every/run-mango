@@ -108,6 +108,11 @@
     {
       "source": "examples/fernleaf-field-services/README.md",
       "reason": "Local example for source adopters"
+
+    },
+    {
+      "source": "examples/juniper-legal/README.md",
+      "reason": "Synthetic business adaptation for developers working from the source checkout"
     },
     {
       "source": "ACCEPTANCE.md",

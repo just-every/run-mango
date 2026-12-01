@@ -18,6 +18,7 @@ import { ReferralSettings } from './referral-settings';
 import { AudienceSignupTools } from './audience-signup-tools';
 import { AudienceSearch, type AudienceSearchResult, type BulkOptions } from './audience-search';
 import { AudienceBulk } from './audience-bulk';
+import type { AudiencePropertyColumns } from '../properties/columns';
 import './audience-search.css';
 
 function countByStatus(contacts: Contact[], channel: 'emailStatus' | 'smsStatus', status: string) {
@@ -27,7 +28,7 @@ function countByStatus(contacts: Contact[], channel: 'emailStatus' | 'smsStatus'
 export function AudiencePage() {
   const formatDate = useDateFormatter();
   const { can } = usePermissions();
-  const { data, error, loading, reload } = useResource<{ contacts: Contact[]; total?: number; propertyColumns?: {key: string; label: string}[] }>('/api/audience');
+  const { data, error, loading, reload } = useResource<AudiencePropertyColumns & { contacts: Contact[]; total?: number }>('/api/audience');
   const [result, setResult] = useState<AudienceSearchResult>();
   const [searching, setSearching] = useState(false);
   const [options, setOptions] = useState<BulkOptions>();
@@ -35,6 +36,7 @@ export function AudiencePage() {
   const [allMatching, setAllMatching] = useState(false);
   const selectVisible = useRef<HTMLInputElement>(null);
   const contacts = result?.contacts ?? data?.contacts ?? [];
+  const { propertyColumns = [], propertyValues } = result ?? data ?? {};
   const total = result?.total ?? data?.total ?? contacts.length;
   const selectedCount = allMatching ? total : selected.size;
   const visibleSelected = contacts.filter(contact => selected.has(contact.id)).length;
@@ -64,7 +66,7 @@ export function AudiencePage() {
           <AudienceExport />
         </div>
       </header>
-      <Can permission="contact.subscribe"><ManualEntryForm onSaved={() => { receiveResult(undefined); void reload(); }} /></Can>
+      <Can permission="contact.subscribe"><ManualEntryForm onSaved={completeBulk} /></Can>
       <section className="summary-grid" aria-label="Audience summary">
         <article className="summary-grid__tile summary-grid__tile--total"><span>Total contacts</span><strong>{data.total ?? data.contacts.length}</strong></article>
         <article className="summary-grid__tile summary-grid__tile--email"><span>Email subscribed</span><strong>{subscribedEmail}</strong></article>
@@ -94,10 +96,10 @@ export function AudiencePage() {
               <thead>
                 <tr>
                   <th scope="col">Contact</th>
-                  {data.propertyColumns?.map(column => <th key={column.key} scope="col">{column.label}</th>)}
                   <th scope="col">Email consent</th>
                   <th scope="col">SMS consent</th>
                   <th scope="col">Last activity</th>
+                  {propertyColumns.map(property => <th key={property.key} scope="col">{property.label}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -117,10 +119,12 @@ export function AudiencePage() {
                       <small>{contact.email}</small>
                       </div></div>
                     </th>
-                    {data.propertyColumns?.map(column => <td key={column.key} data-label={column.label}>{contact.propertyValues?.[column.key] ?? '—'}</td>)}
                     <td data-label="Email consent"><StatusPill value={contact.emailStatus} /></td>
                     <td data-label="SMS consent"><StatusPill value={contact.smsStatus} /></td>
                     <td data-label="Last activity">{formatDate(contact.lastActivityAt)}</td>
+                    {propertyColumns.map(property => <td key={property.key} data-label={property.label}>
+                      {propertyValues?.[contact.id]?.[property.key] || '—'}
+                    </td>)}
                   </tr>
                 ))}
               </tbody>

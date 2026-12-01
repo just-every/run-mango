@@ -62,9 +62,11 @@ export function localScheduleTime(instant: Date, timeZone: string) {
   return `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
 }
 
-export function localDayEnd(instant: Date, timeZone: string) {
+export const defaultSendByLocalTime = '23:59';
+
+export function localDateAtTime(instant: Date, timeZone: string, time: string) {
   const {year, month, day} = localParts(instant, timeZone);
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T23:59`;
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${time}`;
 }
 
 export function resolveLocalInstant(localDateTime: string, timeZone: string) {

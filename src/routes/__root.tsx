@@ -1,4 +1,4 @@
-import { lazy, useEffect } from 'react';
+import { lazy, useEffect, type CSSProperties } from 'react';
 import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router';
 import stylesheet from '../core/app/client/styles.css?url';
 import {MangoEditor, editorLeaf} from '@/core/features/editor/client';
@@ -15,7 +15,12 @@ function DocumentHydration() {
 }
 function Document() {
  useEffect(() => trackPointerFocus(), []);
- return <html lang="en"><head><HeadContent /></head><body><TimeZoneProvider><Outlet /><MangoEditor /><DocumentHydration /></TimeZoneProvider><Scripts /></body></html>;
+ const accent = productConfig.accentColor;
+ const colors = accent ? {
+  '--mango-installation-accent': accent,
+  '--mango-installation-accent-hover': `color-mix(in srgb, ${accent} 90%, #000)`,
+ } as CSSProperties : undefined;
+ return <html lang="en" style={colors}><head><HeadContent /></head><body><TimeZoneProvider><Outlet /><MangoEditor /><DocumentHydration /></TimeZoneProvider><Scripts /></body></html>;
 }
 export const Route = createRootRoute({
  head: () => ({

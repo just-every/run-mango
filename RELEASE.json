@@ -8,12 +8,19 @@
     "migrations/core/0112_brand_kit.sql",
     "migrations/core/0112_campaign_activity_segments.sql",
     "migrations/core/0112_campaign_approval_policy.sql",
+    "migrations/core/0112_campaign_calendar_occurrences.sql",
+    "migrations/core/0112_campaign_recurrence.sql",
+    "migrations/core/0112_campaign_subject_tests.sql",
     "migrations/core/0112_global_holdout.sql",
+    "migrations/core/0112_recipient_local_email.sql",
+    "migrations/core/0112_signup_form_analytics.sql",
     "migrations/core/0112_signup_landing_pages.sql",
+    "migrations/core/0112_signup_popup.sql",
     "migrations/core/0112_subscriber_preferences.sql",
     "migrations/core/0112_subscriber_referrals.sql",
     "migrations/core/0113_approved_preference_links.sql",
-    "migrations/core/0113_global_holdout_merges.sql"
+    "migrations/core/0113_global_holdout_merges.sql",
+    "migrations/core/0113_signup_popup_challenge.sql"
   ],
   "contractChanges": {
     "SEG-006": "Partial implementation of native campaign activity segments, with exact review and approval evidence for three seeded cohorts."

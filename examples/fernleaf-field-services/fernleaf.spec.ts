@@ -104,7 +104,7 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
     await page.getByLabel('Bulk action').selectOption('export');
     await page.getByRole('button', {name: 'Apply to selection'}).click();
     selectedCsv = await downloadCsv(page, 'Download selected contacts CSV');
-    expect(parseCsv(selectedCsv)).toEqual([expect.objectContaining({'email address': contactEmail, [column]: 'Eastside'})]);
+    expect(parseCsv(selectedCsv)).toEqual([expect.objectContaining({'email address': contactEmail, [`property:${key}`]: JSON.stringify(['Eastside'])})]);
 
     const supportId = 'fernleaf-support';
     await site.control('/_kiosk/open', {id:supportId});
@@ -152,13 +152,13 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
         const [row] = parseCsv(csv);
         const multiplePhones = encodeCsv([Object.keys(row),Object.values({...row,phone:'+15035550101; +15035550102'})]);
         const refused = await previewImport(multiplePhones, preset);
-        expect(refused.rows[0].reason).toContain('transfer multiple phone numbers');
+        expect(refused.rows[0].reason).toContain('Phone contains multiple identities');
       }
       await responseJson(await target.call('/api/settings/properties', {key,label,type:'list',options:crews}, options), 201);
       const preview = await previewImport(csv, preset);
       expect(preview.counts.rejected).toBe(0);
       if (preset === 'csv-non-subscribed') {
-        expect(preview.columns[0].mapping['property:'+key]).toBe('Property: '+key);
+        expect(preview.columns[0].mapping['property:'+key]).toBe('property:'+key);
         expect(preview.rows[0].warnings).toContainEqual(expect.stringContaining('Contact ID is not imported'));
         expect(preview.rows[0].warnings).toContainEqual(expect.stringContaining('reports email marketing status as subscribed. The reviewed import uses non-subscribed'));
       } else {
@@ -172,9 +172,10 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
       }
       const {job} = await responseJson(await target.call('/api/audience/imports', {fingerprint:preview.fingerprint}, options));
       expect(job.state).toBe('completed');
-      expect((await ledger()).contacts).toContainEqual(expect.objectContaining({
-        email: contactEmail, displayName: 'Taylor Grounds', propertyValues: {[key]:'Eastside'}, emailStatus,
-      }));
+      const restored = await ledger();
+      const contact = restored.contacts.find((item: {email:string}) => item.email === contactEmail);
+      expect(contact).toMatchObject({email: contactEmail, displayName: 'Taylor Grounds', emailStatus});
+      expect(restored.propertyValues[contact.id]).toEqual({[key]:'Eastside'});
     } finally {
       await target.runtime.close();
     }

@@ -63,10 +63,12 @@ function body({ heading, text, form, extraForm, links, shareLink, mark: drawn }:
     + `<main><div class="paper"><div class="paper-face">${face}</div>${pencil(480, 300, 59)}</div></main>`;
 }
 
+const accent = productConfig.accentColor;
+const styles = messageStyles + (accent ? `:root{--sun:${accent};--sun-hover:color-mix(in srgb,${accent} 90%,#000);--mango:${accent}}` : '');
 let styleHash: Promise<string> | undefined;
 /** The stylesheet's CSP hash, computed once, on the first page served. */
 function hashStyles() {
-  styleHash ??= crypto.subtle.digest('SHA-256', new TextEncoder().encode(messageStyles))
+  styleHash ??= crypto.subtle.digest('SHA-256', new TextEncoder().encode(styles))
     .then((digest) => btoa(String.fromCharCode(...new Uint8Array(digest))));
   return styleHash;
 }
@@ -74,7 +76,7 @@ function hashStyles() {
 /** The page's HTML and the headers that go with it: its one inline stylesheet is allowed by hash, and the only other
  * loads are the site's own font stylesheet and files (same origin), declared in the head as the root route does. */
 export async function renderMessagePage({ title, readerSignup, ...card }: MessagePage) {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${fontHead}<style>${messageStyles}</style></head><body${readerSignup ? ' class="reader-signup"' : ''}>${body(card)}</body></html>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${fontHead}<style>${styles}</style></head><body${readerSignup ? ' class="reader-signup"' : ''}>${body(card)}</body></html>`;
   const policy = `default-src 'none'; style-src 'self' 'sha256-${await hashStyles()}'; font-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
   return { html, headers: { 'Content-Security-Policy': policy } };
 }

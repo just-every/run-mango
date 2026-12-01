@@ -67,7 +67,7 @@ export function createRecurrenceService(database: Database, snapshot: (revisionI
       return;
     }
     const next = nextOccurrence(schedule);
-    const steps = [{ channel: 'email' as const, timezone: schedule.timezone,
+    const steps = [{ channel: 'email' as const, scheduleMode: 'fixed' as const, timezone: schedule.timezone,
       scheduledAt: new Date(schedule.nextSendAt).toISOString(), sendByAt: new Date(schedule.nextSendAt + sendWindowMs).toISOString(),
       whyThisTime: 'Newsletter recurrence.' }];
     const title = (saved.composition.name || 'Newsletter').slice(0, 147);

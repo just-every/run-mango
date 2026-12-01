@@ -17,14 +17,14 @@
   --ms-line: #e4dccb;
   /* Form control boundaries: 4.44:1 on paper, 4.22:1 on the ground. */
   --ms-control: #7d7666;
-  --ms-sun: #ffcf47;
-  --ms-sun-hover: #ffc21f;
+  --ms-sun: var(--mango-installation-accent, #ffcf47);
+  --ms-sun-hover: var(--mango-installation-accent-hover, #ffc21f);
   --ms-sun-soft: #ffe17a;
   --ms-sun-wash: #fff2cc;
   --ms-sun-line: #efd38a;
   --ms-amber: #8c5b0c;
   --ms-wait: #7a4f08;
-  --ms-mango: #f6b828;
+  --ms-mango: var(--mango-installation-accent, #f6b828);
   --ms-mango-deep: #e99a1c;
   --ms-leaf: #4f7d3e;
   --ms-leaf-deep: #2d6232;

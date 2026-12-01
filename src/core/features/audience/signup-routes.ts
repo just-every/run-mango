@@ -95,7 +95,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       context.header('Retry-After', String(clock!.remaining));
       return context.json({error:'rate_limited'},429);
     }
-    const recorded = await recordSignupFormView(db,context.req.raw,view.data,productConfig.readerSignup?.heading);
+    const recorded = await recordSignupFormView(db,context.req.raw,view.data,productConfig.readerSignup?.heading ?? productConfig.signupCopy?.heading);
     if (!recorded) return context.json({error:'signup_view_unavailable'},503);
     return context.json(recorded,201);
   });

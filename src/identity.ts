@@ -15,6 +15,7 @@ export const identity: EditionIdentity = {
   runSite: 'https://run-mango.com',
   installedHome: 'lobby',
   theme: '/rer-theme.css',
+  accentColor: productConfig.accentColor,
   mark: '/favicon.svg',
   band: '/brand/band.svg',
   fonts: '/fonts/fonts.css',

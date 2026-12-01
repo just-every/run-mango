@@ -1,7 +1,6 @@
 import {sendApprovalRequestMail} from '@/core/features/auth/approval-request-mail';
 import { runLifecycleCron, type LifecycleRuntime } from '@/core/features/lifecycle';
 import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
-import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
 import { createReferralRewards } from '@/core/features/audience/referral-rewards';
 import { summariseSignupRefusals } from '@/core/features/audience/signup-refusals';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';

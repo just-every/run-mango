@@ -9,8 +9,8 @@
   --rer-muted: #5c574f;
   --rer-border: #7d7666;
   --rer-focus: #1d1b17;
-  --rer-accent: #ffcf47;
-  --rer-accent-text: #1d1b17;
+  --rer-accent: var(--rer-brand-accent, #ffcf47);
+  --rer-accent-text: var(--rer-brand-accent-text, #1d1b17);
   --rer-link: #8c5b0c;
   --rer-font-body: Outfit, "Outfit Fallback", "Avenir Next", "Segoe UI", sans-serif;
   --rer-font-heading: Newsreader, "Newsreader Fallback", Georgia, serif;

@@ -1,5 +1,6 @@
 import { defaultMapping } from './import-types';
 import { klaviyoConsentFields, klaviyoListColumns, klaviyoListPreset } from '../move-in/klaviyo-list';
+import { isSelectionCsv } from './selection-csv';
 
 function headerKey(value: string) {
   return value.trim().toLowerCase().replace(/[_\s]+/g, '');
@@ -12,7 +13,7 @@ export function resolveHeaderMapping(headers: string[], selected: Record<string,
   return Object.fromEntries([...new Set([...Object.keys(defaultMapping), ...Object.keys(properties), ...Object.keys(selected)])].map(field => {
     const klaviyoAliases = preset === klaviyoListPreset ? klaviyoListColumns[field] ?? [] : [];
     const candidates = preset === klaviyoListPreset && klaviyoConsentFields.has(field) ? klaviyoAliases
-      : Object.hasOwn(selected, field) ? [selected[field]] : [...klaviyoAliases, ...(defaultMapping[field] ?? [properties[field]])];
+      : Object.hasOwn(selected, field) ? [selected[field]] : [...klaviyoAliases, ...(field === 'display_name' && isSelectionCsv(headers) ? ['Name'] : defaultMapping[field] ?? [properties[field]])];
     const header = candidates.map(alias => {
       if (!alias) return '';
       return headers.find(value => value.trim().toLowerCase() === alias.trim().toLowerCase())

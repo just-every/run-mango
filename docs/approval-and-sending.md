@@ -8,7 +8,7 @@ In the draft editor, **Selected channel steps** holds the schedule. Choose **Add
 
 - **IANA time zone**, which starts as your store time zone (`storeTimezone` in `src/ext/config.ts`, Australia/Brisbane by default);
 - **Local send date and time**, with a read-only **Resolved UTC send instant**;
-- **Local send-by date and time**, which defaults to 23:59 on the chosen day, with its own resolved UTC instant;
+- **Local send-by date and time**, with its own resolved UTC instant. The default is 23:59 on the chosen day unless the installation sets `defaultSendByLocalTime`. If the default falls at or before the send time, enter a later deadline;
 - **Why this time**, a short required note.
 
 For email, set **Delivery time basis** to **Each recipient's time zone** to use the same local send time and deadline in each recipient's zone. On a contact's page, **Email time zone** records the zone, how it was established and when. Review shows how many eligible email recipients will use the newsletter time zone because their location evidence is missing or older than 365 days. Approval locks the resolved send times and deadlines, so later contact edits do not move a queued message.

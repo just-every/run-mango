@@ -57,7 +57,7 @@ export async function createDraft(database: Database, composition: DraftComposit
     physicalAddress:parsed.physicalAddress!,messageCategory:parsed.messageCategory!,audienceRule:summarizeAudienceRules(activity.rules.inclusionRuleJson, activity.rules.exclusionRulesJson),
     ...activity.rules,sourceTypesJson:JSON.stringify(rules.sourceTypes),
     authoredExclusionReasonsJson:JSON.stringify(rules.exclusions.map(rule=>rule.reason)),
-    trackingEnabled:parsed.trackingEnabled ?? false,lastEditorOperatorId:operatorId,createdAt:now,updatedAt:now };
+    trackingEnabled:parsed.trackingEnabled ?? false,lastEditorOperatorId:origin ? null : actorId,createdAt:now,updatedAt:now };
   await savedEmailSize(database, revision, sizeOptions);
   const statements = [database.insert(campaigns).values({id:campaignId,state:'draft',activeRevisionId:revisionId,createdAt:now,updatedAt:now}),
     database.insert(campaignRevisions).values(revision),

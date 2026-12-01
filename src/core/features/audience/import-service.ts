@@ -1,7 +1,7 @@
 import {brevoReplayInput,isBrevoPreset} from '../move-in/brevo-contacts';
 import {recordBrevoImportCompletion} from '../move-in/brevo-completion';
 import {propertyDefinitions} from './properties/read';
-import {audiencePropertyColumns, withAudiencePropertyValues} from './properties/columns';
+import {audiencePropertyColumns} from './properties/columns';
 import {reportMangoPropertyColumns} from './properties/import';
 import {exportedPropertyColumns} from './import-mapping';
 import { apiImageReport } from '../move-in/incumbent-images';
@@ -163,8 +163,7 @@ export function createAudienceImportService(platform: Platform) {
       const {normalized,effects,source,plan,now}=await this.review(input,context,previewDb,options);
       // Preserve released cache keys for ordinary imports. Only mapped property
       // semantics affect a typed review; labels and unrelated definitions do not.
-      const mappedKeys=new Set(normalized.columns.flatMap(({headers,mapping})=>Object.entries({...exportedPropertyColumns(headers),...mapping})
-        .filter(([key,header])=>key.startsWith('property:')&&header).map(([key])=>key.slice(9))));
+      const mappedKeys=new Set(normalized.columns.flatMap(file=>Object.entries(file.mapping).filter(([key,header])=>key.startsWith('property:')&&header).map(([key])=>key.slice(9))));
       const definitions=mappedKeys.size?(await propertyDefinitions(previewDb)).filter(d=>mappedKeys.has(d.key)).map(({key,type,options})=>({key,type,options})).sort((a,b)=>a.key.localeCompare(b.key)):undefined;
       // Uploading the same Klaviyo CSV again gives its form a fresh nonce. The
       // contents, mapping, scope and answers still identify the same review.
@@ -174,7 +173,7 @@ export function createAudienceImportService(platform: Platform) {
       const reviewInput = klaviyoKeys.size && brevoInput.attestations ? {
         ...brevoInput,
         attestations: brevoInput.attestations.map(choice => {
-          if (!klaviyoKeys.has(choice.sourceKey)) return choice;
+          if (!klaviyoKeys.has(choice.sourceKey) || !('nonce' in choice)) return choice;
           const { nonce, ...answer } = choice;
           return answer;
         }),
@@ -245,16 +244,15 @@ export function createAudienceImportService(platform: Platform) {
     },
     async exportCsv() {
       const targets=await createAudienceImportTarget(platform.config.contactHashSalt).list(db,'mango');
-      const columns=await audiencePropertyColumns(platform.database.$client);
-      const contacts=await withAudiencePropertyValues(platform.database.$client,targets.map(target=>({id:target.targetId})),columns);
+      const {propertyColumns:columns = [],propertyValues} = await audiencePropertyColumns(db,targets.map(target=>target.targetId));
       // Every opt-out and suppression leaves: with its contact, or on a line of its own.
       const carried=new Set(targets.flatMap(target=>(['surviving_opt_outs','contact_suppressions'] as const).flatMap(table=>(target.value as unknown as AudienceSnapshot).tables[table].map(row=>`${table}:${row.id}`))));
       const header=['email','phone','display_name','email_status','sms_status','consent_source','consent_timestamp','consent_method','consent_ip','confirmation_timestamp','confirmation_ip','ledger_json',...columns.map(column=>`Property: ${column.key}`)];
-      return encodeCsv([header,...await Promise.all(targets.map(async (target,index)=>{
+      return encodeCsv([header,...await Promise.all(targets.map(async target=>{
         const snapshot=await portableAudienceSnapshot(target.value as unknown as AudienceSnapshot); const contact=snapshot.tables.contacts[0];
         const evidence=snapshot.tables.consent_evidence.filter(row=>row.channel==='email').sort((a,b)=>Number(b.occurred_at)-Number(a.occurred_at))[0];
         const metadata=snapshot.tables.consent_capture_metadata.find(row=>row.id===evidence?.id);
-        return [contact.email,snapshot.tables.contact_phones[0]?.phone_e164,contact.display_name,contact.email_status,contact.sms_status,evidence?.capture_source,evidence?.occurred_at == null ? null : new Date(Number(evidence.occurred_at)).toISOString(),evidence?.capture_method,metadata?.capture_ip,evidence?.confirmed_at == null ? null : new Date(Number(evidence.confirmed_at)).toISOString(),metadata?.confirmation_ip,canonicalJson(snapshot),...columns.map(column=>contacts[index].propertyValues?.[column.key])];
+        return [contact.email,snapshot.tables.contact_phones[0]?.phone_e164,contact.display_name,contact.email_status,contact.sms_status,evidence?.capture_source,evidence?.occurred_at == null ? null : new Date(Number(evidence.occurred_at)).toISOString(),evidence?.capture_method,metadata?.capture_ip,evidence?.confirmed_at == null ? null : new Date(Number(evidence.confirmed_at)).toISOString(),metadata?.confirmation_ip,canonicalJson(snapshot),...columns.map(column=>propertyValues?.[target.targetId]?.[column.key])];
       })),...(await optOutLines(db,carried)).map(line=>[...optOutCsvRow(line),...columns.map(()=>'')])]);
     },
   };

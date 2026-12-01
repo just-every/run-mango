@@ -3,8 +3,7 @@ import {mobileSettingsSchema} from './email-mobile';
 import { completeInclusionRuleSchema, completeExclusionRuleSchema, maxAudienceRuleJson } from '@/core/features/lifecycle/rules';
 import { z } from 'zod';
 import {parseAnalyticsPolicy} from '@/core/features/settings/analytics-policy';
-import { isIanaTimeZone, localDayEnd, resolveLocalInstant } from '@/core/features/lifecycle/schedule';
-
+import { defaultSendByLocalTime, localDateAtTime, isIanaTimeZone, resolveLocalInstant } from '@/core/features/lifecycle/schedule';
 import { productConfig } from '@/ext/config';
 
 const channel = z.enum(['email', 'sms']);
@@ -38,7 +37,7 @@ const draftStep = z
     };
     const scheduledAt = resolve(step.localScheduledAt, step.scheduledAt, 'localScheduledAt');
     const defaultDeadline = !step.sendByAt && !step.localSendByAt && scheduledAt
-      ? localDayEnd(new Date(scheduledAt), step.timezone) : undefined;
+      ? localDateAtTime(new Date(scheduledAt), step.timezone, productConfig.defaultSendByLocalTime ?? defaultSendByLocalTime) : undefined;
     const sendByAt = resolve(step.localSendByAt ?? defaultDeadline, step.sendByAt, 'localSendByAt');
     if (Date.parse(sendByAt) <= Date.parse(scheduledAt)) context.addIssue({code:'custom', message:'Send-by must be after the resolved send instant.'});
     if (step.scheduleMode === 'recipient-local' && [scheduledAt, sendByAt].some(time => Date.parse(time) % 60_000)) {

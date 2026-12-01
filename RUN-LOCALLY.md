@@ -29,7 +29,7 @@ with exit 3 and a message naming the field.
 - **Port.** The first port from 8787 that is free on both `127.0.0.1` and `::1`
   and held by no registered server. Override with `rer dev --port N`; start the
   search elsewhere with `RER_DEV_PORT_FROM=N`.
-- **Background server.** `rer dev` returns once the app is ready and leaves it
+- **Background server.** `rer dev --detach` returns once the app is ready and leaves it
   running in the background, printing its private log path. Open the printed
   `RER_OPEN` link, which uses the selected free port. Stop with `rer dev --stop`;
   `--foreground` explicitly keeps the server attached to the terminal.
@@ -59,12 +59,18 @@ failure; check the command result and wait for `RER_READY` when starting dev.
 
 ## Install from a checkout
 
-Use Node 22 or later to run the launcher. Install it with `npm install -g @runeditrun/rer` if `rer` is unavailable. Run these commands from the Mango checkout root.
+rer itself needs Node 22 or later already installed (nodejs.org, `brew install node` or nvm).
+The checkout's `package.json` pins rer, Node and pnpm. If automatic tool downloads
+fail, use the [npm registry fallback](README.md#when-tool-downloads-fail).
+To install with a real owner
+mailbox, run the verbs yourself from the runnable
+edition's root: install locked dependencies, prepare its local owner, then start
+development:
 
 ```sh
 rer install
-rer setup --owner-email owner@example.test
-rer dev
+rer setup --owner-email you@example.com
+rer dev --detach
 ```
 
 Use your own email to identify the local owner. The exact tool versions for this checkout are in `package.json` under `devDependencies.@runeditrun/rer`, `engines.node` and `packageManager`. The launcher switches to the checkout's rer and uses the project's pinned Node and pnpm.
@@ -129,15 +135,16 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
+`~/.rer/jobs` when the configured job slots are full or available memory is at or below
 2 GiB. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
 the available memory against the floor. Change the floor with
-`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `dev` and `preview`
-never wait behind other checkouts' jobs; they start unless available memory is
-below their own floor, described next.
+`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). A dev launch that
+needs setup or migrations can also wait at this gate. Complete setup and start
+the app before running verification in a single-slot environment.
+rer accepts `--no-queue` on setup only when the caller already has `CI=true`.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
@@ -169,7 +176,7 @@ real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
 computer. The nav and title read Mango Dev. Use `dev --as PERSONA` for another persona or `signed-out`; there is no injected bar or outbox, and local mail is silently suppressed.
 
-Dev and preview are managed servers. Dev returns once ready and serves source edits in the background; `--foreground` keeps it attached. Use `rer dev --stop` or `rer preview --stop` to stop them. `--idle-timeout SECONDS` sets inactivity cleanup. Compatible repeated starts reuse the registered server, print readiness and exit. Preview serves a fixed build.
+Dev and preview are managed servers. `rer dev --detach` returns once ready and serves source edits in the background; `--foreground` keeps it attached. Use `rer dev --stop` or `rer preview --stop` to stop them. `--idle-timeout SECONDS` sets inactivity cleanup. Compatible repeated starts reuse the registered server, print readiness and exit. Preview serves a fixed build.
 Both retain the same owner and `.wrangler/state`.
 
 Both also run the project's Cron Triggers on their schedule, read from the same
@@ -233,7 +240,7 @@ then commit locally with `git add src/ext/config.ts` and
 needed; deploy refuses uncommitted tracked changes.
 `rer deploy --dry-run` validates and builds locally without a
 provider request. The default environment is `production`; select another with
-`--environment NAME`. The pinned rer claims the first hosted owner after the
+`--environment NAME`. The checkout's pinned rer claims the first hosted owner after the
 health check and removes the one-time setup token. Repeated deployments retain
 the existing owner. Preserve your private inputs, receipt, backups and local
 customizations when updating: run `git pull --ff-only`, then
@@ -282,6 +289,22 @@ The first-party command profile is optional for independently authored
 projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases or state layout.
+
+### Process cleanup in Linux containers
+
+When the container's PID 1 leaves orphaned child processes as zombies, rer can
+fail at the end of setup or a Playwright test even after the owner claim or
+browser assertions succeed. Use a container init that reaps orphaned processes,
+or run the foreground command under a subreaper. For example, with Tini:
+
+```sh
+tini -s -- rer setup --owner-email owner@example.test
+tini -s -- pnpm exec playwright test --config tests/campaign-authoring/config.js step-deadline.spec.ts
+```
+
+Repeat setup in the same checkout so it can retain its owner and data. If the
+background dev stop reports a local lifecycle error, retry with
+`rer dev --stop --json` and check the result before moving on.
 
 ## The front door (opt-in)
 

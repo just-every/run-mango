@@ -18,7 +18,9 @@ export function ManualEntryForm({onSaved}:{onSaved:()=>void}){
   try{
    const instant=(local:string)=>{const resolved=resolveLocalInstant(local,zone);if(resolved.status!=='resolved')throw new Error(`${resolved.detail} Choose another time.`);return resolved.instant;};
    const entries = Object.entries(columnValues).filter(([,value]) => value !== null && (!Array.isArray(value) || value.length > 0));
+   const listedKeys = new Set(data.propertyColumns?.map(definition => definition.key));
    for (const property of properties) {
+    if (listedKeys.has(property.name.trim())) throw new Error('Each property needs a unique name.');
     if (property.name.trim()) entries.push([property.name.trim(), property.value]);
    }
    if(new Set(entries.map(([name])=>name)).size!==entries.length)throw new Error('Each property needs a unique name.');

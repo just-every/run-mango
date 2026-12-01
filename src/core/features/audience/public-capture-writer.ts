@@ -91,6 +91,7 @@ export function createPublicCaptureWriter(database: Database) {
           occurred, evidence.confirmationRequired?1:0, evidence.confirmedAt?.getTime()??null, now, now, ...guard),
     );
     const evidenceIndex=statements.length-1;
+    if (form && !single) statements.push(signupFormCapture(db, form, id, now));
     if (policy?.landingPageId) statements.push(
       db.prepare('INSERT INTO signup_landing_captures(consent_id,page_id) SELECT id,? FROM consent_evidence WHERE id=? AND changes()=1')
         .bind(policy.landingPageId,id),
@@ -113,7 +114,7 @@ export function createPublicCaptureWriter(database: Database) {
       db.prepare(`UPDATE contact_email_addresses SET channel_status='subscribed',channel_status_at=CASE WHEN channel_status='subscribed' THEN channel_status_at ELSE ? END,updated_at=?
         WHERE changes()=1 AND email=? AND contact_id=(SELECT contact_id FROM consent_evidence WHERE id=? AND confirmation_required=0) AND channel_status NOT IN ('unsubscribed','suppressed')`).bind(occurred,now,destination,id)
     );
-    if (form) statements.push(signupFormCapture(db, form, id, now));
+    if (form && single) statements.push(signupFormCapture(db, form, id, now));
     const result = await db.batch(statements);
     // D1's change count includes reporting triggers; only the evidence row
     // returned by this guarded insert authorizes confirmation delivery.

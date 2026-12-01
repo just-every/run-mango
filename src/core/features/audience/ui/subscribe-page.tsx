@@ -17,7 +17,6 @@ export type SubscribeInfo = {
   sms?: {sender:string;brand:string;programme:string;frequency:string;jurisdiction:string;consentText:string;disclosure:string};
   kioskEnabled?:boolean;
   kioskDeviceLabel?:string;
-  challengeEnabled?: boolean;
   sender: string;
   consentText: string;
   frequencyDisclosure: string;
@@ -165,7 +164,7 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }
   const success = message ? (
     <div className="subscribe-success">
       <p ref={popupStatus} className="subscribe-confirmation" role="status" tabIndex={popupOrigin ? -1 : undefined}>{message}</p>
-      <Art label="An envelope with a Mango stamp, postmarked yes" className="subscribe-success-art">
+      <Art label="An envelope, postmarked yes" className="subscribe-success-art">
         <Envelope className="subscribe-success-envelope" seed={71} postmark={{ rim: 'YES' }} lines={false} />
       </Art>
     </div>
@@ -179,13 +178,13 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
         <h1 id="subscribe-title" className="standalone-title">{landing?.title ?? (sms ? info.sms!.programme
-          : brand?.heading ?? (!popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a))}</h1>
+          : brand?.heading ?? productConfig.signupCopy?.heading ?? (!popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a))}</h1>
         {landing ? <>
           <p>{landing.description}</p>
           {landing.imageUrl ? <img className="w-full max-h-56 object-contain" src={landing.imageUrl} alt="" /> : null}
           {landing.hasDownload ? <p>Confirm your email subscription to get the PDF.</p> : null}
         </> : null}
-        {!sms && !landing && brand ? <p>{brand.intro}</p> : null}
+        {!sms && !landing && (brand || productConfig.signupCopy) ? <p>{brand?.intro ?? productConfig.signupCopy?.introduction}</p> : null}
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
         <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}
           {landing ? <> <a href={landing.privacyUrl} rel="noreferrer">Privacy policy</a></> : null}

@@ -5,20 +5,26 @@ import {propertyFields,propertyPersonalisation} from './read';
 import {exportedPropertyColumns} from '../import-mapping';
 import {validateProperty} from './validation';
 import {changedProperties,changeRow} from './write';
+import {selectionPropertyEncoding} from '../selection-csv';
 /** Each failed property is reported independently; contact and consent processing
  * remains under the existing import policy. A mapped value grants no consent. */
 export function importPropertyValues(row:NormalizedImportRow,definitions:PropertyDefinition[]) {
   const fields:Record<string,unknown>=Object.create(null);
+  const selection = Object.hasOwn(row.values, selectionPropertyEncoding);
+  const selectionJson = row.values[selectionPropertyEncoding] === '1';
   for(const key of Object.keys(row.propertyColumns??{})){
     const value=row.values['property:'+key],definition=definitions.find(d=>d.key===key);
+    // A blank selection cell has no exported value. Leave existing values alone.
+    if (selection && value === '') continue;
     if(!definition){row.warnings.push(`property_not_found: ${key}; property skipped`);continue;}
-    try {
-      const input = row.selectedExport && definition.type === 'list' && value?.startsWith('[')
-        ? JSON.parse(value) : value;
-      fields[key] = validateProperty(definition,input,'import');
-    } catch {
-      row.warnings.push(`property_invalid_${definition.type}: ${key}; property skipped`);
+    if (selection && !selectionJson && definition.type === 'list' && !value.startsWith('[') && value.includes(';') && definition.options.some(option => option.includes(';'))) {
+      row.warnings.push(`Legacy selection list "${key}" may use semicolons in option labels. Re-export it to import this property.`);
+      continue;
     }
+    try{
+      fields[key] = (selectionJson || (selection && definition.type === 'list' && value.startsWith('['))) ? validateProperty(definition, JSON.parse(value)) : validateProperty(definition, value, 'import');
+    }
+    catch(error){row.warnings.push(`${error instanceof Error&&error.name!=='SyntaxError'?error.message:`property_invalid_json: ${key}`}; property skipped`);}
   }
   return fields;
 }

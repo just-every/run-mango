@@ -73,7 +73,8 @@ export function createCampaignReuseService({ database, config }: Pick<Platform, 
       const starter=starterTemplates.find(item=>item.id===id);
       if (starter) {
         const {kit}=await loadBrandKit(db);
-        return start({composition:{...defaults(),...starterComposition(starter,kit)},stepSettings:[{channel:'email',timezone,whyThisTime:'Selected by the operator.'}]},operatorId,starter.name);
+        const {displayName:senderName, fromEmail, replyToEmail, physicalAddress} = config.mailSender;
+        return start({composition:{senderName,fromEmail,replyToEmail,physicalAddress,...starterComposition(starter,kit)},stepSettings:[{channel:'email',timezone:productConfig.storeTimezone,whyThisTime:'Selected by the operator.'}]},operatorId,starter.name);
       }
       const row=await db.prepare('SELECT id,name,composition_json,updated_at FROM campaign_templates WHERE id=?').bind(id).first<Template>();
       return row ? start(JSON.parse(row.composition_json),operatorId,row.name) : undefined;

@@ -31,7 +31,7 @@
 
 # Mango
 
-Mango is an approval-first newsletter desk. See the [release record](RELEASE.json) for the current source version. CONTRACT.md preserves the complete product target; ACCEPTANCE.md separates the current local milestone from release obligations. The default newsletter profile supports operator-authored email with optional commerce, SMS and AI. Wider contract obligations and unverified release gates remain documented in ACCEPTANCE.md.
+Mango is an approval-first newsletter desk. The checkout's version is declared in `package.json`. CONTRACT.md preserves the complete product target, and ACCEPTANCE.md separates the current local milestone from release obligations. The default newsletter profile supports operator-authored email with optional commerce, SMS and AI. Wider contract obligations and unverified release gates remain documented in ACCEPTANCE.md.
 
 ## Run it on your computer
 
@@ -48,10 +48,20 @@ Already in a checkout? Follow [Install from a checkout](RUN-LOCALLY.md#install-f
 ```sh
 rer install
 rer setup --owner-email owner@example.test
-rer dev
+rer dev --detach
 ```
 
-Wait for `RER_READY`. `rer dev` starts Mango in the background and prints `RER_SIGNED_IN` (the owner) and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. Its fragment carries the checkout's dev key; never share it. `--as teammate` or `--as signed-out` selects another local persona. The product name reads **Mango Dev**, with no bar or outbox, and sign-in is one click. `reset` removes the key so earlier browser sessions stop working. Scripts use `rer dev --json` or the key header. The first sign-in opens `/setup`, where you save your business sender identity; a configured installation opens the app. Setup exits with no server running. Use the free port in `RER_OPEN` and stop dev with `rer dev --stop` before verification or data operations. Local authentication mail is silently suppressed.
+If automatic tool downloads fail in a managed shell, use the [exact-tool fallback](#when-tool-downloads-fail), then retry the commands above.
+
+Wait for `RER_READY`. `rer dev --detach` starts Mango in the background and prints `RER_SIGNED_IN` (the owner) and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. Its fragment carries the checkout's dev key; never share it. `--as teammate` or `--as signed-out` selects another local persona. The product name reads **Mango Dev**, with no bar or outbox, and sign-in is one click. `reset` removes the key so earlier browser sessions stop working. Scripts can use `rer dev --detach --json` or the key header. The first sign-in opens `/setup`, where you save your business sender identity; a configured installation opens the app. Setup exits with no server running. Use the free port in `RER_OPEN` and stop dev with `rer dev --stop` before verification or data operations. Local authentication mail is silently suppressed.
+
+If setup reports **First owner claimed** and then fails while opening the
+application in a headless environment, run `rer dev --detach` from the same checkout.
+Wait for `RER_READY`, then finish the sender form from the private `RER_OPEN`
+link. Keep the existing local state.
+
+If setup or a test reports zombie processes during teardown, see [process
+cleanup in Linux containers](RUN-LOCALLY.md#process-cleanup-in-linux-containers).
 
 Node may print `ExperimentalWarning: SQLite is an experimental feature and might change at any time` when rer loads Node’s built-in SQLite API for local tooling. This warning alone is not a command failure; check the command result and, for dev, wait for `RER_READY`.
 
@@ -64,7 +74,7 @@ rer deploy --environment production --dry-run
 rer describe
 ```
 
-Reset deletes local data and credentials. Export before resetting if you need that data; import requires an empty destination and the matching private settings backup. The commands above are separate operations, not a reset-and-backup sequence. Real deployment requires authorized owner-account credentials. Set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`, then commit that file locally before deploying (`git add src/ext/config.ts` and `git commit -m "Configure Mango installation"`). No push is needed; deploy requires tracked changes to be committed. Follow the complete [deployment recipe](OPERATIONS.md#deployment): `rer deploy --environment production`. `rer deploy --environment production --remove --yes` removes the deployment and everything rer created for it. The pinned rer deploys the Worker, automatically claims the first owner through native bootstrap and removes the one-time setup token from the Worker. Repeat deployment preserves the existing owner. For updates, preserve private inputs and the deploy receipt, run `git pull --ff-only`, `rer install` and `rer build`, then `rer deploy --environment production` with the same environment and loaded private inputs. rer handles the pinned tools and dependency install. If hosted sign-in mail does not arrive, correct the mail connection in Configure and request fresh delivered mail. The pinned rer’s `signin` command prints a one-use grant; it is not used under this installation’s no-printed-sign-in-link rule, pending a Base change. The recipe also supplies optional receiver and QA inputs. See [OPERATIONS.md](OPERATIONS.md) for recovery and configuration; `describe --json` lists the actual flags, and `check --profile first-party` checks the command contract.
+Reset deletes local data and credentials. Export before resetting if you need that data; import requires an empty destination and the matching private settings backup. The commands above are separate operations, not a reset-and-backup sequence. Real deployment requires authorized owner-account credentials. Set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`, then commit that file locally before deploying (`git add src/ext/config.ts` and `git commit -m "Configure Mango installation"`). No push is needed; deploy requires tracked changes to be committed. Follow the complete [deployment recipe](OPERATIONS.md#deployment): `rer deploy --environment production`. `rer deploy --environment production --remove --yes` removes the deployment and everything rer created for it. The checkout's pinned rer deploys the Worker, automatically claims the first owner through native bootstrap and removes the one-time setup token from the Worker. Repeat deployment preserves the existing owner. For updates, preserve private inputs and the deploy receipt, run `git pull --ff-only`, `rer install` and `rer build`, then `rer deploy --environment production` with the same environment and loaded private inputs. rer handles the pinned tools and dependency install. If hosted sign-in mail does not arrive, correct the mail connection in Configure and request fresh delivered mail. The checkout's pinned rer’s `signin` command prints a one-use grant; it is not used under this installation’s no-printed-sign-in-link rule, pending a Base change. The recipe also supplies optional receiver and QA inputs. See [OPERATIONS.md](OPERATIONS.md) for recovery and configuration; `describe --json` lists the actual flags, and `check --profile first-party` checks the command contract.
 
 Managed hosting includes transactional sign-in and subscription-confirmation mail. Run Edit Run supplies `MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and a private `MAIL_API_KEY`. Newsletters require a separate owner-supplied SendGrid or Resend marketing connection (`MARKETING_MAIL_PROVIDER`, `MARKETING_MAIL_API_KEY`, and provider-specific webhook inputs) and your verified business sender. Without that connection newsletter approval is blocked. Free and Assisted hosting retain their own-provider setup. See [Mail and sender authority](OPERATIONS.md#mail-and-sender-authority).
 
@@ -73,6 +83,29 @@ When upgrading from 0.1.0, back up matching source, D1/R2 and private settings, 
 Setup builds and migrates local D1, creates one real first owner, and preserves existing owner/data/private bytes on repeat runs. `--port PORT` and `--host HOST` select a loopback origin; dev overrides do not rewrite saved settings. For browser verification install Chromium with `pnpm exec playwright install chromium`. Production configuration may remain absent during local work. [RUN-LOCALLY.md](RUN-LOCALLY.md) provides the short command guide.
 
 For a signed-in throwaway Mango with realistic sample data, run `rer demo`. The nav and title say **Mango Demo**. Public reads run for real; sends and third-party account effects complete with demo-only mocked success. `rer demo --stop` deletes its state; the next run is fresh and ordinary `.wrangler/state` is untouched. See [DEMO.md](DEMO.md). The separate `pnpm run review:synthetic` workspace remains test-only.
+
+### When tool downloads fail
+
+From the checkout root, use npm's registry to install the versions this
+checkout declares into a private tool directory. Keep the same shell for the
+remaining commands, or export the path again in a new shell.
+
+```sh
+npm install --prefix "$HOME/.local/share/mango-tools" --no-save \
+  "node@$(node -p 'require("./package.json").engines.node')" \
+  "$(node -p 'require("./package.json").packageManager')"
+export PATH="$HOME/.local/share/mango-tools/node_modules/.bin:$PATH"
+node --version
+pnpm --version
+rer install
+rer setup --owner-email owner@example.test
+rer dev --detach
+```
+
+For local experiments, a synthetic owner address such as
+`owner@example.test` works. In an automated shell, keep dev output private
+because it contains `RER_OPEN`. Parse or open that URL in the same environment
+and log only the readiness result.
 
 ## Adapt Mango to your business
 
