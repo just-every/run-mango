@@ -1,3 +1,5 @@
+import type { SubjectTestResult } from './subject-test';
+
 /** Stored dispositions are exclusive. Acceptance and handoff timestamps are not extra buckets. */
 export type DispositionCount = { disposition: string; reason: string | null; count: number };
 export type StepResult = {
@@ -5,6 +7,7 @@ export type StepResult = {
   state: 'Scheduled' | 'Sending' | 'Sent' | 'Cancelled' | 'Failed' | 'Missed' | 'Paused' | 'Completed';
   startedAt: string | null;
   completedAt: string | null;
+  subjectTestResult?: SubjectTestResult;
   estimatedCompletionAt?:string|null;
   pauses?:Array<{reason:string;detail:string;resumedAt:string|null;nextProbeAt:string|null}>;
   outageNotices?:Array<{state:string;count:number;code:string|null}>;

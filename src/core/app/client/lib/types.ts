@@ -1,3 +1,4 @@
+import type { SubjectTest } from '@/core/features/campaigns/subject-test';
 import type { CampaignResults } from '@/core/features/campaigns/result-model';
 export type Channel = 'email' | 'sms';
 
@@ -64,6 +65,8 @@ export type Revision = {
   state: string;
   name: string;
   emailSubject: string;
+  subjectTest?: SubjectTest | null;
+  subjectTestEndsAt?: string | null;
   emailBody: string;
   emailText: string;
   preheader: string;

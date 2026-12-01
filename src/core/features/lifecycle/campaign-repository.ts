@@ -1,3 +1,5 @@
+import {subjectTestEnd, subjectTestSchema} from '@/core/features/campaigns/subject-test';
+import {assignSubjectTestVariants} from './subject-test-dispatch';
 import {reputationGuard} from './reputation-guard';
 import {providerHoldGuard} from './provider-holds';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
@@ -31,6 +33,7 @@ function revisionFromRow(row: Row) {
     exclusionRulesJson: String(row.exclusion_rules_json),
     sourceTypesJson: String(row.source_types_json),
     emailSubject: String(row.email_subject),
+    ...(row.subject_test_json == null || row.state === 'erasure-invalidated' ? {} : {subjectTest: subjectTestSchema.parse(JSON.parse(String(row.subject_test_json)))}),
     emailBody: String(row.email_body),
     emailText: String(row.email_text),
     preheader: String(row.preheader),
@@ -235,6 +238,9 @@ export function createCampaignLifecycleRepository(database: Database) {
       const nowMs = now.getTime();
       const writeToken = crypto.randomUUID();
       const previousRevision = snapshot.campaign.activeRevisionId;
+      const subjectTest = snapshot.revision.subjectTest;
+      const testEndsAt = subjectTest ? subjectTestEnd(subjectTest, snapshot.steps[0].scheduledAt, now) : null;
+      const testVariants = subjectTest ? assignSubjectTestVariants(subjectTest, candidates) : undefined;
       const needsSender = snapshot.steps.some(step => step.channel === 'email');
       const needsSms = snapshot.steps.some(step => step.channel === 'sms');
       if (needsSender && !input.senderLease) return { kind: 'conflict' as const };
@@ -308,7 +314,7 @@ export function createCampaignLifecycleRepository(database: Database) {
       statements.push(
         client.prepare(
           `UPDATE campaign_revisions SET state = 'approved', content_digest = ?, approved_at = ?,
-             approved_by_operator_id = ?, source_types_json = ?, updated_at = ?
+             approved_by_operator_id = ?, source_types_json = ?, subject_test_ends_at = ?, updated_at = ?
            WHERE id = ? AND state = 'draft' AND updated_at = ?
              AND ${approvalGuard}`,
         ).bind(
@@ -316,6 +322,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           nowMs,
           operatorId,
           snapshot.revision.sourceTypesJson,
+          testEndsAt,
           nowMs,
           snapshot.revision.id,
           snapshot.revision.updatedAt.getTime(),
@@ -411,6 +418,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           const channel = candidate.channels[step.channel];
           if (!channel) continue;
           const recipientId = ulid(nowMs);
+          const testVariant = testVariants?.get(candidate.contactIdentityKey) ?? null;
           const deliveryKey = `${snapshot.campaign.id}:${snapshot.revision.id}:${step.id}:${candidate.contactIdentityKey}`;
           const reconcileUntil = step.sendByAt.getTime() + (input.reconciliationWindowMs[step.channel] ?? 0);
           statements.push(
@@ -418,8 +426,8 @@ export function createCampaignLifecycleRepository(database: Database) {
               `INSERT INTO recipient_steps
                (id, campaign_id, revision_id, step_id, contact_id, contact_identity_key, channel,
                 destination, idempotency_key, transport_disposition, attempt_count, next_attempt_at,
-                reconcile_until, send_by_at, created_at, updated_at)
-               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?, ?
+                reconcile_until, send_by_at, created_at, updated_at, subject_test_variant)
+               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?, ?, ?
                WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND active_revision_id = ?)
                  AND ${approvalGuard}
                ON CONFLICT(revision_id, step_id, contact_identity_key) DO NOTHING`,
@@ -433,11 +441,12 @@ export function createCampaignLifecycleRepository(database: Database) {
               step.channel,
               channel.destination,
               deliveryKey,
-              step.scheduledAt.getTime(),
+              testVariant === null && testEndsAt !== null ? testEndsAt : step.scheduledAt.getTime(),
               reconcileUntil,
-              step.sendByAt.getTime(),
+              testVariant === null ? step.sendByAt.getTime() : testEndsAt,
               nowMs,
               nowMs,
+              testVariant,
               snapshot.campaign.id,
               snapshot.revision.id,
               ...approvalGuardValues(),
