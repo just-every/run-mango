@@ -1,8 +1,10 @@
+import {brevoContactRow,isBrevoPreset} from './brevo-contacts';
 import type {ImportInput} from '../audience/import-types';
 import {sha256} from '@/core/shared/ids';
 import {planAttestations,type PlannedAttestation} from './incumbent-attestation';
 import type {AttestationScope} from './incumbent-policy';
-export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo'};
+export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo',
+  'brevo-subscribed':'Brevo (filtered to Subscribed)','brevo-blocklisted':'Brevo (filtered to Blocklisted)'};
 const key=(s:string)=>s.toLowerCase().replace(/[\s_-]/g,'');
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
@@ -16,6 +18,7 @@ const rank:Record<string,number>={subscribed:0,'non-subscribed':1,unsubscribed:2
 const list=(value:string|undefined)=>{if(!value)return [];const parsed=value.trim().startsWith('[')?JSON.parse(value):value.split(/[;,]/);if(!Array.isArray(parsed)||parsed.some(v=>typeof v!=='string'))throw new Error('Source tags and lists must be names.');return [...new Set(parsed.map(v=>v.trim()).filter(Boolean))];};
 /** Explicit source facts only. Missing and unfamiliar states never imply permission. */
 export function csvSourceRow(preset:string,raw:Record<string,string>,mapped:Record<string,string>) {
+  if (isBrevoPreset(preset)) return brevoContactRow(preset,raw,mapped);
   const fields=Object.fromEntries(Object.entries(raw).map(([name,value])=>[key(name),value]));
   const get=(...names:string[])=>names.map(n=>fields[key(n)]).find(v=>v?.trim())??'';
   const sourceStates=Object.entries(fields).filter(([name])=>['status','emailstatus','emailmarketingstatus','subscriptionstatus','subscriptionstate','emailconsent','emailconsentstatus'].includes(name)).map(([,v])=>v.trim().toLowerCase().replace(/\s+/g,'-')).filter(Boolean);

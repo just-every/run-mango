@@ -3,6 +3,7 @@ import {csvSourceRow,sourcePresets} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
 import { csvRows, parseCsv } from './csv';
+import { brevoCsvSeparator, isBrevoPreset } from '../move-in/brevo-contacts';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
 import { resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
@@ -39,10 +40,15 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
   if (input.files.reduce((sum, file) => sum + new TextEncoder().encode(file.csv).length, 0) > 10_000_000) throw new Error('Audience import is limited to 10 MB.');
   for (const file of input.files) {
     if (!(file.preset in presetStatuses)) throw new Error(`Unknown CSV preset: ${file.preset}`);
-    const headers = csvRows(file.csv)[0] ?? [];
+    const isBrevo = isBrevoPreset(file.preset);
+    const separator = isBrevo ? brevoCsvSeparator(file.csv) : ',';
+    const headers = csvRows(file.csv, separator)[0] ?? [];
+    if (isBrevo && !headers.some(header => header.trim().toLowerCase() === 'email')) {
+      throw new Error('Brevo exports must include the EMAIL column.');
+    }
     const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping);
     columns.push({name:file.name,headers,mapping});
-    for (const [index, original] of parseCsv(file.csv).entries()) {
+    for (const [index, original] of parseCsv(file.csv, separator).entries()) {
       const values = { ...original };
       for (const [field, header] of Object.entries(mapping)) if(!field.startsWith('property:')||header)values[field] = original[header.trim().toLowerCase()] ?? '';
       let sourceRow:ReturnType<typeof csvSourceRow>|undefined;

@@ -209,3 +209,9 @@ per collection, 50 pages per collection and 100 templates per export. Each page 
 are reviewed one-time imports, not a parallel-run synchronization.
 
 API source reads stop at 100 requests for one reviewed export. An incomplete or oversized read is refused as a whole; it does not import a partial audience.
+
+## Brevo email contacts
+
+In Brevo, go to **CRM → Contacts** and use **Add filter → Email → Email campaigns subscriptions**. Export **Subscribed** and **Blocklisted** separately so every address keeps its email campaign status. For each filter, select all matching contacts and choose **More actions → Export**. Keep **EMAIL**, **LAST CHANGED** and **CREATION DATE**, and add **FIRSTNAME**, **LASTNAME** and any custom attributes you want to keep. Choose either CSV separator and download each file from Notifications. [Brevo export instructions](https://help.brevo.com/hc/en-us/articles/5310065850642-Export-your-contacts-from-Brevo) · [Brevo blocklist instructions](https://help.brevo.com/hc/en-us/articles/5311015528594-View-your-blocklisted-contacts-unsubscriptions-complaints-hard-bounces)
+
+In Mango, upload both files in **Audience → Import contacts** and pick the Brevo preset matching each filter. In the preview, blocklisted addresses are suppressed, including duplicates that also appear in the subscribed file. Subscribed addresses need the original scope, **Source-held consent** attestation and the export creation time if there is no original permission timestamp. Mango keeps the original attributes in the contact history and leaves SMS untouched. Review the rows, press **Start import**, then check the reconciliation report. The Brevo path is tested with synthetic exports based on the documented format.
