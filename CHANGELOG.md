@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4 — 2026-12-01
+
+The signed-in shell, root title, accessible brand link, sign-in/setup screens, agent door and staff emails use the company name entered during setup in `src/branding.json`, with long names wrapping cleanly on desktop and 390px viewports. Updates the pinned RER CLI to 0.2.161.
+
+Preserve `src/branding.json`, update to v0.5.4 with `rer install` (rer 0.2.161), and redeploy with `rer deploy`; there is no new migration.
+
 ## 0.5.3 — 2026-12-01
 
 An outside agent deploys Mango with mail.sender's answer in an env file and edits nothing: Mango now pins rer 0.2.153, which binds MAIL_PROVIDER, MAIL_FROM, MAIL_RELAY_URL, TEXT_RELAY_URL and MAIL_API_KEY as given. OPERATIONS.md and AGENTS.md say mail settings, the relay's or your own provider's, go in an owned 0600 env file and never in deploy.json. The Base agent door moves to the Base of rer 0.2.153: a Business token is refused until a signed policy envelope binds this installation's Business, an installation with no Business settings row counts as stopped, and a relay pull's cursor passes every relay row it scanned.

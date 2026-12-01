@@ -1,3 +1,4 @@
+import { productConfig } from '@/ext/config';
 import type {Platform,DeliveryRequest} from '@/core/shared/platform';
 import {ProviderTransportError} from '@/core/shared/platform';
 import {ProviderDeferredError} from '@/core/shared/provider-deferred-error';
@@ -19,7 +20,7 @@ export function createReportScheduler(platform:Platform,clock=Date.now) {
     if(reason){await finish('refused',reason);return;}
     const report=JSON.parse(delivery.report_json) as SavedReportData;
     const request:DeliveryRequest={recipientStepId:`scheduled-report:${delivery.id}`,idempotencyKey:`scheduled-report:${schedule.id}:${delivery.due_at}:${delivery.recipient_id}`,handoffStartedAt:new Date(now),to:recipient!.email,sender:configuredFrom(platform.config),callbackUrl:platform.config.publicBaseUrl.origin,
-      content:{subject:`Mango scheduled report: ${report.title}`,text:[`${report.title} · ${report.from} to ${report.to} (UTC)`,report.note,'',JSON.stringify(report,null,2),'','Manage this operator-only report schedule in Insights.',new URL('/app/insights',platform.config.publicBaseUrl).toString()].join('\n')}};
+      content:{subject:`${productConfig.productName} scheduled report: ${report.title}`,text:[`${report.title} · ${report.from} to ${report.to} (UTC)`,report.note,'',JSON.stringify(report,null,2),'','Manage this operator-only report schedule in Insights.',new URL('/app/insights',platform.config.publicBaseUrl).toString()].join('\n')}};
     const provider=(await platform.mailer.capabilities()).provider??platform.config.mailProvider??'unreported',cost={key:request.idempotencyKey,provider,operation:'provider-handoff' as const};
     try {
       await prepareHandoffCost(platform.database,platform.mailer,request,cost);

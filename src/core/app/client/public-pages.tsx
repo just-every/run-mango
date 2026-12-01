@@ -1,6 +1,7 @@
 import { normalizeEmail, safeReturnTo } from '@/vendor/base/operator-auth/policy.mjs';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation } from '@tanstack/react-router';
+import { productConfig } from '@/ext/config';
 import { BodyText } from '@/core/features/site/BodyText';
 import { StandaloneFrame } from './ui/standalone-frame';
 // `login_hint` prefills a complete email address only; the visitor still submits.
@@ -50,7 +51,7 @@ export function SignInPage() {
         <section className="message-card signin-card" aria-labelledby="signin-title">
           <p className="eyebrow">Operator access</p>
           <h1 id="signin-title" className="standalone-title">
-            {sessionEnded ? 'Your session has ended.' : 'Sign in to Mango'}
+            {sessionEnded ? 'Your session has ended.' : `Sign in to ${productConfig.productName}`}
           </h1>
           <p><BodyText text={sessionEnded ? 'Sign in again to continue.' : 'Use your operator email address to receive a one-time sign-in link.'} /></p>
           <form className="signin-form standalone-form" method="post" action="/auth/magic-link" onSubmit={submit}>
