@@ -14,12 +14,10 @@ import { png } from './support/images';
 // Admission refusals reuse the smaller archives already produced by the erasure
 // journey, leaving the populated CLI round-trip within its existing time budget.
 async function refuseWrongPrivateAuthority(records: any[]) {
-    const manifest = records[0];
     const wrong = await portabilityRuntime({ restore: true, key: 'different-private-key-at-least-thirty-two-bytes' });
     try {
       const request = (path: string, body: unknown, method = 'POST') => wrong.call('/api/portability/' + path, { method, cookie: wrong.cookie, body });
-      const id = (await (await request('imports', { confirmed: true, manifest })).json()).id;
-      for (const part of records.filter(record => record.kind === 'part')) expect((await request(`imports/${id}/parts/${part.index}`, part, 'PUT')).status).toBe(200);
+      const id = await stageArchive(wrong, records);
       expect((await request(`imports/${id}/finalize`, { contentHash: records.at(-1).contentHash, archiveHash: records.at(-1).archiveHash })).status).toBe(409);
       expect((await wrong.db.prepare('SELECT count(*) AS n FROM contacts').first()).n).toBe(0);
       expect((await wrong.bucket.list()).objects).toEqual([]);
@@ -271,8 +269,7 @@ export const walk1 = async () => {
     const after=await archive();expect(JSON.stringify(after)).not.toContain('synthetic-mango-31');expect(JSON.stringify(after)).not.toContain(email);expect(JSON.stringify(after)).not.toContain(name);
     const latest=after[0];expect(latest.journal).toEqual([]);
     const request=(path:string,body:unknown,method='POST')=>target.call('/api/portability/'+path,{cookie:target.cookie,method,body});
-    const created=await request('imports',{confirmed:true,manifest:before[0]});expect(created.status).toBe(201);const {id}=await created.json();
-    for(const part of before.filter(record=>record.kind==='part'))expect((await request(`imports/${id}/parts/${part.index}`,part,'PUT')).status).toBe(200);
+    const id=await stageArchive(target,before);
     expect((await target.db.prepare('SELECT count(*) AS n FROM contacts').first()).n).toBe(0);
     const restored=await request(`imports/${id}/finalize`,{contentHash:before.at(-1).contentHash,archiveHash:before.at(-1).archiveHash,laterJournal:{sourceIdentity:latest.sourceIdentity,epoch:latest.epoch,journal:latest.journal}});
     const refusal=await restored.json();expect(restored.status,JSON.stringify(refusal)).toBe(400);expect(refusal.error).toBe('erasure_epoch');
