@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_signup_landing_pages.sql",
+      "sha256": "08bbc56597c25de3387d56fc31f29719f9eb78df4137ae3577fae92c2738c059",
+      "sql": "CREATE TABLE signup_landing_pages (\n  id TEXT PRIMARY KEY NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  template TEXT NOT NULL CHECK (template IN ('lead-magnet','waitlist','giveaway','event','launch')),\n  title TEXT NOT NULL,\n  description TEXT NOT NULL,\n  privacy_url TEXT NOT NULL,\n  image_sha256 TEXT NOT NULL,\n  has_download INTEGER NOT NULL CHECK (has_download IN (0,1)),\n  challenge_enabled INTEGER NOT NULL CHECK (challenge_enabled IN (0,1)),\n  published_at INTEGER NOT NULL,\n  unpublished_at INTEGER\n);\n\nCREATE TABLE signup_landing_captures (\n  consent_id TEXT PRIMARY KEY NOT NULL REFERENCES consent_evidence(id) ON DELETE CASCADE,\n  page_id TEXT NOT NULL REFERENCES signup_landing_pages(id)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -56,7 +56,7 @@ export type ConsentCapture = {
   consentVersion: string;
   occurredAt: Date;
   confirmationRequired?: boolean;
-  optInPolicy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority};
+  optInPolicy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPageId?:string};
   idempotencyKey?: string;
 };
 

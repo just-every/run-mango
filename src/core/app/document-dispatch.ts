@@ -53,6 +53,11 @@ export async function dispatchDocuments(
   const lobby = await lobbyResponse(request, claim, identity, claimed);
   if (lobby) return lobby;
   const path = url.pathname;
+  const landing = path.startsWith('/join/');
+  if (landing && (request.method === 'POST' || /^\/join\/[^/]+\/(?:info|download(?:\/|$))/.test(path))) {
+    await prepareRequest?.();
+    return hono.fetch(request, environment, executionContext);
+  }
   // Start decodes URI letters and accepts case/trailing-slash aliases. Only a
   // complete signup match is canonicalized; encoded separators stay encoded.
   let signupPath=path;
@@ -93,8 +98,9 @@ export async function dispatchDocuments(
   try { frameOrigin = configuredEditor(environment)?.managementOrigin ?? ''; } catch { /* A broken editor configuration grants no frame origin. */ }
   // CSP checks every ancestor, including a hostile host around an allowed embed.
   const origins = path === '/subscribe' ? (await loadSignupSettings(platform)).embedOrigins : [];
-  const ancestors = `frame-ancestors ${path === '/subscribe' ? (origins.length ? origins.join(' ') : "'none'") : "'self'"}; `;
-  if (path === '/subscribe' || path === '/archive' || path.startsWith('/archive/')) headers.set('Cache-Control', 'no-store');
-  headers.set('Content-Security-Policy', `frame-src 'self' ${frameOrigin} ${path === '/subscribe' && platform.config.signupTurnstile ? 'https://challenges.cloudflare.com' : ''}; ${ancestors}object-src 'none'; base-uri 'self'`);
+  const ancestors = `frame-ancestors ${landing ? "'none'" : path === '/subscribe' ? (origins.length ? origins.join(' ') : "'none'") : "'self'"}; `;
+  if (landing) headers.set('Referrer-Policy', 'no-referrer');
+  if (landing || path === '/subscribe' || path === '/archive' || path.startsWith('/archive/')) headers.set('Cache-Control', 'no-store');
+  headers.set('Content-Security-Policy', `frame-src 'self' ${frameOrigin} ${(landing || path === '/subscribe') && platform.config.signupTurnstile ? 'https://challenges.cloudflare.com' : ''}; ${ancestors}object-src 'none'; base-uri 'self'`);
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
 }

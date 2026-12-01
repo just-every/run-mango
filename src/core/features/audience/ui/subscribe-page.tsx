@@ -4,6 +4,7 @@ import { mapFieldErrors, type FieldErrors } from '@/core/app/client/ui/field-err
 import { useEffect, useState } from 'react';
 
 import { requestJson } from '@/core/app/client/lib/api';
+import { landingPath, landingTemplates } from '../landing-pages/model';
 import { SignupChallenge } from './signup-challenge';
 import { StandaloneFrame } from '@/core/app/client/ui/standalone-frame';
 import { Art } from '@/core/features/site/drawings/Art';
@@ -13,12 +14,24 @@ export type SubscribeInfo = {
   sms?: {sender:string;brand:string;programme:string;frequency:string;jurisdiction:string;consentText:string;disclosure:string};
   kioskEnabled?:boolean;
   kioskDeviceLabel?:string;
+  challengeEnabled?: boolean;
   sender: string;
   consentText: string;
   frequencyDisclosure: string;
   disclosure: string;
   privacyNote: string;
   turnstileSiteKey?: string;
+};
+
+export type LandingSignupPage = {
+  slug: string;
+  title: string;
+  description: string;
+  template: keyof typeof landingTemplates;
+  privacyUrl: string;
+  url: string;
+  imageUrl?: string;
+  hasDownload: boolean;
 };
 
 type ApiMessage = {
@@ -32,7 +45,7 @@ export function SubscribePage({info}:{info:SubscribeInfo}) {
   return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info}/>;
 }
 
-function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
+export function NewsletterSubscribePage({ info, landing }: { info: SubscribeInfo; landing?: LandingSignupPage }) {
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
   const sms=channel==='sms'&&info.sms;
@@ -51,13 +64,15 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
 
   useEffect(() => {setReady(true);if(info.sms&&new URLSearchParams(window.location.search).get('channel')==='sms')setChannel('sms');}, [info.sms]);
 
+  const unavailable = Boolean(landing && info.challengeEnabled && !info.turnstileSiteKey);
   const submit = async () => {
-    if (busy) return;
+    if (busy || unavailable) return;
     setBusy(true);
     setMessage(undefined);
     setError(undefined);
     try {
-      const response = await requestJson<ApiMessage>(sms?'/subscribe/sms':'/subscribe', {
+      const response = await requestJson<ApiMessage>(landing ? landingPath(landing.slug) : sms ? '/subscribe/sms' : '/subscribe', {
+        ...(landing ? {credentials:'omit' as const} : {}),
         method: 'POST',
         body: JSON.stringify({
           ...(sms?{phone:phone.trim(),timeZone}:{email:email.trim()}),
@@ -96,9 +111,17 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
     <StandaloneFrame className="subscribe-page" card={{ w: 576, h: 720, seed: 67, children: (
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
-        <h1 id="subscribe-title" className="standalone-title">{sms?info.sms!.programme:'Get the newsletter'}</h1>
+        <h1 id="subscribe-title" className="standalone-title">{landing?.title ?? (sms ? info.sms!.programme : 'Get the newsletter')}</h1>
+        {landing ? <>
+          <p>{landing.description}</p>
+          {landing.imageUrl ? <img className="w-full max-h-56 object-contain" src={landing.imageUrl} alt="" /> : null}
+          {landing.hasDownload ? <p>Confirm your email subscription to get the PDF.</p> : null}
+        </> : null}
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
-        <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}</p>
+        <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}
+          {landing ? <> <a href={landing.privacyUrl} rel="noreferrer">Privacy policy</a></> : null}
+        </p>
+        {unavailable ? <p role="alert">Signup verification is unavailable. Please try again later.</p> : null}
         <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>
           {info.sms?<label>Channel<select value={channel} onChange={event=>{setChannel(event.target.value as 'email'|'sms');setConsent(false);}}><option value="email">Email</option><option value="sms">SMS · {info.sms.programme}</option></select></label>:null}
           {sms?<><label>Phone (required)<Field name="phone" label="Phone" required validate={()=>/^\+61\d{9}$/.test(phone.trim())?undefined:'Enter an Australian E.164 mobile number, such as +61412345678.'}><input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+61412345678" required /></Field></label><label>Your current time zone (required)<Field name="timeZone" label="Time zone" required><input value={timeZone} onChange={event=>setTimeZone(event.target.value)} placeholder="Australia/Brisbane" required /></Field></label><p>Sender {info.sms!.sender} · {info.sms!.jurisdiction}</p></>:<label>
@@ -120,7 +143,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
           {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} onToken={setChallenge} /> : null}
           {error ? <p className="inline-error" role="alert">{error}</p> : null}
           {success}
-          <button className="primary-action" type="submit" disabled={!ready || busy || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : 'Request confirmation'}</button>
+          <button className="primary-action" type="submit" disabled={!ready || busy || unavailable || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : landing ? landingTemplates[landing.template].action : 'Request confirmation'}</button>
         </ValidationForm>
       </section>
     ) }} />

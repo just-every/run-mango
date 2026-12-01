@@ -12,7 +12,7 @@ const assetSources = ['upload', 'design-import'];
 const multipartOverhead = 16_384;
 
 /** Reads at most `limit` bytes; undefined when the body is longer. */
-async function readCapped(body: ReadableStream<Uint8Array> | null, limit: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+export async function readCapped(body: ReadableStream<Uint8Array> | null, limit: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
   if (!body) return new Uint8Array();
   const reader = body.getReader(), chunks: Uint8Array[] = [];
   let total = 0;

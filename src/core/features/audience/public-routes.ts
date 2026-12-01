@@ -5,6 +5,8 @@ import { readParams } from '@/core/api/input';
 
 import { invalidLink, messagePage } from './message-response';
 import type { createAudienceService } from './service';
+import type { Platform } from '@/core/shared/platform';
+import { confirmedLandingDownloadLink } from './landing-pages/public';
 import { registerUnsubscribeRoutes } from './unsubscribe-routes';
 
 const tokenParams = z.object({ token: z.string().min(16) });
@@ -16,7 +18,7 @@ function safeToken(value: string) {
 
 const alreadyUsed = { title: 'Link already used', heading: 'This confirmation link has already been used' };
 
-export function createAudiencePublicRoutes(service: ReturnType<typeof createAudienceService>, database?:D1Database) {
+export function createAudiencePublicRoutes(service: ReturnType<typeof createAudienceService>, database?:D1Database, platform?: Platform) {
   const routes = new Hono();
   routes.use('*',async(context,next)=>{context.header('Cache-Control','no-store');context.header('Referrer-Policy','no-referrer');await next();});
 
@@ -44,7 +46,11 @@ export function createAudiencePublicRoutes(service: ReturnType<typeof createAudi
     const result = await service.confirmConsent(params.data.token, new Date(), context.req.header('CF-Connecting-IP'));
     if (result.kind === 'already-confirmed') return messagePage(context, 410, { ...alreadyUsed, text: 'It cannot change your current subscription status.' });
     if (result.kind === 'confirmed') {
-      return messagePage(context, 200, { title: 'Subscription confirmed', heading: 'Subscription confirmed', text: 'Your consent has been recorded.', mark: 'posted' });
+      const download = platform ? await confirmedLandingDownloadLink(platform,params.data.token) : undefined;
+      return messagePage(context, 200, {
+        title: 'Subscription confirmed', heading: 'Subscription confirmed', text: 'Your consent has been recorded.', mark: 'posted',
+        links: download ? [download] : undefined,
+      });
     }
     return invalidLink(context);
   });

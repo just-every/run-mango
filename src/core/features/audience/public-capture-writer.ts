@@ -11,7 +11,7 @@ import {manualEmailEligibility} from './manual-email-policy';
  * writes share the D1 transaction that checks the destination's current state. */
 export function createPublicCaptureWriter(database: Database) {
   const db = database.$client;
-  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority}) => {
+  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPageId?:string}) => {
     const {id, contactId, destination} = evidence, now = evidence.createdAt.getTime(), occurred = evidence.occurredAt.getTime();
     const single=evidence.confirmationRequired===false;
     const manual=policy?.mode?.point==='manual' && Boolean(policy.operator) && policy.allowResubscribe===false;
@@ -47,6 +47,10 @@ export function createPublicCaptureWriter(database: Database) {
       const actor=policy.operator;
       eligible+=` AND ${senderWriteGuard} AND EXISTS(SELECT 1 FROM oa_operators n JOIN operators p ON p.id=n.id LEFT JOIN operator_product_roles r ON r.operator_id=n.id WHERE n.id=? AND n.status='active' AND ${effectiveRole} IN ('owner','admin','manager','author'))`;
       guard.push(actor.sessionId,actor.operatorId,actor.version,Date.now(),actor.operatorId);
+    }
+    if (policy?.landingPageId) {
+      eligible += ' AND EXISTS(SELECT 1 FROM signup_landing_pages WHERE id=? AND unpublished_at IS NULL)';
+      guard.push(policy.landingPageId);
     }
     const isResubscribe = manual ? '0' : `EXISTS(SELECT 1 FROM surviving_opt_outs WHERE destination_hash=? AND channel='email')
       OR EXISTS(SELECT 1 FROM contact_suppressions WHERE destination_hash=? AND channel='email')
@@ -86,6 +90,10 @@ export function createPublicCaptureWriter(database: Database) {
           occurred, evidence.confirmationRequired?1:0, evidence.confirmedAt?.getTime()??null, now, now, ...guard),
     );
     const evidenceIndex=statements.length-1;
+    if (policy?.landingPageId) statements.push(
+      db.prepare('INSERT INTO signup_landing_captures(consent_id,page_id) SELECT id,? FROM consent_evidence WHERE id=? AND changes()=1')
+        .bind(policy.landingPageId,id),
+    );
     if(single)statements.push(
       db.prepare(`UPDATE contacts SET email_status='subscribed',email_status_at=CASE WHEN email_status='subscribed' THEN email_status_at ELSE ? END,last_activity_at=MAX(COALESCE(last_activity_at,0),?),updated_at=?
         WHERE changes()=1 AND id=(SELECT contact_id FROM consent_evidence WHERE id=? AND confirmation_required=0) AND email_status NOT IN ('unsubscribed','suppressed')`).bind(occurred,occurred,now,id),

@@ -71,6 +71,7 @@ export function requiredPermission(method: string, path: string): Capability {
   }
   if (p==='/api/audience/search'||p==='/api/audience/bulk-options')return 'contact.unmasked';
   if (/^\/api\/audience\/bulk(?:\/|$)/.test(p))return 'settings.manage';
+  if (/^\/api\/audience\/landing-pages(?:\/[^/]+)?$/.test(p)) return 'form.manage';
   if (read && p === '/api/audience/signup/refusals') return 'form.manage';
   if (/^\/api\/audience\/(?:signup-allowance|signup-limits)(?:\/|$)/.test(p)) return 'settings.manage';
   if (/^\/api\/(?:forms(?:\/[^/]+(?:\/(?:publish|kiosk))?)?|audience\/signup)$/.test(p)) return 'form.manage';

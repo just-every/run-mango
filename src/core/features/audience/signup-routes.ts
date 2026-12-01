@@ -5,12 +5,16 @@ import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
 import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings } from './signup-settings';
 import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { sha256 } from '@/core/shared/ids';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
+import { campaignAssetKey, mediaPath } from '@/core/features/campaign-assets/limits';
+import { landingPath, landingSlug, type LandingPage } from './landing-pages/model';
+import { findPublishedLandingPage } from './landing-pages/repository';
+import { downloadLandingFile, landingReadAllowed } from './landing-pages/public';
 import { signupNetwork, reserveSignupAllowance, verifySignupChallenge } from './signup-security';
 
 const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional() });
@@ -26,6 +30,23 @@ export async function loadSignupDescription(platform: Platform) {
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
   return {...description,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
 }
+async function landingSignupDescription(platform: Platform, page: LandingPage) {
+  const settings = await loadSignupSettings(platform);
+  const { sms: _sms, turnstileSiteKey, ...description } = signupDescription(platform,settings.frequencyDisclosure);
+  return {
+    ...description,
+    disclosure: JSON.stringify({ disclosure: description.disclosure, landingPage: page.id }),
+    kioskEnabled: false,
+    kioskDeviceLabel: '',
+    challengeEnabled: Boolean(page.challengeEnabled),
+    ...(page.challengeEnabled && turnstileSiteKey ? {turnstileSiteKey} : {}),
+  };
+}
+
+function signupOrigin(platform: Platform, requestUrl: string) {
+  return platform.config.local ? new URL(requestUrl).origin : platform.config.publicBaseUrl.origin;
+}
+
 export async function limitedBody(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0)>8192) throw new Error('too_large');
   const reader=request.body?.getReader(); if(!reader)return '';
@@ -37,11 +58,53 @@ export async function limitedBody(request: Request) {
 export function createSignupRoutes(service: ReturnType<typeof createAudienceService>, platform: Platform, db: D1Database) {
   const routes = new Hono();
   routes.get('/subscribe/info', async context => context.json(await loadSignupDescription(platform)));
-  routes.post('/subscribe', async context => {
+  routes.use('/join/*', async (context, next) => {
+    context.header('Cache-Control','no-store');
+    context.header('Referrer-Policy','no-referrer');
+    await next();
+  });
+  const missing = (context: Context) => context.json({error:'not_found'},404);
+  const rateLimitedRead = (context: Context) => {
+    context.header('Retry-After','60');
+    return context.json({error:'rate_limited'},429);
+  };
+  routes.get('/join/:slug/info', async context => {
+    const slug = landingSlug.safeParse(context.req.param('slug'));
+    if (!slug.success) return missing(context);
+    if (!await landingReadAllowed(context,platform)) return rateLimitedRead(context);
+    const page = await findPublishedLandingPage(db,slug.data);
+    if (!page) return missing(context);
+    const origin = signupOrigin(platform,context.req.url);
+    const image = await platform.blobs.head(campaignAssetKey(page.imageSha256));
+    return context.json({
+      page: {
+        slug: page.slug, title: page.title, description: page.description, template: page.template,
+        privacyUrl: page.privacyUrl, url: new URL(landingPath(page.slug),origin).href,
+        imageUrl: image ? new URL(mediaPath(page.imageSha256),origin).href : undefined,
+        hasDownload: Boolean(page.hasDownload),
+      },
+      info: await landingSignupDescription(platform,page),
+    });
+  });
+  routes.on(['GET','HEAD'],'/join/:slug/download/:token',async context => {
+    const slug = landingSlug.safeParse(context.req.param('slug'));
+    if (!slug.success) return missing(context);
+    if (!await landingReadAllowed(context,platform)) return rateLimitedRead(context);
+    return await downloadLandingFile(platform,slug.data,context.req.param('token'),context.req.method==='HEAD') ?? missing(context);
+  });
+  routes.post('/subscribe', context => capture(context));
+  routes.post('/join/:slug', async context => {
+    const slug = landingSlug.safeParse(context.req.param('slug'));
+    const page = slug.success ? await findPublishedLandingPage(db,slug.data) : null;
+    return page ? capture(context,page) : missing(context);
+  });
+
+  async function capture(context: Context, page?: LandingPage) {
+    const path = page ? landingPath(page.slug) : '/subscribe';
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
-    const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect('/subscribe?submitted=1', 303);
+    const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect(`${path}?submitted=1`, 303);
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
-    const description = await loadSignupDescription(platform);
+    const description = page ? await landingSignupDescription(platform,page) : await loadSignupDescription(platform);
     const refuse = (reason: SignupRefusalReason) => countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason);
     const rateLimited = async (reason: SignupRefusalReason,retryAfter?:number) => {
       await badAttempt();await refuse(reason);
@@ -49,6 +112,9 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       context.header('Retry-After',String(retryAfter??clock!.remaining));
       return context.json({error:'rate_limited',detail:'Too many signups right now. Please try again in a few minutes.'},429);
     };
+    if(page && description.challengeEnabled && !description.turnstileSiteKey) {
+      return context.json({error:'verification_unavailable',detail:'Signup verification is unavailable for this page.'},503);
+    }
     if(description.kioskEnabled&&!platform.config.signupTurnstile)return context.json({error:'kiosk_verification_unavailable',detail:'This kiosk needs verification configured before it can accept signups.'},503);
     const ip = context.req.header('CF-Connecting-IP') ?? '';
     const network = signupNetwork(ip);
@@ -81,8 +147,8 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND
       (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000)) LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
     if(prior&&state!=='resubscribe')return success();
-    const optIn=await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
-    const confirmationRequired=state==='resubscribe'||optIn.mode==='double';
+    const optIn=page ? undefined : await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
+    const confirmationRequired=state==='resubscribe'||optIn?.mode!=='single';
     const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:lookupId;
     const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,levels:capacity.levels});
     if(reservation.kind==='duplicate')return success();
@@ -94,9 +160,10 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     try {
       const captured=await service.capturePublicSignup({ contact: { email, displayName: parsed.data.displayName }, channel: 'email',
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
-        destinationJurisdiction: 'Not provided', captureMethod: description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:new URL('/subscribe', platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl).toString(),
+        destinationJurisdiction: 'Not provided', captureMethod: page ? 'landing-page' : description.kioskEnabled ? 'kiosk' : 'hosted-signup-form',
+        captureSource: description.kioskEnabled ? `Kiosk: ${description.kioskDeviceLabel}` : new URL(path,signupOrigin(platform,context.req.url)).href,
         captureIp: ip, consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
-        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now));
+        confirmationRequired, optInPolicy:{mode:optIn,landingPageId:page?.id}, idempotencyKey: evidenceId }, new Date(now));
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {
@@ -105,6 +172,6 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       return success();
     }
     return success();
-  });
+  }
   return routes;
 }

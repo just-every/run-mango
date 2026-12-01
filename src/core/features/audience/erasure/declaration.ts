@@ -115,4 +115,7 @@ export const contactErasureTables:ErasureTable[]=[
   {...contact('contact_tag_overrides'),literal:true,mode:'contact-data'},
   {...contact('contact_topic_memberships'),literal:true,mode:'contact-data'},
   {table:'contact_bulk_jobs',literal:true,mode:'redact'},
+  {table:'signup_landing_pages',literal:true,mode:'redact'},
+  // The foreign key deletes this link with its consent evidence.
+  {table:'signup_landing_captures',where:()=>({sql:'0',params:[]})},
 ];
