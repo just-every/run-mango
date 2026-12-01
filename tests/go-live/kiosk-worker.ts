@@ -8,9 +8,9 @@ import {testIdentity} from '../support/test-identity';
 import {createResendAdapter} from '../../src/core/platform/adapters/resend';
 import type {LocalAppBindings} from '../support/fixture-app';
 
-type Bindings=LocalAppBindings&{KIOSK_TEST_CHALLENGE?:string};
+type Bindings=LocalAppBindings&{KIOSK_TEST_CHALLENGE?:string;KIOSK_TEST_SIGNUP_ORIGIN?:string};
 const transport=globalThis.fetch, usedTokens=new Set<string>();
-let challengeConnected=true,clockOffset=0;
+let challengeConnected=true,clockOffset=0,signupHostname='127.0.0.1';
 const realNow=Date.now;Date.now=()=>realNow()+clockOffset;
 const messages:Array<{to:string;text:string}>=[];
 globalThis.fetch=async(input,init)=>{
@@ -20,7 +20,7 @@ globalThis.fetch=async(input,init)=>{
     const form=new URLSearchParams(await request.text()),token=form.get('response')??'';
     const valid=form.get('secret')==='kiosk-test-secret'&&Boolean(form.get('remoteip'))&&/^kiosk-token-[\w-]+$/.test(token)&&!usedTokens.has(token);
     if(valid)usedTokens.add(token);
-    return Response.json({success:valid,challenge_ts:new Date(realNow()).toISOString(),action:'newsletter-signup',hostname:'127.0.0.1'});
+    return Response.json({success:valid,challenge_ts:new Date(realNow()).toISOString(),action:'newsletter-signup',hostname:signupHostname});
   }
   if(url.hostname==='api.resend.com') {
     if(url.pathname!=='/emails'||request.method!=='POST'||request.headers.get('Authorization')!=='Bearer kiosk-test-mail-key')throw new Error('Unexpected mail operation.');
@@ -35,7 +35,11 @@ globalThis.fetch=async(input,init)=>{
 export default {
   async fetch(request,bindings,context) {
     const platform=createFixturePlatform(bindings,bindings.LOCAL_BOOTSTRAP_TOKEN);
-    platform.config.publicBaseUrl=new URL(new URL(request.url).origin);
+    const origin=new URL(new URL(request.url).origin);
+    const signupOrigin=bindings.KIOSK_TEST_SIGNUP_ORIGIN ? new URL(bindings.KIOSK_TEST_SIGNUP_ORIGIN) : undefined;
+    signupHostname=signupOrigin?.hostname ?? '127.0.0.1';
+    platform.config.publicBaseUrl=signupOrigin ?? origin;
+    if (signupOrigin?.origin===origin.origin) platform.config.local=false;
     if(bindings.KIOSK_TEST_CHALLENGE==='1'&&challengeConnected)platform.config.signupTurnstile={siteKey:'kiosk-test-site',secretKey:'kiosk-test-secret'};
     platform.mailer=platform.confirmationMailer=createResendAdapter({apiKey:'kiosk-test-mail-key',webhookId:'kiosk-test-webhook',webhookSecret:'kiosk-test-webhook-secret'});
     const path=new URL(request.url).pathname;

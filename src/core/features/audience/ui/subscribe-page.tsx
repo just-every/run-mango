@@ -4,6 +4,7 @@ import { mapFieldErrors, type FieldErrors } from '@/core/app/client/ui/field-err
 import { useEffect, useRef, useState } from 'react';
 
 import { requestJson } from '@/core/app/client/lib/api';
+import { landingPath, landingTemplates } from '../landing-pages/model';
 import { SignupChallenge } from './signup-challenge';
 import { StandaloneFrame } from '@/core/app/client/ui/standalone-frame';
 import { Art } from '@/core/features/site/drawings/Art';
@@ -14,6 +15,7 @@ export type SubscribeInfo = {
   sms?: {sender:string;brand:string;programme:string;frequency:string;jurisdiction:string;consentText:string;disclosure:string};
   kioskEnabled?:boolean;
   kioskDeviceLabel?:string;
+  challengeEnabled?: boolean;
   sender: string;
   consentText: string;
   frequencyDisclosure: string;
@@ -43,6 +45,17 @@ async function measureSignupView(): Promise<FormView | null> {
   return response?.status === 201 ? response.data : null;
 }
 
+export type LandingSignupPage = {
+  slug: string;
+  title: string;
+  description: string;
+  template: keyof typeof landingTemplates;
+  privacyUrl: string;
+  url: string;
+  imageUrl?: string;
+  hasDownload: boolean;
+};
+
 type ApiMessage = {
   status?: string;
   error?: string;
@@ -54,7 +67,7 @@ export function SubscribePage({info, popupOrigin}:{info:SubscribeInfo; popupOrig
   return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info} popupOrigin={popupOrigin}/>;
 }
 
-function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; popupOrigin?: string }) {
+export function NewsletterSubscribePage({ info, popupOrigin, landing }: { info: SubscribeInfo; popupOrigin?: string; landing?: LandingSignupPage }) {
   const verificationUnavailable = Boolean(popupOrigin && info.challengeEnabled && !info.turnstileSiteKey);
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
@@ -101,21 +114,23 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
   const measurement = useRef<Promise<FormView | null> | undefined>(undefined);
 
   useEffect(() => {
-    if (!ready || sms || popupOrigin) return;
+    if (!ready || sms || popupOrigin || landing) return;
     measurement.current ??= measureSignupView().catch(() => null);
     let active = true;
     void measurement.current.then(view => { if (active) setFormView(view); });
     return () => { active = false; };
-  }, [ready,sms,popupOrigin]);
+  }, [ready,sms,popupOrigin,landing]);
 
+  const unavailable = Boolean(landing && info.challengeEnabled && !info.turnstileSiteKey);
   const submit = async () => {
-    if (busy) return;
+    if (busy || unavailable) return;
     setBusy(true);
     setMessage(undefined);
     setError(undefined);
     try {
-      const target = popupOrigin ? '/subscribe?' + new URLSearchParams({popup: popupOrigin}) : sms ? '/subscribe/sms' : '/subscribe';
+      const target = landing ? landingPath(landing.slug) : popupOrigin ? '/subscribe?' + new URLSearchParams({popup: popupOrigin}) : sms ? '/subscribe/sms' : '/subscribe';
       const response = await requestJson<ApiMessage>(target, {
+        ...(landing ? {credentials:'omit' as const} : {}),
         method: 'POST',
         body: JSON.stringify({
           ...(sms?{phone:phone.trim(),timeZone}:{email:email.trim()}),
@@ -156,10 +171,18 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
     <StandaloneFrame className={popupOrigin ? 'subscribe-page subscribe-page--popup' : 'subscribe-page'} card={{ w: 576, h: 720, seed: 67, children: (
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
-        <h1 id="subscribe-title" className="standalone-title">{sms ? info.sms!.programme
-          : !popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a}</h1>
+        <h1 id="subscribe-title" className="standalone-title">{landing?.title ?? (sms ? info.sms!.programme
+          : !popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a)}</h1>
+        {landing ? <>
+          <p>{landing.description}</p>
+          {landing.imageUrl ? <img className="w-full max-h-56 object-contain" src={landing.imageUrl} alt="" /> : null}
+          {landing.hasDownload ? <p>Confirm your email subscription to get the PDF.</p> : null}
+        </> : null}
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
-        <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}</p>
+        <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}
+          {landing ? <> <a href={landing.privacyUrl} rel="noreferrer">Privacy policy</a></> : null}
+        </p>
+        {unavailable ? <p role="alert">Signup verification is unavailable. Please try again later.</p> : null}
         {verificationUnavailable ? <p ref={popupStatus} className="inline-error" role="alert" tabIndex={-1}>Signup verification is unavailable. Please try again later.</p> : popupOrigin && success ? success : <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>
           {info.sms?<label>Channel<select value={channel} onChange={event=>{setChannel(event.target.value as 'email'|'sms');setConsent(false);}}><option value="email">Email</option><option value="sms">SMS · {info.sms.programme}</option></select></label>:null}
           {sms?<><label>Phone (required)<Field name="phone" label="Phone" required validate={()=>/^\+61\d{9}$/.test(phone.trim())?undefined:'Enter an Australian E.164 mobile number, such as +61412345678.'}><input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+61412345678" required /></Field></label><label>Your current time zone (required)<Field name="timeZone" label="Time zone" required><input value={timeZone} onChange={event=>setTimeZone(event.target.value)} placeholder="Australia/Brisbane" required /></Field></label><p>Sender {info.sms!.sender} · {info.sms!.jurisdiction}</p></>:<label>
@@ -181,7 +204,7 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
           {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} onToken={setChallenge} /> : null}
           {error ? <p className="inline-error" role="alert">{error}</p> : null}
           {success}
-          <button className="primary-action" type="submit" disabled={!ready || (!sms && !popupOrigin && formView === undefined) || busy || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : 'Request confirmation'}</button>
+          <button className="primary-action" type="submit" disabled={!ready || (!sms && !popupOrigin && !landing && formView === undefined) || busy || unavailable || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : landing ? landingTemplates[landing.template].action : 'Request confirmation'}</button>
         </ValidationForm>}
       </section>
     ) }} />

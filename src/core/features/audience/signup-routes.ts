@@ -7,12 +7,16 @@ import { loadSignupSettings, popupAllowed } from './signup-settings';
 import { signupPopupScript } from './signup-popup-script';
 import { countSignupRefusal, type SignupRefusalReason, isSignupAllowanceRefusal } from './signup-refusals';
 import { recordSignupFormView, signupFormAttribution, signupFormEvent, signupViewSchema, type SignupFormAttribution } from './signup-form-analytics';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { sha256 } from '@/core/shared/ids';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
+import { campaignAssetKey, mediaPath } from '@/core/features/campaign-assets/limits';
+import { landingPath, landingSlug, type LandingPage } from './landing-pages/model';
+import { findPublishedLandingPage } from './landing-pages/repository';
+import { downloadLandingFile, landingReadAllowed } from './landing-pages/public';
 import { signupNetwork, reserveSignupAllowance, verifySignupChallenge } from './signup-security';
 
 const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional() });
@@ -32,6 +36,23 @@ export async function loadSignupDescription(platform: Platform, saved?: Awaited<
     disclosure:kioskEnabled ? JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel})
       : popup ? JSON.stringify({disclosure:description.disclosure,popup:true}) : description.disclosure};
 }
+async function landingSignupDescription(platform: Platform, page: LandingPage) {
+  const settings = await loadSignupSettings(platform);
+  const { sms: _sms, turnstileSiteKey, ...description } = signupDescription(platform,settings.frequencyDisclosure);
+  return {
+    ...description,
+    disclosure: JSON.stringify({ disclosure: description.disclosure, landingPage: page.id }),
+    kioskEnabled: false,
+    kioskDeviceLabel: '',
+    challengeEnabled: Boolean(page.challengeEnabled),
+    ...(page.challengeEnabled && turnstileSiteKey ? {turnstileSiteKey} : {}),
+  };
+}
+
+function signupOrigin(platform: Platform, requestUrl: string) {
+  return platform.config.local ? new URL(requestUrl).origin : platform.config.publicBaseUrl.origin;
+}
+
 export async function limitedBody(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0)>8192) throw new Error('too_large');
   const reader=request.body?.getReader(); if(!reader)return '';
@@ -77,15 +98,59 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     if (!recorded) return context.json({error:'signup_view_unavailable'},503);
     return context.json(recorded,201);
   });
-  routes.post('/subscribe', async context => {
+  routes.use('/join/*', async (context, next) => {
+    context.header('Cache-Control','no-store');
+    context.header('Referrer-Policy','no-referrer');
+    await next();
+  });
+  const missing = (context: Context) => context.json({error:'not_found'},404);
+  const rateLimitedRead = (context: Context) => {
+    context.header('Retry-After','60');
+    return context.json({error:'rate_limited'},429);
+  };
+  routes.get('/join/:slug/info', async context => {
+    const slug = landingSlug.safeParse(context.req.param('slug'));
+    if (!slug.success) return missing(context);
+    if (!await landingReadAllowed(context,platform)) return rateLimitedRead(context);
+    const page = await findPublishedLandingPage(db,slug.data);
+    if (!page) return missing(context);
+    const origin = signupOrigin(platform,context.req.url);
+    const image = await platform.blobs.head(campaignAssetKey(page.imageSha256));
+    return context.json({
+      page: {
+        slug: page.slug, title: page.title, description: page.description, template: page.template,
+        privacyUrl: page.privacyUrl, url: new URL(landingPath(page.slug),origin).href,
+        imageUrl: image ? new URL(mediaPath(page.imageSha256),origin).href : undefined,
+        hasDownload: Boolean(page.hasDownload),
+      },
+      info: await landingSignupDescription(platform,page),
+    });
+  });
+  routes.on(['GET','HEAD'],'/join/:slug/download/:token',async context => {
+    const slug = landingSlug.safeParse(context.req.param('slug'));
+    if (!slug.success) return missing(context);
+    if (!await landingReadAllowed(context,platform)) return rateLimitedRead(context);
+    return await downloadLandingFile(platform,slug.data,context.req.param('token'),context.req.method==='HEAD') ?? missing(context);
+  });
+  routes.post('/subscribe', context => capture(context));
+  routes.post('/join/:slug', async context => {
+    const origin = context.req.header('Origin');
+    if (origin && origin !== signupOrigin(platform,context.req.url)) return context.json({error:'invalid_origin'},403);
+    const slug = landingSlug.safeParse(context.req.param('slug'));
+    const page = slug.success ? await findPublishedLandingPage(db,slug.data) : null;
+    return page ? capture(context,page) : missing(context);
+  });
+
+  async function capture(context: Context, page?: LandingPage) {
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
-    const site = context.req.query('popup');
+    const path = page ? landingPath(page.slug) : '/subscribe';
+    const site = page ? undefined : context.req.query('popup');
     const popup = site !== undefined;
-    const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect('/subscribe?submitted=1', 303);
+    const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect(`${path}?submitted=1`, 303);
     const settings = await loadSignupSettings(platform);
-    if (popup && !popupAllowed(settings, site)) return context.json({error:'popup_unavailable',detail:'This signup popup is no longer available.'},404);
+    if (popup && !popupAllowed(settings, site!)) return context.json({error:'popup_unavailable',detail:'This signup popup is no longer available.'},404);
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
-    const description = await loadSignupDescription(platform, settings, popup);
+    const description = page ? await landingSignupDescription(platform, page) : await loadSignupDescription(platform, settings, popup);
     let attribution: SignupFormAttribution | undefined;
     const refuse = (reason: SignupRefusalReason) => {
       const now = Date.now();
@@ -98,6 +163,9 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       context.header('Retry-After',String(retryAfter??clock!.remaining));
       return context.json({error:'rate_limited',detail:'Too many signups right now. Please try again in a few minutes.'},429);
     };
+    if(page && description.challengeEnabled && !description.turnstileSiteKey) {
+      return context.json({error:'verification_unavailable',detail:'Signup verification is unavailable for this page.'},503);
+    }
     if(description.kioskEnabled&&!platform.config.signupTurnstile)return context.json({error:'kiosk_verification_unavailable',detail:'This kiosk needs verification configured before it can accept signups.'},503);
     if(popup&&description.challengeEnabled&&!description.turnstileSiteKey)return context.json({error:'popup_verification_unavailable',detail:'Signup verification is unavailable. Please try again later.'},503);
     const ip = context.req.header('CF-Connecting-IP') ?? '';
@@ -109,7 +177,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     let body:unknown;
     try {const text=await limitedBody(context.req.raw);body=isJson?JSON.parse(text):Object.fromEntries(new URLSearchParams(text));}
     catch{await badAttempt();return context.json({error:'invalid_signup_body'},400);}
-    if (!popup && !description.kioskEnabled) {
+    if (!page && !popup && !description.kioskEnabled) {
       const receipt = body && typeof body === 'object' && 'formReceipt' in body ? body.formReceipt : undefined;
       attribution = await signupFormAttribution(db, context.req.raw, receipt);
     }
@@ -136,7 +204,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND
       (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000)) LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
     if(prior&&state!=='resubscribe')return success();
-    const optIn = popup ? undefined : await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
+    const optIn = (page || popup) ? undefined : await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
     const confirmationRequired=state==='resubscribe'||optIn?.mode!=='single';
     const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:lookupId;
     const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,levels:capacity.levels});
@@ -147,13 +215,13 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     }
     const now=reservation.now;
     try {
-      const captureUrl = new URL('/subscribe', platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl);
+      const captureUrl = new URL(path, signupOrigin(platform,context.req.url));
       if (popup) captureUrl.searchParams.set('popup', site);
       const captured=await service.capturePublicSignup({ contact: { email, displayName: parsed.data.displayName }, channel: 'email',
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
-        destinationJurisdiction: 'Not provided', captureMethod: popup ? 'exit-intent-popup' : description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:captureUrl.toString(),
+        destinationJurisdiction: 'Not provided', captureMethod: page ? 'landing-page' : popup ? 'exit-intent-popup' : description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:captureUrl.toString(),
         captureIp: ip, consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
-        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now), attribution);
+        confirmationRequired, optInPolicy:{mode:optIn,landingPageId:page?.id}, idempotencyKey: evidenceId }, new Date(now), attribution);
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {
@@ -162,6 +230,6 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       return success();
     }
     return success();
-  });
+  }
   return routes;
 }

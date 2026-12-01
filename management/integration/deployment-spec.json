@@ -695,6 +695,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_signup_landing_pages.sql",
+      "sha256": "08bbc56597c25de3387d56fc31f29719f9eb78df4137ae3577fae92c2738c059",
+      "sql": "CREATE TABLE signup_landing_pages (\n  id TEXT PRIMARY KEY NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  template TEXT NOT NULL CHECK (template IN ('lead-magnet','waitlist','giveaway','event','launch')),\n  title TEXT NOT NULL,\n  description TEXT NOT NULL,\n  privacy_url TEXT NOT NULL,\n  image_sha256 TEXT NOT NULL,\n  has_download INTEGER NOT NULL CHECK (has_download IN (0,1)),\n  challenge_enabled INTEGER NOT NULL CHECK (challenge_enabled IN (0,1)),\n  published_at INTEGER NOT NULL,\n  unpublished_at INTEGER\n);\n\nCREATE TABLE signup_landing_captures (\n  consent_id TEXT PRIMARY KEY NOT NULL REFERENCES consent_evidence(id) ON DELETE CASCADE,\n  page_id TEXT NOT NULL REFERENCES signup_landing_pages(id)\n);\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_signup_popup.sql",
       "sha256": "cad5f640adb84851bd9558e860b2bd8812a76f4553edf617b6cc3056c870573e",
       "sql": "ALTER TABLE signup_settings ADD COLUMN popup_dismiss_days INTEGER\n  CHECK (popup_dismiss_days IS NULL OR (typeof(popup_dismiss_days) = 'integer' AND popup_dismiss_days BETWEEN 1 AND 365));\n"

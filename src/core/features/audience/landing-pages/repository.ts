@@ -1,0 +1,30 @@
+import { type LandingPage } from './model';
+
+const fields = `id,slug,template,title,description,privacy_url AS privacyUrl,image_sha256 AS imageSha256,
+  has_download AS hasDownload,challenge_enabled AS challengeEnabled,unpublished_at AS unpublishedAt`;
+
+export async function listLandingPages(db: D1Database) {
+  return (await db.prepare(`SELECT ${fields} FROM signup_landing_pages ORDER BY published_at DESC,id DESC`).all<LandingPage>()).results;
+}
+
+export function findPublishedLandingPage(db: D1Database, slug: string) {
+  return db.prepare(`SELECT ${fields} FROM signup_landing_pages WHERE slug=? AND unpublished_at IS NULL`).bind(slug).first<LandingPage>();
+}
+
+/** Match the original signup and the currently confirmed email. A later opt-out,
+ * suppression, erasure or resubscription invalidates the old download. */
+export function authorizedLandingDownload(db: D1Database, confirmationId: string, tokenDigest: string, now: number, slug?: string) {
+  return db.prepare(`SELECT p.id,p.slug
+    FROM consent_confirmations f
+    JOIN consent_evidence e ON e.id=f.consent_evidence_id AND e.contact_id=f.contact_id
+    JOIN signup_landing_captures l ON l.consent_id=e.id
+    JOIN signup_landing_pages p ON p.id=l.page_id
+    JOIN contacts c ON c.id=e.contact_id
+    JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=e.destination
+    WHERE f.id=? AND f.token_digest=? AND f.expires_at>?
+      AND f.channel='email' AND e.channel='email' AND e.confirmed_at=f.confirmed_at
+      AND c.merge_lock IS NULL AND c.email_status='subscribed' AND a.channel_status='subscribed'
+      AND a.channel_status_at=f.confirmed_at
+      AND p.has_download=1 AND p.unpublished_at IS NULL AND (? IS NULL OR p.slug=?)`
+  ).bind(confirmationId,tokenDigest,now,slug??null,slug??null).first<{id: string; slug: string}>();
+}

@@ -44,6 +44,7 @@ import { createLinkHostRoutes, loadLinkHosts, persistLinkHostSources } from '@/c
 import { createIntegrationService } from '@/core/features/integrations/service';
 import { createIntegrationApiRoutes, createIntegrationSettingsRoutes } from '@/core/features/integrations/routes';
 import { createAudienceImportRoutes } from '@/core/features/audience/import-routes';
+import { landingOperatorRoutes } from '@/core/features/audience/landing-pages/operator-routes';
 import { createSignupRoutes } from '@/core/features/audience/signup-routes';
 import { createPortabilityRoutes } from '@/core/features/portability/routes';
 import { createMediaRoutes } from '@/core/features/campaign-assets/media-routes';
@@ -324,7 +325,7 @@ export function createApp(
       editorEligible: editorConfigured && await authService.isNativeOwner(context.req.raw)});
   });
   app.route('/', createPublicAuthRoutes(authService, { secureCookie }));
-  app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client));
+  app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client,platform));
   app.route('/', createSenderCheckRoutes(platform));
   app.route('/', createSignupRoutes(audienceService, platform, environment.DB));
   app.route('/', createSmsSignupRoutes(platform,audienceService));
@@ -382,6 +383,7 @@ export function createApp(
   app.route('/api', createPortabilityRoutes(environment, platform));
   app.route('/',createSmsInboundRoutes(platform));
   const lifecycleServices = registerLifecycleRoutes(app, lifecycleRuntime);
+  app.route('/api',landingOperatorRoutes(platform));
   app.route('/api',archiveOperatorRoutes(environment.DB,platform.config.publicBaseUrl.origin));
   app.route('/api', createSettingsRoutes(createSettingsService(platform)));
   app.route('/api',sendingConnectionRoutes(platform));

@@ -16,6 +16,8 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     const outcome=await runLifecycleCron(controller,services);
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
     await sendApprovalRequestMail(services.platform);
+    await environment.DB.prepare("DELETE FROM oa_limits WHERE key GLOB 'signup-landing-read:*' AND window<?")
+      .bind(Math.floor(controller.scheduledTime / 60_000)).run();
     await observations.finish(runId,outcome);
   } catch(error) {
     await observations.finish(runId,'failed');

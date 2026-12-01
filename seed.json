@@ -238,6 +238,13 @@
       ]
     },
     {
+      "id": "signup-landing-pages",
+      "description": "Operators publish branded signup landing pages on their deployment from five templates. Pages carry the newsletter disclosure and a privacy-policy link, record the page URL as the consent source, and release an attached PDF after email confirmation.",
+      "clauses": [
+        "FORM-004"
+      ]
+    },
+    {
       "id": "kiosk-signup",
       "description": "Shared-device hosted signup resets after every success, requires a fresh challenge, records the device-labelled consent source and provides a separate 300-per-hour kiosk allowance. Ordinary form allowances are unchanged.",
       "clauses": [
@@ -248,7 +255,7 @@
   "nonGoals": [
     "Multiple stores or workspaces",
     "A general CRM",
-    "Signup-form, landing-page, and website builders",
+    "Free-form signup and website builders",
     "Social and advertising campaigns",
     "Store transactional messaging (order, shipping, and account notifications)",
     "Autonomous sends",
@@ -344,7 +351,7 @@
     {
       "id": "signup-turnstile",
       "required": false,
-      "why": "Optional abuse prevention on hosted and embedded signup. Only a trusted pointer or keyboard interaction with the form loads the browser challenge. The server verifies the token before accepting consent.",
+      "why": "Optional abuse prevention on hosted and embedded signup and signup landing pages. Only a trusted pointer or keyboard interaction with the form loads the browser challenge. The server verifies the token before accepting consent.",
       "data": [
         "After interaction, browser requests https://challenges.cloudflare.com/turnstile/v0/api.js and its challenge frames, disclosing the public site key, visitor IP and browser challenge signals to Cloudflare.",
         "Server POST to https://challenges.cloudflare.com/turnstile/v0/siteverify sends the challenge token, visitor IP and TURNSTILE_SECRET_KEY; acceptance requires newsletter-signup action and the configured public hostname. No email address or consent evidence is sent to Cloudflare."
@@ -729,6 +736,7 @@
       "/subscribe",
       "/subscribe/info",
       "/subscribe/popup.js",
+      "/join/",
       "/favicon.svg",
       "/rer-theme.css",
       "/favicon-32.png",
@@ -812,6 +820,8 @@
     "maxContactImportRows": 50000,
     "maxCampaignSteps": 10,
     "maxEligibleContactsPerCampaign": 100000,
+    "maxLandingDownloadBytes": 10485760,
+    "allowedLandingDownloadContentTypes": ["application/pdf"],
     "maxCampaignAssetBytes": 10485760,
     "allowedCampaignAssetContentTypes": [
       "image/jpeg",

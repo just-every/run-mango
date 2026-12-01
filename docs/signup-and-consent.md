@@ -18,6 +18,14 @@ The popup uses the hosted form's newsletter disclosure and always requires email
 
 Mango records the capture as an exit-intent popup and keeps the storefront origin with the consent evidence. Existing installations start with the popup disabled and keep their saved hosted-form settings and allowed origins.
 
+## Signup landing pages
+
+In **Audience → Signup landing pages**, choose a lead magnet, waitlist, giveaway, event signup, or product launch. Give your page a title, a URL slug, a description, a privacy-policy URL, and an image for the page and social shares. Attach a PDF up to 10 MB for a lead magnet. The other templates can also include a PDF.
+
+Publish and open the link shown in Audience. The page uses your saved sender identity and newsletter frequency. It opens at `/join/<slug>` on your deployment's public origin. If Cloudflare serves your Worker on a custom domain, configure that HTTPS origin as Mango's `MANGO_PUBLIC_BASE_URL`. Set up the verification widget for the same hostname. Verification is enabled by default. An Owner or Admin can explicitly turn it off while publishing.
+
+The visitor accepts the newsletter disclosure and confirms by email. Mango records the landing-page URL as the consent source. If you attached a PDF, the confirmation result links to it during the confirmation link's validity period. **Unpublish** closes both the signup page and access to its download. To publish revised content, choose a new slug.
+
 ## What a visitor sees
 
 The hosted email form shows one of two headlines. It asks for an email address, an optional name, and a required checkbox reading "I agree to receive email newsletters from" your sender name, "I can unsubscribe at any time." The button is **Request confirmation**.
@@ -29,7 +37,7 @@ Under the default double opt-in mode, Mango then sends one confirmation email. O
 Each consent record on a contact (Audience, then the contact) shows:
 
 - the sender name, message category (`newsletter`) and frequency wording shown at signup;
-- the capture method (`hosted-signup-form`), the capture source (your signup page URL) and the consent version;
+- the capture method (`hosted-signup-form` or `landing-page`), the capture source (your signup page URL) and the consent version;
 - the exact consent text and the time it was given;
 - the capture IP address, and the confirmation time and confirmation IP address;
 - whether it is confirmed, awaiting confirmation or single opt-in. The destination jurisdiction is stored as "Not provided" for hosted signups.
@@ -46,7 +54,7 @@ In **Settings → Subscriber preference center**, an Owner or Admin can offer we
 
 ## Resubscribing
 
-A person who unsubscribed can use the hosted form, an embedded copy, a popup or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
+A person who unsubscribed can use the hosted form, an embedded copy, a popup, a landing page, or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
 
 ## What signup will not do
 
@@ -216,7 +224,7 @@ After a successful request, the form clears within two seconds. It does not reme
 
 Settings → Opt-in records `contact.opt-in.v1` separately for hosted signup, kiosk forms and manual entry. Owner and Admin changes affect later captures, appear once in Activity and never downgrade an existing subscription. Single opt-in never overrules an unsubscribe or suppression. Public resubscription still requires the recipient’s confirmation; hand entry and API capture cannot reverse an existing restriction. SMS keeps its express-written-consent and carrier-confirmation requirements.
 
-API keys are shown at fixed double mode: a consent-bearing subscriber write creates a pending capture, sends one confirmation, and subscribes only after the recipient confirms. Identical replay sends no second message. Connected stores and move-in sources remain read-only here and are set by their connection or move-in. Popup/landing, Zapier/Crank and editable SMS modes are not built.
+API keys are shown at fixed double mode: a consent-bearing subscriber write creates a pending capture, sends one confirmation, and subscribes only after the recipient confirms. Identical replay sends no second message. Connected stores and move-in sources remain read-only here and are set by their connection or move-in. Landing pages use fixed double opt-in. Popup, Zapier/Crank and editable SMS modes are not built.
 
 ### Contact added by hand
 

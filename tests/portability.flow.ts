@@ -161,6 +161,25 @@ export const walk0 = async () => {
     const uploaded = await fetch(`${source.origin}/api/campaign-assets`, { method: 'POST', body: form, headers: { Origin: source.origin, Cookie: source.cookie } });
     expect(uploaded.status).toBe(201);
     const campaignImage = (await uploaded.json()).asset;
+    const sender = await source.call('/api/settings/sender',{method:'PUT',cookie:source.cookie,body:{
+      displayName:'Orchard Studio',fromEmail:'newsletter@example.test',replyToEmail:'reply@example.test',physicalAddress:'123 Orchard Street, Brisbane QLD',
+    }});
+    expect(sender.status,await sender.clone().text()).toBe(200);
+    const landing = new FormData(), landingPdf = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
+    for (const [key,value] of Object.entries({slug:'portable-waitlist',template:'waitlist',title:'Portable waitlist',
+      description:'Shared on this installation.',privacyUrl:'https://example.test/privacy',challengeEnabled:'false',imageSha256:campaignImage.sha256})) landing.set(key,value);
+    landing.set('download',new Blob([landingPdf],{type:'application/pdf'}),'waitlist.pdf');
+    const published = await fetch(`${source.origin}/api/audience/landing-pages`, { method: 'POST', body: landing, headers: { Origin: source.origin, Cookie: source.cookie } });
+    expect(published.status,await published.clone().text()).toBe(201);
+    const landingInfo = await (await source.call('/join/portable-waitlist/info')).json();
+    const landingSignup = await fetch(`${source.origin}/join/portable-waitlist`, {method:'POST',
+      headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.17'},
+      body:JSON.stringify({email:'portable-waitlist@example.test',consent:true,disclosure:landingInfo.info.disclosure})});
+    expect(landingSignup.status,await landingSignup.clone().text()).toBe(202);
+    const landingCapture = await source.db.prepare(`SELECT l.consent_id,l.page_id FROM signup_landing_captures l
+      JOIN consent_evidence e ON e.id=l.consent_id WHERE e.destination='portable-waitlist@example.test'`).first();
+    expect(landingCapture).toEqual({consent_id:expect.any(String),page_id:expect.any(String)});
+
     const archive = join(source.directory, 'source.ndjson'), session = join(source.directory, 'session');
     await writeFile(session, source.cookie, { mode: 0o600 });
     const command = (args: string[]) => runCommand('node', [resolve('src/vendor/base/portability/cli.mjs'), ...args], { write: () => {} });
@@ -243,6 +262,12 @@ export const walk0 = async () => {
     expect(await signupReport(target)).toEqual(signupBeforeExport);
     expect((await target.call('/api/insights/signup-forms',{cookie:source.cookie})).status).toBe(401);
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
+    const restoredLanding = await target.call('/join/portable-waitlist/info');
+    expect(restoredLanding.status).toBe(200);
+    expect((await restoredLanding.json()).page).toMatchObject({title:'Portable waitlist',hasDownload:true});
+    expect(await target.db.prepare('SELECT consent_id,page_id FROM signup_landing_captures WHERE consent_id=?').bind(landingCapture.consent_id).first()).toEqual(landingCapture);
+    expect(new Uint8Array(await (await target.bucket.get(`signup-landing-downloads/${landingCapture.page_id}.pdf`))!.arrayBuffer())).toEqual(landingPdf);
+
     await writeFile(session, target.cookie, { mode: 0o600 });
     expect((await target.call('/api/portability/imports',{method:'POST',cookie:target.cookie,body:{confirmed:true,manifest}})).status).toBe(401);
     expect((await target.call('/api/portability/imports/prior-transfer/finalize',{method:'POST',cookie:target.cookie,body:{}})).status).toBe(401);

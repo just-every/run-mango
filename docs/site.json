@@ -37,7 +37,7 @@
           "slug": "signup-and-consent",
           "source": "docs/signup-and-consent.md",
           "label": "Signup and consent",
-          "description": "How the hosted signup page works, what consent evidence Mango records, and how unsubscribing works."
+          "description": "How to publish signup landing pages, what consent evidence Mango records, and how unsubscribing works."
         },
         {
           "slug": "importing-contacts",
