@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import type { Platform } from '@/core/shared/platform';
 import { hmacSha256 } from '@/core/platform/crypto';
-import { seal, unseal } from '@/core/features/store/stripe/secrets';
+import { unseal } from '@/core/features/store/stripe/secrets';
+import { referralReference } from './newsletter-referral';
 
-export const referralReference = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const partnerSettings = z.object({
   origin: z.string().trim().url().max(300),
   name: z.string().trim().min(1).max(100),
@@ -36,11 +36,16 @@ export async function newsletterPartners(db: D1Database) {
   return rows.results;
 }
 
+export function referringPartner(db: D1Database, reference: string) {
+  return db.prepare('SELECT id,pairing_cipher FROM newsletter_partners WHERE incoming_reference=?')
+    .bind(reference).first<Pick<StoredPartner,'id'|'pairing_cipher'>>();
+}
+
 export function recommendationReference(pairing: string, source: string, destination: string) {
   return hmacSha256(pairing, `mango-recommendation-v1\0${source}\0${destination}`);
 }
 
-export function partnerPairing(platform: Platform, partner: StoredPartner) {
+export function partnerPairing(platform: Platform, partner: Pick<StoredPartner,'pairing_cipher'>) {
   return unseal(partner.pairing_cipher, `newsletter-partners:${platform.config.sessionSigningKey}`);
 }
 
@@ -53,4 +58,3 @@ export async function signupRecommendations(db: D1Database) {
     return {name: partner.name, url: url.href};
   });
 }
-

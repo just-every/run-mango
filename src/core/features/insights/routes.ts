@@ -5,18 +5,19 @@ import { createListGrowthRoutes } from './list-growth-routes';
 import { createRetentionRoutes } from './retention-routes';
 import { createCampaignReportRoutes } from './campaign-report-routes';
 import { createCampaignPerformanceRoutes } from './campaign-performance-routes';
-import type { Database } from '@/core/platform/db/client';
+import type { Platform } from '@/core/shared/platform';
 import { Hono } from 'hono';
 
 import type { createInsightsService } from './service';
 
-export function createInsightsRoutes(service: ReturnType<typeof createInsightsService>, database:Database) {
+export function createInsightsRoutes(service: ReturnType<typeof createInsightsService>, platform:Platform) {
   const routes = new Hono();
+  const {database} = platform;
   routes.route('/',savedReportRoutes(database));
   routes.route('/',createCampaignReportRoutes(database));
   routes.route('/',createCampaignPerformanceRoutes(database));
   routes.route('/',createRetentionRoutes(database));
-  routes.route('/',createListGrowthRoutes(database));
+  routes.route('/',createListGrowthRoutes(platform));
   routes.get('/insights', async context => {
     const parsed=overviewQuery.safeParse(context.req.query());
     if(!parsed.success)return context.json({error:'invalid_overview_period'},400);

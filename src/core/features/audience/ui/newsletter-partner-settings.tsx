@@ -70,7 +70,7 @@ export function NewsletterPartnerSettings() {
         <button type="button" className="secondary-action" disabled={busy} onClick={() => {setPairing(randomToken());setShowPairing(true);}}>Generate pairing code</button>
         <button type="button" className="secondary-action" disabled={busy || !pairing} onClick={() => setShowPairing(!showPairing)}>{showPairing ? 'Hide code' : 'Show code'}</button>
       </div>
-      <p className="muted-copy">Share the code privately with the partner before saving. Saved codes are hidden. Replacing a code requires saving the new code in both installations.</p>
+      <p className="muted-copy">Generate a new code for each partner and share it privately before saving. Saved codes are hidden. Replacing a code requires saving the new code in both installations.</p>
       <label><input type="checkbox" checked={partner.offered} onChange={event => setPartner({...partner,offered:event.target.checked})} disabled={busy}/> Offer this link after email signup</label>
       <div className="audience-signup-actions">
         <button type="submit" className="secondary-action" disabled={busy}>Save partner</button>

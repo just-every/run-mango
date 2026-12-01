@@ -11,7 +11,7 @@ import {manualEmailEligibility} from './manual-email-policy';
  * writes share the D1 transaction that checks the destination's current state. */
 export function createPublicCaptureWriter(database: Database) {
   const db = database.$client;
-  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority}) => {
+  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority}, partnerReference?: string) => {
     const {id, contactId, destination} = evidence, now = evidence.createdAt.getTime(), occurred = evidence.occurredAt.getTime();
     const single=evidence.confirmationRequired===false;
     const manual=policy?.mode?.point==='manual' && Boolean(policy.operator) && policy.allowResubscribe===false;
@@ -86,6 +86,12 @@ export function createPublicCaptureWriter(database: Database) {
           occurred, evidence.confirmationRequired?1:0, evidence.confirmedAt?.getTime()??null, now, now, ...guard),
     );
     const evidenceIndex=statements.length-1;
+    if (partnerReference && !single) statements.push(
+      db.prepare(`INSERT INTO newsletter_partner_signups(evidence_id,partner_id)
+        SELECT ?,id FROM newsletter_partners WHERE changes()=1 AND incoming_reference=?
+        AND NOT EXISTS(SELECT 1 FROM contact_history WHERE id=? AND kind='resubscribe-request')`)
+        .bind(id,partnerReference,`${id}_resubscribe`),
+    );
     if(single)statements.push(
       db.prepare(`UPDATE contacts SET email_status='subscribed',email_status_at=CASE WHEN email_status='subscribed' THEN email_status_at ELSE ? END,last_activity_at=MAX(COALESCE(last_activity_at,0),?),updated_at=?
         WHERE changes()=1 AND id=(SELECT contact_id FROM consent_evidence WHERE id=? AND confirmation_required=0) AND email_status NOT IN ('unsubscribed','suppressed')`).bind(occurred,occurred,now,id),

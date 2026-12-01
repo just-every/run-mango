@@ -25,6 +25,7 @@ import {
   contactMerges,
   contactPhones,
   contacts,
+  newsletterPartnerGrowth,
   consentConfirmations,
   consentEvidence,
   contactSuppressions,
@@ -278,7 +279,18 @@ export function createAudienceRepository(database: Database) {
           AND (channel_status != 'suppressed' OR ${resolvedSuppression}) AND (channel_status != 'unsubscribed' OR channel_status_at<${evidence.occurredAt.getTime()}))`;
       const address = email ? contactEmailAddresses : contactPhones;
       const destination = email ? contactEmailAddresses.email : contactPhones.phoneE164;
+      const day = now.toISOString().slice(0,10);
       const results = await database.batch([
+        // Count only the confirmation that changes local membership. This check
+        // and the consent updates commit together, including on concurrent replay.
+        database.insert(newsletterPartnerGrowth).select(sql`
+          SELECT partner_id,${day},1 FROM newsletter_partner_signups
+          WHERE evidence_id=${evidence.id} AND ${email ? 1 : 0}=1 AND ${eligible}
+          AND EXISTS(SELECT 1 FROM contacts WHERE id=${confirmation.contactId} AND ${status}<>'subscribed')
+        `).onConflictDoUpdate({
+          target: [newsletterPartnerGrowth.partnerId,newsletterPartnerGrowth.day],
+          set: {confirmed: sql`${newsletterPartnerGrowth.confirmed}+1`},
+        }),
         database.update(contacts).set(email ? {emailStatus:'subscribed',emailStatusAt:now,updatedAt:now} : {smsStatus:'subscribed',smsStatusAt:now,updatedAt:now})
           .where(and(eq(contacts.id,confirmation.contactId), sql`(${status} != 'suppressed' OR ${resolvedSuppression})`, or(sql`${status} != 'unsubscribed'`,lt(statusAt,evidence.occurredAt)), eligible)).returning(),
         database.update(address).set({channelStatus:'subscribed',channelStatusAt:now,updatedAt:now})
@@ -292,7 +304,7 @@ export function createAudienceRepository(database: Database) {
         database.update(consentConfirmations).set({confirmedAt:now,updatedAt:now}).where(and(eq(consentConfirmations.id,confirmation.id),eligible)),
         database.delete(contactSuppressions).where(and(eq(contactSuppressions.destinationHash,destinationHash),eq(contactSuppressions.channel,confirmation.channel),sql.raw(recipientSuppressionSql),publicResubscribe,sql`EXISTS(SELECT 1 FROM consent_confirmations WHERE id=${confirmation.id} AND confirmed_at=${now.getTime()})`)),
       ]);
-      return results[0][0];
+      return results[1][0];
     },
 
     async subscribeFromConfirmedEvidence(contactId: string, channel: Channel, evidenceOccurredAt: Date, confirmedAt: Date) {

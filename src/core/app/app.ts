@@ -77,6 +77,7 @@ import {restrictionRoutes} from '@/core/features/move-in/restriction-routes';
 import { createHealthService } from '@/core/features/health/service';
 import { createInsightsRepository } from '@/core/features/insights/repository';
 import { createInsightsRoutes } from '@/core/features/insights/routes';
+import { partnerGrowthRoutes } from '@/core/features/insights/partner-growth';
 import { createInsightsService } from '@/core/features/insights/service';
 import { prepareHandoffCost, cancelHandoffCost, settleHandoffCost, settleHandoffFailure } from '@/core/features/insights/cost-handoff';
 import {
@@ -326,6 +327,7 @@ export function createApp(
   app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client));
   app.route('/', createSenderCheckRoutes(platform));
   app.route('/', createSignupRoutes(audienceService, platform, environment.DB));
+  app.route('/', partnerGrowthRoutes(platform));
   app.route('/', createSmsSignupRoutes(platform,audienceService));
   app.route('/', createMediaRoutes(environment.DB, platform.blobs));
   const woo = wooCommerceRoutes(platform, audienceService, storeService);
@@ -410,7 +412,7 @@ export function createApp(
   app.route('/api',createCatalogRoutes(platform));
   app.route('/api', createCampaignRoutes(campaignService, createAuthoringService(platform, lifecycleRuntime, storeService), platform.config.publicBaseUrl.origin,
     (campaignId, revisionId) => lifecycleServices.approval.preview({campaignId, revisionId})));
-  app.route('/api', createInsightsRoutes(insightsService,platform.database));
+  app.route('/api', createInsightsRoutes(insightsService,platform));
   app.route('/api', createOpenTrackingSettingsRoutes(platform));
   app.route('/api', createAttributionPolicyRoutes(platform));
 

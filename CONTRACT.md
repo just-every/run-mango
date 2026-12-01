@@ -3531,11 +3531,11 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 *Tier:* Core · *Rules:* D-2
 
-**Requirement.** Creators can recommend chosen partner newsletters when someone signs up.
+**Requirement.** Publishers can configure reciprocal or one-way newsletter recommendations after hosted email signup.
 
 **Acceptance.**
-1. A reader explicitly choosing a reciprocal or nonreciprocal partner is sent to the partner’s own signup with the consent text.
-2. The fixture records one recommendation at that provider edge and both sides can see subscribers gained.
+1. The signup acknowledgement offers optional partner links. Opening one goes to the partner’s own signup form and consent wording without transferring the reader’s submitted details or creating a contact.
+2. The partner can count a new referred subscriber only after that reader gives the partner separate consent and completes email confirmation. Each publisher can see the confirmed gain in Insights for the same UTC period. Reading the form or confirmation link and replaying confirmation add no gains. The installations exchange aggregate counts without sharing subscriber records or consent evidence.
 
 #### PUB-004 — Direct sponsorships
 
@@ -3672,7 +3672,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | `mango.move.plan` | Prepare an incumbent move-in with mapping and reconciliation | MOVE-001, MOVE-002, MOVE-003, MOVE-004, MOVE-005, MOVE-006, MOVE-016, MOVE-007, MOVE-008, MOVE-017, MOVE-009, MOVE-010, MOVE-011, MOVE-018, MOVE-019, MOVE-012, MOVE-020, MOVE-021, MOVE-013, MOVE-022, MOVE-023, MOVE-024, MOVE-025, MOVE-026, MOVE-014, MOVE-015 | standard or accounts (+ security) (+ gated) (+ live) (+ external) (+ commitment) | Not implemented |
 | `mango.archive.publish` | Publish a campaign in the public archive | PUB-001 | external · live | Not implemented |
 | `mango.paid.configure` | Configure a paid tier and payer signup | PUB-002, PUB-005, PUB-006 | money · commitment (+ accounts) (+ gated) (+ external) (+ live) (+ security) | Not implemented |
-| `mango.recommendations.publish` | Publish newsletter recommendations | PUB-003 | external | Not implemented |
+| `mango.recommendations.publish` | Publish newsletter recommendations | PUB-003 | external | Native Audience settings and Insights; no MCP adapter |
 | `mango.sponsorships.manage` | Prepare and accept direct sponsorship terms | PUB-004 | standard or commitment (+ money) (+ external) | Not implemented |
 | `mango.retention.find` | Find retention gaps and supporting cohorts | AGENT-001 | standard or external (+ money) | Not implemented |
 | `mango.retention.propose` | Prepare a powered retention journey | AGENT-002 | standard or external (+ money) | Not implemented |
@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 9 | 100 | 97 | 206 |
+| All | 36 | 183 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4348,7 +4348,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `MOBILE-002` | Native iOS and Android app | target | missing |  | not implemented |
 | `PUB-001` | Web archive | target | done | `tests/campaign-results/results.journeys.ts` — “[CAMP-001][CAMP-009][RESULT-001][RESULT-004][CAMP-016][PUB-001][SEG-003][REPORT-004] inspect outcomes, cancel queued work, publish archives and follow up from recorded engagement” |  |
 | `PUB-002` | Paid newsletters | target | partial | `tests/go-live/roles.journeys.ts` · `tests/go-live/stripe-journey.ts` · `tests/go-live/paid-tier-journey.ts` · `tests/portability.spec.ts` · `tests/local-start/retained-archive.journey.ts` | Stripe test-mode checkout through the Owner connection with a restricted test key remains unproved; the Nectar rail is not connected (INT-004). Payer signup and consent capture remain PUB-005’s separate obligation, with its own unfinished acceptance. A Stripe Tax source read is not provider proof. |
-| `PUB-003` | Recommendations | target | missing |  | not implemented |
+| `PUB-003` | Recommendations | target | done | `tests/go-live/partner-recommendations.journeys.ts` verifies a one-way recommendation across two local installations, separate consent, no contact on click, replay-safe confirmation and one gain in each publisher’s report. | Hosted partner transport has no live deployment evidence. |
 | `PUB-004` | Direct sponsorships | target | missing |  | not implemented |
 | `PUB-005` | Paid signup page and payer consent | target | done | `tests/go-live/roles.journeys.ts` — “[PUB-005][FORM-008][FORM-010][INT-004][OPER-003][OPER-004] roles govern native requests and removal retains authors, approvers and history” · `tests/go-live/paid-signup-journey.ts` — “[PUB-005][FORM-008][FORM-010][INT-004][OPER-003][OPER-004] roles govern native requests and removal retains authors, approvers and history”; `tests/go-live/paid-tier-journey.ts` |  |
 | `PUB-006` | Paid-reader consent and restrictions | target | done | `tests/go-live/roles.journeys.ts` — “[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004][OPER-003][OPER-004] roles govern native requests and removal retains authors, approvers and history”; `tests/go-live/paid-signup-journey.ts`; reviewed, approved and dispatched paid and free issues exclude pending and suppressed active payers while exact confirmed controls receive native recipient handoffs and mail-edge sends, with no barred delivery credit; the confirmed payer receives the next paid-only issue; an unsubscribed payer stays unsubscribed through payment and GET until their own POST, suppression gets no confirmation, an already confirmed subscriber gets no second confirmation, and erasure removes the address and consent evidence. Stripe and mail are network-edge fixtures. |  |

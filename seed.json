@@ -261,6 +261,16 @@
   ],
   "externals": [
     {
+      "id": "newsletter-partner",
+      "required": false,
+      "why": "An owner-configured Mango installation hosts its own signup and shares only the count of referred readers who confirmed there. Opening a recommendation sends no submitted contact fields or consent evidence to the partner. Insights contacts the configured partner and public DNS only when loading the report.",
+      "data": [
+        "An installation-pair referral reference in the optional signup link",
+        "An authenticated report request identifying the installation pair and UTC date range, and a response containing only the confirmed signup count",
+        "The configured partner hostname for public DNS resolution"
+      ]
+    },
+    {
       "id": "commerce-store",
       "required": false,
       "why": "Mango needs the buyer's real customers, products, carts, browsing signals, orders, refunds, and inventory to identify and recheck opportunities.",
@@ -727,6 +737,7 @@
       "/auth/session",
       "/subscribe",
       "/subscribe/info",
+      "/partner-recommendations/report",
       "/favicon.svg",
       "/rer-theme.css",
       "/favicon-32.png",

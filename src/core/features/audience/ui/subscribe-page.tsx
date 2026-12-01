@@ -30,11 +30,11 @@ type ApiMessage = {
   fields?: unknown;
 };
 
-export function SubscribePage({info}:{info:SubscribeInfo}) {
-  return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info}/>;
+export function SubscribePage({info, recommendedBy}:{info:SubscribeInfo; recommendedBy?: string}) {
+  return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info} recommendedBy={recommendedBy}/>;
 }
 
-function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
+function NewsletterSubscribePage({ info, recommendedBy }: { info: SubscribeInfo; recommendedBy?: string }) {
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
   const sms=channel==='sms'&&info.sms;
@@ -68,6 +68,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
           consent,
           website,
           disclosure,
+          ...(!sms && recommendedBy ? {recommendedBy} : {}),
           ...(info.turnstileSiteKey ? {'cf-turnstile-response':challenge} : {}),
         }),
       });
@@ -95,7 +96,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
       </Art>
       {recommendations.length > 0 && <div className="subscribe-recommendations">
         <h2>Partner newsletters</h2>
-        <p>Optional. Each partner has its own signup form. Your details stay here.</p>
+        <p>Optional. Sign up on the partner’s own form. If you confirm there, both newsletters see a signup count. Your details stay here.</p>
         <ul>{recommendations.map(({name,url}) => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{name}</a></li>)}</ul>
       </div>}
     </div>
@@ -108,6 +109,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
         <h1 id="subscribe-title" className="standalone-title">{sms?info.sms!.programme:'Get the newsletter'}</h1>
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
         <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}</p>
+        {!sms && recommendedBy && <p className="subscribe-privacy-note">If you confirm a partner referral, both newsletters see a signup count.</p>}
         <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>
           {info.sms?<label>Channel<select value={channel} onChange={event=>{setChannel(event.target.value as 'email'|'sms');setConsent(false);}}><option value="email">Email</option><option value="sms">SMS · {info.sms.programme}</option></select></label>:null}
           {sms?<><label>Phone (required)<Field name="phone" label="Phone" required validate={()=>/^\+61\d{9}$/.test(phone.trim())?undefined:'Enter an Australian E.164 mobile number, such as +61412345678.'}><input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+61412345678" required /></Field></label><label>Your current time zone (required)<Field name="timeZone" label="Time zone" required><input value={timeZone} onChange={event=>setTimeZone(event.target.value)} placeholder="Australia/Brisbane" required /></Field></label><p>Sender {info.sms!.sender} · {info.sms!.jurisdiction}</p></>:<label>

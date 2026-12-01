@@ -14,6 +14,14 @@ The page is titled "Get the newsletter". It asks for an email address, an option
 
 Under the default double opt-in mode, Mango then sends one confirmation email. Opening the link only shows a page with a **Confirm subscription** button; the person is not subscribed until they press it, so mailbox scanners and link previewers cannot subscribe anyone. A link works once and expires after 30 days. Until confirmed, a new contact is "pending" and receives no marketing. A returning unsubscriber keeps their restricted state until confirmation, even when this form uses single opt-in. An Owner or Admin can choose single opt-in for future hosted or kiosk captures in Settings → Opt-in. A new eligible person then subscribes with the saved affirmative evidence and receives no confirmation email; repeating a subscribed address changes nothing. The acknowledgment stays generic in every mode.
 
+## Partner newsletters
+
+Owners and Admins can pair newsletters under **Audience → Hosted form and embed → Partner newsletters**. Add each other’s exact public HTTPS origin and the same pairing code on both installations. Generate the code in one installation and share it privately with the other publisher before saving. Turn on **Offer this link after email signup** in each installation that should recommend the other. Turning it off stops new offers from that installation. Replacing a code invalidates the previous pairing, so update both installations when rotating it.
+
+The hosted email signup acknowledgement shows those links as optional. The partner’s form asks for the reader’s own details and consent. A newly referred reader completes email confirmation even if the partner uses single opt-in for ordinary signups.
+
+In **Insights → List growth**, **Partner recommendations** shows the confirmed signups gained by each newsletter in the selected UTC dates. An unavailable partner count is marked **Unavailable**. The counts do not change either publisher’s membership totals. Replaying confirmation adds no gain. After confirmation, Mango keeps anonymous daily counts without retaining the link from the referral to the reader’s consent record.
+
 ## What Mango records
 
 Each consent record on a contact (Audience, then the contact) shows:

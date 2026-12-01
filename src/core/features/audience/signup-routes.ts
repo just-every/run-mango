@@ -1,4 +1,5 @@
-import { signupRecommendations } from './newsletter-partners';
+import { referringPartner, signupRecommendations } from './newsletter-partners';
+import { referralReference } from './newsletter-referral';
 import {loadOptInMode} from './opt-in-modes';
 import {signupCapacity} from './signup-capacity';
 import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
@@ -14,7 +15,7 @@ import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
 import { signupNetwork, reserveSignupAllowance, verifySignupChallenge } from './signup-security';
 
-const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional() });
+const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional(), recommendedBy: referralReference.optional() });
 export function signupDescription(platform: Platform, frequencyDisclosure = 'Occasional newsletters') {
   const sender = platform.config.mailSender.displayName;
   const consentText=`I agree to receive email newsletters from ${sender}. I can unsubscribe at any time.`;
@@ -42,11 +43,14 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
     const description = await loadSignupDescription(platform);
-    const success = async () => isJson
-      ? context.json({ status: 'confirmation-required', ...(!description.kioskEnabled
-        ? {recommendations: await signupRecommendations(db)}
-        : {}) }, 202)
-      : context.redirect('/subscribe?submitted=1', 303);
+    const success = async () => {
+      if (!isJson) return context.redirect('/subscribe?submitted=1', 303);
+      const recommendations = description.kioskEnabled ? [] : await signupRecommendations(db);
+      return context.json({
+        status: 'confirmation-required',
+        ...(recommendations.length ? {recommendations} : {}),
+      }, 202);
+    };
     const refuse = (reason: SignupRefusalReason) => countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason);
     const rateLimited = async (reason: SignupRefusalReason,retryAfter?:number) => {
       await badAttempt();await refuse(reason);
@@ -87,7 +91,9 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000)) LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
     if(prior&&state!=='resubscribe')return success();
     const optIn=await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
-    const confirmationRequired=state==='resubscribe'||optIn.mode==='double';
+    const reference = !description.kioskEnabled && state==='new' ? parsed.data.recommendedBy : undefined;
+    const referred = reference && await referringPartner(db,reference);
+    const confirmationRequired=state==='resubscribe'||optIn.mode==='double'||Boolean(referred);
     const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:lookupId;
     const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,levels:capacity.levels});
     if(reservation.kind==='duplicate')return success();
@@ -101,7 +107,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
         destinationJurisdiction: 'Not provided', captureMethod: description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:new URL('/subscribe', platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl).toString(),
         captureIp: ip, consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
-        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now));
+        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now), referred ? reference : undefined);
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {

@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const contacts = sqliteTable(
   'contacts',
@@ -272,3 +272,10 @@ export const smsComplianceReplies = sqliteTable(
   },
   (table) => [uniqueIndex('sms_compliance_replies_event_idx').on(table.providerEventId)],
 );
+
+
+export const newsletterPartnerGrowth = sqliteTable('newsletter_partner_growth', {
+  partnerId: text('partner_id').notNull(),
+  day: text('day').notNull(),
+  confirmed: integer('confirmed').notNull(),
+}, table => [primaryKey({columns: [table.partnerId, table.day]})]);

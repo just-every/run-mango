@@ -680,6 +680,18 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_newsletter_partners.sql",
+      "sha256": "23e750768f183b2c276a2278151244d8af79d2d09a84880130b4057451a04597",
+      "sql": "CREATE TABLE newsletter_partners (\n id TEXT PRIMARY KEY,\n origin TEXT NOT NULL UNIQUE,\n name TEXT NOT NULL,\n offered INTEGER NOT NULL CHECK(offered IN (0,1)),\n pairing_cipher TEXT NOT NULL,\n incoming_reference TEXT NOT NULL UNIQUE,\n outgoing_reference TEXT NOT NULL,\n updated_at INTEGER NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0113_newsletter_partner_growth.sql",
+      "sha256": "507f5c7f3496aad747d84c44da10c11c148f09f769691ffb6bbf7644ec94c53d",
+      "sql": "-- Pending attribution is attached only to locally captured consent.\nCREATE TABLE newsletter_partner_signups (\n evidence_id TEXT PRIMARY KEY REFERENCES consent_evidence(id) ON DELETE CASCADE,\n partner_id TEXT NOT NULL REFERENCES newsletter_partners(id)\n);\nCREATE TRIGGER newsletter_partner_signup_confirmed AFTER UPDATE OF confirmed_at ON consent_confirmations\nWHEN OLD.confirmed_at IS NULL AND NEW.confirmed_at IS NOT NULL BEGIN\n DELETE FROM newsletter_partner_signups WHERE evidence_id=NEW.consent_evidence_id;\nEND;\n\n-- Keep only anonymous daily totals after confirmation, including after contact erasure.\nCREATE TABLE newsletter_partner_growth (\n partner_id TEXT NOT NULL REFERENCES newsletter_partners(id),\n day TEXT NOT NULL,\n confirmed INTEGER NOT NULL CHECK(confirmed>0),\n PRIMARY KEY(partner_id,day)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
