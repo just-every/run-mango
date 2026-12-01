@@ -6,7 +6,7 @@ import {editSchedule} from './edit-schedule';
 import { summarizeAudienceRules, withDerivedAudience } from './audience-summary';
 import { authoredBody, normalizeAuthoredContent } from './authoring-content';
 import { mobileDocument, mobileEnvelope } from './email-mobile';
-import { sponsorBlock, sponsorLink, type SponsorshipBooking } from './sponsorships';
+import { preservesSponsorLink, sponsorBlock, sponsorLink, type SponsorshipBooking } from './sponsorships';
 import { parseStructuredRules } from '@/core/features/lifecycle/rules';
 import { createDraft } from './create-draft';
 import { authoredExclusionReasons, persistedClaimIsGrounded, restoreExclusionClaims, unavailableTimingClaim } from './persisted-proposal-claims';
@@ -70,7 +70,12 @@ function revisionUpdate(composition: DraftComposition, updatedAt: Date, revision
 
 const emailSlot = `c.state = 'draft' AND r.state = 'draft' AND c.active_revision_id = r.id
   AND (EXISTS (SELECT 1 FROM campaign_steps WHERE revision_id = r.id AND channel = 'email')
-    OR NOT EXISTS (SELECT 1 FROM campaign_steps WHERE revision_id = r.id))`;
+    OR (NOT EXISTS (SELECT 1 FROM campaign_steps WHERE revision_id = r.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM campaign_draft_step_settings d, json_each(d.settings_json) step
+        WHERE d.revision_id = r.id
+        GROUP BY d.revision_id HAVING SUM(json_extract(step.value, '$.channel') = 'email') = 0
+      )))`;
 
 export function createCampaignCompositionRepository(database: Database, sizeOptions: EmailSizeOptions = {}) {
   async function read(revisionId: string) {
@@ -153,10 +158,10 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
             WHERE s.campaign_id=(SELECT campaign_id FROM campaign_revisions WHERE id=${id}))`.as('sponsorship_id'),
         }});
       if (!storedRevision) return { kind: 'not_found' as const };
+      if (sponsorship && storedRevision.sponsorshipId) return { kind: 'slot_booked' as const };
       if (storedRevision.state !== 'draft') return { kind: 'not_draft' as const };
       const bookingId = sponsorship ? ulid(updatedAt.getTime()) : storedRevision.sponsorshipId;
       if (sponsorship) {
-        if (storedRevision.sponsorshipId) return { kind: 'slot_booked' as const };
         const envelope = mobileEnvelope(authoredBody(storedRevision.emailBody));
         composition = {
           emailBody: mobileDocument(envelope.body + sponsorBlock(bookingId!, sponsorship.booking), envelope.style),
@@ -173,10 +178,9 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       composition = normalizeAuthoredContent({...composition, emailBody:composition.emailBody ?? storedRevision.emailBody, links:composition.links ?? (composition.emailBody !== undefined ? [] : storedLinks.map(({label,destinationUrl})=>({label,destinationUrl})))});
       assertReusableDraft(JSON.parse(storedRevision.reusablePlacements),composition.emailBody!);
       if (bookingId) {
-        const link = sponsorLink(composition.emailBody!, bookingId);
-        if (link.kind === 'ambiguous' || (sponsorship && link.kind !== 'link')) {
-          return { kind: 'sponsor_link_conflict' as const };
-        }
+        const valid = sponsorship ? sponsorLink(composition.emailBody!, bookingId).kind === 'link'
+          : preservesSponsorLink(storedRevision.emailBody, composition.emailBody!, bookingId);
+        if (!valid) return { kind: 'sponsor_link_conflict' as const };
       }
       await savedEmailSize(database, {...storedRevision,...composition}, sizeOptions);
       // Persist the complete rule pair and its summary in the same guarded update.

@@ -236,15 +236,16 @@ export function createRecipientLifecycleRepository(database: Database) {
       id: string;
       leaseToken: string;
       requestJson: string;
-      trackedLinks: Array<{ tokenDigest: string; destinationUrl: string; originalDestinationUrl?:string; expiresAt: Date }>;
+      trackedLinks: Array<{ tokenDigest: string; destinationUrl: string; originalDestinationUrl?:string; expiresAt: Date; sharedDestination?: boolean }>;
       now: Date;
     }) {
       const statements = input.trackedLinks.map((link) => client.prepare(
         `INSERT INTO tracked_links (token_digest, recipient_step_id, destination_url, expires_at, created_at, original_destination_url, revision_link_id)
          VALUES (?, ?, ?, ?, ?, ?, (SELECT MIN(l.id) FROM campaign_revision_links l
            JOIN recipient_steps r ON r.revision_id=l.revision_id
-           WHERE r.id=? AND l.destination_url=? HAVING COUNT(*)=1)) ON CONFLICT(token_digest) DO NOTHING`,
-      ).bind(link.tokenDigest, input.id, link.destinationUrl, link.expiresAt.getTime(), input.now.getTime(), link.originalDestinationUrl??link.destinationUrl, input.id, link.originalDestinationUrl??link.destinationUrl));
+           WHERE r.id=? AND l.destination_url=? AND ?=0 HAVING COUNT(*)=1)) ON CONFLICT(token_digest) DO NOTHING`,
+      ).bind(link.tokenDigest, input.id, link.destinationUrl, link.expiresAt.getTime(), input.now.getTime(), link.originalDestinationUrl??link.destinationUrl,
+        input.id, link.originalDestinationUrl??link.destinationUrl, Number(link.sharedDestination ?? false)));
       statements.push(client.prepare(
         `UPDATE recipient_steps SET outbound_request_json = CASE WHEN attempt_count=0 AND handoff_started_at IS NULL AND json_type(outbound_request_json,'$.catalog')='object' THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
          WHERE id = ? AND lease_token = ? AND transport_disposition = 'queued'`,

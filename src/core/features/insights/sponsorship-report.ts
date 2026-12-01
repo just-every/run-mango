@@ -25,7 +25,7 @@ export async function sponsorshipReport(database: Database, id: string) {
   // Schedule changes may produce another approved revision of the same issue.
   // The booking's marker must still identify a single destination in each.
   const revisions = await db.prepare(`SELECT id, email_body AS emailBody FROM campaign_revisions
-    WHERE campaign_id = ? AND state = 'approved' AND tracking_enabled = 1 AND instr(email_body, ?) > 0`)
+    WHERE campaign_id = ? AND approved_at IS NOT NULL AND tracking_enabled = 1 AND instr(email_body, ?) > 0`)
     .bind(campaignId, id).all<{ id: string; emailBody: string }>();
   const destinations = revisions.results.flatMap(revision => {
     const link = sponsorLink(revision.emailBody, id);

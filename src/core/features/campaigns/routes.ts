@@ -153,7 +153,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
     if (result.kind === 'not_draft') return context.json({ error: 'revision_not_draft' }, 409);
     if (result.kind === 'stale_revision') return context.json({error:'stale_revision',detail:'This draft changed while saving. Reload it and review your changes before saving again.'},409);
-    if (result.kind === 'sponsor_link_conflict') return context.json({error:result.kind,detail:'Keep the sponsor link distinct from other links in the issue.'},409);
+    if (result.kind === 'sponsor_link_conflict') return context.json({error:result.kind,detail:'Keep the booked sponsor block and use a link distinct from the other links in the issue.'},409);
     if (result.kind === 'written') {
       const revision = result.revision;
       // Checks must follow the guarded write; the canonical read must follow

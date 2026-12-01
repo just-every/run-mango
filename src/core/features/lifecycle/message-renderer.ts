@@ -58,7 +58,8 @@ export async function prepareDeliveryRequest(
     recipientStepId: envelope.recipient.id,
     expiresAt: new Date(now.getTime() + 365 * 86_400_000),
   });
-  const {trackedLinks,rewritten}=await renderTracking(runtime.platform,{analytics:analyticsContext(envelope.revision),channel:envelope.recipient.channel,enabled:envelope.revision.trackingEnabled,smsBody:envelope.revision.smsBody,links:[...envelope.links,...Object.values(catalog??{}).flatMap(value=>value.items.map(item=>({destinationUrl:item.url})))],sendByAt:envelope.recipient.sendByAt});
+  const catalogDestinations = new Set(Object.values(catalog ?? {}).flatMap(value => value.items.map(item => item.url)));
+  const {trackedLinks,rewritten}=await renderTracking(runtime.platform,{analytics:analyticsContext(envelope.revision),channel:envelope.recipient.channel,enabled:envelope.revision.trackingEnabled,smsBody:envelope.revision.smsBody,links:[...envelope.links,...Array.from(catalogDestinations,destinationUrl=>({destinationUrl}))],sendByAt:envelope.recipient.sendByAt});
   const unsubscribeUrl = `${publicBaseUrl}${confirmationUnsubscribePath(unsubscribe.token)}`;
   const oneClickUrl = `${publicBaseUrl}${oneClickUnsubscribePath(unsubscribe.token)}`;
   const rendered = renderMessageContent(envelope.revision, {catalog,analytics:analyticsContext(envelope.revision), values: eligibility.contact.personalisation, unsubscribeUrl, rewrittenLinks: rewritten});
@@ -86,5 +87,9 @@ export async function prepareDeliveryRequest(
     callbackUrl: `${publicBaseUrl}/webhooks/${envelope.recipient.channel === 'email' ? 'mail' : 'sms'}/status`,
     handoffStartedAt: now,
   };
-  return { request, trackedLinks };
+  // A catalog link can resolve to an authored destination at handoff. The
+  // shared token still records clicks by URL, but cannot identify a placement.
+  return { request, trackedLinks: trackedLinks.map(link => ({
+    ...link, sharedDestination: catalogDestinations.has(link.originalDestinationUrl),
+  })) };
 }

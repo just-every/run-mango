@@ -37,3 +37,11 @@ export function sponsorLink(html: string, bookingId: string) {
   }
   return { kind: 'link' as const, destination };
 }
+
+// A stale editor opened before booking may still submit the pre-booking body.
+export function preservesSponsorLink(previous: string, next: string, bookingId: string) {
+  const current = sponsorLink(next, bookingId);
+  return current.kind === 'link' || (
+    current.kind === 'missing' && sponsorLink(previous, bookingId).kind === 'missing'
+  );
+}
