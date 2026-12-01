@@ -47,6 +47,9 @@
 .integration-secret { padding: var(--sp-5); margin: var(--sp-5) 0; }
 .integration-secret textarea { display: block; width: 100%; margin: var(--sp-2) 0 var(--sp-4); overflow-wrap: anywhere; }
 .integration-credentials small { overflow-wrap: anywhere; }
+.webhook-subscriptions { margin: 0; padding: 0; list-style: none; }
+.webhook-subscriptions > li { padding: var(--sp-4) 0; border-top: 1px solid var(--ms-hairline); }
+.webhook-subscriptions .settings-operator__name strong { overflow-wrap: anywhere; }
 .integration-audit { margin-top: var(--sp-6); }
 .integration-activity { list-style: none; padding: 0; margin: var(--sp-4) 0; }
 .integration-activity li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) 0; border-top: 1px solid var(--ms-hairline); overflow-wrap: anywhere; }

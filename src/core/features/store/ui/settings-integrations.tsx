@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { IntegrationAudit } from './settings-integration-audit';
+import { SettingsOutboundWebhooks } from './settings-outbound-webhooks';
 
 type Credential = {id: string; name: string; prefix: string; scopes: string[]; createdAt: number; revokedAt: number | null; lastUsedAt: number | null};
 const choices = [
@@ -66,6 +67,7 @@ export function SettingsIntegrations() {
       <Can permission="activity.read"><IntegrationAudit key={revision} /></Can>
     </> : null}
     {error ? <p className="inline-error" role="alert">{error}</p> : null}
+    <Can permission="provider.connect"><SettingsOutboundWebhooks /></Can>
     {notice ? <p className="action-notice" role="status">{notice}</p> : null}
   </section>;
 }

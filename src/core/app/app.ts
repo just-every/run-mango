@@ -41,6 +41,7 @@ import { loadSenderSettings } from '@/core/features/settings/sender-persistence'
 import { createLinkHostRoutes, loadLinkHosts, persistLinkHostSources } from '@/core/features/settings/link-hosts';
 import { createIntegrationService } from '@/core/features/integrations/service';
 import { createIntegrationApiRoutes, createIntegrationSettingsRoutes } from '@/core/features/integrations/routes';
+import { outboundWebhookRoutes } from '@/core/features/integrations/outbound-webhooks/routes';
 import { createAudienceImportRoutes } from '@/core/features/audience/import-routes';
 import { createSignupRoutes } from '@/core/features/audience/signup-routes';
 import { createPortabilityRoutes } from '@/core/features/portability/routes';
@@ -364,6 +365,7 @@ export function createApp(
   app.route('/api',activityRoutes(environment.DB));
   app.route('/api', createOperatorRoutes(authService, { secureCookie }));
   app.route('/api', createIntegrationSettingsRoutes(integrations));
+  app.route('/api', outboundWebhookRoutes(platform));
   app.route('/api',reviewLoyalty.settings);
   app.get('/api/editor/config', async context => {
     context.header('Cache-Control', 'no-store');

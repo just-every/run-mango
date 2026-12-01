@@ -342,6 +342,19 @@
       ]
     },
     {
+      "id": "outbound-webhook-receivers",
+      "required": false,
+      "why": "Sends selected Mango events on an explicit Owner subscription, using signed HTTPS POSTs with durable retries for 24 hours. Host names are checked with Cloudflare public DNS-over-HTTPS.",
+      "data": [
+        "The selected endpoint hostname goes to the public DNS resolver.",
+        "The receiver gets the event type, ID, time and Mango contact ID plus event-specific channel, form, campaign, recipient-step, flow revision or conversion-source identifiers. HTTP response codes are retained in the local attempt log."
+      ],
+      "adapters": [
+        "integrations.outbound-webhook.v1"
+      ],
+      "requiredWhen": "An Owner creates an outbound webhook subscription."
+    },
+    {
       "id": "signup-turnstile",
       "required": false,
       "why": "Optional abuse prevention on hosted and embedded signup. Only a trusted pointer or keyboard interaction with the form loads the browser challenge. The server verifies the token before accepting consent.",

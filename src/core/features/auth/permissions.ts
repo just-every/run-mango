@@ -56,6 +56,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/(?:operators|invitations)(?:\/|$)/.test(p)) return 'operators.manage';
   if (/^\/api\/(?:activity|activity-log)(?:\/|$)/.test(p)) return 'activity.read';
   if (/^\/api\/settings\/integrations\/audit(?:\/|$)/.test(p)) return 'activity.read';
+  if (/^\/api\/settings\/outbound-webhooks(?:\/|$)/.test(p)) return 'provider.connect';
   if (/^\/api\/settings\/integrations(?:\/[^/]+)?$/.test(p)
     || /^\/api\/settings\/integrations\/reviews-loyalty\/[^/]+$/.test(p)
     || /^\/api\/store(?:\/(?:sync|observations))?$/.test(p)) return 'integration.manage';
