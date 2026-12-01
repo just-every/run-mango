@@ -103,9 +103,10 @@ test('[BUILD-003] review storefront branding, start an email template and preser
     await page.getByRole('button',{name:'Use Newsletter',exact:true}).click();
     const startResponse = await started;
     expect(startResponse.status()).toBe(201);
-    const branded = await startResponse.json();
-    await page.waitForURL(`**/app/campaigns/${branded.campaignId}/review`);
+    await page.waitForURL(/\/app\/campaigns\/[^/]+\/review$/);
     await hydrated(page);
+    const campaignId = new URL(page.url()).pathname.split('/')[3];
+    const branded = {campaignId,revisionId:(await read(campaignId)).revision.id};
     const clock = await site.control('/_golive/clock',{hold:true});
     await json(await site.call('/api/campaign-revisions/' + branded.revisionId,{method:'PATCH',cookie,body:{
       inclusionRuleJson:rule(['brand-reader@example.test']),

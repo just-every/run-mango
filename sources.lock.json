@@ -9407,7 +9407,7 @@
       "executable": false
     },
     "tests/go-live/brand-kit.journeys.ts": {
-      "sha256": "e8c94a24ddeca5efcca32edf3a42debc5c0b93aa33993ca2b2ffbae4ef610771",
+      "sha256": "abe2d7ebd0380063ef3a0969dfded30befdec35969bf0c7f0ad9f563dca1ee7b",
       "executable": false
     },
     "tests/go-live/built-source-journey.ts": {
