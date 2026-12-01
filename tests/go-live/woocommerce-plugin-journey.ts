@@ -1,17 +1,20 @@
 import {expect, type Page} from '@playwright/test';
 import {createHmac, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {installation, json} from './harness';
+import {type Installation, json} from './harness';
 import {openPage} from '../support/navigation';
-type Site = Awaited<ReturnType<typeof installation>>;
-export async function wooPluginJourney(site: Site, page: Page, cookie: string, webhookPath: string, signingSecret: string) {
-  const at = new Date(Date.now()-1000).toISOString();
-  const event = {version: 1, id: randomUUID(), kind: 'abandoned_checkout', occurredAt: at, customerId: '11', checkoutId: randomUUID(), checkoutStartedAt: new Date(Date.now()-3600000).toISOString(), products: ['21'], consent: {analytics: true, marketing: true}, gpc: false};
-  const send = (value: unknown, signature?: string, timestamp = String(Math.floor(Date.now()/1000))) => {
+export function wooPluginSender(site: Installation, webhookPath: string, signingSecret: string) {
+  return (value: unknown, signature?: string, timestamp = String(Math.floor(Date.now()/1000))) => {
     const raw = JSON.stringify(value);
     return site.call(webhookPath + '/plugin', {method: 'POST', raw, headers: {'Content-Type': 'application/json', 'X-Mango-Timestamp': timestamp,
       'X-Mango-Signature': signature ?? createHmac('sha256', signingSecret).update('mango-plugin-v1\n' + timestamp + '.' + raw).digest('base64')}});
   };
+}
+
+export async function wooPluginJourney(site: Installation, page: Page, cookie: string, webhookPath: string, signingSecret: string) {
+  const at = new Date(Date.now()-1000).toISOString();
+  const event = {version: 1, id: randomUUID(), kind: 'abandoned_checkout', occurredAt: at, customerId: '11', checkoutId: randomUUID(), checkoutStartedAt: new Date(Date.now()-3600000).toISOString(), products: ['21'], consent: {analytics: true, marketing: true}, gpc: false};
+  const send = wooPluginSender(site, webhookPath, signingSecret);
   await openPage(page, site.runtime.url + '/app/settings');
   await page.getByLabel('Flow name', {exact: true}).fill('Harvest checkout follow-up');
   await page.getByLabel('Contact tag', {exact: true}).fill('checkout-follow-up');

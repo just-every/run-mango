@@ -19,7 +19,7 @@ export const nodeKinds = {
 } as const;
 export type NodeKind = keyof typeof nodeKinds;
 const kind = z.enum(Object.keys(nodeKinds) as [NodeKind,...NodeKind[]]);
-export const flowDraftLimits = {relevanceDays: 365, delayHours: 8760};
+export const flowDraftLimits = {relevanceDays: 365, delayHours: 8760, preheader: 500};
 const relevanceDaysSchema = z.number().int().positive().max(flowDraftLimits.relevanceDays);
 const delayHoursSchema = z.number().int().positive().max(flowDraftLimits.delayHours);
 export const graphSchema = z.object({
@@ -36,7 +36,7 @@ export const graphSchema = z.object({
     email: z.object({
       templateId: z.string().min(1).max(200).optional(),
       subject: z.string().max(250),
-      preheader: z.string().max(500),
+      preheader: z.string().max(flowDraftLimits.preheader),
       html: z.string().max(500000),
       text: z.string().max(500000),
     }).strict().optional(),
