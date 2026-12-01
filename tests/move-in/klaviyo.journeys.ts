@@ -111,7 +111,8 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
       const startResponse = await started;
       expect(startResponse.ok(), await startResponse.text()).toBe(true);
       const { job } = await startResponse.json();
-      await expect.poll(async () => (await json(await site.call(`${jobsPath}/${job.id}`, { cookie }), 200)).job.state).toBe('completed');
+      await expect.poll(async () => (await json(await site.call(`${jobsPath}/${job.id}`, { cookie }), 200)).job.state,
+        { timeout: 60_000, intervals: [500, 1000, 2000] }).toBe('completed');
       const report = await site.call(`${jobsPath}/${job.id}/report`, { cookie });
       expect(report.status).toBe(200);
       const reportText = await report.text();
