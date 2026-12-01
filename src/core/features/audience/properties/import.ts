@@ -9,12 +9,17 @@ import {selectionPropertyEncoding} from '../selection-csv';
  * remains under the existing import policy. A mapped value grants no consent. */
 export function importPropertyValues(row:NormalizedImportRow,definitions:PropertyDefinition[]) {
   const fields:Record<string,unknown>=Object.create(null);
+  const selection = Object.hasOwn(row.values, selectionPropertyEncoding);
   const selectionJson = row.values[selectionPropertyEncoding] === '1';
   for(const key of Object.keys(row.propertyColumns??{})){
     const value=row.values['property:'+key],definition=definitions.find(d=>d.key===key);
     // A blank selection cell has no exported value. Leave existing values alone.
-    if (selectionJson && value === '') continue;
+    if (selection && value === '') continue;
     if(!definition){row.warnings.push(`property_not_found: ${key}; property skipped`);continue;}
+    if (selection && !selectionJson && definition.type === 'list' && value.includes(';') && definition.options.some(option => option.includes(';'))) {
+      row.warnings.push(`Legacy selection list "${key}" may use semicolons in option labels. Re-export it to import this property.`);
+      continue;
+    }
     try{
       fields[key] = selectionJson ? validateProperty(definition, JSON.parse(value)) : validateProperty(definition, value, 'import');
     }

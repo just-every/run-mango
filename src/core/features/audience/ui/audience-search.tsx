@@ -80,9 +80,10 @@ export function AudienceSearch({ onResult, onBusy, onOptions, applied }: {
         <label>Search by<select value={field} onChange={event => { setField(event.target.value as AudienceQuery['field']); setValue(''); }}>
           {fields.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select></label>
-        {field === 'property' ? <label>Property key<input required list={propertiesId} value={property} maxLength={100} onChange={event => setProperty(event.target.value)} />
+        {field === 'property' ? <>
+          <label>Property key<input required list={propertiesId} value={property} maxLength={100} onChange={event => setProperty(event.target.value)} /></label>
           <datalist id={propertiesId}>{options?.properties.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</datalist>
-        </label> : null}
+        </> : null}
         {field === 'consent' ? <label>Channel<select value={channel} onChange={event => setChannel(event.target.value as 'email' | 'sms')}><option value="email">Email</option><option value="sms">SMS</option></select></label> : null}
         <label>{field === 'consent' ? 'Consent state' : field === 'segment' ? 'Saved segment' : 'Search value'}
           {field === 'segment' ? <select required value={value} onChange={event => setValue(event.target.value)}>
