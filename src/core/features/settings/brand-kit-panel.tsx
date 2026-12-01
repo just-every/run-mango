@@ -59,13 +59,15 @@ function BrandKitForm({initial}: {initial: BrandKitSettings}) {
   }
 
   async function save() {
-    const parsed = brandKitSchema.safeParse(kit);
+    const parsed = brandKitSchema.safeParse(kit.logo.trim() ? kit : {
+      ...kit, logo:'', logoWidth:emptyBrandKit.logoWidth, logoHeight:emptyBrandKit.logoHeight,
+    });
     setStatus('');
     setError('');
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const label = textFields.find(([key]) => key === issue.path[0])?.[1] ?? ({
-        website:'Storefront page URL', footer:'Brand footer', socialLinks:'Social links',
+        website:'Storefront page URL', logoWidth:'Logo width', logoHeight:'Logo height', footer:'Brand footer', socialLinks:'Social links',
       } as Record<string,string>)[String(issue.path[0])] ?? 'Brand kit';
       setError(`${label}. ${issue.message}`);
       return;
@@ -96,7 +98,13 @@ function BrandKitForm({initial}: {initial: BrandKitSettings}) {
       type={key === 'logo' ? 'url' : 'text'} value={kit[key]} disabled={busy}
       maxLength={key === 'logo' ? 2048 : key.endsWith('Color') ? 7 : 120}
       onChange={event => change(key,event.target.value)}/></label>)}
-    {logo && <a href={logo.href} target="_blank" rel="noreferrer">Open logo in a new tab</a>}
+    {logo && <>
+      <a href={logo.href} target="_blank" rel="noreferrer">Open logo in a new tab</a>
+      {([['logoWidth','Logo width (px)'],['logoHeight','Logo height (px)']] as const).map(([key,label])=><label key={key}>{label}
+        <input type="number" min={2} max={320} required value={Number.isNaN(kit[key]) ? '' : kit[key]} disabled={busy}
+          onChange={event => change(key,event.target.valueAsNumber)}/>
+      </label>)}
+    </>}
     <p>Use hex colors and end font stacks with serif, sans-serif or monospace.</p>
     <label>Website button style<select value={kit.buttonStyle} disabled={busy}
       onChange={event => change('buttonStyle',event.target.value === 'square' ? 'square' : 'rounded')}>

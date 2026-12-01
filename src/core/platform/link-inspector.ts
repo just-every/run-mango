@@ -95,7 +95,7 @@ export async function readStorefrontPage(url: URL, request: typeof fetch = fetch
   if (!addresses.length || addresses.some(address => {
     const family = isIP(address);
     // Admit only global unicast IPv6, excluding the IPv4 transition allocations.
-    if (family === 6) return !/^[23][a-f0-9]{3}:/i.test(address) || /^(?:2001:0?:|2002:)/i.test(address);
+    if (family === 6) return !/^[23][a-f0-9]{3}:/i.test(address) || /^(?:2001:0{0,4}:|2002:)/i.test(address);
     return family !== 4 || privateAddress(address) || /^(?:169\.254\.|192\.0\.0\.|192\.88\.99\.)/.test(address);
   })) throw new Error('The storefront must resolve to public addresses.');
   const response = await request(url, {

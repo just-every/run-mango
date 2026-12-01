@@ -3,7 +3,7 @@ import {readStorefrontPage} from '@/core/platform/link-inspector';
 import {emailFontStack} from '../campaigns/email-style-declarations';
 import {brandColor, publicBrandUrl, type BrandKit} from './brand-kit';
 
-type Proposal = Pick<BrandKit,'website'> & Partial<Pick<BrandKit,'logo'|'primaryColor'|'secondaryColor'|'bodyFont'|'headingFont'>>;
+type Proposal = Pick<BrandKit,'website'> & Partial<Pick<BrandKit,'logo'|'logoWidth'|'logoHeight'|'primaryColor'|'secondaryColor'|'bodyFont'|'headingFont'>>;
 
 function proposedFont(value: string) {
   const families = value.split(',').map(font => font.trim().toLowerCase().replace(/^(['"])(.*)\1$/, '$2'));
@@ -28,7 +28,8 @@ export async function proposeBrandKit(website: URL): Promise<Proposal> {
   const html = await readStorefrontPage(website);
   const proposal: Proposal = {website:website.href};
   const colors = new Set<string>();
-  let themeColor: string | undefined, markedLogo: string | undefined, imageLogo: string | undefined;
+  let themeColor: string | undefined, markedLogo: string | undefined;
+  let image: {logo:string;width:string;height:string} | undefined;
 
   function declarations(css: string, useFont?: (font: string) => void) {
     for (const declaration of css.split(';')) {
@@ -72,7 +73,8 @@ export async function proposeBrandKit(website: URL): Promise<Proposal> {
       }
       if (node.tagName === 'link' && attr.itemprop === 'logo') markedLogo ??= logoUrl(attr.href ?? '', website);
       if (node.tagName === 'img' && /(?:^|[^a-z])logo(?:[^a-z]|$)/i.test([attr.id,attr.class,attr.alt,attr.src].join(' '))) {
-        imageLogo ??= logoUrl(attr.src ?? '', website);
+        const logo = logoUrl(attr.src ?? '', website);
+        if (logo) image ??= {logo,width:attr.width ?? '',height:attr.height ?? ''};
       }
       if (attr.style) readStyle(node.tagName, attr.style);
       if (node.tagName === 'style') {
@@ -92,8 +94,16 @@ export async function proposeBrandKit(website: URL): Promise<Proposal> {
 
   const candidates = [...colors].filter(color => color !== '#000000' && color !== '#ffffff');
   const [primaryColor, secondaryColor] = [...new Set([...(themeColor ? [themeColor] : []), ...candidates, ...colors])];
-  const logo = markedLogo ?? imageLogo;
+  const logo = markedLogo ?? image?.logo;
   if (logo) proposal.logo = logo;
+  if (image && image.logo === logo && /^\d{1,5}$/.test(image.width) && /^\d{1,5}$/.test(image.height)) {
+    const width = Number(image.width), height = Number(image.height);
+    if (width >= 2 && height >= 2) {
+      const scale = Math.min(1,160 / Math.max(width,height));
+      proposal.logoWidth = Math.max(2,Math.round(width * scale));
+      proposal.logoHeight = Math.max(2,Math.round(height * scale));
+    }
+  }
   if (primaryColor) proposal.primaryColor = primaryColor;
   if (secondaryColor) proposal.secondaryColor = secondaryColor;
   return proposal;

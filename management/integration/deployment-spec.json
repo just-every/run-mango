@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_brand_kit.sql",
+      "sha256": "e20701098b2189cefc09c71e222c3a00457f41e37b9746e2f0082b2877d892cf",
+      "sql": "CREATE TABLE brand_kit (\n  id INTEGER PRIMARY KEY CHECK (id = 1),\n  kit_json TEXT NOT NULL CHECK (json_valid(kit_json)),\n  updated_by TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

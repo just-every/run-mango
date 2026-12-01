@@ -25,7 +25,7 @@ export const starterTemplates = jobs.map(([id, name, subject, paragraph]) => ({
 export function starterComposition(starter: (typeof starterTemplates)[number], kit: BrandKit | null) {
   if (!kit) return starter.composition;
   const {paragraph, composition:{emailSubject:subject}} = starter;
-  const logo = kit.logo ? `<p><img src="${escapeHtml(kit.logo)}" alt="Brand logo" width="160" style="max-width:100%;height:auto"></p>` : '';
+  const logo = kit.logo ? `<p><img src="${escapeHtml(kit.logo)}" alt="Brand logo" width="${kit.logoWidth}" height="${kit.logoHeight}" style="max-width:100%;height:auto"></p>` : '';
   const buttonTextColor = contrastRatio('#000000',kit.primaryColor) >= 4.5 ? '#000000' : '#ffffff';
   const button = kit.website
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:12px;background-color:${kit.primaryColor};border-radius:${kit.buttonStyle === 'rounded' ? '8px' : '0'};color:${buttonTextColor};font-family:${kit.bodyFont}"><a href="${escapeHtml(kit.website)}" style="color:${buttonTextColor}">Visit our website</a></td></tr></table>`

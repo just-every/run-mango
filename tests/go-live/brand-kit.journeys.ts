@@ -16,7 +16,7 @@ test('[BUILD-003] review storefront branding, start an email template and preser
     response.end(`<!doctype html><meta name="theme-color" content="#174433">
       <link rel="stylesheet" href="/styles.css"><style>body{font-family:"Open Sans",sans-serif}
       h1{font-family:Georgia,serif;color:#dbc48d}</style>
-      <img alt="Garden logo" src="/assets/logo.png"><script src="/theme.js"></script>`);
+      <img alt="Garden logo" src="/assets/logo.png" width="400" height="100"><script src="/theme.js"></script>`);
     return true;
   }});
   const site = await installation(edge,eventSigner(),{networkHosts:['brand-garden.example.test','garden-community.example.test']});
@@ -43,6 +43,8 @@ test('[BUILD-003] review storefront branding, start an email template and preser
     await panel.getByLabel('Storefront page URL').fill(website);
     await panel.getByRole('button',{name:'Suggest from storefront'}).click();
     await expect(panel.getByLabel('Logo URL')).toHaveValue(logo);
+    await expect(panel.getByLabel('Logo width (px)')).toHaveValue('160');
+    await expect(panel.getByLabel('Logo height (px)')).toHaveValue('40');
     await expect(panel.getByLabel('Primary color')).toHaveValue('#174433');
     await expect(panel.getByLabel('Secondary color')).toHaveValue('#dbc48d');
     await expect(panel.getByLabel('Heading font stack')).toHaveValue('georgia, times new roman, serif');
@@ -77,6 +79,7 @@ test('[BUILD-003] review storefront branding, start an email template and preser
     }}),200);
     const {revision} = await read(branded.campaignId);
     expect(revision.emailBody).toContain(logo);
+    expect(revision.emailBody).toContain('width="160" height="40"');
     expect(revision.emailBody).toContain('#174433');
     expect(revision.emailBody).toContain('#dbc48d');
     expect(revision.emailBody).toContain('font-family:open sans, arial, helvetica, sans-serif');

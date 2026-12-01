@@ -1215,7 +1215,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e7eef7dfb6699923171a08ed2540de1ff7a05e98907b59d8597e8de733f2fa21",
+      "sha256": "5174d8017b3532d4bf52c253ef58f747d3afee0678cf829c2f813f6b22379ca6",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -4191,7 +4191,7 @@
       "executable": false
     },
     "src/core/features/campaigns/starter-templates.ts": {
-      "sha256": "fce8e3dc89f07f86eea7ac980384652784bd095dedca54f220561219fa958049",
+      "sha256": "fca6533f1992b2eea423b951d4df60583705d672346b0db5d120daa304d1520c",
       "executable": false
     },
     "src/core/features/campaigns/ui/approval-check-list.tsx": {
@@ -5711,7 +5711,7 @@
       "executable": false
     },
     "src/core/features/settings/brand-kit-panel.tsx": {
-      "sha256": "bc249aea00ef00e86ec678d693e50f6c092e7c5377972a65ebeeb40356314525",
+      "sha256": "2199fb3c11f7100016f2ce0b9b9a1134a8ecc9f9f2680a57cf7c0305a7d8d774",
       "executable": false
     },
     "src/core/features/settings/brand-kit-routes.ts": {
@@ -5723,11 +5723,11 @@
       "executable": false
     },
     "src/core/features/settings/brand-kit.ts": {
-      "sha256": "795ad91b716d70bf48c9f56ee384f6d2617c2fc0d27242dbf9496c820d4a2fed",
+      "sha256": "b62139569f29d31bb299116fe41533f4a45d60772d3ff8085cc7186cce77f757",
       "executable": false
     },
     "src/core/features/settings/brand-proposal.ts": {
-      "sha256": "b83dd221a23fcdc76258f82b2040092977e9f51996177fe1a06e56b262671c90",
+      "sha256": "d0aaa7d4624ec48b7c04ce168fb8e718e4e03c11a5f600d485cfce9b568ae69d",
       "executable": false
     },
     "src/core/features/settings/link-host-source-panel.tsx": {
@@ -6303,7 +6303,7 @@
       "executable": false
     },
     "src/core/platform/link-inspector.ts": {
-      "sha256": "1ac19da667194f96ff4a8142d66bda84ae756267ca03d296c5eb90c6485222cc",
+      "sha256": "73b77b2b0f7e213fe5431e7978e719914e2c35fc9f06b3374c365f9ad86f302c",
       "executable": false
     },
     "src/core/platform/local-bindings.ts": {
@@ -9407,7 +9407,7 @@
       "executable": false
     },
     "tests/go-live/brand-kit.journeys.ts": {
-      "sha256": "356a073814f0cb790da7ec1e0278a9db0033bab9decdc9db84cfbdb7c0a42d6e",
+      "sha256": "878a819aedc01aae33757901094866d2c3019a8dedf721516656b4aac720662b",
       "executable": false
     },
     "tests/go-live/built-source-journey.ts": {

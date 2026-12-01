@@ -17,7 +17,8 @@ export function publicBrandUrl(value: string) {
   } catch { return; }
 }
 
-const httpsUrl = z.string().trim().max(2048).refine(value => Boolean(publicBrandUrl(value)), 'Use a public HTTPS URL.');
+const httpsUrl = z.string().trim().max(2048).transform(value => publicBrandUrl(value)?.href ?? '')
+  .pipe(z.string().min(1,'Use a public HTTPS URL.').max(2048));
 export const storefrontUrl = httpsUrl.refine(value => !/[?#]/.test(value), 'Use a page URL without a query string or fragment.');
 const font = z.string().trim().max(120).transform(value => emailFontStack(value) ?? '').pipe(z.string().min(1, 'Choose an email font with a generic fallback.'));
 const plainText = (max: number) => z.string().trim().max(max).refine(value => !/[{}]/.test(value), 'Use plain text without template tokens.');
@@ -25,6 +26,8 @@ const plainText = (max: number) => z.string().trim().max(max).refine(value => !/
 export const brandKitSchema = z.object({
   website: storefrontUrl.or(z.literal('')),
   logo: httpsUrl.or(z.literal('')),
+  logoWidth: z.number().int().min(2).max(320).default(160),
+  logoHeight: z.number().int().min(2).max(320).default(64),
   primaryColor: brandColor,
   secondaryColor: brandColor,
   headingFont: font,
@@ -38,7 +41,7 @@ export const brandKitSchema = z.object({
 export type BrandKit = z.infer<typeof brandKitSchema>;
 export type BrandKitSettings = {kit: BrandKit | null; version: number};
 export const emptyBrandKit: BrandKit = {
-  website: '', logo: '', primaryColor: '#293e34', secondaryColor: '#e8eee9',
+  website: '', logo: '', logoWidth:160, logoHeight:64, primaryColor: '#293e34', secondaryColor: '#e8eee9',
   headingFont: 'georgia, times new roman, serif', bodyFont: 'arial, helvetica, sans-serif',
   linkColor: '#204c38', buttonStyle: 'rounded', footer: '', socialLinks: [],
 };
