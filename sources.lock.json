@@ -1011,11 +1011,11 @@
       "executable": false
     },
     "AGENTS.consumer.md": {
-      "sha256": "00a73c76c6a88ebd08f1c68753f5f98d0b216d42daf57f980cff8a8c71d9d7dd",
+      "sha256": "96d61edc7d9fccc80ec952c82ce12c8a9de1f49d052dcd8dc264c22a21747d20",
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "ad131b1bcf2e7e2fd5550a0526f17565d6a9353170b2c404d861b0cc8921b5d8",
+      "sha256": "457df93e8e342a641a71e219fd39641fe20e5d02b1ccc3d23ad0196f379e7faf",
       "executable": false
     },
     "base-copies.json": {
@@ -1027,7 +1027,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "f20671d1976fc914cd8a5d881fddc0a73ec5c39449c582a0ee52cfed1cb1f072",
+      "sha256": "04adbf24277386bcd24880657dbc9e23f381b204211e770a4a438689af491e3a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1055,7 +1055,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "a979ee0d3c9a6eda362dbc551ccf2727c0e4661f0eefe1fc10e5f1548755f9fd",
+      "sha256": "6975aeaaf3578e1d6969d1be82cd8aeec668035f2fab7353944c6bf00fa38285",
       "executable": false
     },
     "deploy/wrangler.local.template.toml": {
@@ -1215,7 +1215,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "0dd13a4c4cc8a6a5651caba553acf4a4c0a590c6bef319441794abce2d465220",
+      "sha256": "e7eef7dfb6699923171a08ed2540de1ff7a05e98907b59d8597e8de733f2fa21",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -1667,7 +1667,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "a408b5df872c6547c4c1cdcf84438106d3eb68966afc8c7f4c00ce9ca54892ef",
+      "sha256": "3b28989f54c0b2cf8c253ab0018e2b163b9d33aa47bdfc4df801308311410f33",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -1699,7 +1699,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "4bf23b19259ceb8689ca1f2bd1ce033c8f887c7d64ec2bc24c0e46aabfab00d5",
+      "sha256": "a8263dfd66216399312712bef36bb716ef976eb87534c98fd4ed9f143ad43c2d",
       "executable": false
     },
     "playwright.config.js": {
@@ -1707,7 +1707,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "d68d3f7f08314706feb64249b0d77f433a1d7c01aca0f00953227fcad4d9eb58",
+      "sha256": "98f7b223ea895ea99fa46b37c62f51a6730a7bd2528a183f02af35d143ef5956",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1782,12 +1782,16 @@
       "sha256": "f390b51abc08981b8e63ac185fc53a8d458abf5e7c631746e5537d108f2492bb",
       "executable": false
     },
+    "release-history/0.5.2.json": {
+      "sha256": "20d965fcfef34146a6d44a57350c5183dc0d22e5791efeb73dac6c908a3707cb",
+      "executable": false
+    },
     "RELEASE-STATUS.md": {
-      "sha256": "003c79608d4ca94c8cefc06416ee6503f86a2005c8461bb8d9d201b7d8c7b92d",
+      "sha256": "173e1ccad9f60930e84d527a9c4a6871b9ae24930cc7626bf12706d77ccc1f02",
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "20d965fcfef34146a6d44a57350c5183dc0d22e5791efeb73dac6c908a3707cb",
+      "sha256": "30fa681ab55de7b30ae592b68326d7a8a85ffc6d00bf1d604e01c3f5954eb82c",
       "executable": false
     },
     "RENDERING.md": {
@@ -2727,7 +2731,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "7c3b81bd635bbb0e705a850c7836c44810615dba0813fa2344572fd1f614fbde",
+      "sha256": "d6074c177187e7b8b42e3782e31f05d11e1131d5471ddf9b0afbb58d7a3ae7f4",
       "executable": false
     },
     "src/base/actor.ts": {

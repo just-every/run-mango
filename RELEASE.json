@@ -1,8 +1,8 @@
 {
-  "version": "0.5.2",
-  "publicReleaseNotes": "Sign-in through Run Edit Run's relay works on day one: the first scheduled run no longer pauses email when the relay (which has no health probe) is the mailer, and an installation (or a restored backup) already paused that way is released at its next scheduled run. With MAIL_PROVIDER=rer in the deploy's environment, the dry run now asks for the relay's inputs, not SendGrid's. An unsent sign-in mail logs its cause.",
-  "previousVersion": "0.5.1",
+  "version": "0.5.3",
+  "publicReleaseNotes": "An outside agent deploys Mango with mail.sender's answer in an env file and edits nothing: Mango now pins rer 0.2.153, which binds MAIL_PROVIDER, MAIL_FROM, MAIL_RELAY_URL, TEXT_RELAY_URL and MAIL_API_KEY as given. OPERATIONS.md and AGENTS.md say mail settings, the relay's or your own provider's, go in an owned 0600 env file and never in deploy.json.",
+  "previousVersion": "0.5.2",
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation, update to the tagged source and redeploy with rer deploy; there is no new migration. For relay mail, give MAIL_PROVIDER=rer, MAIL_FROM, MAIL_RELAY_URL and MAIL_API_KEY in the deploy's environment or --env-file; they replace deploy.json's sendgrid default, so do not edit deploy.json.",
+  "agentUpdateInstructions": "Back up the installation, update to the tagged source, run rer install (rer 0.2.153) and redeploy with rer deploy; there is no new migration. Mail settings go in an owned mode-0600 --env-file, never deploy.json: if an earlier agent set MAIL_PROVIDER or MAIL_RELAY_URL in deploy.json, restore deploy.json and give them in the env file. A Worker that already holds mail keeps it; change it with rer deploy --env-file FILE --set-secret and the names that change.",
   "migrations": []
 }

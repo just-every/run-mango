@@ -1,8 +1,8 @@
 # Release status
 
-Mango v0.5.2 has a release record dated 30 November 2026. Public source: https://github.com/just-every/run-mango. The record describes the release; the tag, the passing Verify run and any production deployment each have their own receipt for the exact revision.
+Mango v0.5.3 has a release record dated 1 December 2026. Public source: https://github.com/just-every/run-mango. The record describes the release; the tag, the passing Verify run and any production deployment each have their own receipt for the exact revision.
 
-Upgrade from 0.5.1 with matching source, D1/R2 and private-settings backups. Preserve your customizations and applied SQL (0.5.2 adds no migration), and run `rer build` before taking a fresh export. `rer import` restores a backup from an earlier Mango, also into a database Run Edit Run Platform migrated; the restore finalize route still requires the archive's `archiveHash`.
+Upgrade from 0.5.2 with matching source, D1/R2 and private-settings backups. Preserve your customizations and applied SQL (0.5.3 adds no migration), and run `rer build` before taking a fresh export. `rer import` restores a backup from an earlier Mango, also into a database Run Edit Run Platform migrated; the restore finalize route still requires the archive's `archiveHash`.
 
 Managed RER mail sends sign-in and subscription confirmations. Newsletter delivery needs a separate SendGrid or Resend marketing connection that the owner supplies, plus a verified business sender. With your own provider, one SendGrid key covers both. Without a signed Event Webhook, a hosted send shows Accepted, not Delivered.
 
