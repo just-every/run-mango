@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { contract } from './contract.js';
 import { expectDocumentToFit, expectNoSeriousAxeViolations } from './newsletter-ui/browser-checks';
+import { openPage } from './support/navigation';
 
 // DOCS-001: the public documentation, through the real runtime. The pages are the ones docs/site.json lists, in its order.
 type Entry = { slug: string; label: string; hidden?: boolean };
@@ -48,18 +49,24 @@ test.describe('public documentation', () => {
       if (index < pages.length - 1) await expect(pager.locator('[rel="next"]')).toHaveAttribute('href', path(pages[index + 1].slug));
     }
     expect(await context.cookies()).toEqual([]);
+
+    const app = await request.get('/app', { maxRedirects: 0 });
+    expect(app.status()).toBe(303);
+    expect(app.headers().location).toBe('/signin?reason=session-required');
+    const home = await request.get('/docs', { headers: { cookie: 'operator_session_local=not-a-real-session' } });
+    expect(home.status()).toBe(200);
+    expect(home.headers()['set-cookie']).toBeUndefined();
   });
 
   contract('DOCS-001', 'lists the page sections under On this page and links the header to the app', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto('/docs');
+    await openPage(page, '/docs');
     const headings = await page.locator('.docs-prose h2').allTextContents();
     expect(headings.length).toBeGreaterThan(0);
     await expect(page.getByRole('navigation', { name: 'On this page' }).getByRole('link')).toHaveText(headings);
     await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/signin');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Mango', exact: true })).toHaveAttribute('href', '/');
     // Client-side navigation after hydration: following a sidebar link does not reload the document.
-    await page.waitForFunction(() => document.documentElement.dataset.mangoHydrated === 'true');
     const origin = await page.evaluate(() => performance.timeOrigin);
     await page.getByRole('navigation', { name: 'Documentation' }).getByRole('link', { name: pages[1].label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path(pages[1].slug)}$`));
@@ -106,14 +113,5 @@ test.describe('public documentation', () => {
         await expect(page.locator('details[open] [aria-current="page"]')).toHaveCount(1);
       } else await expect(contents).toBeHidden();
     }
-  });
-
-  contract('DOCS-001', 'documentation is public while the operator app still requires a session', async ({ request }) => {
-    const app = await request.get('/app', { maxRedirects: 0 });
-    expect(app.status()).toBe(303);
-    expect(app.headers().location).toBe('/signin?reason=session-required');
-    const home = await request.get('/docs', { headers: { cookie: 'operator_session_local=not-a-real-session' } });
-    expect(home.status()).toBe(200);
-    expect(home.headers()['set-cookie']).toBeUndefined();
   });
 });

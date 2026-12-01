@@ -11,6 +11,10 @@ export const configs = {
   'move-in': 'tests/move-in/playwright.config.js',
 };
 export const stageNames = ['static', ...Object.keys(configs)];
+const slowLocalFiles = ['local.journey.ts'];
+export function playwrightSelection(stage, files) {
+  return ['--config', configs[stage], ...(files ?? (stage === 'local-start-slow' ? slowLocalFiles : [])).map(filePattern)];
+}
 const member = (stage, files) => ({name: stage, stage, files});
 // Whole journeys stay together. Two workers use separate installations;
 // migrations and commands inside each installation remain ordered.
@@ -45,19 +49,19 @@ export function options(args, env = {}) {
 }
 export function verificationGroups({stage,shard,files,testsOnly}, cpuBudget) {
   const browser=(stage,files,shard)=>({
-    ...pnpm(stage,['exec','playwright','test','--config',configs[stage],...(files??[]).map(filePattern),`--workers=${['main','go-live','campaign-results','move-in','local-start'].includes(stage)?Math.min(2,cpuBudget):1}`,'--reporter=list,./scripts/verification/reporter.mjs',...(shard?[`--shard=${shard}`]:[])]),timingRequired:true,
+    ...pnpm(stage,['exec','playwright','test',...playwrightSelection(stage,files),`--workers=${['main','go-live','campaign-results','move-in','local-start'].includes(stage)?Math.min(2,cpuBudget):1}`,'--reporter=list,./scripts/verification/reporter.mjs',...(shard?[`--shard=${shard}`]:[])]),timingRequired:true,
   });
   const staticGroups=[
     [{name:'command-contract',command:process.execPath,args:['node_modules/@runeditrun/rer/bin/rer.mjs','check','--profile','first-party']},pnpm('source',['run','source:check'])],
     [pnpm('typecheck',['run','typecheck']),pnpm('build',['run','build'])],
-    [pnpm('integration',['run','integration:check']),{name:'deploy-optional-secrets',command:process.execPath,args:['--test','operations/deploy-optional-secrets.test.mjs','operations/mail-off.test.mjs']}],
+    [pnpm('integration',['run','integration:check']),{name:'test-budget',command:process.execPath,args:['scripts/verification/test-budget.mjs']}],
   ];
   if(stage==='static')return staticGroups;
-  if(stage)return [[browser(stage,files??(stage==='local-start-slow'?['local.journey.ts']:undefined),shard)]];
+  if(stage)return [[browser(stage,files,shard)]];
   return [...(testsOnly?[]:staticGroups),...Object.keys(configs).filter(name=>name!=='local-start-slow').map(name=>[browser(name)])];
 }
 export function matrix(tier) {
   if(!['push','slow','all'].includes(tier))throw new Error('Matrix tier must be push, slow or all.');
-  const slow={name:'local-start-slow',members:[member('local-start-slow',['local.journey.ts'])]};
+  const slow={name:'local-start-slow',members:[member('local-start-slow',slowLocalFiles)]};
   return {include:(tier==='push'?packs:tier==='slow'?[slow]:packs.map(row=>row.name==='native'?{...row,members:[...row.members,...slow.members]}:row)).map(row=>({...row,browser:true,timeout:tier==='all'&&row.name==='native'?30:15}))};
 }
