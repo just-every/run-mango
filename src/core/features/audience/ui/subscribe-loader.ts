@@ -6,7 +6,7 @@ export const loadSubscribeInfo = createServerFn({ method: 'GET' }).handler(async
   ]);
   const platform = currentPlatform();
   await loadSenderSettings(platform);
-  return loadSignupDescription(platform);
+  return loadSignupDescription(platform, {includeGuide: true});
 });
 
 export const loadPaidSubscribeInfo = createServerFn({method:'GET'}).handler(async () => {

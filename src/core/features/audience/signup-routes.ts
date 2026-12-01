@@ -21,10 +21,10 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
   const disclosure=JSON.stringify({sender,consentText,frequencyDisclosure,version:'newsletter-signup-v1'});
   return {sms:smsSignupDescription(platform),sender,consentText,frequencyDisclosure,disclosure,...(platform.config.signupTurnstile ? {turnstileSiteKey:platform.config.signupTurnstile.siteKey}:{}),privacyNote:'Your email address and consent evidence are stored by this newsletter operator.'};
 }
-export async function loadSignupDescription(platform: Platform) {
+export async function loadSignupDescription(platform: Platform, {includeGuide = false} = {}) {
   const settings=await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
-  const guide = settings.kioskEnabled ? null : await activeSignupGuide(platform.database.$client);
+  const guide = includeGuide && !settings.kioskEnabled ? await activeSignupGuide(platform.database.$client) : null;
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
   const disclosure = settings.kioskEnabled
     ? JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel})
@@ -43,13 +43,13 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
   const routes = new Hono();
   routes.get('/subscribe/info', async context => {
     context.header('Cache-Control', 'no-store');
-    return context.json(await loadSignupDescription(platform));
+    return context.json(await loadSignupDescription(platform, {includeGuide: true}));
   });
   routes.post('/subscribe', async context => {
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
     const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect('/subscribe?submitted=1', 303);
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
-    const description = await loadSignupDescription(platform);
+    const description = await loadSignupDescription(platform, {includeGuide: true});
     const refuse = (reason: SignupRefusalReason) => countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason);
     const rateLimited = async (reason: SignupRefusalReason,retryAfter?:number) => {
       await badAttempt();await refuse(reason);

@@ -6,10 +6,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { portabilityRuntime } from './portability/runtime.mjs';
 import { runCommand } from '../scripts/installer/run-command.mjs';
-import { readArchive, sha256 } from '../src/vendor/base/portability/index.mjs';
+import { readArchive } from '../src/vendor/base/portability/index.mjs';
 import { platformTable } from '../src/vendor/base/portability/bookkeeping.mjs';
 import { stageArchive } from './portability/flows';
 import { png } from './support/images';
+import { guidePdf } from './support/guide-pdf';
 
 // Admission refusals reuse the smaller archives already produced by the erasure
 // journey, leaving the populated CLI round-trip within its existing time budget.
@@ -124,10 +125,14 @@ export const walk0 = async () => {
     expect(followup.status).toBe(201);const followupDraft=await followup.json();
     const bytes = Uint8Array.from([0, 255, 127, 1]);
     await source.bucket.put('campaigns/original.png', bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: { label: 'Original' } });
-    const guideId = await sha256(bytes), guideObject = `signup-guides/${guideId}.pdf`;
-    await source.bucket.put(guideObject, bytes, {httpMetadata: {contentType: 'application/pdf'}});
+    const guideUpload = new FormData();
+    guideUpload.set('file', new Blob([new Uint8Array(guidePdf)], {type:'application/pdf'}), 'Garden guide.pdf');
+    const publishedGuide = await fetch(`${source.origin}/api/audience/signup/guide`, {method:'PUT', body:guideUpload,
+      headers:{Origin:source.origin, Cookie:source.cookie}});
+    expect(publishedGuide.status).toBe(200);
+    const {guide: {id: guideId}} = await publishedGuide.json();
+    const guideObject = `signup-guides/${guideId}.pdf`;
     await source.db.batch([
-      source.db.prepare('INSERT INTO signup_guides(id,filename,active,created_at) VALUES(?,?,1,1)').bind(guideId,'Garden guide.pdf'),
       source.db.prepare("INSERT INTO signup_guide_requests(consent_evidence_id,guide_id) VALUES('prior-guide-migration',?)").bind(guideId),
       source.db.prepare("INSERT INTO signup_guide_entitlements(contact_id,guide_id,created_at) VALUES('prior-upgrade',?,2)").bind(guideId),
     ]);
@@ -197,12 +202,13 @@ export const walk0 = async () => {
     expect(await target.db.prepare('SELECT host FROM link_host_exclusions WHERE host=?').bind('legacy.example.test').first()).toEqual({host:'legacy.example.test'});
     expect(await target.db.prepare('SELECT capture_method,capture_source,confirmation_required FROM consent_evidence WHERE id=?').bind(handEvidence.id).first()).toEqual({capture_method:'operator-recorded',capture_source:handEvidence.captureSource,confirmation_required:0});
     expect(await target.db.prepare("SELECT challenge_enabled,frequency_disclosure FROM signup_settings WHERE id='newsletter'").first()).toEqual({challenge_enabled:1,frequency_disclosure:'Monthly'});
-    expect(await target.db.prepare('SELECT filename FROM signup_guides WHERE id=? AND active=1').bind(guideId).first()).toEqual({filename:'Garden guide.pdf'});
-    expect(await target.db.prepare('SELECT consent_evidence_id FROM signup_guide_requests WHERE guide_id=?').bind(guideId).first()).toEqual({consent_evidence_id:'prior-guide-migration'});
-    expect(await target.db.prepare('SELECT contact_id FROM signup_guide_entitlements WHERE guide_id=?').bind(guideId).first()).toEqual({contact_id:'prior-upgrade'});
+    for (const table of ['signup_guides', 'signup_guide_requests', 'signup_guide_entitlements']) {
+      const query = `SELECT * FROM ${table}`;
+      expect((await target.db.prepare(query).all()).results).toEqual((await source.db.prepare(query).all()).results);
+    }
     const restoredGuide = await target.bucket.get(guideObject);
     expect(restoredGuide?.httpMetadata.contentType).toBe('application/pdf');
-    expect(new Uint8Array(await restoredGuide!.arrayBuffer())).toEqual(bytes);
+    expect(new Uint8Array(await restoredGuide!.arrayBuffer())).toEqual(new Uint8Array(guidePdf));
     expect((await target.db.prepare('SELECT * FROM imported_engagement_facts ORDER BY id').all()).results).toEqual(importedFacts);
     expect((await target.db.prepare('SELECT * FROM move_in_contact_history ORDER BY id').all()).results).toEqual(importedCoverage);
     expect((await target.db.prepare('SELECT * FROM contact_property_definitions ORDER BY key').all()).results).toEqual(propertyDefinitions);

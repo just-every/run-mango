@@ -4,6 +4,7 @@ import {type Installation,json,confirmedContact,draftCampaign,approve,dispatch} 
 import {signupCounterWindow} from './kiosk-harness';
 import type {providerEdge} from './edge';
 import {openPage} from '../support/navigation';
+import {guidePdf} from '../support/guide-pdf';
 import type {PaidTier} from '../../src/core/features/store/stripe/paid-tier';
 
 /** [PUB-005][FORM-008][FORM-010] Hosted page and real Worker doors; only Stripe and mail are network fakes. */
@@ -61,6 +62,11 @@ export async function paidSignupJourney({site,page,info,owner,edge,post,replacem
   await page.setViewportSize({width:390,height:1000});
   await page.screenshot({path:info.outputPath('paid-signup-390.png'),fullPage:true});
   await page.setViewportSize({width:1440,height:1000});
+  const guideUpload = new FormData();
+  guideUpload.set('file', new Blob([new Uint8Array(guidePdf)], {type:'application/pdf'}), 'Garden guide.pdf');
+  await json(await site.call('/api/audience/signup/guide', {method:'PUT', cookie:owner, raw:guideUpload}), 200);
+  expect((await json(await site.call('/subscribe/info'), 200)).guide).toMatchObject({filename:'Garden guide.pdf'});
+  expect(await json(await site.call('/paid/info'), 200)).toEqual(description);
   await page.getByLabel('Email address',{exact:true}).fill(payer);
   await page.getByRole('checkbox').check();
   await page.getByRole('button',{name:'Continue to Stripe Checkout',exact:true}).click();
@@ -82,6 +88,7 @@ export async function paidSignupJourney({site,page,info,owner,edge,post,replacem
   expect(confirmations(payer)).toHaveLength(1);
   expect((await contact(payer)).email_status).toBe('pending');
   expect((await site.rows(`SELECT capture_method,confirmed_at FROM consent_evidence WHERE destination='${payer}'`))).toEqual([{capture_method:'paid-checkout',confirmed_at:null}]);
+  expect(await site.count('signup_guide_requests')).toBe(0);
   const evidence=(await site.rows(`SELECT occurred_at,capture_source,consent_version,consent_text FROM consent_evidence WHERE destination='${payer}'`))[0];
   expect(evidence.occurred_at).toBeGreaterThan(0);
   expect(evidence.capture_source).toBe(site.origin+'/subscribe?paid=1');

@@ -5,30 +5,7 @@ import { availableTransport, installation, json, sender } from './harness';
 import { providerEdge } from './edge';
 import { eventSigner } from './sendgrid-events';
 import { eraseHttp } from '../audience-import/erase';
-
-// A one-page PDF with an empty page and a valid cross-reference table.
-const guide = Buffer.from(`%PDF-1.4
-1 0 obj
-<</Type/Catalog/Pages 2 0 R>>
-endobj
-2 0 obj
-<</Type/Pages/Kids[3 0 R]/Count 1>>
-endobj
-3 0 obj
-<</Type/Page/Parent 2 0 R/MediaBox[0 0 72 72]>>
-endobj
-xref
-0 4
-0000000000 65535 f\r
-0000000009 00000 n\r
-0000000054 00000 n\r
-0000000105 00000 n\r
-trailer
-<</Size 4/Root 1 0 R>>
-startxref
-168
-%%EOF
-`);
+import { guidePdf as guide } from '../support/guide-pdf';
 
 test('[FORM-003] a hosted signup releases a private guide after explicit email confirmation', async ({browser, page}) => {
   const edge = await providerEdge();
@@ -77,6 +54,9 @@ test('[FORM-003] a hosted signup releases a private guide after explicit email c
     const attachment = await downloaded;
     expect(attachment.suggestedFilename()).toBe(filename);
     expect(await readFile((await attachment.path())!)).toEqual(guide);
+    const replay = await reader.request.post(link, {form: {confirm: 'true'}});
+    expect(replay.status()).toBe(410);
+    expect(await replay.text()).toContain(new URL(pendingUrl).pathname);
     expect((await reader.request.get(pendingUrl)).headers()).toMatchObject({
       'content-type': 'application/pdf', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer',
     });
@@ -102,6 +82,7 @@ test('[FORM-003] a hosted signup releases a private guide after explicit email c
     const [contact] = await site.rows(`SELECT id,display_name,email_status FROM contacts WHERE email='${email}'`);
     expect(contact).toMatchObject({display_name: 'Jules Reed', email_status: 'pending'});
     expect(await entitlements()).toEqual([]);
+    await submit();
     const downloadUrl = await confirmMail(0);
     const granted = await entitlements();
     expect(granted).toHaveLength(1);
@@ -117,11 +98,10 @@ test('[FORM-003] a hosted signup releases a private guide after explicit email c
     expect((await reader.request.post(site.local(unsubscribe.url), {form: {confirm: 'true'}})).status()).toBe(200);
     await availableTransport(site);
     await submit();
-    await confirmMail(1);
-    expect(await entitlements()).toEqual(granted);
-
     await operatorForm.getByRole('button', {name: 'Withdraw guide'}).click();
     await expect(operatorForm.getByRole('status')).toContainText('withdrawn');
+    await confirmMail(1);
+    expect(await entitlements()).toEqual(granted);
     await openPage(signup, site.runtime.url + '/subscribe');
     await expect(signup.getByText(filename)).toHaveCount(0);
     expect((await reader.request.get(downloadUrl)).status()).toBe(200);
