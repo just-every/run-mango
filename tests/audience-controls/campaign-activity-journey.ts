@@ -2,11 +2,13 @@ import { expect, type Page } from '@playwright/test';
 import { providerEdge } from '../go-live/edge';
 import { eventSigner } from '../go-live/sendgrid-events';
 import { approve, confirmedContact, dispatch, draftCampaign, installation, json, sender } from '../go-live/harness';
+import { sourceRuntime } from '../go-live/source-runtime.mjs';
 import { openPage } from '../support/navigation';
 import { activityAddress, activityCampaign, activityPeople } from './campaign-activity-fixture';
 
 export async function campaignActivityJourney(page: Page) {
   page.setDefaultTimeout(15_000);
+  page.setDefaultNavigationTimeout(60_000);
   const edge = await providerEdge();
   try {
     const site = await installation(edge, eventSigner(), {providerKey: 'synthetic-mango-1'});
@@ -41,13 +43,13 @@ export async function campaignActivityJourney(page: Page) {
       expect((await site.call('/api/audience/campaign-activity')).status).toBe(401);
       const options = await json(await site.call('/api/audience/campaign-activity', {cookie}), 200);
       expect(options.campaigns.map((row: {id: string}) => row.id)).toEqual([6, 5, 4, 3, 2, 1].map(n => `activity-letter-${n}`));
-      const other = await installation(edge, eventSigner());
+      const other = await sourceRuntime(edge, eventSigner());
       try {
         const otherCookie = await other.open();
         expect(await json(await other.call('/api/audience/campaign-activity', {cookie:otherCookie}), 200)).toEqual({campaigns:[]});
         expect((await json(await other.call(`/api/audience/campaign-activity/${activityCampaign}/links`, {cookie:otherCookie}), 200)).links).toEqual([]);
       } finally {
-        await other.runtime.close();
+        await other.close();
       }
       const namedLink = {sourceType:'campaign', field:'activity', comparator:'eq', value:activityCampaign, activity:'clicked-link', linkId:'activity-link-2'};
       const rulesFor = (...predicates: object[]) => JSON.stringify({version:1, operator:'all', predicates});

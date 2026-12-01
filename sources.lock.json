@@ -8935,7 +8935,7 @@
       "executable": false
     },
     "tests/audience-controls/campaign-activity-journey.ts": {
-      "sha256": "87af45b442142420b2c2df0d13a553164b992b040d00869e3d5972c73449a83b",
+      "sha256": "af5f134db52bbe776c6a62d386050c6a5951753eccf1f578747fd40facc503f6",
       "executable": false
     },
     "tests/audience-controls/channel-snapshot-journey.ts": {
