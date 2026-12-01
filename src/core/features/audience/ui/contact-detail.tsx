@@ -10,6 +10,7 @@ import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { titleCase } from '@/core/app/client/lib/format';
 import { ContactRetention } from '@/core/features/insights/ui/retention-report';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
+import { ContactEngagement } from './contact-engagement';
 import type { Contact } from '@/core/app/client/lib/types';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { LoadState, StatusPill } from '@/core/app/client/ui/layout';
@@ -120,6 +121,7 @@ function ContactProfilePanels({data,reload}:{data:ContactDetail;reload:()=>Promi
       {data.masked?<p>Segment details restricted for this role.</p>:profile?.segments.length?profile.segments.map(segment=><p key={segment.id}>{segment.name} · {segment.state==='member'?'Member':'Membership unavailable: required evidence is unavailable'}</p>):<p>No segment membership.</p>}
       <p className="muted-copy">Calculated from current recorded facts using saved audience rules.</p>
     </section>
+    {profile?<ContactEngagement scores={profile.engagementScores}/>:null}
     <section className="panel" aria-label="Flow enrollments"><h2>Flow enrollments</h2><p>No flow enrollments.</p></section>
     <section className="panel" aria-label="Contact predictions"><h2>Predictions</h2><p>Predictions not available.</p></section>
   </>;

@@ -65,6 +65,10 @@ In **Audience**, choose **Create segment**, give it a name and use the same audi
 
 Choose **Save segment**. **Edit** lets you rename it or change its conditions. **Delete** opens a confirmation dialog. Changes and deletion affect the reusable segment only: a campaign keeps the conditions already copied into its saved revision, and approval keeps its exact snapshot.
 
+Choose **Engagement score** as a condition to set a minimum score, a decay window in days and points per event. Mango counts recorded human link clicks, placed orders from a connected store, signup submissions, inbound SMS replies and recorded site visits. Imported email clicks use the time they originally happened. Email opens, automated link requests and opt-out receipts earn zero points. Set a weight to zero to omit that event type. Each event's points expire when it reaches the decay age. For example, with two points per click and three per signup, two clicks and a signup reach a minimum of seven.
+
+Open a contact's **Engagement scores** panel to see the total for each saved scoring condition, its minimum and the original time and points for each weighted event. Expired events appear with zero points.
+
 ## Merge duplicate contacts
 
 Open a contact and choose **Merge into another contact**. Search by the email address of the contact to keep, select it and inspect the resulting Email and SMS states before choosing **Confirm merge**. The order is suppressed, unsubscribed, non-subscribed, pending, then subscribed: the more restrictive state wins independently on each channel.

@@ -1,9 +1,15 @@
 import { parseStructuredRules, type InclusionGroup, type InclusionRule } from '../lifecycle/rules';
 import { audienceRuleComparisons, audienceRuleFieldLabel } from './audience-rule-labels';
+import { engagementLabels, weightedEngagementKinds } from '../audience/engagement-score';
 
 type Predicate = InclusionRule['predicates'][number];
 
 function describeCondition(predicate: Predicate): string {
+  if(predicate.engagementScore) {
+    const score=predicate.engagementScore, days=`${score.decayDays} ${score.decayDays===1?'day':'days'}`;
+    const weights=weightedEngagementKinds(score).map(kind=>`${engagementLabels[kind]} ${score.weights[kind]}`).join(', ');
+    return `Engagement score is at least ${predicate.value} (decays after ${days}; ${weights?`points per event: ${weights}`:'all weights are zero'})`;
+  }
   const comparison = audienceRuleComparisons.find(([value]) => value === predicate.comparator)![1];
   // Presentation quotes preserve the exact string contents, including whitespace.
   // Return text, not HTML; consumers must render this as a text node.

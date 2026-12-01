@@ -2,6 +2,7 @@ import {bulkRouteJourney} from './bulk.flow';
 import {bulkBrowserJourney} from './bulk-browser';
 import {audienceSummaryJourney} from './audience-summary-journey';
 import {contactProfileJourney} from './contact-profile-flow';
+import {engagementScoreJourney} from './engagement-score-journey';
 import {test} from '@playwright/test';
 import {channelStatusJourney} from './channel-status-journey';
 import {walk0 as section0} from "./segments.flow";
@@ -23,6 +24,11 @@ test('[CONT-022] find contacts and complete consent-safe durable bulk actions',a
   test.setTimeout(600000);
   await bulkRouteJourney();
   await bulkBrowserJourney(page,info);
+});
+
+test('[SEG-005] saved engagement scores use original click and signup times and give opens zero points', async ({page})=>{
+  test.setTimeout(240000);
+  await engagementScoreJourney(page);
 });
 
 test("[AUD-010] campaign list and editor explain the saved nested inclusion and custom exclusion", async ({page}, info) => {

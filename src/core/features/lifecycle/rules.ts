@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { engagementScoreSchema } from '@/core/features/audience/engagement-score';
 
 const comparator = z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'in', 'on', 'before', 'after', 'within_last', 'not_within_last']);
 const sourceType = z.enum(['campaign', 'contact', 'customer', 'product', 'variant', 'inventory', 'order', 'refund', 'cart', 'browsing']);
 const ruleValue = z.union([z.string(), z.number(), z.boolean(), z.array(z.string().min(1)).min(1)]);
 export const eventFilterSchema = z.object({field:z.string().min(1).max(160),comparator,value:ruleValue});
-export const contactRuleFields = ['id','email','displayName','emailStatus','smsStatus','property','tags','usState','zip','distanceMiles','consent','topic','clicked','paidMember',
+export const contactRuleFields = ['id','email','displayName','emailStatus','smsStatus','property','tags','usState','zip','distanceMiles','consent','topic','clicked','engagementScore','paidMember',
   'rfmStage','rfmRecencyDays','rfmRecencyScore','rfmFrequency','rfmFrequencyScore','rfmMonetaryScore','rfmMonetaryMinor'] as const;
 const predicate = z.object({
   sourceType,
@@ -18,10 +19,15 @@ const predicate = z.object({
   topicId:z.string().trim().min(1).max(160).optional(),
   originZip:z.string().regex(/^\d{5}$/).optional(),
   currency:z.string().regex(/^[A-Z]{3}$/).optional(),
+  engagementScore:engagementScoreSchema.optional(),
 }).superRefine((value, context) => {
   const issue=(message:string)=>context.addIssue({code:'custom',message});
   if(['on','before','after','within_last','not_within_last'].includes(value.comparator)&&!(value.sourceType==='contact'&&value.field==='property'))issue('Date comparisons require a defined contact property.');
   if(value.sourceType==='campaign'&&(value.field!=='followup'||value.comparator!=='eq'||typeof value.value!=='string'||!value.value.trim()||value.value.length>160||value.lookbackDays!==undefined))issue('Use a valid saved follow-up audience.');
+  if(value.sourceType==='contact'&&value.field==='engagementScore') {
+    if(!value.engagementScore||value.comparator!=='gte'||typeof value.value!=='number'||!Number.isSafeInteger(value.value)||value.value<0)
+      issue('Set engagement weights, a decay window and a non-negative whole-number minimum score.');
+  } else if(value.engagementScore!==undefined) issue('Engagement weights require an engagement score condition.');
   if (value.sourceType === 'contact') {
     if (!(contactRuleFields as readonly string[]).includes(value.field) || (value.lookbackDays !== undefined && value.field!=='clicked')) issue('Use a recorded contact field; only clicks have a contact time window.');
     if(value.field==='property'&&!value.property)issue('Choose a property key.');

@@ -5,6 +5,7 @@ import type {createAudienceRepository} from './repository';
 import type {createStoreService} from '@/core/features/store/service';
 import {asRecord,fieldValue,eventFieldValue,matchesComparator} from './rule-values';
 import {distanceBetweenZipsMiles} from './geo';
+import {engagementCutoff,weightedEngagementKinds} from './engagement-score';
 
 type Repository=ReturnType<typeof createAudienceRepository>;
 type Store=Pick<ReturnType<typeof createStoreService>,'sourceRecords'|'sourceActivities'>;
@@ -15,6 +16,7 @@ type ChannelEvidence={consents:Array<{category:string}>}|undefined;
 export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>) {
   const sourceCache=new Map<string,ReturnType<Store['sourceRecords']>>();
   const activityCache=new Map<string,ReturnType<Store['sourceActivities']>>();
+  const engagementCache=new Map<string,ReturnType<Repository['segmentEngagementCounts']>>();
   let rfm:ReturnType<Repository['segmentRfm']>|undefined;
   function records(id:string) {if(!sourceCache.has(id))sourceCache.set(id,store.sourceRecords(id));return sourceCache.get(id)!;}
   function activities(id:string) {if(!activityCache.has(id))activityCache.set(id,store.sourceActivities(id));return activityCache.get(id)!;}
@@ -29,6 +31,16 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
       return Boolean(evidence&&(p.field==='consent'||evidence.consents.some(item=>item.category===p.topicId)));
     }
     if(p.field==='clicked')return repository.segmentClicked(id,p.channel!,new Date(now.getTime()-p.lookbackDays!*dayMs),now);
+    if(p.field==='engagementScore'&&p.engagementScore) {
+      const score=p.engagementScore,kinds=weightedEngagementKinds(score),cutoff=engagementCutoff(score,now);
+      const key=JSON.stringify([id,kinds,cutoff]);
+      let counts=engagementCache.get(key);
+      if(!counts) {
+        counts=repository.segmentEngagementCounts(id,kinds,cutoff,now);
+        engagementCache.set(key,counts);
+      }
+      return (await counts).reduce((total,{kind,count})=>total+score.weights[kind]*count,0);
+    }
     // Payment never creates consent: the paid topic needs the contact's own channel evidence.
     if(p.field==='paidMember')return Boolean(await repository.segmentPaid(id)&&await channelEvidence(id,p.channel!));
     if(p.field.startsWith('rfm')) {

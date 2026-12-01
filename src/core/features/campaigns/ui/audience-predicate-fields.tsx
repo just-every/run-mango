@@ -7,6 +7,8 @@ import { Field } from '@/core/app/client/ui/validation-form';
 import { incompleteCondition } from '../authoring-rules';
 import type { InclusionRule } from '@/core/features/lifecycle/rules';
 import { EventPropertyFilters } from './event-property-filters';
+import { defaultEngagementScore } from '@/core/features/audience/engagement-score';
+import { EngagementScoreFields } from './engagement-score-fields';
 
 export type Predicate = InclusionRule['predicates'][number];
 export const newPredicate = ():Predicate => ({sourceType:'contact',field:'emailStatus',comparator:'eq',value:'subscribed'});
@@ -22,12 +24,13 @@ export function PredicateFields({predicate,onChange,label}: {predicate:Predicate
   const boolean=definition?.type==='boolean'||predicate.sourceType==='contact'&&booleans.includes(predicate.field);
   const numeric=relative||definition?.type==='money'||definition?.type==='number'||numericFields.includes(predicate.field)||['gt','gte','lt','lte'].includes(predicate.comparator);
   if(predicate.sourceType==='campaign')return <p>Saved non-engagement audience. Its source campaign and cutoff are shown above. Current consent and frequency protections still apply.</p>;
-  return <div className="rule-editor-group"><div className="rule-editor-row">
-    <label>{label} field<select aria-label={`${label} field`} value={`${predicate.sourceType}:${predicate.field}`} onChange={event=>{
+  const fieldPicker=<label>{label} field<select aria-label={`${label} field`} value={`${predicate.sourceType}:${predicate.field}`} onChange={event=>{
       const [sourceType,field]=event.target.value.split(':');
       const isBoolean=sourceType==='contact'&&booleans.includes(field);
-      const next:Predicate={sourceType:sourceType as Predicate['sourceType'],field,comparator:isBoolean?'eq':numericFields.includes(field)?'gte':predicate.comparator,value:isBoolean?true:numericFields.includes(field)?1:typeof predicate.value==='boolean'?'':predicate.value};
+      const fromScore=predicate.field==='engagementScore';
+      const next:Predicate={sourceType:sourceType as Predicate['sourceType'],field,comparator:isBoolean?'eq':numericFields.includes(field)?'gte':fromScore?'eq':predicate.comparator,value:isBoolean?true:numericFields.includes(field)?1:fromScore||typeof predicate.value==='boolean'?'':predicate.value};
       if(isBoolean)next.channel='email';
+      if(field==='engagementScore'){next.comparator='gte';next.value=3;next.engagementScore=defaultEngagementScore();}
       if(field==='clicked'||field==='count')next.lookbackDays=90;
       if(field==='distanceMiles'){next.originZip='';next.comparator='lte';next.value=25;}
       if(field==='property'){next.property='';next.comparator='eq';next.value='';}
@@ -36,7 +39,14 @@ export function PredicateFields({predicate,onChange,label}: {predicate:Predicate
     }}>
       {!fields.some(([source,field])=>source===predicate.sourceType&&field===predicate.field)?<option value={`${predicate.sourceType}:${predicate.field}`}>{predicate.sourceType}: {predicate.field}</option>:null}
       {fields.map(([source,field,title])=><option key={`${source}:${field}`} value={`${source}:${field}`}>{title}</option>)}
-    </select></label>
+    </select></label>;
+  if(predicate.sourceType==='contact'&&predicate.field==='engagementScore'&&predicate.engagementScore) {
+    return <div className="rule-editor-group"><div className="rule-editor-row">{fieldPicker}</div>
+      <EngagementScoreFields predicate={predicate} label={label} onChange={onChange}/>
+    </div>;
+  }
+  return <div className="rule-editor-group"><div className="rule-editor-row">
+    {fieldPicker}
     {predicate.field==='property'&&definitions.error?<p role="alert">Property definitions could not be loaded.</p>:null}
     {predicate.field==='property'?<label>{label} property name<input aria-label={`${label} property name`} value={predicate.property??''} maxLength={100} list={`${label}-properties`} onChange={event=>{const d=definitions.data?.definitions.find(d=>d.key===event.target.value);onChange({...predicate,property:event.target.value,comparator:d?propertyComparisons[d.type][0]:'eq',value:d?.type==='boolean'?true:d?.type==='money'||d?.type==='number'?0:''});}}/><datalist id={`${label}-properties`}>{definitions.data?.definitions.map(d=><option key={d.key} value={d.key}>{d.label} ({d.type})</option>)}</datalist></label>:null}
     {boolean&&!definition?<label>{label} channel<select aria-label={`${label} channel`} value={predicate.channel??'email'} onChange={event=>onChange({...predicate,channel:event.target.value as 'email'|'sms'})}><option value="email">Email</option><option value="sms">SMS</option></select></label>:null}
