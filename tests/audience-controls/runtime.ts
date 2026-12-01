@@ -11,7 +11,7 @@ export async function requests(f:ReturnType<typeof composeFixture>) {
   f.platform.config.authSetupToken=token;
   const app=createApp(bindings,f.platform);let cookie='';
   async function call(path:string,body?:unknown,method=body===undefined?'GET':'POST',authenticated=true) {
-    return app.fetch(new Request(`https://mango.example.test${path}`,{method,headers:{Host:'mango.example.test',Origin:'https://mango.example.test','CF-Connecting-IP':'192.0.2.20','Content-Type':'application/json',...(authenticated?{Cookie:cookie}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})}),bindings);
+    return app.fetch(new Request(`https://mango.example.test${path}`,{method,headers:{Host:'mango.example.test',Origin:'https://mango.example.test','CF-Connecting-IP':'192.0.2.20',...(body instanceof FormData ? {} : {'Content-Type':'application/json'}),...(authenticated?{Cookie:cookie}:{})},...(body===undefined?{}:{body:body instanceof FormData ? body : JSON.stringify(body)})}),bindings);
   }
   const response=await call('/auth/bootstrap',{token,displayName:'Controls operator'});expect(response.status).toBe(303);cookie=response.headers.get('set-cookie')!.split(';')[0];
   async function json(path:string,body?:unknown,method?:string) {const response=await call(path,body,method);const value=await response.json() as any;expect(response.status,JSON.stringify(value)).toBeLessThan(300);return value;}

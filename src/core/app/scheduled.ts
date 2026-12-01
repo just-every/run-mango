@@ -1,4 +1,6 @@
 import { runLifecycleCron, type LifecycleRuntime } from '@/core/features/lifecycle';
+import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
+import { createReferralRewards } from '@/core/features/audience/referral-rewards';
 import { summariseSignupRefusals } from '@/core/features/audience/signup-refusals';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 
@@ -14,6 +16,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     await services.synchronizeIncumbent?.();
     const outcome=await runLifecycleCron(controller,services);
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
+    if (!await pendingErasure(environment.DB)) await createReferralRewards(services.platform).deliverQueued();
     await observations.finish(runId,outcome);
   } catch(error) {
     await observations.finish(runId,'failed');

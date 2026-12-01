@@ -28,11 +28,11 @@ type ApiMessage = {
   fields?: unknown;
 };
 
-export function SubscribePage({info}:{info:SubscribeInfo}) {
-  return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info}/>;
+export function SubscribePage({info, referral}:{info:SubscribeInfo; referral?:string}) {
+  return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info} referral={referral}/>;
 }
 
-function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
+function NewsletterSubscribePage({ info, referral }: { info: SubscribeInfo; referral?: string }) {
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
   const sms=channel==='sms'&&info.sms;
@@ -60,7 +60,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
       const response = await requestJson<ApiMessage>(sms?'/subscribe/sms':'/subscribe', {
         method: 'POST',
         body: JSON.stringify({
-          ...(sms?{phone:phone.trim(),timeZone}:{email:email.trim()}),
+          ...(sms?{phone:phone.trim(),timeZone}:{email:email.trim(),referral}),
           ...(displayName.trim() ? { displayName: displayName.trim() } : {}),
           consent,
           website,

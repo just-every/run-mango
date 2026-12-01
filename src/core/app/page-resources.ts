@@ -19,7 +19,8 @@ function pathsFor(pathname: string, search: string, role: AuthenticatedOperator[
       for (const key of ['state', 'channel']) if (input.get(key)) filters.set(key, input.get(key)!);
       return [`/api/campaigns${filters.size ? `?${filters}` : ''}`, '/api/campaign-starters', '/api/decision-desk'];
     }
-    case '/app/audience': return ['/api/audience', '/api/audience/segments', '/api/audience/signup'];
+    case '/app/audience': return ['/api/audience', '/api/audience/segments', '/api/audience/signup',
+      ...(hasPermission(role, 'settings.manage') ? ['/api/audience/referrals'] : [])];
     case '/app/audience/import': return ['/api/audience/import-presets', '/api/audience/imports', '/api/audience/archives'];
     case '/app/insights': return ['/api/insights', '/api/insights/open-tracking', '/api/insights/deliverability'];
     case '/app/flows': return ['/api/flow-drafts'];

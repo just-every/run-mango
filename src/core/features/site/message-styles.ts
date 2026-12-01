@@ -43,6 +43,7 @@ const postmark = '.postmark{position:absolute;top:22px;right:52px;width:104px;co
 const content = 'h1{margin:0;font:400 clamp(36px,4vw,48px)/1.04 var(--serif);letter-spacing:-.035em;text-wrap:balance}.stamp~h1{padding-right:56px}'
   + 'h1::after{display:block;width:min(196px,58%);height:15px;margin-top:12px;background:var(--sun);content:"";-webkit-mask:var(--stroke) left/100% 100% no-repeat;mask:var(--stroke) left/100% 100% no-repeat}'
   + 'p{max-width:34em;margin:16px 0 0;color:var(--ink-soft);text-wrap:pretty}'
+  + '.share-link{display:block;width:100%;min-height:2.5rem;margin-top:.4rem;padding:.5rem;font:inherit;color:var(--ink);border:1px solid currentColor;border-radius:4px}'
   + '.links{display:grid;justify-items:start;gap:8px}'
   + 'a{color:var(--ink);font-weight:500;text-decoration:underline 2px var(--mango);text-underline-offset:4px;transition:text-decoration-color .18s}'
   + 'a:hover{text-decoration-color:var(--ink)}a:is(:focus,:focus-visible){outline:3px solid var(--ink);outline-offset:3px}'

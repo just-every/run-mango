@@ -13,6 +13,7 @@ import { EmptyState } from '@/core/app/client/ui/empty-state';
 import { LoadState, StatusPill } from '@/core/app/client/ui/layout';
 
 import { AudienceEmptyArt } from './audience-empty-art';
+import { ReferralSettings } from './referral-settings';
 import { AudienceSignupTools } from './audience-signup-tools';
 import { AudienceSearch, type AudienceSearchResult, type BulkOptions } from './audience-search';
 import { AudienceBulk } from './audience-bulk';
@@ -130,6 +131,7 @@ export function AudiencePage() {
       </section>
       <Can permission="segment.manage"><SavedSegments /></Can>
       <Can permission="form.manage"><AudienceSignupTools /></Can>
+      <Can permission="settings.manage"><ReferralSettings /></Can>
       <section className="audience-rules notice-note">
         <p className="eyebrow">Eligibility rule</p>
         <h2>Subscribers are not the same as candidates.</h2>

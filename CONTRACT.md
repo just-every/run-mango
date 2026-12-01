@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 9 | 100 | 97 | 206 |
+| All | 36 | 183 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4221,7 +4221,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `FORM-003` | Multi-step capture and incentives | target | missing |  | not implemented |
 | `FORM-004` | Landing pages | target | missing |  | not implemented |
 | `FORM-005` | Form performance and tests | target | missing |  | not implemented |
-| `FORM-006` | Referral program | target | missing |  | not implemented |
+| `FORM-006` | Referral program | target | done | `tests/audience-import/referrals.spec.ts` · `tests/portability.spec.ts` | Local signup and operator routes cover all four acceptance outcomes, with reward delivery at the test transport boundary. Hosted provider delivery remains unverified. |
 | `FORM-007` | Abuse resistance | target | partial | `src/core/features/audience/signup-security.ts` · `tests/audience-import/signup.spec.ts` — “CONT-009 durable signup limits, body bounds, honeypot and concurrent destination claim prevent extra provider calls”; “CONT-003 a stale or missing rendered disclosure cannot capture changed sender consent” | The cited signup test asserts body/disclosure rejection, honeypot no-mail, duplicate mail and durable network refusal. It does not assert every sender-before-claim guard, network normalization/restart/counter ceiling, Turnstile action/hostname/reuse/failure mode or status-free acknowledgment for all protected address states; additional challenge tests exist outside the old Evidence cell. Missing public-door journey: “Abuse resistance — complete acceptance”, covering the unasserted outcomes above. |
 | `FORM-008` | Signup intake capacity | target | partial | `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-capacity-journey.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/portability.spec.ts` | Hosted capacity, separate pools, shared network, bot isolation, duplicate claims and settings are exercised. Popup/flyout/full-page/landing carriers remain open; their absence does not waive the published sustained 1,000/hour floor. RL-103 adopts these capacity choices without promoting status. |
 | `FORM-011` | Accepted-only signup accounting | target | partial | `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-capacity-journey.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/portability.spec.ts` | Hosted/kiosk accepted-only claims, bot isolation, duplicate refunds and single-mode admission are exercised. Accounting across popup, flyout, full-page and landing carriers remains unproved; no local proof promotes this split of a partial clause. |

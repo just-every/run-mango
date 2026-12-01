@@ -1,3 +1,4 @@
+import { readCapped } from '@/core/api/read-capped';
 import { Hono } from 'hono';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import { ulid } from '@/core/shared/ids';
@@ -10,24 +11,6 @@ import { recordCampaignAsset, type CampaignAsset } from './repository';
 const assetSources = ['upload', 'design-import'];
 /** Room for the multipart boundary and part headers around one image. */
 const multipartOverhead = 16_384;
-
-/** Reads at most `limit` bytes; undefined when the body is longer. */
-async function readCapped(body: ReadableStream<Uint8Array> | null, limit: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
-  if (!body) return new Uint8Array();
-  const reader = body.getReader(), chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limit) { await reader.cancel(); return undefined; }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return bytes;
-}
 
 /** The one `file` part of a multipart body, or a refusal. The client's declared type and name are ignored. */
 async function uploadedFile(request: Request, body: Uint8Array<ArrayBuffer>) {
