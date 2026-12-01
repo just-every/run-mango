@@ -1,10 +1,11 @@
 import type {AudienceSnapshot} from './import-types';
 import {canonicalEmail,canonicalPhone} from './identity';
+export const contactLedgerColumns = 'id,email,display_name,email_status,sms_status,email_status_at,sms_status_at,source_customer_record_id,merge_lock,last_activity_at,created_at,updated_at';
 const columns:Record<string,string>= {
  incumbent_consent_links:'id,contact_id,attestation_id,evidence_at,time_quality,source_facts_json',
  audience_import_observations:'id,contact_id,source_file,source_row,source_status,source_display_name,capture_method,capture_source,optin_time,confirm_time,capture_ip,confirmation_ip,created_at,updated_at',
  consent_confirmations:'id,consent_evidence_id,contact_id,channel,token_digest,sent_at,expires_at,confirmed_at,created_at,updated_at',
- contacts:'id,email,display_name,email_status,sms_status,email_status_at,sms_status_at,source_customer_record_id,merge_lock,last_activity_at,created_at,updated_at',
+ contacts:contactLedgerColumns,
  contact_email_addresses:'id,contact_id,email,channel_status,channel_status_at,created_at,updated_at',
  contact_phones:'id,contact_id,phone_e164,channel_status,channel_status_at,identity_status,time_zone,location_source,location_recorded_at,created_at,updated_at',
  consent_evidence:'id,contact_id,channel,destination,brand_or_legal_sender,sms_program,message_category,frequency_disclosure,destination_jurisdiction,capture_method,capture_source,consent_text,consent_version,occurred_at,confirmation_required,confirmed_at,created_at,updated_at',

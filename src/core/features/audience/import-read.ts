@@ -3,6 +3,7 @@ import type {TargetRow,Json} from '@/vendor/base/import-kit/src/types';
 import {sha256} from '@/core/shared/ids';
 import type {AudienceSnapshot,NativeRow} from './import-types';
 import {restoredValues} from './import-recorded';
+import {contactLedgerColumns} from './import-validation';
 
 export const ownedTables = ['contacts', 'contact_email_addresses', 'contact_phones', 'consent_evidence', 'contact_history', 'contact_suppressions', 'surviving_opt_outs', 'mango_audience_hashes', 'consent_capture_metadata', 'consent_confirmations', 'audience_import_observations','incumbent_consent_links'] as const;
 
@@ -11,7 +12,10 @@ export const ownedTables = ['contacts', 'contact_email_addresses', 'contact_phon
 // every statement: use set reads, not one query per contact in a batch.
 // https://developers.cloudflare.com/d1/platform/limits/
 export async function readAudienceSnapshots(db:D1Database,salt:string,ids?:string[]) {
- const contacts=(await (ids?db.prepare('SELECT * FROM contacts WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id').bind(JSON.stringify(ids)):db.prepare('SELECT * FROM contacts ORDER BY id')).all<NativeRow>()).results;
+ // The portable audience ledger has a stable schema and existing revision hashes.
+ // The full installation export carries additional contact data, including email time-zone evidence.
+ const select = `SELECT ${contactLedgerColumns} FROM contacts`;
+ const contacts=(await (ids?db.prepare(`${select} WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id`).bind(JSON.stringify(ids)):db.prepare(`${select} ORDER BY id`)).all<NativeRow>()).results;
  const snapshots=new Map<string,AudienceSnapshot>(contacts.map(contact=>[String(contact.id),{tables:Object.fromEntries(ownedTables.map(table=>[table,table==='contacts'?[contact]:[]])),hashes:[],identities:[]} ]));
  if(!contacts.length)return snapshots;
  const selected=JSON.stringify([...snapshots.keys()]);
