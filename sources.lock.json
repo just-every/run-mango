@@ -6283,7 +6283,7 @@
       "executable": false
     },
     "src/core/features/store/atomic-ingestion.ts": {
-      "sha256": "6839929e01ceb6d3782e451822d75241acba057718cb25f2d4398288c2402dc1",
+      "sha256": "51c87bc9eac4ccffc2ca1f4f56e364a2d0da250a1e6faafb77d7a4eb9759e3e5",
       "executable": false
     },
     "src/core/features/store/commerce-contact.ts": {
@@ -6351,11 +6351,11 @@
       "executable": false
     },
     "src/core/features/store/sync-run-repository.ts": {
-      "sha256": "dceb50c5da3a95f81657e038a79d7e7ca00d699fb39201e58801f0cc7b2a0ff6",
+      "sha256": "8b9a18ecfadbc83199fbfb44e1ebf7212fc0d74bc44a3118f3f1ef09eabd717c",
       "executable": false
     },
     "src/core/features/store/sync-write-fence.ts": {
-      "sha256": "28889a63bf761d2fb8ddbb3839c2c4b8479dd9cbab8f086471a9c0fd2abf2e70",
+      "sha256": "b9d58b03b7b9e6cc6617a8dc4ddbddb27ef314ffe30f4bc472d755f9e8272e46",
       "executable": false
     },
     "src/core/features/store/synchronize.ts": {
@@ -10611,7 +10611,7 @@
       "executable": false
     },
     "tests/shopify/connection.flow.ts": {
-      "sha256": "6cda7501af27fe24d860a969ab15a1f5cabf97bd842dc29ae8cf350917ef35da",
+      "sha256": "a51bec321d123fef4fce23a20bdece214a5ad767b16a365411c11929c5e9288c",
       "executable": false
     },
     "tests/shopify/connection.spec.ts": {

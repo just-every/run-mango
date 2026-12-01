@@ -1,11 +1,12 @@
 import { getTableColumns, getTableName, sql } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Database } from '@/core/platform/db/client';
-import { SourceSyncBusyError } from './sync-run-repository';
+import { databaseTimeMs, SourceSyncBusyError } from './sync-run-repository';
 
 export type SyncWriteFence = {runId: string; token: string; now: () => Date};
 export function syncWritePredicate(fence: SyncWriteFence) {
-  return sql`EXISTS (SELECT 1 FROM source_sync_runs WHERE id = ${fence.runId} AND state = 'running' AND lease_token = ${fence.token} AND lease_expires_at > ${fence.now().getTime()})`;
+  return sql`EXISTS (SELECT 1 FROM source_sync_runs WHERE id = ${fence.runId} AND state = 'running' AND lease_token = ${fence.token}
+    AND lease_expires_at > max(${fence.now().getTime()}, ${sql.raw(databaseTimeMs)}))`;
 }
 /** The ownership predicate is part of each mutation, so a replacement owner
  * cannot be followed by a stale write between an application check and SQL. */
