@@ -1,9 +1,9 @@
+import {brevoReplayInput,isBrevoPreset} from '../move-in/brevo-contacts';
 import {propertyDefinitions} from './properties/read';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
 import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
-import {isBrevoPreset} from '../move-in/brevo-contacts';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
@@ -84,7 +84,12 @@ export function createAudienceImportService(platform: Platform) {
         if(previous){const name=previous.displayName.trim().length>=row.displayName.trim().length?previous.displayName:row.displayName;previous.sourceDisplayName??=previous.displayName;row.sourceDisplayName=row.displayName;previous.displayName=row.displayName=name;}
         if(previous && restrictiveRank[row.smsStatus]>restrictiveRank[previous.smsStatus]){previous.smsStatus=row.smsStatus;previous.values={...previous.values,...Object.fromEntries(Object.entries(row.values).filter(([key])=>key.startsWith('sms_')))};}
         if(previous && restrictiveRank[previous.smsStatus]>restrictiveRank[row.smsStatus]){row.smsStatus=previous.smsStatus;row.values={...row.values,...Object.fromEntries(Object.entries(previous.values).filter(([key])=>key.startsWith('sms_')))};}
-        if (!previous || restrictiveRank[row.status] > restrictiveRank[previous.status]) winners.set(key,row);
+        const replacesPrevious = !previous || restrictiveRank[row.status] > restrictiveRank[previous.status];
+        const duplicate = replacesPrevious ? previous : row;
+        if (duplicate && brevoFiles.has(duplicate.file)) {
+          duplicate.warnings.push('Brevo attributes from this duplicate row were kept in the source CSV only.');
+        }
+        if (replacesPrevious) winners.set(key,row);
       }
       const phoneRows=new Map<string,typeof normalized.rows[number]>();
       for(const row of winners.values())if(row.phone){const other=phoneRows.get(row.phone);if(other&&other.email!==row.email){other.reason=row.reason='Phone appears with different email identities. Resolve the identities explicitly.';}else phoneRows.set(row.phone,row);}
@@ -126,9 +131,6 @@ export function createAudienceImportService(platform: Platform) {
             effects.set(sourceId,{targetKind:'contact',targetId:native.id,value:native.snapshot as unknown as Json,...(current?{expectedRevision:current.revision}:{})});
           } catch(error) { row.reason=error instanceof Error ? error.message : 'Invalid audience row.'; }
         } else if (!row.reason) row.warnings.push('Duplicate destination combined with its most restrictive channel statuses in this import.');
-        if (!row.reason && brevoFiles.has(row.file) && winners.get(row.email) !== row) {
-          row.warnings.push('Brevo attributes from this duplicate row were kept in the source CSV only.');
-        }
         source.records.push({namespace:context.namespace,kind:'contact',sourceId,payload:row as unknown as Json,payloadHash:await sha256(canonicalJson(row)),artifactHash:artifacts.find(artifact=>artifact.name===row.file)!.sha256,location:{artifact:row.file,row:row.row}});
       }
       const plan = await planD1Import(source,{version:context.mappingVersion,map:record=>{
@@ -146,20 +148,7 @@ export function createAudienceImportService(platform: Platform) {
       // semantics affect a typed review; labels and unrelated definitions do not.
       const mappedKeys=new Set(input.files.flatMap(file=>Object.entries(file.mapping??{}).filter(([key,header])=>key.startsWith('property:')&&header).map(([key])=>key.slice(9))));
       const definitions=mappedKeys.size?(await propertyDefinitions(previewDb)).filter(d=>mappedKeys.has(d.key)).map(({key,type,options})=>({key,type,options})).sort((a,b)=>a.key.localeCompare(b.key)):undefined;
-      // Reopening the import form creates fresh attestation nonces. Bind a Brevo
-      // replay to the reviewed fields and answers so it can find the original job.
-      const brevoFiles = input.files.filter(file => isBrevoPreset(file.preset));
-      const brevoSources = new Set(brevoFiles.map(file => sourceIdentity(file.preset, file.name).sourceKey));
-      const reviewInput = brevoFiles.length ? {
-        ...input,
-        files: input.files.map(file => isBrevoPreset(file.preset)
-          ? { ...file, mapping: normalized.columns.find(column => column.name === file.name)!.mapping } : file),
-        ...(input.attestations ? { attestations: input.attestations.map(choice => {
-          if (!brevoSources.has(choice.sourceKey)) return choice;
-          const { nonce, ...answers } = choice;
-          return answers;
-        }) } : {}),
-      } : input;
+      const reviewInput=brevoReplayInput(input,normalized.columns,sourceIdentity);
       const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(existing){

@@ -1,4 +1,5 @@
 import { csvRows } from '../audience/csv';
+import type { ImportInput } from '../audience/import-types';
 
 // Brevo's Email campaigns subscriptions filter supplies the state for each
 // export. A blocklist may contain opt-outs, complaints or hard bounces.
@@ -45,6 +46,28 @@ export function readBrevoCsv(csv: string) {
 
 export function brevoColumnCanMap(field: string) {
   return ['first_name', 'last_name', 'country'].includes(field) || field.startsWith('property:');
+}
+
+/** Use the effective mapping and answers to find an existing Brevo job even
+ * when reopening the import form has assigned a new attestation nonce. */
+export function brevoReplayInput(
+  input: ImportInput,
+  columns: { name: string; mapping: Record<string, string> }[],
+  sourceIdentity: (preset: string, name: string) => { sourceKey: string },
+) {
+  const brevoSources = new Set(input.files.filter(file => isBrevoPreset(file.preset))
+    .map(file => sourceIdentity(file.preset, file.name).sourceKey));
+  if (!brevoSources.size) return input;
+  return {
+    ...input,
+    files: input.files.map(file => isBrevoPreset(file.preset)
+      ? { ...file, mapping: columns.find(column => column.name === file.name)!.mapping } : file),
+    ...(input.attestations ? { attestations: input.attestations.map(choice => {
+      if (!brevoSources.has(choice.sourceKey)) return choice;
+      const { nonce, ...answers } = choice;
+      return answers;
+    }) } : {}),
+  };
 }
 
 const campaignStatusKeys = new Set([

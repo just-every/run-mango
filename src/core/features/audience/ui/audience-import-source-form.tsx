@@ -1,9 +1,9 @@
+import { brevoColumnCanMap, isBrevoPreset } from '@/core/features/move-in/brevo-contacts';
 import { Field, ValidationForm } from '@/core/app/client/ui/validation-form';
 import { BodyText } from '@/core/features/site/BodyText';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { maxContactImportRows } from '../import-limits';
 import { archiveLimits } from '@/core/features/move-in/archive-limits';
-import { brevoColumnCanMap, isBrevoPreset } from '@/core/features/move-in/brevo-contacts';
 
 import type { ImportConsent, ImportField, ImportPreset, ImportPreview } from './audience-import-types';
 
