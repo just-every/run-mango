@@ -4,6 +4,7 @@ import { safeEmailLink } from './contact-links';
 import { linkProblem } from './link-reasons';
 import { parseEmailHtml, type EmailElement, type EmailNode } from './email-html-parse';
 import { createPresentationCheck } from './email-presentation';
+import { couponAttribute, couponIssue } from './email-coupon';
 /** Conservative authoring grammar, judged on the tree a mail client builds from the stored body (email-html-parse.ts).
  * Unknown/malformed syntax is rejected for approval, never repaired for transmission.
  * `allowedEmailAttribute` is the earlier, unstyled attribute set that rich editing and move-in keep;
@@ -32,6 +33,7 @@ const insecureMedia = (value: string) => { try { const url = new URL(value); ret
  * `demoOrigin` is a demo's own origin, whose pages its links may use (demo-links.ts). */
 export function allowedEmailAttribute(tag: string, name: string, value: string, mediaOrigin?: string, demoOrigin?: string) {
   if (tag === 'div' && name === 'data-mango-catalog') return Boolean(decodeCatalogBlock(value));
+  if (tag === 'div' && name === couponAttribute) return value === 'static';
   if (name === 'title' || (tag === 'img' && name === 'alt')) return !value.includes('{{');
   if (tag === 'a' && name === 'href') return safeEmailLink(value, true, demoOrigin);
   if (tag === 'img' && name === 'src') return safeEmailUrl(value) || localMediaUrl(value, mediaOrigin);
@@ -60,6 +62,10 @@ export function inspectEmailHtml(source: string, mediaOrigin?: string, demoOrigi
   const element = (node: EmailElement, inLink: boolean, ancestorHidden:boolean) => {
     const {tag, attributes} = node;
     if (attributes.has('data-mango-catalog') && node.children.length) issues.add('Chosen catalog blocks store identifiers only and cannot contain copied content.');
+    if (attributes.has(couponAttribute)) {
+      const issue = couponIssue(node);
+      if (issue) issues.add(issue);
+    }
     const setting=parsed.mobile?.settings.find(row=>mobileClass(row.block)===attributes.get("class"));
     const hidden=ancestorHidden||Boolean(setting?.hideOnMobile||setting?.hideOnDesktop);
     if(hidden&&tag==="a"&&attributes.get("href")==="{{unsubscribe_url}}")issues.add("The unsubscribe link cannot sit in a block hidden on either viewport.");

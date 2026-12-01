@@ -1,12 +1,24 @@
+import type {ChangeEvent} from 'react';
 import {CatalogPicker} from './catalog-picker';
 import {catalogBlocks} from '../catalog-blocks';
 import {SocialLinksFields,ProductGridFields} from './email-promo-fields';
 import {InsertImage} from '@/core/features/campaign-assets/ui/insert-image';
 import {readBlockFields,writeBlockFields,type BlockFields} from '../email-block-content';
-import type {BlockKind} from '../email-blocks';
+import {couponContent,type BlockKind} from '../email-blocks';
+import {couponFields,readCouponFields} from '../email-coupon';
 export function EmailBlockFields({kind,html,busy,onChange,allowCatalog=true}:{kind:BlockKind;html:string;busy:boolean;onChange:(html:string)=>void;allowCatalog?:boolean}){
   if(kind==='social-links')return <SocialLinksFields html={html} busy={busy} onChange={onChange}/>;
   if(kind==='product-grid')return <ProductGridFields html={html} busy={busy} onChange={onChange}/>;
+  if (kind === 'coupon') {
+    const fields = readCouponFields(html);
+    return <fieldset><legend>Existing coupon</legend>
+      {couponFields.map(([key, label]) => {
+        const props = {disabled: busy, value: fields[key], onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+          onChange(couponContent({...fields, [key]: event.target.value}))};
+        return <label key={key}>{label}{key === 'terms' ? <textarea {...props}/> : <input {...props}/>}</label>;
+      })}
+    </fieldset>;
+  }
   if(kind==='product'&&allowCatalog&&catalogBlocks(html).length)return <CatalogPicker kind={kind} html={html} busy={busy} onChange={onChange}/>;
   const fields=readBlockFields(html),change=(patch:Partial<BlockFields>)=>onChange(writeBlockFields(kind,{...fields,...patch}));
   if(kind==='divider'||kind==='spacer')return <p>{kind==='divider'?'A divider separates sections.':'A spacer leaves room between sections.'} Adjust its padding below.</p>;
