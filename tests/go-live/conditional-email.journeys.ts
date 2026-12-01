@@ -58,7 +58,7 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
     await page.getByRole('textbox',{name:'Block text',exact:true}).fill(hidden);
     await audience.getByRole('checkbox').check();
     const segmentPicker = audience.getByLabel('Copy rules from a saved segment');
-    await expect(segmentPicker.locator('option').filter({hasText:incompatible.segment.name})).toBeDisabled();
+    await expect(segmentPicker.locator('option').filter({hasText:incompatible.segment.name})).toHaveJSProperty('disabled',true);
     await segmentPicker.selectOption(segment.segment.id);
     await page.getByRole('button',{name:'Save full draft',exact:true}).click();
     await expect(page.getByRole('status').filter({hasText:'Draft saved.'})).toBeVisible();
