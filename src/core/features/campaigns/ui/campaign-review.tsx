@@ -1,3 +1,4 @@
+import { CampaignRecurrence } from './campaign-recurrence';
 import {CatalogCounts} from './catalog-counts';
 import {DormancyControls} from './dormancy-controls';
 import { BlockedLinkHosts } from './blocked-link-hosts';
@@ -272,6 +273,8 @@ export function CampaignReviewPage() {
       <BlockedLinkHosts campaignId={id} blockedHosts={data.blockedHosts} findings={findings} links={data.links} canAllow={can('campaign.approve')} disabled={Boolean(busy) || dirty || needsCanonicalRead} onAllowed={async () => {await reload(); setActionBlockers(undefined);}} />
       <p className="saved-audience-summary notice-note"><strong>Saved audience:</strong> {revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)}</p>
       <SaveCampaignTemplate key={revision.id} revisionId={revision.id} name={revision.name} disabled={dirty||needsCanonicalRead||Boolean(busy)}/>
+      <CampaignRecurrence campaignId={id} defaultZone={data.steps[0]?.timezone ?? "UTC"} disabled={dirty||needsCanonicalRead||Boolean(busy)}
+        eligible={revision.messageCategory === "newsletter" && data.steps.length < 2 && data.steps.every(step => step.channel === "email")} />
       <CatalogCounts summary={data.catalogSummary}/>
       <div className="review-layout">
         {editable

@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_campaign_recurrence.sql",
+      "sha256": "b42ea1c1356a8995d1d31970d060141f46554a3bed905d708a3057affcb57d93",
+      "sql": "CREATE TABLE campaign_recurrences (\n  source_campaign_id TEXT NOT NULL PRIMARY KEY REFERENCES campaigns(id),\n  cadence TEXT NOT NULL CHECK (cadence IN ('daily', 'weekly', 'monthly')),\n  timezone TEXT NOT NULL,\n  anchor_day INTEGER NOT NULL,\n  next_local_send TEXT NOT NULL,\n  next_send_at INTEGER NOT NULL,\n  prepare_at INTEGER NOT NULL,\n  enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),\n  paused_reason TEXT CHECK (paused_reason IN ('source-unavailable', 'email-too-large')),\n  generation INTEGER NOT NULL,\n  updated_by TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n\nCREATE INDEX campaign_recurrences_due_idx ON campaign_recurrences (enabled, prepare_at, source_campaign_id);\n\nCREATE TABLE campaign_recurrence_drafts (\n  source_campaign_id TEXT NOT NULL REFERENCES campaign_recurrences(source_campaign_id),\n  send_at INTEGER NOT NULL,\n  campaign_id TEXT NOT NULL UNIQUE REFERENCES campaigns(id),\n  PRIMARY KEY (source_campaign_id, send_at)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

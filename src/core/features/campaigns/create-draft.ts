@@ -39,8 +39,9 @@ export const createDraftSchema = z.union([
 
 /** A single transaction creates authored content; it never approves or queues it. */
 /** `alongside` adds statements that must commit in the same batch as the new draft. */
-export async function createDraft(database: Database, composition: DraftComposition, operatorId: string,
-  alongside: (draft: {campaignId: string; revisionId: string; createdAt: Date}) => BatchItem<'sqlite'>[] = () => [], sizeOptions: EmailSizeOptions = {}) {
+export async function createDraft(database: Database, composition: DraftComposition, actorId: string,
+  alongside: (draft: {campaignId: string; revisionId: string; createdAt: Date}) => BatchItem<'sqlite'>[] = () => [],
+  sizeOptions: EmailSizeOptions = {}, actorType: 'operator' | 'system' = 'operator') {
   const parsed = normalizeAuthoredContent({name:'Untitled campaign', emailSubject:'', emailBody:'', emailText:'', senderName:'', fromEmail:'', replyToEmail:'', physicalAddress:'', messageCategory:'newsletter', inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'contact',field:'emailStatus',comparator:'eq',value:'subscribed'}]}), ...draftCompositionSchema.parse(composition)});
   const now = new Date(), campaignId = ulid(), revisionId = ulid();
   const rules = parseStructuredRules(parsed.inclusionRuleJson!, parsed.exclusionRulesJson ?? '[]');
@@ -57,7 +58,7 @@ export async function createDraft(database: Database, composition: DraftComposit
   await savedEmailSize(database, revision, sizeOptions);
   const statements = [database.insert(campaigns).values({id:campaignId,state:'draft',activeRevisionId:revisionId,createdAt:now,updatedAt:now}),
     database.insert(campaignRevisions).values(revision),
-    database.insert(campaignStateTransitions).values({id:ulid(),campaignId,fromState:'draft',toState:'draft',actorType:'operator',actorId:operatorId,reason:'draft-created',occurredAt:now,createdAt:now}),
+    database.insert(campaignStateTransitions).values({id:ulid(),campaignId,fromState:'draft',toState:'draft',actorType,actorId,reason:'draft-created',occurredAt:now,createdAt:now}),
     ...(parsed.steps ?? []).map((step,index) => database.insert(campaignSteps).values({id:ulid(),revisionId,sequence:index+1,channel:step.channel,
       timezone:step.timezone,scheduledAt:new Date(step.scheduledAt),sendByAt:new Date(step.sendByAt),whyThisTime:step.whyThisTime,timingOrigin:'operator',createdAt:now,updatedAt:now})),
     ...(parsed.links ?? []).map((link,index) => database.insert(campaignRevisionLinks).values({id:ulid(),revisionId,sequence:index+1,...link,createdAt:now,updatedAt:now})),

@@ -115,4 +115,6 @@ export const contactErasureTables:ErasureTable[]=[
   {...contact('contact_tag_overrides'),literal:true,mode:'contact-data'},
   {...contact('contact_topic_memberships'),literal:true,mode:'contact-data'},
   {table:'contact_bulk_jobs',literal:true,mode:'redact'},
+  // Recurrence stores only schedule settings and references to the campaigns above.
+  ...['campaign_recurrences','campaign_recurrence_drafts'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
 ];

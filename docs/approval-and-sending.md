@@ -13,6 +13,14 @@ In the draft editor, **Selected channel steps** holds the schedule. Choose **Add
 
 A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "send window closed". Once Cloudflare activates the schedule, Mango looks for due steps every five minutes, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.
 
+## Prepare recurring drafts
+
+Open **Recurring drafts** on a saved newsletter with one email step or no delivery steps. Choose a daily, weekly or monthly cadence, the newsletter’s time zone and the first planned send.
+
+Mango prepares a separate draft 24 hours before each send, or on the next scheduler tick if the preparation time has already passed. It copies the source campaign’s current saved content and audience and gives the draft a two-hour send window. Open **Review latest recurring draft** from the source campaign, or find the draft in Campaigns. Each draft needs its own approval.
+
+The cadence follows the local clock. A monthly cadence uses the last day of a shorter month, then returns to the original day when possible. If the clock skips the chosen time, Mango moves that occurrence forward by the length of the gap. If the time occurs twice, it uses the earlier instant. **Stop recurring drafts** ends future preparation. Review or cancel any already-approved sends from their own campaign pages.
+
 ## Read the approval checks
 
 Save the draft, then read the **Approval checks** panel. Blocking items come first, each with a "Next step". Approval is blocked while any of these is unresolved:
