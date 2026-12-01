@@ -17,9 +17,9 @@ A local time that does not exist, or occurs twice, because of a daylight saving 
 
 Open **Recurring drafts** on a saved newsletter with one email step or no delivery steps. Choose a daily, weekly or monthly cadence, the newsletter’s time zone and the first planned send.
 
-Mango prepares a separate draft 24 hours before each send, or on the next scheduler tick if the preparation time has already passed. It copies the source campaign’s current saved content and audience and gives the draft a two-hour send window. Open **Review latest recurring draft** from the source campaign, or find the draft in Campaigns. Each draft needs its own approval.
+Mango prepares a separate draft 24 hours before each send, or on the next scheduler tick if the preparation time has already passed. If the planned send time has passed, Mango advances to the next future occurrence. It copies the source campaign’s active saved revision, including its audience and inactivity rule, and gives the draft a two-hour send window. Open **Review latest recurring draft** from the source campaign, or find the draft in Campaigns. Each draft needs its own approval.
 
-The cadence follows the local clock. A monthly cadence uses the last day of a shorter month, then returns to the original day when possible. If the clock skips the chosen time, Mango moves that occurrence forward by the length of the gap. If the time occurs twice, it uses the earlier instant. **Stop recurring drafts** ends future preparation. Review or cancel any already-approved sends from their own campaign pages.
+The cadence follows the local clock. Choose an unambiguous local time for the first send. A monthly cadence uses the last day of a shorter month, then returns to the original day when possible. If the clock skips a later occurrence’s chosen time, Mango moves it forward by the length of the gap. If the time occurs twice, Mango uses the earlier instant. **Stop recurring drafts** ends future preparation. Review or cancel any already-approved sends from their own campaign pages.
 
 ## Read the approval checks
 

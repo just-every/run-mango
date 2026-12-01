@@ -60,7 +60,8 @@ const untouched = `EXISTS(SELECT 1 FROM campaigns c JOIN campaign_revisions r ON
   AND NOT EXISTS(SELECT 1 FROM campaign_results WHERE campaign_id=?1) AND NOT EXISTS(SELECT 1 FROM campaign_channel_pauses WHERE campaign_id=?1)
   AND NOT EXISTS(SELECT 1 FROM proposals WHERE campaign_id=?1) AND NOT EXISTS(SELECT 1 FROM campaign_audiences WHERE revision_id=?2)
   AND NOT EXISTS(SELECT 1 FROM campaign_checks WHERE revision_id=?2) AND NOT EXISTS(SELECT 1 FROM campaign_revision_candidates WHERE revision_id=?2)
-  AND NOT EXISTS(SELECT 1 FROM campaign_steps WHERE revision_id=?2)`;
+  AND NOT EXISTS(SELECT 1 FROM campaign_steps WHERE revision_id=?2)
+  AND NOT EXISTS(SELECT 1 FROM campaign_recurrences WHERE source_campaign_id=?1)`;
 
 async function keptReason(db: D1Database, campaignId: string, revisionId: string, updatedAt: number) {
   const campaign = await db.prepare('SELECT c.state,c.active_revision_id AS active,r.updated_at AS updated FROM campaigns c LEFT JOIN campaign_revisions r ON r.id=?2 WHERE c.id=?1').bind(campaignId, revisionId).first<{ state: string; active: string; updated: number | null }>();
@@ -69,6 +70,7 @@ async function keptReason(db: D1Database, campaignId: string, revisionId: string
     return `Approved, scheduled or sent after the import (now ${campaign.state.replaceAll('-', ' ')}).`;
   }
   if (campaign.active !== revisionId || campaign.updated !== updatedAt) return 'Edited after the import.';
+  if (await db.prepare('SELECT 1 FROM campaign_recurrences WHERE source_campaign_id=?').bind(campaignId).first()) return 'Used for recurring drafts after the import.';
   return 'Reviewed or given a send step after the import.';
 }
 

@@ -47,6 +47,10 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     const email = 'recurrence-reader@example.test';
     await confirmedContact(site, edge, cookie, email, 'Newsletter reader');
     const source = await draftCampaign(site, cookie, 'Garden newsletter', [email], new Date(firstSend));
+    const policy = { enabled: false, windowDays: 90, includeOpenOnly: false };
+    await json(await site.call(`/api/campaigns/${source.campaignId}/dormancy`, {
+      method: 'PUT', cookie, body: { revisionId: source.revisionId, policy },
+    }), 200);
     const recurrencePath = `/api/campaigns/${source.campaignId}/recurrence`;
     const status = async () => json(await sourceSite.call(recurrencePath, { cookie }), 200);
     const detail = async (id: string) => json(await sourceSite.call(`/api/campaigns/${id}`, { cookie }), 200);
@@ -59,6 +63,9 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     await page.getByRole('button', { name: 'Recurring drafts', exact: true }).click();
     await page.getByRole('combobox', { name: 'Cadence', exact: true }).selectOption('daily');
     await page.getByRole('combobox', { name: 'Newsletter time zone', exact: true }).selectOption(zone);
+    await page.getByLabel('First planned send').fill(local(springSunday + 2.5 * 3_600_000));
+    await page.getByRole('button', { name: 'Start recurring drafts' }).click();
+    await expect(page.getByText(/does not exist in America\/New_York/)).toBeVisible();
     await page.getByLabel('First planned send').fill(local(saturday + 9 * 3_600_000));
     await page.getByRole('button', { name: 'Start recurring drafts' }).click();
     await expect(page.getByText('Recurrence saved.')).toBeVisible();
@@ -72,6 +79,7 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     expect(first.campaign.state).toBe('draft');
     expect(first.revision).toMatchObject({ state: 'draft', emailSubject: original.revision.emailSubject,
       inclusionRuleJson: original.revision.inclusionRuleJson, emailBody: original.revision.emailBody });
+    expect(JSON.parse(first.revision.dormancyPolicyJson)).toEqual(policy);
     expect(first.steps).toEqual([expect.objectContaining({ timezone: zone, scheduledAt: iso(firstSend) })]);
     await site.control('/_golive/cron', { scheduledTime: firstSend - day });
     expect((await status()).latestDraft.campaignId).toBe(firstId);
@@ -108,7 +116,7 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     await site.control('/_golive/cron', { scheduledTime: secondSend });
     expect(await site.count('campaigns')).toBe(3);
 
-    const configure = async (cadence: 'weekly' | 'monthly', firstLocalSend: string) => json(await sourceSite.call(recurrencePath, {
+    const configure = async (cadence: 'daily' | 'weekly' | 'monthly', firstLocalSend: string) => json(await sourceSite.call(recurrencePath, {
       method: 'PUT', cookie, body: { cadence, timezone: zone, firstLocalSend },
     }), 200);
     const nextSunday = springSunday + 7 * day;
@@ -129,11 +137,37 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     cookie = await site.open();
     expect((await status()).schedule.nextSendAt).toBe(iso(Date.UTC(year + 1, 2, 31, 13)));
 
+    const beforeOutage = await site.count('campaigns');
+    const september = Date.UTC(year + 1, 8, 30, 13);
+    await tick(site, september - 3_600_000);
+    cookie = await site.open();
+    expect((await status()).latestDraft.sendAt).toBe(iso(september));
+    expect(await site.count('campaigns')).toBe(beforeOutage + 1);
+
+    const novemberFirst = Date.UTC(year + 1, 10, 1);
+    const fallSunday = novemberFirst + (7 - new Date(novemberFirst).getUTCDay()) % 7 * day;
+    const fallSend = fallSunday + 5.5 * 3_600_000; // the first 01:30, on EDT
+    const fallSchedule = await configure('daily', local(fallSunday - day + 1.5 * 3_600_000));
+    await tick(site, Date.parse(fallSchedule.schedule.prepareAt));
+    await tick(site, fallSend - day);
+    cookie = await site.open();
+    const fallId = (await status()).latestDraft.campaignId;
+    const fall = await detail(fallId);
+    expect(fall.steps).toEqual([expect.objectContaining({ timezone: zone, scheduledAt: iso(fallSend) })]);
+    const [fallCookieName, fallCookieValue] = cookie.split('=');
+    await page.context().addCookies([{ name: fallCookieName, value: fallCookieValue, url: site.runtime.url }]);
+    await openPage(page, `${site.runtime.url}/app/campaigns/${fallId}/review`);
+    await page.getByLabel('Email subject', { exact: true }).fill('The autumn edition');
+    await page.getByRole('button', { name: 'Save changes' }).first().click();
+    await expect.poll(async () => (await detail(fallId)).revision.emailSubject).toBe('The autumn edition');
+    expect((await detail(fallId)).steps[0].scheduledAt).toBe(iso(fallSend));
+
     const records = await archiveRecords(localTransfer(site, cookie));
     restored = await installation(edge, signer, { token: site.runtime.token, restore: true });
     const restoreCookie = await restored.open('restored@example.test', 'restored-owner');
     const recurrenceTables = ['campaign_recurrences', 'campaign_recurrence_drafts'];
     for (const table of recurrenceTables) expect(await restored.count(table)).toBe(0);
+    expect((await restored.call(recurrencePath, { cookie })).status).toBe(401);
     const restore = localTransfer(restored, restoreCookie);
     const id = await stageArchive(restore, records);
     const { contentHash, archiveHash } = records.at(-1);

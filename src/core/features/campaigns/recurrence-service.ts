@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { Database } from '@/core/platform/db/client';
+import { resolveLocalInstant } from '@/core/features/lifecycle/schedule';
 import { createDraft } from './create-draft';
 import type { DraftComposition } from './draft-composition';
 import { EmailTooLargeError, type EmailSizeOptions } from './email-size';
@@ -7,7 +8,7 @@ import { nextOccurrence, occurrence, type Cadence } from './recurrence-time';
 import { campaignRecurrenceDrafts as drafts, campaignRecurrences as schedules } from './reuse-schema';
 
 type Schedule = typeof schedules.$inferSelect;
-type Source = { composition: DraftComposition; updatedAt: Date; stepSettings: { channel: string }[] };
+type Source = { composition: DraftComposition; updatedAt: Date; dormancyPolicyJson: string; stepSettings: { channel: string }[] };
 type RecurrenceInput = { cadence: Cadence; timezone: string; firstLocalSend: string };
 const sendWindowMs = 2 * 3_600_000;
 
@@ -41,9 +42,11 @@ export function createRecurrenceService(database: Database, snapshot: (revisionI
 
   async function configure(id: string, input: RecurrenceInput, operatorId: string) {
     if (!await source(id)) return { kind: 'unavailable' as const, detail: 'Use a saved newsletter with one email step or no delivery steps.' };
-    const next = occurrence(input.firstLocalSend, input.timezone);
+    const resolution = resolveLocalInstant(input.firstLocalSend, input.timezone);
+    if (resolution.status !== 'resolved') return { kind: 'invalid' as const, detail: `${resolution.detail} Choose another local time.` };
+    const next = occurrence(input.firstLocalSend, Date.parse(resolution.instant));
     const now = Date.now();
-    if (!next || next.nextSendAt <= now) return { kind: 'invalid' as const, detail: 'Choose a future local send date and a valid newsletter time zone.' };
+    if (next.nextSendAt <= now) return { kind: 'invalid' as const, detail: 'Choose a future local send date.' };
     const settings = { ...next, cadence: input.cadence, timezone: input.timezone, anchorDay: Number(input.firstLocalSend.slice(8, 10)),
       enabled: true, pausedReason: null, updatedBy: operatorId, updatedAt: now };
     // Keep the occurrence history when replacing or restarting a cadence.
@@ -81,7 +84,7 @@ export function createRecurrenceService(database: Database, snapshot: (revisionI
             AND r.id=${saved.revisionId} AND r.updated_at=${saved.updatedAt.getTime()} AND r.state<>'erasure-invalidated'
         )`, sendAt: schedule.nextSendAt, campaignId }),
         database.update(schedules).set(next).where(stillDue(schedule)),
-      ], sizeOptions, 'system');
+      ], sizeOptions, { dormancyPolicyJson: saved.dormancyPolicyJson });
     } catch (error) {
       const [latest, revision] = await Promise.all([current(schedule.sourceCampaignId), source(schedule.sourceCampaignId)]);
       if (!latest?.enabled || latest.pausedReason || latest.generation !== schedule.generation || latest.nextSendAt !== schedule.nextSendAt
@@ -103,7 +106,17 @@ export function createRecurrenceService(database: Database, snapshot: (revisionI
         isNull(schedules.pausedReason), lte(schedules.prepareAt, tick))).orderBy(asc(schedules.prepareAt), asc(schedules.sourceCampaignId)).limit(25).all();
       const errors: unknown[] = [];
       for (const schedule of due) {
-        try { await prepare(schedule); }
+        try {
+          const now = Math.max(tick, Date.now());
+          let upcoming = schedule;
+          if (schedule.nextSendAt <= now) {
+            const next = nextOccurrence(schedule, now);
+            const moved = await database.update(schedules).set(next).where(stillDue(schedule)).run();
+            if (!moved.meta.changes) continue;
+            upcoming = { ...schedule, ...next };
+          }
+          if (upcoming.prepareAt <= tick) await prepare(upcoming);
+        }
         catch (error) { errors.push(error); }
       }
       if (errors.length) throw new AggregateError(errors, 'Recurring newsletter draft preparation failed.');

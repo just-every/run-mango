@@ -3,8 +3,10 @@ import { useState, type FormEvent } from 'react';
 import { requestJson } from '@/core/app/client/lib/api';
 import { useZoneChoices } from '@/core/app/client/lib/time-zone';
 import { useResource } from '@/core/app/client/lib/use-resource';
+import type { Revision, Step } from '@/core/app/client/lib/types';
 import { Disclosure } from '@/core/app/client/ui/disclosure';
 import { Can } from '@/core/features/auth/ui/permissions';
+import { productConfig } from '@/ext/config';
 import type { createRecurrenceService } from '../recurrence-service';
 import type { Cadence } from '../recurrence-time';
 
@@ -53,7 +55,6 @@ function RecurrenceForm({ path, value, defaultZone, disabled, replace }: {
       ? 'Draft preparation paused. Reduce the size of the saved newsletter and update the recurrence.'
       : 'Draft preparation paused. Save a newsletter with one email step or no delivery steps, then update the recurrence.'}</p> : null}
     {latestDraft ? <p><Link to="/app/campaigns/$id/review" params={{ id: latestDraft.campaignId }}>Review latest recurring draft</Link></p> : null}
-    {disabled ? <p>Save your campaign changes before setting a cadence.</p> : null}
     <form className="draft-fields" onSubmit={save}>
       <label>Cadence<select value={cadence} onChange={event => setCadence(event.target.value as Cadence)}>
         <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
@@ -77,11 +78,19 @@ function RecurrencePanel({ campaignId, defaultZone, disabled, eligible }: {
   if (!eligible && !data?.schedule) return null;
   return <Disclosure className="panel" title="Recurring drafts">
     <p>Mango copies the campaign’s saved content and audience 24 hours before each planned send. Review and approve every draft.</p>
+    {!eligible ? <p>Recurring drafts require a saved newsletter with one email step or no delivery steps.</p>
+      : disabled ? <p>Save your campaign changes before setting a cadence.</p> : null}
     {error ? <p role="alert">Recurrence settings could not be loaded.</p> : null}
-    {data ? <RecurrenceForm key={path} path={path} value={data} defaultZone={defaultZone} disabled={disabled} replace={replace} /> : null}
+    {data ? <RecurrenceForm key={path} path={path} value={data} defaultZone={defaultZone} disabled={disabled || !eligible} replace={replace} /> : null}
   </Disclosure>;
 }
 
-export function CampaignRecurrence(props: { campaignId: string; defaultZone: string; disabled?: boolean; eligible: boolean }) {
-  return <Can permission="draft.write"><RecurrencePanel {...props} disabled={props.disabled ?? false} /></Can>;
+export function CampaignRecurrence({ campaignId, revision, steps, disabled = false }: {
+  campaignId: string; revision: Revision; steps: Step[]; disabled?: boolean;
+}) {
+  const settings = steps.length ? steps : revision.stepSettings ?? [];
+  const eligible = revision.state !== 'erasure-invalidated' && revision.messageCategory === 'newsletter'
+    && settings.length <= 1 && settings.every(step => step.channel === 'email');
+  return <Can permission="draft.write"><RecurrencePanel campaignId={campaignId} disabled={disabled} eligible={eligible}
+    defaultZone={settings[0]?.timezone ?? productConfig.storeTimezone} /></Can>;
 }

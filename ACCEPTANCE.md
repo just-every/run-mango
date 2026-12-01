@@ -2329,7 +2329,7 @@ Core · target · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007 · Rules D
 3. In an RSS fixture two new items produce a draft containing both; under a company policy that permits the authorized recurrence the next unchanged instance sends, while a changed template is held under that policy.
 
 **Evidence.** `tests/go-live/recurrence.journeys.ts`
-**Gap.** Local Operator UI and scheduled Worker coverage for daily, weekly and monthly drafts, time zone changes, replay and individual approval. Feed intake, pre-authorized recurrence and the agent action are outstanding.
+**Gap.** Local operator UI and scheduled Worker coverage for daily, weekly and monthly drafts, daylight-saving transitions, replay, missed sends, individual approval and restoration. Feed intake, pre-authorized recurrence and the agent action are outstanding.
 
 #### CAMP-018 — Duplicate a campaign
 

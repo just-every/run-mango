@@ -72,8 +72,7 @@ export function CampaignDetailPage() {
         </li>)}</ul>
       </section> : null}
       <SaveCampaignTemplate revisionId={data.revision.id} name={data.revision.name} disabled={false}/>
-      <CampaignRecurrence campaignId={id} defaultZone={data.steps[0]?.timezone ?? "UTC"}
-        eligible={data.revision.messageCategory === "newsletter" && data.steps.length < 2 && data.steps.every(step => step.channel === "email")} />
+      <CampaignRecurrence campaignId={id} revision={data.revision} steps={data.steps} />
       <div className="two-column-detail">
         <AudienceSnapshot revision={data.revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
         <DeliveryPlan steps={data.steps} />

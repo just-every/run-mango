@@ -16,11 +16,9 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     await services.synchronizeIncumbent?.();
     const outcome=await runLifecycleCron(controller,services);
     if (outcome === 'completed') {
-      const { database, config } = services.platform;
-      const { recurrence } = createCampaignReuseService(database, undefined, undefined, {
-        publicBaseUrl:config.publicBaseUrl.toString(), openTrackingEnabled:true,
-      });
-      await withErasureWriteFence(database.$client, () => recurrence.prepareDue(controller.scheduledTime));
+      const { platform } = services;
+      const { recurrence } = createCampaignReuseService(platform);
+      await withErasureWriteFence(platform.database.$client, () => recurrence.prepareDue(controller.scheduledTime));
     }
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
     await observations.finish(runId,outcome);

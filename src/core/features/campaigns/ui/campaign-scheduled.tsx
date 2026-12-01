@@ -91,8 +91,7 @@ export function CampaignScheduledPage() {
     <CampaignRecipients campaignId={id} revisionId={data.revision.id} steps={data.steps}/>
     <CampaignCosts campaignId={id} />
     <CampaignPublication campaignId={id} revisionId={data.revision.id} completed={data.campaign.state==='completed'} />
-    <CampaignRecurrence campaignId={id} defaultZone={data.steps[0]?.timezone ?? "UTC"}
-      eligible={data.revision.messageCategory === "newsletter" && data.steps.length < 2 && data.steps.every(step => step.channel === "email")} />
+    <CampaignRecurrence campaignId={id} revision={data.revision} steps={data.steps} />
     <CampaignFollowup campaignId={id} />
     <FollowupParent campaignId={id} />
     <Modal open={confirmCancel} onClose={() => setConfirmCancel(false)} title="Cancel this campaign?" description="Messages that have not started sending will be stopped. Messages already with the provider cannot be recalled.">

@@ -28,7 +28,7 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
   };
   const starters = signalStarters(platform.database,store,Boolean(platform.commerce));
   return {
-    reuse:createCampaignReuseService(platform.database,defaults,timezone,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true}),
+    reuse:createCampaignReuseService(platform),
     starters:starters.list,
     async emailSize(draft: DraftComposition, campaignId?:string) {
       const saved=campaignId?(await composition.editable(campaignId))?.revision:undefined;
