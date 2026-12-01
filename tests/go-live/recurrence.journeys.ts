@@ -103,6 +103,7 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     await site.control('/_golive/sender-evidence');
     await tick(site, firstSend);
     expect(await site.count('recipient_steps')).toBe(0);
+    expect((await site.control('/_golive/emissions')).filter(({ command }) => command.kind === 'campaign.dispatch')).toEqual([]);
     expect(newsletterSends()).toHaveLength(0);
     cookie = await site.open();
     expect((await approve(site, cookie, { campaignId: firstId, revisionId: first.revision.id })).status).toBe('scheduled');
@@ -167,7 +168,7 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     const restoreCookie = await restored.open('restored@example.test', 'restored-owner');
     const recurrenceTables = ['campaign_recurrences', 'campaign_recurrence_drafts'];
     for (const table of recurrenceTables) expect(await restored.count(table)).toBe(0);
-    expect((await restored.call(recurrencePath, { cookie })).status).toBe(401);
+    expect((await transferRequest(localTransfer(restored, cookie), 'imports', undefined, 'GET')).status).toBe(401);
     const restore = localTransfer(restored, restoreCookie);
     const id = await stageArchive(restore, records);
     const { contentHash, archiveHash } = records.at(-1);
@@ -176,7 +177,7 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
       const query = `SELECT * FROM ${table} ORDER BY 1, 2`;
       expect(await restored.rows(query)).toEqual(await site.rows(query));
     }
-    await restored.control('/_golive/cron', { scheduledTime: Date.UTC(year + 1, 2, 31, 13) });
+    await tick(restored, Date.parse((await status()).schedule.prepareAt));
     expect(await restored.count('campaigns')).toBe(await site.count('campaigns'));
   } finally {
     await restored?.runtime.close();

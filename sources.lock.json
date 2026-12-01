@@ -9671,7 +9671,7 @@
       "executable": false
     },
     "tests/go-live/recurrence.journeys.ts": {
-      "sha256": "82203e836a283817988dfbc9894b3f8d73afd7aee4b02a87c60bf2ddaf80f33e",
+      "sha256": "6a2b3e919fa2f6c46206f1e84689696dc55642891b0504a669e7b2855a46b4b8",
       "executable": false
     },
     "tests/go-live/resend-bindings.ts": {
