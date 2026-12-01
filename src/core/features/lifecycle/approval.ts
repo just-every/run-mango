@@ -65,7 +65,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
 
       const authority=await runtime.platform.database.$client.prepare('SELECT generation FROM audience_source_authority WHERE id=1').first<{generation:number}>();
       if(!authority)return {kind:'conflict' as const,detail:'Audience source authority is unavailable.'};
-      const {candidates, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
+      const {candidates, schedule, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
       const evaluatedAuthority=await runtime.platform.database.$client.prepare('SELECT generation FROM audience_source_authority WHERE id=1').first<{generation:number}>();
       if(evaluatedAuthority?.generation!==authority.generation)return {kind:'conflict' as const,detail:'Audience facts changed during review. Review the current audience and try again.'};
       await repository.saveChecks(snapshot.revision.id, checkResult.checks, now);
@@ -82,6 +82,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         steps: snapshot.steps,
         links: snapshot.links,
         personalisationUsage,
+        recipientLocalSchedule: [...schedule].map(([stepId, {recipients}]) => [stepId, [...recipients]]),
         frozenCandidates: candidates.map((candidate) => ({
           contactId: candidate.contactId,
           contactIdentityKey: candidate.contactIdentityKey,
@@ -98,6 +99,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         operatorId: input.operatorId,
         idempotencyKey: input.idempotencyKey,
         candidates,
+        schedule,
         audienceSummary: audience.status === 'ok' ? {
           incumbentHeldCount:await incumbentReliance(runtime.platform.database.$client,candidates,now),
           dormancyIncludedCount:candidates.filter(c=>audience.dormancyIncludedContactIds?.includes(c.contactId)).length,noHistoryCount:candidates.filter(c=>audience.noHistoryContactIds?.includes(c.contactId)).length,openOnlyCount:audience.openOnlyCount??0,
@@ -120,9 +122,10 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       // a command delayed to its instant, so it leaves on time even before Cloudflare starts a
       // new Worker's Cron Trigger; Cron remains the durable path and a duplicate is fenced.
       for (const step of snapshot.steps) {
-        const delaySeconds = Math.ceil((step.scheduledAt.getTime() - Date.now()) / 1000);
+        const scheduledAt = schedule.get(step.id)?.scheduledAt ?? step.scheduledAt.getTime();
+        const delaySeconds = Math.ceil((scheduledAt - Date.now()) / 1000);
         if (delaySeconds > 43_200) continue;
-        const command = {kind:'campaign.dispatch' as const,idempotencyKey:`dispatch:${step.id}:${step.scheduledAt.toISOString()}`,
+        const command = {kind:'campaign.dispatch' as const,idempotencyKey:`dispatch:${step.id}:${new Date(scheduledAt).toISOString()}`,
           payload:{campaignId:snapshot.campaign.id,revisionId:snapshot.revision.id,stepId:step.id,channel:step.channel}};
         if (delaySeconds > 0) await runtime.platform.jobs.retry(command, delaySeconds);
         else await runtime.platform.jobs.enqueue(command);

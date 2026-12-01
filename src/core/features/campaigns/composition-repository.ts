@@ -195,13 +195,14 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         for (const [index, step] of composition.steps.entries()) {
           prepare(
             `INSERT INTO campaign_steps
-             (id, revision_id, sequence, channel, timezone, scheduled_at, send_by_at, why_this_time, timing_origin, created_at, updated_at)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard}`,
+             (id, revision_id, sequence, channel, timezone, schedule_mode, scheduled_at, send_by_at, why_this_time, timing_origin, created_at, updated_at)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard}`,
             crypto.randomUUID(),
             id,
             index + 1,
             step.channel,
             step.timezone,
+            step.scheduleMode,
             new Date(step.scheduledAt).getTime(),
             new Date(step.sendByAt).getTime(),
             step.whyThisTime,

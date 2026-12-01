@@ -2,24 +2,17 @@ import {mobileSettingsSchema} from './email-mobile';
 import { completeInclusionRuleSchema, completeExclusionRuleSchema } from '@/core/features/lifecycle/rules';
 import { z } from 'zod';
 import {parseAnalyticsPolicy} from '@/core/features/settings/analytics-policy';
-import { localDayEnd, resolveLocalInstant } from '@/core/features/lifecycle/schedule';
+import { isIanaTimeZone, localDayEnd, resolveLocalInstant } from '@/core/features/lifecycle/schedule';
+
+import { productConfig } from '@/ext/config';
 
 const channel = z.enum(['email', 'sms']);
 const resolvedInstant = z.string().datetime({ offset: true });
 
-function isIanaTimeZone(value: string) {
-  if (/^[+-]/.test(value)) return false;
-  try {
-    new Intl.DateTimeFormat('en-AU', { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 const draftStep = z
   .object({
     channel,
+    scheduleMode: z.enum(['fixed', 'recipient-local']).default('fixed'),
     timezone: z.string().min(1).max(100).refine(isIanaTimeZone, 'An IANA time zone is required.'),
     scheduledAt: resolvedInstant.optional(),
     localScheduledAt: z.string().optional(),
@@ -28,6 +21,10 @@ const draftStep = z
     whyThisTime: z.string().min(1).max(1_000),
   })
   .transform((step, context) => {
+    if (step.scheduleMode === 'recipient-local') {
+      if (step.channel !== 'email') context.addIssue({code:'custom', path:['scheduleMode'], message:'Recipient-local scheduling is available for email.'});
+      if (step.timezone !== productConfig.storeTimezone) context.addIssue({code:'custom', path:['timezone'], message:'Recipient-local scheduling uses the newsletter time zone as fallback.'});
+    }
     const resolve = (local: string | undefined, instant: string | undefined, field: string) => {
       if (local !== undefined) {
         const result = resolveLocalInstant(local, step.timezone);
@@ -43,7 +40,10 @@ const draftStep = z
       ? localDayEnd(new Date(scheduledAt), step.timezone) : undefined;
     const sendByAt = resolve(step.localSendByAt ?? defaultDeadline, step.sendByAt, 'localSendByAt');
     if (Date.parse(sendByAt) <= Date.parse(scheduledAt)) context.addIssue({code:'custom', message:'Send-by must be after the resolved send instant.'});
-    return {channel:step.channel, timezone:step.timezone, scheduledAt, sendByAt, whyThisTime:step.whyThisTime};
+    if (step.scheduleMode === 'recipient-local' && [scheduledAt, sendByAt].some(time => Date.parse(time) % 60_000)) {
+      context.addIssue({code:'custom', path:['scheduledAt'], message:'Recipient-local scheduling uses whole minutes.'});
+    }
+    return {channel:step.channel, scheduleMode:step.scheduleMode, timezone:step.timezone, scheduledAt, sendByAt, whyThisTime:step.whyThisTime};
   });
 
 const draftLink = z.object({

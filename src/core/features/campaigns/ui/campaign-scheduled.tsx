@@ -70,7 +70,7 @@ export function CampaignScheduledPage() {
     {error ? <p className="inline-error" role="alert">Results could not be refreshed. The last saved results remain below.</p> : null}
     <div className="scheduled-layout">
       <div className="scheduled-layout__main">
-        {data.scheduler ? <SchedulerReadiness scheduler={data.scheduler} expired={data.steps.length>0 && data.steps.every(step=>Date.parse(step.sendByAt)<=Math.max(now,Date.parse(results.asOf)))} /> : null}
+        {data.scheduler ? <SchedulerReadiness scheduler={data.scheduler} expired={data.steps.length>0 && data.steps.every(step=>Date.parse(step.dispatchUntil ?? step.sendByAt)<=Math.max(now,Date.parse(results.asOf)))} /> : null}
         <CampaignSendControls campaignId={id} state={data.campaign.state}
           operatorPaused={data.campaign.state === 'paused' && results.steps.some(step => step.pauses?.some(pause => pause.reason === 'operator-pause' && pause.resumedAt === null))}
           reload={reload} />

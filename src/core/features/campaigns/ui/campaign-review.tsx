@@ -90,15 +90,17 @@ export function CampaignReviewPage() {
   const approvalBlocked = needsCanonicalRead || blockingFindings.length > 0;
   const sourceBlocked = blockingFindings.some(check => check.kind === 'audience.source-freshness');
 
-  const recheckSources = async () => {
+  const recipientLocal = data.steps.some(step => step.scheduleMode === 'recipient-local');
+  const recheck = async (confirm = false) => {
     if (busy || dirty || needsCanonicalRead) return;
     setBusy('reload'); setNotice(undefined); setNoticeKind('error');
     try {
-      const response = await requestJson(`/api/campaigns/${id}/checks`, {
+      const response = await requestJson<{blockers:ApprovalBlocker[]}>(`/api/campaigns/${id}/checks`, {
         method: 'POST', body: JSON.stringify({revisionId: revision.id}),
       });
       if (response.status >= 300) {setNotice('Checks could not be refreshed. Reload the saved revision and try again.'); return;}
       await reload(); setActionBlockers(undefined);
+      if (confirm && !response.data.blockers.length) setConfirmingApproval(true);
     } catch {setNotice('Checks could not be refreshed. Check your connection and try again.');}
     finally {setBusy(undefined);}
   };
@@ -237,7 +239,9 @@ export function CampaignReviewPage() {
       <Modal open={navigation.status === 'blocked'} onClose={() => {if (navigation.status === 'blocked') navigation.reset();}} title="Leave without saving?" description="Your changes to this draft will be discarded.">
         <div className="detail-actions"><button className="secondary-action" type="button" onClick={() => {if (navigation.status === 'blocked') navigation.reset();}}>Keep editing</button><button className="danger-action--line" type="button" onClick={() => {if (navigation.status === 'blocked') navigation.proceed();}}>Discard and leave</button></div>
       </Modal>
-      <Modal open={confirmingApproval} onClose={() => setConfirmingApproval(false)} title="Approve and schedule?" description={`Mango will send revision ${revision.version} exactly as saved to its eligible contacts at the scheduled time. Until it sends, you can cancel it from the campaign page.`}>
+      <Modal open={confirmingApproval} onClose={() => setConfirmingApproval(false)} title="Approve and schedule?" description={`Mango will send revision ${revision.version} exactly as saved to its eligible contacts. Until it sends, you can cancel it from the campaign page.`}>
+        {recipientLocal ? findings.filter(check => check.kind === 'schedule.recipient-local-cutoff' || check.kind === 'schedule.recipient-local-fallback')
+          .map(check => <p key={check.detail}>{check.detail}</p>) : null}
         <div className="detail-actions"><button className="secondary-action" type="button" onClick={() => setConfirmingApproval(false)}>Keep reviewing</button><button className="primary-action" type="button" disabled={Boolean(busy) || dirty || approvalBlocked} onClick={() => {setConfirmingApproval(false); void action('approve');}}>Approve &amp; schedule</button></div>
       </Modal>
       <header className="page-head review-heading">
@@ -251,8 +255,8 @@ export function CampaignReviewPage() {
         </div>
         {<div className="page-head__actions review-heading__actions">
           <DuplicateCampaign campaignId={id} disabled={dirty||Boolean(busy)}/>
-          {editable && sourceBlocked ? <button className="secondary-action" type="button" disabled={Boolean(busy) || dirty || needsCanonicalRead} onClick={() => void recheckSources()}>{busy === 'reload' ? 'Checking…' : 'Recheck sources'}</button> : null}
-          {editable ? <button className="primary-action" type="button" aria-describedby={!dirty && blockingFindings.length ? 'approval-blocked-reason' : undefined} onClick={() => dirty ? (document.getElementById('campaign-composer') as HTMLFormElement | null)?.requestSubmit() : setConfirmingApproval(true)} disabled={Boolean(busy) || (!dirty && (approvalBlocked || !can('campaign.approve')))}>
+          {editable && (sourceBlocked || recipientLocal) ? <button className="secondary-action" type="button" disabled={Boolean(busy) || dirty || needsCanonicalRead} onClick={() => void recheck()}>{busy === 'reload' ? 'Checking…' : sourceBlocked ? 'Recheck sources' : 'Refresh approval checks'}</button> : null}
+          {editable ? <button className="primary-action" type="button" aria-describedby={!dirty && blockingFindings.length ? 'approval-blocked-reason' : undefined} onClick={() => dirty ? (document.getElementById('campaign-composer') as HTMLFormElement | null)?.requestSubmit() : recipientLocal ? void recheck(true) : setConfirmingApproval(true)} disabled={Boolean(busy) || (!dirty && (approvalBlocked || !can('campaign.approve')))}>
             {busy === 'save' ? 'Saving…' : busy === 'approve' ? 'Checking…' : dirty ? 'Save changes' : can('campaign.approve') ? 'Approve & schedule' : 'Save changes'}
           </button> : null}
           {data.results ? <Link className="primary-action" to="/app/campaigns/$id/scheduled" params={{id}}>View schedule and results</Link> : null}

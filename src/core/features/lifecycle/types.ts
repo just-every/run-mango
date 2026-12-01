@@ -186,6 +186,7 @@ export type CampaignRevisionSnapshot = {
     channel: Channel;
     sequence: number;
     timezone: string;
+    scheduleMode: 'fixed' | 'recipient-local';
     scheduledAt: Date;
     sendByAt: Date;
     whyThisTime: string;

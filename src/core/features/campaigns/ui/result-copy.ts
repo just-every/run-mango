@@ -28,10 +28,10 @@ export function overallResult(results:CampaignResults, steps:Step[], formatDate:
     if (!step) continue;
     if (outcome.state === 'Missed') {
       const unsent = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && row.reason === 'deadline-passed').reduce((sum,row) => sum+row.count,0);
-      parts.push(`Step ${step.sequence} missed its send window (closed ${formatDate(step.sendByAt)}); ${unsent} ${unsent === 1 ? 'message was' : 'messages were'} not sent.`);
+      parts.push(`Step ${step.sequence} missed its send window (closed ${formatDate(step.dispatchUntil ?? step.sendByAt)}); ${unsent} ${unsent === 1 ? 'message was' : 'messages were'} not sent.`);
     } else {
       const expired = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && row.reason === 'deadline-passed').reduce((sum,row) => sum + row.count,0);
-      if (expired) parts.push(`Step ${step.sequence} left ${expired} ${expired === 1 ? 'message' : 'messages'} unsent when its send window closed (${formatDate(step.sendByAt)}).`);
+      if (expired) parts.push(`Step ${step.sequence} left ${expired} ${expired === 1 ? 'message' : 'messages'} unsent when its send window closed (${formatDate(step.dispatchUntil ?? step.sendByAt)}).`);
       if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Completed' ? 'completed without a provider handoff' : `is ${outcome.state.toLowerCase()}`}.`);
     }
   }

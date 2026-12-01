@@ -18,6 +18,7 @@ import { readJson } from '@/core/api/input';
 
 import type { createAudienceService } from './service';
 import { readContactTimeline } from './contact-timeline';
+import { isIanaTimeZone } from '@/core/features/lifecycle/schedule';
 import { recordActivity } from '@/core/features/auth/activity-record';
 import { hasPermission } from '@/core/features/auth/permissions';
 import { contactPrivacyRole } from '@/core/features/auth/response-privacy';
@@ -82,6 +83,25 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
       if(error instanceof PropertyError)return context.json({error:error.code,property:error.key},error.status);
       return context.json({ error: 'consent_capture_failed', detail: error instanceof Error ? error.message : 'Consent capture failed.' }, 409);
     }
+  });
+  routes.patch('/contacts/:id/email-time-zone', async context => {
+    const params = readParams(context, contactParams);
+    if ('error' in params) return params.error;
+    const parsed = await readJson(context, z.object({
+      evidence: z.object({
+        timeZone: z.string().trim().min(1).max(100).refine(isIanaTimeZone, 'Choose a valid IANA time zone.'),
+        source: z.string().trim().min(1).max(200),
+        recordedAt: z.string().datetime().refine(value => Date.parse(value) <= Date.now(), 'Evidence cannot be from the future.'),
+      }).strict().nullable(),
+    }).strict());
+    if ('error' in parsed) return parsed.error;
+    const {evidence} = parsed.data;
+    const result = await database.prepare(`UPDATE contacts SET email_time_zone=?,email_time_zone_source=?,
+      email_time_zone_recorded_at=?,updated_at=? WHERE id=? AND merge_lock IS NULL`)
+      .bind(evidence?.timeZone ?? null, evidence?.source ?? null, evidence ? Date.parse(evidence.recordedAt) : null,
+        Date.now(), params.data.id).run();
+    if (!result.meta.changes) return context.json({error:'contact_unavailable'},404);
+    return context.json({evidence});
   });
   routes.post('/contacts/merge', async (context) => {
     const parsed = await readJson(context, merge);

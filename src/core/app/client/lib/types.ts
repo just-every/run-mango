@@ -85,6 +85,9 @@ export type Step = {
   sequence: number;
   channel: Channel;
   timezone: string;
+  scheduleMode?: 'fixed' | 'recipient-local';
+  dispatchAt?: string | null;
+  dispatchUntil?: string | null;
   scheduledAt: string;
   sendByAt: string;
   whyThisTime: string;

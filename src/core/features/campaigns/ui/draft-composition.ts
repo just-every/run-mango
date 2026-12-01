@@ -1,7 +1,7 @@
 import type { Revision, RevisionLink, Step } from '@/core/app/client/lib/types';
 
 export type DraftLink = Pick<RevisionLink, 'label' | 'destinationUrl'>;
-export type DraftStep = Pick<Step, 'channel' | 'timezone' | 'scheduledAt' | 'sendByAt' | 'whyThisTime'> & {localScheduledAt?:string; localSendByAt?:string};
+export type DraftStep = Pick<Step, 'channel' | 'timezone' | 'scheduleMode' | 'scheduledAt' | 'sendByAt' | 'whyThisTime'> & {localScheduledAt?:string; localSendByAt?:string};
 export type DraftComposition = Pick<
   Revision,
   | 'inclusionRuleJson'
@@ -49,9 +49,10 @@ export function toDraftComposition(
     replyToEmail: revision.replyToEmail,
     smsSender: revision.smsSender,
     links: links.map(({ label, destinationUrl }) => ({ label, destinationUrl })),
-    steps: steps.length ? steps.map(({ channel, timezone, scheduledAt, sendByAt, whyThisTime }) => ({
+    steps: steps.length ? steps.map(({ channel, timezone, scheduleMode, scheduledAt, sendByAt, whyThisTime }) => ({
       channel,
       timezone,
+      scheduleMode,
       scheduledAt,
       sendByAt,
       whyThisTime,

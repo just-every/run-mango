@@ -1,3 +1,4 @@
+import { planRecipientLocalSteps } from './schedule';
 import { evaluateAudience } from './evaluate-audience';
 import { messageFallbackKeys } from '@/core/features/campaigns/message-content';
 import { authoringSourceIssues } from '@/core/features/campaigns/authoring-source-status';
@@ -8,7 +9,7 @@ import type { LifecycleRuntime, CampaignRevisionSnapshot } from './types';
 
 export async function evaluateApproval(runtime: LifecycleRuntime, repository: LifecycleRepository, snapshot: CampaignRevisionSnapshot, now: Date) {
       const [audienceResult, preparation] = await Promise.allSettled([
-        evaluateAudience(runtime,repository,{...snapshot.revision,channels:snapshot.steps.map(step=>step.channel)},now),
+        evaluateAudience(runtime,repository,{...snapshot.revision,channels:snapshot.steps.map(step=>step.channel),recipientLocal:snapshot.steps.some(step=>step.scheduleMode === 'recipient-local')},now),
         prepareApprovalChecks(snapshot, runtime.platform),
       ]);
       if (audienceResult.status === 'rejected') throw audienceResult.reason;
@@ -16,6 +17,8 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
       if (preparation.status === 'rejected') throw preparation.reason;
       snapshot.revision.sourceTypesJson = JSON.stringify(parsedRules.ok ? parsedRules.sourceTypes : []);
       const checkResult = await runApprovalChecks({ snapshot, candidates, platform: runtime.platform, repository, now, prepared: preparation.value });
+      const {checks: scheduleChecks, schedule} = planRecipientLocalSteps(snapshot.steps, candidates, now);
+      checkResult.checks.push(...scheduleChecks);
       const sourceIssues = audience.status !== 'ok' && 'sourceIssues' in audience ? audience.sourceIssues : undefined;
       checkResult.checks.push({
         // This finding contains only source names and our closed reason
@@ -55,5 +58,5 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
    eligibleContactCount: candidates.filter(candidate=>candidate.channels[channel]).length,
    fallbackContactCount: candidates.filter(candidate=>candidate.channels[channel] && messageFallbackKeys(snapshot.revision,channel,personalisations.get(`${candidate.contactId}:${channel}`)??{}).length).length,
  }));
- return {candidates, checkResult, audience, exclusionCounts, personalisationUsage};
+ return {candidates, schedule, checkResult, audience, exclusionCounts, personalisationUsage};
 }

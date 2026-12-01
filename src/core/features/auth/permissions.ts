@@ -84,6 +84,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (read && /^\/api\/contacts\/[^/]+\/rfm$/.test(p)) return 'report.read';
   if (/^\/api\/contacts\/[^/]+\/(?:optout|opt-out|unsubscribe)$/.test(p) && verb === 'POST') return 'contact.optout';
   if (/^\/api\/contacts\/[^/]+\/(?:privacy-requests|erasure-request)$/.test(p)) return 'contact.privacy-request';
+  if (verb === 'PATCH' && /^\/api\/contacts\/[^/]+\/email-time-zone$/.test(p)) return 'contact.subscribe';
   if (p === '/api/contacts/consent' && verb === 'POST') return 'contact.subscribe';
   if (/^\/api\/contacts\/[^/]+$/.test(p) && verb === 'DELETE') return 'contact.erase';
   if (/^\/api\/contacts\/merge(?:-preview)?$/.test(p)) return 'settings.manage';

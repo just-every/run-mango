@@ -112,7 +112,7 @@ export function createCampaignService(
         smsSender:revision.smsSender,physicalAddress:revision.physicalAddress,messageCategory:revision.messageCategory,inclusionRuleJson:revision.inclusionRuleJson,
         exclusionRulesJson:revision.exclusionRulesJson,sourceTypesJson:revision.sourceTypesJson,trackingEnabled:revision.trackingEnabled,utmPolicyJson:revision.utmPolicyJson,
         links:links.map(({label,destinationUrl})=>({label,destinationUrl})),
-        steps:steps.map(step=>({channel:step.channel as 'email'|'sms',timezone:step.timezone,scheduledAt:step.scheduledAt.toISOString(),sendByAt:step.sendByAt.toISOString(),whyThisTime:step.whyThisTime}))};
+        steps:steps.map(step=>({channel:step.channel as 'email'|'sms',timezone:step.timezone,scheduleMode:step.scheduleMode,scheduledAt:step.scheduledAt.toISOString(),sendByAt:step.sendByAt.toISOString(),whyThisTime:step.whyThisTime}))};
       return compositionRepository.editSchedule(id,composition,operatorId);
     },
 

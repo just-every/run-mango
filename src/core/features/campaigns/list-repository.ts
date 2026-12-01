@@ -12,8 +12,11 @@ export function createCampaignListRepository(database: Database) {
       c.active_revision_id activeRevisionId, c.cancelled_at cancelledAt, c.created_at createdAt, c.updated_at updatedAt,
       v.name, v.inclusion_rule_json inclusionRuleJson, v.exclusion_rules_json exclusionRulesJson,
       COALESCE((SELECT group_concat(DISTINCT s.channel) FROM campaign_steps s WHERE s.revision_id = c.active_revision_id), (SELECT group_concat(DISTINCT json_extract(j.value,'$.channel')) FROM campaign_draft_step_settings p,json_each(p.settings_json) j WHERE p.revision_id=c.active_revision_id), '') channels,
-      (SELECT MIN(s.scheduled_at) FROM campaign_steps s WHERE s.revision_id = c.active_revision_id
-        AND s.send_by_at > ? AND c.state IN ('scheduled','dispatching','paused')
+      (SELECT MIN(COALESCE(
+          (SELECT MIN(r.scheduled_at) FROM recipient_steps r WHERE r.step_id=s.id AND r.transport_disposition='queued' AND r.handoff_started_at IS NULL AND r.send_by_at > ?),
+          s.dispatch_at,s.scheduled_at))
+        FROM campaign_steps s WHERE s.revision_id = c.active_revision_id
+        AND COALESCE(s.dispatch_until,s.send_by_at) > ? AND c.state IN ('scheduled','dispatching','paused')
         AND ((NOT EXISTS (SELECT 1 FROM step_dispatches d WHERE d.step_id=s.id AND d.revision_id=s.revision_id)
           AND NOT EXISTS (SELECT 1 FROM recipient_steps r WHERE r.campaign_id=c.id AND r.revision_id=s.revision_id AND r.step_id=s.id))
           OR EXISTS (SELECT 1 FROM recipient_steps r WHERE r.campaign_id=c.id AND r.revision_id=s.revision_id AND r.step_id=s.id
@@ -27,7 +30,7 @@ export function createCampaignListRepository(database: Database) {
       , (SELECT r.skip_reason FROM recipient_steps r WHERE r.campaign_id = c.id AND r.revision_id = c.active_revision_id
         AND r.transport_disposition <> 'queued' ORDER BY r.updated_at DESC, r.id DESC LIMIT 1) lastSkipReason
       FROM campaigns c LEFT JOIN campaign_revisions v ON v.id = c.active_revision_id ORDER BY c.updated_at DESC, c.id`)
-      .bind(now.getTime(), now.getTime()).all<ListRow>();
+      .bind(now.getTime(), now.getTime(), now.getTime()).all<ListRow>();
     // The collection is deliberately unpaged: facets and combined filters cover every persisted campaign.
     const all = rows.results.map(row => ({...row, channels:row.channels ? row.channels.split(',').sort() as ('email'|'sms')[] : [],
       createdAt:new Date(row.createdAt).toISOString(), updatedAt:new Date(row.updatedAt).toISOString(),
