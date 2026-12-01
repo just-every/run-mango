@@ -124,7 +124,8 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         ORDER BY CASE WHEN r.id=c.active_revision_id THEN 0 ELSE 1 END,r.version DESC LIMIT 1`).bind(campaignId).first<{id:string}>();
       return row?read(row.id):undefined;
     },
-    editSchedule:(campaignId:string,composition:DraftComposition,operatorId:string)=>editSchedule(database,campaignId,composition,operatorId,sizeOptions),
+    editSchedule:(campaignId:string,composition:DraftComposition,operatorId:string,expectedRevisionId?:string)=>
+      editSchedule(database,campaignId,composition,operatorId,sizeOptions,expectedRevisionId),
     createDraft: (composition: DraftComposition, operatorId: string) => createDraft(database, composition, operatorId, undefined, sizeOptions),
 
     async saveDraft(id: string, composition: DraftComposition, updatedAt: Date, deferRead = false, actorId?: string) {

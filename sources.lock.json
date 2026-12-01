@@ -2899,7 +2899,7 @@
       "executable": false
     },
     "src/core/app/client/lib/time-zone.ts": {
-      "sha256": "c6c3de8f1f3427d5a37ca5869d898252a891cd48bad0d53445284edae668209f",
+      "sha256": "bd008d031aef68e971bcdf36747d8086306133fbc94cafa65f03dbd101f5a8f8",
       "executable": false
     },
     "src/core/app/client/lib/types.ts": {
@@ -3958,6 +3958,14 @@
       "sha256": "4d36e99a87213697f7b9b0eb20b8b3ff6bfd8290177a10ece9f2cd3402ce2c71",
       "executable": false
     },
+    "src/core/features/campaigns/calendar-repository.ts": {
+      "sha256": "1320e69bf51e0f9e7f033ec6db78432551222f7420b5bb40b3430c3f40c3fe99",
+      "executable": false
+    },
+    "src/core/features/campaigns/calendar.ts": {
+      "sha256": "1eb5d88cfcccedc03d3661749999212c86bc632bb4751aa2c7522bf048d87956",
+      "executable": false
+    },
     "src/core/features/campaigns/campaign-attribution.ts": {
       "sha256": "8f42a801dd73ebe8c9f8da5d026d3069af525ea850238397b4c0055efb789173",
       "executable": false
@@ -3987,7 +3995,7 @@
       "executable": false
     },
     "src/core/features/campaigns/composition-repository.ts": {
-      "sha256": "626c9927ab6a89b75f42671152107d1d90a254baaec6c12e0f1fe952a5849715",
+      "sha256": "11a552d28193c50daf6208ef4cd136113be0ca094b722ce2d19d839bd02618ec",
       "executable": false
     },
     "src/core/features/campaigns/contact-links.ts": {
@@ -4015,7 +4023,7 @@
       "executable": false
     },
     "src/core/features/campaigns/edit-schedule.ts": {
-      "sha256": "e408e5d793daeb8d0a4994f897cef09184ce294ae004c1ce7cb9c1ae34624ed1",
+      "sha256": "1a037a4cba5b7bf4da86fe2d20ed8595b252ba0ff14cf228cec9244ac326e426",
       "executable": false
     },
     "src/core/features/campaigns/email-advisories.ts": {
@@ -4115,7 +4123,7 @@
       "executable": false
     },
     "src/core/features/campaigns/repository.ts": {
-      "sha256": "74f90f463e1df24f04d8f89f9d5c5301bd63529031a14f43def14bbc93c9f43f",
+      "sha256": "34c71fcb9c3b7e2b33a3076cfce2853a50e522b331d6dcaf66b6a4aff3e0c57b",
       "executable": false
     },
     "src/core/features/campaigns/result-model.ts": {
@@ -4167,7 +4175,7 @@
       "executable": false
     },
     "src/core/features/campaigns/routes.ts": {
-      "sha256": "734ddc4adc954667db548c0276ad2a5ae5ba0af92a57ea226b6823a84e5c3b77",
+      "sha256": "63f04803ca46e95f29db9a42e6c41f7e03a1c0b865b6ba6b06a15b98ff3e5d4a",
       "executable": false
     },
     "src/core/features/campaigns/saved-email-size.ts": {
@@ -4175,7 +4183,7 @@
       "executable": false
     },
     "src/core/features/campaigns/service.ts": {
-      "sha256": "cb3dcc83869a1b434a623b4d5f23b99d110dcaa6a0b07f9cbf2382d050c920bd",
+      "sha256": "25d9c92f5d124645ca68a12f314045655ecde3f406484f5bb02f7f3acd914ba7",
       "executable": false
     },
     "src/core/features/campaigns/signal-starters.ts": {
@@ -5355,7 +5363,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/schedule.ts": {
-      "sha256": "3f933f42a429fe0743bc1185d45cdb59f779099909b3b7159499f39a82e6f8d6",
+      "sha256": "5f317f56f2e5f644ee47fd792874c8b7e6266b6e1ce21e0aab909a31691355be",
       "executable": false
     },
     "src/core/features/lifecycle/scheduler-observation.ts": {

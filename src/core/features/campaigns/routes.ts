@@ -21,6 +21,15 @@ import { draftCompositionSchema } from './draft-composition';
 import type { createCampaignService } from './service';
 
 const identifier = z.object({ id: z.string().min(1) });
+const calendarQuery = z.object({
+  view: z.enum(['week', 'month']),
+  date: z.iso.date().refine(date => date >= '0001-01-01' && date < '9999-01-01').optional(),
+});
+const scheduleEdit = z.union([z.object({
+  revisionId: z.string().min(1).max(200),
+  stepId: z.string().min(1).max(200),
+  localScheduledAt: z.string().length(16),
+}).strict(), z.object({}).strict().transform(() => undefined)]);
 /** A body that exceeds the settling limit is refused by name (CAMP-022). */
 const settled = async <T,>(save: Promise<T>) => {
   try { return { saved: await save }; } catch (error) {
@@ -103,6 +112,11 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
       throw error;
     }
   });
+  routes.get('/campaigns/calendar', async context => {
+    const query = calendarQuery.safeParse(context.req.query());
+    if (!query.success) return context.json({error:'invalid_calendar_period'},400);
+    return context.json(await service.calendar(query.data.view, query.data.date));
+  });
   routes.get('/campaigns/:id', async (context) => {
     const parsed = readParams(context, identifier);
     if ('error' in parsed) return parsed.error;
@@ -110,9 +124,13 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     return detail ? context.json({ ...detail, mediaOrigin }) : context.json({ error: 'not_found' }, 404);
   });
   routes.post('/campaigns/:id/edit-schedule',async context=>{
-    const outcome=await settled(service.editSchedule(context.req.param('id'),context.get('operator').id));
+    const body = context.req.raw.body ? await readJson(context, scheduleEdit) : {data:undefined};
+    if ('error' in body) return body.error;
+    const outcome=await settled(service.editSchedule(context.req.param('id'),context.get('operator').id,body.data));
     if ('refused' in outcome) return context.json(outcome.refused,400);
     const result=outcome.saved;
+    if (result?.kind === 'stale') return context.json({error:'schedule_changed',detail:'The approved schedule changed or started sending. Reload the calendar before moving this step.'},409);
+    if (result?.kind === 'invalid-time') return context.json({error:'invalid_schedule_time',detail:result.detail},400);
     return result?context.json(result,201):context.json({error:'not_found'},404);
   });
   routes.get('/campaigns/:id/review', async (context) => {
