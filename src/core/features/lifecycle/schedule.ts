@@ -38,6 +38,15 @@ function sameParts(left: LocalParts, right: LocalParts) {
   return Object.keys(left).every((key) => left[key as keyof LocalParts] === right[key as keyof LocalParts]);
 }
 
+/** Format an instant for a datetime-local field in the supplied zone. */
+export function localDateTime(instant: string, timeZone: string) {
+  try {
+    const { year, month, day, hour, minute } = localParts(new Date(instant), timeZone);
+    const two = (part: number) => String(part).padStart(2, '0');
+    return `${String(year).padStart(4, '0')}-${two(month)}-${two(day)}T${two(hour)}:${two(minute)}`;
+  } catch { return ''; }
+}
+
 export function localDayEnd(instant: Date, timeZone: string) {
   const {year, month, day} = localParts(instant, timeZone);
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T23:59`;

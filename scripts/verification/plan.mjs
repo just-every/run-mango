@@ -28,7 +28,7 @@ export const packs = [
   {name:'native',members:[member('local-start',['authority.journey.ts','command-data.journey.ts']),member('go-live',['mailbox-provider.journeys.ts','embed-origin.journeys.ts','signup-popup.journeys.ts','landing-signup.journeys.ts','referral-link.journeys.ts'])]},
   {name:'reports',members:[member('campaign-results'),member('go-live',['managed-mail.journeys.ts','signup-forms.journeys.ts','shared-kiosk.journeys.ts','opt-out-reasons.journeys.ts','global-holdout.journeys.ts'])]},
   {name:'move-in',members:[member('move-in'),member('go-live',['personalisation.journeys.ts','open-estimates.journeys.ts','ordinary-images.journeys.ts'])]},
-  {name:'campaigns',members:[member('go-live',['go-live.journeys.ts','contact-links.journeys.ts','subscriber-preferences.journeys.ts','presend-checks.journeys.ts','typed-tests.journeys.ts'])]},
+  {name:'campaigns',members:[member('go-live',['go-live.journeys.ts','contact-links.journeys.ts','subscriber-preferences.journeys.ts','presend-checks.journeys.ts','typed-tests.journeys.ts','campaign-calendar.journeys.ts'])]},
   {name:'delivery',members:[member('go-live',['delivery.journeys.ts','delivery-recovery.journeys.ts','multistep.journeys.ts','subject-test.journeys.ts'])]},
   {name:'connections',members:[member('go-live',['source-freshness.journeys.ts','roles.journeys.ts','campaign-approval-policy.journeys.ts','sync-integrations.journeys.ts'])]},
 ];

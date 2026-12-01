@@ -11,6 +11,8 @@ import { proposalReviewSnapshot } from './review-snapshot';
 import { authoringSourceCheck, authoringSourceStatus } from './authoring-source-status';
 import { persistedProposalClaims, projectExclusionClaims, unavailableProposalClaims } from './persisted-proposal-claims';
 import type { LinkCheckInput, blockedLinkHosts } from '@/core/features/lifecycle/link-checks';
+import type { CalendarMove } from './edit-schedule';
+import type { CalendarView } from './calendar';
 
 export function createCampaignService(
   repository: ReturnType<typeof createCampaignRepository>,
@@ -93,6 +95,9 @@ export function createCampaignService(
 
     exportCsv: (actorId: string) => repository.exportCsv(actorId),
 
+    calendar: (view: CalendarView, day?: string) =>
+      repository.calendar(view, day, productConfig.storeTimezone, options.now?.() ?? new Date()),
+
     async listCampaigns(filters: CampaignFilters = {}) {
       const collection = await repository.listCampaigns(filters, options.now?.() ?? new Date());
       return { ...collection, smsEnabled:options.smsEnabled, commerceEnabled:options.commerceEnabled === true, aiEnabled:options.aiEnabled === true,
@@ -104,7 +109,8 @@ export function createCampaignService(
     },
 
     campaignDetail,
-    async editSchedule(id:string,operatorId:string) {
+    async editSchedule(id:string,operatorId:string,move?:CalendarMove) {
+      if (move) return repository.moveScheduledStep(id, move, operatorId, productConfig.storeTimezone, options.now?.() ?? new Date());
       const detail=await campaignDetail(id);if(!detail?.revision)return undefined;
       const {revision,steps,links}=detail;
       const composition:DraftComposition={name:revision.name,emailSubject:revision.emailSubject,subjectTest:revision.subjectTest,emailBody:revision.emailBody,emailText:revision.emailText,

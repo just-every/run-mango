@@ -5,6 +5,7 @@ import { retireTransfers } from '@/core/features/portability/retire-transfers';
 import { loadLinkHosts } from '@/core/features/settings/link-hosts';
 import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
 import { hasPermission, requiredPermission } from '@/core/features/auth/permissions';
+import { campaignCalendarPath, isCalendarDate } from '@/core/features/campaigns/calendar';
 type Json = null | boolean | number | string | Json[] | {[key: string]: Json};
 
 // Only the resources mounted by this page travel with its fresh server render.
@@ -17,7 +18,9 @@ function pathsFor(pathname: string, search: string, role: AuthenticatedOperator[
     case '/app/campaigns': {
       const input = new URLSearchParams(search), filters = new URLSearchParams();
       for (const key of ['state', 'channel']) if (input.get(key)) filters.set(key, input.get(key)!);
-      return [`/api/campaigns${filters.size ? `?${filters}` : ''}`, '/api/campaign-starters', '/api/decision-desk'];
+      const view = input.get('view'), date = input.get('date');
+      const calendar = view === 'week' || view === 'month' ? [campaignCalendarPath(view, isCalendarDate(date) ? date : undefined)] : [];
+      return [`/api/campaigns${filters.size ? `?${filters}` : ''}`, '/api/campaign-starters', '/api/decision-desk', ...calendar];
     }
     case '/app/audience': return ['/api/audience', '/api/audience/segments', '/api/audience/signup',
       ...(hasPermission(role, 'settings.manage') ? ['/api/audience/referrals'] : [])];

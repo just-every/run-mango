@@ -1,6 +1,7 @@
 import type { SubjectTestResult } from '@/core/features/campaigns/subject-test';
 import {sql} from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { marketingOccurrenceSql } from './marketing-history';
 
 export const stepDispatches = sqliteTable('step_dispatches', {
   stepId: text('step_id').primaryKey(),
@@ -68,6 +69,9 @@ export const recipientSteps = sqliteTable(
     index('recipient_steps_reconcile_idx').on(table.transportDisposition, table.reconcileUntil),
     index('recipient_steps_segment_activity_idx').on(table.contactId, table.campaignId),
     index('recipient_steps_segment_sent_idx').on(table.campaignId, sql`COALESCE(${table.handedOffAt}, ${table.providerAcceptedAt}, ${table.deliveredAt})`),
+    index('recipient_steps_calendar_occurrence_idx')
+      .on(table.revisionId, table.stepId, sql.raw(marketingOccurrenceSql))
+      .where(sql`${sql.raw(marketingOccurrenceSql)} IS NOT NULL`),
   ],
 );
 

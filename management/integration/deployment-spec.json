@@ -701,6 +701,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_campaign_calendar_occurrences.sql",
+      "sha256": "2c51db2d0cd47d3832ce417c2354f94bef08060c8c31a06588e8d2b437276e68",
+      "sql": "CREATE INDEX recipient_steps_calendar_occurrence_idx ON recipient_steps (\n  revision_id, step_id, COALESCE(handed_off_at, provider_accepted_at, delivered_at)\n) WHERE COALESCE(handed_off_at, provider_accepted_at, delivered_at) IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_campaign_subject_tests.sql",
       "sha256": "c857e72d76da0aa5870cf854c31309fc5442c8cfed0ad50d4b5a4f97bd189daf",
       "sql": "ALTER TABLE campaign_revisions ADD COLUMN subject_test_json TEXT;\nALTER TABLE campaign_revisions ADD COLUMN subject_test_ends_at INTEGER;\nALTER TABLE recipient_steps ADD COLUMN subject_test_variant INTEGER CHECK (subject_test_variant BETWEEN 0 AND 7);\nALTER TABLE step_dispatches ADD COLUMN subject_test_result_json TEXT;\n"
