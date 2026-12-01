@@ -3,10 +3,15 @@ import {catalogBlocks} from './catalog-blocks';
 import {productGridContent,socialLinksContent,readSocialLinks,readGridProducts} from './email-promo-blocks';
 import {parseFragment,serializeOuter,type DefaultTreeAdapterTypes as Tree} from 'parse5';
 import {applyMobileSettings,mobileEnvelope,mobileClass,type MobileBlock} from './email-mobile';
+import {protectAuthoringTokens} from './authoring-tokens';
 export const blockKinds=['text','image','button','columns','spacer','divider','header','footer','product','product-grid','social-links'] as const;
 export type BlockKind=typeof blockKinds[number];
 export type EditorBlock={id:string;html:string;mobile?:Omit<MobileBlock,'block'>;condition?:ConditionalRule;fallback?:string};
 export const escapeBlock=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+export function blockTextHtml(value:string) {
+  const tokens = protectAuthoringTokens(value);
+  return tokens.restore(escapeBlock(tokens.html).replaceAll('\n','<br>'));
+}
 export const emailButton=(href:string,label:string)=>`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:12px;background-color:#000000;border-radius:6px;color:#ffffff;font-size:16px"><a href="${escapeBlock(href)}" style="color:#ffffff;text-decoration:none">${escapeBlock(label)}</a></td></tr></table>`;
 const table=(content:string,padding=16)=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:${padding}px;text-align:left;background-color:#ffffff;color:#000000;font-size:16px">${content}</td></tr></table>`;
 export function blockContent(kind:BlockKind):string{
@@ -61,22 +66,26 @@ export function writeEmailBlocks(blocks:EditorBlock[]){
   }).join('');return settings.length?applyMobileSettings(html,settings):html;
 }
 export function blockInfo(block:EditorBlock){
-  const nodes=descendants(parseFragment(block.html)),cell=nodes.find(node=>node.tagName==='td');
-  const content=cell?.childNodes.map(node=>serializeOuter(node)).join('')??block.html;
+  const tokens=protectAuthoringTokens(block.html);
+  const nodes=descendants(parseFragment(tokens.html)),cell=nodes.find(node=>node.tagName==='td');
+  const content=cell?.childNodes.map(node=>serializeOuter(node)).join('')??tokens.html;
   const childTables=cell?.childNodes.filter((node):node is Tree.Element=>'tagName'in node&&node.tagName==='table')??[];
   const kind:BlockKind=catalogBlocks(content).at(0)?.state.layout??(readGridProducts(content).length===6&&nodes.filter(node=>node.tagName==='h3').length===6?'product-grid':readSocialLinks(content).length>0&&readSocialLinks(content).length===nodes.filter(node=>node.tagName==='a').length?'social-links':childTables.some(node=>node.attrs.some(attr=>attr.name==='align'&&attr.value==='left'))?'columns':childTables.length===1&&/<a\b/.test(content)&&!/<img\b|<p\b/.test(content)?'button':/<table/.test(content)?'columns':/<h1\b/.test(content)?'header':/<h6\b/.test(content)?'footer':/<img\b/.test(content)?/<h3\b/.test(content)?'product':'image':/<a\b/.test(content)&&!/<p\b/.test(content)?'button':/<hr\b/.test(content)?'divider':/^<br\s*\/?>(?:\s*)$/.test(content)?'spacer':'text');
   const style=cell?.attrs.find(attr=>attr.name==='style')?.value??'';
   const values=Object.fromEntries(style.split(';').map(part=>part.split(':').map(value=>value.trim())).filter(part=>part.length===2));
   const columns=cell?.childNodes.filter((node):node is Tree.Element=>'tagName'in node&&node.tagName==='table').map(node=>{const td=descendants(node).find(child=>child.tagName==='td');return td?.childNodes.map(child=>serializeOuter(child)).join('')??'';})??[];
-  return {kind,content,padding:Number.parseInt(values.padding??'0',10),alignment:values['text-align']??'left',background:values['background-color']??'#ffffff',columns};
+  return {kind,content:tokens.restore(content),padding:Number.parseInt(values.padding??'0',10),alignment:values['text-align']??'left',background:values['background-color']??'#ffffff',columns:columns.map(value=>tokens.restore(value))};
 }
 export function patchBlock(block:EditorBlock,update:{content?:string;padding?:number;alignment?:string;background?:string}){
-  const fragment=parseFragment(block.html),cell=descendants(fragment).find(node=>node.tagName==='td');
+  const tokens=protectAuthoringTokens(block.html);
+  const fragment=parseFragment(tokens.html),cell=descendants(fragment).find(node=>node.tagName==='td');
   if(!cell)return {...block,html:update.content??block.html};
-  if(update.content!==undefined){const body=parseFragment(update.content);cell.childNodes=body.childNodes;for(const child of cell.childNodes)child.parentNode=cell;}
+  const replacement=update.content===undefined?undefined:protectAuthoringTokens(update.content,false,tokens.html);
+  if(replacement){const body=parseFragment(replacement.html);cell.childNodes=body.childNodes;for(const child of cell.childNodes)child.parentNode=cell;}
   const old=cell.attrs.find(attr=>attr.name==='style');
   const values=new Map((old?.value??'').split(';').map(part=>part.split(':').map(value=>value.trim())).filter((part):part is [string,string]=>part.length===2));
   if(update.padding!==undefined)values.set('padding',update.padding+'px');if(update.alignment)values.set('text-align',update.alignment);if(update.background)values.set('background-color',update.background);
   cell.attrs=cell.attrs.filter(attr=>attr.name!=='style');cell.attrs.push({name:'style',value:[...values].map(([name,value])=>name+':'+value).join(';')});
-  return {...block,html:fragment.childNodes.map(node=>serializeOuter(node)).join('')};
+  const html=fragment.childNodes.map(node=>serializeOuter(node)).join('');
+  return {...block,html:replacement?.restore(tokens.restore(html))??tokens.restore(html)};
 }

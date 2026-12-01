@@ -3,6 +3,7 @@ import {mobileBlockSchema} from './email-mobile';
 import {readEmailBlocks,writeEmailBlocks,type EditorBlock} from './email-blocks';
 import {authoredBody,normalizeAuthoredContent} from './authoring-content';
 import {inspectEmailHtml} from './email-html-policy';
+import {conditionalRules} from './conditional-email';
 export class ReusableBlockError extends Error {}
 export const reusableBlockSchema=z.object({html:z.string().min(1).max(102400),mobile:mobileBlockSchema.omit({block:true}).optional()}).strict();
 export type ReusableBlock=z.infer<typeof reusableBlockSchema>;
@@ -11,6 +12,7 @@ export type PlacementTarget=z.infer<typeof placementTargetSchema>;
 /** `demoOrigin` is a demo's own origin, whose pages its blocks may link to (demo-links.ts). */
 export function reusableBlock(value:unknown,demoOrigin?:string):ReusableBlock {
   const parsed=reusableBlockSchema.parse(value),source=writeEmailBlocks([{id:'reusable',...parsed}]);
+  if (conditionalRules(source).length) throw new ReusableBlockError('Set audience rules and fallback text on the block in each campaign.');
   const issues=inspectEmailHtml(source,undefined,demoOrigin).issues;
   if(issues.length)throw new ReusableBlockError(issues.join(' '));
   const blocks=readEmailBlocks(authoredBody(normalizeAuthoredContent({emailBody:source}).emailBody!));

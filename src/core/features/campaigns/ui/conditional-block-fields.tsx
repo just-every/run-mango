@@ -2,7 +2,8 @@ import {useResource} from '@/core/app/client/lib/use-resource';
 import {audienceRuleFields} from '../audience-rule-labels';
 import {parseEditableRules} from '../authoring-rules';
 import {completeConditionalRule, conditionalFields, type ConditionalRule} from '../conditional-email';
-import {escapeBlock, type EditorBlock} from '../email-blocks';
+import {blockTextHtml, type EditorBlock} from '../email-blocks';
+import {protectAuthoringTokens} from '../authoring-tokens';
 import {parseFragment} from 'parse5';
 import {AudienceGroupEditor} from './audience-group-editor';
 import {newPredicate} from './audience-predicate-fields';
@@ -17,11 +18,10 @@ export function ConditionalBlockFields({block, busy, onChange}: {
 }) {
   const condition = block.condition;
   const segments = useResource<{segments:SavedSegment[]}>('/api/audience/segments');
-  const choices = segments.data?.segments.flatMap(segment => {
+  const choices = segments.data?.segments.map(segment => {
     const parsed = parseEditableRules(segment.inclusionRuleJson, segment.exclusionRulesJson);
-    if (!parsed.ok) return [];
-    const rule = {inclusion:parsed.inclusion,exclusions:parsed.exclusions};
-    return completeConditionalRule(rule) ? [{id:segment.id,name:segment.name,rule}] : [];
+    const rule = parsed.ok ? {inclusion:parsed.inclusion,exclusions:parsed.exclusions} : undefined;
+    return {id:segment.id,name:segment.name,rule:completeConditionalRule(rule) ? rule : undefined};
   }) ?? [];
   return <fieldset disabled={busy}>
     <legend>Block audience</legend>
@@ -29,10 +29,11 @@ export function ConditionalBlockFields({block, busy, onChange}: {
       ...block, condition:event.target.checked ? newRule() : undefined, fallback:undefined,
     })}/>Show only when audience rules match</label>
     {condition ? <>
+      {segments.error ? <p role="alert">Saved segments could not be read.</p> : null}
       {choices.length ? <label>Copy rules from a saved segment<select value="" onChange={event=>{
         const choice=choices.find(row=>row.id===event.target.value);
-        if(choice) onChange({...block,condition:choice.rule});
-      }}><option value="">Choose a segment</option>{choices.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label> : null}
+        if(choice?.rule) onChange({...block,condition:choice.rule});
+      }}><option value="">Choose a segment</option>{choices.map(row=><option key={row.id} value={row.id} disabled={!row.rule}>{row.name}{row.rule ? '' : ' (uses unsupported conditions)'}</option>)}</select></label> : null}
       <AudienceGroupEditor label="Block condition" availableFields={fields} group={condition.inclusion}
         onChange={group=>onChange({...block,condition:{...condition,inclusion:{...group,version:1}}})}/>
       {condition.exclusions.length ? <>
@@ -41,7 +42,7 @@ export function ConditionalBlockFields({block, busy, onChange}: {
       </> : null}
       <label>Fallback text (optional)<textarea aria-label="Fallback text (optional)" rows={3} value={fallbackText(block.fallback)} onChange={event=>{
         const text=event.target.value;
-        onChange({...block,fallback:text?'<div>'+escapeBlock(text).replaceAll('\n','<br>')+'</div>':undefined});
+        onChange({...block,fallback:text?'<div>'+blockTextHtml(text)+'</div>':undefined});
       }}/></label>
       <p>The fallback appears when the rules do not match. Leave it empty to hide the block.</p>
     </> : null}
@@ -50,7 +51,8 @@ export function ConditionalBlockFields({block, busy, onChange}: {
 
 function fallbackText(html: string | undefined) {
   if (!html) return '';
-  const block = parseFragment(html).childNodes[0];
+  const tokens = protectAuthoringTokens(html);
+  const block = parseFragment(tokens.html).childNodes[0];
   if (!block || !('tagName' in block)) return '';
-  return block.childNodes.map(node => 'value' in node ? node.value : node.nodeName === 'br' ? '\n' : '').join('');
+  return tokens.restore(block.childNodes.map(node => 'value' in node ? node.value : node.nodeName === 'br' ? '\n' : '').join(''));
 }

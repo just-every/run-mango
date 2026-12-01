@@ -1,7 +1,7 @@
 /** Preserve token fallback text as data while examining authored HTML structure. */
-export function protectAuthoringTokens(source:string, keepManaged=false) {
+export function protectAuthoringTokens(source:string, keepManaged=false, avoid='') {
   let prefix='\uE000mango';
-  while(source.includes(prefix))prefix+='x';
+  while(source.includes(prefix)||avoid.includes(prefix))prefix+='x';
   const tokens:string[]=[];
   const html=source.replace(/\{\{([\s\S]*?)\}\}/g,(token,inner:string)=>{
     if(keepManaged&&['unsubscribe_url','physical_address'].includes(inner.trim()))return token;

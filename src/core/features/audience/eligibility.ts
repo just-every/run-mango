@@ -89,7 +89,8 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
   async function matchContentRules(contactId:string,rules:readonly ConditionalRule[],now:Date) {
     const contact = await repository.getContact(contactId);
     if (!contact || contact.mergeLock) return undefined;
-    const matcher = createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed));
+    const evidence: Partial<Record<Channel, ReturnType<typeof selectedChannel>>> = {};
+    const matcher = createRuleMatcher(repository,store,now,(id,channel)=>evidence[channel] ??= selectedChannel(repository,id,channel,now,isSuppressed));
     return Promise.all(rules.map(async ({inclusion, exclusions}) => {
       if (!await matcher.groupMatches(contactId, inclusion, contact)) return false;
       const excluded = await Promise.all(exclusions.map(({predicate})=>matcher.predicateMatches(contactId,predicate,contact)));

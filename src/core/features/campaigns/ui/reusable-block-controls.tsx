@@ -13,10 +13,12 @@ export function ReusableBlockControls({selected,value,campaignId,busy,onChange}:
     if(!selected)return;const {html,mobile}=selected;
     const result=await call<SavedBlock>('/api/reusable-email-blocks'+(update?'/'+id:''),update?'PATCH':'POST',{name,block:{html,...(mobile?{mobile}:{})},...(update?{version:selectedSaved!.version}:{})});
     setBlocks([...blocks.filter(block=>block.id!==result.id),result]);setId(result.id);setName(result.name);
-    setMessage(update?'Reusable block updated. Linked drafts changed; approved revisions keep their saved content and receive new drafts for approval.':'Reusable block saved. Insert it from the library to link a draft.');
+    const resultMessage = update?'Reusable block updated. Linked drafts changed; approved revisions keep their saved content and receive new drafts for approval.':'Reusable block saved. Insert it from the library to link a draft.';
+    setMessage(selected.condition ? `${resultMessage} Audience rules and fallback text stay with this campaign.` : resultMessage);
   });
   const target=async()=>{const result=await getJson<{revision?:{id:string;state:string}}>(`/api/campaigns/${campaignId}/review`);if(result.revision?.state!=='draft')throw new Error('Open an editable draft before changing a reusable placement.');return {kind:'campaign',id:result.revision.id};};
   return <fieldset><legend>Reusable blocks</legend>
+    {selected?.condition && canWrite ? <p>Saving to the library shares the matching block. Audience rules and fallback text stay with this campaign.</p> : null}
     <label>Saved reusable block<select value={id} disabled={busy||pending} onChange={event=>{setId(event.target.value);setName(blocks.find(block=>block.id===event.target.value)?.name??'');}}><option value="">Choose a saved block</option>{blocks.map(block=><option key={block.id} value={block.id}>{block.name}</option>)}</select></label>
     {canWrite?<><label>Reusable block name<input value={name} disabled={disabled} onChange={event=>setName(event.target.value)}/></label><div className="detail-actions">
       <button type="button" className="secondary-action" disabled={disabled||!selected||!name.trim()} onClick={()=>save(false)}>Save reusable block</button>

@@ -1,5 +1,6 @@
 import {parseFragment,serialize,type DefaultTreeAdapterTypes as Tree} from 'parse5';
 import {z} from 'zod';
+import {protectAuthoringTokens} from './authoring-tokens';
 
 export const mobileBlockSchema=z.object({block:z.number().int().min(0).max(127),hideOnMobile:z.boolean().optional(),hideOnDesktop:z.boolean().optional(),
   orientation:z.enum(['stack','stack-columns']).optional(),contentCell:z.literal(true).optional(),fontSize:z.number().int().min(10).max(72).optional(),lineHeight:z.number().min(1).max(3).multipleOf(0.01).optional(),
@@ -55,7 +56,7 @@ export function mobileEnvelope(source:string):MobileEnvelope {
   const style=source.slice(prefix.length,at),body=source.slice(at+middle.length,-suffix.length);
   try {
     const settings=decodeStyle(style),expected=new Set(settings.map(row=>mobileClass(row.block))),used=new Set<string>();
-    for(const node of elements(parseFragment(body)))for(const attr of node.attrs)if(attr.name==='class') {
+    for(const node of elements(parseFragment(protectAuthoringTokens(body).html)))for(const attr of node.attrs)if(attr.name==='class') {
       if(!expected.has(attr.value)||used.has(attr.value))throw new MobileEmailError('A class is not byte-identical to a unique Mango mobile block.');
       used.add(attr.value);
     }
@@ -72,7 +73,8 @@ export function mobileOverrides(settings:readonly MobileBlock[],name:string|unde
 export function assertMobileAuthority(source:string) {
   const envelope=mobileEnvelope(source);
   if(envelope.issues.length)throw new MobileEmailError(envelope.issues.join(' '));
-  for(const node of elements(parseFragment(envelope.body))) {
+  const tokens=protectAuthoringTokens(envelope.body,true);
+  for(const node of elements(parseFragment(tokens.html))) {
     if(node.tagName==='style')throw new MobileEmailError('Authored <style> elements are refused; use mobile block settings.');
     const ownClass=node.attrs.find(attr=>attr.name==='class')?.value,setting=envelope.settings.find(row=>mobileClass(row.block)===ownClass);
     if(setting?.hideOnMobile||setting?.hideOnDesktop){
@@ -81,14 +83,15 @@ export function assertMobileAuthority(source:string) {
     }
     for(const attr of node.attrs) {
       if(attr.name==='class'&&!envelope.style)throw new MobileEmailError('Authored classes are refused; only generated Mango mobile classes are allowed.');
-      if(attr.name==='style'&&/!\s*important|@[a-z-]+/i.test(attr.value))throw new MobileEmailError('Authored !important declarations and at-rules are refused.');
+      if(attr.name==='style'&&/!\s*important|@[a-z-]+/i.test(tokens.restore(attr.value)))throw new MobileEmailError('Authored !important declarations and at-rules are refused.');
     }
   }
   return envelope;
 }
 export function applyMobileSettings(source:string,input:unknown) {
   const old=assertMobileAuthority(source),settings=mobileSettingsSchema.parse(input),style=generateMobileStyle(settings);
-  const fragment=parseFragment(old.body),blocks=fragment.childNodes.filter((node):node is Tree.Element=>'tagName'in node);
+  const tokens=protectAuthoringTokens(old.body);
+  const fragment=parseFragment(tokens.html),blocks=fragment.childNodes.filter((node):node is Tree.Element=>'tagName'in node);
   for(const node of elements(fragment))node.attrs=node.attrs.filter(attr=>attr.name!=='class');
   for(const setting of settings) {
     if(!declarations(setting).size&&!setting.hideOnDesktop&&setting.orientation!=='stack-columns')continue;
@@ -96,5 +99,5 @@ export function applyMobileSettings(source:string,input:unknown) {
     const target=setting.contentCell&&block.tagName==='table'?elements(block).find(node=>node.tagName==='td')??block:block;
     target.attrs.push({name:'class',value:mobileClass(setting.block)});
   }
-  return mobileDocument(serialize(fragment),style);
+  return mobileDocument(tokens.restore(serialize(fragment)),style);
 }

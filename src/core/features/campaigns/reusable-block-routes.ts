@@ -7,6 +7,7 @@ import type {Platform} from '@/core/shared/platform';
 import {EmailTooLargeError} from './email-size';
 import {MobileEmailError} from './email-mobile';
 import {UnsettledEmailBodyError} from './authoring-content';
+import {ConditionalEmailError} from './conditional-email';
 import {placementTargetSchema,reusableBlockSchema,ReusableBlockError} from './reusable-block-model';
 import {reusableBlockService} from './reusable-block-service';
 const named=z.object({name:z.string().trim().min(1).max(100),block:reusableBlockSchema}).strict();
@@ -24,7 +25,7 @@ export function reusableBlockRoutes(platform:Platform){
   routes.onError((error,c)=>{
     if(error instanceof ReusableBlockError)return c.json({error:'reusable_block_conflict',detail:error.message},409);
     if(error instanceof EmailTooLargeError)return c.json({error:'email_too_large',detail:error.message,size:error.size},400);
-    if(error instanceof MobileEmailError||error instanceof UnsettledEmailBodyError)return c.json({error:'invalid_reusable_block',detail:error.message},400);
+    if(error instanceof MobileEmailError||error instanceof UnsettledEmailBodyError||error instanceof ConditionalEmailError)return c.json({error:'invalid_reusable_block',detail:error.message},400);
     if(error instanceof z.ZodError)return c.json({error:'invalid_reusable_block',detail:error.issues.map(issue=>issue.path.join('.')+': '+issue.message).join(' ')},400);
     throw error;
   });

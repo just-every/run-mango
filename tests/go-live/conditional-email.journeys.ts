@@ -2,7 +2,7 @@ import {expect, test} from '@playwright/test';
 import {openPage, reloadPage} from '../support/navigation';
 import {providerEdge} from './edge';
 import {eventSigner} from './sendgrid-events';
-import {approve, confirmedContact, dispatch, draftCampaign, installation, json, sender} from './harness';
+import {approve, availableTransport, confirmedContact, dispatch, draftCampaign, installation, json, sender} from './harness';
 
 test('[BUILD-005] a saved newsletter previews and sends the matching block in both email parts', async ({page}) => {
   const edge = await providerEdge();
@@ -25,8 +25,13 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
         {sourceType:'contact',field:'property',property,comparator:'eq',value:'VIP'},
       ]}),exclusionRulesJson:'[]',
     }}),201);
+    const incompatible = await json(await site.call('/api/audience/segments',{method:'POST',cookie,body:{
+      name:'Named readers',inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[
+        {sourceType:'contact',field:'email',comparator:'eq',value:vip},
+      ]}),exclusionRulesJson:'[]',
+    }}),201);
 
-    const clock = await site.control('/_golive/clock',{hold:true});
+    const clock = await site.control('/_golive/clock');
     const due = new Date(clock.now+3600000);
     const campaign = await draftCampaign(site,cookie,'Garden invitations',[vip,regular],due);
     const [name, value] = cookie.split('=');
@@ -36,11 +41,13 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
     const primary = 'Your VIP garden invitation';
     const fallback = 'Our next public garden day';
     const hidden = 'VIP garden tour details';
-    const personalisedFallback = 'garden sponsor';
+    const personalisedFallback = '<garden sponsor>';
+    const personalisation = `${primary}, {{vip_title | fallback: "${personalisedFallback}"}}.`;
+    const revisionPath = `/api/campaign-revisions/${campaign.revisionId}`;
     await page.getByRole('button',{name:'Block builder',exact:true}).click();
     await page.getByRole('button',{name:'Add block',exact:true}).click();
     const audience = page.getByRole('group',{name:'Block audience'});
-    await page.getByRole('textbox',{name:'Block text',exact:true}).fill(primary+', {{vip_title | fallback: '+personalisedFallback+'}}.');
+    await page.getByRole('textbox',{name:'Block text',exact:true}).fill(personalisation);
     await audience.getByRole('checkbox').check();
     await audience.getByLabel('Block condition 1 field',{exact:true}).selectOption('contact:property');
     await audience.getByLabel('Block condition 1 property name',{exact:true}).fill(property);
@@ -50,13 +57,17 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
     await page.getByRole('button',{name:'Add block',exact:true}).click();
     await page.getByRole('textbox',{name:'Block text',exact:true}).fill(hidden);
     await audience.getByRole('checkbox').check();
-    await audience.getByLabel('Copy rules from a saved segment').selectOption(segment.segment.id);
+    const segmentPicker = audience.getByLabel('Copy rules from a saved segment');
+    await expect(segmentPicker.locator('option').filter({hasText:incompatible.segment.name})).toBeDisabled();
+    await segmentPicker.selectOption(segment.segment.id);
     await page.getByRole('button',{name:'Save full draft',exact:true}).click();
     await expect(page.getByRole('status').filter({hasText:'Draft saved.'})).toBeVisible();
+    const reviewPath = `/api/campaigns/${campaign.campaignId}/review`;
     await reloadPage(page);
     await page.getByRole('button',{name:'Block builder',exact:true}).click();
     await page.getByRole('button',{name:/^Block 2: text/}).click();
     await expect(audience.getByLabel('Fallback text (optional)',{exact:true})).toHaveValue(fallback);
+    await expect(page.getByRole('textbox',{name:'Block text',exact:true})).toHaveValue(personalisation);
 
     const html = page.frameLocator('iframe[title="Saved email preview"]').locator('body');
     const plain = page.locator('.message-preview--plain .preview-plain-text');
@@ -73,13 +84,15 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
       for (const part of [html,plain]) {
         await expect(part).toContainText(match);
         await expect(part).not.toContainText(other);
-        if (contact.id === vipContact.id) await expect(part).toContainText(hidden);
+        if (contact.id === vipContact.id) {
+          await expect(part).toContainText(hidden);
+          await expect(part).toContainText(personalisedFallback);
+        }
         else await expect(part).not.toContainText(hidden);
       }
     }
 
-    const revisionPath = `/api/campaign-revisions/${campaign.revisionId}`;
-    const saved = (await json(await site.call(`/api/campaigns/${campaign.campaignId}/review`,{cookie}),200)).revision;
+    const saved = (await json(await site.call(reviewPath,{cookie}),200)).revision;
     const reviewed = await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`,{method:'POST',cookie,body:{revisionId:campaign.revisionId}}),200);
     expect(reviewed.channelCounts).toEqual([{channel:'email',eligibleContactCount:2,fallbackContactCount:1,recipientStepCount:2}]);
     const previewPath = `${revisionPath}/conditional-preview?contactId=${vipContact.id}&updatedAt=${Date.parse(saved.updatedAt)}`;
@@ -87,7 +100,7 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
     const restricted = await site.open('reader-analyst@example.test','reader-analyst');
     await json(await site.call('/api/operators/reader-analyst/role',{method:'PUT',cookie,body:{role:'analyst'}}),200);
     await json(await site.call(previewPath,{cookie:restricted}),403);
-    const masked = await json(await site.call(`/api/campaigns/${campaign.campaignId}/review`,{cookie:restricted}),200);
+    const masked = await json(await site.call(reviewPath,{cookie:restricted}),200);
     expect(masked.revision.emailBody).toContain('The spring beds are in.');
     for (const privateValue of [property, primary, fallback, hidden, 'data-mango-condition']) {
       expect(JSON.stringify(masked)).not.toContain(privateValue);
@@ -99,6 +112,22 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
     for (const emailBody of [invalid, ambiguous]) {
       const refused = await json(await site.call(revisionPath,{method:'PATCH',cookie,body:{emailBody}}),400);
       expect(refused.error).toBe('invalid_conditional_email');
+    }
+    const reusable = await json(await site.call('/api/reusable-email-blocks',{method:'POST',cookie,body:{
+      name:'Private invitation',block:{html:`<p ${marker}>${primary}</p>`},
+    }}),409);
+    expect(reusable.error).toBe('reusable_block_conflict');
+    await availableTransport(site);
+    const testAddress = 'conditional-test@example.test';
+    await json(await site.call(`/api/campaigns/${campaign.campaignId}/test-send`,{method:'POST',cookie,body:{
+      revisionId:campaign.revisionId,channel:'email',to:testAddress,
+    }}),200);
+    const testParts = edge.sends.find(send=>send.to===testAddress)?.body.content;
+    expect(testParts?.map((part:{type:string})=>part.type).sort()).toEqual(['text/html','text/plain']);
+    for (const {value} of testParts) {
+      expect(value).toContain(fallback);
+      expect(value).not.toContain(primary);
+      expect(value).not.toContain(hidden);
     }
     expect((await approve(site,cookie,campaign)).status).toBe('scheduled');
     await site.control('/_golive/clock',{advanceMs:3600001,hold:false});
@@ -113,7 +142,7 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
         expect(value).not.toContain('data-mango-condition');
         if (email === vip) {
           expect(value).toContain(hidden);
-          expect(value).toContain(personalisedFallback);
+          expect(value).toContain(type === 'text/html' ? '&lt;garden sponsor&gt;' : personalisedFallback);
           if (type === 'text/html') expect(value).toContain('data-mango-mobile');
         } else {
           expect(value).not.toContain(hidden);
@@ -122,6 +151,11 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
         }
       }
     }
+    await site.control('/_golive/cron');
+    const publication = await json(await site.call(`/api/campaigns/${campaign.campaignId}/publications`,{method:'POST',cookie,body:{revisionId:campaign.revisionId}}),201);
+    const issue = await json(await site.call(`/archive/data/${publication.id}`),200);
+    expect(issue.body).toContain('The spring beds are in.');
+    for (const privateValue of [primary,fallback,hidden,property]) expect(issue.body).not.toContain(privateValue);
   } finally {
     await site.runtime.close();
     await edge.close();

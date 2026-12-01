@@ -2858,8 +2858,8 @@ Core · target · **partial** · Rules D-1
 **Acceptance.**
 1. a VIP-only block appears in the preview as a VIP contact and not as another, and both recipients' plain-text parts match their HTML.
 
-**Evidence.** `tests/go-live/conditional-email.journeys.ts`
-**Gap.** Newsletter blocks support contact conditions and compatible saved segment rules, an optional text fallback, contact and branch previews, and matching HTML and plain text at delivery. Predicted stage and trigger-event rules remain unimplemented. Evidence is local.
+**Evidence.** `tests/go-live/conditional-email.journeys.ts` · `tests/portability.flow.ts`
+**Gap.** Newsletter blocks support contact conditions and compatible saved segment rules, an optional text fallback, contact and branch previews, and matching HTML and plain text at delivery. Local evidence covers example test sends, restricted review, public publication, and native archive restore. Segments using other rule fields, predicted-stage rules and trigger-event rules remain unavailable for these blocks.
 
 #### BUILD-006 — Dynamic product content
 

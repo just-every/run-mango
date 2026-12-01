@@ -107,10 +107,17 @@ export const walk0 = async () => {
     const importedCoverage=(await source.db.prepare('SELECT * FROM move_in_contact_history ORDER BY id').all()).results;
     const draft = await source.call('/api/campaigns' , { method: 'POST', cookie: source.cookie, body: { mode: 'blank' } });
     expect(draft.status).toBe(201);
-    const reusable=await source.call('/api/campaign-templates',{method:'POST',cookie:source.cookie,body:{revisionId:(await draft.clone().json()).revisionId,name:'Portable newsletter template'}});
+    const {campaignId, revisionId} = await draft.json();
+    const condition = JSON.stringify({inclusion:{version:1,operator:'all',predicates:[
+      {sourceType:'contact',field:'emailStatus',comparator:'eq',value:'unsubscribed'},
+    ]},exclusions:[]}).replaceAll('"','&quot;');
+    const conditionalBody = `<p data-mango-condition="${condition}">Restored matching copy</p><div data-mango-otherwise="">Restored fallback copy</div>`;
+    const savedDraft = await source.call(`/api/campaign-revisions/${revisionId}`,{method:'PATCH',cookie:source.cookie,body:{emailBody:conditionalBody}});
+    expect(savedDraft.status,await savedDraft.clone().text()).toBe(200);
+    const reusable=await source.call('/api/campaign-templates',{method:'POST',cookie:source.cookie,body:{revisionId,name:'Portable newsletter template'}});
     expect(reusable.status).toBe(201);
     const portableReusable=await source.call('/api/reusable-email-blocks',{method:'POST',cookie:source.cookie,body:{name:'synthetic-mango-154 footer',block:{html:'<p>synthetic-mango-154 reusable footer</p>'}}});expect(portableReusable.status).toBe(201);const portableBlock=await portableReusable.json();
-    const portablePlacement=await source.call(`/api/reusable-email-blocks/${portableBlock.id}/place`,{method:'POST',cookie:source.cookie,body:{version:portableBlock.version,target:{kind:'campaign',id:(await draft.clone().json()).revisionId}}});expect(portablePlacement.status).toBe(200);
+    const portablePlacement=await source.call(`/api/reusable-email-blocks/${portableBlock.id}/place`,{method:'POST',cookie:source.cookie,body:{version:portableBlock.version,target:{kind:'campaign',id:revisionId}}});expect(portablePlacement.status).toBe(200);
 
     await source.db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at) VALUES('portable-contact','contact@example.test','Contact','unsubscribed','never-subscribed',1,1)").run();
     await source.db.prepare("INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at) VALUES('portable-opt-out','already-hashed','email','unsubscribed',1,1,1)").run();
@@ -151,6 +158,9 @@ export const walk0 = async () => {
     expect(original.some(row=>row.table==='contact_history'&&row.row.kind==='incumbent-order'&&row.row.occurred_at===Date.parse('2026-03-02T00:00:00Z'))).toBe(true);
     expect(original.some(row=>row.table==='flow_draft_revisions'&&JSON.parse(row.row.graph_json).name===flowDraft.name)).toBe(true);
     expect(original.some(row => row.table === 'campaign_templates' && row.row.name === 'Portable newsletter template')).toBe(true);
+    const exportedRevision = original.find(row=>row.table==='campaign_revisions'&&row.row.id===revisionId)?.row;
+    expect(exportedRevision?.email_body).toContain(conditionalBody);
+    expect(exportedRevision?.email_text).toContain('Restored fallback copy');
     expect(original.some(row=>row.table==='reusable_email_blocks'&&row.row.id===portableBlock.id)).toBe(true);expect(original.some(row=>row.table==='reusable_email_block_placements'&&row.row.block_id===portableBlock.id)).toBe(true);
     expect(original.some(row => row.table === 'campaign_followups' && row.row.campaign_id === followupDraft.campaignId)).toBe(true);
     expect(original.some(row => row.table === 'contacts' && row.row.id === 'portable-contact')).toBe(true);
@@ -199,6 +209,16 @@ export const walk0 = async () => {
     expect(new Uint8Array(await (await target.bucket.get('campaigns/original.png'))!.arrayBuffer())).toEqual(bytes);
     expect((await target.call('/api/operator', { cookie: source.cookie })).status).toBe(401);
     expect((await target.call('/api/operator', { cookie: target.cookie })).status).toBe(200);
+    const restoredDraft = await target.call(`/api/campaigns/${campaignId}/review`,{cookie:target.cookie});
+    expect(restoredDraft.status).toBe(200);
+    const {revision: restoredRevision} = await restoredDraft.json();
+    expect(restoredRevision.emailBody).toBe(exportedRevision.email_body);
+    expect(restoredRevision.emailText).toBe(exportedRevision.email_text);
+    const previewPath = `/api/campaign-revisions/${revisionId}/conditional-preview?contactId=prior-upgrade&updatedAt=${Date.parse(restoredRevision.updatedAt)}`;
+    expect((await target.call(previewPath,{cookie:source.cookie})).status).toBe(401);
+    const restoredPreview = await target.call(previewPath,{cookie:target.cookie});
+    expect(restoredPreview.status).toBe(200);
+    expect(await restoredPreview.json()).toEqual({kind:'preview',matches:[true]});
     const restoredFollowup=await target.call(`/api/campaigns/${followupDraft.campaignId}/followup-parent`,{cookie:target.cookie});
     expect(restoredFollowup.status).toBe(200);expect((await restoredFollowup.json()).followup.sourceCampaignId).toBe(followupSource.campaignId);
     const media = await target.call(`/media/${campaignImage.sha256}`);
