@@ -71,6 +71,7 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
         return receipt;
       };
       const mappingStage = contactErasureTables.findIndex(table => table.table === 'audience_portable_hashes');
+      const reconciliationStage = contactErasureTables.findLastIndex(table => table.table === 'audience_portable_hashes');
       while (pending.stage < mappingStage) await advance();
       expect(pending.stage).toBe(mappingStage);
       // Before this upgrade, this exact stage removed the local key and advanced
@@ -81,7 +82,7 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
         f.db.prepare("UPDATE audience_erasures SET stage=?,cursor=0,counts_json=json_set(counts_json,'$.audience_portable_hashes',1) WHERE reference=?").bind(mappingStage + 1, reference),
       ]);
       pending.stage = mappingStage + 1;
-      while (pending.stage < contactErasureTables.length) await advance();
+      while (pending.stage < reconciliationStage) await advance();
       const remaining = async () => (await f.db.prepare('SELECT count(*) AS n FROM audience_portable_hashes WHERE portable_hash=?').bind(portable).first<any>()).n;
       expect(await remaining()).toBe(aliases.length);
       expect((await f.call('/api/audience/export', { cookie })).status).toBe(503);
@@ -90,7 +91,7 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
       // its durable cursor and eventually cover aliases beyond that page.
       expect(await remaining()).toBeGreaterThan(0);
       expect(await remaining()).toBeLessThan(aliases.length);
-      expect(pending.stage).toBe(contactErasureTables.length);
+      expect(pending.stage).toBe(reconciliationStage);
       expect(pending.cursor).toBeGreaterThan(0);
     }
     const erased = await eraseHttp(f, cookie, contact.id);

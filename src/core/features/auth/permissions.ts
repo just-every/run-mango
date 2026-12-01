@@ -7,7 +7,7 @@ export type Capability =
   | 'contact.subscribe' | 'contact.optout' | 'contact.privacy-request' | 'contact.erase'
   | 'audience.import' | 'audience.export' | 'segment.read' | 'segment.manage' | 'form.manage'
   | 'integration.manage' | 'activity.read' | 'operators.manage' | 'settings.manage'
-  | 'provider.connect' | 'installation.erase' | 'unclassified';
+  | 'provider.connect' | 'holdout.manage' | 'installation.erase' | 'unclassified';
 
 const grants: Record<Exclude<ProductRole, 'owner' | 'admin'>, readonly Capability[]> = {
   manager: ['session.self', 'campaign.read', 'draft.write', 'campaign.approve', 'campaign.send', 'campaign.test',
@@ -20,7 +20,7 @@ const grants: Record<Exclude<ProductRole, 'owner' | 'admin'>, readonly Capabilit
 
 export function hasPermission(role: ProductRole, capability: Capability): boolean {
   if (role === 'owner') return true;
-  if (role === 'admin') return capability !== 'provider.connect' && capability !== 'installation.erase';
+  if (role === 'admin') return capability !== 'provider.connect' && capability !== 'holdout.manage' && capability !== 'installation.erase';
   return grants[role]?.includes(capability) ?? false;
 }
 
@@ -64,6 +64,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/contacts\/[^/]+\/properties$/.test(p))return 'integration.manage';
   if (read&&/^\/api\/contacts\/[^/]+\/personalisation$/.test(p))return 'contact.unmasked';
   if (p === '/api/settings/link-hosts') return 'campaign.approve';
+  if (p === '/api/settings/global-holdout') return 'holdout.manage';
   if(p==='/api/editor/config')return 'provider.connect';
   if (/^\/api\/settings(?:\/|$)/.test(p)) return 'settings.manage';
   if (/^\/api\/portability(?:\/|$)/.test(p)) {

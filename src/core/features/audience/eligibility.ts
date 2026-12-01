@@ -3,6 +3,7 @@ import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/
 import {createRuleMatcher} from './rule-matcher';
 import {segmentAvailability} from './segment-availability';
 import {readDormancyPolicy} from './dormancy-policy';
+import {globalHoldoutReason, isHeldOut} from './global-holdout';
 import { contactPersonalisation } from './contact-personalisation';
 import {productCoverage,ruleCoverage,type CoverageStore} from './source-coverage';
 import {commerceExclusions} from './commerce-exclusions';
@@ -120,6 +121,10 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     if (contact.mergeLock) return {eligible:false as const,reason:'contact-merging',detail:'The contact is being merged.'};
     const channelData = await selectedChannel(repository, contact.id, input.channel, now, isSuppressed);
     if (!channelData) return { eligible: false as const, reason: 'channel-not-subscribed', detail: 'Only a subscribed destination with confirmed consent is eligible for marketing.' };
+    const holdout = await repository.activeHoldout(now);
+    if (holdout && await isHeldOut(holdout, contact.id)) {
+      return { eligible: false as const, reason: globalHoldoutReason, detail: 'This contact is in the installation-wide marketing holdout.' };
+    }
     if ((await dormancy(contact.id,now,input.dormancyPolicyJson)).excluded) {
       return { eligible: false as const, reason: 'dormant', detail: 'No click, order, or consent change was recorded in the dormancy window.' };
     }
@@ -183,7 +188,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const requiredSources = [...new Set([...parsed.sourceTypes.map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
     const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now),...await segmentAvailability(repository,parsed.inclusion,parsed.exclusions)];
     const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
-    const contacts = await repository.listContacts();
+    const [contacts, holdout] = await Promise.all([repository.listContacts(), repository.activeHoldout(input.now)]);
     const counts = new Map<string, number>();
     const candidates: FrozenCandidate[] = [];
     let candidateCount = 0, openOnlyCount=0;
@@ -209,6 +214,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         const reason=status==='subscribed'?`${channel}-consent-or-suppression`:`${channel}-${status}`;
         counts.set(reason,(counts.get(reason)??0)+1);
       }
+      if (Object.keys(channels).length && holdout && await isHeldOut(holdout, contact.id)) reasons.add(globalHoldoutReason);
       for(const reason of reasons) counts.set(reason,(counts.get(reason)??0)+1);
       if(reasons.size || !Object.keys(channels).length) continue;
       if(inactivity.noHistory)noHistoryContactIds.push(contact.id);

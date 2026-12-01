@@ -28,6 +28,7 @@ const destination="(CASE WHEN instr(json_extract(detail_json,'$.destination'),'@
 const custody=(table:string):ErasureTable=>({table,where:s=>set('job_id',s.jobs)});
 // Base requires these children to be removed by its parent-delete triggers.
 export const importJobCascadeChildren=['ik_d1_custody_states','ik_d1_stream_origins'] as const;
+const portableHashes:ErasureTable={table:'audience_portable_hashes',where:s=>({sql:'(destination_hash IN (SELECT value FROM json_each(?)) OR portable_hash IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM surviving_opt_outs o WHERE o.destination_hash=audience_portable_hashes.destination_hash) AND NOT EXISTS(SELECT 1 FROM contact_suppressions c WHERE c.destination_hash=audience_portable_hashes.destination_hash)',params:[JSON.stringify(s.hashes),JSON.stringify([...s.emails,...s.phones].map(portableHash))]})};
 export const contactErasureTables:ErasureTable[]=[
   ...['ik_d1_preparation_receipts','ik_d1_staging_headers','ik_d1_staging_chunks','ik_d1_staging_originals','ik_d1_staging_index','ik_d1_staging_pages'].map(table=>({table,where:(s:ErasureScope)=>set('stage_id',s.stages)})),
   {table:'ik_d1_staging',where:s=>set('id',s.stages)},
@@ -84,7 +85,7 @@ export const contactErasureTables:ErasureTable[]=[
   // survives, so that restriction still leaves through the export (import-opt-out-lines).
   // Match the portable value too: prior mappings may use another installation's
   // hash as their key. Derive it here so already-pending erasure scopes work too.
-  {table:'audience_portable_hashes',where:s=>({sql:'(destination_hash IN (SELECT value FROM json_each(?)) OR portable_hash IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM surviving_opt_outs o WHERE o.destination_hash=audience_portable_hashes.destination_hash) AND NOT EXISTS(SELECT 1 FROM contact_suppressions c WHERE c.destination_hash=audience_portable_hashes.destination_hash)',params:[JSON.stringify(s.hashes),JSON.stringify([...s.emails,...s.phones].map(portableHash))]})},
+  portableHashes,
   contact('mango_audience_hashes'),contact('mango_import_revisions'),contact('contact_email_addresses'),contact('contact_phones'),
   {table:'contact_merges',where:s=>({sql:'survivor_contact_id IN (SELECT value FROM json_each(?)) OR merged_contact_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.ids)]})},
   // Append stages: persisted erasure cursors depend on every earlier index.
@@ -115,4 +116,8 @@ export const contactErasureTables:ErasureTable[]=[
   {...contact('contact_tag_overrides'),literal:true,mode:'contact-data'},
   {...contact('contact_topic_memberships'),literal:true,mode:'contact-data'},
   {table:'contact_bulk_jobs',literal:true,mode:'redact'},
+  // Keep the existing reconciliation pass at its durable stage index.
+  portableHashes,
+  contact('global_holdout_contacts'),
+  {table:'global_holdouts',where:()=>({sql:'0',params:[]})},
 ];
