@@ -43,7 +43,7 @@ git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -
 
 That one line installs `rer`, clones Mango and starts it. Run the same line from the same folder to start it again. The [getting-started guide](https://run-mango.com/docs/getting-started) covers local setup; the [hosting guide](https://run-mango.com/docs/hosting) explains putting it online. For future terminals, adding `$HOME/.local/bin` to your PATH is optional.
 
-To choose the owner yourself, work from the checkout with the commands below. The checkout pins rer, Node and pnpm in [package.json](package.json).
+To choose the owner yourself, work from the checkout with the commands below. In this checkout rer **0.2.85** selects Node **22.20.0**, pnpm **10.12.4** and the locked dependencies.
 
 ```sh
 rer install

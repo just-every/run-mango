@@ -1015,11 +1015,11 @@
       "executable": false
     },
     "AGENTS.consumer.md": {
-      "sha256": "65e22743f02696ea3839245f42be5356e9523a5e6e471c2b0382b6df5485872f",
+      "sha256": "f9a19d28769cf21bc28e86607945225e23b7c5a92395672096a372a6a901b7fe",
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "f4a91d916fb7d57983aafe70bc3e75a5772bf1c42369ac138cca236261014e3e",
+      "sha256": "661c0f8f709b32c2e79ef2c9e553751480195a8bbc5886117cef5d34fe5f2f4e",
       "executable": false
     },
     "base-copies.json": {
@@ -1787,7 +1787,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "08ee7d3eaf5e00e2ecc720971df45968206779a77a99a9a87daac62444a019c0",
+      "sha256": "ad7bc25fba366fc9525a0ef120241a5f46cee342cad77d9ab5de8ba391a585b2",
       "executable": false
     },
     "release-history/0.5.0.json": {
@@ -1827,7 +1827,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "b85e8b302065bd0b5f212ff25ff1d6f3ff833e9e8612bff2e13cfcea031d152f",
+      "sha256": "f09e088a10005f17896957acaafcb5ae3b4223e076f433d809dfaf350f39dd1b",
       "executable": false
     },
     "sample-data/initial.json": {

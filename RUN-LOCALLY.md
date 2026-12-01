@@ -60,7 +60,8 @@ failure; check the command result and wait for `RER_READY` when starting dev.
 ## Install for a real owner
 
 rer itself needs Node 22 or later already installed (nodejs.org, `brew install node` or nvm).
-rer selects the project pins in [package.json](package.json). To install with a real owner
+Pinned rer 0.2.85 selects and acquires Node 22.20.0 and pnpm 10.12.4 for this
+checkout; neither needs a separate manual install. To install with a real owner
 mailbox, run the verbs yourself from the runnable
 edition's root: install locked dependencies, prepare its local owner, then start
 development:
