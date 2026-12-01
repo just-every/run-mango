@@ -15,12 +15,17 @@ type ChannelEvidence={consents:Array<{category:string}>}|undefined;
 export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>) {
   const sourceCache=new Map<string,ReturnType<Store['sourceRecords']>>();
   const activityCache=new Map<string,ReturnType<Store['sourceActivities']>>();
+  const profiles=new Map<string,ReturnType<Repository['segmentProfile']>>();
+  function readProfile(id:string) {
+    if (!profiles.has(id)) profiles.set(id,repository.segmentProfile(id));
+    return profiles.get(id)!;
+  }
   let rfm:ReturnType<Repository['segmentRfm']>|undefined;
   function records(id:string) {if(!sourceCache.has(id))sourceCache.set(id,store.sourceRecords(id));return sourceCache.get(id)!;}
   function activities(id:string) {if(!activityCache.has(id))activityCache.set(id,store.sourceActivities(id));return activityCache.get(id)!;}
   async function contactValue(id:string,p:AudiencePredicate,contact:Record<string,unknown>) {
     if(p.field==='property'||p.field==='tags') {
-      const profile=await repository.segmentProfile(id);
+      const profile=await readProfile(id);
       if(p.field==='property')return profile.fields[p.property!];
       return profile.tags;
     }
@@ -70,7 +75,7 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
   async function predicateMatches(id:string,p:AudiencePredicate,contact:Record<string,unknown>):Promise<boolean> {
     if(p.sourceType==='campaign')return repository.followupMember(String(p.value),id);
     if(p.sourceType==='contact') {
-      if(p.field==='property'){const profile=await repository.segmentProfile(id),definition=profile.definitions.find(d=>d.key===p.property);if(definition)return matchesProperty(definition,profile.fields,p,now);}
+      if(p.field==='property'){const profile=await readProfile(id),definition=profile.definitions.find(d=>d.key===p.property);if(definition)return matchesProperty(definition,profile.fields,p,now);}
       const value=await contactValue(id,p,contact);
       return p.field==='tags'?memberMatch(value as unknown[],p):matchesComparator(value,p.comparator,p.value);
     }

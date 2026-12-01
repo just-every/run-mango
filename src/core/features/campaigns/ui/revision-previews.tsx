@@ -1,3 +1,4 @@
+import {hasConditionalEmail, readConditionalEmail} from '../conditional-email';
 import {catalogBlocks,type CatalogRenderings} from '../catalog-blocks';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import {requestJson} from '@/core/app/client/lib/api';
@@ -7,7 +8,7 @@ import {mobileEnvelope} from '../email-mobile';
 import { contactLink } from '../contact-links';
 import type {SmsReviewPreview} from '@/core/features/sms/review-preview';
 import { useEffect, useMemo, useState } from 'react';
-import { renderMessageContent } from '../message-content';
+import { renderMessageContent, selectMessageRevision } from '../message-content';
 import { contactPersonalisation } from '@/core/features/audience/contact-personalisation';
 import { getJson } from '@/core/app/client/lib/api';
 import { inspectEmailHtml } from '../email-html-policy';
@@ -24,17 +25,55 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   const [propertyValues,setPropertyValues]=useState<{id:string;values:Record<string,string|undefined>}>(),[propertyError,setPropertyError]=useState('');
   useEffect(()=>{let active=true;setPropertyValues(undefined);setPropertyError('');if(!contact)return;void getJson<{values:Record<string,string|undefined>}>(`/api/contacts/${encodeURIComponent(contact.id)}/personalisation`).then(result=>{if(active)setPropertyValues({id:contact.id,values:result.values});}).catch(()=>{if(active)setPropertyError('Contact property values could not be loaded. Select the contact again.');});return()=>{active=false;};},[contact?.id]);
   const [loadImages, setLoadImages] = useState(false);
-  const needsCatalog=catalogBlocks(revision.emailBody).length>0;
-  const [catalog,setCatalog]=useState<{body:string;values:CatalogRenderings}>(),[catalogError,setCatalogError]=useState('');
-  useEffect(()=>{let current=true;setCatalogError('');if(!needsCatalog)return;void requestJson<{renderings?:CatalogRenderings}>('/api/catalog/preview',{method:'POST',body:JSON.stringify({emailBody:revision.emailBody})}).then(result=>{if(!current)return;if(result.status!==200||!result.data.renderings){setCatalogError('Current catalog values are unavailable.');return;}setCatalog({body:revision.emailBody,values:result.data.renderings});}).catch(()=>{if(current)setCatalogError('Current catalog values are unavailable.');});return()=>{current=false;};},[revision.id,revision.updatedAt,revision.emailBody]);
-  const catalogValues=catalog?.body===revision.emailBody?catalog.values:undefined;
-  const previewRevision=contact&&propertyError?{...revision,emailSubject:'Contact preview unavailable',emailBody:'<p>Contact preview is unavailable because saved values could not be loaded.</p>',emailText:'Contact preview unavailable.',smsBody:'Contact preview unavailable.'}:needsCatalog&&!catalogValues?{...revision,emailBody:'<p>Catalog preview is unavailable until current values are read.</p>',emailText:'Catalog preview unavailable.'}:revision;
+  const conditional = useMemo(() => hasConditionalEmail(revision.emailBody) ? readConditionalEmail(revision.emailBody) : undefined,[revision.emailBody]);
+  const branchCount = conditional?.issues.length ? 0 : conditional?.blocks.length ?? 0;
+  const previewKey = JSON.stringify([revision.id,revision.updatedAt,contact?.id]);
+  const [contactBranches,setContactBranches] = useState<{key:string;matches?:boolean[]}>();
+  const [exampleBranches,setExampleBranches] = useState<{revision:string;matches:boolean[]}>();
+  const revisionKey = JSON.stringify([revision.id,revision.updatedAt]);
+  const examples = exampleBranches?.revision === revisionKey ? exampleBranches.matches : [];
+  const contactResult = contactBranches?.key === previewKey ? contactBranches : undefined;
+  const contactId = contact?.id;
+  const {id:revisionId,updatedAt} = revision;
+  useEffect(() => {
+    if (!contactId || !branchCount) return;
+    let current = true;
+    const query = new URLSearchParams({contactId,updatedAt:String(Date.parse(updatedAt))});
+    void getJson<{matches:boolean[]}>(`/api/campaign-revisions/${encodeURIComponent(revisionId)}/conditional-preview?${query}`).then(result=>{
+      if(current) setContactBranches({key:previewKey,matches:result.matches.length === branchCount ? result.matches : undefined});
+    }).catch(()=>{if(current) setContactBranches({key:previewKey});});
+    return ()=>{current=false;};
+  },[revisionId,updatedAt,previewKey,contactId,branchCount]);
+  const waitingForBranches = Boolean(contactId && branchCount && !contactResult);
+  const branchError = Boolean(conditional?.issues.length || contactId && branchCount && contactResult && !contactResult.matches);
+  const branchPending = waitingForBranches || branchError;
+  const previewRevision = branchPending || (contact && propertyError)
+    ? {...revision,emailBody:'<p>Contact preview is unavailable until the saved content can be read.</p>',emailText:'Contact preview unavailable.'}
+    : selectMessageRevision(revision, contactId ? contactResult?.matches : examples);
 
-  const rendered = useMemo(() => renderMessageContent({...previewRevision, preheader: revision.preheader ?? '', physicalAddress: revision.physicalAddress ?? ''}, {
+  const body = previewRevision.emailBody;
+  const needsCatalog=catalogBlocks(body).length>0;
+  const [catalog,setCatalog]=useState<{body:string;values:CatalogRenderings}>(),[catalogError,setCatalogError]=useState('');
+  useEffect(()=>{
+    let current=true;
+    setCatalogError('');
+    if(!needsCatalog)return;
+    void requestJson<{renderings?:CatalogRenderings}>('/api/catalog/preview',{method:'POST',body:JSON.stringify({emailBody:body})}).then(result=>{
+      if(!current)return;
+      if(result.status!==200||!result.data.renderings){setCatalogError('Current catalog values are unavailable.');return;}
+      setCatalog({body,values:result.data.renderings});
+    }).catch(()=>{if(current)setCatalogError('Current catalog values are unavailable.');});
+    return()=>{current=false;};
+  },[body,needsCatalog,revisionId,updatedAt]);
+  const catalogValues=catalog?.body===body?catalog.values:undefined;
+  const visibleRevision = needsCatalog && !catalogValues
+    ? {...previewRevision,emailBody:'<p>Catalog preview is unavailable until current values are read.</p>',emailText:'Catalog preview unavailable.'}
+    : previewRevision;
+  const rendered = renderMessageContent({...visibleRevision, preheader: revision.preheader ?? '', physicalAddress: revision.physicalAddress ?? ''}, {
     catalog:catalogValues,analytics:analyticsContext(revision),
     values: contact ? propertyValues?.id===contact.id?propertyValues.values:contactPersonalisation(contact, contact.email ?? '') : {displayName: 'Alex Example'},
     unsubscribeUrl: 'https://preview.invalid/unsubscribe/example',
-  }), [revision, contact, catalogValues,propertyValues,propertyError]);
+  });
   const responsive=mobileEnvelope(revision.emailBody);
   const dependent=[responsive.settings.some(row=>row.hideOnMobile)?'hide on mobile':'',responsive.settings.some(row=>row.hideOnDesktop)?'hide on desktop':'',responsive.settings.some(row=>row.orientation)?'mobile orientation':'',responsive.settings.some(row=>row.fontSize!==undefined)?'mobile font size':'',responsive.settings.some(row=>row.lineHeight!==undefined)?'mobile line height':'',responsive.settings.some(row=>row.padding!==undefined)?'mobile padding':'',responsive.settings.some(row=>row.alignment)?'mobile alignment':''].filter(Boolean);
   const showEmail = selectedChannels?.includes('email') ?? true;
@@ -46,6 +85,8 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   const preview = useMemo(() => sanitizeEmailPreview(rendered.html, loadImages, issues.length === 0, mediaOrigin), [rendered.html, loadImages, issues, mediaOrigin]);
   return (
     <section className="preview-grid" aria-label="Saved revision previews">
+      {branchError ? <p role="alert">Conditional content could not be read. Reload the saved revision and try again.</p>
+        : waitingForBranches ? <p role="status">Checking the contact’s audience rules…</p> : null}
       {propertyError?<p role="alert">{propertyError}</p>:contact&&propertyValues?.id!==contact.id?<p role="status">Reading contact property values…</p>:null}
       {needsCatalog?<p role={catalogError?'alert':'status'}>{catalogError||(!catalogValues?'Reading current catalog values…':'Catalog read at '+formatDate(Object.values(catalogValues)[0]?.readAt))}</p>:null}
       {showEmail ? <article className="message-preview message-preview--email">
@@ -55,7 +96,17 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
           <h3>{rendered.subject.trim() ? rendered.subject : 'Email subject not saved'}</h3>
           <p className="muted-copy">Preheader: {rendered.preheader || 'Not saved'}</p>
           <p className="muted-copy">{contact ? `Contact: ${contact.displayName}${contact.email ? ` (${contact.email})` : ''}` : 'Example: Alex Example'}; missing personalisation values use their saved fallback. Links are inactive. Unsubscribe uses an example URL.</p>
-          {preflightTools ? <PreviewContact selected={contact} onSelect={setContact} /> : null}
+          {preflightTools ? <PreviewContact selected={contact} onSelect={selected=>{if (selected?.id !== contactId) setContactBranches(undefined);setContact(selected);}} /> : null}
+          {preflightTools && branchCount > 0 && !contact ? <details>
+            <summary>Preview conditional branches</summary>
+            {conditional?.blocks.map((block,index)=><label key={index}>Conditional block {index+1}
+              <select value={examples[index]?'match':'otherwise'} onChange={event=>{
+                const matches = [...examples];
+                matches[index] = event.target.value === 'match';
+                setExampleBranches({revision:revisionKey,matches});
+              }}><option value="otherwise">{block.otherwise?'Fallback':'Hidden'}</option><option value="match">Matching content</option></select>
+            </label>)}
+          </details> : null}
           <div className="preview-controls" role="group" aria-label="Email preview width">
             <button type="button" className="secondary-action" aria-pressed={width === 'desktop'} onClick={() => setWidth('desktop')}>Desktop email</button>
             <button type="button" className="secondary-action" aria-pressed={width === 'mobile'} onClick={() => setWidth('mobile')}>Mobile email</button>

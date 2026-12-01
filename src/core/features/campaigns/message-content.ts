@@ -1,3 +1,5 @@
+import {htmlToText} from './authoring-content';
+import {selectConditionalEmail, ConditionalEmailError, type BranchSelection} from './conditional-email';
 import {catalogBlocks,decodeCatalogBlock,insertCatalogHtml,CatalogUnavailable,type CatalogRenderings} from './catalog-blocks';
 import {analyticsUrl,type AnalyticsContext} from '@/core/features/settings/analytics-policy';
 import {mobileEnvelope,mobileDocument} from './email-mobile';
@@ -8,6 +10,10 @@ export type MessageRevision = {
   utmPolicyJson?:string|null; name?:string; id?:string;
   emailSubject: string; emailBody: string; emailText: string; preheader: string; smsBody: string; physicalAddress: string;
 };
+export function selectMessageRevision<T extends Pick<MessageRevision,'emailBody'|'emailText'>>(revision: T, branches?: BranchSelection): T {
+  const emailBody = selectConditionalEmail(revision.emailBody, branches);
+  return emailBody === revision.emailBody ? revision : {...revision, emailBody, emailText: htmlToText(emailBody)};
+}
 export const messageRendererVersion = 'mango-message-v2';
 function personalisationValue(values: Record<string, string | null | undefined>, key: string | undefined) {
   return key && Object.hasOwn(values, key) && typeof values[key] === 'string' ? values[key] : undefined;
@@ -39,12 +45,16 @@ export function invalidPersonalisation(template: string) {
 }
 /** Generated CSS is verified independently and is never a personalisation template. */
 export function invalidMessagePersonalisation(revision:Pick<MessageRevision,'emailSubject'|'preheader'|'emailBody'|'emailText'|'smsBody'>) {
-  return [revision.emailSubject,revision.preheader,mobileEnvelope(revision.emailBody).body,revision.emailText,revision.smsBody].flatMap(invalidPersonalisation);
+  let body = revision;
+  try { body = selectMessageRevision(revision, 'all'); }
+  catch (error) { if (!(error instanceof ConditionalEmailError)) throw error; }
+  return [revision.emailSubject,revision.preheader,mobileEnvelope(body.emailBody).body,body.emailText,revision.smsBody].flatMap(invalidPersonalisation);
 }
 /** Pure rendering: no capabilities, writes, contacts or network are acquired here. */
 export function renderMessageContent(revision: MessageRevision, options: {
-  catalog?:CatalogRenderings; catalogDiagnostics?:boolean; analytics?:AnalyticsContext; values?: Record<string, string | null | undefined>; unsubscribeUrl: string; rewrittenLinks?: ReadonlyMap<string, string>;
+  branches?: BranchSelection; catalog?:CatalogRenderings; catalogDiagnostics?:boolean; analytics?:AnalyticsContext; values?: Record<string, string | null | undefined>; unsubscribeUrl: string; rewrittenLinks?: ReadonlyMap<string, string>;
 }) {
+  revision = selectMessageRevision(revision, options.branches);
   const chosen=catalogBlocks(revision.emailBody);
   if(chosen.length&&(!options.catalog||chosen.some(row=>!options.catalog![row.key])))throw new CatalogUnavailable();
   const values = options.values ?? {};

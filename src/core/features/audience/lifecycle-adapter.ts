@@ -5,6 +5,7 @@ import type { createAudienceService } from './service';
 export function createLifecycleAudience(service: ReturnType<typeof createAudienceService>): LifecycleAudience {
   return {
     resolveFrozenCandidates: (input) => service.resolveFrozenCandidates(input),
+    matchContentRules: (...input) => service.matchContentRules(...input),
     recheckHandoffEligibility: (input) => service.recheckHandoffEligibility(input),
     async recordProviderSuppression(input) {
       await service.recordProviderSuppression(input);

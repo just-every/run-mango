@@ -1,10 +1,11 @@
+import {editableBranch, hasConditionalEmail, readConditionalEmail, writeConditionalBlock, type ConditionalRule} from './conditional-email';
 import {catalogBlocks} from './catalog-blocks';
 import {productGridContent,socialLinksContent,readSocialLinks,readGridProducts} from './email-promo-blocks';
 import {parseFragment,serializeOuter,type DefaultTreeAdapterTypes as Tree} from 'parse5';
 import {applyMobileSettings,mobileEnvelope,mobileClass,type MobileBlock} from './email-mobile';
 export const blockKinds=['text','image','button','columns','spacer','divider','header','footer','product','product-grid','social-links'] as const;
 export type BlockKind=typeof blockKinds[number];
-export type EditorBlock={id:string;html:string;mobile?:Omit<MobileBlock,'block'>};
+export type EditorBlock={id:string;html:string;mobile?:Omit<MobileBlock,'block'>;condition?:ConditionalRule;fallback?:string};
 export const escapeBlock=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export const emailButton=(href:string,label:string)=>`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:12px;background-color:#000000;border-radius:6px;color:#ffffff;font-size:16px"><a href="${escapeBlock(href)}" style="color:#ffffff;text-decoration:none">${escapeBlock(label)}</a></td></tr></table>`;
 const table=(content:string,padding=16)=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:${padding}px;text-align:left;background-color:#ffffff;color:#000000;font-size:16px">${content}</td></tr></table>`;
@@ -28,21 +29,35 @@ export const newEmailBlock=(kind:BlockKind):EditorBlock=>({id:crypto.randomUUID(
 const descendants=(node:Tree.ParentNode):Tree.Element[]=>node.childNodes.flatMap(child=>'tagName'in child?[child,...descendants(child)]:[]);
 export function readEmailBlocks(source:string):EditorBlock[]{
   const envelope=mobileEnvelope(source);if(envelope.issues.length)throw new Error(envelope.issues.join(' '));
-  const parsed=parseFragment(envelope.body,{sourceCodeLocationInfo:true});let index=0;
-  return parsed.childNodes.map(node=>{
+  const conditional=hasConditionalEmail(source)?readConditionalEmail(source,true):undefined;
+  if(conditional?.issues.length)throw new Error(conditional.issues.join(' '));
+  const parsed=conditional?.fragment??parseFragment(envelope.body,{sourceCodeLocationInfo:true});
+  const mains=new Map(conditional?.blocks.map(block=>[block.main,block]));
+  const fallbacks=new Set(conditional?.blocks.map(block=>block.otherwise));
+  let index=0;
+  return parsed.childNodes.flatMap(node=>{
     const at=node.sourceCodeLocation;
     let html=at?envelope.body.slice(at.startOffset,at.endOffset):serializeOuter(node);
     const blockIndex='tagName'in node?index++:undefined;
+    if('tagName'in node&&fallbacks.has(node))return [];
+    const branch='tagName'in node?mains.get(node):undefined;
+    if(branch)html=editableBranch(branch.main);
     const setting=blockIndex===undefined?undefined:envelope.settings.find(row=>row.block===blockIndex);
     if(setting)html=html.replace(' class="'+mobileClass(setting.block)+'"','');
     const {block:_block,...mobile}=setting??{block:0};
-    return {id:crypto.randomUUID(),html,...(setting?{mobile}:{})};
+    return [{id:crypto.randomUUID(),html,...(setting?{mobile}:{}),...(branch?{condition:branch.rule,
+      fallback:branch.otherwise?editableBranch(branch.otherwise):undefined}:{})}];
   });
 }
 export function writeEmailBlocks(blocks:EditorBlock[]){
   let index=0;const settings:MobileBlock[]=[];
-  for(const block of blocks)if(parseFragment(block.html).childNodes.some(node=>'tagName'in node)){if(block.mobile)settings.push({...block.mobile,block:index});index++;}
-  const html=blocks.map(block=>block.html).join('');return settings.length?applyMobileSettings(html,settings):html;
+  const html=blocks.map(block=>{
+    if(parseFragment(block.html).childNodes.some(node=>'tagName'in node)){
+      if(block.mobile)settings.push({...block.mobile,block:index});
+      index+=block.condition&&block.fallback!==undefined?2:1;
+    }
+    return block.condition?writeConditionalBlock(block.html,block.condition,block.fallback):block.html;
+  }).join('');return settings.length?applyMobileSettings(html,settings):html;
 }
 export function blockInfo(block:EditorBlock){
   const nodes=descendants(parseFragment(block.html)),cell=nodes.find(node=>node.tagName==='td');

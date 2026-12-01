@@ -13,7 +13,9 @@ export const newPredicate = ():Predicate => ({sourceType:'contact',field:'emailS
 const booleans = ['consent','topic','clicked','paidMember'];
 const numericFields = ['count','distanceMiles','rfmRecencyDays','rfmRecencyScore','rfmFrequency','rfmFrequencyScore','rfmMonetaryScore','rfmMonetaryMinor'];
 
-export function PredicateFields({predicate,onChange,label}: {predicate:Predicate;onChange:(value:Predicate)=>void;label:string}) {
+export function PredicateFields({predicate,onChange,label,availableFields=fields}: {
+  predicate:Predicate;onChange:(value:Predicate)=>void;label:string;availableFields?:typeof fields[number][] | typeof fields;
+}) {
   const [lookback,setLookback]=useState(String(predicate.lookbackDays??''));
   useEffect(()=>setLookback(String(predicate.lookbackDays??'')),[predicate.lookbackDays]);
   const definitions=useResource<{definitions:PropertyDefinition[]}>('/api/contact-properties');
@@ -34,8 +36,8 @@ export function PredicateFields({predicate,onChange,label}: {predicate:Predicate
       if(field==='topic')next.topicId='';
       onChange(next);
     }}>
-      {!fields.some(([source,field])=>source===predicate.sourceType&&field===predicate.field)?<option value={`${predicate.sourceType}:${predicate.field}`}>{predicate.sourceType}: {predicate.field}</option>:null}
-      {fields.map(([source,field,title])=><option key={`${source}:${field}`} value={`${source}:${field}`}>{title}</option>)}
+      {!availableFields.some(([source,field])=>source===predicate.sourceType&&field===predicate.field)?<option value={`${predicate.sourceType}:${predicate.field}`}>{predicate.sourceType}: {predicate.field}</option>:null}
+      {availableFields.map(([source,field,title])=><option key={`${source}:${field}`} value={`${source}:${field}`}>{title}</option>)}
     </select></label>
     {predicate.field==='property'&&definitions.error?<p role="alert">Property definitions could not be loaded.</p>:null}
     {predicate.field==='property'?<label>{label} property name<input aria-label={`${label} property name`} value={predicate.property??''} maxLength={100} list={`${label}-properties`} onChange={event=>{const d=definitions.data?.definitions.find(d=>d.key===event.target.value);onChange({...predicate,property:event.target.value,comparator:d?propertyComparisons[d.type][0]:'eq',value:d?.type==='boolean'?true:d?.type==='money'||d?.type==='number'?0:''});}}/><datalist id={`${label}-properties`}>{definitions.data?.definitions.map(d=><option key={d.key} value={d.key}>{d.label} ({d.type})</option>)}</datalist></label>:null}

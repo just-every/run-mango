@@ -3,8 +3,10 @@ import { PredicateFields, newPredicate } from './audience-predicate-fields';
 
 type Group = Omit<InclusionRule, 'version'>;
 
-export function AudienceGroupEditor({group, label, onChange, depth = 0}: {
-  group: Group; label: string; onChange: (group: Group) => void; depth?: number;
+type AvailableFields = React.ComponentProps<typeof PredicateFields>['availableFields'];
+
+export function AudienceGroupEditor({group, label, onChange, depth = 0, availableFields}: {
+  group: Group; label: string; onChange: (group: Group) => void; depth?: number; availableFields?: AvailableFields;
 }) {
   return <fieldset className="composition-fieldset audience-condition-group">
     <legend>{depth ? `${label} group` : 'Included contacts'}</legend>
@@ -13,11 +15,11 @@ export function AudienceGroupEditor({group, label, onChange, depth = 0}: {
       <option value="all">All conditions</option><option value="any">Any condition</option>
     </select></label>
     {group.predicates.map((predicate,index)=><div className="rule-editor-group" key={index}>
-      <PredicateFields predicate={predicate} label={`${label} ${index+1}`} onChange={value=>onChange({...group,predicates:group.predicates.map((item,i)=>i===index?value:item)})}/>
+      <PredicateFields availableFields={availableFields} predicate={predicate} label={`${label} ${index+1}`} onChange={value=>onChange({...group,predicates:group.predicates.map((item,i)=>i===index?value:item)})}/>
       {group.predicates.length+(group.groups?.length??0)>1?<button type="button" className="text-link edit-action" onClick={()=>onChange({...group,predicates:group.predicates.filter((_,i)=>i!==index)})}>Remove {depth ? label : 'inclusion'} {index+1}</button>:null}
     </div>)}
     {group.groups?.map((child,index)=><div className="rule-editor-group" key={`group-${index}`}>
-      <AudienceGroupEditor group={child} label={`${label} group ${index+1}`} depth={depth+1}
+      <AudienceGroupEditor availableFields={availableFields} group={child} label={`${label} group ${index+1}`} depth={depth+1}
         onChange={value=>onChange({...group,groups:group.groups!.map((item,i)=>i===index?value:item)})}/>
       <button type="button" className="text-link" onClick={()=>onChange({...group,groups:group.groups!.filter((_,i)=>i!==index)})}>Remove {label} group {index+1}</button>
     </div>)}

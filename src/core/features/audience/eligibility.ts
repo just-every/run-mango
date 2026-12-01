@@ -1,3 +1,4 @@
+import type {ConditionalRule} from '@/core/features/campaigns/conditional-email';
 import {propertyRuleIssue} from './properties/rule-validation';
 import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/rules';
 import {createRuleMatcher} from './rule-matcher';
@@ -85,6 +86,17 @@ export async function selectedChannel(
 }
 
 export function createAudienceEligibility(repository: AudienceRepository, store: Store, isSuppressed: (channel: Channel, destination: string) => Promise<boolean>) {
+  async function matchContentRules(contactId:string,rules:readonly ConditionalRule[],now:Date) {
+    const contact = await repository.getContact(contactId);
+    if (!contact || contact.mergeLock) return undefined;
+    const matcher = createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed));
+    return Promise.all(rules.map(async ({inclusion, exclusions}) => {
+      if (!await matcher.groupMatches(contactId, inclusion, contact)) return false;
+      const excluded = await Promise.all(exclusions.map(({predicate})=>matcher.predicateMatches(contactId,predicate,contact)));
+      return !excluded.some(Boolean);
+    }));
+  }
+
   async function dormancy(contactId:string,now:Date,policyJson?:string) {
     const policy=readDormancyPolicy(policyJson),cutoff=now.getTime()-policy.windowDays*dayMs;
     const [last,history]=await Promise.all([repository.lastQualifyingActivity(contactId,now),repository.importedHistoryWindow(contactId,now,cutoff)]);
@@ -236,5 +248,5 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     };
   }
 
-  return { recheckHandoffEligibility, resolveFrozenCandidates };
+  return { matchContentRules, recheckHandoffEligibility, resolveFrozenCandidates };
 }

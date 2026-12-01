@@ -93,6 +93,12 @@ You do not write the footer. When you save, Mango adds a rule, your postal addre
 
 Text may include a name token with a mandatory fallback, for example `{{displayName | fallback: "friend"}}`. A token without a fallback blocks approval. Only `displayName` is filled in when real messages go out. A contact with no saved name has their email address as their display name, so the token prints the address rather than the fallback.
 
+## Conditional email blocks
+
+In **Block builder**, select a block and turn on **Show only when audience rules match**. Choose the contact conditions or copy rules from a compatible saved segment. Add fallback text to show when the rules do not match. An empty fallback hides the block. These rules choose content for the campaign's eligible contacts.
+
+Save the draft, then choose **Preview as a contact** or **Preview conditional branches**. Both the HTML and plain-text parts use the same choice. Approval saves the rules and text, and Mango checks each recipient's current contact data when it prepares their email. Test sends use the example's fallback branch. Public web versions omit conditional blocks.
+
 ## Who receives it
 
 Under **Who should receive this?** the default is "Email subscription status is subscribed". You can add inclusion conditions and exclusions, such as an email address that contains a domain. Options that mention products, carts or orders need the optional store module and block approval without it. Consent, suppression and frequency protections always apply. A live line shows candidates, eligible contacts and excluded contacts. Contacts with no consent change or other activity in the last 12 months are excluded as "dormant". A contact who received a marketing email in the last 24 hours is excluded as "frequency-window".

@@ -1,3 +1,4 @@
+import {selectConditionalEmail} from '../campaigns/conditional-email';
 import { authoredBody } from '../campaigns/authoring-content';
 import { emailTags, escapeHtml, voidEmailTags } from '../campaigns/email-html-policy';
 import { parseEmailHtml, type EmailNode } from '../campaigns/email-html-parse';
@@ -38,5 +39,5 @@ export function publicBody(source: string, origin: string) {
     const spans = ['td', 'th'].includes(tag) ? ['colspan', 'rowspan'].filter(name => /^[1-9]\d?$/.test(attributes.get(name) ?? '')).map(name => ` ${name}="${attributes.get(name)}"`).join('') : '';
     return `<${tag}${spans}>${voidEmailTags.has(tag) ? '' : `${children}</${tag}>`}`;
   };
-  return parseEmailHtml(authoredBody(source).replaceAll('{{physical_address}}', '')).nodes.map(render).join('');
+  return parseEmailHtml(authoredBody(selectConditionalEmail(source, 'omit')).replaceAll('{{physical_address}}', '')).nodes.map(render).join('');
 }

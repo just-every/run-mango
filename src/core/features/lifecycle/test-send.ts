@@ -8,7 +8,7 @@ import { prepareTestHandoffCost, cancelHandoffCost, settleHandoffCost, settleHan
 import { ProviderTransportError, type DeliveryRequest, type ProviderHandoff } from '@/core/shared/platform';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
 import { revisionMatchesSender } from '@/core/features/settings/sender-validation';
-import { messageRendererVersion, renderMessageContent, invalidMessagePersonalisation } from '@/core/features/campaigns/message-content';
+import { messageRendererVersion, renderMessageContent, selectMessageRevision, invalidMessagePersonalisation } from '@/core/features/campaigns/message-content';
 import { inspectEmailHtml } from '@/core/features/campaigns/email-html-policy';
 import { demoLinkOrigin } from '@/core/features/bootstrap/demo-links';
 import { digestJson, sha256 } from './digest';
@@ -75,7 +75,8 @@ export function createTestSender(runtime: LifecycleRuntime, repository: Lifecycl
       const smsPolicy=input.channel==='sms'?await smsPolicyAuthority(runtime.platform.config):undefined;
       if(smsPolicy&&snapshot.revision.smsSender!==smsPolicy.sender)return {kind:'blocked' as const,detail:'SMS sender changed. Save and review the current programme sender.'};
       const marker = '[MANGO TEST — NOT A CAMPAIGN SEND]';
-      const rendered = renderMessageContent(snapshot.revision, {catalog:await liveCatalogValues(runtime.platform,snapshot.revision.emailBody),analytics:analyticsContext(snapshot.revision), values: {displayName: 'Test recipient'}, unsubscribeUrl: 'https://preview.invalid/unsubscribe/test-example'});
+      const preview = selectMessageRevision(snapshot.revision);
+      const rendered = renderMessageContent(preview, {catalog:await liveCatalogValues(runtime.platform,preview.emailBody),analytics:analyticsContext(snapshot.revision), values: {displayName: 'Test recipient'}, unsubscribeUrl: 'https://preview.invalid/unsubscribe/test-example'});
       const content = input.channel === 'email'
         ? {subject: `${marker} ${rendered.subject}`, html: `<p><strong>${marker}</strong></p>${rendered.html}`, text: `${marker}\n\n${rendered.text}`, preheader: `${marker} ${rendered.preheader}`, test: true,
           from: {name: snapshot.revision.senderName, email: snapshot.revision.fromEmail}, replyTo: snapshot.revision.replyToEmail}

@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 8 | 101 | 97 | 206 |
+| All | 35 | 184 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4239,7 +4239,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `BUILD-002` | Template library | target | partial | `tests/campaign-authoring/browser.spec.ts` · `tests/portability.spec.ts` · `tests/move-in/archive.journeys.ts` · `tests/campaign-authoring/design-import.spec.ts` · `tests/campaign-authoring/design-generation.spec.ts` · `tests/go-live/contact-links.journeys.ts` · `tests/campaign-authoring/canonical-save.spec.ts` · `tests/campaign-authoring/flow-template-journey.ts` | Starter and saved templates create independent unscheduled campaigns; updating a template preserves existing drafts and approvals. Mailchimp archive templates enter the library, held conversions stay held, and undo removes an untouched template while preserving edits and independent drafts. The first saved DESIGN-004 import or DESIGN-002 application files its own library template. Library proof at 1440/390 is in the archive journey. Gap: executable migrated flows (FLOW-002), full importer coverage and real-provider sandbox proof remain; MOVE-002/003/005 now have the partial import paths recorded in their own rows.  FLOW-001 email nodes now retain independent subject, preheader, HTML and plain-text copies from the library; they remain draft only. |
 | `BUILD-003` | Brand kit | target | missing |  | not implemented |
 | `BUILD-004` | Reusable blocks | target | partial | `tests/proposals-decision/decision-routes.spec.ts` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/reusable-block-journey.ts` · `tests/portability.spec.ts` | Gap: live flow revisions and activation (FLOW-008 unbuilt) and template-library sync beyond BUILD-002's copy rule. |
-| `BUILD-005` | Conditional content | target | missing |  | not implemented |
+| `BUILD-005` | Conditional content | target | partial | `tests/go-live/conditional-email.journeys.ts` | Newsletter blocks support contact conditions and compatible saved segment rules, an optional text fallback, contact and branch previews, and matching HTML and plain text at delivery. Predicted stage and trigger-event rules remain unimplemented. Evidence is local. |
 | `BUILD-006` | Dynamic product content | target | missing |  | not implemented |
 | `BUILD-007` | Coupons | target | missing |  | not implemented |
 | `BUILD-008` | Previews and pre-send checks | target | done | `tests/go-live/presend-checks.journeys.ts` — “[BUILD-008][BUILD-012] preview a saved newsletter, resolve pre-send blockers and refuse unsafe handoff expansion”: `tests/go-live/presend-checks.flow.ts` proves chosen-contact and fallback previews, located advisories and size detail, contrast and stale-acknowledgement refusals, then the scheduled campaign, approved exact revision, operator and matching immutable approval digest; replay and refused edits preserve that record. `tests/go-live/email-size.flow.ts` proves the oversized save refusal with the saved revision and unsaved editor content retained. |  |

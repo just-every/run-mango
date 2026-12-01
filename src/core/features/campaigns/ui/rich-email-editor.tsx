@@ -1,3 +1,4 @@
+import {hasConditionalEmail} from '../conditional-email';
 import {EmailBlockEditor} from './email-block-editor';
 import { Field } from '@/core/app/client/ui/validation-form';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -13,7 +14,8 @@ export function RichEmailEditor({value, onChange, busy, designImport,campaignId}
   const editor = useRef<HTMLDivElement>(null), caret = useRef<number>(undefined);
   const demoOrigin = useDemoOrigin();
   const body = authoredBody(value);
-  const htmlOnly = requiresHtmlEditing(body);
+  const conditional = hasConditionalEmail(body);
+  const htmlOnly = conditional || requiresHtmlEditing(body);
   const htmlMode = mode==='html' || htmlOnly;
   useEffect(() => { if (editor.current && authoredEditorHtml(editor.current) !== body) editor.current.innerHTML = editorHtml(body, demoOrigin); }, [body,mode,demoOrigin]);
   const paste = (event: React.ClipboardEvent<HTMLDivElement>) => {
@@ -37,7 +39,7 @@ export function RichEmailEditor({value, onChange, busy, designImport,campaignId}
     <div className="detail-actions editor-mode"><button type="button" className="secondary-action" disabled={htmlOnly} aria-pressed={mode!=='blocks'&&!htmlMode} onClick={()=>setMode('rich')}>Rich text</button><button type="button" className="secondary-action" aria-pressed={mode!=='blocks'&&htmlMode} onClick={()=>setMode('html')}>HTML mode</button></div>
     <button type="button" className="secondary-action" disabled={busy} aria-pressed={mode==='blocks'} onClick={()=>setMode('blocks')}>Block builder</button>
     {designImport}
-    {htmlOnly&&mode!=='blocks'?<p className="muted-copy">This email contains images or styling. Edit its HTML to keep that markup exactly, without loading remote images.</p>:null}
+    {htmlOnly&&mode!=='blocks'?<p className="muted-copy">{conditional ? 'Use the block builder to edit conditional content.' : 'This email contains images or styling. Edit its HTML to keep that markup exactly, without loading remote images.'}</p>:null}
     {mode==='blocks'?<EmailBlockEditor campaignId={campaignId} value={body} onChange={onChange} busy={busy}/>:htmlMode ? <>
       <div className="detail-actions"><InsertImage disabled={busy} onInsert={insertHtml} /></div>
       <label>HTML email body<Field name="emailBody" label="Email body" required advisory validate={() => htmlToText(body).trim() ? undefined : "Write the email body."}><textarea aria-label="Email body" value={body} onChange={event=>onChange(event.target.value)} onSelect={event=>{caret.current=event.currentTarget.selectionEnd;}} rows={9}/></Field></label>

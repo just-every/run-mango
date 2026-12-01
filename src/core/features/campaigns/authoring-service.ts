@@ -1,3 +1,4 @@
+import {conditionalRules} from './conditional-email';
 import {loadAnalyticsPolicy} from '@/core/features/settings/analytics-settings';
 import { savedEmailSize } from './saved-email-size';
 import { normalizeAuthoredContent } from './authoring-content';
@@ -40,6 +41,14 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       const source=await starters.read(id);
       if (!source) return {kind:'unavailable' as const,detail:'This store signal is unavailable or stale. Sync it before starting a campaign.'};
       return {kind:'draft' as const,...await composition.createDraft({...defaults(),name:source.title,emailBody:source.emailBody,inclusionRuleJson:source.inclusionRuleJson},operatorId)};
+    },
+    async previewConditions(revisionId:string, contactId:string, updatedAt:number) {
+      const revision = await platform.database.$client.prepare('SELECT email_body, updated_at FROM campaign_revisions WHERE id=?')
+        .bind(revisionId).first<{email_body:string;updated_at:number}>();
+      if (!revision) return {kind:'not_found' as const};
+      if (revision.updated_at !== updatedAt) return {kind:'changed' as const};
+      const matches = await runtime.audience.matchContentRules(contactId, conditionalRules(revision.email_body), new Date());
+      return matches ? {kind:'preview' as const,matches} : {kind:'not_found' as const};
     },
     defaults: () => ({timezone, sender:defaults()}),
     create: (draft: DraftComposition, operatorId: string) => composition.createDraft({...defaults(), ...draft}, operatorId),

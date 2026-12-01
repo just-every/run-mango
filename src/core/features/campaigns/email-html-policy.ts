@@ -1,3 +1,4 @@
+import {conditionAttribute, otherwiseAttribute, hasConditionalEmail, readConditionalEmail} from './conditional-email';
 import {decodeCatalogBlock} from './catalog-blocks';
 import {mobileClass} from './email-mobile';
 import { safeEmailLink } from './contact-links';
@@ -47,6 +48,7 @@ const textOf = (nodes: EmailNode[]): string => nodes.map(node => node.kind === '
 export function inspectEmailHtml(source: string, mediaOrigin?: string, demoOrigin?: string) {
   const parsed = parseEmailHtml(source);
   const issues = new Set<string>([...parsed.malformed, ...parsed.lost]);
+  if (hasConditionalEmail(source)) for (const issue of readConditionalEmail(source).issues) issues.add(issue);
   for (const tag of parsed.tags) if (!emailTags.has(tag)) issues.add(`Tag <${tag}> is not allowed.`);
   const destinations = new Set<string>(), rejectedLinks = new Set<string>(), images = new Set<string>();
   const anchors: Array<{href: string; label: string}> = [];
@@ -67,6 +69,7 @@ export function inspectEmailHtml(source: string, mediaOrigin?: string, demoOrigi
     if (inLink && tag === 'a') issues.add('Nested links are not allowed.');
     else if (inLink && !linkContent.has(tag)) issues.add('Links may contain only text, images and basic inline formatting.');
     for (const [name, value] of attributes) {
+      if (name === conditionAttribute || name === otherwiseAttribute) continue;
       const written = node.written.get(name);
       if (written !== undefined && writtenWithReferences(name, written)) issues.add(`Attribute ${name} on <${tag}> is written with a character reference; write the character itself.`);
       if (!presentation.attribute(tag, name, value) && !allowedEmailAttribute(tag, name, value, mediaOrigin, demoOrigin)) {

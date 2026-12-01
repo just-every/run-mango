@@ -675,6 +675,10 @@ export function createAudienceService(
     async hasConfirmedEmailConsent(contactId: string) {
       return Boolean(await selectedChannel(repository, contactId, 'email', new Date(), async (channel, destination) => repository.hasDestinationSuppression(await hashDestination(destination), channel)));
     },
+    matchContentRules(...input: Parameters<NonNullable<typeof eligibility>['matchContentRules']>) {
+      return requiredDependencies() && eligibility!.matchContentRules(...input);
+    },
+
     recheckHandoffEligibility(input: Parameters<NonNullable<typeof eligibility>['recheckHandoffEligibility']>[0]) {
       return requiredDependencies() && eligibility!.recheckHandoffEligibility(input);
     },

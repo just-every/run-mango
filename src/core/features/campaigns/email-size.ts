@@ -4,7 +4,7 @@ import seed from '../../../../seed.json' with {type:'json'};
 import { parseEmailHtml, type EmailNode } from './email-html-parse';
 import { escapeHtml, voidEmailTags } from './email-html-policy';
 import { parsePersonalisationToken } from './authoring-tokens';
-import { renderMessageContent, type MessageRevision } from './message-content';
+import { renderMessageContent, selectMessageRevision, type MessageRevision } from './message-content';
 import { contactLink } from './contact-links';
 
 export const emailByteLimit = seed.limits.maxEmailHtmlBytes;
@@ -52,7 +52,8 @@ export function measureEmailSize(revision: MessageRevision & {trackingEnabled?: 
     }
     return extra;
   };
-  const bounded = revision;
+  // Both branches together bound every possible transmitted combination.
+  const bounded = selectMessageRevision(revision, 'all');
   const rewritten = new Map<string,string>();
   if (options.trackingEnabled ?? revision.trackingEnabled) {
     const tracked = tokenUrl(origin,'/l/',36,'link');
@@ -74,7 +75,7 @@ export function measureEmailSize(revision: MessageRevision & {trackingEnabled?: 
     if(block.bytes>(sections.get(block.location)?.bytes??-1))sections.set(block.location,block);
   }
   const largest=[...sections.values()].sort((a,b)=>b.bytes-a.bytes).slice(0,3);
-  const htmlBytes=utf8Bytes(html)+growth(revision.emailBody,true)+growth(revision.preheader,true),textBytes=utf8Bytes(rendered.text)+growth(revision.emailText,false);
+  const htmlBytes=utf8Bytes(html)+growth(bounded.emailBody,true)+growth(revision.preheader,true),textBytes=utf8Bytes(rendered.text)+growth(bounded.emailText,false);
   return {htmlBytes,textBytes,limitBytes:emailByteLimit,largestBlocks:largest,exceedsLimit:htmlBytes>emailByteLimit||textBytes>emailByteLimit};
 }
 export function formatEmailSize(size: EmailSize) {

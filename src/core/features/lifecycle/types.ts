@@ -1,3 +1,4 @@
+import type {ConditionalRule} from '@/core/features/campaigns/conditional-email';
 import type { InclusionRule, ExclusionRule } from './rules';
 import type { Hono } from 'hono';
 
@@ -63,6 +64,7 @@ export type EligibilityResult =
     };
 
 export interface LifecycleAudience {
+  matchContentRules(contactId: string, rules: readonly ConditionalRule[], now: Date): Promise<boolean[] | undefined>;
   resolveFrozenCandidates(input: {
     dormancyPolicyJson?:string;
     inclusionRule: unknown;

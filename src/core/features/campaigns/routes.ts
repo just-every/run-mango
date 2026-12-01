@@ -1,3 +1,4 @@
+import {ConditionalEmailError} from './conditional-email';
 import {CatalogUnavailable} from './catalog-blocks';
 import {ReusableBlockError} from './reusable-block-model';
 import {MobileEmailError} from './email-mobile';
@@ -24,6 +25,7 @@ const identifier = z.object({ id: z.string().min(1) });
 /** A body that exceeds the settling limit is refused by name (CAMP-022). */
 const settled = async <T,>(save: Promise<T>) => {
   try { return { saved: await save }; } catch (error) {
+    if (error instanceof ConditionalEmailError) return {refused:{error:'invalid_conditional_email',detail:error.message,fields:{emailBody:error.message}}};
     if (error instanceof CatalogUnavailable) return {refused:{error:'catalog_unavailable',detail:error.message,fields:{emailBody:error.message}}};
     if (error instanceof ReusableBlockError) return {refused:{error:'reusable_block_conflict',detail:error.message,fields:{emailBody:error.message}}};
     if (error instanceof EmailTooLargeError) return {refused:{error:'email_too_large',detail:error.message,fields:{emailBody:error.message},size:error.size}};
@@ -45,6 +47,21 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     const body = await readJson(context, authoringAudienceSchema);
     if ('error' in body) return body.error;
     return context.json(await authoring.audience(body.data));
+  });
+  routes.get('/campaign-revisions/:id/conditional-preview', async context => {
+    const params = readParams(context, identifier);
+    if ('error' in params) return params.error;
+    const query = z.object({contactId:z.string().min(1).max(160),updatedAt:z.coerce.number().int().positive()}).strict().safeParse(context.req.query());
+    if (!query.success) return context.json({error:'invalid_conditional_preview'},400);
+    context.header('Cache-Control','no-store');
+    try {
+      const {contactId, updatedAt} = query.data;
+      const result = await authoring.previewConditions(params.data.id, contactId, updatedAt);
+      return context.json(result, result.kind === 'preview' ? 200 : result.kind === 'changed' ? 409 : 404);
+    } catch (error) {
+      if (!(error instanceof ConditionalEmailError)) throw error;
+      return context.json({error:'invalid_conditional_email',detail:error.message},409);
+    }
   });
   routes.post('/campaign-authoring/email-size',async context=>{
     const body=await readJson(context,draftCompositionSchema.extend({campaignId:z.string().min(1).max(200).optional()}));

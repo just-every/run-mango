@@ -1,3 +1,6 @@
+import {conditionalRules, ConditionalEmailError} from '@/core/features/campaigns/conditional-email';
+import {propertyDefinitions} from '@/core/features/audience/properties/read';
+import {propertyRuleIssue} from '@/core/features/audience/properties/rule-validation';
 import {reputationFigures,reputationRule} from './reputation-figures';
 import {CatalogUnavailable} from '@/core/features/campaigns/catalog-blocks';
 import { emailContentAdvisories } from '@/core/features/campaigns/email-advisories';
@@ -158,6 +161,19 @@ export async function runApprovalChecks(input: {
   const [mailCapabilities, mailInspection] = value(mailResult);
   const demoOrigin = demoLinkOrigin(platform.config);
   const checks = contentChecks(snapshot, platform.config.allowedLinkHosts.map((host) => host.toLowerCase()), platform.config.publicBaseUrl, demoOrigin);
+  try {
+    const rules = selected.has('email') ? conditionalRules(snapshot.revision.emailBody) : [];
+    if (rules.length) {
+      const definitions = await propertyDefinitions(platform.database.$client);
+      for (const {inclusion, exclusions} of rules) {
+        const issue = propertyRuleIssue(definitions,inclusion,exclusions);
+        if (issue) checks.push(check('message.conditional-rules',false,'Review the condition for contact property '+issue.property+'.'));
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof ConditionalEmailError)) throw error;
+    // The HTML policy reports malformed branch markup as a blocking finding.
+  }
   const sms = value(smsResult);
   const smsCapabilities = sms?.[0];
   const smsValidations = sms?.[1] ?? [];

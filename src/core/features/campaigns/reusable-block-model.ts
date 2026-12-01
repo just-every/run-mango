@@ -29,7 +29,7 @@ export function replacePlacedBlocks(body:string,uses:Array<{position:number;bloc
       at=matches[0];
     }
     if(positions.has(at))throw new ReusableBlockError('Reusable block placements overlap. Keep an independent copy and place the block again.');
-    positions.add(at);blocks[at]={id:blocks[at].id,...next};
+    positions.add(at);blocks[at]={...blocks[at],...next,mobile:next.mobile};
   }
   return {content:normalizeAuthoredContent({emailBody:writeEmailBlocks(blocks)}),positions:[...positions]};
 }
