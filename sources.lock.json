@@ -1779,7 +1779,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "5998ab4db42904556849b6f7de559dc76f5e4e96ffb440dde37e2e86a2ec0a7e",
+      "sha256": "44aa6482fd29fa6b18eca3fee99265efc6af2397ae2b0ce57f29eb7730170870",
       "executable": false
     },
     "release-history/0.5.0.json": {
@@ -1819,7 +1819,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "c74120dca845e61441e4064c2589aaa8e570702accb6663f1f5506b358d8df43",
+      "sha256": "1bcc8eccc17953aa731fa53df736e49b0d9a9408064da32d14a507abf24c7bcd",
       "executable": false
     },
     "sample-data/initial.json": {

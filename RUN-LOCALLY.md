@@ -125,6 +125,7 @@ the available memory against the floor. Change the floor with
 `RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). A dev launch that
 needs setup or migrations can also wait at this gate. Complete setup and start
 the app before running verification in a single-slot environment.
+rer accepts `--no-queue` on setup only when the caller already has `CI=true`.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
