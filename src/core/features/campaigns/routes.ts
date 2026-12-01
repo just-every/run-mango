@@ -130,6 +130,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     const outcome=await settled(service.editSchedule(context.req.param('id'),context.get('operator').id,body.data));
     if ('refused' in outcome) return context.json(outcome.refused,400);
     const result=outcome.saved;
+    if (result?.kind === 'existing-draft') return context.json({error:'replacement_draft_exists',detail:'A replacement draft already exists. Open the campaign review to continue it.'},409);
     if (result?.kind === 'stale') return context.json({error:'schedule_changed',detail:'The approved schedule changed or started sending. Reload the calendar before moving this step.'},409);
     if (result?.kind === 'invalid-time') return context.json({error:'invalid_schedule_time',detail:result.detail},400);
     return result?context.json(result,201):context.json({error:'not_found'},404);

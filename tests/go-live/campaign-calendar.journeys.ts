@@ -38,6 +38,21 @@ test('[CAMP-015] calendar shows newsletter-local sends and a move opens an unapp
     await site.control('/_golive/clock', { advanceMs: sentDue.getTime() - beforeSend.now + 1000 });
     expect((await dispatch(site, sent.campaignId, sentDue)).map(row => row.transport_disposition)).toEqual(['accepted']);
     const scheduled = await draftCampaign(site, cookie, 'Calendar upcoming issue', [upcomingEmail], originalDue);
+    const originalDeadline = new Date(originalDue.getTime() + 2 * 3600_000);
+    const laterDue = new Date(originalDue.getTime() + 2 * 86400_000);
+    await json(await site.call(`/api/campaign-revisions/${scheduled.revisionId}`, { method: 'PATCH', cookie, body: {
+      steps: [originalDue, laterDue].map(due => ({
+        channel: 'email', timezone: 'Pacific/Auckland', scheduledAt: due.toISOString(),
+        sendByAt: new Date(due.getTime() + 2 * 3600_000).toISOString(), whyThisTime: 'Owner chose this time',
+      })),
+    } }), 200);
+    const block = await json(await site.call('/api/reusable-email-blocks', { method: 'POST', cookie, body: {
+      name: 'Calendar footer', block: { html: '<p>See you at the market.</p>' },
+    } }), 201);
+    const blockPath = `/api/reusable-email-blocks/${block.id}`;
+    await json(await site.call(`${blockPath}/place`, { method: 'POST', cookie, body: {
+      version: block.version, target: { kind: 'campaign', id: scheduled.revisionId },
+    } }), 200);
     await approve(site, cookie, scheduled);
 
     const path = `/app/campaigns?view=week&date=${newsletterDay}`;
@@ -69,16 +84,30 @@ test('[CAMP-015] calendar shows newsletter-local sends and a move opens an unapp
 
     const detail = `/api/campaigns/${scheduled.campaignId}`;
     const approvedBefore = await json(await site.call(detail, { cookie }), 200);
+    const scheduleMove = {
+      revisionId: scheduled.revisionId, stepId: approvedBefore.steps[0].id, localScheduledAt: `${movedDay}T09:30`,
+    };
+    const moveStep = (body: typeof scheduleMove) => site.call(`${detail}/edit-schedule`, { method: 'POST', cookie, body });
+    expect(await json(await moveStep({ ...scheduleMove, revisionId: sent.revisionId }), 409)).toMatchObject({ error: 'schedule_changed' });
     const response = page.waitForResponse(result => new URL(result.url()).pathname === `${detail}/edit-schedule`);
     await scheduledCard.dragTo(day(movedDay).getByRole('heading'));
     expect((await response).status()).toBe(201);
     await expect(page).toHaveURL(new RegExp(`/app/campaigns/${scheduled.campaignId}/review$`));
 
+    expect(await json(await moveStep(scheduleMove), 409)).toMatchObject({ error: 'replacement_draft_exists' });
     const draft = await json(await site.call(`${detail}/review`, { cookie }), 200);
-    expect(draft.revision).toMatchObject({ state: 'draft', approvedAt: null });
+    expect(draft.revision).toMatchObject({ state: 'draft', approvedAt: null, contentDigest: null,
+      emailBody: approvedBefore.revision.emailBody, inclusionRuleJson: approvedBefore.revision.inclusionRuleJson });
     expect(draft.revision.id).not.toBe(scheduled.revisionId);
-    expect(draft.steps).toEqual([expect.objectContaining({ scheduledAt: movedDue.toISOString(),
-      sendByAt: new Date(movedDue.getTime() + 2 * 3600_000).toISOString() })]);
+    expect(draft.steps).toEqual([
+      expect.objectContaining({ scheduledAt: movedDue.toISOString(), timezone: 'Australia/Brisbane',
+        sendByAt: new Date(originalDeadline.getTime() + 86400_000).toISOString() }),
+      expect.objectContaining({ scheduledAt: laterDue.toISOString(), timezone: 'Pacific/Auckland' }),
+    ]);
+    const editBody = () => site.call(`/api/campaign-revisions/${draft.revision.id}`, {
+      method: 'PATCH', cookie, body: { emailBody: '<p>An independent letter with no linked footer.</p>' },
+    });
+    expect((await editBody()).status).toBe(400);
     const approvedAfter = await json(await site.call(detail, { cookie }), 200);
     expect(approvedAfter.campaign).toMatchObject({ state: 'scheduled', activeRevisionId: scheduled.revisionId });
     expect(approvedAfter.revision).toEqual(approvedBefore.revision);

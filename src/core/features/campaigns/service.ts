@@ -11,10 +11,8 @@ import { proposalReviewSnapshot } from './review-snapshot';
 import { authoringSourceCheck, authoringSourceStatus } from './authoring-source-status';
 import { persistedProposalClaims, projectExclusionClaims, unavailableProposalClaims } from './persisted-proposal-claims';
 import type { LinkCheckInput, blockedLinkHosts } from '@/core/features/lifecycle/link-checks';
-import { resolveLocalInstant } from '@/core/features/lifecycle/schedule';
+import type { CalendarMove } from './edit-schedule';
 import type { CalendarView } from './calendar';
-
-type CalendarMove = { revisionId: string; stepId: string; localScheduledAt: string };
 
 export function createCampaignService(
   repository: ReturnType<typeof createCampaignRepository>,
@@ -112,31 +110,16 @@ export function createCampaignService(
 
     campaignDetail,
     async editSchedule(id:string,operatorId:string,move?:CalendarMove) {
+      if (move) return repository.moveScheduledStep(id, move, operatorId, productConfig.storeTimezone, options.now?.() ?? new Date());
       const detail=await campaignDetail(id);if(!detail?.revision)return undefined;
       const {revision,steps,links}=detail;
-      const draftSteps = steps.map(step=>({channel:step.channel as 'email'|'sms',timezone:step.timezone,
-        scheduledAt:step.scheduledAt.toISOString(),sendByAt:step.sendByAt.toISOString(),whyThisTime:step.whyThisTime}));
-      if (move) {
-        const index = steps.findIndex(step => step.id === move.stepId);
-        const original = steps[index];
-        if (detail.campaign.state !== 'scheduled' || revision.state !== 'approved' || revision.id !== move.revisionId
-          || !original) return {kind:'stale' as const};
-        const resolved = resolveLocalInstant(move.localScheduledAt, productConfig.storeTimezone);
-        if (resolved.status !== 'resolved') return {kind:'invalid-time' as const,detail:resolved.detail};
-        const instant = Date.parse(resolved.instant);
-        if (instant <= (options.now?.() ?? new Date()).getTime() || instant === original.scheduledAt.getTime())
-          return {kind:'invalid-time' as const,detail:'Choose a different time in the future.'};
-        // Preserve the approved step's elapsed send window in the draft.
-        draftSteps[index].scheduledAt = resolved.instant;
-        draftSteps[index].sendByAt = new Date(instant + original.sendByAt.getTime() - original.scheduledAt.getTime()).toISOString();
-      }
       const composition:DraftComposition={name:revision.name,emailSubject:revision.emailSubject,emailBody:revision.emailBody,emailText:revision.emailText,
         preheader:revision.preheader,smsBody:revision.smsBody,senderName:revision.senderName,fromEmail:revision.fromEmail,replyToEmail:revision.replyToEmail,
         smsSender:revision.smsSender,physicalAddress:revision.physicalAddress,messageCategory:revision.messageCategory,inclusionRuleJson:revision.inclusionRuleJson,
         exclusionRulesJson:revision.exclusionRulesJson,sourceTypesJson:revision.sourceTypesJson,trackingEnabled:revision.trackingEnabled,utmPolicyJson:revision.utmPolicyJson,
         links:links.map(({label,destinationUrl})=>({label,destinationUrl})),
-        steps:draftSteps};
-      return compositionRepository.editSchedule(id,composition,operatorId,move?.revisionId);
+        steps:steps.map(step=>({channel:step.channel as 'email'|'sms',timezone:step.timezone,scheduledAt:step.scheduledAt.toISOString(),sendByAt:step.sendByAt.toISOString(),whyThisTime:step.whyThisTime}))};
+      return compositionRepository.editSchedule(id,composition,operatorId);
     },
 
     async review(id: string) {

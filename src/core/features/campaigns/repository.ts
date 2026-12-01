@@ -11,6 +11,7 @@ import { campaignClaimProjection } from './campaign-claim-projection';
 import { campaignAttribution } from './campaign-attribution';
 import { readCampaignCalendar } from './calendar-repository';
 import type { CalendarView } from './calendar';
+import { moveScheduledStep, type CalendarMove } from './edit-schedule';
 
 import type { Database } from '@/core/platform/db/client';
 
@@ -95,6 +96,8 @@ export function createCampaignRepository(database: Database,sizeOptions:Advisory
     listCampaigns: createCampaignListRepository(database),
     calendar: (view: CalendarView, day: string | undefined, timezone: string, now: Date) =>
       readCampaignCalendar(database, view, day, timezone, now),
+    moveScheduledStep: (id: string, move: CalendarMove, operatorId: string, timezone: string, now: Date) =>
+      moveScheduledStep(database, id, move, operatorId, timezone, now),
 
     getCampaign(id: string) {
       return database.query.campaigns.findFirst({ where: eq(campaigns.id, id) });
