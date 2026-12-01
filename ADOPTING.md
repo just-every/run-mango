@@ -75,8 +75,9 @@ place during the rehearsal.
 
 Between `v0.5.2` and `v0.5.3`, upstream changed mail input handling, upgraded
 rer and refreshed the bundled agent door. The release has no new migrations.
-Atlas's edits to the product configuration and Lobby CSS apply cleanly. A
-fork that regenerated its source lock for those edits and the upstream release
-both change the lock, so merge the source and regenerate it from the resulting
-tree. Reuse the backup for the same source revision first if the update also
-changes schema.
+The Atlas product configuration and Lobby CSS merged cleanly in this
+rehearsal. Both sides updated different source lock entries, and the
+automatic merge passed the lock check before
+regeneration. Shared edits to a locked file can still conflict. Use the
+resolution steps above when they do. Rehearse recovery on the same source
+revision first if the update also changes schema.

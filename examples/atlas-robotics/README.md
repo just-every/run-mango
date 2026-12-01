@@ -17,11 +17,11 @@ example uses synthetic addresses and a fictitious postal address.
    `owner@atlas-robotics.test`. In **Set up your sender identity**, save
    **Atlas Robotics**, `field-notes@atlas-robotics.test`,
    `warehouse-team@atlas-robotics.test` and **Atlas Robotics, 1 Example
-   Strasse, 10115 Berlin, Germany**. Under **Audience → Signup settings**,
+   Strasse, 10115 Berlin, Germany**. Under **Audience → Signup-form settings**,
    set the newsletter frequency to **Monthly — robot rollout notes,
    warehouse floor lessons, and maintenance updates.** Visit `/subscribe`
    signed out to see the sender and wording. The Lobby uses Atlas blue.
-3. In **Settings → Custom properties**, create a **List** property
+3. In **Settings → Custom properties**, create a **List of values** property
    labelled **Warehouse region** with key `warehouse_region`, and enter
    `DACH; Benelux; Nordics` in the options field. Under **Audience → Add a contact
    by hand**, record a synthetic contact with genuine test consent evidence

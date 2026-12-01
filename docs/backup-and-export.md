@@ -76,7 +76,8 @@ are excluded. A restored installation observes its own first scheduler tick.
    exits 2. If you are rehearsing an upgrade, compare the restored records and
    assets you rely on after migration. Schema or backfill changes can change
    the content hash.
-5. Run `rer setup` with the owner email saved in the local settings. Start with
+5. Run `rer setup --owner-email OWNER_EMAIL` using the owner email saved in the
+   local settings. Start with
    `rer dev` and use its new private sign-in. Check the sender settings, a known
    contact with consent and an opt-out, and a campaign with an original image.
    Re-establish teammate access and provider connections separately. Sender
