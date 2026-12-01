@@ -125,6 +125,11 @@ Set `storeTimezone` to your IANA zone and optionally set
 23:59 if you omit the setting. The schedule editor and API use the chosen
 local date, and an explicit deadline must follow the resolved send time.
 
+Before committing intentional changes to your own copy, review
+`pnpm run source:changes` and regenerate its source lock with
+`pnpm run source:lock`. For the managed quick checks, run `rer build` before
+`pnpm run verify:managed` so the integration check has a fresh Worker build.
+
 ## Source synchronization
 
 `POST /api/store/sync` requires a native operator session and production Origin preflight, validates a declared source/provider, and returns `202 queued` with a durable run ID. The Store page shows saved pages/records and offers resume or explicit restart. Workers save a cursor after each fully ingested page and continue in chunks of ten; a pending chunk is acknowledged only after the queue accepts a new continuation carrying the same run ID. This transfers the remaining work without consuming the failure retry allowance or claiming completion. Failed continuation acceptance and busy work retry. Terminal completion and supersession acknowledge directly. A repeated cursor fails visibly. Full freshness is recorded atomically with the final checkpoint.

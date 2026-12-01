@@ -1167,7 +1167,7 @@
       "executable": false
     },
     "examples/juniper-legal/README.md": {
-      "sha256": "f0de58655f485eba02191fab9d73b5bcde9fae981e46a881b2373d0b69cd0e56",
+      "sha256": "e9e2d57775109d0bf1cee70c41f8344ce084a9c9a9e3ecdde4c43bd43c483f38",
       "executable": false
     },
     "extensions/mango-pixel/INSTALL.md": {
@@ -1775,11 +1775,11 @@
       "executable": false
     },
     "public/rer-theme.css": {
-      "sha256": "d7e9a41f2be57749416c21f1310b1a02d4dbee0f73a9701727e70bef9eeb0ae9",
+      "sha256": "d80f52bb6e8535d93c4fae8ebb2d12c9ae2122e968011466c4652a8ab6ad5ac3",
       "executable": false
     },
     "README.md": {
-      "sha256": "82ceaa549a729715c22f276ad6818dc8c8930e56011ac4f9de1a51ce60ef1202",
+      "sha256": "d9d07a1b901498268a553f55ed803a9d9aad0d8f88f03b5161b58fda563b4ee4",
       "executable": false
     },
     "release-history/0.5.0.json": {
@@ -1819,7 +1819,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "a838513186828ac8f59ddb08af86c8d3496951358791b4c003f5c7dd36bb484a",
+      "sha256": "caff4787222be3b0405feaa3c159eec572a4b40f582568ec3fa443286c2b1a14",
       "executable": false
     },
     "sample-data/initial.json": {
@@ -2935,7 +2935,7 @@
       "executable": false
     },
     "src/core/app/client/setup-page.tsx": {
-      "sha256": "63157f4dd1f324fceef2fb306d593a93c7e740771e4203d0a5b8b5ea1c586f5a",
+      "sha256": "3b4f90c309a96454fdfc7607a0d50d9df5e207a4c7f514552fa31fe0b664fdc8",
       "executable": false
     },
     "src/core/app/client/styles.css": {
@@ -3763,7 +3763,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/subscribe-page.tsx": {
-      "sha256": "6e27517ded2cc5a47cde4cf0686845b29cce23e2a7898d3d54c83d9ff6d8854e",
+      "sha256": "aa77fbe3bd355e095bc34408d122d288fe5b194e6f08a293421b492a184ed94f",
       "executable": false
     },
     "src/core/features/audience/ui/use-archive-import.ts": {

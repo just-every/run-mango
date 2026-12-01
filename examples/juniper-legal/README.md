@@ -47,11 +47,11 @@ Mango defines typed properties through its authenticated settings API. In the si
 Reload **Audience**, then use **Add a contact by hand**. As a sample, add Alex Morgan (`alex@example.test`) with **Workplace policies** selected. Enter `CA` and record synthetic permission given in writing at an earlier time, with the source and wording supplied by the sample scenario. Local double opt-in can leave the contact pending. The contact's interest is visible in the table regardless of its subscription state.
 
 1. Under **Search contacts**, choose **Property value**, enter `newsletter_interests` as the key and `Workplace policies` as the value. The matching rows show their interests.
-2. Select the matching rows and run **Export selected contacts**. When the job finishes, download the CSV and check its `property:newsletter_interests` column.
+2. Select the matching rows. Choose **Export selected contacts** under **Bulk action** and click **Apply to selection**. When the job finishes, download the CSV and check its `property:newsletter_interests` column.
 3. A historical contact with no saved value has an empty CSV cell. The full audience portability export and complete local archive remain the backup paths.
 
 ## Check the campaign default
 
-Start a **Blank newsletter**, open its schedule and choose a local send time before 17:00. The step uses `America/Toronto` and proposes 17:00 on that day as its send-by deadline. For a later send, enter an explicit deadline after the send time. The API uses the same default when a step omits its deadline. Saving a draft still requires a later approval before delivery.
+Start a **Blank newsletter**, then choose a local send time before 17:00 under **Selected channel steps**. The step uses `America/Toronto` and proposes 17:00 on that day as its send-by deadline. For a later send, enter an explicit deadline after the send time. The API uses the same default when a step omits its deadline. Saving a draft still requires a later approval before delivery.
 
 Juniper's three choices live in the example overlay and authenticated settings. Mango supplies the reusable branding, audience-column and schedule hooks. This local example uses no live sender or marketing provider.

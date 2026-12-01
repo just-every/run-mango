@@ -87,7 +87,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
   const success = message ? (
     <div className="subscribe-success">
       <p className="subscribe-confirmation" role="status">{message}</p>
-      <Art label="An envelope with a Mango stamp, postmarked yes" className="subscribe-success-art">
+      <Art label="An envelope postmarked yes" className="subscribe-success-art">
         <Envelope className="subscribe-success-envelope" seed={71} postmark={{ rim: 'YES' }} lines={false} />
       </Art>
     </div>
