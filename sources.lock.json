@@ -1003,7 +1003,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6ea16f38b35826de284c9968b12d28519f7f2fe278f60d1e80bc45276bc26c78",
+      "sha256": "f2bf58809af32d1ab54b4a6e5fddcf9695100a874f7441527baaa74b82274d50",
       "executable": false
     },
     "agent-surface.json": {
@@ -1039,7 +1039,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e4165deb1677b6fba1fea328fd351089524b881c96ddfb89b565733af793556c",
+      "sha256": "1fed84a10d3e77bb0894bb4374990261ac5e57cbf8db167b3c56a88386b74f05",
       "executable": false
     },
     "DEMO.md": {
@@ -2695,7 +2695,7 @@
       "executable": false
     },
     "scripts/verification/plan.mjs": {
-      "sha256": "73b96972446bee66dc7d4fc70328eca5f61142c4e637f94a29135e3f173753b4",
+      "sha256": "6e54c810152708eb4bade40fbe05c0ec979e215ea23d5ae8285d9eba77978308",
       "executable": false
     },
     "scripts/verification/public-timing.mjs": {
@@ -3083,7 +3083,7 @@
       "executable": false
     },
     "src/core/app/page-resources.ts": {
-      "sha256": "98734ef09d614b21576e0909b1f569a69b262b7b30657765d58e09b5ab02922a",
+      "sha256": "f79ad67727f19c8875dd714c3a9e92bb6b7c16e58565efbc9f4f10a1e03c50e6",
       "executable": false
     },
     "src/core/app/private-preloads.d.ts": {
@@ -3815,7 +3815,7 @@
       "executable": false
     },
     "src/core/features/auth/permissions.ts": {
-      "sha256": "029a8b39ba1b317d6cd5a0fc3d5a9a0b94e6f99a44b169199bd58522e083bfa2",
+      "sha256": "84eb63e27a05a4516bf1ba2edf3b36611d8ba4b08e6b95ea0192b59a901c9c39",
       "executable": false
     },
     "src/core/features/auth/product-roles.ts": {
@@ -4687,19 +4687,31 @@
       "executable": false
     },
     "src/core/features/flows/graph.ts": {
-      "sha256": "3549d5cf0c20b24cd2520ff5524f23d57a593e71b9dfcbf7c88b74ecf7b06dec",
+      "sha256": "8c8ddf51a208d43b77af98593301e76b0fcfb5b4d42406b4df87e49603638907",
       "executable": false
     },
     "src/core/features/flows/page.tsx": {
-      "sha256": "6eeb93859f259ef963cfd8646745de43b37254acbe39ca8517ff9218c875ae52",
+      "sha256": "ab2cb2120827a1d8e065749c8842d3df0b20933964f924c9b464d3d4ad30b168",
       "executable": false
     },
     "src/core/features/flows/routes.ts": {
-      "sha256": "41ee3e50d7f28a4232a6b9eb0798c82be9af10b74cd3723a683beaefb0d4b41f",
+      "sha256": "13267e40d07cbbb2c41dc60329d698b988f02360a3c5beff295b7bf561818a46",
+      "executable": false
+    },
+    "src/core/features/flows/starter-library-panel.tsx": {
+      "sha256": "039a51cad75ead730b1134ca3c96444e2783b2040bcee896a1eeb3ca847b1070",
+      "executable": false
+    },
+    "src/core/features/flows/starter-library.ts": {
+      "sha256": "c94ba6e660ce89ddf77c33204fab773b9386cc98b0b05d103035da3512ffd72d",
+      "executable": false
+    },
+    "src/core/features/flows/starters.ts": {
+      "sha256": "36347693afd15ec08ff0b3fdc20b48e57ab3a8f6fc89b9df36f5068d257af9e3",
       "executable": false
     },
     "src/core/features/flows/styles.css": {
-      "sha256": "082d126d266ac5650306894203448b338c9b96c766ff5ba602cdb1da3a3c8a37",
+      "sha256": "a51fe0f7b1b49239d3cf499a2c881b442da48fd7638a044c4530b111c4a2b5ca",
       "executable": false
     },
     "src/core/features/health/queue-probe.ts": {
@@ -9506,6 +9518,10 @@
       "sha256": "09eb78c760af26ac6c7777009aa3617c385eccfa424d6d087d5072d899188045",
       "executable": false
     },
+    "tests/go-live/flow-starters.journeys.ts": {
+      "sha256": "15fec35fbbe73bdcb885da82f895ac042582a8c872c9273d9d45bc86400e261c",
+      "executable": false
+    },
     "tests/go-live/go-live.flow.ts": {
       "sha256": "3ff7e773fb25d0b0b1218c32577f3fab0d37395f5dc5f95af45753ca4df01a53",
       "executable": false
@@ -9703,7 +9719,7 @@
       "executable": false
     },
     "tests/go-live/roles.journeys.ts": {
-      "sha256": "1a0b2625ec9c500d1c7d1ff14235b9918b086015f5fbad5dafd36581c7023759",
+      "sha256": "0b5e93dab858e7a87ae5ab59a2c7c40e42a099b656b3335183aba07f05e593ea",
       "executable": false
     },
     "tests/go-live/saved-report-journey.ts": {

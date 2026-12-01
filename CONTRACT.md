@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 8 | 101 | 97 | 206 |
+| All | 35 | 184 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4260,7 +4260,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `FLOW-009` | Per-send rechecks | target | missing |  | not implemented |
 | `FLOW-010` | Exactly-once execution | target | missing |  | not implemented |
 | `FLOW-011` | Pause, manual review and stop | target | missing |  | not implemented |
-| `FLOW-012` | Flow library | target | missing |  | not implemented |
+| `FLOW-012` | Flow library | target | partial | `tests/go-live/flow-starters.journeys.ts` — “[FLOW-012] lifecycle starters estimate recent volume and save editable drafts without delivery authority.” The Flows page loads editable welcome and abandoned-checkout starters with explained timings and trailing seven-day estimates from this installation’s email confirmations and recorded checkout abandonments. The checkout draft reloads with three emails, an order goal and seven-day relevance. Saving creates no enrollments, dispatches or mail handoffs. | The remaining starters, frequency settings and 30-day skip counts, frequency behavior during execution, and activation remain open. |
 | `FLOW-013` | Flow analytics and path inspection | target | missing |  | not implemented |
 | `FLOW-014` | Priority and cross-message frequency | target | missing |  | not implemented |
 | `FLOW-015` | Sequences | target | missing |  | not implemented |
