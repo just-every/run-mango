@@ -18,7 +18,7 @@ export function SubjectTestSummary({test, endsAt, result, closed = false, showOu
   return <section className="panel subject-test-summary" aria-label="Subject-line test">
     <h2>Subject-line test</h2>
     <p>{test.audiencePercent}% of the eligible audience tests these subjects for {test.durationMinutes} minutes. The rest are scheduled to receive the unique leader if it reaches {test.minimumClickPercent}% click rate, or the default if it falls short or ties.</p>
-    <p>Click rate counts recipients with a recorded human click out of accepted test emails. The selection uses observed rates and does not measure statistical confidence.</p>
+    <p>Click rate counts recipients with a recorded human click out of accepted test emails.</p>
     {endsAt && <p>Test cutoff <time dateTime={endsAt}>{formatDate(endsAt)}</time></p>}
     <ol>
       {test.subjects.map((subject, variant) => {

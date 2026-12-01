@@ -38,7 +38,7 @@ const settled = async <T,>(save: Promise<T>) => {
 export function createCampaignRoutes(service: ReturnType<typeof createCampaignService>, authoring: ReturnType<typeof createAuthoringService>, mediaOrigin: string,
   refreshChecks: (campaignId: string, revisionId: string) => Promise<{kind: string}>) {
   const routes = new Hono<{Variables:AuthVariables}>();
-  function subjectTestReport<T extends {results?: CampaignResults}>(detail: T, canReadReports: boolean) {
+  function subjectTestReport<T extends {campaign: unknown; results?: CampaignResults}>(detail: T, canReadReports: boolean) {
     if (canReadReports || !detail.results?.steps.some(step => step.subjectTestResult)) return detail;
     return {...detail, results: {...detail.results,
       steps: detail.results.steps.map(({subjectTestResult: _, ...step}) => step),
@@ -80,7 +80,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     const parsed = readParams(context, identifier);
     if ('error' in parsed) return parsed.error;
     const detail = await service.proposalDetail(parsed.data.id);
-    return detail ? context.json({ ...subjectTestReport(detail, hasPermission(context.get('operator').role, 'report.read')), mediaOrigin }) : context.json({ error: 'not_found' }, 404);
+    return detail ? context.json({ ...detail, mediaOrigin }) : context.json({ error: 'not_found' }, 404);
   });
   routes.post('/campaigns', async context => {
     const body = await readJson(context, createDraftSchema);
@@ -114,7 +114,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     const parsed = readParams(context, identifier);
     if ('error' in parsed) return parsed.error;
     const detail = await service.campaignDetail(parsed.data.id);
-    return detail ? context.json({ ...detail, mediaOrigin }) : context.json({ error: 'not_found' }, 404);
+    return detail ? context.json({ ...subjectTestReport(detail, hasPermission(context.get('operator').role, 'report.read')), mediaOrigin }) : context.json({ error: 'not_found' }, 404);
   });
   routes.post('/campaigns/:id/edit-schedule',async context=>{
     const outcome=await settled(service.editSchedule(context.req.param('id'),context.get('operator').id));

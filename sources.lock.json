@@ -4171,7 +4171,7 @@
       "executable": false
     },
     "src/core/features/campaigns/routes.ts": {
-      "sha256": "1b346c65a16bbe1787f42f6088b31c8ae2e6d3e969b909983001be522633dca9",
+      "sha256": "f62e75c512e5941bf7fb25583ac30b15bf93ee75d05cf892b048c307f0a29eb3",
       "executable": false
     },
     "src/core/features/campaigns/saved-email-size.ts": {
@@ -4423,7 +4423,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/subject-test-summary.tsx": {
-      "sha256": "06e55a0a7a543baf3c6bccd4cbcd3dd8eec5369005ff76bb1acfede4a15032e0",
+      "sha256": "848dac395fcaa477bceb6300a0279aabe432fdf49b0cff98ca594b28c6298ff8",
       "executable": false
     },
     "src/core/features/campaigns/ui/test-send-history.tsx": {
