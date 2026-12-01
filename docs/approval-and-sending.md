@@ -8,7 +8,7 @@ In the draft editor, **Selected channel steps** holds the schedule. Choose **Add
 
 - **IANA time zone**, which starts as your store time zone (`storeTimezone` in `src/ext/config.ts`, Australia/Brisbane by default);
 - **Local send date and time**, with a read-only **Resolved UTC send instant**;
-- **Local send-by date and time**, which defaults to 23:59 on the chosen day, with its own resolved UTC instant;
+- **Local send-by date and time**, with its own resolved UTC instant. The default is 23:59 on the chosen day unless the installation sets `defaultSendByLocalTime`. If the default falls at or before the send time, enter a later deadline;
 - **Why this time**, a short required note.
 
 A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "send window closed". Once Cloudflare activates the schedule, Mango looks for due steps every five minutes, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.

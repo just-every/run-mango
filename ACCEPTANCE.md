@@ -839,7 +839,7 @@ Core · published · **partial** · Rules D-1, D-3
 1. Each step stores its IANA time zone and resolved UTC instant.
 2. A nonexistent or ambiguous daylight-saving local time is rejected until an unambiguous instant is chosen.
 3. The default resolves the operator-selected local time in the store time zone.
-4. Local dates use the configured IANA store zone independently of the browser zone, and resolved UTC fields are read-only; the deadline defaults to 23:59 on the chosen local day.
+4. Local dates use the configured IANA store zone independently of the browser zone, and resolved UTC fields are read-only. The deadline defaults to 23:59 on the chosen local day unless the installation configures another local time.
 5. UI and API refuse nonexistent and ambiguous times, including non-hour daylight-saving transitions.
 6. Existing clients may still supply an explicit instant with its IANA zone; supplied local and UTC values must agree.
 
@@ -895,7 +895,7 @@ Core · published · **done** · Rules D-1, D-3
 **Requirement.** Steps never begin sending after their send-by deadline.
 
 **Acceptance.**
-1. Each step has a send-by instant defaulting to the end of its scheduled local day.
+1. Each step has a send-by instant. When omitted, the editor and API use the installation's send-by time on the scheduled local day, or 23:59 if no time is configured. An explicit deadline must be later than the send instant.
 2. A recipient-step not handed off by that instant is skipped with a deadline-passed reason.
 3. A step whose deadline passed before dispatch begins sends nothing.
 

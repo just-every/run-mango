@@ -119,12 +119,17 @@ The installed Lobby uses the configured organization name in its shared
 purpose text. Keep the `{deployment}` placeholder if you edit that text in
 `src/identity.ts`, since the run-site identity validator requires it.
 
-Define typed contact fields with the authenticated
-`POST /api/settings/properties` API. List their stable keys in
+Define typed contact fields under **Settings → Custom property definitions** or
+with the authenticated `POST /api/settings/properties` API. List their stable keys in
 `audiencePropertyKeys` to show them on manual entry, Audience rows, and the
 selected contacts CSV. Existing property search works by key and value.
 Properties remain optional and separate from marketing consent. An unregistered
-key is omitted until you define it.
+key is omitted until you define it. Selected CSV property cells carry JSON so
+values such as lists and minor-unit money can be reinstated without parsing
+display text. To import a selection, register matching definitions in the
+destination and choose **CSV: non-subscribed**. Review reports source contact
+IDs, unmapped values and subscription statuses it cannot restore. Use **Export
+audience** for the consent ledger and a complete local archive for backup.
 
 Set `storeTimezone` to your IANA zone and optionally set
 `defaultSendByLocalTime` in 24-hour `HH:mm` format. A new deadline defaults to

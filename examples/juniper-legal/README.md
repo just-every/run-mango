@@ -19,7 +19,14 @@ Open `/subscribe` to see the Juniper name, green primary action and Ontario empl
 
 ## Register and use the newsletter interest field
 
-Mango defines typed properties through its authenticated settings API. In the signed-in owner tab, run this in the browser console. It uses the current session and can be rerun in the same installation.
+In **Settings → Custom property definitions**, add the List property
+**Newsletter interests** with key `newsletter_interests` and the options
+**Workplace policies**, **Terminations** and **Accommodations**. Use the same
+key in every Juniper installation that should import these values.
+
+For scripted setup, the same definition can be registered through the
+authenticated settings API. In the signed-in owner tab, run this in the browser
+console. It uses the current session and can be rerun in the same installation.
 
 ```js
 {
@@ -47,8 +54,8 @@ Mango defines typed properties through its authenticated settings API. In the si
 Reload **Audience**, then use **Add a contact by hand**. As a sample, add Alex Morgan (`alex@example.test`) with **Workplace policies** selected. Enter `CA` and record synthetic permission given in writing at an earlier time, with the source and wording supplied by the sample scenario. Local double opt-in can leave the contact pending. The contact's interest is visible in the table regardless of its subscription state.
 
 1. Under **Search contacts**, choose **Property value**, enter `newsletter_interests` as the key and `Workplace policies` as the value. The matching rows show their interests.
-2. Select the matching rows. Choose **Export selected contacts** under **Bulk action** and click **Apply to selection**. When the job finishes, download the CSV and check its `property:newsletter_interests` column.
-3. A historical contact with no saved value has an empty CSV cell. The full audience portability export and complete local archive remain the backup paths.
+2. Select the matching rows. Choose **Export selected contacts** under **Bulk action** and click **Apply to selection**. When the job finishes, download the CSV. The `property:newsletter_interests` cell contains a JSON list, such as `["Workplace policies"]`. A contact with no saved value has an empty cell.
+3. To import the selection into another Juniper installation, register the same definition there, upload the file in **Import contacts** and choose **CSV: non-subscribed**. Review shows the fields and subscription statuses it cannot restore. For example, a pending email has no confirmation evidence in this file. Use **Export audience** for the consent ledger and a complete local archive for backup.
 
 ## Check the campaign default
 

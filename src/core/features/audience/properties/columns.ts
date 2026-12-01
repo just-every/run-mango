@@ -9,7 +9,7 @@ export type AudiencePropertyColumns = {
 };
 
 /** Resolve configured columns from the same ledger as contact detail and search. */
-export async function audiencePropertyColumns(db: D1Database, ids: string[]): Promise<AudiencePropertyColumns> {
+export async function audiencePropertyColumns(db: D1Database, ids: string[], format: 'display' | 'csv' = 'display'): Promise<AudiencePropertyColumns> {
   const keys = productConfig.audiencePropertyKeys;
   if (!keys?.length) return {};
 
@@ -21,8 +21,9 @@ export async function audiencePropertyColumns(db: D1Database, ids: string[]): Pr
   if (!propertyColumns.length) return {};
 
   const propertyValues: NonNullable<AudiencePropertyColumns['propertyValues']> = {};
-  for (let offset = 0; offset < ids.length; offset += 200) {
-    const batch = ids.slice(offset, offset + 200);
+  // Keep even a 50,000-row selection below D1's Free per-invocation query limit.
+  for (let offset = 0; offset < ids.length; offset += 2500) {
+    const batch = ids.slice(offset, offset + 2500);
     const bindings = JSON.stringify(batch);
     const [profiles, journal] = await db.batch<{ contact_id: string; fields_json: string; detail: string; kind: string }>([
       db.prepare('SELECT contact_id, fields_json FROM integration_contact_profiles WHERE contact_id IN (SELECT value FROM json_each(?))').bind(bindings),
@@ -40,8 +41,12 @@ export async function audiencePropertyColumns(db: D1Database, ids: string[]): Pr
     for (const id of batch) {
       const fields = propertyFields(fieldsByContact.get(id) ?? {}, historyByContact.get(id) ?? []);
       propertyValues[id] = Object.fromEntries(propertyColumns.map(definition => {
-        const value = formatProperty(definition, readTypedProperty(definition, fields).value);
-        return [definition.key, value ?? ''];
+        const {value, error} = readTypedProperty(definition, fields);
+        if (format === 'csv') {
+          // Preserve the original value of invalid legacy data so import can report it.
+          return [definition.key, JSON.stringify(error ? fields[definition.key] : value ?? undefined) ?? ''];
+        }
+        return [definition.key, formatProperty(definition, value) ?? ''];
       }));
     }
   }

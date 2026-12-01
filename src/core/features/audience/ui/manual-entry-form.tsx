@@ -15,7 +15,7 @@ export function ManualEntryForm({listedProperties = [], onSaved}: {
  const [listedValues,setListedValues]=useState<Record<string,PropertyValue>>({});
  if(!data)return <section className="panel"><h2>Add a contact by hand</h2><p role={error?'alert':undefined}>{error||'Loading consent settings…'}</p></section>;
  async function submit(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(!data)return;setBusy(true);setNotice('');setContactId('');const form=new FormData(event.currentTarget),value=(key:string)=>String(form.get(key)??'');
+  event.preventDefault();if(!data)return;setBusy(true);setNotice('');setContactId('');const formElement=event.currentTarget,form=new FormData(formElement),value=(key:string)=>String(form.get(key)??'');
   let saved=false;
   try{
    const instant=(local:string)=>{const resolved=resolveLocalInstant(local,zone);if(resolved.status!=='resolved')throw new Error(`${resolved.detail} Choose another time.`);return resolved.instant;};
@@ -42,6 +42,7 @@ export function ManualEntryForm({listedProperties = [], onSaved}: {
     setContactId(result.contact.id);outcomes.push(sms?'SMS permission recorded; the phone stays pending until its confirmation reply.':result.contact.emailStatus==='subscribed'?'Email subscribed with operator-recorded evidence.':'Email permission recorded; confirmation is required.');
    }
    setNotice(outcomes.join(' '));
+   formElement.reset();setProperties([]);setListedValues({});setEmail(true);setSms(false);
   }catch(error){setNotice(error instanceof Error?error.message:'The entry could not be saved.');}finally{setBusy(false);if(saved)onSaved();}
  }
  const when=()=>localDateTime(new Date(Date.now()-60000).toISOString(),zone);

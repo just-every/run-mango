@@ -18,7 +18,7 @@ To put Mango online, use the [hosting guide](https://run-mango.com/docs/hosting)
 
 ## Choose the local owner
 
-To choose the owner yourself, work from the checkout. The one line installs `rer` once per computer. The checkout's `package.json` pins rer, Node and pnpm. If their automatic downloads fail, use the [npm registry fallback](https://github.com/just-every/run-mango#when-tool-downloads-fail). Run from the project root and supply your own owner email. `rer dev` alone also works in a fresh clone: it installs, sets up a local owner and picks a free port for you.
+To choose the owner yourself, work from the checkout. The one line installs `rer` once per computer. The checkout's `package.json` pins rer, Node and pnpm. If their automatic downloads fail, follow **When tool downloads fail** in the checkout's README. Run from the project root and supply your own owner email. `rer dev` alone also works in a fresh clone: it installs, sets up a local owner and picks a free port for you.
 
 ```bash
 rer install

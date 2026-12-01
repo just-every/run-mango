@@ -1,7 +1,9 @@
 import type { Revision, RevisionLink, Step } from '@/core/app/client/lib/types';
 
 export type DraftLink = Pick<RevisionLink, 'label' | 'destinationUrl'>;
-export type DraftStep = Pick<Step, 'channel' | 'timezone' | 'scheduledAt' | 'sendByAt' | 'whyThisTime'> & {localScheduledAt?:string; localSendByAt?:string};
+export type DraftStep = Pick<Step, 'channel' | 'timezone' | 'scheduledAt' | 'sendByAt' | 'whyThisTime'> & {
+  localScheduledAt?: string; localSendByAt?: string; usesDefaultDeadline?: boolean;
+};
 export type DraftComposition = Pick<
   Revision,
   | 'inclusionRuleJson'

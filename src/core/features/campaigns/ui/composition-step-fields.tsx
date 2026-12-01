@@ -11,15 +11,17 @@ export function CompositionStepFields({steps, setSteps}: {steps:DraftComposition
   const update = (index:number, changes:Partial<DraftStep>) => setSteps(steps.map((step,i)=>i===index?{...step,...changes}:step));
   const localChange = (index:number, step:DraftStep, local:string, deadline=false) => {
     const resolved = resolveLocalInstant(local,step.timezone);
-    if (deadline) update(index,{localSendByAt:local,sendByAt:resolved.status==='resolved'?resolved.instant:''});
+    if (deadline) update(index,{localSendByAt:local,sendByAt:resolved.status==='resolved'?resolved.instant:'',usesDefaultDeadline:false});
     else {
       const previousSend=step.localScheduledAt ?? localDateTime(step.scheduledAt,step.timezone);
       const previousDeadline=step.localSendByAt ?? localDateTime(step.sendByAt,step.timezone);
       const cutoff = productConfig.defaultSendByLocalTime ?? defaultSendByLocalTime;
-      const end = previousDeadline && previousDeadline !== `${previousSend.slice(0,10)}T${cutoff}`
-        ? previousDeadline : `${local.slice(0,10)}T${cutoff}`;
+      const usesDefaultDeadline = productConfig.defaultSendByLocalTime
+        ? step.usesDefaultDeadline ?? !previousDeadline
+        : !previousDeadline || previousDeadline === `${previousSend.slice(0,10)}T${cutoff}`;
+      const end = usesDefaultDeadline ? (local ? `${local.slice(0,10)}T${cutoff}` : '') : previousDeadline;
       const endResolved=resolveLocalInstant(end,step.timezone);
-      update(index,{localScheduledAt:local,scheduledAt:resolved.status==='resolved'?resolved.instant:'',localSendByAt:end,sendByAt:endResolved.status==='resolved'?endResolved.instant:''});
+      update(index,{localScheduledAt:local,scheduledAt:resolved.status==='resolved'?resolved.instant:'',localSendByAt:end,sendByAt:endResolved.status==='resolved'?endResolved.instant:'',usesDefaultDeadline});
     }
   };
   // The document can hydrate before this streamed editor subtree. Native edits
