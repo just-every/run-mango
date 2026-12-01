@@ -9315,7 +9315,7 @@
       "executable": false
     },
     "tests/docs.spec.ts": {
-      "sha256": "5b0dcc1e61455cbef62373f9701d6875279281311bacbfb2c9519943e2efd58b",
+      "sha256": "5982d3b6a21b256830acbe58f37544d812d3010c925a07d54ecdb875f5a75b4a",
       "executable": false
     },
     "tests/evidence/allowed-host-approved-1440.png": {

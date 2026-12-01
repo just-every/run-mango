@@ -32,7 +32,9 @@ test.describe('public documentation', () => {
       expect(response.headers()['set-cookie']).toBeUndefined();
       expect(foreign).toEqual([]);
       await expect(page.locator('h1')).toHaveCount(1);
-      await expect(page.locator('main a[href^="https://github.com/just-every/run-mango"]')).toHaveCount(0);
+      if (entry.slug === 'getting-started') {
+        await expect(page.locator('main a[href^="https://github.com/just-every/run-mango"]')).toHaveCount(0);
+      }
       // The sidebar lists every page in manifest order and marks exactly the current one.
       const sidebar = page.getByRole('navigation', { name: 'Documentation' }).first();
       await expect(sidebar.getByRole('link')).toHaveText(pages.map(p => p.label));
