@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 /** Channels-only clients represent one step per selected channel. */
 export const authoringAudienceSchema = z.object({
+  campaignId: z.string().min(1).max(160).optional(),
   inclusionRuleJson:z.string().max(20_000),
   exclusionRulesJson:z.string().max(20_000),
   channels:z.array(z.enum(['email','sms'])).min(1).max(2),

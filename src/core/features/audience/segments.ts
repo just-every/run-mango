@@ -7,6 +7,7 @@ import { readJson, readParams } from '@/core/api/input';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import { completeInclusionRuleSchema, completeExclusionRuleSchema, flattenPredicates } from '@/core/features/lifecycle/rules';
 import { audienceRuleFields } from '@/core/features/campaigns/audience-rule-labels';
+import { campaignActivityLinks, campaignActivityOptions } from './campaign-activity-facts';
 
 const bodySchema = z.object({name:z.string().trim().min(1).max(160),
   inclusionRuleJson:z.string().max(20_000),exclusionRulesJson:z.string().max(20_000),
@@ -22,6 +23,14 @@ export type SavedSegment={id:string;name:string;inclusionRuleJson:string;exclusi
 const columns='id,name,inclusion_rule_json AS inclusionRuleJson,exclusion_rules_json AS exclusionRulesJson,created_at AS createdAt,updated_at AS updatedAt';
 export function createSegmentRoutes(database:D1Database) {
   const routes=new Hono<{Variables:AuthVariables}>();
+  routes.get('/audience/campaign-activity', async context =>
+    context.json({campaigns: await campaignActivityOptions(database, new Date())}));
+  routes.get('/audience/campaign-activity/:id/links', async context => {
+    const params = readParams(context, identifier);
+    if ('error' in params) return params.error;
+    const {id} = params.data;
+    return context.json({campaignId: id, links: await campaignActivityLinks(database, id, new Date())});
+  });
   routes.get('/audience/segments',async context=>context.json({segments:(await database.prepare(`SELECT ${columns} FROM audience_segments ORDER BY name,id`).all<SavedSegment>()).results}));
   routes.post('/audience/segments',async context=>{
     const body=await readJson(context,bodySchema);if('error' in body)return body.error;

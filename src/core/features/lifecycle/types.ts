@@ -64,6 +64,7 @@ export type EligibilityResult =
 
 export interface LifecycleAudience {
   resolveFrozenCandidates(input: {
+    campaignId?: string;
     dormancyPolicyJson?:string;
     inclusionRule: unknown;
     exclusionRules: unknown[];
@@ -83,6 +84,7 @@ export interface LifecycleAudience {
     | { status: 'stale' | 'unavailable'; sourceTypes: string[]; detail: string; sourceIssues?: Array<{sourceType: string; reason: string}>; observedExclusions?: Array<{reason:string;count:number}> }
   >;
   recheckHandoffEligibility(input: {
+    campaignId?: string;
     dormancyPolicyJson?:string;
     contactId: string;
     channel: Channel;

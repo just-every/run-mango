@@ -63,6 +63,8 @@ export const recipientSteps = sqliteTable(
     uniqueIndex('recipient_steps_once_idx').on(table.revisionId, table.stepId, table.contactIdentityKey),
     index('recipient_steps_dispatch_idx').on(table.stepId, table.transportDisposition, table.nextAttemptAt),
     index('recipient_steps_reconcile_idx').on(table.transportDisposition, table.reconcileUntil),
+    index('recipient_steps_segment_activity_idx').on(table.contactId, table.campaignId),
+    index('recipient_steps_segment_sent_idx').on(table.campaignId, sql`COALESCE(${table.handedOffAt}, ${table.providerAcceptedAt}, ${table.deliveredAt})`),
   ],
 );
 

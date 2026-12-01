@@ -6,6 +6,9 @@ const ruleValue = z.union([z.string(), z.number(), z.boolean(), z.array(z.string
 export const eventFilterSchema = z.object({field:z.string().min(1).max(160),comparator,value:ruleValue});
 export const contactRuleFields = ['id','email','displayName','emailStatus','smsStatus','property','tags','usState','zip','distanceMiles','consent','topic','clicked','paidMember',
   'rfmStage','rfmRecencyDays','rfmRecencyScore','rfmFrequency','rfmFrequencyScore','rfmMonetaryScore','rfmMonetaryMinor'] as const;
+export const campaignActivities = ['sent', 'delivered', 'clicked', 'did-not-click', 'clicked-link'] as const;
+export const recentCampaignActivities = ['sent', 'clicked', 'did-not-click'] as const;
+export const maxRecentCampaigns = 50;
 const predicate = z.object({
   sourceType,
   field: z.string().min(1).max(160),
@@ -18,10 +21,26 @@ const predicate = z.object({
   topicId:z.string().trim().min(1).max(160).optional(),
   originZip:z.string().regex(/^\d{5}$/).optional(),
   currency:z.string().regex(/^[A-Z]{3}$/).optional(),
+  activity: z.enum(campaignActivities).optional(),
+  campaignMatch: z.enum(['any','all']).optional(),
+  linkId: z.string().max(160).optional(),
+  campaignName: z.string().max(250).optional(),
+  linkLabel: z.string().max(500).optional(),
 }).superRefine((value, context) => {
   const issue=(message:string)=>context.addIssue({code:'custom',message});
   if(['on','before','after','within_last','not_within_last'].includes(value.comparator)&&!(value.sourceType==='contact'&&value.field==='property'))issue('Date comparisons require a defined contact property.');
-  if(value.sourceType==='campaign'&&(value.field!=='followup'||value.comparator!=='eq'||typeof value.value!=='string'||!value.value.trim()||value.value.length>160||value.lookbackDays!==undefined))issue('Use a valid saved follow-up audience.');
+  const named = value.sourceType === 'campaign' && value.field === 'activity';
+  const recent = value.sourceType === 'campaign' && value.field === 'recentActivity';
+  const validId = typeof value.value === 'string' && value.value.trim() !== '' && value.value.length <= 160;
+  if (value.sourceType === 'campaign') {
+    if (value.comparator !== 'eq' || value.lookbackDays !== undefined) issue('Choose a campaign activity condition.');
+    if (named && (!validId || !value.activity || (value.activity === 'clicked-link' ? !value.linkId?.trim() : value.linkId !== undefined))) issue('Choose a sent campaign, its activity and a link when required.');
+    if (recent && (!value.campaignMatch || !recentCampaignActivities.some(activity => activity === value.activity)
+      || typeof value.value !== 'number' || !Number.isInteger(value.value) || value.value < 1 || value.value > maxRecentCampaigns)) issue(`Choose any or all of the latest 1 to ${maxRecentCampaigns} sent campaigns.`);
+    if (!named && !recent && (value.field !== 'followup' || !validId)) issue('Use a valid saved follow-up audience.');
+  }
+  if ((!named && (value.linkId !== undefined || value.campaignName !== undefined || value.linkLabel !== undefined))
+    || (!recent && value.campaignMatch !== undefined) || (!named && !recent && value.activity !== undefined)) issue('Campaign activity settings require the matching campaign condition.');
   if (value.sourceType === 'contact') {
     if (!(contactRuleFields as readonly string[]).includes(value.field) || (value.lookbackDays !== undefined && value.field!=='clicked')) issue('Use a recorded contact field; only clicks have a contact time window.');
     if(value.field==='property'&&!value.property)issue('Choose a property key.');

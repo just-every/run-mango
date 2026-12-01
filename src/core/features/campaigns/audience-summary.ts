@@ -1,9 +1,18 @@
 import { parseStructuredRules, type InclusionGroup, type InclusionRule } from '../lifecycle/rules';
-import { audienceRuleComparisons, audienceRuleFieldLabel } from './audience-rule-labels';
+import { audienceRuleComparisons, audienceRuleFieldLabel, campaignActivityLabels } from './audience-rule-labels';
 
 type Predicate = InclusionRule['predicates'][number];
 
 function describeCondition(predicate: Predicate): string {
+  if (predicate.sourceType === 'campaign' && predicate.activity) {
+    const activity = campaignActivityLabels[predicate.activity];
+    if (predicate.field === 'recentActivity') {
+      return `${activity} across ${predicate.campaignMatch} of the latest ${predicate.value} sent campaigns`;
+    }
+    const campaign = predicate.campaignName || predicate.value;
+    const link = predicate.linkId ? `, link "${predicate.linkLabel || predicate.linkId}"` : '';
+    return `${activity} in "${campaign}"${link}`;
+  }
   const comparison = audienceRuleComparisons.find(([value]) => value === predicate.comparator)![1];
   // Presentation quotes preserve the exact string contents, including whitespace.
   // Return text, not HTML; consumers must render this as a text node.

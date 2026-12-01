@@ -1,4 +1,5 @@
 import {fixtureLinkResponse} from './fixture-links';
+import {seedCampaignActivity} from '../audience-controls/campaign-activity-fixture';
 import {loadSendingConnection} from '../../src/core/features/sending/load-connection';
 import {loadWooCommerce} from '../../src/core/features/store/woocommerce/connection';
 import { withDevIdentity } from '../../src/vendor/base/operator-auth/dev/index.mjs';
@@ -113,6 +114,10 @@ async function control(request: Request, bindings: Bindings) {
     return Response.json(status());
   }
   if(path==='/_golive/emissions')return Response.json(capturedEmissions().map(item=>({...item,completedQueues:completedQueues.get(JSON.stringify(item.command))??[]})));
+  if (path === '/_golive/campaign-activity') {
+    await seedCampaignActivity(bindings.DB);
+    return Response.json({ok: true});
+  }
   if(path==='/_golive/replay') {
     const {index,parallel}=await request.json() as {index:number;parallel?:boolean};
     const queue=parallel?bindings.GO_LIVE_PARALLEL_JOBS:bindings.MANGO_JOBS;

@@ -1,6 +1,13 @@
 import type { InclusionRule } from '../lifecycle/rules';
 
 type Predicate = InclusionRule['predicates'][number];
+export const campaignActivityLabels = {
+  sent: 'Was sent',
+  delivered: 'Was delivered',
+  clicked: 'Clicked',
+  'did-not-click': 'Was sent and didn’t click',
+  'clicked-link': 'Clicked a specific link',
+} satisfies Record<NonNullable<Predicate['activity']>, string>;
 
 /** The editor and every summary use the same labels, including imported fields. */
 export const audienceRuleFields = [
@@ -17,6 +24,8 @@ export const audienceRuleFields = [
   ['contact', 'zip', 'US ZIP code'],
   ['contact', 'distanceMiles', 'Distance in miles from ZIP (Census area points)'],
   ['contact', 'clicked', 'Human click'],
+  ['campaign', 'activity', 'Named campaign activity'],
+  ['campaign', 'recentActivity', 'Recent campaign activity'],
   ['contact', 'paidMember', 'Paid topic member'],
   ['contact', 'rfmStage', 'RFM lifecycle stage'],
   ['contact', 'rfmRecencyDays', 'RFM days since last order'],

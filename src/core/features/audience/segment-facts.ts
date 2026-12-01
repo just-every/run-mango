@@ -1,9 +1,11 @@
 import {propertyDefinitions,propertyFields,propertyPersonalisation} from './properties/read';
 import { readContactRfm } from '@/core/features/insights/retention';
+import { createCampaignActivityFacts } from './campaign-activity-facts';
 
 /** Real local facts shared by the rule resolver, with no provider inference. */
 export function createSegmentFacts(db:D1Database) {
   return {
+    ...createCampaignActivityFacts(db),
     async propertyPersonalisation(contactId:string){if(!(await propertyDefinitions(db)).length)return {};const profile=await this.segmentProfile(contactId);return propertyPersonalisation(profile.definitions,profile.fields);},
     segmentPropertyDefinitions:()=>propertyDefinitions(db),
     segmentRfm:(now:Date)=>readContactRfm(db,now),
