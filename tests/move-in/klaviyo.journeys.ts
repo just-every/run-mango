@@ -145,15 +145,6 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
         FROM contact_history h JOIN contacts c ON h.contact_id=c.id WHERE h.kind='incumbent-profile' AND c.email='sara@example.test'`);
       expect(fields).toEqual([{ collection: 'Citrus, herbs and "heirlooms"', created: '2024-11-14 09:00:03', status: 'Customer' }]);
 
-      await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
-      await site.control('/_golive/sender-evidence');
-      const campaign = await draftCampaign(site, cookie, 'Klaviyo move-in review',
-        ['sara@example.test', 'ida@example.test', 'marco@example.test'], new Date(clock.now + 3600000));
-      const checks = await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`, {
-        method: 'POST', cookie, body: { revisionId: campaign.revisionId },
-      }), 200);
-      expect(checks).toMatchObject({ eligibleCount: 1, incumbentHeldCount: 1 });
-
       const historyCount = await site.count('contact_history');
       const attestationCount = await site.count('consent_attestations');
       const repeated = await reviewInBrowser(page, site.runtime.url, bytes);
@@ -170,6 +161,15 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
         { email: 'sara@example.test', display_name: 'Other company', email_status: 'non-subscribed' },
       ]);
       expect(await other.count('consent_evidence')).toBe(0);
+
+      await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
+      await site.control('/_golive/sender-evidence');
+      const campaign = await draftCampaign(site, cookie, 'Klaviyo move-in review',
+        ['sara@example.test', 'ida@example.test', 'marco@example.test'], new Date(clock.now + 3600000));
+      const checks = await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`, {
+        method: 'POST', cookie, body: { revisionId: campaign.revisionId },
+      }), 200);
+      expect(checks).toMatchObject({ eligibleCount: 1, incumbentHeldCount: 1 });
     } finally {
       await other.runtime.close();
     }

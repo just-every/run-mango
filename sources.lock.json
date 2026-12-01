@@ -10027,7 +10027,7 @@
       "executable": false
     },
     "tests/move-in/klaviyo.journeys.ts": {
-      "sha256": "545939b4662341a057668785b8b2f30c7e0d8866dfe4a5f8573fb4f7ad704363",
+      "sha256": "e2b483cbbe7e5a09d9bee3bebe6b8ce0e827efdf2cd521faa513e69e13922cfb",
       "executable": false
     },
     "tests/move-in/phone-csv-journey.ts": {
