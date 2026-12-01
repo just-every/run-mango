@@ -20,6 +20,8 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
     await site.control('/_golive/sender-evidence');
     await confirmedContact(site,edge,owner,'riley@example.test','Riley Gardener');
     const contact=(await site.rows("SELECT id FROM contacts WHERE email='riley@example.test'"))[0].id;
+    const locationEvidence = {timeZone:'America/Chicago', source:'Private location survey', recordedAt:new Date().toISOString()};
+    await json(await site.call(`/api/contacts/${contact}/email-time-zone`, {method:'PATCH',cookie:owner,body:{evidence:locationEvidence}}),200);
     const cookies:Partial<Record<ProductRole,string>>={owner};
     for(const role of ['admin','manager','author','analyst','support'] as const) {
       cookies[role]=await site.open(`${role}@example.test`,`role-${role}`);
@@ -44,6 +46,7 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
       ['POST','/api/audience/import-preview',['owner','admin']],
       ['GET','/api/audience/export',['owner','admin']],
       ['GET','/api/activity',['owner','admin']],
+      ['PATCH',`/api/contacts/${contact}/email-time-zone`,['owner','admin','manager','author']],
       ['DELETE','/api/contacts/absent',['owner','admin']],
       ['POST','/api/operators',['owner','admin']],
       ['POST','/api/settings/integrations',['owner','admin','manager']],
@@ -77,6 +80,8 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
       const detail=await json(await site.call(`/api/contacts/${contact}`,{cookie:cookies[role]}),200);
       expect(detail.contact.email).toBe('••••');
       expect(JSON.stringify(detail)).not.toContain('riley@example.test');
+      expect(detail.contact).not.toHaveProperty('emailTimeZone');
+      expect(JSON.stringify(detail)).not.toContain(locationEvidence.source);
       expect(detail.consent.every((row:any)=>row.captureIp===null&&row.confirmationIp===null)).toBe(true);
       // A masked role finds a contact by its complete address only; a fragment matches nothing.
       for(const fragment of ['riley','y@example.test','+614222','2222222'])expect(await search(fragment,cookies[role]!),`${role}: ${fragment}`).toEqual([]);

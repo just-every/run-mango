@@ -32,8 +32,8 @@ export function createSenderRenewal(platform:Platform,clock=Date.now) {
     const final=Boolean(prior&&now>=prior.expires_at-day);
     const stage=changed?'changed':lapsed?'lapsed':due?(final?'final':'renewal'):recent?.at?'renewed':'current';
     const periodKey=prior&&state?await digest([prior.id,state.binding_digest,state.configuration_digest]):null;
-    const waiting=await db.prepare(`SELECT count(*) count,min(r.send_by_at) deadline FROM recipient_steps r JOIN campaign_steps s ON s.id=r.step_id JOIN campaigns c ON c.id=r.campaign_id
-      WHERE r.channel='email' AND r.transport_disposition='queued' AND r.handoff_started_at IS NULL AND s.scheduled_at<=? AND r.send_by_at>?
+    const waiting=await db.prepare(`SELECT count(*) count,min(r.send_by_at) deadline FROM recipient_steps r JOIN campaign_steps s ON s.id=r.step_id JOIN campaigns c ON c.id=r.campaign_id AND c.active_revision_id=r.revision_id
+      WHERE r.channel='email' AND r.transport_disposition='queued' AND r.handoff_started_at IS NULL AND COALESCE(r.scheduled_at,s.scheduled_at)<=? AND r.send_by_at>?
       AND c.state IN ('scheduled','dispatching','paused')`).bind(now,now).first<{count:number;deadline:number|null}>();
     const deliveries=periodKey?(await db.prepare('SELECT kind,state,reason,min(next_at) nextAt,count(*) count FROM sender_renewal_deliveries WHERE period_key=? GROUP BY kind,state,reason ORDER BY kind,state').bind(periodKey).all<{kind:string;state:string;reason:string|null;nextAt:number|null;count:number}>()).results:[];
     const status={visible:due||Boolean(recent?.at),due,stage,periodKey,ready:evidence?.ready??false,reason:changed?state?.reason:lapsed?'sender-evidence-lapsed':evidence?.reason??'observation-missing',

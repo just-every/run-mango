@@ -39,30 +39,51 @@ test('[CAMP-013] email hands off at the approved local time in each recipient zo
     const due = readers.map(({email, zone}) => ({email, zone:zone ?? productConfig.storeTimezone,
       at:tenIn(day, zone ?? productConfig.storeTimezone)})).sort((a,b) => a.at - b.at);
     const contacts = (await json(await site.call('/api/audience', {cookie}), 200)).contacts;
-    const setZone = async (email:string, timeZone:string) => {
-      const id = contacts.find((item:{email:string}) => item.email === email).id;
-      await json(await site.call(`/api/contacts/${id}/email-time-zone`, {method:'PATCH', cookie,
-        body:{evidence:{timeZone, source:'Recipient confirmed their time zone', recordedAt:new Date(now).toISOString()}}}), 200);
+    const contactId = (email:string) => contacts.find((item:{email:string}) => item.email === email).id;
+    const setZone = async (email:string, timeZone:string, recordedAt = now) => {
+      await json(await site.call(`/api/contacts/${contactId(email)}/email-time-zone`, {method:'PATCH', cookie,
+        body:{evidence:{timeZone, source:'Recipient confirmed their time zone', recordedAt:new Date(recordedAt).toISOString()}}}), 200);
     };
-    for (const {email, zone} of readers) if (zone) await setZone(email, zone);
+    await setZone('ny@example.test', 'America/New_York');
+    await setZone('la@example.test', 'America/Los_Angeles', now - 366 * 86_400_000);
+
+    const [name,value] = cookie.split('=');
+    await page.context().addCookies([{name,value,url:site.runtime.url}]);
+    await page.addInitScript(() => localStorage.setItem('mango-time-zone', 'UTC'));
+    await openPage(page, `${site.runtime.url}/app/audience/${contactId('chicago@example.test')}`);
+    await page.getByLabel('Recipient time zone').selectOption('America/Chicago');
+    await page.getByLabel('Location evidence source').fill('Recipient survey');
+    await page.getByLabel(/When the location was recorded/).fill(new Date(now - 60_000).toISOString().slice(0,16));
+    await page.getByRole('button', {name:'Save email time zone'}).click();
+    await expect(page.getByText('Email time zone saved.')).toBeVisible({timeout:30_000});
+    await expect(page.getByText(/America\/Chicago, recorded/)).toBeVisible();
 
     const campaign = await draftCampaign(site, cookie, 'Local morning letter', readers.map(reader => reader.email), new Date(due[0].at));
     const path = `/api/campaigns/${campaign.campaignId}`;
-    const [name,value] = cookie.split('=');
-    await page.context().addCookies([{name,value,url:site.runtime.url}]);
     await openPage(page, `${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`, {waitUntil:'domcontentloaded'});
     const basis = page.getByRole('combobox', {name:'Delivery time basis', exact:true});
     await basis.selectOption('recipient-local');
     await page.getByRole('button', {name:'Save changes', exact:true}).click();
-    await expect(page.getByText(/1 of 4 eligible email recipients use the newsletter time zone/)).toBeVisible();
+    await expect(page.getByText(/2 of 4 eligible email recipients use the newsletter time zone/)).toBeVisible();
     await expect(page.getByText('Recipient-local approval cutoff')).toHaveCount(0);
+    await setZone('la@example.test', 'America/Los_Angeles');
 
     let time = now;
     const advanceTo = async (at:number) => {
       await site.control('/_golive/clock', {advanceMs:at-time});
       time = at;
     };
+    await advanceTo(due[0].at - 27 * 3_600_000);
+    const approveButton = page.getByRole('button', {name:'Approve & schedule', exact:true});
+    await approveButton.click();
+    const confirmation = page.getByRole('alertdialog');
+    await expect(confirmation.getByText(/1 of 4 eligible email recipients use the newsletter time zone/)).toBeVisible();
+    await expect(confirmation.getByText(/inside the .* cutoff/)).toHaveCount(0);
     await advanceTo(due[0].at - 24 * 3_600_000);
+    await confirmation.getByRole('button', {name:'Approve & schedule', exact:true}).click();
+    await expect(page.getByText(/cutoff warning changed/)).toBeVisible();
+    expect(await site.rows(`SELECT id FROM recipient_steps WHERE campaign_id='${campaign.campaignId}'`)).toEqual([]);
+
     const review = await json(await site.call(`${path}/checks`, {method:'POST', cookie,
       body:{revisionId:campaign.revisionId}}), 200);
     expect(review.blockers).toEqual([]);
@@ -73,8 +94,7 @@ test('[CAMP-013] email hands off at the approved local time in each recipient zo
     await page.reload({waitUntil:'domcontentloaded'});
     await hydrated(page);
     await expect(page.getByText(`cutoff for ${productConfig.storeTimezone}`, {exact:false})).toBeVisible();
-    await page.getByRole('button', {name:'Approve & schedule', exact:true}).click();
-    const confirmation = page.getByRole('alertdialog');
+    await approveButton.click();
     await expect(confirmation.getByText(`cutoff for ${productConfig.storeTimezone}`, {exact:false})).toBeVisible({timeout:30_000});
     await confirmation.getByRole('button', {name:'Approve & schedule', exact:true}).click();
     await expect.poll(async () => (await json(await site.call(path, {cookie}), 200)).campaign.state).toBe('scheduled');

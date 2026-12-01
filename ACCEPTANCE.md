@@ -2272,7 +2272,7 @@ Core · target · **done** · Rules D-1, D-3
 3. Approval is at least 26 hours before the earliest recipient-local instant, or review names the zones that will be missed; dispatch starts with the earliest zone.
 
 **Evidence.** `tests/go-live/recipient-local.journeys.ts` — “[CAMP-013] email hands off at the approved local time in each recipient zone”
-**Gap.** Local email journey exercises recorded evidence, the newsletter fallback count, the 26-hour review warning, and staggered provider handoffs from the approval-frozen schedule after a contact edit. No hosted provider run.
+**Gap.** Local email journey records evidence on the contact page, counts missing and stale evidence, requires renewed confirmation when the 26-hour warning changes, and verifies staggered provider handoffs after a post-approval contact edit. No hosted provider run.
 
 #### CAMP-014 — Pause and resume
 

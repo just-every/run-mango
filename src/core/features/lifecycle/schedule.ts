@@ -111,7 +111,7 @@ export const emailTimeZoneFreshnessDays = 365;
 const recipientLocalLeadHours = 26;
 
 type RecipientInstant = {scheduledAt: number; sendByAt: number};
-type LocalStepPlan = RecipientInstant & {recipients: Map<string, RecipientInstant>};
+type LocalStepPlan = RecipientInstant & {longestWindowMs: number; recipients: Map<string, RecipientInstant>};
 
 function knownEmailZone(candidate: FrozenCandidate, now: number) {
   const email = candidate.channels.email;
@@ -133,6 +133,7 @@ export function planRecipientLocalSteps(steps: CampaignRevisionSnapshot['steps']
     .map(candidate => ({id: candidate.contactId, zone: knownEmailZone(candidate, nowMs)}));
   const fallbackCount = recipients.filter(recipient => !recipient.zone).length;
   for (const step of localSteps) {
+    if (!isIanaTimeZone(step.timezone) || !Number.isFinite(step.scheduledAt.getTime()) || !Number.isFinite(step.sendByAt.getTime())) continue;
     const prefix = `Step ${step.sequence}.`;
     checks.push({kind:'schedule.recipient-local-fallback', status:'passed', blocking:false,
       detail:`${prefix} ${fallbackCount} of ${recipients.length} eligible email recipients use the newsletter time zone (${step.timezone}).`});
@@ -141,7 +142,7 @@ export function planRecipientLocalSteps(steps: CampaignRevisionSnapshot['steps']
     const deadline = localScheduleTime(step.sendByAt, step.timezone);
     const zoneTimes = new Map<string, RecipientInstant>();
     const invalid = new Set<string>(), elapsed = new Set<string>(), shortNotice = new Set<string>();
-    let first = Infinity, last = -Infinity;
+    let first = Infinity, last = -Infinity, longestWindowMs = 0;
     for (const zone of new Set(recipients.map(recipient => recipient.zone ?? step.timezone))) {
       const due = resolveLocalInstant(send, zone), end = resolveLocalInstant(deadline, zone);
       if (due.status !== 'resolved' || end.status !== 'resolved' || end.instant <= due.instant) {
@@ -154,6 +155,7 @@ export function planRecipientLocalSteps(steps: CampaignRevisionSnapshot['steps']
       zoneTimes.set(zone, {scheduledAt, sendByAt});
       first = Math.min(first, scheduledAt);
       last = Math.max(last, sendByAt);
+      longestWindowMs = Math.max(longestWindowMs, sendByAt - scheduledAt);
     }
     if (invalid.size) checks.push({kind:'schedule.recipient-local-time', status:'blocked', blocking:true,
       detail:`${prefix} The send time or deadline cannot be resolved in ${[...invalid].sort().join(', ')}. Choose another local time.`});
@@ -162,7 +164,7 @@ export function planRecipientLocalSteps(steps: CampaignRevisionSnapshot['steps']
     if (shortNotice.size) checks.push({kind:'schedule.recipient-local-cutoff', status:'advisory', blocking:false,
       detail:`${prefix} Approval is inside the ${recipientLocalLeadHours}-hour cutoff for ${[...shortNotice].sort().join(', ')}. These zones may miss the selected send time.`});
     if (recipients.length && !invalid.size && !elapsed.size) {
-      schedule.set(step.id, {scheduledAt:first, sendByAt:last, recipients:new Map(
+      schedule.set(step.id, {scheduledAt:first, sendByAt:last, longestWindowMs, recipients:new Map(
         recipients.map(recipient => [recipient.id, zoneTimes.get(recipient.zone ?? step.timezone)!]),
       )});
     }

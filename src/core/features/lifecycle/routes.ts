@@ -13,6 +13,7 @@ const identifier = z.object({ id: z.string().min(1), token: z.string().min(32).o
 const approvalBody = z.object({
   revisionId: z.string().min(1),
   idempotencyKey: z.string().min(16).max(200),
+  recipientLocalReviewDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
 const testSendBody = z.object({
   revisionId: z.string().min(1),
@@ -68,10 +69,12 @@ export function registerLifecycleHttpRoutes(
       campaignId: params.data.id,
       revisionId: body.data.revisionId,
       idempotencyKey: body.data.idempotencyKey,
+      recipientLocalReviewDigest: body.data.recipientLocalReviewDigest,
       operatorId: actor,
     });
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
     if (result.kind === 'blocked') return context.json({ status: 'blocked', blockers: result.blockers }, 409);
+    if (result.kind === 'recipient_local_review_changed') return context.json({error: result.kind, checks: result.checks}, 409);
     if (result.kind === 'conflict') return context.json({ error: 'approval_conflict', detail: result.detail }, 409);
     return context.json({ status: 'scheduled', revisionDigest: result.revisionDigest, idempotent: result.idempotent });
   });

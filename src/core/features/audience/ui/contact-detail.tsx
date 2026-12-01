@@ -46,7 +46,7 @@ function ContactPage() {
   const { id } = useParams({ from: '/app/audience_/$id' });
   const { data, error, loading, reload } = useResource<ContactDetail>(`/api/contacts/${id}`);
   if(receipt)return <ContactErasureReceipt initial={receipt}/>;
-  if (loading) return <LoadState />;
+  if (loading && !data) return <LoadState />;
   if (!data) return <LoadState error={error ?? 'This contact was not found.'} />;
 
   return (

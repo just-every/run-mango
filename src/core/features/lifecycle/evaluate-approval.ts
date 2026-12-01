@@ -16,8 +16,8 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
       const {parsedRules,selectedChannels,audience,candidates,exclusionCounts,blockingEligibility,personalisations}=audienceResult.value;
       if (preparation.status === 'rejected') throw preparation.reason;
       snapshot.revision.sourceTypesJson = JSON.stringify(parsedRules.ok ? parsedRules.sourceTypes : []);
-      const checkResult = await runApprovalChecks({ snapshot, candidates, platform: runtime.platform, repository, now, prepared: preparation.value });
       const {checks: scheduleChecks, schedule} = planRecipientLocalSteps(audience.status === 'ok' ? snapshot.steps : [], candidates, now);
+      const checkResult = await runApprovalChecks({ snapshot, candidates, recipientLocalSchedule: schedule, platform: runtime.platform, repository, now, prepared: preparation.value });
       checkResult.checks.push(...scheduleChecks);
       const sourceIssues = audience.status !== 'ok' && 'sourceIssues' in audience ? audience.sourceIssues : undefined;
       checkResult.checks.push({
@@ -58,5 +58,5 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
    eligibleContactCount: candidates.filter(candidate=>candidate.channels[channel]).length,
    fallbackContactCount: candidates.filter(candidate=>candidate.channels[channel] && messageFallbackKeys(snapshot.revision,channel,personalisations.get(`${candidate.contactId}:${channel}`)??{}).length).length,
  }));
- return {candidates, schedule, checkResult, audience, exclusionCounts, personalisationUsage};
+ return {candidates, schedule, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage};
 }
