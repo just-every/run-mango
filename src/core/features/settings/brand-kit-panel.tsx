@@ -1,6 +1,8 @@
 import {useState} from 'react';
+import {useRouter} from '@tanstack/react-router';
 import {requestJson} from '@/core/app/client/lib/api';
 import {useResource} from '@/core/app/client/lib/use-resource';
+import {Can} from '@/core/features/auth/ui/permissions';
 import {brandKitSchema, emptyBrandKit, publicBrandUrl, storefrontUrl, type BrandKit, type BrandKitSettings} from './brand-kit';
 
 const endpoint = '/api/settings/brand-kit';
@@ -10,15 +12,20 @@ const textFields = [
 ] as const;
 
 export function BrandKitPanel() {
+  return <Can permission="settings.manage"><BrandKitSettingsPanel/></Can>;
+}
+
+function BrandKitSettingsPanel() {
   const {data,error} = useResource<BrandKitSettings>(endpoint);
   return <section className="panel" aria-labelledby="brand-kit-title">
     <h2 id="brand-kit-title">Brand kit</h2>
-    <p>Saved defaults are copied into new campaign drafts started from the built-in email templates.</p>
+    <p>Built-in email templates use these defaults when you start a campaign or a flow email.</p>
     {error ? <p role="alert">{error}</p> : data ? <BrandKitForm initial={data}/> : <p>Loading brand defaults…</p>}
   </section>;
 }
 
 function BrandKitForm({initial}: {initial: BrandKitSettings}) {
+  const router = useRouter();
   const [kit,setKit] = useState(initial.kit ?? emptyBrandKit);
   const [version,setVersion] = useState(initial.version);
   const [busy,setBusy] = useState(false);
@@ -84,6 +91,7 @@ function BrandKitForm({initial}: {initial: BrandKitSettings}) {
       setKit(result.data.kit);
       setVersion(result.data.version);
       setStatus('Brand kit saved.');
+      void router.invalidate().catch(() => undefined);
     } catch {
       setError('Brand kit could not be saved.');
     } finally { setBusy(false); }

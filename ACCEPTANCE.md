@@ -2413,7 +2413,7 @@ Core · target · **partial**
 8. A fresh connected-store fixture sends catalog, social, email-contact and phone-contact links without a settings change; an unlisted subdomain blocks until explicitly allowed, and deceptive suffixes remain blocked.
 
 **Evidence.** `tests/go-live/content-checks.journeys.ts` · `tests/go-live/content-hosts.ts` · `tests/go-live/brand-kit.journeys.ts` · `tests/portability.spec.ts`
-**Gap.** Fresh installations list deployment, conservative social defaults and genuine configured connection hosts with sources. Exact and explicit wildcard matching stays shared; durable operator removals survive catalog sync, review allowances retain source/operator/campaign, and source changes are audited. Existing explicit policies remain explicit. Website, logo and social link hosts from a saved brand kit are source-labelled and respect existing exclusions. Acceptance remains unmet: Shopify does not store primary/additional storefront or catalog image domains; product/social blocks (BUILD-001), Shopify disconnect and flow activation are absent. The existing store-owned editor help incorrectly describes implicit subdomain matching and is not changed in this writer. Social vocabulary approval is pending.
+**Gap.** Fresh installations list deployment, conservative social defaults and genuine configured connection hosts with sources. Exact and explicit wildcard matching stays shared; durable operator removals survive catalog sync, review allowances retain source/operator/campaign, and source changes are audited. Existing explicit policies remain explicit. Saved brand website, logo and social hosts appear with their source and respect durable exclusions. Brand host source changes are audited with the operator who saved the kit. Acceptance remains unmet: Shopify does not store primary/additional storefront or catalog image domains; product/social blocks (BUILD-001), Shopify disconnect and flow activation are absent. Social vocabulary approval is pending.
 
 #### MSG-015 — Allow a blocked host from review
 
@@ -2835,7 +2835,7 @@ Core · target · **partial** · Cites BASE-DATA-004 · Rules D-1
 1. proposing a kit from a test storefront page at the network edge yields its logo and two colors for review, and accepting it styles a new template.
 
 **Evidence.** `tests/go-live/brand-kit.journeys.ts` · `tests/portability.spec.ts`
-**Gap.** Owner/Admin Settings saves manual defaults or suggestions from one public HTTPS HTML page. The local Worker journey verifies storefront extraction, operator review and application to new campaign drafts started from built-in email templates, with saved templates and approved HTML/text preserved. Forms and landing pages do not yet start from the kit. Hosted storefront behavior is unverified.
+**Gap.** Owner/Admin Settings saves manual defaults or suggestions from one public HTTPS HTML page. The local Worker journey verifies storefront extraction, operator review and application to new campaign drafts and draft flow emails started from built-in templates. Saved templates, flow email copies and approved campaign HTML/text retain their original content. Native export and restore preserve all kit fields. Forms and landing pages do not yet start from the kit. Hosted storefront behavior is unverified.
 
 #### BUILD-004 — Reusable blocks
 

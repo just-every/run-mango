@@ -1,4 +1,4 @@
-import {loadBrandKit} from './brand-kit-store';
+import type {BrandKit} from './brand-kit';
 import type {Platform} from '@/core/shared/platform';
 export type HostSource={host:string;source:string;sourceId:string};
 import {socialNetworks} from '@/core/shared/social-networks';
@@ -20,7 +20,7 @@ export async function derivedHostSources(platform:Pick<Platform,'config'|'databa
  return [...new Map(rows.map(row=>[row.host+'|'+row.sourceId,row])).values()];
 }
 export async function refreshHostSources(platform:Pick<Platform,'database'>,next:HostSource[]){
- const db=platform.database.$client,previous=(await db.prepare('SELECT host,source_id AS sourceId,source FROM link_host_sources').all<HostSource>()).results,now=Date.now();
+ const db=platform.database.$client,previous=(await db.prepare('SELECT host,source_id AS sourceId,source FROM link_host_sources WHERE source_id<>?').bind(brandHostSourceId).all<HostSource>()).results,now=Date.now();
  const oldKeys=new Set(previous.map(row=>row.host+'|'+row.sourceId)),newKeys=new Set(next.map(row=>row.host+'|'+row.sourceId));
  const changes=[...previous.filter(row=>!newKeys.has(row.host+'|'+row.sourceId)).map(row=>({...row,added:false})),...next.filter(row=>!oldKeys.has(row.host+'|'+row.sourceId)).map(row=>({...row,added:true}))];
  for(const row of changes){const operation=crypto.randomUUID();await db.batch([
@@ -30,9 +30,10 @@ export async function refreshHostSources(platform:Pick<Platform,'database'>,next
  ]);}
 }
 
-export async function brandHostSources(db:D1Database): Promise<HostSource[]> {
- const {kit}=await loadBrandKit(db);
+export const brandHostSourceId = 'brand-kit';
+
+export function brandHostSources(kit: BrandKit | null): HostSource[] {
  if(!kit)return [];
  const hosts=[...new Set([kit.website,kit.logo,...kit.socialLinks.map(link=>link.url)].map(urlHost).filter((host):host is string=>Boolean(host)))];
- return hosts.map(host=>({host,source:'Brand kit',sourceId:'brand-kit'}));
+ return hosts.map(host=>({host,source:'Brand kit',sourceId:brandHostSourceId}));
 }

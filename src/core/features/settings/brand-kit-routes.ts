@@ -8,6 +8,7 @@ import type {Platform} from '@/core/shared/platform';
 import {brandKitSchema, storefrontUrl} from './brand-kit';
 import {loadBrandKit} from './brand-kit-store';
 import {proposeBrandKit} from './brand-proposal';
+import {brandHostSources} from './link-host-sources';
 import {senderWriteAuthority, senderWriteGuard, SenderAuthorityChanged} from './sender-authority';
 
 const saveSchema = z.object({kit:brandKitSchema,version:z.number().int().nonnegative()}).strict();
@@ -36,7 +37,19 @@ export function brandKitRoutes(platform: Platform) {
     const {kit, version} = input.data;
     try {
       const authority = await senderWriteAuthority(platform,c.req.raw,c.get('operator').id);
-      const now = Date.now(), updatedAt = Math.max(now, version + 1), auditId = ulid();
+      const {kit: previous, version: currentVersion} = await loadBrandKit(db);
+      if (currentVersion !== version) return c.json({error:'brand_kit_changed'},409);
+      const before = brandHostSources(previous);
+      const after = brandHostSources(kit);
+      const hostChanges = [
+        ...before.filter(row => !after.some(next => next.host === row.host)).map(row => ({...row, action:'link-host.source-removed'})),
+        ...after.filter(row => !before.some(prior => prior.host === row.host)).map(row => ({...row, action:'link-host.source-added'})),
+      ];
+      const entries = [
+        {id:ulid(), type:'settings', object:'brand-kit', action:'brand-kit.saved', detail:{}},
+        ...hostChanges.map(({host, source, action}) => ({id:ulid(), type:'link-host', object:host, action, detail:{host, source}})),
+      ];
+      const now = Date.now(), updatedAt = Math.max(now, version + 1);
       const permitted = `${senderWriteGuard} AND ${roleGuard}`;
       const guard = [authority.sessionId, authority.operatorId, authority.version, now, authority.operatorId];
       const [saved,,authorized] = await db.batch([
@@ -45,8 +58,9 @@ export function brandKitRoutes(platform: Platform) {
           ON CONFLICT(id) DO UPDATE SET kit_json=excluded.kit_json,updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
           .bind(JSON.stringify(kit),authority.operatorId,updatedAt,...guard,version),
         db.prepare(`INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)
-          SELECT ?,?,'settings','brand-kit','brand-kit.saved','operator',?,'{}',?,? WHERE changes()=1`)
-          .bind(auditId,auditId,authority.operatorId,now,now),
+          SELECT value->>'id',value->>'id',value->>'type',value->>'object',value->>'action','operator',?,value->'detail',?,?
+          FROM json_each(?) WHERE changes()=1`)
+          .bind(authority.operatorId,now,now,JSON.stringify(entries)),
         db.prepare(`SELECT 1 AS authorized WHERE ${permitted}`).bind(...guard),
       ]);
       if (saved.meta.changes) return c.json({kit,version:updatedAt});

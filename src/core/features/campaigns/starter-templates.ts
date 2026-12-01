@@ -1,4 +1,5 @@
 import type {BrandKit} from '../settings/brand-kit';
+import {htmlToText} from './authoring-content';
 import {contrastRatio} from './email-contrast';
 import {escapeHtml} from './email-html-policy';
 
@@ -22,7 +23,7 @@ export const starterTemplates = jobs.map(([id, name, subject, paragraph]) => ({
   composition: { name, emailSubject: subject, preheader: subject, emailBody: `<h1>${subject}</h1><p>${paragraph}</p>` },
 }));
 
-export function starterComposition(starter: (typeof starterTemplates)[number], kit: BrandKit | null) {
+export function starterComposition(starter: (typeof starterTemplates)[number], kit: BrandKit | null): typeof starter.composition & {emailText?: string} {
   if (!kit) return starter.composition;
   const {paragraph, composition:{emailSubject:subject}} = starter;
   const logo = kit.logo ? `<p><img src="${escapeHtml(kit.logo)}" alt="Brand logo" width="${kit.logoWidth}" height="${kit.logoHeight}" style="max-width:100%;height:auto"></p>` : '';
@@ -34,6 +35,6 @@ export function starterComposition(starter: (typeof starterTemplates)[number], k
   const social = kit.socialLinks.map(link =>
     `<a href="${escapeHtml(link.url)}" style="color:${kit.linkColor}">${escapeHtml(link.label)}</a>`).join(' · ');
   const body = `${logo}<h1 style="font-family:${kit.headingFont}">${escapeHtml(subject)}</h1><p>${escapeHtml(paragraph)}</p>${button}${footer}${social ? `<p>${social}</p>` : ''}`;
-  return {...starter.composition, emailBody:
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:16px;background-color:#ffffff;color:#000000;border-top:6px solid ${kit.primaryColor};border-bottom:6px solid ${kit.secondaryColor};font-family:${kit.bodyFont}">${body}</td></tr></table>`};
+  const emailBody = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:16px;background-color:#ffffff;color:#000000;border-top:6px solid ${kit.primaryColor};border-bottom:6px solid ${kit.secondaryColor};font-family:${kit.bodyFont}">${body}</td></tr></table>`;
+  return {...starter.composition, emailBody, emailText:htmlToText(emailBody)};
 }
