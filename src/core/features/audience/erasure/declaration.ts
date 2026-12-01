@@ -46,6 +46,7 @@ export const contactErasureTables:ErasureTable[]=[
   contact('commerce_privacy_controls'),{...contact('commerce_observations'),literal:true},{...contact('source_activities'),literal:true},{...contact('source_records'),literal:true},
   {table:'public_token_rate_limits',where:s=>({sql:'token_digest IN (SELECT token_digest FROM public_action_tokens WHERE contact_id IN (SELECT value FROM json_each(?)) UNION SELECT token_digest FROM consent_confirmations WHERE contact_id IN (SELECT value FROM json_each(?)))',params:[JSON.stringify(s.ids),JSON.stringify(s.ids)]})},
   contact('sms_frequency_claims'),contact('sms_service_messages'),contact('sms_inbound_receipts'),contact('consent_handoff_claims'),
+  contact('subscriber_preferences'), {...contact('subscriber_topic_opt_outs'),literal:true,mode:'contact-data'},
   contact('public_action_tokens'),contact('consent_confirmations'),contact('contact_bounce_facts'),contact('contact_bounce_states'),
   {...contact('sms_compliance_replies'),literal:true},contact('contact_import_rows'),
   {table:'audience_signup_requests',where:s=>set('destination_hash',s.signupHashes)},

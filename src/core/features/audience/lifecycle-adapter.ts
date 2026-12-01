@@ -9,6 +9,7 @@ export function createLifecycleAudience(service: ReturnType<typeof createAudienc
     async recordProviderSuppression(input) {
       await service.recordProviderSuppression(input);
     },
+    issuePreferenceLink: (input, now) => service.preferences.issue(input, now),
     issueMarketingUnsubscribe: (input) => service.issueMarketingUnsubscribe(input),
     async recordChannelOptOut(input) {
       await service.recordChannelOptOut(input);

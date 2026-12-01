@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const authoringAudienceSchema = z.object({
   inclusionRuleJson:z.string().max(20_000),
   exclusionRulesJson:z.string().max(20_000),
+  messageCategory:z.string().min(1).max(160).optional(),
+  senderName:z.string().min(1).max(160).optional(),
   channels:z.array(z.enum(['email','sms'])).min(1).max(2),
   stepCounts:z.object({email:z.number().int().min(0).max(25),sms:z.number().int().min(0).max(25)}).strict().optional(),
 }).superRefine((value,context)=>{

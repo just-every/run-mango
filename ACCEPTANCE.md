@@ -8,10 +8,10 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 35 | 183 | 89 | 307 |
+| Core | 36 | 183 | 88 | 307 |
 | Agent surface | 0 | 0 | 9 | 9 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 35 | 183 | 98 | 316 |
+| Full target | 36 | 183 | 97 | 316 |
 
 Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542bc` (25 October 2026). STORE-006, AUD-002, CAMP-005, CONT-030 and PUB-001 were restored to done, and the AUD-006, CONT-013, DATA-001, DESIGN-004, INT-007 and PUB-006 rows rechecked, from the code and tests at commit `5562157b3f0d16fa007d9853ef957262ffe6d19f` (2 November 2026) by ct judge ct-judge-mango-restore-20261102-0845 against push Verify 41350719203. The CONT-013 row was rechecked from the code and tests at commit `041c8774846492d19701f319d5ba0d1ccfbc8020` (2 November 2026) by ct judge ct-judge-mango-cont013-fix2-20261102-1710 against push Verify 41483647383. BUILD-008 was rechecked from the code and tests at commit `188b2fc8ccc0e6d889873cd34432dd25241e86ff` (4 November 2026), with all five acceptance outcomes exercised by its focused native journey; the status candidate retains those source and test bytes. The INT-007 row was judged done from the code and tests at commit `8d0dd13a2484cc2d4d1fbbfba9a94c11772657fd` (4 November 2026) by ct judge ct-judge-mango-int007-20261104-1930, accepted on landing behind the guarded lander's exact-SHA push Verify. REPORT-004 was exercised through its registered native results journey from the code and tests at commit `797f9ba04919493fb2c5418609243400882f96f8` (4 November 2026); this status candidate retains those source and test bytes. CONT-011 was exercised through its registered segments journey and authenticated merge routes from the code and tests at commit `004a433fa788698e3fb07d64af1a69f78a521a97` (5 November 2026); this status candidate retains those source and test bytes. Recorded SMS states establish merge ordering without claiming SMS transport or carrier registration. AUD-010 was exercised through its native registered segments journey on this cloud candidate, including the audience derivation code saved in commit `9df269d34f008ad08bc4d4d59ae51bbb1cbbb057` (6 November 2026) and the completed condition and display-door proof. The fleet receipt identifies the exact final candidate and its local run; acceptance text and earlier judgments are unchanged. Field proof register: 13 rows; 0 passed, 0 failed, 13 not run.
 
@@ -1803,12 +1803,12 @@ Core · target · **partial** · Rules D-2
 3. Campaigns and flows name their sending topic; eligibility checks both that topic and its channel, and unsubscribe-all remains available.
 4. After a preference-center topic withdrawal, the next campaign excludes that topic while another permitted topic still reaches the contact.
 
-**Evidence.** `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/integrations/contacts.ts` · `src/core/features/lifecycle/email-consent-scope.ts`
-**Gap.** Scoped subscriber sync stores deduplicated tags without granting consent, and maintains saved integration lists. Topic preference-center acceptance and general tag-driven segmentation remain unmet.
+**Evidence.** `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/integrations/contacts.ts` · `src/core/features/lifecycle/email-consent-scope.ts` · `tests/go-live/subscriber-preferences.journeys.ts`
+**Gap.** Scoped subscriber sync stores deduplicated tags without granting consent, and maintains saved integration lists. The sent-message preference journey proves email campaign topic withdrawal and continued eligibility for a separately consented topic. Flow topic permissions and general tag-driven segmentation remain unproved.
 
 #### CONT-016 — Preference center
 
-Core · target · **missing** · Cites BASE-PUBLIC-001 · Rules D-2
+Core · target · **done** · Cites BASE-PUBLIC-001 · Rules D-2
 
 **Requirement.** A recipient uses the preference link in a marketing message without signing in to control only their own preferences.
 
@@ -1818,8 +1818,8 @@ Core · target · **missing** · Cites BASE-PUBLIC-001 · Rules D-2
 3. The page reveals no other contact.
 4. After a topic change and 30-day pause confirmed from a sent-message link, following campaigns record topic-unsubscribed and paused-by-recipient exclusions.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/subscriber-preferences.journeys.ts` exercises a sent email’s private link, read-only scanner fetch, explicit per-recipient confirmation, installation isolation, attributed unsubscribe-all, and later review and dispatch exclusions. `tests/portability.spec.ts` compares all preference fields across native export and restore.
+**Gap.** None.
 
 #### CONT-017 — Contact profile and event timeline
 

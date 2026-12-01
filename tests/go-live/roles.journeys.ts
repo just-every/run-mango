@@ -40,6 +40,8 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
       ['POST','/api/campaigns/absent/approve',['owner','admin','manager']],
       ['PUT','/api/campaigns/absent/dormancy',['owner','admin','manager']],
       ['PUT','/api/settings/audience-exclusions',['owner','admin']],
+      ['GET','/api/settings/subscriber-preferences',['owner','admin']],
+      ['PUT','/api/settings/subscriber-preferences',['owner','admin']],
       ['POST','/api/flows/absent/activate',['owner','admin','manager']],
       ['POST','/api/audience/import-preview',['owner','admin']],
       ['GET','/api/audience/export',['owner','admin']],
@@ -56,6 +58,7 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
         expect((await response.json()).error).toBe('role_forbidden');
       } else if(response.status===403)expect((await response.json()).error).not.toBe('role_forbidden');
     }
+    await json(await site.call('/api/settings/subscriber-preferences',{method:'PUT',cookie:cookies.admin,body:{frequencies:[30],displayName:false,textFields:[]}}),200);
     const flow={name:'synthetic-mango-102',trigger:'Confirmed subscription',nodes:[{id:'start',kind:'trigger',label:'Start',next:['end']},{id:'end',kind:'exit',label:'End',next:[]}]};
     await json(await site.call('/api/flow-drafts',{method:'POST',cookie:cookies.author,body:flow}),201);
     expect((await json(await site.call('/api/flow-drafts',{cookie:cookies.analyst}),200)).revisions[0].graph).toEqual(flow);

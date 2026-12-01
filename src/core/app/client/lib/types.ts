@@ -54,6 +54,7 @@ export type Revision = {
   utmPolicyJson?:string|null;
   audienceMasked?: boolean;
   trackingEnabled?: boolean;
+  preferenceLinkEnabled?: boolean;
   stepSettings?: Array<{channel:'email'|'sms';timezone:string;whyThisTime:string}>;
   inclusionRuleJson: string;
   exclusionRulesJson: string;

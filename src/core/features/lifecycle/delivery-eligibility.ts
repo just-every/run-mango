@@ -8,6 +8,7 @@ export function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:L
   const rules=parseStructuredRules(envelope.inclusionRuleJson,envelope.exclusionRulesJson);
   return repository.lastMarketingAt(envelope.recipient.contactId,envelope.recipient.channel).then(lastMarketingAt=>runtime.audience.recheckHandoffEligibility({
     dormancyPolicyJson:envelope.dormancyPolicyJson,
+    preferenceCampaign:envelope.revision,
     contactId:envelope.recipient.contactId,channel:envelope.recipient.channel,sourceTypes:envelope.sourceTypes,
     productIds:rules.ok?productIdsFromRules(rules.inclusion,rules.exclusions):undefined,
     inclusionRule:rules.ok?rules.inclusion:undefined,exclusionRules:rules.ok?rules.exclusions:undefined,

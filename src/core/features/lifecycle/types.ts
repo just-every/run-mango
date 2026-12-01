@@ -65,6 +65,7 @@ export type EligibilityResult =
 export interface LifecycleAudience {
   resolveFrozenCandidates(input: {
     dormancyPolicyJson?:string;
+    preferenceCampaign?: { messageCategory: string; senderName: string };
     inclusionRule: unknown;
     exclusionRules: unknown[];
     sourceTypes: string[];
@@ -84,6 +85,7 @@ export interface LifecycleAudience {
   >;
   recheckHandoffEligibility(input: {
     dormancyPolicyJson?:string;
+    preferenceCampaign?: { messageCategory: string; senderName: string };
     contactId: string;
     channel: Channel;
     sourceTypes: string[];
@@ -102,6 +104,7 @@ export interface LifecycleAudience {
     occurredAt: Date;
     providerEventId?: string;
   }): Promise<void>;
+  issuePreferenceLink(input: { contactId: string; recipientStepId: string; expiresAt: Date }, now: Date): Promise<string>;
   issueMarketingUnsubscribe(input: {
     contactId: string;
     channel: Channel;
@@ -173,6 +176,7 @@ export type CampaignRevisionSnapshot = {
     physicalAddress: string;
     messageCategory: string;
     trackingEnabled: boolean;
+    preferenceLinkEnabled: boolean;
     updatedAt: Date;
   };
   campaign: {
