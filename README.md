@@ -115,6 +115,9 @@ contact property. Use `src/ext/config.ts` for the installation name, signup
 heading and introduction, and accent colour. Choose a light six-digit hex
 accent with readable dark text. Set the legal sender, postal address and signup
 frequency in the app so the recorded consent uses your own sender and disclosure.
+The installed Lobby uses the configured organization name in its shared
+purpose text. Keep the `{deployment}` placeholder if you edit that text in
+`src/identity.ts`, since the run-site identity validator requires it.
 
 Define typed contact fields with the authenticated
 `POST /api/settings/properties` API. List their stable keys in

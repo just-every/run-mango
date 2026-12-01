@@ -9,7 +9,7 @@ import { productConfig } from '@/ext/config';
 export const identity: EditionIdentity = {
   product: productConfig.productName,
   deployment: productConfig.organizationName,
-  purpose: productConfig.signupCopy?.introduction ?? '{deployment}’s newsletter, sent only to readers who asked for it.',
+  purpose: '{deployment}’s newsletter, sent only to readers who asked for it.',
   tagline: copy.hero.title,
   signInPath: '/signin',
   runSite: 'https://run-mango.com',

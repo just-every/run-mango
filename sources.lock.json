@@ -1779,7 +1779,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "d306f21365f1767ea0231018cdec789b2bd5da5716cdbe342cb81734aa7480e4",
+      "sha256": "5998ab4db42904556849b6f7de559dc76f5e4e96ffb440dde37e2e86a2ec0a7e",
       "executable": false
     },
     "release-history/0.5.0.json": {
@@ -6351,7 +6351,7 @@
       "executable": false
     },
     "src/identity.ts": {
-      "sha256": "5c50e4828c01359cb7258720b9bd7ade83499bbbfe0f45a3fde0008d760089ec",
+      "sha256": "82969bfb3dd4ba6441417fa8f73d1de1c2b0adff6ac688a1281ab11e3621099d",
       "executable": false
     },
     "src/router.tsx": {
