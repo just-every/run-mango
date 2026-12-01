@@ -116,6 +116,20 @@ export async function purchasePredictionsJourney(page: Page) {
     await expect(panel.getByText('45 days',{exact:true})).toBeVisible();
     await expect(panel.getByText('0%',{exact:true})).toBeVisible();
     await expect(panel.getByText(/projects recorded net USD spend/i)).toBeVisible();
+    // A second installation has the same IDs and orders but still lacks one
+    // purchaser. Its operator must not inherit this installation's fit.
+    const other = await authoringRuntime({suite:'purchase-predictions-isolation',vars:(url:string)=>({MANGO_PUBLIC_BASE_URL:url})});
+    try {
+      const openOther = await page.request.post(other.url + '/_authoring/open', {headers:{'X-Test-Token':other.token}});
+      expect(openOther.status()).toBe(200);
+      await seedPredictionOrders(other.sql);
+      const cookie = localSessionCookieName(other.url) + '=' + (await openOther.json()).token;
+      const otherContact = await page.request.get(other.url + '/api/contacts/forecast-0', {headers:{Cookie:cookie}});
+      expect(otherContact.status()).toBe(200);
+      expect((await otherContact.json()).profile.predictions.status).toBe('not-enough-history');
+      expect((await readContact(0)).profile.predictions.status).toBe('available');
+    } finally { await other.close(); }
+
     await fixture.addAnnualHistoryAndLateRefund();
     const updated = (await readContact(0)).profile;
     expect(updated.segments).toEqual([{id:segment.id,name:segmentName,state:'unavailable'}]);
