@@ -10,7 +10,7 @@ Start from a clean copy of Mango. The overlay replaces one configuration file, s
 cp examples/juniper-legal/config.ts src/ext/config.ts
 rer install
 rer setup --owner-email newsletters@juniperlegal.example
-rer dev
+rer dev --detach
 ```
 
 Use the [local setup and tool download recovery steps](../../README.md#run-it-on-your-computer) if needed. Open the private dev URL in the same environment. In **Set up your sender identity**, enter **Juniper Legal**, use `newsletters@juniperlegal.example` and `hello@juniperlegal.example` as From and Reply-to, and use the synthetic postal address `100 King Street West, Toronto, ON M5X 1A9, Canada`. In **Audience → Signup-form settings**, enter `One email newsletter per month` as the frequency disclosure. The sender and frequency are saved in this installation's data.

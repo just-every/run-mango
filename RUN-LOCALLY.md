@@ -29,7 +29,7 @@ with exit 3 and a message naming the field.
 - **Port.** The first port from 8787 that is free on both `127.0.0.1` and `::1`
   and held by no registered server. Override with `rer dev --port N`; start the
   search elsewhere with `RER_DEV_PORT_FROM=N`.
-- **Background server.** `rer dev` returns once the app is ready and leaves it
+- **Background server.** `rer dev --detach` returns once the app is ready and leaves it
   running in the background, printing its private log path. Open the printed
   `RER_OPEN` link, which uses the selected free port. Stop with `rer dev --stop`;
   `--foreground` explicitly keeps the server attached to the terminal.
@@ -70,7 +70,7 @@ development:
 ```sh
 rer install
 rer setup --owner-email you@example.com
-rer dev
+rer dev --detach
 ```
 
 Commands that run project work select the exact Node version declared by the
@@ -157,7 +157,7 @@ real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
 computer. The nav and title read Mango Dev. Use `dev --as PERSONA` for another persona or `signed-out`; there is no injected bar or outbox, and local mail is silently suppressed.
 
-Dev and preview are managed servers. Dev returns once ready and serves source edits in the background; `--foreground` keeps it attached. Use `rer dev --stop` or `rer preview --stop` to stop them. `--idle-timeout SECONDS` sets inactivity cleanup. Compatible repeated starts reuse the registered server, print readiness and exit. Preview serves a fixed build.
+Dev and preview are managed servers. `rer dev --detach` returns once ready and serves source edits in the background; `--foreground` keeps it attached. Use `rer dev --stop` or `rer preview --stop` to stop them. `--idle-timeout SECONDS` sets inactivity cleanup. Compatible repeated starts reuse the registered server, print readiness and exit. Preview serves a fixed build.
 Both retain the same owner and `.wrangler/state`.
 
 Both also run the project's Cron Triggers on their schedule, read from the same

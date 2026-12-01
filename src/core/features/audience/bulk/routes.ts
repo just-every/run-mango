@@ -43,7 +43,7 @@ export function createContactBulkRoutes(platform:Platform) {
     if(await pendingErasure(db))return c.json({error:'contact_erasure_in_progress'},503);
     const job=await readBulkReceipt(db,c.req.param('id'));if(!job||job.action!=='export'||job.state!=='complete')return c.json({error:'export_not_ready'},409);
     const rows=(await db.prepare(`SELECT c.id,c.display_name,c.email,c.email_status,c.sms_status,(SELECT group_concat(phone_e164,'; ') FROM contact_phones WHERE contact_id=c.id) phones FROM contact_bulk_items i JOIN contacts c ON c.id=i.contact_id WHERE i.job_id=? AND i.state='succeeded' ORDER BY i.ordinal`).bind(job.id).all<Record<string,unknown>&{id:string}>()).results;
-    const {propertyColumns = [], propertyValues} = await audiencePropertyColumns(db, rows.map(row => row.id), 'csv');
+    const {propertyColumns = [], propertyValues} = await audiencePropertyColumns(db, {jobId: job.id});
     const header = [...selectionHeaders, ...propertyColumns.map(definition => `property:${definition.key}`),
       ...(propertyColumns.length ? [selectionPropertyEncoding] : [])];
     const csv = encodeCsv([header, ...rows.map(row => [

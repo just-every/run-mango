@@ -5,13 +5,13 @@ First install **Node 22 or later**: rer runs on it, and the installer stops with
 ```sh
 rer install
 rer setup --owner-email owner@example.test
-rer dev
+rer dev --detach
 ```
 
-Wait for `RER_READY`. `rer dev` starts Mango in the background and prints `RER_SIGNED_IN` (the owner) and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. Its fragment carries the checkout's dev key; never share it. `--as teammate` or `--as signed-out` selects another local persona. The product name reads **Mango Dev**, with no bar or outbox, and sign-in is one click. `reset` removes the key so earlier browser sessions stop working. Scripts use `rer dev --json` or the key header. The first sign-in opens `/setup`, where you save your business sender identity; a configured installation opens the app. Setup exits with no server running. Use the free port in `RER_OPEN` and stop dev with `rer dev --stop` before verification or data operations. Local authentication mail is silently suppressed.
+Wait for `RER_READY`. `rer dev --detach` starts Mango in the background and prints `RER_SIGNED_IN` (the owner) and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. Its fragment carries the checkout's dev key; never share it. `--as teammate` or `--as signed-out` selects another local persona. The product name reads **Mango Dev**, with no bar or outbox, and sign-in is one click. `reset` removes the key so earlier browser sessions stop working. Scripts can use `rer dev --detach --json` or the key header. The first sign-in opens `/setup`, where you save your business sender identity; a configured installation opens the app. Setup exits with no server running. Use the free port in `RER_OPEN` and stop dev with `rer dev --stop` before verification or data operations. Local authentication mail is silently suppressed.
 
 If setup reports **First owner claimed** and then fails while opening the
-application in a headless environment, run `rer dev` from the same checkout.
+application in a headless environment, run `rer dev --detach` from the same checkout.
 Wait for `RER_READY`, then finish the sender form from the private `RER_OPEN`
 link. Keep the existing local state.
 

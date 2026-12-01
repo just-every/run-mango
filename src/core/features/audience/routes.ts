@@ -34,7 +34,7 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
   routes.get('/audience', async context => {
     const contacts = await service.list();
     const unmasked = hasPermission(contactPrivacyRole(context.get('operator')), 'contact.unmasked');
-    const columns = unmasked ? await audiencePropertyColumns(database, contacts.map(contact => contact.id)) : {};
+    const columns = unmasked ? await audiencePropertyColumns(database) : {};
     return context.json({ contacts, ...columns });
   });
   routes.get('/contacts/consent',async c=>{const description=await loadSignupDescription(platform);return c.json({...description,mode:await loadOptInMode(database,'manual'),sms:description.sms?{...description.sms,available:true,category:programme(platform).category}:{available:false,detail:platform.config.modules.sms.enabled?'SMS transport is unavailable.':platform.config.modules.sms.detail}});});
