@@ -61,7 +61,10 @@ export const walk0 = async () => {
   }}), target = await portabilityRuntime({ restore: true });
   try {
     expect(await source.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
-    expect(await source.db.prepare("SELECT display_name FROM contacts WHERE id='prior-upgrade'").first()).toEqual({display_name:'Prior data'});
+    expect(await source.db.prepare("SELECT display_name,email_time_zone FROM contacts WHERE id='prior-upgrade'").first()).toEqual({display_name:'Prior data',email_time_zone:null});
+    expect(await source.db.prepare("SELECT scheduled_at FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({scheduled_at:null});
+    const zoneEvidence = {timeZone:'America/Chicago',source:'Recipient survey',recordedAt:new Date().toISOString()};
+    expect((await source.call('/api/contacts/prior-upgrade/email-time-zone',{method:'PATCH',cookie:source.cookie,body:{evidence:zoneEvidence}})).status).toBe(200);
     expect((await source.db.prepare('SELECT count(*) n FROM imported_engagement_facts').first()).n).toBe(0);
     const openingProperties=JSON.stringify({synthetic_mango_1491_date:'2026-04-15',synthetic_mango_1492_money:'$1,234.56',synthetic_mango_1493_date:'yesterday'});
     await source.db.prepare("INSERT INTO integration_contact_profiles(contact_id,fields_json,tags_json) VALUES('prior-upgrade',?,'[]')").bind(openingProperties).run();
@@ -191,6 +194,8 @@ export const walk0 = async () => {
     expect((await target.db.prepare("SELECT * FROM contact_history WHERE kind='property-change' ORDER BY id").all()).results).toEqual(propertyHistory);
     expect(await target.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first());
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
+    expect(await target.db.prepare("SELECT email_time_zone,email_time_zone_source,email_time_zone_recorded_at FROM contacts WHERE id='prior-upgrade'").first())
+      .toEqual({email_time_zone:zoneEvidence.timeZone,email_time_zone_source:zoneEvidence.source,email_time_zone_recorded_at:Date.parse(zoneEvidence.recordedAt)});
     await target.resume();
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
     await writeFile(session, target.cookie, { mode: 0o600 });

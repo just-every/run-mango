@@ -17,7 +17,7 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
       if (preparation.status === 'rejected') throw preparation.reason;
       snapshot.revision.sourceTypesJson = JSON.stringify(parsedRules.ok ? parsedRules.sourceTypes : []);
       const checkResult = await runApprovalChecks({ snapshot, candidates, platform: runtime.platform, repository, now, prepared: preparation.value });
-      const {checks: scheduleChecks, schedule} = planRecipientLocalSteps(snapshot.steps, candidates, now);
+      const {checks: scheduleChecks, schedule} = planRecipientLocalSteps(audience.status === 'ok' ? snapshot.steps : [], candidates, now);
       checkResult.checks.push(...scheduleChecks);
       const sourceIssues = audience.status !== 'ok' && 'sourceIssues' in audience ? audience.sourceIssues : undefined;
       checkResult.checks.push({

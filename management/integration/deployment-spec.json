@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_recipient_local_email.sql",
+      "sha256": "ba3dd260c25bedda67fbf62950afd464e3a0760b5336fac233d2062a4851b832",
+      "sql": "ALTER TABLE contacts ADD COLUMN email_time_zone TEXT;\nALTER TABLE contacts ADD COLUMN email_time_zone_source TEXT;\nALTER TABLE contacts ADD COLUMN email_time_zone_recorded_at INTEGER;\n\nCREATE TRIGGER email_time_zone_audience_generation\nAFTER UPDATE OF email_time_zone, email_time_zone_source, email_time_zone_recorded_at ON contacts\nWHEN NEW.email_time_zone IS NOT OLD.email_time_zone\n  OR NEW.email_time_zone_source IS NOT OLD.email_time_zone_source\n  OR NEW.email_time_zone_recorded_at IS NOT OLD.email_time_zone_recorded_at\nBEGIN\n  UPDATE audience_source_authority SET generation=generation+1 WHERE id=1;\nEND;\n\nALTER TABLE campaign_steps ADD COLUMN schedule_mode TEXT NOT NULL DEFAULT 'fixed'\n  CHECK (schedule_mode IN ('fixed', 'recipient-local'));\nALTER TABLE campaign_steps ADD COLUMN dispatch_at INTEGER;\nALTER TABLE campaign_steps ADD COLUMN dispatch_until INTEGER;\n\nALTER TABLE recipient_steps ADD COLUMN scheduled_at INTEGER;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

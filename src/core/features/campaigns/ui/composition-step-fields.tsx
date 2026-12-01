@@ -36,7 +36,7 @@ export function CompositionStepFields({steps, setSteps}: {steps:DraftComposition
         <label>Channel<select value={step.channel} onChange={event=>update(index,{channel:event.target.value as DraftStep['channel'],scheduleMode:'fixed'})}><option value="email">Email</option>{modules.sms || step.channel === 'sms' ? <option value="sms" disabled={!modules.sms}>{modules.sms ? 'SMS' : 'SMS (disabled)'}</option> : null}</select></label>
         {step.channel === 'email' ? <label>Delivery time basis
           <Field name={`steps.${index}.scheduleMode`} label={`Step ${index+1} delivery time basis`}>
-            <select value={recipientLocal ? 'recipient-local' : 'fixed'} onChange={event=>{
+            <select aria-label="Delivery time basis" value={recipientLocal ? 'recipient-local' : 'fixed'} onChange={event=>{
               const scheduleMode = event.target.value as DraftStep['scheduleMode'];
               changeZone(scheduleMode === 'recipient-local' ? productConfig.storeTimezone : step.timezone, {scheduleMode});
             }}>

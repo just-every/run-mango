@@ -1,3 +1,4 @@
+import './manual-entry-form.css';
 import { useState, type FormEvent } from 'react';
 import { requestJson } from '@/core/app/client/lib/api';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
