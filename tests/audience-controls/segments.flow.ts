@@ -32,8 +32,13 @@ export const walk0 = async({page},info)=>{
     expect((await h.json('/api/audience/segments')).segments).toEqual([]);
     expect(await rows(h.f.db,'campaign_revisions')).toBe(immutable);expect(await rows(h.f.db,'campaign_approval_requests')).toBe(approved);expect(await rows(h.f.db,'campaign_revision_candidates')).toBe(candidates);
     expect((await h.json(`/api/campaigns/${other.campaignId}/review`)).revision.inclusionRuleJson).toBe(saved.inclusionRuleJson);
-    const unavailable=await h.json('/api/campaign-authoring/audience',{inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'cart',field:'productId',comparator:'eq',value:'unavailable-product'}]}),exclusionRulesJson:'[]',channels:['email']});
+    const cartRules={inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'cart',field:'productId',comparator:'eq',value:'unavailable-product'}]}),exclusionRulesJson:'[]'};
+    const unavailable=await h.json('/api/campaign-authoring/audience',{...cartRules,channels:['email']});
     expect(unavailable.status).toBe('unavailable');expect(unavailable.candidateCount).toBeNull();
+    const {segment:cartSegment}=await h.json('/api/audience/segments',{name:'Cart activity',...cartRules});
+    const cartMembers=await h.json(`/api/audience/segments/${cartSegment.id}/members`);
+    expect(cartMembers).toMatchObject({status:'unavailable',total:null,detail:expect.stringContaining('cart:')});
+    expect(cartMembers.detail).not.toMatch(/(?:order|refund):/);
     const commerce=JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'inventory',field:'arbitrary',comparator:'eq',value:'x'}]});
     expect((await h.call('/api/audience/segments',{...segment(),inclusionRuleJson:commerce})).status).toBe(400);
   }finally{await h.dispose();}

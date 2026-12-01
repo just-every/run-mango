@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import type { ContactTimelineEntry } from '../../src/core/features/audience/contact-timeline';
+import type { AudiencePredicate } from '../../src/core/features/lifecycle/rules';
 import { performanceCommerce } from '../campaign-results/performance-fixture';
 import { providerEdge } from '../go-live/edge';
 import { confirmedContact, installation, json, sender } from '../go-live/harness';
@@ -32,8 +33,13 @@ export async function liveMembershipJourney(page: Page) {
     await advanceTo(start);
     const contact = (await read('/api/audience')).contacts.find((row: { email: string }) => row.email === customer.email);
     const detail = () => read(`/api/contacts/${contact.id}`);
-    async function transitions(): Promise<ContactTimelineEntry[]> {
-      return (await detail()).timeline.filter((event: ContactTimelineEntry) => event.source === 'Saved segment');
+    async function transitions(segmentName = 'Repeat buyers'): Promise<ContactTimelineEntry[]> {
+      return (await detail()).timeline.filter((event: ContactTimelineEntry) => event.source === 'Saved segment' && event.detail === segmentName);
+    }
+    async function createSegment(name: string, predicate: AudiencePredicate) {
+      return (await json(await site.call('/api/audience/segments', { method: 'POST', cookie, body: {
+        name, inclusionRuleJson: JSON.stringify({ version: 1, operator: 'all', predicates: [predicate] }), exclusionRulesJson: '[]',
+      } }), 201)).segment;
     }
     function addOrder(number: number, purchasedAt: number, observedAt: number) {
       const purchased = new Date(purchasedAt).toISOString();
@@ -47,13 +53,7 @@ export async function liveMembershipJourney(page: Page) {
     const firstOrderAt = start - 12 * hour;
     addOrder(701, firstOrderAt, start);
     await syncSource(site, cookie, 'order');
-    const { segment } = await json(await site.call('/api/audience/segments', { method: 'POST', cookie, body: {
-      name: 'Repeat buyers',
-      inclusionRuleJson: JSON.stringify({ version: 1, operator: 'all', predicates: [
-        { sourceType: 'order', field: 'count', comparator: 'gte', value: 2, lookbackDays: 2 },
-      ] }),
-      exclusionRulesJson: '[]',
-    } }), 201);
+    const segment = await createSegment('Repeat buyers', { sourceType: 'order', field: 'count', comparator: 'gte', value: 2, lookbackDays: 2 });
     const membersPath = `/api/audience/segments/${segment.id}/members`;
     const searchPath = `/api/audience/search?field=segment&value=${segment.id}`;
     expect((await site.call(membersPath)).status).toBe(401);
@@ -62,13 +62,13 @@ export async function liveMembershipJourney(page: Page) {
 
     // Exercise the real scheduler at one-minute intervals, including overlap
     // with its own store sync jobs, within the clause's five-minute window.
-    async function tickUntil(at: number, kind: string) {
+    async function tickUntil(at: number, kind: string, segmentName?: string) {
       for (let elapsed = minute; elapsed <= 5 * minute; elapsed += minute) {
         await advanceTo(at + elapsed);
         await site.control('/_golive/cron');
-        if ((await transitions())[0]?.kind === kind) return;
+        if ((await transitions(segmentName))[0]?.kind === kind) return;
       }
-      expect((await transitions())[0]?.kind).toBe(kind);
+      expect((await transitions(segmentName))[0]?.kind).toBe(kind);
     }
     const qualifiedAt = start + minute;
     await advanceTo(qualifiedAt);
@@ -80,6 +80,14 @@ export async function liveMembershipJourney(page: Page) {
     await tickUntil(qualifiedAt, 'segment-joined');
     const joined = await transitions();
     expect(joined).toEqual([expect.objectContaining({ kind: 'segment-joined', detail: segment.name })]);
+    const analystId = 'segment-analyst';
+    const analyst = await site.open('segment-analyst@example.test', analystId);
+    await json(await site.call(`/api/operators/${analystId}/role`, { method: 'PUT', cookie, body: { role: 'analyst' } }), 200);
+    expect((await site.call(membersPath, { cookie: analyst })).status).toBe(403);
+    expect((await site.call(searchPath, { cookie: analyst })).status).toBe(403);
+    const masked = await json(await site.call(`/api/contacts/${contact.id}`, { cookie: analyst }), 200);
+    expect(masked.masked).toBe(true);
+    expect(masked.timeline.map((event: ContactTimelineEntry) => event.detail)).not.toContain(segment.name);
     await syncSource(site, cookie, 'order'); // Replay the same provider order IDs.
     await site.control('/_golive/clock', { advanceMs: minute });
     await Promise.all([site.control('/_golive/cron'), site.control('/_golive/cron')]);
@@ -107,6 +115,7 @@ export async function liveMembershipJourney(page: Page) {
       await expect.poll(async () => (await read('/api/store')).syncRuns
         .some((run: { sourceType: string; state: string; id: string }) =>
           run.sourceType === 'order' && run.id.startsWith('source-sync:order:') && run.state === 'failed')).toBe(true);
+      expect(await read(membersPath)).toMatchObject({ status: 'unavailable', total: null });
       expect(await transitions()).toEqual(joined);
     } finally { orderSyncBroken = false; }
     await syncSource(site, cookie, 'order');
@@ -126,6 +135,26 @@ export async function liveMembershipJourney(page: Page) {
     for (const kind of ['segment-joined', 'segment-left']) {
       await expect(page.locator(`[data-timeline-kind="${kind}"]`).getByText(segment.name)).toBeVisible();
     }
+
+    await json(await site.call('/api/settings/properties', { method: 'POST', cookie, body: {
+      key: 'garden_rank', label: 'Garden rank', type: 'number',
+    } }), 201);
+    const byProperty = await createSegment('Garden members', {
+      sourceType: 'contact', field: 'property', property: 'garden_rank', comparator: 'gte', value: 2,
+    });
+    const propertyMembers = `/api/audience/segments/${byProperty.id}/members`;
+    const updateRank = async (rank: number) => {
+      await json(await site.call(`/api/contacts/${contact.id}/properties`, { method: 'PUT', cookie, body: { fields: { garden_rank: rank } } }), 200);
+      return (await site.control('/_golive/clock')).now as number;
+    };
+    expect(await read(propertyMembers)).toMatchObject({ status: 'available', total: 0 });
+    const enteredAt = await updateRank(2);
+    expect(await read(propertyMembers)).toMatchObject({ status: 'available', members: [{ id: contact.id }], total: 1 });
+    await tickUntil(enteredAt, 'segment-joined', byProperty.name);
+    const leftAt = await updateRank(1);
+    await tickUntil(leftAt, 'segment-left', byProperty.name);
+    expect(await read(propertyMembers)).toMatchObject({ status: 'available', total: 0 });
+    expect((await transitions(byProperty.name)).map(event => event.kind)).toEqual(['segment-left', 'segment-joined']);
   } finally {
     try { await site.runtime.close(); }
     finally { await edge.close(); }

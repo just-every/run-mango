@@ -32,9 +32,17 @@ export type SegmentMemberPage =
 export async function readSavedSegmentMembers(platform: Platform, id: string) {
   const segment = await platform.database.$client.prepare(`SELECT ${savedSegmentColumns} FROM audience_segments WHERE id=?`).bind(id).first<SavedSegment>();
   if (!segment) return { status: 'not_found' as const };
-  const evaluation = await createSegmentEvaluator(platform, new Date()).prepare(segment);
-  if (evaluation.status === 'unavailable') return evaluation;
-  return { status: 'available' as const, members: await evaluation.members() };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const evaluator = createSegmentEvaluator(platform, new Date());
+    const generation = await evaluator.repository.sourceGeneration();
+    const evaluation = await evaluator.prepare(segment);
+    if (evaluation.status === 'unavailable') return evaluation;
+    const members = await evaluation.members();
+    if (generation === await evaluator.repository.sourceGeneration()) {
+      return { status: 'available' as const, members };
+    }
+  }
+  return { status: 'unavailable' as const, detail: 'Source data changed while checking membership. Refresh to try again.' };
 }
 
 export function createSegmentRoutes(platform: Platform) {

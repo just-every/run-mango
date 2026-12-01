@@ -160,6 +160,8 @@ export const walk0 = async () => {
     const records = [];
     for await (const record of readArchive(new Response(await readFile(archive)).body!)) records.push(record);
     const manifest = records[0], original = records.filter(record => record.kind === 'part').flatMap(part => part.items).filter(item => item.kind === 'row');
+    const archivedSegment = original.find(item => item.table === 'audience_segments' && item.row.id === savedSegment.id);
+    expect(archivedSegment?.row).toMatchObject({ membership_checked_at: 2, inclusion_rule_json: membershipRule });
     // Inventory before export creates temporary snapshot tables. Every source
     // product table is archived or explicitly excluded by the maintained policy.
     // Platform bookkeeping is intentionally outside the portable catalogue.
@@ -210,6 +212,11 @@ export const walk0 = async () => {
     expect(await target.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first());
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     await target.resume();
+    const membersPath = `/api/audience/segments/${savedSegment.id}/members`;
+    expect((await target.call(membersPath, { cookie: source.cookie })).status).toBe(401);
+    const restoredMembers = await target.call(membersPath, { cookie: target.cookie });
+    expect(restoredMembers.status).toBe(200);
+    expect(await restoredMembers.json()).toMatchObject({ status: 'available', members: [{ id: 'prior-upgrade' }] });
     const restoredContact = await target.call('/api/contacts/prior-upgrade', { cookie: target.cookie });
     expect(restoredContact.status).toBe(200);
     expect((await restoredContact.json()).timeline).toContainEqual(expect.objectContaining({

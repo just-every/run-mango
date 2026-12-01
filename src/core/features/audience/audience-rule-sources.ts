@@ -1,9 +1,9 @@
-import { flattenPredicates, parseStructuredRules, productIdsFromRules } from '@/core/features/lifecycle/rules';
+import { flattenPredicates, parseStructuredRules } from '@/core/features/lifecycle/rules';
 import type { CommerceSourceType, createStoreService } from '@/core/features/store/service';
 import { propertyRuleIssue } from './properties/rule-validation';
 import type { createAudienceRepository } from './repository';
 import { segmentAvailability } from './segment-availability';
-import { productCoverage, ruleCoverage, type CoverageStore } from './source-coverage';
+import { ruleCoverage, type CoverageStore } from './source-coverage';
 
 type Repository = ReturnType<typeof createAudienceRepository>;
 type Store = Pick<ReturnType<typeof createStoreService>, 'freshness'> & CoverageStore;
@@ -22,18 +22,17 @@ export async function readAudienceRules(repository: Repository, inclusion: strin
       return { ok: false as const, detail: 'The saved follow-up audience is unavailable. Choose an existing source before review.' };
     }
   }
-  const products = productIdsFromRules(parsed.inclusion, parsed.exclusions);
-  return { ...parsed, products };
+  return parsed;
 }
 
 export async function audienceRuleFreshness(
   repository: Repository, store: Store, rules: Extract<Awaited<ReturnType<typeof readAudienceRules>>, { ok: true }>, now: Date,
+  additionalSources: CommerceSourceType[] = [],
 ) {
-  const { inclusion, exclusions, products } = rules;
-  const sources = [...new Set([...rules.sourceTypes.map(storeSourceType), ...(products.length ? ['order', 'refund'] as const : [])])];
+  const { inclusion, exclusions } = rules;
+  const sources = [...new Set([...rules.sourceTypes.map(storeSourceType), ...additionalSources])];
   return [
     ...await store.freshness(sources, now),
-    ...await productCoverage(store, products, now),
     ...await ruleCoverage(store, inclusion, exclusions, now),
     ...await segmentAvailability(repository, inclusion, exclusions),
   ];

@@ -23,7 +23,7 @@ export function createSegmentEvaluator(platform: Platform, now: Date) {
       const issues = await audienceRuleFreshness(repository, store, rules, now);
       if (issues.length) {
         const detail = [...new Set(issues.map(issue => {
-          const message = issue.reason === 'source-sync-failed' ? 'The last sync failed.'
+          const message = issue.reason === 'source-sync-failed' ? 'A successful refresh is required.'
             : issue.reason === 'source-not-synced' ? 'This source has never completed a sync.' : issue.detail;
           return `${issue.sourceType}: ${message}`;
         }))].join(' ');

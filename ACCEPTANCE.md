@@ -2730,8 +2730,8 @@ Core · target · **partial**
 3. A stale or unavailable source makes its rule unavailable rather than an empty audience.
 4. A qualifying order enters a repeat-buyer segment once, emits one entry event and enrolls its listening flow once.
 
-**Evidence.** `tests/audience-controls/segments.spec.ts` and `tests/audience-controls/live-membership.ts` exercise the saved-member list, segment search, native scheduled entry and exit, replay and contact activity.
-**Gap.** FLOW-002 enrollment from segment entry remains unimplemented. The five-minute window is exercised locally with seeded orders. Hosted scheduling and SCALE-001 capacity remain unverified.
+**Evidence.** `tests/audience-controls/segments.spec.ts` and `tests/audience-controls/live-membership.ts` exercise the saved-member list, segment search, scheduled order and property transitions, replay, stale sources and contact activity. `tests/portability.spec.ts` covers migration and restore.
+**Gap.** Segment changes are recorded in the contact ledger. FLOW-002 enrollment from segment entry still requires an executable flow runtime. Hosted scheduling and SCALE-001 capacity remain unverified.
 
 #### SEG-003 — RFM and lifecycle stages
 
