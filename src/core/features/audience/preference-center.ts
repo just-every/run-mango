@@ -3,6 +3,7 @@ import { loadPreferenceSettings, preferenceTextFields } from './preference-setti
 import { preferenceDay } from './preference-options';
 import { preparePreferenceOptOut } from './preference-opt-out';
 import { readPropertyFields, readTypedProperty } from './properties/read';
+import { PropertyError } from './properties/types';
 import { propertyWriteStatements } from './properties/write';
 import { contactPersonalisation } from './contact-personalisation';
 import type { createAudienceRepository } from './repository';
@@ -40,12 +41,12 @@ export function createPreferenceCenter(
     const verified = await dependencies?.publicTokens.verifyPublicToken(token, purpose);
     if (!verified) return { kind: 'invalid' as const };
     const digest = await sha256(token);
-    if (await repository.takePublicTokenAllowance(digest, now) > 10) return { kind: 'rate-limited' as const };
     const key = [verified.id, digest, now.getTime()] as const;
     const contact = await db.prepare(`SELECT c.id, c.email, c.display_name AS displayName, r.destination, v.sender_name AS sender,
       COALESCE((SELECT revision FROM subscriber_preferences WHERE contact_id=c.id),'') AS revision ${recipient}`)
       .bind(...key).first<{ id: string; email: string | null; displayName: string; destination: string; sender: string; revision: string }>();
     if (!contact) return { kind: 'invalid' as const };
+    if (await repository.takePublicTokenAllowance(digest, now) > 10) return { kind: 'rate-limited' as const };
     const [settings, state, evidence, withdrawn, definitions, values] = await Promise.all([
       loadPreferenceSettings(db),
       db.prepare('SELECT email_interval_days AS frequency, paused_until AS pausedUntil FROM subscriber_preferences WHERE contact_id=?')
@@ -108,9 +109,14 @@ export function createPreferenceCenter(
       }
       if (Object.keys(form.fields).length) {
         const values = Object.fromEntries(Object.entries(form.fields).map(([field, value]) => [field, value || null]));
-        const properties = await propertyWriteStatements(db, contact.id, values,
-          { kind: 'recipient', label: 'Subscriber preference center' }, at, false, recorded);
-        changes.push(...properties.statements);
+        try {
+          const properties = await propertyWriteStatements(db, contact.id, values,
+            { kind: 'recipient', label: 'Subscriber preference center' }, at, false, recorded);
+          changes.push(...properties.statements);
+        } catch (error) {
+          if (error instanceof PropertyError) return { kind: 'stale' as const };
+          throw error;
+        }
       }
     }
 

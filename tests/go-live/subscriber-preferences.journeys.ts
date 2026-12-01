@@ -1,16 +1,22 @@
 import { expect, test } from '@playwright/test';
-import { approve, confirmedContact, dispatch, draftCampaign, installation, json, sender } from './harness';
+import { approve, confirmedContact, consent, dispatch, draftCampaign, installation, json, sender } from './harness';
 import { providerEdge } from './edge';
+import { confirmSmsReply } from './sms-confirm-reply';
 import { eventSigner } from './sendgrid-events';
 
 const hour = 3_600_000;
 
 test('[CONT-016] a sent preference link applies confirmed choices only to its reader', async ({ page }) => {
   const edge = await providerEdge();
-  const site = await installation(edge, eventSigner());
+  const site = await installation(edge, eventSigner(), { sms: true });
   try {
-    const cookie = await site.open();
+    let cookie = await site.open();
     await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
+    const now = () => site.control('/_golive/clock');
+    const advance = (advanceMs: number) => site.control('/_golive/clock', { advanceMs });
+    const day = 24 * hour;
+    const brisbaneTime = ((await now()).now + 10 * hour) % day;
+    await advance((12 * hour - brisbaneTime + day) % day);
     await site.control('/_golive/sender-evidence');
     const first = 'dahlia@example.test', second = 'iris@example.test';
     await confirmedContact(site, edge, cookie, first, 'Dahlia');
@@ -26,8 +32,20 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
       frequencies: [7], displayName: true, textFields: ['garden'],
     } }), 200);
 
-    const now = () => site.control('/_golive/clock');
-    const advance = (advanceMs: number) => site.control('/_golive/clock', { advanceMs });
+    const { sms } = await json(await site.call('/api/contacts/consent', { cookie }), 200);
+    const phone = '+61422222222';
+    const consentTime = new Date((await now()).now - 60_000).toISOString();
+    const { contact: smsContact } = await json(await site.call('/api/contacts/consent', { method: 'POST', cookie, body: {
+      ...consent, contact: { email: first, phone }, channel: 'sms', permissionMethod: 'written', affirmed: true, expressWrittenConsent: true,
+      brandOrLegalSender: sms.brand, smsProgram: sms.programme, messageCategory: sms.category,
+      frequencyDisclosure: sms.frequency, destinationJurisdiction: sms.jurisdiction, consentText: sms.consentText,
+      timeZone: 'Australia/Brisbane', locationSource: 'Signed market form', locationRecordedAt: consentTime, occurredAt: consentTime,
+    } }), 201);
+    await site.control('/_golive/cron');
+    await expect.poll(() => edge.sms.sends.length, { timeout: 60_000 }).toBe(1);
+    await confirmSmsReply(site, edge);
+    expect(await site.rows(`SELECT sms_status FROM contacts WHERE id='${smsContact.id}'`)).toEqual([{ sms_status: 'subscribed' }]);
+
     const due = new Date((await now()).now + hour);
     const opening = await draftCampaign(site, cookie, 'Welcome to the garden', [first, second], due);
     await approve(site, cookie, opening);
@@ -47,6 +65,7 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
     expect(readerUrl).not.toBe(otherUrl);
 
     await advance(48 * hour);
+    await site.control('/_golive/sender-evidence');
     const nextDue = new Date((await now()).now + hour);
     const queued = await draftCampaign(site, cookie, 'Already approved', [first, second], nextDue);
     await approve(site, cookie, queued);
@@ -133,6 +152,7 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
     await expect(page.getByRole('heading', { name: 'Preferences saved' })).toBeVisible();
     expect((await checks(promotions)).exclusions).toContainEqual({ reason: 'recipient-frequency-window', count: 1 });
     await advance(7 * 24 * hour);
+    cookie = await site.open();
     expect((await checks(promotions)).eligibleCount).toBe(1);
 
     await page.goto(readerUrl);
@@ -142,8 +162,10 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
     expect((await evidence()).filter(row => row.kind === 'preference-unsubscribe')).toEqual([
       expect.objectContaining({ contact_id: record.contact_id }),
     ]);
-    expect(await site.rows("SELECT channel, reason FROM surviving_opt_outs WHERE reason='preference-unsubscribe'"))
-      .toEqual([{ channel: 'email', reason: 'preference-unsubscribe' }]);
+    expect(await site.rows("SELECT channel FROM surviving_opt_outs WHERE reason='preference-unsubscribe' ORDER BY channel"))
+      .toEqual([{ channel: 'email' }, { channel: 'sms' }]);
+    expect(await site.rows(`SELECT channel_status FROM contact_phones WHERE phone_e164='${phone}'`))
+      .toEqual([{ channel_status: 'unsubscribed' }]);
   } finally {
     await site.runtime.close();
     await edge.close();

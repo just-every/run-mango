@@ -1803,8 +1803,8 @@ Core · target · **partial** · Rules D-2
 3. Campaigns and flows name their sending topic; eligibility checks both that topic and its channel, and unsubscribe-all remains available.
 4. After a preference-center topic withdrawal, the next campaign excludes that topic while another permitted topic still reaches the contact.
 
-**Evidence.** `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/integrations/contacts.ts` · `src/core/features/lifecycle/email-consent-scope.ts`
-**Gap.** Scoped subscriber sync stores deduplicated tags without granting consent, and maintains saved integration lists. Topic preference-center acceptance and general tag-driven segmentation remain unmet.
+**Evidence.** `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/integrations/contacts.ts` · `src/core/features/lifecycle/email-consent-scope.ts` · `tests/go-live/subscriber-preferences.journeys.ts`
+**Gap.** Scoped subscriber sync stores deduplicated tags without granting consent, and maintains saved integration lists. The sent-message preference journey proves email campaign topic withdrawal and continued eligibility for a separately consented topic. Flow topic permissions and general tag-driven segmentation remain unproved.
 
 #### CONT-016 — Preference center
 

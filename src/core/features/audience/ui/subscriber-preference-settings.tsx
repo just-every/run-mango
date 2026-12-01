@@ -39,8 +39,7 @@ function PreferenceSettingsForm({ options, textFields }: Settings) {
   }}>
     <fieldset disabled={busy}>
       <legend>Offered email frequency limits</legend>
-      {[7, 30].map(value => {
-        const days = value as 7 | 30;
+      {([7, 30] as const).map(days => {
         return <div key={days}><label>
           <input type="checkbox" checked={frequencies.includes(days)} onChange={event => setFrequencies(event.target.checked ? [...frequencies, days] : frequencies.filter(day => day !== days))} />
           {' '}{preferenceFrequencies[days]}
@@ -51,7 +50,7 @@ function PreferenceSettingsForm({ options, textFields }: Settings) {
       <legend>Editable profile fields</legend>
       <div><label><input type="checkbox" checked={displayName} onChange={event => setDisplayName(event.target.checked)} /> Display name</label></div>
       {textFields.map(({ key, label }) => <div key={key}><label>
-        <input type="checkbox" checked={fields.includes(key)} disabled={fields.length >= 12 && !fields.includes(key)}
+        <input type="checkbox" checked={fields.includes(key)}
           onChange={event => setFields(event.target.checked ? [...fields, key] : fields.filter(field => field !== key))} />
         {' '}{label}
       </label></div>)}

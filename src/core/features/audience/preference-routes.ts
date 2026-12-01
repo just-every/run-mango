@@ -10,7 +10,8 @@ import { preferencePath } from './preference-path';
 const action = z.object({ revision: z.string().max(26), settingsRevision: z.string().max(26), action: z.enum(['save', 'unsubscribe']) });
 const pause = z.enum(['-1', '0', '30', '60', '90']).transform(Number);
 const frequency = z.enum(['0', '7', '30']).transform(Number);
-const plainText = z.string().max(2000).refine(value => !/[\u0000-\u001f\u007f]/u.test(value));
+const fieldText = z.string().max(2000);
+const nameText = z.string().trim().max(160).refine(value => !/[\u0000-\u001f\u007f]/u.test(value));
 const validToken = z.string().min(16).max(512);
 type Ready = Extract<Awaited<ReturnType<ReturnType<typeof createPreferenceCenter>['read']>>, { kind: 'ready' }>;
 
@@ -27,14 +28,14 @@ function readForm(raw: string): PreferenceForm | undefined {
       topics[key.slice(6)] = value === 'yes';
     }
     if (key.startsWith('field:')) {
-      const parsed = plainText.safeParse(value);
-      if (!parsed.success || key.length > 70) return;
+      const parsed = fieldText.safeParse(value.replaceAll('\r\n', '\n'));
+      if (!parsed.success || key.length > 106) return;
       fields[key.slice(6)] = parsed.data;
     }
   }
   const days = pause.safeParse(form.get('pause'));
   const interval = frequency.optional().safeParse(form.get('frequency') || undefined);
-  const name = plainText.trim().max(160).optional().safeParse(form.get('displayName') ?? undefined);
+  const name = nameText.optional().safeParse(form.get('displayName') ?? undefined);
   if (!days.success || !interval.success || !name.success) return;
   return { ...base.data, action: 'save', topics, fields, pause: days.data, frequency: interval.data, displayName: name.data };
 }
@@ -65,7 +66,7 @@ function preferencePage(page: Ready, token: string) {
     ],
   });
   if (page.displayName !== undefined) fields.push({ kind: 'text', name: 'displayName', label: 'Display name', value: page.displayName, maxLength: 160, autocomplete: 'name' });
-  for (const field of page.fields) fields.push({ kind: 'text', name: `field:${field.key}`, label: field.label, value: field.value, maxLength: 2000 });
+  for (const field of page.fields) fields.push({ kind: 'textarea', name: `field:${field.key}`, label: field.label, value: field.value, maxLength: 2000 });
   return {
     title: 'Marketing preferences', heading: 'Marketing preferences',
     text: `Email settings for ${page.contact.destination}.${page.pausedUntil > Date.now() ? ` Marketing is paused until ${new Date(page.pausedUntil).toISOString().slice(0,10)} (UTC).` : ''}`,
@@ -88,11 +89,16 @@ export function registerPreferenceRoutes(routes: Hono, center: ReturnType<typeof
     return messagePage(context, 200, preferencePage(result, token.data));
   });
 
-  routes.post('/preferences/:token', bodyLimit({ maxSize: 256 * 1024 }), async context => {
+  routes.post('/preferences/:token', bodyLimit({ maxSize: 2 * 1024 * 1024 }), async context => {
     const token = validToken.safeParse(context.req.param('token'));
     if (!token.success) return invalidLink(context);
+    // A no-referrer HTML form navigation can send Origin: null. Fetch
+    // Metadata still distinguishes a submit from our page and another site.
+    const site = context.req.header('Sec-Fetch-Site');
     const origin = context.req.header('Origin');
-    if (origin && origin !== new URL(context.req.url).origin) return context.json({ error: 'invalid_origin' }, 403);
+    if (site ? site !== 'same-origin' : origin && origin !== new URL(context.req.url).origin) {
+      return context.json({ error: 'invalid_origin' }, 403);
+    }
     const mediaType = context.req.header('Content-Type')?.split(';')[0].trim().toLowerCase();
     const form = mediaType === 'application/x-www-form-urlencoded' ? readForm(await context.req.text()) : undefined;
     if (!form) return context.json({ error: 'invalid_request' }, 400);

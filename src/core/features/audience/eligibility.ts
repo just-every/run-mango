@@ -1,4 +1,4 @@
-import { preferenceExclusions, readPreferenceRestriction, type PreferenceCampaign } from './preference-eligibility';
+import { preferenceExclusions, readPreferenceRestriction, readPreferenceRestrictions, type PreferenceCampaign } from './preference-eligibility';
 import {propertyRuleIssue} from './properties/rule-validation';
 import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/rules';
 import {createRuleMatcher} from './rule-matcher';
@@ -189,7 +189,10 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const requiredSources = [...new Set([...parsed.sourceTypes.map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
     const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now),...await segmentAvailability(repository,parsed.inclusion,parsed.exclusions)];
     const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
-    const contacts = await repository.listContacts();
+    const [contacts, preferences] = await Promise.all([
+      repository.listContacts(),
+      readPreferenceRestrictions(repository.preferenceDatabase, input.preferenceCampaign),
+    ]);
     const counts = new Map<string, number>();
     const candidates: FrozenCandidate[] = [];
     let candidateCount = 0, openOnlyCount=0;
@@ -215,7 +218,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         const reason=status==='subscribed'?`${channel}-consent-or-suppression`:`${channel}-${status}`;
         counts.set(reason,(counts.get(reason)??0)+1);
       }
-      const restriction = await readPreferenceRestriction(repository.preferenceDatabase, contact.id, input.preferenceCampaign);
+      const restriction = preferences.get(contact.id);
       const preferenceReasons = new Set<string>();
       for (const channel of input.channels) {
         if (!channels[channel]) continue;

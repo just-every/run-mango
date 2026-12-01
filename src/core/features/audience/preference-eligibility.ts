@@ -8,16 +8,23 @@ export type PreferenceRestriction = {
   topicUnsubscribed: number;
 };
 
-export async function readPreferenceRestriction(db: D1Database, contactId: string, campaign?: PreferenceCampaign) {
-  return db.prepare(`SELECT COALESCE(p.paused_until,0) AS pausedUntil,
-    COALESCE(p.email_interval_days,0) AS emailIntervalDays,
-    EXISTS (SELECT 1 FROM subscriber_topic_opt_outs t WHERE t.contact_id=c.id AND t.sender=? AND t.topic=?) AS topicUnsubscribed
-    FROM contacts c LEFT JOIN subscriber_preferences p ON p.contact_id=c.id WHERE c.id=?`)
+const restrictions = `SELECT p.contact_id AS contactId, p.paused_until AS pausedUntil, p.email_interval_days AS emailIntervalDays,
+  EXISTS (SELECT 1 FROM subscriber_topic_opt_outs t WHERE t.contact_id=p.contact_id AND t.sender=? AND t.topic=?) AS topicUnsubscribed
+  FROM subscriber_preferences p`;
+
+export function readPreferenceRestriction(db: D1Database, contactId: string, campaign?: PreferenceCampaign) {
+  return db.prepare(`${restrictions} WHERE p.contact_id=?`)
     .bind(campaign?.senderName ?? null, campaign?.messageCategory ?? null, contactId).first<PreferenceRestriction>();
 }
 
+export async function readPreferenceRestrictions(db: D1Database, campaign?: PreferenceCampaign) {
+  const { results } = await db.prepare(restrictions).bind(campaign?.senderName ?? null, campaign?.messageCategory ?? null)
+    .all<PreferenceRestriction & { contactId: string }>();
+  return new Map(results.map(row => [row.contactId, row]));
+}
+
 export function preferenceExclusions(
-  restriction: PreferenceRestriction | null, channel: Channel, now: Date, lastMarketingAt?: Date,
+  restriction: PreferenceRestriction | null | undefined, channel: Channel, now: Date, lastMarketingAt?: Date,
 ) {
   const reasons: string[] = [];
   if (!restriction) return reasons;
