@@ -2,7 +2,7 @@ import { Field } from '@/core/app/client/ui/validation-form';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import type { ActivityCampaign, ActivityLink } from '@/core/features/audience/campaign-activity-facts';
 import { campaignActivities, maxRecentCampaigns, recentCampaignActivities } from '@/core/features/lifecycle/rules';
-import { campaignActivityLabels } from '../audience-rule-labels';
+import { campaignActivityLabels, campaignActivityLinkLabel } from '../audience-rule-labels';
 import type { Predicate } from './audience-predicate-fields';
 
 type Props = { predicate: Predicate; onChange: (predicate: Predicate) => void; label: string };
@@ -43,11 +43,11 @@ function CampaignLink({ predicate, onChange, label }: Props) {
         validate={() => predicate.linkId && selected === false ? 'Choose an available link from this campaign.' : undefined}>
         <select value={predicate.linkId ?? ''} onChange={event => {
           const link = data?.links.find(item => item.id === event.target.value);
-          onChange({...predicate, linkId: link?.id, linkLabel: link && `${link.sequence}. ${link.label.slice(0, 450)} (revision ${link.revision})`});
+          onChange({...predicate, linkId: link?.id, linkLabel: link && campaignActivityLinkLabel(link)});
         }}>
           <option value="">{loading ? 'Loading links…' : data?.links.length === 0 ? 'No links available' : 'Choose a link'}</option>
           {predicate.linkId && !selected && <option value={predicate.linkId}>{predicate.linkLabel || predicate.linkId}</option>}
-          {data?.links.map(link => <option key={link.id} value={link.id}>{link.sequence}. {link.label} (revision {link.revision})</option>)}
+          {data?.links.map(link => <option key={link.id} value={link.id}>{campaignActivityLinkLabel(link)}</option>)}
         </select>
       </Field>
     </label>

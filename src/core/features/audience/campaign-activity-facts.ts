@@ -9,6 +9,7 @@ const recordedSends = `SELECT c.id AS campaign_id, c.active_revision_id, (
 
 export type ActivityCampaign = { id: string; name: string; sentAt: number };
 export type ActivityLink = { id: string; sequence: number; label: string; revision: number };
+export const unavailableCampaignActivity = 'A campaign activity condition refers to an unavailable campaign or link.';
 
 export async function campaignActivityOptions(db: D1Database, now: Date) {
   return (await db.prepare(`SELECT s.campaign_id AS id, v.name, s.sentAt FROM (${recordedSends}) s
@@ -24,12 +25,35 @@ export async function campaignActivityLinks(db: D1Database, campaignId: string, 
     ORDER BY v.version DESC, l.sequence`).bind(campaignId, now.getTime()).all<ActivityLink>()).results;
 }
 
+export function namedCampaignActivity(db: D1Database, now: Date) {
+  const campaigns = new Map<string, Promise<ActivityCampaign | null>>();
+  const links = new Map<string, Promise<ActivityLink[]>>();
+  return async (campaignId: string, linkId?: string) => {
+    let campaign = campaigns.get(campaignId);
+    if (!campaign) {
+      campaign = db.prepare(`SELECT s.campaign_id AS id, v.name, s.sentAt FROM (${recordedSends}) s
+        JOIN campaign_revisions v ON v.id=s.active_revision_id WHERE s.campaign_id=? AND s.sentAt IS NOT NULL`)
+        .bind(now.getTime(), campaignId).first<ActivityCampaign>();
+      campaigns.set(campaignId, campaign);
+    }
+    const sent = await campaign;
+    if (!sent || !linkId) return sent ? {campaign: sent} : undefined;
+    let choices = links.get(campaignId);
+    if (!choices) {
+      choices = campaignActivityLinks(db, campaignId, now);
+      links.set(campaignId, choices);
+    }
+    const link = (await choices).find(choice => choice.id === linkId);
+    return link ? {campaign: sent, link} : undefined;
+  };
+}
+
 export function createCampaignActivityFacts(db: D1Database) {
   // Eligibility rechecks in a review use the very same as-of instant. Dispatch
   // supplies a fresh Date. Exclude the campaign being sent so its first
   // handoff cannot change the recent set for its remaining recipients.
   const recent = new WeakMap<Date, Map<string, Promise<string[]>>>();
-  const named = new WeakMap<Date, Map<string, Promise<boolean>>>();
+  const named = new WeakMap<Date, ReturnType<typeof namedCampaignActivity>>();
   function recentCampaigns(now: Date, campaignId = '') {
     const lookups = recent.get(now) ?? new Map<string, Promise<string[]>>();
     recent.set(now, lookups);
@@ -47,18 +71,12 @@ export function createCampaignActivityFacts(db: D1Database) {
 
   return {
     campaignActivityExists(campaignId: string, linkId: string | undefined, now: Date) {
-      const checks = named.get(now) ?? new Map<string, Promise<boolean>>();
-      named.set(now, checks);
-      const key = JSON.stringify([campaignId, linkId]);
-      let result = checks.get(key);
-      if (!result) {
-        result = linkId
-          ? campaignActivityLinks(db, campaignId, now).then(links => links.some(link => link.id === linkId))
-          : db.prepare(`SELECT 1 FROM recipient_steps r JOIN campaigns c ON c.id=r.campaign_id
-            WHERE c.id=? AND ${marketingOccurrenceSql} <= ? LIMIT 1`).bind(campaignId, now.getTime()).first().then(Boolean);
-        checks.set(key, result);
+      let lookup = named.get(now);
+      if (!lookup) {
+        lookup = namedCampaignActivity(db, now);
+        named.set(now, lookup);
       }
-      return result;
+      return lookup(campaignId, linkId).then(Boolean);
     },
     async segmentCampaignActivity(contactId: string, predicate: AudiencePredicate, now: Date, campaignId?: string) {
       const count = predicate.field === 'recentActivity' ? Number(predicate.value) : 1;
@@ -78,10 +96,14 @@ export function createCampaignActivityFacts(db: D1Database) {
         sent, delivered, clicked, 'clicked-link': clicked,
         'did-not-click': `${sent} AND NOT ${clicked}`,
       }[predicate.activity!];
-      const row = await db.prepare(`WITH inputs(as_of, link_id) AS (VALUES (?, ?))
+      const row = await db.prepare(`WITH RECURSIVE inputs(as_of, link_id) AS (VALUES (?, ?)),
+        identities(id) AS (
+          SELECT ? UNION SELECT m.merged_contact_id FROM contact_merges m
+          JOIN identities i ON m.survivor_contact_id=i.id CROSS JOIN inputs WHERE m.occurred_at<=inputs.as_of
+        )
         SELECT COUNT(*) AS matched FROM (
           SELECT r.campaign_id FROM recipient_steps r CROSS JOIN inputs
-          WHERE r.contact_id=? AND r.campaign_id IN (SELECT value FROM json_each(?))
+          WHERE r.contact_id IN (SELECT id FROM identities) AND r.campaign_id IN (SELECT value FROM json_each(?))
           GROUP BY r.campaign_id HAVING ${activity}
         )`).bind(now.getTime(), predicate.linkId ?? null, contactId, JSON.stringify(ids)).first<{matched: number}>();
       return (row?.matched ?? 0) >= required;

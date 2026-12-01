@@ -5,12 +5,13 @@ import { ulid } from '@/core/shared/ids';
 import { z } from 'zod';
 import { readJson, readParams } from '@/core/api/input';
 import type { AuthVariables } from '@/core/features/auth/routes';
-import { completeInclusionRuleSchema, completeExclusionRuleSchema, flattenPredicates } from '@/core/features/lifecycle/rules';
+import { completeInclusionRuleSchema, completeExclusionRuleSchema, flattenPredicates, maxAudienceRuleJson } from '@/core/features/lifecycle/rules';
 import { audienceRuleFields } from '@/core/features/campaigns/audience-rule-labels';
-import { campaignActivityLinks, campaignActivityOptions } from './campaign-activity-facts';
+import { campaignActivityLinks, campaignActivityOptions, unavailableCampaignActivity } from './campaign-activity-facts';
+import { normalizeCampaignActivityRules } from './campaign-activity-rules';
 
 const bodySchema = z.object({name:z.string().trim().min(1).max(160),
-  inclusionRuleJson:z.string().max(20_000),exclusionRulesJson:z.string().max(20_000),
+  inclusionRuleJson:z.string().max(maxAudienceRuleJson),exclusionRulesJson:z.string().max(maxAudienceRuleJson),
 }).superRefine((value, context) => {
   try {
     const inclusion=completeInclusionRuleSchema.parse(JSON.parse(value.inclusionRuleJson));
@@ -21,6 +22,16 @@ const bodySchema = z.object({name:z.string().trim().min(1).max(160),
 const identifier=z.object({id:z.string().min(1).max(160)});
 export type SavedSegment={id:string;name:string;inclusionRuleJson:string;exclusionRulesJson:string;createdAt:number;updatedAt:number};
 const columns='id,name,inclusion_rule_json AS inclusionRuleJson,exclusion_rules_json AS exclusionRulesJson,created_at AS createdAt,updated_at AS updatedAt';
+async function prepareSegment(db: D1Database, value: z.infer<typeof bodySchema>, now: Date) {
+  const inclusion = completeInclusionRuleSchema.parse(JSON.parse(value.inclusionRuleJson));
+  const exclusions = z.array(completeExclusionRuleSchema).parse(JSON.parse(value.exclusionRulesJson));
+  const issue = propertyRuleIssue(await propertyDefinitions(db), inclusion, exclusions);
+  if (issue) return { issue };
+  const activity = await normalizeCampaignActivityRules(db, value, now);
+  if (activity.unavailable) return { issue: { error: 'campaign_activity_unavailable', detail: unavailableCampaignActivity } };
+  return { value: { ...value, ...activity.rules } };
+}
+
 export function createSegmentRoutes(database:D1Database) {
   const routes=new Hono<{Variables:AuthVariables}>();
   routes.get('/audience/campaign-activity', async context =>
@@ -34,17 +45,18 @@ export function createSegmentRoutes(database:D1Database) {
   routes.get('/audience/segments',async context=>context.json({segments:(await database.prepare(`SELECT ${columns} FROM audience_segments ORDER BY name,id`).all<SavedSegment>()).results}));
   routes.post('/audience/segments',async context=>{
     const body=await readJson(context,bodySchema);if('error' in body)return body.error;
-    const issue=propertyRuleIssue(await propertyDefinitions(database),completeInclusionRuleSchema.parse(JSON.parse(body.data.inclusionRuleJson)),z.array(completeExclusionRuleSchema).parse(JSON.parse(body.data.exclusionRulesJson)));if(issue)return context.json(issue,400);
-
-    const id=ulid(),now=Date.now(),value=body.data;
+    const id=ulid(),now=Date.now();
+    const { value, issue } = await prepareSegment(database, body.data, new Date(now));
+    if (issue) return context.json(issue, 400);
     await database.prepare('INSERT INTO audience_segments (id,name,inclusion_rule_json,exclusion_rules_json,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?)').bind(id,value.name,value.inclusionRuleJson,value.exclusionRulesJson,context.get('operator').id,now,now).run();
     return context.json({segment:{id,...value,createdAt:now,updatedAt:now}},201);
   });
   routes.put('/audience/segments/:id',async context=>{
     const params=readParams(context,identifier);if('error'in params)return params.error;
     const body=await readJson(context,bodySchema);if('error'in body)return body.error;
-    const issue=propertyRuleIssue(await propertyDefinitions(database),completeInclusionRuleSchema.parse(JSON.parse(body.data.inclusionRuleJson)),z.array(completeExclusionRuleSchema).parse(JSON.parse(body.data.exclusionRulesJson)));if(issue)return context.json(issue,400);
-    const value=body.data,now=Date.now();
+    const now=Date.now();
+    const { value, issue } = await prepareSegment(database, body.data, new Date(now));
+    if (issue) return context.json(issue, 400);
     const result=await database.prepare('UPDATE audience_segments SET name=?,inclusion_rule_json=?,exclusion_rules_json=?,updated_at=? WHERE id=?').bind(value.name,value.inclusionRuleJson,value.exclusionRulesJson,now,params.data.id).run();
     if(!result.meta.changes)return context.json({error:'not_found'},404);
     return context.json({segment:await database.prepare(`SELECT ${columns} FROM audience_segments WHERE id=?`).bind(params.data.id).first<SavedSegment>()});

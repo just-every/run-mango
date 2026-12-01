@@ -4,6 +4,7 @@ import {flattenPredicates,type AudiencePredicate,type ExclusionRule,type Inclusi
 import type {createAudienceRepository} from './repository';
 import type {createStoreService} from '@/core/features/store/service';
 import {asRecord,fieldValue,eventFieldValue,matchesComparator} from './rule-values';
+import {unavailableCampaignActivity} from './campaign-activity-facts';
 import {distanceBetweenZipsMiles} from './geo';
 
 type Repository=ReturnType<typeof createAudienceRepository>;
@@ -111,7 +112,7 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
         return 'The saved follow-up audience is unavailable. Choose an existing source before review.';
       }
       if (p.field === 'activity' && !await repository.campaignActivityExists(String(p.value), p.linkId, now)) {
-        return 'A campaign activity condition refers to an unavailable campaign or link.';
+        return unavailableCampaignActivity;
       }
     }
   }

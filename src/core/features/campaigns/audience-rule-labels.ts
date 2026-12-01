@@ -9,6 +9,10 @@ export const campaignActivityLabels = {
   'clicked-link': 'Clicked a specific link',
 } satisfies Record<NonNullable<Predicate['activity']>, string>;
 
+export function campaignActivityLinkLabel(link: { sequence: number; label: string; revision: number }) {
+  return `${link.sequence}. ${link.label.slice(0, 450)} (revision ${link.revision})`;
+}
+
 /** The editor and every summary use the same labels, including imported fields. */
 export const audienceRuleFields = [
   ['contact', 'id', 'Contact ID'],

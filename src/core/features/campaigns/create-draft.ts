@@ -11,6 +11,7 @@ import { ulid } from '@/core/shared/ids';
 import { draftCompositionSchema, type DraftComposition } from './draft-composition';
 import { campaigns, campaignRevisions, campaignRevisionLinks, campaignSteps, campaignStateTransitions } from './campaign-schema';
 import { parseStructuredRules } from '@/core/features/lifecycle/rules';
+import { normalizeCampaignActivityRules } from '@/core/features/audience/campaign-activity-rules';
 
 // Explicit composition clients keep the complete-create contract. The blank and
 // recorded-signal branches deliberately allow the operator to start unfinished.
@@ -43,15 +44,17 @@ export async function createDraft(database: Database, composition: DraftComposit
   alongside: (draft: {campaignId: string; revisionId: string; createdAt: Date}) => BatchItem<'sqlite'>[] = () => [], sizeOptions: EmailSizeOptions = {}) {
   const parsed = normalizeAuthoredContent({name:'Untitled campaign', emailSubject:'', emailBody:'', emailText:'', senderName:'', fromEmail:'', replyToEmail:'', physicalAddress:'', messageCategory:'newsletter', inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'contact',field:'emailStatus',comparator:'eq',value:'subscribed'}]}), ...draftCompositionSchema.parse(composition)});
   const now = new Date(), campaignId = ulid(), revisionId = ulid();
-  const rules = parseStructuredRules(parsed.inclusionRuleJson!, parsed.exclusionRulesJson ?? '[]');
+  const ruleJson = {inclusionRuleJson: parsed.inclusionRuleJson!, exclusionRulesJson: parsed.exclusionRulesJson ?? '[]'};
+  const rules = parseStructuredRules(ruleJson.inclusionRuleJson, ruleJson.exclusionRulesJson);
   if (!rules.ok) throw new Error('Invalid audience rules.');
+  const activity = await normalizeCampaignActivityRules(database.$client, ruleJson, now);
   const dormancyPolicyJson=JSON.stringify(await installationDormancyPolicy(database.$client));
   const utmPolicyJson=parsed.utmPolicyJson===undefined?JSON.stringify(await loadAnalyticsPolicy(database.$client)):parsed.utmPolicyJson;
   const revision = { utmPolicyJson, dormancyPolicyJson, id:revisionId,campaignId,version:1,state:'draft',name:parsed.name!,emailSubject:parsed.emailSubject!,
     emailBody:parsed.emailBody!,emailText:parsed.emailText!,preheader:parsed.preheader ?? '',smsBody:parsed.smsBody ?? '',
     senderName:parsed.senderName!,fromEmail:parsed.fromEmail!,replyToEmail:parsed.replyToEmail!,smsSender:parsed.smsSender ?? '',
-    physicalAddress:parsed.physicalAddress!,messageCategory:parsed.messageCategory!,audienceRule:summarizeAudienceRules(parsed.inclusionRuleJson!, parsed.exclusionRulesJson ?? '[]'),
-    inclusionRuleJson:parsed.inclusionRuleJson!,exclusionRulesJson:parsed.exclusionRulesJson ?? '[]',sourceTypesJson:JSON.stringify(rules.sourceTypes),
+    physicalAddress:parsed.physicalAddress!,messageCategory:parsed.messageCategory!,audienceRule:summarizeAudienceRules(activity.rules.inclusionRuleJson, activity.rules.exclusionRulesJson),
+    ...activity.rules,sourceTypesJson:JSON.stringify(rules.sourceTypes),
     authoredExclusionReasonsJson:JSON.stringify(rules.exclusions.map(rule=>rule.reason)),
     trackingEnabled:parsed.trackingEnabled ?? false,createdAt:now,updatedAt:now };
   await savedEmailSize(database, revision, sizeOptions);

@@ -9,6 +9,7 @@ export const contactRuleFields = ['id','email','displayName','emailStatus','smsS
 export const campaignActivities = ['sent', 'delivered', 'clicked', 'did-not-click', 'clicked-link'] as const;
 export const recentCampaignActivities = ['sent', 'clicked', 'did-not-click'] as const;
 export const maxRecentCampaigns = 50;
+export const maxAudienceRuleJson = 20_000;
 const predicate = z.object({
   sourceType,
   field: z.string().min(1).max(160),
@@ -34,12 +35,14 @@ const predicate = z.object({
   const validId = typeof value.value === 'string' && value.value.trim() !== '' && value.value.length <= 160;
   if (value.sourceType === 'campaign') {
     if (value.comparator !== 'eq' || value.lookbackDays !== undefined) issue('Choose a campaign activity condition.');
+    if ((named || recent) && (value.channel !== undefined || value.topicId !== undefined || value.property !== undefined
+      || value.originZip !== undefined || value.currency !== undefined)) issue('Campaign activity conditions apply across channels.');
     if (named && (!validId || !value.activity || (value.activity === 'clicked-link' ? !value.linkId?.trim() : value.linkId !== undefined))) issue('Choose a sent campaign, its activity and a link when required.');
     if (recent && (!value.campaignMatch || !recentCampaignActivities.some(activity => activity === value.activity)
       || typeof value.value !== 'number' || !Number.isInteger(value.value) || value.value < 1 || value.value > maxRecentCampaigns)) issue(`Choose any or all of the latest 1 to ${maxRecentCampaigns} sent campaigns.`);
     if (!named && !recent && (value.field !== 'followup' || !validId)) issue('Use a valid saved follow-up audience.');
   }
-  if ((!named && (value.linkId !== undefined || value.campaignName !== undefined || value.linkLabel !== undefined))
+  if ((!named && (value.linkId !== undefined || value.campaignName !== undefined)) || (!value.linkId && value.linkLabel !== undefined)
     || (!recent && value.campaignMatch !== undefined) || (!named && !recent && value.activity !== undefined)) issue('Campaign activity settings require the matching campaign condition.');
   if (value.sourceType === 'contact') {
     if (!(contactRuleFields as readonly string[]).includes(value.field) || (value.lookbackDays !== undefined && value.field!=='clicked')) issue('Use a recorded contact field; only clicks have a contact time window.');

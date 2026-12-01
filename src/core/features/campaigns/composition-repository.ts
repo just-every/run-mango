@@ -6,6 +6,7 @@ import {editSchedule} from './edit-schedule';
 import { summarizeAudienceRules, withDerivedAudience } from './audience-summary';
 import { normalizeAuthoredContent } from './authoring-content';
 import { parseStructuredRules } from '@/core/features/lifecycle/rules';
+import { normalizeCampaignActivityRules } from '@/core/features/audience/campaign-activity-rules';
 import { createDraft } from './create-draft';
 import { authoredExclusionReasons, persistedClaimIsGrounded, restoreExclusionClaims, unavailableTimingClaim } from './persisted-proposal-claims';
 import { campaignClaimProjection } from './campaign-claim-projection';
@@ -150,6 +151,10 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         :restoreExclusionClaims(composition.exclusionRulesJson,storedRevision.exclusionRulesJson);
       const rules = parseStructuredRules(composition.inclusionRuleJson, composition.exclusionRulesJson);
       if (!rules.ok) throw new Error('Invalid audience rules.');
+      const activity = await normalizeCampaignActivityRules(database.$client, {
+        inclusionRuleJson: composition.inclusionRuleJson, exclusionRulesJson: composition.exclusionRulesJson,
+      }, updatedAt);
+      Object.assign(composition, activity.rules);
       composition.audienceRule = summarizeAudienceRules(composition.inclusionRuleJson, composition.exclusionRulesJson);
       composition.sourceTypesJson = JSON.stringify(rules.sourceTypes);
       const guard = draftGuard(id, storedRevision.updatedAt);

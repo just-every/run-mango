@@ -2792,7 +2792,7 @@ Core · target · **partial**
 5. A seeded campaign’s received-but-not-clicked cohort and link-2 cohort are exact, and no-clicks across five campaigns selects exactly those contacts.
 6. Imported named campaigns and links behave identically at original click times; the Mailchimp granular history fixture matches named clickers and imported opens satisfy no engagement condition.
 
-**Evidence.** `tests/audience-controls/segments.spec.ts` and `tests/audience-controls/campaign-activity-journey.ts` exercise named campaign activity and recent any/all conditions in saved segments, draft estimates and campaign review. Approval freezes the exact delivered-without-click, second-link and no-clicks-across-five recipients.
+**Evidence.** `tests/audience-controls/segments.spec.ts` and `tests/audience-controls/campaign-activity-journey.ts` exercise saved segments, draft estimates, campaign review and dispatch. Approval freezes the exact delivered-without-click, second-link and no-clicks-across-five recipients. The journey also verifies installation isolation, saved identity labels and click history after contact merge. `tests/portability.spec.ts` verifies a saved link segment still matches its clicker after upgrade and restore.
 **Gap.** Native sent, delivered, human click, no recorded human click after a send, and specific revision-link selection are implemented. Open estimates, flow and flow-message conditions, explained engagement levels and named imported campaign/link matching remain open.
 
 ### Email builder and content
