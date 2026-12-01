@@ -50,6 +50,13 @@ export async function purchasePredictionsJourney(page: Page) {
       expect(response.status()).toBe(200);
       return response.json();
     };
+    const missingZip = '00000';
+    const withPrivateOrigin = JSON.parse(segment.inclusionRuleJson);
+    withPrivateOrigin.predicates.push({sourceType:'contact',field:'distanceMiles',originZip:missingZip,comparator:'lt',value:10});
+    const blocked = await preview({inclusionRuleJson:JSON.stringify(withPrivateOrigin),exclusionRulesJson:'[]'});
+    expect(blocked.status).toBe('unavailable');
+    expect(blocked.detail).toMatch(/not enough history/i);
+    expect(blocked.detail).not.toContain(missingZip);
     const exclusion = {
       inclusionRuleJson: JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'contact',field:'id',comparator:'eq',value:'forecast-0'}]}),
       exclusionRulesJson: JSON.stringify([{version:1,reason:'low-churn-risk',predicate:{sourceType:'contact',field:'predictedChurnRisk',comparator:'lt',value:50}}]),

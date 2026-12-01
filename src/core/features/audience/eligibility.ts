@@ -235,7 +235,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         status: unavailable ? 'unavailable' as const : 'stale' as const,
         sourceTypes: [...new Set(issues.map(issue => issue.sourceType))],
         sourceIssues: [
-          ...segmentIssues.map(({sourceType, reason, detail}) => ({sourceType, reason, ruleDetail:detail})),
+          ...segmentIssues.map(({sourceType, reason, ruleDetail}) => ({sourceType, reason, ruleDetail})),
           ...freshnessIssues.map(({sourceType, reason}) => ({sourceType, reason})),
         ],
         detail: issues.map(issue => issue.detail).join(' '),

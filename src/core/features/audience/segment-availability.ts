@@ -4,18 +4,19 @@ import type {SourceFreshnessIssue} from '@/core/features/store/service';
 import {hasZip} from './geo';
 import {isPredictionField, predictionFields} from '@/core/features/insights/retention/prediction-fields';
 import type {createRuleMatcher} from './rule-matcher';
-export async function segmentAvailability(repository:ReturnType<typeof createAudienceRepository>,inclusion:InclusionRule,exclusions:ExclusionRule[],predictions:ReturnType<typeof createRuleMatcher>['predictions']):Promise<SourceFreshnessIssue[]> {
-  const issues:SourceFreshnessIssue[]=[];
+type SegmentIssue = SourceFreshnessIssue & {ruleDetail?:string};
+export async function segmentAvailability(repository:ReturnType<typeof createAudienceRepository>,inclusion:InclusionRule,exclusions:ExclusionRule[],predictions:ReturnType<typeof createRuleMatcher>['predictions']):Promise<SegmentIssue[]> {
+  const issues:SegmentIssue[]=[];
   const predicates=[...flattenPredicates(inclusion),...exclusions.map(rule=>rule.predicate)];
   const forecastFields = new Set(predicates.filter(p => p.sourceType === 'contact').map(p => p.field).filter(isPredictionField));
   if (forecastFields.size) {
     const forecast = await predictions();
-    if (forecast.status === 'not-enough-history') {
-      issues.push({sourceType:'order', reason:'source-unavailable', detail:forecast.detail});
-    } else {
-      for (const field of forecastFields) if (!forecast.availableFields.has(field))
-        issues.push({sourceType:'order', reason:'source-unavailable', detail:`${predictionFields[field]} needs more qualifying order evidence.`});
-    }
+    const details = forecast.status === 'not-enough-history' ? [forecast.detail]
+      : [...forecastFields].filter(field => !forecast.availableFields.has(field))
+        .map(field => `${predictionFields[field]} needs more qualifying order evidence.`);
+    // Only the model's labels and aggregate history counts may be persisted
+    // in campaign checks. Other conditions can contain private rule literals.
+    for (const detail of details) issues.push({sourceType:'order',reason:'source-unavailable',detail,ruleDetail:detail});
   }
   for(const p of predicates) {
     if(p.sourceType==='contact'&&p.field==='distanceMiles'&&!hasZip(p.originZip!))issues.push({sourceType:'customer',reason:'source-unavailable',detail:`Origin ZIP ${p.originZip} has no Census ZIP-area point; distance is unavailable.`});

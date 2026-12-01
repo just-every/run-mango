@@ -3231,7 +3231,7 @@
       "executable": false
     },
     "src/core/features/audience/eligibility.ts": {
-      "sha256": "2d1291c80aa5839c0b12727815cda6862ca93fdcee02724dc92938a347d2fcf3",
+      "sha256": "7c3ceab16c94a4684d97d50d15956d0c20b5c3f9408fc2e63312aa29d7f4171d",
       "executable": false
     },
     "src/core/features/audience/erasure/batched-preparation.ts": {
@@ -3559,7 +3559,7 @@
       "executable": false
     },
     "src/core/features/audience/segment-availability.ts": {
-      "sha256": "22538f39112a966b4c761816c999d345f381fc55c508b459111d7841b5b6b552",
+      "sha256": "13ba5c8fe86cef2f2951e604a275a861bd9baaa4efd53d1ce26e2fe31d9e2b95",
       "executable": false
     },
     "src/core/features/audience/segment-facts.ts": {
@@ -8959,7 +8959,7 @@
       "executable": false
     },
     "tests/audience-controls/predictions-journey.ts": {
-      "sha256": "ebd4383d0ba26075bc31060aa0a2e8da6edbb19734ed461eff1efd45bb448f08",
+      "sha256": "9746d68e31bd462b682166b1e3edcabc59711557bf325f6413a27f0cf2fc0832",
       "executable": false
     },
     "tests/audience-controls/runtime.ts": {
