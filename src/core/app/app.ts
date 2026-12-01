@@ -50,6 +50,7 @@ import { landingOperatorRoutes } from '@/core/features/audience/landing-pages/op
 import { createReferralRewards } from '@/core/features/audience/referral-rewards';
 import { referralOperatorRoutes, referralDownloadRoutes } from '@/core/features/audience/referral-routes';
 import { createSignupRoutes } from '@/core/features/audience/signup-routes';
+import { createSignupGuideRoutes } from '@/core/features/audience/signup-guides';
 import { createPortabilityRoutes } from '@/core/features/portability/routes';
 import { createMediaRoutes } from '@/core/features/campaign-assets/media-routes';
 import { createCampaignAssetRoutes } from '@/core/features/campaign-assets/upload-routes';
@@ -412,6 +413,7 @@ export function createApp(
   app.route('/api', createAudienceRoutes(audienceService,environment.DB,platform,environment));
   app.route('/api', createAudienceImportRoutes(platform));
   app.route('/api', referralOperatorRoutes(platform));
+  app.route('/api', createSignupGuideRoutes(platform));
   app.route('/api', optInRoutes(platform));
   app.route('/api', analyticsSettingsRoutes(platform));
   app.route('/api', brandKitRoutes(platform));

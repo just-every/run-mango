@@ -8,11 +8,12 @@ import { portabilityRuntime } from './portability/runtime.mjs';
 import { runCommand } from '../scripts/installer/run-command.mjs';
 import { readArchive } from '../src/vendor/base/portability/index.mjs';
 import { platformTable } from '../src/vendor/base/portability/bookkeeping.mjs';
-import { stageArchive } from './portability/flows';
+import { archiveRecords, stageArchive } from './portability/flows';
 import { png } from './support/images';
 import { signupCopyTest } from '../src/core/features/audience/signup-copy';
 import { sender } from './go-live/harness';
 import type { FlowGraph } from '../src/core/features/flows/graph';
+import { guidePdf } from './support/guide-pdf';
 
 // Admission refusals reuse the smaller archives already produced by the erasure
 // journey, leaving the populated CLI round-trip within its existing time budget.
@@ -80,6 +81,9 @@ export const walk0 = async () => {
     if(file==='0081_imported_engagement.sql')await db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at) VALUES('prior-upgrade','prior@example.test','Prior data','unsubscribed','never-subscribed',1,1)").run();
     if(file==='0090_analytics_tagging.sql')await db.batch([db.prepare("INSERT INTO campaigns(id,state,active_revision_id,created_at,updated_at) VALUES('synthetic-mango-old-campaign','draft','synthetic-mango-old-revision',1,1)"),db.prepare("INSERT INTO campaign_revisions(id,campaign_id,version,state,name,email_subject,email_body,email_text,sms_body,sender_name,from_email,created_at,updated_at) VALUES('synthetic-mango-old-revision','synthetic-mango-old-campaign',1,'draft','Historic draft','Historic subject','<p>Historic</p>','Historic','','Mango','sender@example.test',1,1)")]);
     if(file==='0089_signup_capacity.sql')await db.prepare("INSERT INTO signup_settings(id,frequency_disclosure,updated_by,updated_at) VALUES('newsletter','Monthly','portable-operator',1)").run();
+    if(file==='0112_signup_guides.sql')await db.prepare(`INSERT INTO consent_evidence(id,contact_id,channel,destination,brand_or_legal_sender,message_category,
+      frequency_disclosure,destination_jurisdiction,capture_method,capture_source,consent_text,consent_version,occurred_at,confirmation_required,confirmed_at,created_at,updated_at)
+      VALUES('prior-guide-migration','prior-upgrade','email','prior@example.test','Mango','newsletter','Monthly','AU','hosted-signup-form','Hosted','Yes','v1',1,1,2,1,2)`).run();
     if(file==='0087_paid_state_authority.sql') await db.batch([
       db.prepare("INSERT INTO paid_subscriptions(subscription_id,customer_id,contact_id,state,stripe_status,tax_amount,currency,state_event_id,state_at,created_at,updated_at) VALUES('synthetic-mango-21','synthetic-mango-22','prior-upgrade','active','active',80,'usd','synthetic-mango-23',1,1,1)"),
       db.prepare("INSERT INTO commerce_receipts(id,digest,received_at) VALUES('synthetic-mango-24','synthetic-mango-25',1)")]);
@@ -118,6 +122,8 @@ export const walk0 = async () => {
       source.db.prepare("INSERT INTO subscriber_topic_opt_outs(contact_id,sender,topic,occurred_at) VALUES('prior-upgrade','Mango','promotions',1)"),
     ]);
     expect(await source.db.prepare('SELECT COUNT(*) AS count FROM global_holdouts').first()).toEqual({count:0});
+    expect(await source.db.prepare("SELECT confirmed_at FROM consent_evidence WHERE id='prior-guide-migration'").first()).toEqual({confirmed_at:2});
+    expect((await source.db.prepare('SELECT * FROM signup_guide_requests').all()).results).toEqual([]);
     expect((await source.db.prepare('SELECT count(*) n FROM imported_engagement_facts').first()).n).toBe(0);
     const openingProperties=JSON.stringify({synthetic_mango_1491_date:'2026-04-15',synthetic_mango_1492_money:'$1,234.56',synthetic_mango_1493_date:'yesterday'});
     await source.db.prepare("INSERT INTO integration_contact_profiles(contact_id,fields_json,tags_json) VALUES('prior-upgrade',?,'[]')").bind(openingProperties).run();
@@ -230,6 +236,17 @@ export const walk0 = async () => {
     expect(holdoutMembers.length).toBeGreaterThan(0);
     const bytes = Uint8Array.from([0, 255, 127, 1]);
     await source.bucket.put('campaigns/original.png', bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: { label: 'Original' } });
+    const guideUpload = new FormData();
+    guideUpload.set('file', new Blob([new Uint8Array(guidePdf)], {type:'application/pdf'}), 'Garden guide.pdf');
+    const publishedGuide = await fetch(`${source.origin}/api/audience/signup/guide`, {method:'PUT', body:guideUpload,
+      headers:{Origin:source.origin, Cookie:source.cookie}});
+    expect(publishedGuide.status).toBe(200);
+    const {guide: {id: guideId}} = await publishedGuide.json();
+    const guideObject = `signup-guides/${guideId}.pdf`;
+    await source.db.batch([
+      source.db.prepare("INSERT INTO signup_guide_requests(consent_evidence_id,guide_id) VALUES('prior-guide-migration',?)").bind(guideId),
+      source.db.prepare("INSERT INTO signup_guide_entitlements(contact_id,guide_id,created_at) VALUES('prior-upgrade',?,2)").bind(guideId),
+    ]);
     const image = png(5, 4);
     const form = new FormData();
     form.append('file', new Blob([image]), 'original.png');
@@ -358,6 +375,13 @@ export const walk0 = async () => {
       challenge_enabled:1,frequency_disclosure:popupSettings.frequencyDisclosure,embed_origins:JSON.stringify(popupSettings.embedOrigins),
       popup_dismiss_days:popupSettings.popupDismissDays,popup_challenge_enabled:0,
     });
+    for (const table of ['signup_guides', 'signup_guide_requests', 'signup_guide_entitlements']) {
+      const query = `SELECT * FROM ${table}`;
+      expect((await target.db.prepare(query).all()).results).toEqual((await source.db.prepare(query).all()).results);
+    }
+    const restoredGuide = await target.bucket.get(guideObject);
+    expect(restoredGuide?.httpMetadata.contentType).toBe('application/pdf');
+    expect(new Uint8Array(await restoredGuide!.arrayBuffer())).toEqual(new Uint8Array(guidePdf));
     expect((await target.db.prepare('SELECT * FROM imported_engagement_facts ORDER BY id').all()).results).toEqual(importedFacts);
     expect((await target.db.prepare('SELECT * FROM move_in_contact_history ORDER BY id').all()).results).toEqual(importedCoverage);
     expect((await target.db.prepare('SELECT * FROM contact_property_definitions ORDER BY key').all()).results).toEqual(propertyDefinitions);
@@ -447,13 +471,6 @@ export const walk0 = async () => {
 export const walk1 = async () => {
 
   const source=await portabilityRuntime(),target=await portabilityRuntime({restore:true});
-  const archive=async()=>{
-    const response=await source.call('/api/portability/exports',{cookie:source.cookie,method:'POST',body:{}});
-    expect(response.status).toBe(201);const {id}=await response.json();let status;
-    do {const next=await source.call(`/api/portability/exports/${id}/advance`,{cookie:source.cookie,method:'POST',body:{}});expect(next.status).toBe(200);status=await next.json();}while(status.phase!=='complete');
-    const download=await source.call(`/api/portability/exports/${id}/download`,{cookie:source.cookie});expect(download.status).toBe(200);
-    const records=[];for await(const record of readArchive(download.body!))records.push(record);return records;
-  };
   try {
     const email='archive-erasure-canary@example.test',name='ArchivePrivateCanary';
     const preview=await source.call('/api/audience/import-preview',{cookie:source.cookie,method:'POST',body:{files:[{name:'canary.csv',preset:'csv-unsubscribed',csv:`Email Address,First Name\n${email},${name}`}]}});
@@ -467,7 +484,7 @@ export const walk1 = async () => {
     expect((await source.call('/api/contacts/'+contact.id+'/properties',{method:'PUT',cookie:source.cookie,body:{fields:{synthetic_mango_1494:email}}})).status).toBe(200);
     // A failed private-authority restore must also refuse a real R2 object.
     await source.bucket.put('synthetic-mango-171-original.png', png(5, 4), {httpMetadata:{contentType:'image/png'}});
-    const before=await archive();expect(before[0].objects.length).toBeGreaterThan(0);expect(JSON.stringify(before)).toContain(email);
+    const before=await archiveRecords(source);expect(before[0].objects.length).toBeGreaterThan(0);expect(JSON.stringify(before)).toContain(email);
     expect(JSON.stringify(before)).toContain('synthetic-mango-31');
     await refuseWrongPrivateAuthority(before);
     const artifacts=(await source.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND (name GLOB 'rer_portability_snap_*' OR name GLOB 'rer_portability_stage_*')").all()).results.map(row=>row.name);
@@ -479,7 +496,7 @@ export const walk1 = async () => {
     expect(receipt.removed.transfer_artifacts).toBe(discarded);
     expect(receipt.removed.paid_subscriptions).toBe(1);
     expect((await source.db.prepare('SELECT count(*) AS n FROM paid_subscriptions WHERE contact_id=?').bind(contact.id).first()).n).toBe(0);
-    const after=await archive();expect(JSON.stringify(after)).not.toContain('synthetic-mango-31');expect(JSON.stringify(after)).not.toContain(email);expect(JSON.stringify(after)).not.toContain(name);
+    const after=await archiveRecords(source);expect(JSON.stringify(after)).not.toContain('synthetic-mango-31');expect(JSON.stringify(after)).not.toContain(email);expect(JSON.stringify(after)).not.toContain(name);
     const latest=after[0];expect(latest.journal).toEqual([]);
     const request=(path:string,body:unknown,method='POST')=>target.call('/api/portability/'+path,{cookie:target.cookie,method,body});
     const id=await stageArchive(target,before);

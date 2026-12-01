@@ -56,6 +56,14 @@ In **Settings → Subscriber preference center**, an Owner or Admin can offer we
 
 A person who unsubscribed can use the hosted form, an embedded copy, a popup, a landing page, or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
 
+## Offer a downloadable guide
+
+In **Audience → Hosted form and embed → Signup guide**, choose a PDF up to 5 MB and select **Publish guide**. The hosted email form shows the guide and asks readers to give email consent first. They can add their given and family names on the next screen or leave both blank.
+
+The guide offer always requires explicit email confirmation, even when ordinary hosted email signup uses single opt-in. After the reader presses **Confirm subscription**, the same page offers the private PDF. The download is available until the confirmation link expires 30 days after it was issued. A confirmed resubscription can unlock the same guide again using the existing entitlement.
+
+Replacing or withdrawing the offer changes what new visitors see. Confirmation requests already sent keep the guide they offered. If a contact erasure removes the PDF itself, Mango withdraws that offer and its download links stop working. The guide appears on the hosted email form when kiosk mode is off.
+
 ## What signup will not do
 
 An already subscribed address gets the same acknowledgment and no mail. A suppression caused only by the recipient's unsubscribe can be resolved by their new confirmation. Hard bounces, complaints, owner suppressions and unknown suppression reasons never receive confirmation mail through this path. A legacy erasure restriction whose original reason is no longer known also stays blocked.

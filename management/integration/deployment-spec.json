@@ -749,6 +749,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_signup_guides.sql",
+      "sha256": "94630c58f5ce5ed9f5f91979ab2467619e6ce391de1b705d488a4a1888f8ebc7",
+      "sql": "CREATE TABLE signup_guides (\n  id TEXT PRIMARY KEY NOT NULL,\n  filename TEXT NOT NULL,\n  active INTEGER NOT NULL CHECK (active IN (0, 1)),\n  created_at INTEGER NOT NULL\n);\n\nCREATE UNIQUE INDEX signup_guides_active_idx ON signup_guides(active) WHERE active = 1;\n\n-- Keep guide authority outside the audience CSV ledger. Native account backups\n-- carry these tables and the private R2 objects together.\nCREATE TABLE signup_guide_requests (\n  consent_evidence_id TEXT PRIMARY KEY NOT NULL REFERENCES consent_evidence(id) ON DELETE CASCADE,\n  guide_id TEXT NOT NULL REFERENCES signup_guides(id)\n);\n\nCREATE TABLE signup_guide_entitlements (\n  contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  guide_id TEXT NOT NULL REFERENCES signup_guides(id),\n  created_at INTEGER NOT NULL,\n  PRIMARY KEY (contact_id, guide_id)\n);\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_signup_landing_pages.sql",
       "sha256": "08bbc56597c25de3387d56fc31f29719f9eb78df4137ae3577fae92c2738c059",
       "sql": "CREATE TABLE signup_landing_pages (\n  id TEXT PRIMARY KEY NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  template TEXT NOT NULL CHECK (template IN ('lead-magnet','waitlist','giveaway','event','launch')),\n  title TEXT NOT NULL,\n  description TEXT NOT NULL,\n  privacy_url TEXT NOT NULL,\n  image_sha256 TEXT NOT NULL,\n  has_download INTEGER NOT NULL CHECK (has_download IN (0,1)),\n  challenge_enabled INTEGER NOT NULL CHECK (challenge_enabled IN (0,1)),\n  published_at INTEGER NOT NULL,\n  unpublished_at INTEGER\n);\n\nCREATE TABLE signup_landing_captures (\n  consent_id TEXT PRIMARY KEY NOT NULL REFERENCES consent_evidence(id) ON DELETE CASCADE,\n  page_id TEXT NOT NULL REFERENCES signup_landing_pages(id)\n);\n"

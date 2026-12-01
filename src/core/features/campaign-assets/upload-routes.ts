@@ -1,5 +1,5 @@
-import { readCapped } from '@/core/api/read-capped';
 import { Hono } from 'hono';
+import { readCapped, uploadedFile } from '@/core/api/read-capped';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import { ulid } from '@/core/shared/ids';
 import type { BlobStore } from '@/core/shared/platform';
@@ -11,17 +11,6 @@ import { recordCampaignAsset, type CampaignAsset } from './repository';
 const assetSources = ['upload', 'design-import'];
 /** Room for the multipart boundary and part headers around one image. */
 const multipartOverhead = 16_384;
-
-/** The one `file` part of a multipart body, or a refusal. The client's declared type and name are ignored. */
-async function uploadedFile(request: Request, body: Uint8Array<ArrayBuffer>) {
-  let form: FormData;
-  try { form = await new Request(request.url, { method: 'POST', headers: { 'Content-Type': request.headers.get('Content-Type') ?? '' }, body }).formData(); }
-  catch { return { error: 'multipart_file_required' as const }; }
-  const entries = [...form.entries()];
-  const file = form.get('file');
-  if (entries.length !== 1 || typeof file === 'string' || !file) return { error: 'multipart_file_required' as const };
-  return { file };
-}
 
 async function hex(bytes: Uint8Array<ArrayBuffer>) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');

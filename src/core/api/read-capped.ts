@@ -26,3 +26,14 @@ export async function readCapped(body: ReadableStream<Uint8Array> | null, limit:
   }
   return bytes;
 }
+
+/** The one `file` part of a multipart body, or a refusal. The client's declared type and name are ignored. */
+export async function uploadedFile(request: Request, body: Uint8Array<ArrayBuffer>) {
+  let form: FormData;
+  try { form = await new Request(request.url, { method: 'POST', headers: { 'Content-Type': request.headers.get('Content-Type') ?? '' }, body }).formData(); }
+  catch { return { error: 'multipart_file_required' as const }; }
+  const entries = [...form.entries()];
+  const file = form.get('file');
+  if (entries.length !== 1 || typeof file === 'string' || !file) return { error: 'multipart_file_required' as const };
+  return { file };
+}

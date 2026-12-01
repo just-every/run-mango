@@ -1,4 +1,5 @@
 import { SignupSettingsForm } from './signup-settings-form';
+import { SignupGuideForm } from './signup-guide-form';
 import { useRef, useState } from 'react';
 
 import { useResource } from '@/core/app/client/lib/use-resource';
@@ -16,6 +17,7 @@ type SignupToolsData = {
   popupChallengeEnabled: boolean;
   challengeConfigured: boolean;
   popupEmbed: string | null;
+  guide?: {filename: string} | null;
 };
 
 function publicHttpUrl(value: string) {
@@ -63,7 +65,7 @@ export function AudienceSignupTools() {
         </div>
         <a className="secondary-action" href={url} target="_blank" rel="noreferrer">Open hosted form</a>
       </div>
-      <p className="muted-copy audience-signup-tools__note">The hosted form records affirmative consent. Its email opt-in mode controls whether confirmation is required; an unsubscribed address always requires confirmation.</p>
+      <p className="muted-copy audience-signup-tools__note">The hosted form records affirmative consent. Guide signups and returning unsubscribers always require email confirmation. Other hosted email signups follow your opt-in setting.</p>
       <div className="audience-signup-grid">
         <dl className="audience-signup-details">
           <div><dt>Public form URL</dt><dd className="audience-signup-url"><a href={url} target="_blank" rel="noreferrer">{url}</a></dd></div>
@@ -91,6 +93,7 @@ export function AudienceSignupTools() {
           {popupCopyMessage ? <p role="status">{popupCopyMessage}</p> : null}
         </div>
       </section> : data.popupDismissDays != null ? <p className="muted-copy">Save an allowed embed origin to get the popup script.</p> : null}
+      <SignupGuideForm guide={data.guide} kioskEnabled={data.kioskEnabled} saved={reload} />
     </section>
   );
 }

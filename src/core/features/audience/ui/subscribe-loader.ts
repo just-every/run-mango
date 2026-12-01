@@ -8,14 +8,14 @@ export const loadSubscribeInfo = createServerFn({ method: 'GET' })
     ]);
     const platform = currentPlatform();
     await loadSenderSettings(platform);
-    if (data === undefined) return loadSignupDescription(platform);
+    if (data === undefined) return loadSignupDescription(platform, {includeGuide: true});
     const {loadSignupSettings, popupAllowed} = await import('@/core/features/audience/signup-settings');
     const settings = await loadSignupSettings(platform);
     if (!popupAllowed(settings, data)) {
       const {notFound} = await import('@tanstack/react-router');
       throw notFound();
     }
-    return loadSignupDescription(platform, settings, true);
+    return loadSignupDescription(platform, {settings, popup: true});
   });
 
 export const loadPaidSubscribeInfo = createServerFn({method:'GET'}).handler(async () => {

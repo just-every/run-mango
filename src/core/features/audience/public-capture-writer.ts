@@ -12,7 +12,7 @@ import {signupFormCapture, type SignupFormAttribution} from './signup-form-analy
  * writes share the D1 transaction that checks the destination's current state. */
 export function createPublicCaptureWriter(database: Database) {
   const db = database.$client;
-  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPageId?:string}, form?:SignupFormAttribution, referral?:string) => {
+  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPageId?:string}, form?:SignupFormAttribution, referral?:string, signupGuideId?: string) => {
     const {id, contactId, destination} = evidence, now = evidence.createdAt.getTime(), occurred = evidence.occurredAt.getTime();
     const single=evidence.confirmationRequired===false;
     const manual=policy?.mode?.point==='manual' && Boolean(policy.operator) && policy.allowResubscribe===false;
@@ -92,6 +92,9 @@ export function createPublicCaptureWriter(database: Database) {
     );
     const evidenceIndex=statements.length-1;
     if (form && !single) statements.push(signupFormCapture(db, form, id, now));
+    // Bind the offered guide only when this transaction captured new evidence.
+    if (signupGuideId) statements.push(db.prepare(`INSERT INTO signup_guide_requests(consent_evidence_id,guide_id)
+      SELECT id,? FROM consent_evidence WHERE id=? AND confirmation_required=1 AND changes()=1`).bind(signupGuideId,id));
     if (policy?.landingPageId) statements.push(
       db.prepare('INSERT INTO signup_landing_captures(consent_id,page_id) SELECT id,? FROM consent_evidence WHERE id=? AND changes()=1')
         .bind(policy.landingPageId,id),
