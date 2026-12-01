@@ -7,10 +7,10 @@ import {senderWriteAuthority,senderWriteGuard,SenderAuthorityChanged} from './se
 import {effectiveRole} from '@/core/features/auth/product-roles';
 import {brandHostSourceId,brandHostSources,derivedHostSources,originalLinkHosts,refreshHostSources,type HostSource} from './link-host-sources';
 const roleGuard=`EXISTS(SELECT 1 FROM oa_operators n JOIN operators p ON p.id=n.id LEFT JOIN operator_product_roles r ON r.operator_id=n.id WHERE n.id=? AND n.status='active' AND ${effectiveRole} IN ('owner','admin','manager'))`;
-export async function linkHostState(platform:Pick<Platform,'database'|'config'|'commerce'>){
+export async function linkHostState(platform:Pick<Platform,'database'|'config'|'commerce'>,refreshCatalog=false){
  const original=originalLinkHosts(platform),db=platform.database.$client;
  const row=await db.prepare('SELECT hosts,auto_sources FROM link_host_settings WHERE id=1').first<{hosts:string;auto_sources:number}>();
- const [automatic,{kit}]=await Promise.all([!row||row.auto_sources?derivedHostSources(platform):[],loadBrandKit(db)]);
+ const [automatic,{kit}]=await Promise.all([!row||row.auto_sources?derivedHostSources(platform,refreshCatalog):[],loadBrandKit(db)]);
  const derived:HostSource[]=[...automatic,...brandHostSources(kit)];
  const excluded=new Set((await db.prepare('SELECT host FROM link_host_exclusions').all<{host:string}>()).results.map(row=>row.host));
  const operator=row?linkHostsSchema.parse(row.hosts):original;
@@ -20,7 +20,7 @@ export async function linkHostState(platform:Pick<Platform,'database'|'config'|'
 }
 export async function loadLinkHosts(platform:Pick<Platform,'database'|'config'|'commerce'>){return (await linkHostState(platform)).hosts;}
 export async function persistLinkHostSources(platform:Pick<Platform,'database'|'config'|'commerce'>){
- const state=await linkHostState(platform);
+ const state=await linkHostState(platform,true);
  // Brand sources are read live from the kit and audited in its save transaction.
  await refreshHostSources(platform,state.derived.filter(row=>row.sourceId!==brandHostSourceId&&state.hosts.includes(row.host)));
 }

@@ -317,12 +317,12 @@ export function createRecipientLifecycleRepository(database: Database) {
       return client.prepare('SELECT * FROM campaign_revisions WHERE id = ?').bind(revisionId).first<Row>();
     },
 
-    async markSkipped(id: string, leaseToken: string, reason: string, now: Date) {
+    async markSkipped(id: string, leaseToken: string, reason: string, now: Date, detail: string | null = null) {
       await client.prepare(
         `UPDATE recipient_steps SET transport_disposition = 'skipped', skip_reason = ?, terminal_at = ?,
-           lease_token = NULL, lease_expires_at = NULL, updated_at = ?
+           lease_token = NULL, lease_expires_at = NULL, updated_at = ?, last_error_detail = COALESCE(?,last_error_detail)
          WHERE id = ? AND lease_token = ? AND transport_disposition IN ('queued', 'handoff-unknown')`,
-      ).bind(reason, now.getTime(), now.getTime(), id, leaseToken).run();
+      ).bind(reason, now.getTime(), now.getTime(), detail, id, leaseToken).run();
     },
 
     async deferRecipient(id: string, leaseToken: string, retryAt: Date, reason: string, now: Date) {

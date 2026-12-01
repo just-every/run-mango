@@ -1,7 +1,8 @@
 import {liveCatalogValues,CatalogBlocked} from '@/core/features/campaigns/catalog-values';
-import {catalogBlocks,insertCatalogHtml,catalogTextValues,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
+import {catalogBlocks,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
 import {CatalogDeliverySkip} from '@/core/features/campaigns/catalog-outcomes';
 import {inspectRevisionLinks} from './link-checks';
+import {messageDestinationInspector} from '@/core/features/campaigns/destination-inspection';
 import {analyticsContext} from '@/core/features/settings/analytics-policy';
 import {appendOpenPixel} from '@/core/features/insights/open-tracking';
 import { managedSmsText } from '@/core/features/sms/content';
@@ -40,15 +41,17 @@ export async function prepareDeliveryRequest(
     return { request, trackedLinks: [] };
   }
   let catalog:CatalogRenderings|undefined;
+  const revision=envelope.recipient.channel==='email'?envelope.revision:{...envelope.revision,emailBody:'',emailText:''};
   const demoOrigin=demoLinkOrigin(runtime.platform.config);
-  if(catalogBlocks(envelope.revision.emailBody).length){
-    try{catalog=await liveCatalogValues(runtime.platform,envelope.revision.emailBody);}catch(error){throw new CatalogDeliverySkip(error instanceof CatalogBlocked?'catalog-blocked':'catalog-unavailable');}
-    if(Object.values(catalog).some(value=>value.skip))throw new CatalogDeliverySkip('catalog-empty');
-    const expanded={emailBody:insertCatalogHtml(envelope.revision.emailBody,catalog),emailText:catalogTextValues(envelope.revision.emailText,catalog),smsBody:envelope.revision.smsBody};
-    if(inspectEmailHtml(expanded.emailBody,undefined,demoOrigin).issues.length||(await inspectRevisionLinks({revision:expanded,links:[]},runtime.platform)).some(row=>!row.inspection.ok))throw new CatalogDeliverySkip('catalog-blocked');
+  const blocks=catalogBlocks(revision.emailBody);
+  if(blocks.length){
+    const inspect=await messageDestinationInspector(runtime.platform);
+    try{catalog=await liveCatalogValues(runtime.platform,revision.emailBody,now,inspect);}catch(error){throw new CatalogDeliverySkip(error instanceof CatalogBlocked?'catalog-blocked':'catalog-unavailable');}
+    if(Object.values(catalog).some(value=>value.skip))throw new CatalogDeliverySkip('catalog-empty',blocks.flatMap(({key})=>catalog![key].hidden));
+    if((await inspectRevisionLinks({revision,links:[]},runtime.platform,{inspect,catalog})).some(row=>!row.inspection.ok))throw new CatalogDeliverySkip('catalog-blocked');
   }
-  const htmlPolicy = inspectEmailHtml(envelope.revision.emailBody, undefined, demoOrigin);
-  const invalidTokens = invalidMessagePersonalisation(envelope.revision);
+  const htmlPolicy = inspectEmailHtml(revision.emailBody, undefined, demoOrigin);
+  const invalidTokens = invalidMessagePersonalisation(revision);
   if (invalidTokens.length || (envelope.recipient.channel === 'email' && htmlPolicy.issues.length)) {
     throw new Error(`Saved content is outside the allowed authoring set: ${[...htmlPolicy.issues, ...invalidTokens].join(' ')}`);
   }
@@ -66,7 +69,7 @@ export async function prepareDeliveryRequest(
   const preferenceUrl = envelope.recipient.channel === 'email' && envelope.revision.preferenceLinkEnabled ? publicBaseUrl + preferencePath(await runtime.audience.issuePreferenceLink({
     contactId: envelope.recipient.contactId, recipientStepId: envelope.recipient.id, expiresAt,
   }, now)) : undefined;
-  const rendered = renderMessageContent(envelope.revision, {catalog,analytics:analyticsContext(envelope.revision), values: eligibility.contact.personalisation, unsubscribeUrl, preferenceUrl, rewrittenLinks: rewritten});
+  const rendered = renderMessageContent(revision, {catalog,analytics:analyticsContext(revision), values: eligibility.contact.personalisation, unsubscribeUrl, preferenceUrl, rewrittenLinks: rewritten});
   const smsApproval=envelope.recipient.channel==='sms'?await runtime.platform.database.$client.prepare('SELECT policy_digest,sender,policy_json FROM sms_approval_policies WHERE revision_id=?').bind(envelope.recipient.revisionId).first<{policy_digest:string;sender:string;policy_json:string}>():undefined;
   if(envelope.recipient.channel==='sms'&&!smsApproval)throw new Error('SMS approval lacks its frozen programme policy; review the revision again.');
   const smsPolicy=smsApproval?smsProgrammeSchema.parse(JSON.parse(smsApproval.policy_json).policy):undefined;
@@ -79,7 +82,7 @@ export async function prepareDeliveryRequest(
     : {text: managedSmsText(rendered.sms,smsPolicy!,smsApproval!.sender)};
   const request: DeliveryRequest = {
     purpose:'marketing',
-    ...(catalog?{catalog:{readAt:Object.values(catalog)[0].readAt,hidden:catalogBlocks(envelope.revision.emailBody).flatMap(row=>catalog![row.key].hidden),emptyBlocks:catalogBlocks(envelope.revision.emailBody).filter(row=>catalog![row.key].items.length===0).length}}:{}),
+    ...(catalog?{catalog:{readAt:Object.values(catalog)[0].readAt,hidden:blocks.flatMap(row=>catalog![row.key].hidden),emptyBlocks:blocks.filter(row=>catalog![row.key].items.length===0).length}}:{}),
     ...(smsApproval?{smsAuthority:{policyDigest:smsApproval.policy_digest,expiresAt:envelope.recipient.sendByAt.getTime()}}:{}),
     recipientStepId: envelope.recipient.id,
     idempotencyKey: envelope.recipient.idempotencyKey,
