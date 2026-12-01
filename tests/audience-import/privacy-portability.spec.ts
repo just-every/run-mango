@@ -21,6 +21,7 @@ async function importCsv(f: any, cookie: string, csv: string, preset = 'mango') 
   expect(job.state).toBe('completed'); return { job, preview };
 }
 for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 different-salt imported subscribed erasure removes every mapping alias and source custody${passedMappingStage ? ' after a pre-upgrade mapping cursor' : ''}`, async () => {
+  test.setTimeout(60_000);
   const sourceSalt = 'source-installation-private-contact-salt-123456';
   const destinationSalt = 'destination-installation-private-contact-salt-123456';
   const email = 'subscribed-erasure@example.test', survivor = 'independent-survivor@example.test';
@@ -38,6 +39,11 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
     const { job, preview } = await importCsv(f, cookie, exported);
     const contact = await f.db.prepare('SELECT id,email_status FROM contacts WHERE email=?').bind(email).first<any>();
     expect(contact.email_status).toBe('subscribed');
+    if (!passedMappingStage) {
+      const endDate = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      const holdout = await f.call('/api/settings/global-holdout', {cookie, method: 'PUT', body: {percentage: 25, endDate}});
+      expect(holdout.status).toBe(200);
+    }
     const portable = hash(`mango-audience-export-v1:${email}`), local = hash(`${destinationSalt}:${email}`), prior = hash(`${sourceSalt}:${email}`);
     // Populated prior-data aliases: the schema permits older mappings keyed by
     // the exported identity or an earlier installation authority. No application
@@ -97,6 +103,7 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
     const erased = await eraseHttp(f, cookie, contact.id);
     expect(erased.retainedChannels).toEqual([]);
     expect(erased.removed.audience_portable_hashes).toBe(aliases.length + 1);
+    if (!passedMappingStage) expect(erased.removed.global_holdout_contacts).toBe(1);
     const after = await dump(f.db);
     for (const value of [email, contact.id, local, prior, portable, Buffer.from(exported).toString('base64')]) expect(after).not.toContain(value);
     const authority = await f.db.prepare('SELECT source_identity FROM rer_portability_state WHERE id=1').first<any>();

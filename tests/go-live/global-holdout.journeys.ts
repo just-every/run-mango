@@ -68,8 +68,14 @@ test('[EXP-004] owners withhold marketing without changing consent and see obser
     const due = new Date(now + 60_000);
     const campaign = await draftCampaign(site, cookie, 'Holdout letter', [held[0], late, allowed[0], allowed[1]].map(email), due);
     await openPage(page, `${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`);
+    const checks = page.waitForResponse(response =>
+      response.url().endsWith(`/api/campaigns/${campaign.campaignId}/checks`) && response.request().method() === 'POST',
+    {timeout: 60_000});
     await page.getByRole('button', {name: 'Refresh audience and checks'}).click();
-    await expect(page.getByLabel('Saved audience exclusions').getByText(/Global Holdout/)).toBeVisible();
+    const checked = await checks;
+    expect(checked.status(), await checked.text()).toBe(200);
+    expect((await checked.json()).exclusions).toContainEqual({reason: 'global-holdout', count: 2});
+    await expect(page.getByLabel('Saved audience exclusions').getByText(/Global Holdout/)).toBeVisible({timeout: 30_000});
     await expect(page.getByLabel('Saved audience exclusions').locator('p').filter({hasText: 'Global Holdout'})).toContainText('2');
     await approve(site, cookie, campaign);
     await site.control('/_golive/clock', {advanceMs: 60_000, hold: false});
