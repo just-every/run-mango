@@ -22,7 +22,7 @@ export function ApprovalRequests({campaignId,revisionId,savedAt,editable,dirty,s
   const [notice,setNotice] = useState('');
   const query = editable ? `?savedAt=${savedAt}` : '';
   const resource = useResource<{requests:ApprovalRequest[]}>(`/api/campaigns/${campaignId}/approval-requests${query}`);
-  const showRequest = editable && can('draft.write') && (secondPerson || !can('campaign.approve'));
+  const showRequest = editable && can('draft.write') && (secondPerson ? Boolean(restriction) : !can('campaign.approve'));
 
   async function request() {
     setBusy(true);

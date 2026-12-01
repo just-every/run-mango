@@ -62,7 +62,7 @@ With passing checks and no unsaved edits, press **Approve & schedule**. The page
 
 ## Ask another operator to approve
 
-The owner can turn on **Require two-person campaign approval** under **Settings → Operators**. It starts off. Once enabled, the operator who last saved a draft chooses **Request approval** on the campaign review. Other active operators who can approve receive a link on their Decision Desk and by email through the installation’s operator mail service. Both links open the same saved version. If someone saves again, request approval for the new version. A legacy draft whose editor cannot be identified needs a new save before it can be approved.
+The owner can turn on **Require two-person campaign approval** under **Settings → Operators**. It starts off. Once enabled, the operator who last saved a draft chooses **Request approval** on the campaign review. Other active operators who can approve receive a link on their Decision Desk and by email through the owner’s connected SendGrid or Resend account. The request shows when Mango cannot confirm the email handoff. Both links open the same saved version, including after sign-in. If someone saves again, request approval for the new version. A legacy draft whose editor cannot be identified needs a new save before it can be approved.
 
 ## Edits require re-approval
 

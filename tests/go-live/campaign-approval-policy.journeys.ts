@@ -1,5 +1,6 @@
 import {expect,test} from '@playwright/test';
 
+import {archiveRecords,stageArchive,transferRequest} from '../portability/flows';
 import {hydrated,openPage} from '../support/navigation';
 import {providerEdge} from './edge';
 import {availableTransport,consent,draftCampaign,installation,json,sender} from './harness';
@@ -10,8 +11,10 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
   const site = await installation(edge,eventSigner(),{managed:'connected'});
   const ownerBrowser = await browser.newContext();
   const editorBrowser = await browser.newContext();
+  const emailBrowser = await browser.newContext();
   ownerBrowser.setDefaultTimeout(20_000);
   editorBrowser.setDefaultTimeout(20_000);
+  emailBrowser.setDefaultTimeout(20_000);
   try {
     const ownerEmail = 'owner@example.test';
     const owner = await site.open(ownerEmail);
@@ -62,9 +65,10 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
       body:{revisionId:campaign.revisionId,savedAt}});
     const inbox = async (cookie:string) => (await json(await site.call('/api/campaign-approval-requests',{cookie}),200)).requests;
     const mailLink = (index:number) => {
-      const message = edge.relaySends[index].body;
+      const message = edge.sends[index];
       expect(message.to).toBe(ownerEmail);
-      return new URL(/https:\/\/\S+/.exec(message.text)![0]);
+      const text = message.body.content.find((part:{type:string}) => part.type==='text/plain').value;
+      return new URL(/https:\/\/\S+/.exec(text)![0]);
     };
 
     const firstSave = await saved('<p>Plant the first batch this week.</p>');
@@ -75,10 +79,14 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     const editPage = await editorBrowser.newPage();
     await openPage(editPage,site.runtime.url+reviewPath);
     await expect(editPage.getByRole('button',{name:'Approve & schedule'})).toBeDisabled();
-    const firstMail = edge.relaySends.length;
+    const firstMail = edge.sends.length;
+    const relayBeforeApproval = edge.relaySends.length;
+    const refusedRequest = await json(await site.call(api+'/request-approval',{method:'POST',cookie:owner,
+      body:{revisionId:campaign.revisionId,savedAt:firstSave}}),409);
+    expect(refusedRequest.error).toBe('editor_required');
     await availableTransport(site);
     await editPage.getByRole('button',{name:'Request approval'}).click();
-    await expect.poll(()=>edge.relaySends.length).toBe(firstMail+1);
+    await expect.poll(()=>edge.sends.length).toBe(firstMail+1);
     const oldLink = mailLink(firstMail);
     expect(oldLink.searchParams.get('revisionId')).toBe(campaign.revisionId);
     expect(oldLink.searchParams.get('savedAt')).toBe(String(firstSave));
@@ -105,9 +113,16 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     await expect(reviewPage.getByRole('link',{name:/current campaign review/i})).toBeVisible();
 
     await availableTransport(site);
+    edge.behavior.refuse(ownerEmail,400,1);
+    const rejected = await json(await request(lastSave),200);
+    expect(rejected).toMatchObject({emailPending:false,emailUnconfirmed:true});
+    expect(edge.sends).toHaveLength(firstMail+1);
+    await availableTransport(site);
+    const accepted = await json(await request(lastSave),200);
+    expect(accepted).toMatchObject({emailPending:false,emailUnconfirmed:false});
     await json(await request(lastSave),200);
-    await json(await request(lastSave),200);
-    expect(edge.relaySends).toHaveLength(firstMail+2);
+    expect(edge.sends).toHaveLength(firstMail+2);
+    expect(edge.relaySends).toHaveLength(relayBeforeApproval);
     const newLink = mailLink(firstMail+1);
     expect(newLink.searchParams.get('savedAt')).toBe(String(lastSave));
 
@@ -117,6 +132,25 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     await notification.click();
     await hydrated(reviewPage);
     await expect(reviewPage.frameLocator('iframe[title="Saved email preview"]').locator('body')).toContainText('Plant the second batch next week.');
+
+    await availableTransport(site);
+    const emailReview = await emailBrowser.newPage();
+    await openPage(emailReview,site.local(newLink.href));
+    expect(new URL(emailReview.url()).searchParams.get('returnTo')).toBe(newLink.pathname+newLink.search);
+    const beforeSignIn = edge.relaySends.length;
+    await emailReview.getByLabel('Email address').fill(ownerEmail);
+    await emailReview.getByRole('button',{name:'Email sign-in link'}).click();
+    await expect.poll(() => edge.relaySends.length).toBe(beforeSignIn+1);
+    const signInLink = /https:\/\/\S+/.exec(edge.relaySends[beforeSignIn].body.text)![0];
+    await emailReview.goto(site.local(signInLink));
+    const [signInConfirmation] = await Promise.all([
+      emailReview.waitForResponse(r => new URL(r.url()).pathname==='/auth/confirm' && r.request().method()==='POST'),
+      emailReview.getByRole('button',{name:'Confirm',exact:true}).click(),
+    ]);
+    expect(signInConfirmation.status()).toBe(303);
+    expect((await signInConfirmation.allHeaders()).location).toBe(newLink.pathname+newLink.search);
+    await hydrated(emailReview);
+    await expect(emailReview.frameLocator('iframe[title="Saved email preview"]').locator('body')).toContainText('Plant the second batch next week.');
     await reviewPage.getByRole('button',{name:'Approve & schedule'}).click();
     const [approved] = await Promise.all([
       reviewPage.waitForResponse(r => new URL(r.url()).pathname===api+'/approve'),
@@ -129,8 +163,62 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     expect(scheduledCampaign.revision.approvedByOperatorId).toBe('go-live-owner');
     expect(await inbox(owner)).toEqual([]);
   } finally {
-    await Promise.all([ownerBrowser.close(),editorBrowser.close()]);
+    await Promise.all([ownerBrowser.close(),editorBrowser.close(),emailBrowser.close()]);
     await site.runtime.close();
+    await edge.close();
+  }
+});
+
+test('[DATA-001][OPER-004] restore keeps approval history without reviving source mail jobs', async () => {
+  const edge = await providerEdge();
+  const signer = eventSigner();
+  const source = await installation(edge,signer,{managed:'connected'});
+  let target: Awaited<ReturnType<typeof installation>> | undefined;
+  try {
+    const ownerEmail = 'owner@example.test';
+    const owner = await source.open(ownerEmail);
+    const editor = await source.open('editor@example.test','restore-campaign-editor');
+    const settings = '/api/settings/campaign-approval';
+    await json(await source.call('/api/settings/sender',{method:'PUT',cookie:owner,body:sender}),200);
+    await json(await source.call(settings,{method:'PUT',cookie:owner,body:{enabled:true}}),200);
+    const {campaignId,revisionId} = await json(await source.call('/api/campaigns',{method:'POST',cookie:editor,body:{}}),201);
+    const {revision} = await json(await source.call(`/api/campaigns/${campaignId}/review`,{cookie:editor}),200);
+    const savedAt = Date.parse(revision.updatedAt);
+    edge.behavior.refuse(ownerEmail,429,1,1);
+    const pending = await json(await source.call(`/api/campaigns/${campaignId}/request-approval`,
+      {method:'POST',cookie:editor,body:{revisionId,savedAt}}),200);
+    expect(pending).toMatchObject({emailPending:true,emailUnconfirmed:false});
+    const notices = await source.rows('SELECT status FROM campaign_approval_notices');
+    expect(notices).toEqual([{status:'pending'}]);
+
+    const records = await archiveRecords(source,owner);
+    expect(records[0].excludedTables).toContain('campaign_approval_notices');
+    const archived = records.filter(record => record.kind==='part').flatMap(part => part.items);
+    const policyRow = archived.find(row => row.kind==='row' && row.table==='campaign_approval_policy').row;
+    const revisionRow = archived.find(row => row.kind==='row' && row.table==='campaign_revisions' && row.row.id===revisionId).row;
+    const requestRow = archived.find(row => row.kind==='row' && row.table==='lifecycle_audit_entries'
+      && row.row.entity_id===revisionId && row.row.action==='campaign.approval-requested').row;
+    expect(archived.some(row => row.kind==='row' && row.table==='campaign_approval_notices')).toBe(false);
+
+    target = await installation(edge,signer,{managed:'connected',origin:'https://restored-campaign.example.test',token:source.runtime.token,restore:true});
+    const destination = {...target,cookie:await target.open('restored-owner@example.test','go-live-owner')};
+    const job = await stageArchive(destination,records);
+    const {contentHash,archiveHash} = records.at(-1);
+    const {sourceIdentity,epoch,journal} = records[0];
+    await json(await transferRequest(destination,`imports/${job}/finalize`,{contentHash,archiveHash,
+      laterJournal:{sourceIdentity,epoch,journal}}),200);
+    expect(await destination.rows('SELECT * FROM campaign_approval_policy')).toEqual([policyRow]);
+    expect(await destination.rows('SELECT * FROM campaign_revisions')).toEqual([revisionRow]);
+    expect(await destination.rows("SELECT * FROM lifecycle_audit_entries WHERE action='campaign.approval-requested'")).toEqual([requestRow]);
+    expect(await destination.count('campaign_approval_notices')).toBe(0);
+
+    await source.control('/_golive/clock',{advanceMs:120_000});
+    await source.control('/_golive/cron');
+    expect(edge.sends.map(mail => mail.to)).toEqual([ownerEmail]);
+    await source.control('/_golive/cron');
+    expect(edge.sends.map(mail => mail.to)).toEqual([ownerEmail]);
+  } finally {
+    await Promise.all([target?.runtime.close(),source.runtime.close()]);
     await edge.close();
   }
 });

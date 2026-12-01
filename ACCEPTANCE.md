@@ -1742,7 +1742,7 @@ Core · target · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007
 3. Approval requests notify approvers by email and in the app, linking to the exact revision.
 
 **Evidence.** `tests/go-live/campaign-approval-policy.journeys.ts`
-**Gap.** The owner can opt in to campaign separation. A local two-operator journey checks the last editor’s refusal, the exact saved revision in the Decision Desk and email request, and a different operator’s approval. Flow and form activation, agent approval policy, and hosted delivery of approval mail remain unproved.
+**Gap.** The owner can opt in to campaign separation. A local journey checks the last editor’s refusal, the exact revision from the Decision Desk and owner-provider email through sign-in, and approval by a different operator. Backup and restore retain the setting, last editor and request audit. Installation-specific notification jobs are listed as excluded from the archive. Flow and form separation and agent approval policy remain unimplemented. Real-provider delivery remains unverified.
 
 #### OPER-006 — Single sign-on and deprovisioning
 

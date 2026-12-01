@@ -5,7 +5,7 @@ import {senderWriteAuthority, senderWriteGuard, SenderAuthorityChanged} from '@/
 import type {Platform} from '@/core/shared/platform';
 import {ulid} from '@/core/shared/ids';
 
-import {hasPermission, productRoles} from './permissions';
+import {hasPermission, productRoles, type Capability} from './permissions';
 import {effectiveRole} from './product-roles';
 import type {AuthVariables} from './routes';
 
@@ -16,8 +16,12 @@ export const campaignDraftForReview = `(SELECT draft.id FROM campaign_revisions 
   ORDER BY (draft.id=c.active_revision_id) DESC,draft.version DESC LIMIT 1)`;
 export const activeProductOperators = `oa_operators n JOIN operators p ON p.id=n.id
   LEFT JOIN operator_product_roles r ON r.operator_id=n.id`;
-const reviewerRoles = productRoles.filter(role => hasPermission(role, 'campaign.approve')).map(role => `'${role}'`).join(',');
-export const eligibleCampaignReviewer = `n.status='active' AND ${effectiveRole} IN (${reviewerRoles})`;
+const activeWithPermission = (capability: Capability) => {
+  const roles = productRoles.filter(role => hasPermission(role, capability)).map(role => `'${role}'`).join(',');
+  return `n.status='active' AND ${effectiveRole} IN (${roles})`;
+};
+export const eligibleCampaignReviewer = activeWithPermission('campaign.approve');
+export const eligibleCampaignRequester = activeWithPermission('draft.write');
 
 // Used inside the authoritative approval INSERT. A policy or role change
 // while external checks are running takes effect at the write.
