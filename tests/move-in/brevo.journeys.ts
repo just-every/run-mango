@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { providerEdge } from '../go-live/edge';
-import { draftCampaign, json, type Installation } from '../go-live/harness';
+import { draftCampaign, json, sender, type Installation } from '../go-live/harness';
 import { eventSigner } from '../go-live/sendgrid-events';
 import { openPage } from '../support/navigation';
 import { installation } from './support';
@@ -153,13 +153,15 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
       expect(await site.rows('SELECT email,display_name,email_status FROM contacts ORDER BY email')).toEqual(contacts);
       expect(await site.count('contact_history')).toBe(historyCount);
 
+      await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
+      await site.control('/_golive/sender-evidence');
       const campaign = await draftCampaign(site, cookie, 'Brevo audience review', [
         'clara@example.test', 'both@example.test', 'arjun@example.test', 'timezone@example.test', 'sam@example.test',
-      ], new Date(Date.now() + 86400000));
+      ], new Date(Date.now() + 3600000));
       const audience = await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`, {
         method: 'POST', cookie, body: { revisionId: campaign.revisionId },
       }), 200);
-      expect(audience).toMatchObject({ candidateCount: 5, eligibleCount: 1, incumbentHeldCount: 1 });
+      expect(audience, JSON.stringify(audience.exclusions)).toMatchObject({ candidateCount: 5, eligibleCount: 1, incumbentHeldCount: 1 });
 
       const other = await installation(edge, signer);
       try {
