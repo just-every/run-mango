@@ -116,15 +116,15 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
+`~/.rer/jobs` when the configured job slots are full or available memory is at or below
 2 GiB. Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
 the available memory against the floor. Change the floor with
-`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). `dev` and `preview`
-never wait behind other checkouts' jobs; they start unless available memory is
-below their own floor, described next.
+`RER_JOBS_MIN_FREE_MEMORY_BYTES` (bytes; 0 turns it off). A dev launch that
+needs setup or migrations can also wait at this gate. Complete setup and start
+the app before running verification in a single-slot environment.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
@@ -269,6 +269,22 @@ The first-party command profile is optional for independently authored
 projects. They may keep their own runtime, tools, installer, commands and
 provider choices. RER executes only their declared operations and does not
 impose Base pins, aliases or state layout.
+
+### Process cleanup in Linux containers
+
+When the container's PID 1 leaves orphaned child processes as zombies, rer can
+fail at the end of setup or a Playwright test even after the owner claim or
+browser assertions succeed. Use a container init that reaps orphaned processes,
+or run the foreground command under a subreaper. For example, with Tini:
+
+```sh
+tini -s -- rer setup --owner-email owner@example.test
+tini -s -- pnpm exec playwright test --config tests/campaign-authoring/config.js step-deadline.spec.ts
+```
+
+Repeat setup in the same checkout so it can retain its owner and data. If the
+background dev stop reports a local lifecycle error, retry with
+`rer dev --stop --json` and check the result before moving on.
 
 ## The front door (opt-in)
 

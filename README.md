@@ -60,6 +60,9 @@ application in a headless environment, run `rer dev` from the same checkout.
 Wait for `RER_READY`, then finish the sender form from the private `RER_OPEN`
 link. Keep the existing local state.
 
+If setup or a test reports zombie processes during teardown, see [process
+cleanup in Linux containers](RUN-LOCALLY.md#process-cleanup-in-linux-containers).
+
 Node may print `ExperimentalWarning: SQLite is an experimental feature and might change at any time` when rer loads Node’s built-in SQLite API for local tooling. This warning alone is not a command failure; check the command result and, for dev, wait for `RER_READY`.
 
 ```sh
