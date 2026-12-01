@@ -16,6 +16,7 @@ export function RichEmailEditor({value, onChange, busy, designImport,campaignId}
   const body = authoredBody(value);
   const conditional = hasConditionalEmail(body);
   const htmlOnly = conditional || requiresHtmlEditing(body);
+  const textLabel = conditional ? 'Plain-text draft alternatives' : 'Plain-text email';
   const htmlMode = mode==='html' || htmlOnly;
   useEffect(() => { if (editor.current && authoredEditorHtml(editor.current) !== body) editor.current.innerHTML = editorHtml(body, demoOrigin); }, [body,mode,demoOrigin]);
   const paste = (event: React.ClipboardEvent<HTMLDivElement>) => {
@@ -50,6 +51,6 @@ export function RichEmailEditor({value, onChange, busy, designImport,campaignId}
     <p className="muted-copy">Personalise with <code>{'{{displayName | fallback: Garden friend}}'}</code>. Every token needs fallback text; other property names use their saved fallback.</p>
     <MessageLinkTool disabled={busy} onInsert={html => onChange(body + html)} />
     <p className="muted-copy">Unsubscribe and your postal address are added automatically when saved. Plain text is generated with the same destination links.</p>
-    <label>Plain-text email<textarea aria-label="Plain-text email" readOnly value={htmlToText(value)} rows={5}/></label>
+    <label>{textLabel}<textarea aria-label={textLabel} readOnly value={htmlToText(value)} rows={5}/></label>
   </fieldset>;
 }

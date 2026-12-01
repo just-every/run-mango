@@ -15,10 +15,10 @@ type ChannelEvidence={consents:Array<{category:string}>}|undefined;
 export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>) {
   const sourceCache=new Map<string,ReturnType<Store['sourceRecords']>>();
   const activityCache=new Map<string,ReturnType<Store['sourceActivities']>>();
-  const profiles=new Map<string,ReturnType<Repository['segmentProfile']>>();
+  let profileCache: {id:string;value:ReturnType<Repository['segmentProfile']>} | undefined;
   function readProfile(id:string) {
-    if (!profiles.has(id)) profiles.set(id,repository.segmentProfile(id));
-    return profiles.get(id)!;
+    if (profileCache?.id !== id) profileCache = {id,value:repository.segmentProfile(id)};
+    return profileCache.value;
   }
   let rfm:ReturnType<Repository['segmentRfm']>|undefined;
   function records(id:string) {if(!sourceCache.has(id))sourceCache.set(id,store.sourceRecords(id));return sourceCache.get(id)!;}

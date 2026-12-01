@@ -1,5 +1,6 @@
 import { evaluateAudience } from './evaluate-audience';
-import { messageFallbackKeys } from '@/core/features/campaigns/message-content';
+import {hasConditionalEmail, readConditionalEmail} from '@/core/features/campaigns/conditional-email';
+import { messageFallbackKeys, selectMessageRevision } from '@/core/features/campaigns/message-content';
 import { authoringSourceIssues } from '@/core/features/campaigns/authoring-source-status';
 import { runApprovalChecks } from './checks';
 import { prepareApprovalChecks } from './checks-preparation';
@@ -51,9 +52,22 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
         detail: candidates.length ? `${candidates.length} eligible candidates have at least one eligible channel.` : 'No eligible candidate can be scheduled.',
       });
 
- const personalisationUsage = selectedChannels.map(channel => ({channel,
-   eligibleContactCount: candidates.filter(candidate=>candidate.channels[channel]).length,
-   fallbackContactCount: candidates.filter(candidate=>candidate.channels[channel] && messageFallbackKeys(snapshot.revision,channel,personalisations.get(`${candidate.contactId}:${channel}`)??{}).length).length,
+ const revision = snapshot.revision;
+ const conditional = selectedChannels.includes('email') && hasConditionalEmail(revision.emailBody)
+   && /\{\{\s*[a-zA-Z0-9_.-]+\s*\|/.test(revision.emailBody) ? readConditionalEmail(revision.emailBody) : undefined;
+ const rules = conditional && !conditional.issues.length ? conditional.blocks.map(block=>block.rule) : [];
+ const personalisationUsage = await Promise.all(selectedChannels.map(async channel => {
+   const eligible = candidates.filter(candidate=>candidate.channels[channel]);
+   let fallbackContactCount = 0;
+   for (let offset = 0; offset < eligible.length; offset += 8) {
+     const fallbacks = await Promise.all(eligible.slice(offset,offset+8).map(async ({contactId}) => {
+       const matches = channel === 'email' && rules.length ? await runtime.audience.matchContentRules(contactId,rules,now) : undefined;
+       const content = matches ? selectMessageRevision(revision,matches) : revision;
+       return messageFallbackKeys(content,channel,personalisations.get(`${contactId}:${channel}`)??{}).length > 0;
+     }));
+     fallbackContactCount += fallbacks.filter(Boolean).length;
+   }
+   return {channel,eligibleContactCount:eligible.length,fallbackContactCount};
  }));
  return {candidates, checkResult, audience, exclusionCounts, personalisationUsage};
 }

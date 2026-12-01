@@ -100,7 +100,7 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
           {preflightTools && branchCount > 0 && !contact ? <details>
             <summary>Preview conditional branches</summary>
             {conditional?.blocks.map((block,index)=><label key={index}>Conditional block {index+1}
-              <select value={examples[index]?'match':'otherwise'} onChange={event=>{
+              <select aria-label={`Conditional block ${index+1}`} value={examples[index]?'match':'otherwise'} onChange={event=>{
                 const matches = [...examples];
                 matches[index] = event.target.value === 'match';
                 setExampleBranches({revision:revisionKey,matches});

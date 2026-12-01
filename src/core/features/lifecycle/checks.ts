@@ -197,7 +197,7 @@ export async function runApprovalChecks(input: {
     checks.push(check('message.email-size',!size.exceedsLimit,formatEmailSize(size)));
     const sizeAdvisory=emailSizeAdvisory(size);
     if(sizeAdvisory)checks.push(sizeAdvisory);
-    }catch(error){if(error instanceof CatalogUnavailable)checks.push(check('message.catalog',false,error.message));else throw error;}
+    }catch(error){if(error instanceof CatalogUnavailable)checks.push(check('message.catalog',false,error.message));else if(!(error instanceof ConditionalEmailError))throw error;}
     const inspection = mailInspection!;
     checks.push(...adapterChecks('email', mailCapabilities, requiredWindow('email')));
     if(mailCapabilities.deliveryEventsVerified!==undefined)checks.push(check('delivery-events-missing',mailCapabilities.deliveryEventsVerified,'A signed delivered event for the Owner sender check is required.'));

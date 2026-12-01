@@ -39,7 +39,7 @@ export function ConditionalBlockFields({block, busy, onChange}: {
         <p>{summarizeAudienceRules(JSON.stringify(condition.inclusion),JSON.stringify(condition.exclusions))}</p>
         <button type="button" className="text-link" onClick={()=>onChange({...block,condition:{...condition,exclusions:[]}})}>Remove copied exclusions</button>
       </> : null}
-      <label>Fallback text (optional)<textarea rows={3} value={fallbackText(block.fallback)} onChange={event=>{
+      <label>Fallback text (optional)<textarea aria-label="Fallback text (optional)" rows={3} value={fallbackText(block.fallback)} onChange={event=>{
         const text=event.target.value;
         onChange({...block,fallback:text?'<div>'+escapeBlock(text).replaceAll('\n','<br>')+'</div>':undefined});
       }}/></label>

@@ -36,15 +36,17 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
     const primary = 'Your VIP garden invitation';
     const fallback = 'Our next public garden day';
     const hidden = 'VIP garden tour details';
+    const personalisedFallback = 'garden sponsor';
     await page.getByRole('button',{name:'Block builder',exact:true}).click();
     await page.getByRole('button',{name:'Add block',exact:true}).click();
     const audience = page.getByRole('group',{name:'Block audience'});
-    await page.getByRole('textbox',{name:'Block text',exact:true}).fill(primary);
+    await page.getByRole('textbox',{name:'Block text',exact:true}).fill(primary+', {{vip_title | fallback: '+personalisedFallback+'}}.');
     await audience.getByRole('checkbox').check();
     await audience.getByLabel('Block condition 1 field',{exact:true}).selectOption('contact:property');
     await audience.getByLabel('Block condition 1 property name',{exact:true}).fill(property);
     await audience.getByLabel('Block condition 1 value',{exact:true}).fill('VIP');
     await audience.getByLabel('Fallback text (optional)',{exact:true}).fill(fallback);
+    await page.getByRole('spinbutton',{name:'Mobile font size',exact:true}).fill('18');
     await page.getByRole('button',{name:'Add block',exact:true}).click();
     await page.getByRole('textbox',{name:'Block text',exact:true}).fill(hidden);
     await audience.getByRole('checkbox').check();
@@ -78,6 +80,8 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
 
     const revisionPath = `/api/campaign-revisions/${campaign.revisionId}`;
     const saved = (await json(await site.call(`/api/campaigns/${campaign.campaignId}/review`,{cookie}),200)).revision;
+    const reviewed = await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`,{method:'POST',cookie,body:{revisionId:campaign.revisionId}}),200);
+    expect(reviewed.channelCounts).toEqual([{channel:'email',eligibleContactCount:2,fallbackContactCount:1,recipientStepCount:2}]);
     const previewPath = `${revisionPath}/conditional-preview?contactId=${vipContact.id}&updatedAt=${Date.parse(saved.updatedAt)}`;
     await json(await site.call(previewPath),401);
     const restricted = await site.open('reader-analyst@example.test','reader-analyst');
@@ -92,12 +96,19 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
     for (const [email, match, other] of [[vip,primary,fallback],[regular,fallback,primary]]) {
       const message = edge.sends.find(send=>send.to===email && send.body.headers?.['List-Unsubscribe']);
       expect(message?.body.content.map((part:{type:string})=>part.type).sort()).toEqual(['text/html','text/plain']);
-      for (const {value} of message!.body.content) {
+      for (const {type,value} of message!.body.content) {
         expect(value).toContain(match);
         expect(value).not.toContain(other);
         expect(value).not.toContain('data-mango-condition');
-        if (email === vip) expect(value).toContain(hidden);
-        else expect(value).not.toContain(hidden);
+        if (email === vip) {
+          expect(value).toContain(hidden);
+          expect(value).toContain(personalisedFallback);
+          if (type === 'text/html') expect(value).toContain('data-mango-mobile');
+        } else {
+          expect(value).not.toContain(hidden);
+          expect(value).not.toContain(personalisedFallback);
+          expect(value).not.toContain('data-mango-mobile');
+        }
       }
     }
   } finally {
