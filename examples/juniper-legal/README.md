@@ -59,6 +59,6 @@ Reload **Audience**, then use **Add a contact by hand**. As a sample, add Alex M
 
 ## Check the campaign default
 
-Start a **Blank newsletter**, then choose a local send time before 17:00 under **Selected channel steps**. The step uses `America/Toronto` and proposes 17:00 on that day as its send-by deadline. For a later send, enter an explicit deadline after the send time. The API uses the same default when a step omits its deadline. Saving a draft still requires a later approval before delivery.
+Start a **Blank newsletter**. Under **Selected channel steps**, choose **Add email step** and enter a local send time before 17:00. The step uses `America/Toronto` and proposes 17:00 on that day as its send-by deadline. For a later send, enter an explicit deadline after the send time. The API uses the same default when a step omits its deadline. Saving a draft still requires a later approval before delivery.
 
 Juniper's three choices live in the example overlay and authenticated settings. Mango supplies the reusable branding, audience-column and schedule hooks. This local example uses no live sender or marketing provider.
