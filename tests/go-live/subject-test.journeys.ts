@@ -3,12 +3,14 @@ import { openPage, reloadPage } from '../support/navigation';
 import { providerEdge, type EdgeSend } from './edge';
 import { eventSigner } from './sendgrid-events';
 import { approve, confirmedContact, draftCampaign, installation, json, sender } from './harness';
+import { restoreSubjectTests } from './subject-test-restore';
 
 test('[EXP-001] approve three subjects and release the remainder once with the winner or default', async ({page}) => {
   page.setDefaultTimeout(30_000);
   const destination = 'https://garden.example.test/market';
   const edge = await providerEdge({links:{[destination]:{}}});
-  const site = await installation(edge, eventSigner(), {parallelQueue:true,networkHosts:[new URL(destination).hostname]});
+  const signer = eventSigner();
+  const site = await installation(edge, signer, {parallelQueue:true,networkHosts:[new URL(destination).hostname]});
   try {
     const cookie = await site.open();
     const [cookieName, cookieValue] = cookie.split('=');
@@ -18,7 +20,8 @@ test('[EXP-001] approve three subjects and release the remainder once with the w
     await json(await site.call('/api/settings/link-hosts', {method:'PUT',cookie,body:{hosts:new URL(destination).hostname}}), 200);
     const groups = ['winner', 'default'].map(outcome => Array.from({length:6}, (_, index) => `${outcome}-${index}@example.test`));
     for (const email of groups.flat()) await confirmedContact(site, edge, cookie, email, 'Garden reader');
-    const subjects = ['Garden market this Saturday', 'See what is growing', 'The March garden letter'];
+    const subjects = ['Garden market this Saturday', 'See what is growing',
+      'Our March garden letter brings a weekend planting guide, a tour of the market and new seedlings'];
     const plan = {subjects, audiencePercent:50, durationMinutes:20, minimumClickPercent:25, defaultVariant:2};
     const clock = () => site.control('/_golive/clock') as Promise<{now:number}>;
     const advanceTo = async (time: number, hold = false) => {
@@ -49,6 +52,7 @@ test('[EXP-001] approve three subjects and release the remainder once with the w
       await json(await edit({trackingEnabled:true,emailBody:`<p>Visit the <a href="${destination}">garden market</a>.</p>`}), 200);
       if (winner) {
         await json(await edit({subjectTest:{...plan,defaultVariant:3}}), 400);
+        await json(await edit({subjectTest:{...plan,subjects:[subjects[0], '*|FNAME|*', subjects[2]]}}), 400);
         await json(await edit({subjectTest:{...plan,durationMinutes:120}}), 200);
         const blocked = await json(await site.call(`${api}/approve`, {method:'POST',cookie,
           body:{revisionId:campaign.revisionId,idempotencyKey:`blocked-${campaign.revisionId}`}}), 409);
@@ -68,6 +72,16 @@ test('[EXP-001] approve three subjects and release the remainder once with the w
         await expect(page.getByRole('region',{name:'Subject-line test',exact:true})).toContainText(subjects[2] + ' (default)');
         await reloadPage(page);
         await expect(page.getByLabel('Subject line 2',{exact:true})).toHaveValue(subjects[1]);
+        const previews = page.getByRole('region',{name:'Saved revision previews'});
+        await expect(previews.getByRole('heading',{name:subjects[2],exact:true})).toBeVisible();
+        await previews.getByLabel('Preview subject line').selectOption('1');
+        await expect(previews.getByRole('heading',{name:subjects[1],exact:true})).toBeVisible();
+        await expect(page.getByText(/Subject line 3 is \d+ characters/)).toBeVisible();
+        await json(await site.call(`${api}/test-send`, {method:'POST',cookie,
+          body:{revisionId:campaign.revisionId,channel:'email',to:'owner@example.test'}}), 200);
+        const testSubject = edge.sends.findLast(send => send.to === 'owner@example.test')?.body.subject;
+        expect(testSubject).toContain('MANGO TEST');
+        expect(testSubject.endsWith(subjects[2])).toBe(true);
         await page.getByRole('button',{name:'Approve & schedule',exact:true}).click();
         await page.getByRole('alertdialog',{name:'Approve and schedule?'}).getByRole('button',{name:'Approve & schedule',exact:true}).click();
         await expect.poll(async () => (await read()).revision.state).toBe('approved');
@@ -155,10 +169,18 @@ test('[EXP-001] approve three subjects and release the remainder once with the w
       if (!winner) await page.setViewportSize({width:390,height:844});
       await openPage(page, resultsUrl);
       const summary = page.getByRole('region',{name:'Subject-line test',exact:true});
-      await expect(summary).toContainText(winner ? 'Winning subject' : 'Default selected');
+      await expect(summary).toContainText(winner ? 'Selected by observed click rate' : 'Default selected');
       await expect(summary).toContainText(subjects[selected]);
       if (!winner) await expect(summary).toContainText('No subject reached the approved click rate.');
+      if (winner) {
+        const author = await site.open('author@example.test','experiment-author');
+        await json(await site.call('/api/operators/experiment-author/role',{method:'PUT',cookie,body:{role:'author'}}), 200);
+        expect((await json(await site.call(api,{cookie:author}),200)).results.steps[0].subjectTestResult).toBeUndefined();
+        expect((await json(await site.call(`${api}/review`,{cookie:author}),200)).results.steps[0].subjectTestResult).toBeUndefined();
+        await json(await site.call(`${api}/results`,{cookie:author}),403);
+      }
     }
+    await restoreSubjectTests(site, cookie, edge, signer);
     expect(edge.unexpected).toEqual([]);
   } finally {
     await site.runtime.close();

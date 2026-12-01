@@ -4265,7 +4265,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `FLOW-014` | Priority and cross-message frequency | target | missing |  | not implemented |
 | `FLOW-015` | Sequences | target | missing |  | not implemented |
 | `FLOW-016` | Flow portability | target | missing |  | not implemented |
-| `EXP-001` | Campaign A/B tests | target | partial | `tests/go-live/subject-test.journeys.ts` exercises a three-subject approval, frozen recipients, provider retry, and timed Queue rollout of the winner or declared default with recorded reasons. | Single-email campaigns support subject variants and an observed click-rate threshold. Preheader, sender name, content, send-time variants, additional metrics and EXP-005 statistical evidence remain open. |
+| `EXP-001` | Campaign A/B tests | target | partial | `tests/go-live/subject-test.journeys.ts` exercises saved subject previews, a default-subject test email, a three-subject approval, frozen recipients, provider retry, timed Queue rollout of the observed leader or declared default, and archive restoration of the variant configuration, assignments and result. | Single-email campaigns support subject variants and an observed click-rate threshold. Preheader, sender name, content, send-time variants, additional metrics and EXP-005 statistical evidence remain open. |
 | `EXP-002` | Multivariate tests | target | missing |  | not implemented |
 | `EXP-003` | Flow splits and flow holdouts | target | missing |  | not implemented |
 | `EXP-004` | Global holdout | target | missing |  | not implemented |

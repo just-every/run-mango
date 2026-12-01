@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { foreignMergeTags } from './message-content';
 
 export const subjectTestLineSchema = z.string().trim().min(1, 'Enter a subject line.').max(250)
-  .refine(subject => !/[\u0000-\u001f\u007f]|\{\{|\}\}/.test(subject), 'Use a single line of plain text.');
+  .refine(subject => !/[\u0000-\u001f\u007f]|\{\{|\}\}/.test(subject) && foreignMergeTags(subject).length === 0,
+    'Use a single line of plain text without personalisation tags.');
 
 export const subjectTestSchema = z.object({
   subjects: z.array(subjectTestLineSchema).min(2).max(8)

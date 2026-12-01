@@ -293,6 +293,7 @@ export function CampaignReviewPage() {
           </section> : null}
           {editable && can('campaign.test') ? <Disclosure className="panel test-send-panel" title="Send a test">
             <p className="muted-copy">{testAccess.data?.canType ? 'Up to five email addresses, separated by commas.' : 'Choose a test destination.'}</p>
+            {testChannel === 'email' && revision.subjectTest && <p>Test emails use the saved default subject line.</p>}
             {testAccess.data ? <p role="status" aria-label="Daily test allowance">{testAccess.data.allowance.remaining} of {testAccess.data.allowance.limit} test messages left today.</p> : <LoadState error={testAccess.error} />}
 
             {!testDestination.trim() ? <p>Enter a test destination to send a test.</p> : null}

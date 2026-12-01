@@ -3250,7 +3250,7 @@ Core · target · **partial**
 **Acceptance.**
 1. a three-variant subject test sends to the test portion, picks the winner by the declared rule, and sends it to the remainder before the step deadline; a test with no clear winner sends the default and says why.
 
-**Evidence.** `tests/go-live/subject-test.journeys.ts` exercises a three-subject approval, frozen recipients, provider retry, and timed Queue rollout of the winner or declared default with recorded reasons.
+**Evidence.** `tests/go-live/subject-test.journeys.ts` exercises saved subject previews, a default-subject test email, a three-subject approval, frozen recipients, provider retry, timed Queue rollout of the observed leader or declared default, and archive restoration of the variant configuration, assignments and result.
 **Gap.** Single-email campaigns support subject variants and an observed click-rate threshold. Preheader, sender name, content, send-time variants, additional metrics and EXP-005 statistical evidence remain open.
 
 #### EXP-002 — Multivariate tests
