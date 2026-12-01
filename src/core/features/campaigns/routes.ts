@@ -19,11 +19,12 @@ import { UnsettledEmailBodyError } from './authoring-content';
 import { campaignStates } from './result-model';
 import { draftCompositionSchema } from './draft-composition';
 import type { createCampaignService } from './service';
+import { isCalendarDate } from './calendar';
 
 const identifier = z.object({ id: z.string().min(1) });
 const calendarQuery = z.object({
   view: z.enum(['week', 'month']),
-  date: z.iso.date().refine(date => date >= '0001-01-01' && date < '9999-01-01').optional(),
+  date: z.string().refine(isCalendarDate).optional(),
 });
 const scheduleEdit = z.union([z.object({
   revisionId: z.string().min(1).max(200),

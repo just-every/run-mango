@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 8 | 101 | 97 | 206 |
+| All | 35 | 184 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4204,7 +4204,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `AUD-011` | Cart-flow frequency and impact | target | missing | `src/core/features/lifecycle/policies.ts` · `src/core/features/audience/eligibility.ts` | No delivered flow-message frequency workflow is proved: cart/library and moved-in-flow counting, visible changeable settings and the 30-day activation impact comparison are wholly absent in the old gap. |
 | `CAMP-013` | Recipient-local send time | target | missing |  | not implemented |
 | `CAMP-014` | Pause and resume | target | partial | `tests/go-live/multistep.journeys.ts` — “[CAMP-014] operator pause fences queued handoffs and resumes two steps with current consent at 1440” | The 1440 pause/resume journey asserts fencing of new hand-offs within 30 seconds, retained handed-off dispositions, resumption of remaining recipients with current consent and deadlines, once-only eligible steps, and pause/resume actor history. Missing public-door journey: “Pause and resume — complete acceptance at 390”, including the same pause/resume flow and retained outcomes in a phone browser. No 390 execution is recorded in the old evidence. |
-| `CAMP-015` | Marketing calendar | target | missing |  | not implemented |
+| `CAMP-015` | Marketing calendar | target | partial | `tests/go-live/campaign-calendar.journeys.ts` | The Campaigns week and month views place approved scheduled steps and recorded sends on newsletter-local dates. Moving a scheduled step opens an unapproved replacement draft and preserves the active revision's approved time. Live-flow volume estimates, configured US retail dates, daily contact pressure and prospective AUD-004 exclusions remain open. |
 | `CAMP-016` | Follow-up to non-engaged recipients | target | partial | `tests/campaign-results/results.journeys.ts` — “[CAMP-016] non-clicker follow-up keeps scanner-only readers, current exclusions and independent approval at 1440” · `tests/portability.spec.ts` | Asserted: Linked follow-up and selected delay; New subject; Non-opener estimate label; 48-hour non-clicker candidates; Current exclusions including frequency; Independent approval; Independent frequency check. Unasserted: Exact non-clicker recipient identities after current exclusions. Missing public-door journey: “Follow-up to non-engaged recipients — complete acceptance”, covering the unasserted outcomes above. |
 | `CAMP-017` | Recurring and RSS-to-email campaigns | target | missing |  | not implemented |
 | `CAMP-018` | Duplicate a campaign | target | partial | `tests/campaign-authoring/browser.spec.ts` | Asserted: related implementation or scenario coverage, with no complete assertion of the outcomes below. Unasserted: Duplication from every campaign state; Copy-of name; New independent draft; Copied channels; Copied audience rule; Copied content bytes; Copied sender; Copied preheader; Copied tracking choice; Copied step settings; No copied schedule; No copied approval; No copied snapshot; No copied test; No copied result; Current settings checked; Current consent checked; Current audience checked; Source revision unchanged; Source results unchanged. Assertions in tests/campaign-authoring/reuse-journey.ts are outside the old Evidence cell. Missing public-door journey: “Duplicate a campaign — complete acceptance”, covering the unasserted outcomes above. |

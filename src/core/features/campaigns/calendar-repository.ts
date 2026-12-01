@@ -17,10 +17,10 @@ export async function readCampaignCalendar(database: Database, view: CalendarVie
     WITH steps AS MATERIALIZED (
       SELECT c.id campaignId, r.id revisionId, s.id stepId, r.name, s.sequence, s.channel,
         c.state campaignState, r.state revisionState, s.scheduled_at scheduledAt, s.send_by_at sendByAt,
-        d.state dispatchState,
+        d.state dispatchState, d.started_at startedAt,
         (SELECT MIN(${marketingOccurrenceSql}) FROM recipient_steps
           WHERE campaign_id = c.id AND revision_id = r.id AND step_id = s.id) sentAt
-      FROM campaigns c JOIN campaign_revisions r ON r.id = c.active_revision_id
+      FROM campaigns c JOIN campaign_revisions r ON r.id = c.active_revision_id AND r.campaign_id = c.id
       JOIN campaign_steps s ON s.revision_id = r.id
       LEFT JOIN step_dispatches d ON d.step_id = s.id AND d.revision_id = r.id
       WHERE (r.state = 'approved' AND c.state IN ('scheduled', 'paused', 'dispatching')
@@ -28,16 +28,17 @@ export async function readCampaignCalendar(database: Database, view: CalendarVie
         OR (d.started_at IS NOT NULL AND d.started_at < ?)
     )
     SELECT campaignId, revisionId, stepId, name, sequence, channel,
-      CASE WHEN sentAt IS NOT NULL THEN 'sent' ELSE campaignState END state,
+      CASE WHEN sentAt IS NOT NULL THEN 'sent' WHEN campaignState = 'paused' THEN 'paused'
+        WHEN startedAt IS NOT NULL THEN 'dispatching' ELSE 'scheduled' END state,
       COALESCE(sentAt, scheduledAt) at,
-      (sentAt IS NULL AND campaignState = 'scheduled' AND scheduledAt > ?
+      (sentAt IS NULL AND campaignState = 'scheduled'
         AND NOT EXISTS(SELECT 1 FROM step_dispatches d WHERE d.revision_id = steps.revisionId AND d.started_at IS NOT NULL)) canReschedule
     FROM steps
     WHERE (sentAt >= ? AND sentAt < ?)
       OR (sentAt IS NULL AND revisionState = 'approved' AND campaignState IN ('scheduled', 'paused', 'dispatching')
         AND (dispatchState IS NULL OR dispatchState <> 'completed') AND sendByAt > ? AND scheduledAt >= ? AND scheduledAt < ?)
     ORDER BY at, campaignId, sequence`)
-    .bind(from, until, until, now.getTime(), from, until, now.getTime(), from, until).all<CalendarRow>();
+    .bind(from, until, until, from, until, now.getTime(), from, until).all<CalendarRow>();
 
   const steps = rows.results.map(row => {
     const at = new Date(row.at).toISOString();

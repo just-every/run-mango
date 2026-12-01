@@ -1003,7 +1003,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6ea16f38b35826de284c9968b12d28519f7f2fe278f60d1e80bc45276bc26c78",
+      "sha256": "c6036ce43bd1f82619623846c6230efa59eba406dd44affe14ee9169bdd70936",
       "executable": false
     },
     "agent-surface.json": {
@@ -1039,7 +1039,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e4165deb1677b6fba1fea328fd351089524b881c96ddfb89b565733af793556c",
+      "sha256": "937488f9e5b1aef9611ed57d1962ac5a25a7ad313ad56d018afa96db912f4464",
       "executable": false
     },
     "DEMO.md": {
@@ -2695,7 +2695,7 @@
       "executable": false
     },
     "scripts/verification/plan.mjs": {
-      "sha256": "73b96972446bee66dc7d4fc70328eca5f61142c4e637f94a29135e3f173753b4",
+      "sha256": "0a317dc5f96c3defc96bb55b8d9103b37899fa15986d57c255f20074fdf87146",
       "executable": false
     },
     "scripts/verification/public-timing.mjs": {
@@ -2983,7 +2983,7 @@
       "executable": false
     },
     "src/core/app/client/styles/pages/campaigns.css": {
-      "sha256": "c7f8ced8b6cd2dae60bdac66b42b315fe52f8386789869dd98f2f31139447607",
+      "sha256": "a8b8bba660cd7b9d37a1535fa6430795fc90975162b3ce483355fbf5368b1a7b",
       "executable": false
     },
     "src/core/app/client/styles/pages/design-generation.css": {
@@ -3083,7 +3083,7 @@
       "executable": false
     },
     "src/core/app/page-resources.ts": {
-      "sha256": "98734ef09d614b21576e0909b1f569a69b262b7b30657765d58e09b5ab02922a",
+      "sha256": "776c6f4ad6105fcfca116d25724a1cd9a44bbd5bc93dffe41291943ba045c8de",
       "executable": false
     },
     "src/core/app/private-preloads.d.ts": {
@@ -3959,11 +3959,11 @@
       "executable": false
     },
     "src/core/features/campaigns/calendar-repository.ts": {
-      "sha256": "1320e69bf51e0f9e7f033ec6db78432551222f7420b5bb40b3430c3f40c3fe99",
+      "sha256": "56cac4d483cda6c2663041c7d7c9229afa54af0052a7a2e7dd06b1c72ab7dc64",
       "executable": false
     },
     "src/core/features/campaigns/calendar.ts": {
-      "sha256": "1eb5d88cfcccedc03d3661749999212c86bc632bb4751aa2c7522bf048d87956",
+      "sha256": "2f14cf374b2d4051d307e2cd9ff08548446dde96a5e7562d850ae002969bd92d",
       "executable": false
     },
     "src/core/features/campaigns/campaign-attribution.ts": {
@@ -4023,7 +4023,7 @@
       "executable": false
     },
     "src/core/features/campaigns/edit-schedule.ts": {
-      "sha256": "1a037a4cba5b7bf4da86fe2d20ed8595b252ba0ff14cf228cec9244ac326e426",
+      "sha256": "826d77a6b40a77815d36ddc849bbb20c1523863805742b025376bd519744227f",
       "executable": false
     },
     "src/core/features/campaigns/email-advisories.ts": {
@@ -4175,7 +4175,7 @@
       "executable": false
     },
     "src/core/features/campaigns/routes.ts": {
-      "sha256": "63f04803ca46e95f29db9a42e6c41f7e03a1c0b865b6ba6b06a15b98ff3e5d4a",
+      "sha256": "9738d025ce3d6b4a35ad82d4f0b18b6c721545c4229322ca157a7e6130c32311",
       "executable": false
     },
     "src/core/features/campaigns/saved-email-size.ts": {
@@ -4183,7 +4183,7 @@
       "executable": false
     },
     "src/core/features/campaigns/service.ts": {
-      "sha256": "25d9c92f5d124645ca68a12f314045655ecde3f406484f5bb02f7f3acd914ba7",
+      "sha256": "ba31d2fed93ce77f8a36eb13c5cb7cbc15dac0be592df65adb0451d41040113f",
       "executable": false
     },
     "src/core/features/campaigns/signal-starters.ts": {
@@ -4230,6 +4230,10 @@
       "sha256": "1cd6dc754d8029aaf490c3719780f3725e583f06bb6e7d29729ac0f59bf7949d",
       "executable": false
     },
+    "src/core/features/campaigns/ui/campaign-calendar.tsx": {
+      "sha256": "8d816150076393cbf915fabfd8c3e70a901670679f92ebc3beec15fc6f646ece",
+      "executable": false
+    },
     "src/core/features/campaigns/ui/campaign-detail.tsx": {
       "sha256": "89b1a65e0dd968a1b78e630ffab6f4780a6def0a0a8ac01255c4ce14e8bfbb0d",
       "executable": false
@@ -4267,7 +4271,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaigns-page.tsx": {
-      "sha256": "63defc30881a2df94bc106f44df689574848fd347b41d11beb89878f1123a4bf",
+      "sha256": "ce7dc713da072855f8327c8432008a43270b572f3595fda7457bcc0183efbf6c",
       "executable": false
     },
     "src/core/features/campaigns/ui/catalog-counts.tsx": {
@@ -6383,7 +6387,7 @@
       "executable": false
     },
     "src/routes/app.campaigns.tsx": {
-      "sha256": "b98a66bd93d9a19bf8323f58011ae093eb83c73bbb87eb40ebbc034fe0bef5db",
+      "sha256": "5b1097e6791380e4a9e2e7e349915a439904eb6b0f6b776a02ab8f9efb347969",
       "executable": false
     },
     "src/routes/app.flows.tsx": {
@@ -9392,6 +9396,10 @@
     },
     "tests/go-live/built-source-journey.ts": {
       "sha256": "b0326161c3b06ee3e2ed3305a912ed05789cb2a23d21552758240354b44f162a",
+      "executable": false
+    },
+    "tests/go-live/campaign-calendar.journeys.ts": {
+      "sha256": "dd2ff950b666d8fdda40462c8afa459487f94c4e59902a9da5b9bffc015fdb65",
       "executable": false
     },
     "tests/go-live/cancellation-journey.ts": {

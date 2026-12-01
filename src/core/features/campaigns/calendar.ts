@@ -20,6 +20,12 @@ export type CampaignCalendar = {
   steps: CalendarStep[];
 };
 
+export function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '0001-01-01' || value >= '9999-01-01') return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(day.getTime()) && day.toISOString().startsWith(value);
+}
+
 // Calendar dates are civil day labels. UTC arithmetic on the labels keeps a
 // week seven days long even when the newsletter's UTC offset changes.
 export function calendarDay(date: string, offset = 0) {

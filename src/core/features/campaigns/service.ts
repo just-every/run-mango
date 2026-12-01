@@ -119,13 +119,12 @@ export function createCampaignService(
       if (move) {
         const index = steps.findIndex(step => step.id === move.stepId);
         const original = steps[index];
-        const now = options.now?.() ?? new Date();
         if (detail.campaign.state !== 'scheduled' || revision.state !== 'approved' || revision.id !== move.revisionId
-          || !original || original.scheduledAt <= now) return {kind:'stale' as const};
+          || !original) return {kind:'stale' as const};
         const resolved = resolveLocalInstant(move.localScheduledAt, productConfig.storeTimezone);
         if (resolved.status !== 'resolved') return {kind:'invalid-time' as const,detail:resolved.detail};
         const instant = Date.parse(resolved.instant);
-        if (instant <= now.getTime() || instant === original.scheduledAt.getTime())
+        if (instant <= (options.now?.() ?? new Date()).getTime() || instant === original.scheduledAt.getTime())
           return {kind:'invalid-time' as const,detail:'Choose a different time in the future.'};
         // Preserve the approved step's elapsed send window in the draft.
         draftSteps[index].scheduledAt = resolved.instant;
