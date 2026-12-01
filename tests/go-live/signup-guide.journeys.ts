@@ -5,7 +5,7 @@ import { availableTransport, installation, json, sender } from './harness';
 import { providerEdge } from './edge';
 import { eventSigner } from './sendgrid-events';
 import { eraseHttp } from '../audience-import/erase';
-import { guidePdf as guide } from '../support/guide-pdf';
+import { guidePdf as guide, testGuidePdf } from '../support/guide-pdf';
 
 test('[FORM-003] a hosted signup releases a private guide after explicit email confirmation', async ({browser, page}) => {
   const edge = await providerEdge();
@@ -77,6 +77,10 @@ test('[FORM-003] a hosted signup releases a private guide after explicit email c
     await operatorForm.getByLabel(/Guide PDF/).setInputFiles({name: filename, mimeType: 'application/pdf', buffer: guide});
     await operatorForm.getByRole('button', {name: 'Publish guide'}).click();
     await expect(operatorForm.getByText(filename)).toBeVisible();
+    const hosted = await json(await site.call('/subscribe/info'), 200);
+    expect(await json(await site.call('/api/audience/signup', {cookie}), 200)).toMatchObject({
+      guide: hosted.guide, disclosure: hosted.disclosure,
+    });
 
     await submit(true);
     const [contact] = await site.rows(`SELECT id,display_name,email_status FROM contacts WHERE email='${email}'`);
@@ -105,7 +109,15 @@ test('[FORM-003] a hosted signup releases a private guide after explicit email c
     await openPage(signup, site.runtime.url + '/subscribe');
     await expect(signup.getByText(filename)).toHaveCount(0);
     expect((await reader.request.get(downloadUrl)).status()).toBe(200);
+
+    const personalFilename = 'Garden notes.pdf';
+    await operatorForm.getByLabel(/Guide PDF/).setInputFiles({
+      name: personalFilename, mimeType: 'application/pdf', buffer: testGuidePdf(email),
+    });
+    await operatorForm.getByRole('button', {name: 'Publish guide'}).click();
+    await expect(operatorForm.getByText(personalFilename)).toBeVisible();
     expect((await eraseHttp(site, cookie, contact.id)).state).toBe('complete');
+    expect((await json(await site.call('/subscribe/info'), 200)).guide).toBeNull();
     expect(await entitlements()).toEqual([]);
     expect(await site.rows('SELECT consent_evidence_id FROM signup_guide_requests')).toEqual([]);
     expect((await reader.request.get(downloadUrl)).status()).toBe(404);

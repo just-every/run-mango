@@ -11,6 +11,9 @@ import { ulid } from '@/core/shared/ids';
 const maxBytes = 5 * 1024 * 1024;
 export const signupGuideContentType = 'application/pdf';
 export const signupGuideKey = (id: string) => `signup-guides/${id}.pdf`;
+export function signupGuideIdFromKey(key: string) {
+  return /^signup-guides\/([0-9a-f]{64})\.pdf$/.exec(key)?.[1];
+}
 
 const formManagers = productRoles.filter(role => hasPermission(role, 'form.manage'));
 const formManageGuard = `EXISTS(SELECT 1 FROM oa_operators n JOIN operators p ON p.id=n.id

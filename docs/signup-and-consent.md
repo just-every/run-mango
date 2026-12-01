@@ -38,7 +38,7 @@ In **Audience → Hosted form and embed → Signup guide**, choose a PDF up to 5
 
 The guide offer always requires explicit email confirmation, even when ordinary hosted email signup uses single opt-in. After the reader presses **Confirm subscription**, the same page offers the private PDF. The download is available until the confirmation link expires 30 days after it was issued. A confirmed resubscription can unlock the same guide again using the existing entitlement.
 
-Replacing or withdrawing the offer changes what new visitors see. Confirmation requests already sent keep the guide they offered. The guide appears on the hosted email form when kiosk mode is off.
+Replacing or withdrawing the offer changes what new visitors see. Confirmation requests already sent keep the guide they offered. If a contact erasure removes the PDF itself, Mango withdraws that offer and its download links stop working. The guide appears on the hosted email form when kiosk mode is off.
 
 ## What signup will not do
 

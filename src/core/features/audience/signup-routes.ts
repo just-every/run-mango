@@ -21,8 +21,11 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
   const disclosure=JSON.stringify({sender,consentText,frequencyDisclosure,version:'newsletter-signup-v1'});
   return {sms:smsSignupDescription(platform),sender,consentText,frequencyDisclosure,disclosure,...(platform.config.signupTurnstile ? {turnstileSiteKey:platform.config.signupTurnstile.siteKey}:{}),privacyNote:'Your email address and consent evidence are stored by this newsletter operator.'};
 }
-export async function loadSignupDescription(platform: Platform, {includeGuide = false} = {}) {
-  const settings=await loadSignupSettings(platform);
+export async function loadSignupDescription(platform: Platform, {includeGuide = false, settings}: {
+  includeGuide?: boolean;
+  settings?: Awaited<ReturnType<typeof loadSignupSettings>>;
+} = {}) {
+  settings ??= await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
   const guide = includeGuide && !settings.kioskEnabled ? await activeSignupGuide(platform.database.$client) : null;
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
