@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { contract } from './contract.js';
 import { expectDocumentToFit, expectNoSeriousAxeViolations } from './newsletter-ui/browser-checks';
+import { openPage } from './support/navigation';
 
 // DOCS-001: the public documentation, through the real runtime. The pages are the ones docs/site.json lists, in its order.
 type Entry = { slug: string; label: string; hidden?: boolean };
@@ -59,14 +60,13 @@ test.describe('public documentation', () => {
 
   contract('DOCS-001', 'lists the page sections under On this page and links the header to the app', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto('/docs', { waitUntil: 'networkidle' });
+    await openPage(page, '/docs');
     const headings = await page.locator('.docs-prose h2').allTextContents();
     expect(headings.length).toBeGreaterThan(0);
     await expect(page.getByRole('navigation', { name: 'On this page' }).getByRole('link')).toHaveText(headings);
     await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/signin');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Mango', exact: true })).toHaveAttribute('href', '/');
     // Client-side navigation after hydration: following a sidebar link does not reload the document.
-    await page.waitForFunction(() => document.documentElement.dataset.mangoHydrated === 'true');
     const origin = await page.evaluate(() => performance.timeOrigin);
     await page.getByRole('navigation', { name: 'Documentation' }).getByRole('link', { name: pages[1].label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path(pages[1].slug)}$`));

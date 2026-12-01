@@ -1,6 +1,8 @@
 import {eraseFixture} from './erase';
 import { test, expect } from '@playwright/test';
 import { native } from './native';
+import { requests } from '../audience-controls/runtime';
+import { createApp } from '../../src/core/app/app';
 import { createSignupRoutes, signupDescription } from '../../src/core/features/audience/signup-routes';
 import { createAudiencePublicRoutes } from '../../src/core/features/audience/public-routes';
 
@@ -77,26 +79,58 @@ test('security: public capture preserves subscribed, suppressed, erased suppress
  });
 });
 test('security: equivalent IP addresses share a signup budget and invalid IPs fail closed', async () => {
- test.setTimeout(240_000);
  const h = await native();
  try {
-  const call = client(h.f);
+  const { f } = h;
+  const operator = await requests(f);
+  const { levels }: { levels: { networkUnchallenged: number } } = await operator.json('/api/audience/signup-allowance');
+  const app = createApp(f.bindings, f.platform);
+  const url = new URL('/subscribe', f.platform.config.publicBaseUrl);
+  const info = await app.request(new URL('/subscribe/info', url).href, undefined, f.bindings);
+  expect(info.status).toBe(200);
+  const { disclosure } = await info.json() as { disclosure: string };
+  const signup = (email: string, ip?: string) => app.request(url.href, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json', ...(ip === undefined ? {} : { 'CF-Connecting-IP': ip }) },
+   body: JSON.stringify({ email, consent: true, disclosure }),
+  }, f.bindings);
+
   const networks = [
-   { name: 'IPv6 prefix', address: (index: number) => `2001:db8:1:2::${index + 1}`, equivalent: ['2001:0db8:0001:0002:ffff:0:0:1'] },
-   { name: 'IPv4 and mapped IPv6', address: () => '192.0.2.44', equivalent: ['::ffff:c000:22c', '::ffff:192.0.2.44'] },
+   { name: 'IPv6 prefix', first: '2001:db8:1:2::1', last: '2001:db8:1:2::2', equivalent: ['2001:0db8:0001:0002:ffff:0:0:1'], other: '2001:db8:1:3::1' },
+   { name: 'IPv4 and mapped IPv6', first: '192.0.2.44', last: '192.0.2.44', equivalent: ['::ffff:c000:22c', '::ffff:192.0.2.44'], other: '192.0.2.45' },
   ];
+  const expectSignup = async (email: string, ip: string) => {
+   expect((await signup(email, ip)).status).toBe(202);
+   expect(f.outbound.at(-1)?.to).toEqual([email]);
+  };
+
   for (const [networkIndex, network] of networks.entries()) {
    await test.step(network.name, async () => {
-    for (let index = 0; index < 30; index++) {
-     expect((await call(`network-${networkIndex}-${index}@example.test`, network.address(index))).status).toBe(202);
-    }
+    await expectSignup(`first-${networkIndex}@example.test`, network.first);
+    // Model earlier admissions in the real D1 counter, leaving one slot to spend through the form.
+    const seeded = await f.db.prepare("UPDATE oa_limits SET count=? WHERE key LIKE 'signup:%' AND count=1")
+     .bind(levels.networkUnchallenged - 1).run();
+    expect(seeded.meta.changes).toBe(1);
+    await expectSignup(`last-${networkIndex}@example.test`, network.last);
+
+    const handoffs = f.outbound.length;
     for (const [index, ip] of network.equivalent.entries()) {
-     expect((await call(`blocked-${networkIndex}-${index}@example.test`, ip)).status).toBe(429);
+     const refused = await signup(`blocked-${networkIndex}-${index}@example.test`, ip);
+     expect(refused.status).toBe(429);
+     expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(0);
     }
+    expect(f.outbound).toHaveLength(handoffs);
    });
   }
-  for (const ip of ['invalid', '999.1.2.3', '2001:db8::1%eth0', '192.0.2.1, 192.0.2.2']) {
-   expect((await call('invalid@example.test', ip)).status).toBe(400);
+  const handoffs = f.outbound.length;
+  for (const ip of [undefined, 'invalid', '999.1.2.3', '2001:db8::1%eth0', '192.0.2.1, 192.0.2.2']) {
+   const refused = await signup('invalid@example.test', ip);
+   expect(refused.status).toBe(400);
+   expect(await refused.json()).toMatchObject({ error: 'client_ip_required' });
+  }
+  expect(f.outbound).toHaveLength(handoffs);
+  for (const [index, network] of networks.entries()) {
+   await expectSignup(`other-${index}@example.test`, network.other);
   }
  } finally {
   await h.close();

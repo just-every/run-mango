@@ -9043,7 +9043,7 @@
       "executable": false
     },
     "tests/audience-import/signup-security.spec.ts": {
-      "sha256": "011efae56f7e64943b533defa5381e0e6b30bd41e9e12325ec7315982c9c5b33",
+      "sha256": "7fa0e237a5acb1f7a6b8d60d98db5ad63547941264a1fe79ddc9f2cb05b5276b",
       "executable": false
     },
     "tests/audience-import/signup.spec.ts": {
@@ -9303,7 +9303,7 @@
       "executable": false
     },
     "tests/docs.spec.ts": {
-      "sha256": "eea4b0790abdf5fece60a8d8927302aaa462c15346cf2fdc2ce874caddf12ef0",
+      "sha256": "cb88ee8aae9221fb1cfc20f49bf3c0fd98ce9c49dbfda74ad007998c2e732614",
       "executable": false
     },
     "tests/evidence/allowed-host-approved-1440.png": {
