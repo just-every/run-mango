@@ -22,7 +22,11 @@ export async function bestsellerGridJourney(browser:Page) {
     await confirmedContact(site,edge,cookie,email,'Garden reader');
     await browser.context().addCookies([{name:cookie.split('=')[0],value:cookie.split('=')[1],url:site.runtime.url}]);
 
-    const clock=await site.control('/_golive/clock',{hold:true});
+    const initial=await site.control('/_golive/clock');
+    // Run the SMS proof inside the same Brisbane daytime window as an operator.
+    const day=86_400_000, hour=3_600_000;
+    const clock=await site.control('/_golive/clock',{advanceMs:(2*hour-initial.now%day+day)%day,hold:true});
+    await site.control('/_golive/sender-evidence');
     const phone='+61411111111', policy=smsProgramme(), disclosure=JSON.parse(smsDisclosure());
     const observedAt=new Date(clock.now).toISOString();
     await json(await site.call('/api/contacts/consent',{method:'POST',cookie,body:{
@@ -33,7 +37,7 @@ export async function bestsellerGridJourney(browser:Page) {
       contact:{email,phone,displayName:'Garden reader'},
     }}),201);
     await site.control('/_golive/cron');
-    await expect.poll(()=>edge.sms.sends.length,{timeout:60000}).toBe(1);
+    await expect.poll(async ()=>edge.sms.sends.length||JSON.stringify(await site.rows('SELECT state,reason FROM sms_service_messages')),{timeout:60000}).toBe(1);
     await confirmSmsReply(site,edge);
     const purchasedAt=new Date(clock.now-86_400_000).toISOString();
     const units=(lineId:number,product:number,variant:number,quantity:number)=>({...line(lineId,product,variant),quantity,currentQuantity:quantity});

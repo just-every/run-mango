@@ -9391,7 +9391,7 @@
       "executable": false
     },
     "tests/go-live/bestseller-grid-journey.ts": {
-      "sha256": "7f8d47daaef54c053d9867938866ba6a99b90ee9232b64e99369193dcf0dc152",
+      "sha256": "ebef5a68932c940acad415cd0a6b70957c3b6f794527b36ea486d92d60ecb034",
       "executable": false
     },
     "tests/go-live/built-source-journey.ts": {
