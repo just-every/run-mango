@@ -8,8 +8,9 @@ import {smsSegments} from '@/core/features/sms/segments';
 import {boundPolicy} from './transport-policy';
 export async function nextDispatchDelay(platform:Platform,stepId:string) {
   const now=Date.now();
-  const row=await platform.database.$client.prepare(`SELECT MIN(COALESCE(next_attempt_at,?)) due FROM recipient_steps
-    WHERE step_id=? AND transport_disposition='queued' AND send_by_at>? AND COALESCE(next_attempt_at,?)<send_by_at`)
+  const row=await platform.database.$client.prepare(`SELECT MIN(MAX(COALESCE(next_attempt_at,?),COALESCE(scheduled_at,0))) due FROM recipient_steps
+    WHERE step_id=? AND transport_disposition='queued' AND send_by_at>?
+      AND MAX(COALESCE(next_attempt_at,?),COALESCE(scheduled_at,0))<send_by_at`)
     .bind(now,stepId,now,now).first<{due:number|null}>();
   return row?.due==null?undefined:Math.max(1,Math.ceil((row.due-now)/1000));
 }
@@ -25,11 +26,11 @@ export async function refreshDeliveryProgress(runtime:LifecycleRuntime,channel:C
   const reservations=(await db.prepare('SELECT reserved_at,units FROM provider_pacing_reservations WHERE scope=? AND reserved_at>? ORDER BY reserved_at')
     .bind(`${provider}:${policy?.account??'installation'}`,now-60000).all<{reserved_at:number;units:number}>()).results;
   const backlog=await db.prepare(`SELECT r.id,r.step_id,r.send_by_at,
-    MAX(COALESCE(r.next_attempt_at,?),s.scheduled_at) eligible_at,
+    MAX(COALESCE(r.next_attempt_at,?),COALESCE(r.scheduled_at,s.scheduled_at)) eligible_at,
     json_extract(r.outbound_request_json,'$.content.text') text
     FROM recipient_steps r JOIN campaigns c ON c.id=r.campaign_id AND c.active_revision_id=r.revision_id
     JOIN campaign_steps s ON s.id=r.step_id JOIN contacts ct ON ct.id=r.contact_id
-    WHERE r.channel=? AND r.transport_disposition='queued' AND r.send_by_at>? AND COALESCE(r.next_attempt_at,?)<r.send_by_at
+    WHERE r.channel=? AND r.transport_disposition='queued' AND r.send_by_at>? AND MAX(COALESCE(r.next_attempt_at,?),COALESCE(r.scheduled_at,s.scheduled_at))<r.send_by_at
     AND c.state IN ('scheduled','dispatching') AND (CASE WHEN r.channel='email' THEN ct.email_status ELSE ct.sms_status END)='subscribed'
     AND NOT EXISTS(SELECT 1 FROM campaign_channel_pauses p WHERE p.campaign_id=r.campaign_id AND p.revision_id=r.revision_id AND p.channel=r.channel AND p.resumed_at IS NULL)
     ORDER BY eligible_at,r.id`).bind(now,channel,now,now).all<{id:string;step_id:string;send_by_at:number;eligible_at:number;text:string|null}>();

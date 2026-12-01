@@ -39,7 +39,7 @@ export const copy = {
       { title: 'Collect', text: 'Readers join on your hosted signup page and confirm by email.' },
       { title: 'Write', text: 'Draft in the rich-text editor or in HTML mode, then preview it at desktop and phone widths.' },
       { title: 'Approve', text: 'An operator approves the exact saved letter, and that is the letter that goes.' },
-      { title: 'Schedule', text: "Pick the local date and time for each step, in your newsletter's time zone." },
+      { title: 'Schedule', text: "Pick the local date and time for each step. Email can use each recipient’s time zone." },
       { title: 'Deliver', text: 'Mango hands each letter to your mail provider and records what the provider confirms.' },
     ],
   },
@@ -68,7 +68,7 @@ export const copy = {
     title: 'Send it when you mean to.',
     sub: 'Choose the local time; Mango works out the exact moment.',
     features: [
-      { icon: 'clock', title: 'Local time, real time zone', text: "Each step is set in your newsletter's time zone, with the exact UTC moment shown beside it." },
+      { icon: 'clock', title: 'Local time, real time zone', text: "Send at one shared instant or at the same clock time in each recipient’s recorded zone. Review shows how many recipients use the newsletter’s zone." },
       { icon: 'history', title: 'Every step in view', text: "Campaign history shows each step's time, state and recipient outcomes." },
       { icon: 'pause', title: 'Stop what can still stop', text: 'Cancel queued work while it is waiting. Mango never pretends to recall a letter already sent.' },
     ] satisfies Feature[],

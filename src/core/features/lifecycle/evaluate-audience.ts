@@ -5,7 +5,7 @@ import type { LifecycleRepository } from './repository';
 import type { Channel, FrozenCandidate, LifecycleRuntime } from './types';
 
 /** One eligibility calculation for saved segments, draft estimates and approval review. */
-export async function evaluateAudience(runtime:LifecycleRuntime,_repository:LifecycleRepository,input:{campaignId?:string;messageCategory?:string;senderName?:string;dormancyPolicyJson?:string;inclusionRuleJson:string;exclusionRulesJson:string;channels:Channel[]},now:Date) {
+export async function evaluateAudience(runtime:LifecycleRuntime,_repository:LifecycleRepository,input:{recipientLocal?:boolean;campaignId?:string;messageCategory?:string;senderName?:string;dormancyPolicyJson?:string;inclusionRuleJson:string;exclusionRulesJson:string;channels:Channel[]},now:Date) {
   const parsedRules = parseStructuredRules(input.inclusionRuleJson, input.exclusionRulesJson);
   const selectedChannels = [...new Set(input.channels)];
   const preferenceCampaign = input.messageCategory && input.senderName
@@ -72,7 +72,12 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
           if (recheck.status === 'rejected') throw recheck.reason;
           const eligibility = recheck.value;
           if (eligibility.eligible && eligibility.contact.destination === frozenChannel.destination) {
-            channels[channel] = frozenChannel;
+            channels[channel] = channel === 'email' && input.recipientLocal ? {
+              ...frozenChannel,
+              timeZone: eligibility.contact.timeZone,
+              timeZoneEvidenceAt: eligibility.contact.timeZoneEvidenceAt,
+              timeZoneEvidenceSource: eligibility.contact.timeZoneEvidenceSource,
+            } : frozenChannel;
             personalisations.set(`${candidate.contactId}:${channel}`,eligibility.contact.personalisation??{});
             continue;
           }

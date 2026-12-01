@@ -102,7 +102,7 @@ export function createRecipientLifecycleRepository(database: Database) {
          WHERE EXISTS (
            SELECT 1 FROM campaign_steps s JOIN campaigns c ON c.active_revision_id = s.revision_id
            WHERE s.id = ? AND s.revision_id = ? AND c.state IN ('scheduled', 'dispatching')
-             AND s.scheduled_at <= ? AND s.send_by_at > ?
+             AND COALESCE(s.dispatch_at,s.scheduled_at) <= ? AND COALESCE(s.dispatch_until,s.send_by_at) > ?
          )
          ON CONFLICT(step_id) DO NOTHING`,
       ).bind(stepId, revisionId, now.getTime(), estimatedCompletionAt.getTime(), now.getTime(), now.getTime(), stepId, revisionId, now.getTime(), now.getTime()).run();
@@ -145,17 +145,20 @@ export function createRecipientLifecycleRepository(database: Database) {
 
     async listDueSteps(now: Date) {
       const rows = await client.prepare(
-        `SELECT s.*, c.id campaign_id FROM campaign_steps s
+        `SELECT s.id, s.revision_id, s.channel, c.id campaign_id,
+           COALESCE(s.dispatch_at,s.scheduled_at) AS scheduled_at, COALESCE(s.dispatch_until,s.send_by_at) AS send_by_at
+         FROM campaign_steps s
          JOIN campaigns c ON c.active_revision_id = s.revision_id
-         WHERE c.state IN ('scheduled', 'dispatching') AND s.scheduled_at <= ? AND s.send_by_at > ?
+         WHERE c.state IN ('scheduled', 'dispatching') AND COALESCE(s.dispatch_at,s.scheduled_at) <= ? AND COALESCE(s.dispatch_until,s.send_by_at) > ?
            AND (
              NOT EXISTS (SELECT 1 FROM step_dispatches d WHERE d.step_id = s.id)
              OR EXISTS (
                SELECT 1 FROM step_dispatches d JOIN recipient_steps r ON r.step_id = d.step_id
                WHERE d.step_id = s.id AND d.state = 'dispatching' AND r.transport_disposition = 'queued'
-                 AND (r.next_attempt_at IS NULL OR r.next_attempt_at <= ?)
+                 AND MAX(COALESCE(r.next_attempt_at,0),COALESCE(r.scheduled_at,0)) <= ?
              )
-           )`,
+           )
+         ORDER BY COALESCE(s.dispatch_at,s.scheduled_at), s.id`,
       ).bind(now.getTime(), now.getTime(), now.getTime()).all<Row>();
       return rows.results.map((row) => ({
         id: String(row.id), revisionId: String(row.revision_id), campaignId: String(row.campaign_id),
@@ -167,10 +170,10 @@ export function createRecipientLifecycleRepository(database: Database) {
       const rows = await client.prepare(
         `SELECT id FROM recipient_steps
          WHERE step_id = ? AND transport_disposition = 'queued' AND send_by_at > ?
-           AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+           AND MAX(COALESCE(next_attempt_at,0),COALESCE(scheduled_at,0)) <= ?
            AND ${subjectTestReady}
            AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-         ORDER BY created_at LIMIT ?`,
+         ORDER BY scheduled_at, created_at LIMIT ?`,
       ).bind(stepId, now.getTime(), now.getTime(), now.getTime(), limit).all<{ id: string }>();
       return rows.results.map((row) => row.id);
     },
@@ -182,7 +185,7 @@ export function createRecipientLifecycleRepository(database: Database) {
          WHERE id = ? AND transport_disposition = 'queued' AND send_by_at > ?
            AND EXISTS(SELECT 1 FROM campaigns c WHERE c.id=recipient_steps.campaign_id
              AND c.active_revision_id=recipient_steps.revision_id AND c.state='dispatching')
-           AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+           AND MAX(COALESCE(next_attempt_at,0),COALESCE(scheduled_at,0)) <= ?
            AND ${subjectTestReady}
            AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
          RETURNING *`,

@@ -1,4 +1,5 @@
 import { ContactReferralLink } from './referral-settings';
+import { ContactEmailTimeZone } from './contact-email-time-zone';
 import {ContactProperties} from './contact-properties';
 import {Can} from '@/core/features/auth/ui/permissions';
 import {ContactSupport} from '@/core/features/auth/ui/contact-support';
@@ -23,7 +24,7 @@ type ContactDetail = {
   profile?:ContactProfile;
   emails:Array<{id:string;email:string;channelStatus:string}>;
   smsServices?:Array<{id:string;purpose:string;state:string;reason:string|null;provider_message_id:string|null;created_at:number}>;
-  contact: Contact;
+  contact: Contact & {emailTimeZone?:string|null;emailTimeZoneSource?:string|null;emailTimeZoneRecordedAt?:string|null};
   phones:Array<{id:string;phoneE164:string;channelStatus:string}>;
   timeline: ContactTimelineEntry[];
   consent: ContactConsentEvidence[];
@@ -46,7 +47,7 @@ function ContactPage() {
   const { id } = useParams({ from: '/app/audience_/$id' });
   const { data, error, loading, reload } = useResource<ContactDetail>(`/api/contacts/${id}`);
   if(receipt)return <ContactErasureReceipt initial={receipt}/>;
-  if (loading) return <LoadState />;
+  if (loading && !data) return <LoadState />;
   if (!data) return <LoadState error={error ?? 'This contact was not found.'} />;
 
   return (
@@ -117,6 +118,7 @@ function ContactProfilePanels({data,reload}:{data:ContactDetail;reload:()=>Promi
         </article>):<p>No topic consent recorded.</p>}
       </div>)}<p className="muted-copy">Topic evidence never overrides a channel opt-out or suppression. Full evidence is shown below.</p>
     </section>
+    {!data.masked ? <ContactEmailTimeZone key={data.contact.id} contact={data.contact} reload={reload} /> : null}
     {data.masked?<section className="panel" aria-label="Contact properties"><h2>Properties</h2><p>Properties restricted for this role.</p></section>:<ContactProperties id={data.contact.id} profile={profile} reload={reload}/>}
     <section className="panel" aria-label="Segment membership"><h2>Segment membership</h2>
       {data.masked?<p>Segment details restricted for this role.</p>:profile?.segments.length?profile.segments.map(segment=><p key={segment.id}>{segment.name} · {segment.state==='member'?'Member':'Membership unavailable: required evidence is unavailable'}</p>):<p>No segment membership.</p>}

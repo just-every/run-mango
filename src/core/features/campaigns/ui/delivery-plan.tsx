@@ -1,3 +1,4 @@
+import { localDateTime } from '@/core/app/client/lib/time-zone';
 import { titleCase } from '@/core/app/client/lib/format';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import type { ProposalStep, Step } from '@/core/app/client/lib/types';
@@ -19,8 +20,14 @@ export function DeliveryPlan({ steps }: { steps: DeliveryStep[] }) {
           steps.map((step) => (
             <div key={step.id}>
               <strong>{titleCase(step.channel)}</strong>
-              <time dateTime={step.scheduledAt}>{formatDate(step.scheduledAt)}</time>
-              <small>Send by {formatDate(step.sendByAt)}</small>
+              {step.scheduleMode === 'recipient-local' ? <>
+                <p>{localDateTime(step.scheduledAt,step.timezone).replace('T',' at ')} in each recipient's time zone</p>
+                <small>Local deadline {localDateTime(step.sendByAt,step.timezone).replace('T',' at ')}. Fallback zone {step.timezone}.</small>
+                {step.dispatchAt ? <small>First handoff scheduled for <time dateTime={step.dispatchAt}>{formatDate(step.dispatchAt)}</time>.</small> : null}
+              </> : <>
+                <time dateTime={step.scheduledAt}>{formatDate(step.scheduledAt)}</time>
+                <small>Send by {formatDate(step.sendByAt)}</small>
+              </>}
               {'whyThisTime' in step ? <p>{step.whyThisTime}</p> : null}
               {step.claimsUnavailable?<p role="alert">{step.claimsUnavailable}</p>:null}
             </div>

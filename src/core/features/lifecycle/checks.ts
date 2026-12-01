@@ -24,21 +24,12 @@ import { inspectEmailHtml } from '@/core/features/campaigns/email-html-policy';
 import { parseStructuredRules } from './rules';
 import { summarizeAudienceRules } from '@/core/features/campaigns/audience-summary';
 import { prepareApprovalChecks } from './checks-preparation';
+import { isIanaTimeZone, type planRecipientLocalSteps } from './schedule';
 import type { ApprovalCheck, LifecycleRepository } from './repository';
 import type { CampaignRevisionSnapshot, FrozenCandidate, LifecyclePlatform, SenderCapabilities } from './types';
 
 function check(kind: string, passed: boolean, detail: string, blocking = true): ApprovalCheck {
   return { kind, status: passed ? 'passed' : 'blocked', detail, blocking: blocking && !passed };
-}
-
-function validIanaTimeZone(value: string) {
-  if (/^[+-]/.test(value)) return false;
-  try {
-    new Intl.DateTimeFormat('en-AU', { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function contentChecks(snapshot: CampaignRevisionSnapshot, allowedHosts: string[], ownOrigin: URL, demoOrigin?: string) {
@@ -50,7 +41,7 @@ function contentChecks(snapshot: CampaignRevisionSnapshot, allowedHosts: string[
     summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)));
   findings.push(check('schedule.steps', steps.length > 0 && steps.every((step) => step.sendByAt > step.scheduledAt),
     'Each step requires a resolved UTC instant before its send-by deadline.'));
-  findings.push(check('schedule.timezone', steps.every((step) => validIanaTimeZone(step.timezone)),
+  findings.push(check('schedule.timezone', steps.every((step) => isIanaTimeZone(step.timezone)),
     'Each step requires a valid IANA time zone.'));
 
   const htmlPolicy = inspectEmailHtml(revision.emailBody, undefined, demoOrigin);
@@ -127,6 +118,7 @@ function adapterChecks(
 
 export async function runApprovalChecks(input: {
   snapshot: CampaignRevisionSnapshot;
+  recipientLocalSchedule: ReturnType<typeof planRecipientLocalSteps>['schedule'];
   candidates: FrozenCandidate[];
   platform: LifecyclePlatform;
   repository: LifecycleRepository;
@@ -147,7 +139,8 @@ export async function runApprovalChecks(input: {
   const requiredWindow = (channel: 'email' | 'sms') => baseReconciliationWindow + Math.max(
     0,
     ...snapshot.steps.filter((step) => step.channel === channel)
-      .map((step) => step.sendByAt.getTime() - step.scheduledAt.getTime()),
+      .map((step) => input.recipientLocalSchedule.get(step.id)?.longestWindowMs
+        ?? (step.sendByAt.getTime() - step.scheduledAt.getTime())),
   );
   const [results, smsResults] = await Promise.all([prepared.results, Promise.allSettled([
     selected.has('sms') && platform.sms ? Promise.all([

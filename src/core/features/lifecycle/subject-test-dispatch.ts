@@ -12,6 +12,8 @@ export function subjectTestCheck(snapshot: CampaignRevisionSnapshot, candidates:
   let detail: string | undefined;
   if (snapshot.steps.length !== 1 || step.channel !== 'email') {
     detail = 'A subject-line test requires a single email step.';
+  } else if (step.scheduleMode === 'recipient-local') {
+    detail = 'Choose fixed-time scheduling to run a subject-line test.';
   } else if (subjectTestEnd(test, step.scheduledAt, now) >= step.sendByAt.getTime()) {
     detail = 'End the subject-line test before the email send-by deadline.';
   } else if (!snapshot.revision.trackingEnabled || !snapshot.links.some(link => !contactLink(link.destinationUrl))) {

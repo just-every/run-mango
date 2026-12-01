@@ -17,12 +17,10 @@ import type { FlowGraph } from '../src/core/features/flows/graph';
 // Admission refusals reuse the smaller archives already produced by the erasure
 // journey, leaving the populated CLI round-trip within its existing time budget.
 async function refuseWrongPrivateAuthority(records: any[]) {
-    const manifest = records[0];
     const wrong = await portabilityRuntime({ restore: true, key: 'different-private-key-at-least-thirty-two-bytes' });
     try {
       const request = (path: string, body: unknown, method = 'POST') => wrong.call('/api/portability/' + path, { method, cookie: wrong.cookie, body });
-      const id = (await (await request('imports', { confirmed: true, manifest })).json()).id;
-      for (const part of records.filter(record => record.kind === 'part')) expect((await request(`imports/${id}/parts/${part.index}`, part, 'PUT')).status).toBe(200);
+      const id = await stageArchive(wrong, records);
       expect((await request(`imports/${id}/finalize`, { contentHash: records.at(-1).contentHash, archiveHash: records.at(-1).archiveHash })).status).toBe(409);
       expect((await wrong.db.prepare('SELECT count(*) AS n FROM contacts').first()).n).toBe(0);
       expect((await wrong.bucket.list()).objects).toEqual([]);
@@ -91,7 +89,10 @@ export const walk0 = async () => {
   }}), target = await portabilityRuntime({ restore: true });
   try {
     expect(await source.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
-    expect(await source.db.prepare("SELECT display_name FROM contacts WHERE id='prior-upgrade'").first()).toEqual({display_name:'Prior data'});
+    expect(await source.db.prepare("SELECT display_name,email_time_zone FROM contacts WHERE id='prior-upgrade'").first()).toEqual({display_name:'Prior data',email_time_zone:null});
+    expect(await source.db.prepare("SELECT scheduled_at FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({scheduled_at:null});
+    const zoneEvidence = {timeZone:'America/Chicago',source:'Recipient survey',recordedAt:new Date().toISOString()};
+    expect((await source.call('/api/contacts/prior-upgrade/email-time-zone',{method:'PATCH',cookie:source.cookie,body:{evidence:zoneEvidence}})).status).toBe(200);
     expect(await source.db.prepare("SELECT contact_id FROM subscriber_preferences WHERE contact_id='prior-upgrade'").first()).toBeNull();
     expect(await source.db.prepare("SELECT preference_link_enabled FROM campaign_revisions WHERE id='synthetic-mango-old-revision'").first()).toEqual({preference_link_enabled:0});
     const preferences = { frequencies: [7], displayName: false, textFields: [] };
@@ -354,6 +355,8 @@ export const walk0 = async () => {
     }
     expect(await target.db.prepare("SELECT preference_link_enabled FROM campaign_revisions WHERE id='synthetic-mango-old-revision'").first()).toEqual({preference_link_enabled:0});
     expect(await referralRows(target.db)).toEqual(expectedReferralRows);
+    expect(await target.db.prepare("SELECT email_time_zone,email_time_zone_source,email_time_zone_recorded_at FROM contacts WHERE id='prior-upgrade'").first())
+      .toEqual({email_time_zone:zoneEvidence.timeZone,email_time_zone_source:zoneEvidence.source,email_time_zone_recorded_at:Date.parse(zoneEvidence.recordedAt)});
     await target.resume();
     expect((await (await target.call('/api/settings/subscriber-preferences', { cookie: target.cookie })).json()).options).toEqual(preferences);
     expect(await signupReport(target)).toEqual(signupBeforeExport);
@@ -458,8 +461,7 @@ export const walk1 = async () => {
     const after=await archive();expect(JSON.stringify(after)).not.toContain('synthetic-mango-31');expect(JSON.stringify(after)).not.toContain(email);expect(JSON.stringify(after)).not.toContain(name);
     const latest=after[0];expect(latest.journal).toEqual([]);
     const request=(path:string,body:unknown,method='POST')=>target.call('/api/portability/'+path,{cookie:target.cookie,method,body});
-    const created=await request('imports',{confirmed:true,manifest:before[0]});expect(created.status).toBe(201);const {id}=await created.json();
-    for(const part of before.filter(record=>record.kind==='part'))expect((await request(`imports/${id}/parts/${part.index}`,part,'PUT')).status).toBe(200);
+    const id=await stageArchive(target,before);
     expect((await target.db.prepare('SELECT count(*) AS n FROM contacts').first()).n).toBe(0);
     const restored=await request(`imports/${id}/finalize`,{contentHash:before.at(-1).contentHash,archiveHash:before.at(-1).archiveHash,laterJournal:{sourceIdentity:latest.sourceIdentity,epoch:latest.epoch,journal:latest.journal}});
     const refusal=await restored.json();expect(restored.status,JSON.stringify(refusal)).toBe(400);expect(refusal.error).toBe('erasure_epoch');

@@ -8,9 +8,13 @@ import { createProposalRepository } from '@/core/features/proposals/repository';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
 import { evaluateApproval } from './evaluate-approval';
 import { campaignClaimProjection } from '@/core/features/campaigns/campaign-claim-projection';
-import type { LifecycleRepository } from './repository';
-import type { Channel, FrozenCandidate, LifecycleRuntime } from './types';
+import type { ApprovalCheck, LifecycleRepository } from './repository';
+import type { CampaignRevisionSnapshot, Channel, FrozenCandidate, LifecycleRuntime } from './types';
 import { openTrackingSettings } from '@/core/features/insights/open-tracking';
+
+function recipientLocalReviewDigest(snapshot: CampaignRevisionSnapshot, checks: ApprovalCheck[]) {
+  return checks.length ? digestJson([snapshot.revision.id, snapshot.revision.updatedAt.getTime(), checks]) : undefined;
+}
 
 export function createApprovalService(runtime: LifecycleRuntime, repository: LifecycleRepository) {
   return {
@@ -19,7 +23,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       const snapshot = await repository.readRevisionSnapshot(input.campaignId, input.revisionId);
       if (!snapshot) return {kind: 'not_found' as const};
       if (snapshot.revision.state !== 'draft') return {kind: 'conflict' as const};
-      const {candidates, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
+      const {candidates, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
       const incumbentHeldCount=await incumbentReliance(runtime.platform.database.$client,candidates,now);
       const channelCounts = personalisationUsage.map(usage => ({...usage, recipientStepCount: snapshot.steps.filter(step => step.channel === usage.channel).length * candidates.filter(candidate => candidate.channels[usage.channel]).length}));
       const exclusions = [...exclusionCounts].map(([reason, count]) => ({reason, count}));
@@ -28,6 +32,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       if (!saved) return {kind: 'conflict' as const};
       const projection=await campaignClaimProjection(runtime.platform.database,input.revisionId);
       return {kind: 'preview' as const, incumbentHeldCount, asOf: now, sourceStatus: audience.status,
+        recipientLocalReviewDigest: await recipientLocalReviewDigest(snapshot, scheduleChecks),
         candidateCount, eligibleCount: candidateCount === null ? null : candidates.length,
         exclusions: candidateCount === null ? null : projection?exclusions.map(item=>({...item,reason:projection.reason(item.reason)})):exclusions,
         dormancyIncludedCount:audience.status==='ok'?candidates.filter(c=>audience.dormancyIncludedContactIds?.includes(c.contactId)).length:0,noHistoryCount:audience.status==='ok'?candidates.filter(c=>audience.noHistoryContactIds?.includes(c.contactId)).length:0,openOnlyCount:audience.status==='ok'?audience.openOnlyCount??0:0,
@@ -41,6 +46,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       operatorId: string;
       idempotencyKey: string;
       savedAt?: number;
+      recipientLocalReviewDigest?: string;
       now?: Date;
     }) {
       const now = input.now ?? new Date();
@@ -76,12 +82,16 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
 
       const authority=await runtime.platform.database.$client.prepare('SELECT generation FROM audience_source_authority WHERE id=1').first<{generation:number}>();
       if(!authority)return {kind:'conflict' as const,detail:'Audience source authority is unavailable.'};
-      const {candidates, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
+      const {candidates, schedule, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
       const evaluatedAuthority=await runtime.platform.database.$client.prepare('SELECT generation FROM audience_source_authority WHERE id=1').first<{generation:number}>();
       if(evaluatedAuthority?.generation!==authority.generation)return {kind:'conflict' as const,detail:'Audience facts changed during review. Review the current audience and try again.'};
       await repository.saveChecks(snapshot.revision.id, checkResult.checks, now);
       const blockers = checkResult.checks.filter((item) => item.blocking);
       if (blockers.length) return { kind: 'blocked' as const, blockers };
+      const reviewDigest = await recipientLocalReviewDigest(snapshot, scheduleChecks);
+      if (reviewDigest && input.recipientLocalReviewDigest !== reviewDigest) {
+        return {kind:'recipient_local_review_changed' as const, checks:scheduleChecks};
+      }
 
       const smsPolicy=snapshot.steps.some(step=>step.channel==='sms')?await smsPolicyAuthority(runtime.platform.config):undefined;
       const openTracking = await openTrackingSettings(runtime.platform.database.$client);
@@ -94,6 +104,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         steps: snapshot.steps,
         links: snapshot.links,
         personalisationUsage,
+        recipientLocalSchedule: [...schedule].map(([stepId, {recipients}]) => [stepId, [...recipients]]),
         frozenCandidates: candidates.map((candidate) => ({
           contactId: candidate.contactId,
           contactIdentityKey: candidate.contactIdentityKey,
@@ -111,6 +122,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         reviewedAt: input.savedAt,
         idempotencyKey: input.idempotencyKey,
         candidates,
+        schedule,
         audienceSummary: audience.status === 'ok' ? {
           incumbentHeldCount:await incumbentReliance(runtime.platform.database.$client,candidates,now),
           dormancyIncludedCount:candidates.filter(c=>audience.dormancyIncludedContactIds?.includes(c.contactId)).length,noHistoryCount:candidates.filter(c=>audience.noHistoryContactIds?.includes(c.contactId)).length,openOnlyCount:audience.openOnlyCount??0,
@@ -133,9 +145,10 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       // a command delayed to its instant, so it leaves on time even before Cloudflare starts a
       // new Worker's Cron Trigger; Cron remains the durable path and a duplicate is fenced.
       for (const step of snapshot.steps) {
-        const delaySeconds = Math.ceil((step.scheduledAt.getTime() - Date.now()) / 1000);
+        const scheduledAt = schedule.get(step.id)?.scheduledAt ?? step.scheduledAt.getTime();
+        const delaySeconds = Math.ceil((scheduledAt - Date.now()) / 1000);
         if (delaySeconds > 43_200) continue;
-        const command = {kind:'campaign.dispatch' as const,idempotencyKey:`dispatch:${step.id}:${step.scheduledAt.toISOString()}`,
+        const command = {kind:'campaign.dispatch' as const,idempotencyKey:`dispatch:${step.id}:${new Date(scheduledAt).toISOString()}`,
           payload:{campaignId:snapshot.campaign.id,revisionId:snapshot.revision.id,stepId:step.id,channel:step.channel}};
         if (delaySeconds > 0) await runtime.platform.jobs.retry(command, delaySeconds);
         else await runtime.platform.jobs.enqueue(command);

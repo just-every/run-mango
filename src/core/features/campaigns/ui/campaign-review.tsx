@@ -32,6 +32,7 @@ import { toDraftComposition, type DraftComposition } from './draft-composition';
 import { RevisionPreviews } from './revision-previews';
 
 type ReviewData = CampaignDetail & { blockers: ApprovalBlocker[]; secondPersonApproval:boolean; approvalRestriction?:string };
+type RecipientLocalReview = {digest: string; checks: ApprovalBlocker[]};
 
 export function CampaignReviewPage() {
   const {can}=usePermissions();
@@ -64,6 +65,7 @@ export function CampaignReviewPage() {
   const [testChannel, setTestChannel] = useState<'email' | 'sms'>('email');
   const [testDestination, setTestDestination] = useState('');
   const [confirmingApproval, setConfirmingApproval] = useState(false);
+  const [recipientLocalReview, setRecipientLocalReview] = useState<RecipientLocalReview>();
   useEffect(()=>{
     if (!testAccess.data) return;
     const delay=Math.max(0,Date.parse(testAccess.data.allowance.resetsAt)-Date.now());
@@ -103,15 +105,23 @@ export function CampaignReviewPage() {
   const approvalBlocked = needsCanonicalRead || Boolean(data.approvalRestriction) || blockingFindings.length > 0;
   const sourceBlocked = blockingFindings.some(check => check.kind === 'audience.source-freshness');
 
-  const refreshChecks = async () => {
+  const recipientLocal = data.steps.some(step => step.scheduleMode === 'recipient-local');
+  const recheck = async (confirm = false) => {
     if (busy || dirty || needsCanonicalRead) return;
     setBusy('reload'); setNotice(undefined); setNoticeKind('error');
     try {
-      const response = await requestJson(`/api/campaigns/${id}/checks`, {
+      const response = await requestJson<{blockers: ApprovalBlocker[]; checks: ApprovalBlocker[]; recipientLocalReviewDigest?: string}>(`/api/campaigns/${id}/checks`, {
         method: 'POST', body: JSON.stringify({revisionId: revision.id}),
       });
       if (response.status >= 300) {setNotice('Checks could not be refreshed. Reload the saved revision and try again.'); return;}
       await reload(); setActionBlockers(undefined);
+      if (confirm && !response.data.blockers.length && response.data.recipientLocalReviewDigest) {
+        setRecipientLocalReview({
+          digest: response.data.recipientLocalReviewDigest,
+          checks: response.data.checks.filter(check => check.kind === 'schedule.recipient-local-cutoff' || check.kind === 'schedule.recipient-local-fallback'),
+        });
+        setConfirmingApproval(true);
+      }
     } catch {setNotice('Checks could not be refreshed. Check your connection and try again.');}
     finally {setBusy(undefined);}
   };
@@ -136,7 +146,7 @@ export function CampaignReviewPage() {
         method: 'POST',
         body: JSON.stringify(kind === 'test'
           ? { revisionId: revision.id, channel: testChannel, to: testAccess.data?.canType ? testDestination.split(',').map(value=>value.trim()).filter(Boolean) : testDestination }
-          : { revisionId: revision.id, savedAt, idempotencyKey: crypto.randomUUID() }),
+          : { revisionId: revision.id, savedAt, idempotencyKey: crypto.randomUUID(), recipientLocalReviewDigest: recipientLocalReview?.digest }),
       },
     );
     if (response.status === 409 && response.data.blockers) {
@@ -144,6 +154,11 @@ export function CampaignReviewPage() {
       setFieldErrors(approvalFieldErrors(response.data.blockers, draft));
       if (kind === 'approve') setValidationRequest(request => request + 1);
       setNotice(kind === 'test' ? `${response.data.results?.length ? 'Tests already sent to '+response.data.results.map(item=>item.to).join(', ')+'. ' : ''}Test stopped. Resolve the blockers below before trying again.` : 'Not approved. Resolve the blockers below and try again.');
+      return;
+    }
+    if (response.status === 409 && response.data.error === 'recipient_local_review_changed') {
+      setNotice('Recipient-local timing or its cutoff warning changed. Review the updated checks and approve again.');
+      await reload();
       return;
     }
     if (response.status < 300 && response.data.status === 'scheduled') {
@@ -258,7 +273,8 @@ export function CampaignReviewPage() {
       </Modal>
       <Modal open={confirmingApproval} onClose={() => setConfirmingApproval(false)} title="Approve and schedule?" description={revision.subjectTest
         ? `Mango will start the approved subject-line test for revision ${revision.version} at the scheduled time. The rest of the audience will wait for the winning or default subject.`
-        : `Mango will send revision ${revision.version} exactly as saved to its eligible contacts at the scheduled time. Until it sends, you can cancel it from the campaign page.`}>
+        : `Mango will send revision ${revision.version} exactly as saved to its eligible contacts ${recipientLocal ? 'at their scheduled local times' : 'at the scheduled time'}. Until it sends, you can cancel it from the campaign page.`}>
+        {recipientLocal ? recipientLocalReview?.checks.map(check => <p key={check.detail}>{check.detail}</p>) : null}
         <div className="detail-actions"><button className="secondary-action" type="button" onClick={() => setConfirmingApproval(false)}>Keep reviewing</button><button className="primary-action" type="button" disabled={Boolean(busy) || dirty || approvalBlocked} onClick={() => {setConfirmingApproval(false); void action('approve');}}>Approve &amp; schedule</button></div>
       </Modal>
       <header className="page-head review-heading">
@@ -272,8 +288,8 @@ export function CampaignReviewPage() {
         </div>
         {<div className="page-head__actions review-heading__actions">
           <DuplicateCampaign campaignId={id} disabled={dirty||Boolean(busy)}/>
-          {editable ? <button className="secondary-action" type="button" disabled={Boolean(busy) || dirty || needsCanonicalRead} onClick={() => void refreshChecks()}>{busy === 'reload' ? 'Checking…' : sourceBlocked ? 'Recheck sources' : 'Refresh audience and checks'}</button> : null}
-          {editable ? <button className="primary-action" type="button" aria-describedby={!dirty && blockingFindings.length ? 'approval-blocked-reason' : undefined} onClick={() => dirty ? (document.getElementById('campaign-composer') as HTMLFormElement | null)?.requestSubmit() : setConfirmingApproval(true)} disabled={Boolean(busy) || (!dirty && (approvalBlocked || !can('campaign.approve')))}>
+          {editable ? <button className="secondary-action" type="button" disabled={Boolean(busy) || dirty || needsCanonicalRead} onClick={() => void recheck()}>{busy === 'reload' ? 'Checking…' : sourceBlocked ? 'Recheck sources' : 'Refresh audience and checks'}</button> : null}
+          {editable ? <button className="primary-action" type="button" aria-describedby={!dirty && blockingFindings.length ? 'approval-blocked-reason' : undefined} onClick={() => dirty ? (document.getElementById('campaign-composer') as HTMLFormElement | null)?.requestSubmit() : recipientLocal ? void recheck(true) : setConfirmingApproval(true)} disabled={Boolean(busy) || (!dirty && (approvalBlocked || !can('campaign.approve')))}>
             {busy === 'save' ? 'Saving…' : busy === 'approve' ? 'Checking…' : dirty ? 'Save changes' : can('campaign.approve') ? 'Approve & schedule' : 'Save changes'}
           </button> : null}
           {data.results ? <Link className="primary-action" to="/app/campaigns/$id/scheduled" params={{id}}>View schedule and results</Link> : null}

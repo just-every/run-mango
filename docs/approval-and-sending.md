@@ -11,7 +11,11 @@ In the draft editor, **Selected channel steps** holds the schedule. Choose **Add
 - **Local send-by date and time**, which defaults to 23:59 on the chosen day, with its own resolved UTC instant;
 - **Why this time**, a short required note.
 
-A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "send window closed". Once Cloudflare activates the schedule, Mango looks for due steps every five minutes, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.
+For email, set **Delivery time basis** to **Each recipient's time zone** to use the same local send time and deadline in each recipient's zone. On a contact's page, **Email time zone** records the zone, how it was established and when. Review shows how many eligible email recipients will use the newsletter time zone because their location evidence is missing or older than 365 days. Approval locks the resolved send times and deadlines, so later contact edits do not move a queued message.
+
+Review names any zones with less than 26 hours' notice. If the fallback count or cutoff warning changes while the confirmation is open, Mango asks you to review the updated checks and confirm again. If the selected local time has passed in any of the eligible zones, choose a later time before approval. A daylight saving conflict in any eligible zone also requires a new time.
+
+A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "send window closed". Once Cloudflare activates the schedule, Mango looks for due steps every minute, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.
 
 ## Read the approval checks
 

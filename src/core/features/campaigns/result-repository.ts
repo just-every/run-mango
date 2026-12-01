@@ -12,7 +12,7 @@ export function createCampaignResultRepository(database: Database) {
     async results(campaignId: string, revisionId: string, campaignState: string, now = new Date()): Promise<CampaignResults> {
       // Every query is fenced by campaign AND active revision; older approvals never contribute.
       const [steps, buckets, facts, failures,pauses,notices] = await Promise.all([
-        client.prepare(`SELECT s.id, s.channel,s.send_by_at, d.started_at, d.completed_at,d.estimated_completion_at,d.subject_test_result_json
+        client.prepare(`SELECT s.id, s.channel,COALESCE(s.dispatch_until,s.send_by_at) AS send_by_at, d.started_at, d.completed_at,d.estimated_completion_at,d.subject_test_result_json
           FROM campaign_steps s JOIN campaigns c ON c.active_revision_id = s.revision_id
           LEFT JOIN step_dispatches d ON d.step_id = s.id AND d.revision_id = s.revision_id
           WHERE c.id = ? AND s.revision_id = ? ORDER BY s.sequence`).bind(campaignId, revisionId).all<StepRow>(),

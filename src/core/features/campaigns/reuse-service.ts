@@ -11,7 +11,7 @@ import { draftStepSettings } from './reuse-schema';
 import { loadBrandKit } from '../settings/brand-kit-store';
 import { starterComposition, starterTemplates } from './starter-templates';
 
-export type UnscheduledStep = { channel: 'email' | 'sms'; timezone: string; whyThisTime: string };
+export type UnscheduledStep = { channel: 'email' | 'sms'; timezone: string; scheduleMode?: 'fixed' | 'recipient-local'; whyThisTime: string };
 type Snapshot = { composition: DraftComposition; stepSettings: UnscheduledStep[] };
 type Template = { id: string; name: string; composition_json: string; updated_at: number };
 const contentFields = ['emailSubject','emailBody','emailText','preheader','smsBody','senderName','fromEmail','replyToEmail','smsSender','physicalAddress','messageCategory','inclusionRuleJson','exclusionRulesJson','trackingEnabled','utmPolicyJson'] as const;
@@ -22,12 +22,12 @@ export function createCampaignReuseService(database: Database, defaults: () => D
     const revision = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,revisionId)});
     if (!revision || revision.state === 'erasure-invalidated') return undefined;
     const [steps, pending] = await Promise.all([
-      db.prepare('SELECT channel, timezone, why_this_time FROM campaign_steps WHERE revision_id=? ORDER BY sequence').bind(revisionId).all<{channel:'email'|'sms';timezone:string;why_this_time:string}>(),
+      db.prepare('SELECT channel, timezone, schedule_mode, why_this_time FROM campaign_steps WHERE revision_id=? ORDER BY sequence').bind(revisionId).all<{channel:'email'|'sms';timezone:string;schedule_mode:UnscheduledStep['scheduleMode'];why_this_time:string}>(),
       db.prepare('SELECT settings_json FROM campaign_draft_step_settings WHERE revision_id=?').bind(revisionId).first<{settings_json:string}>(),
     ]);
     const composition: DraftComposition = {name:revision.name};
     for (const key of contentFields) Object.assign(composition,{[key]:revision[key]});
-    return {composition, stepSettings:steps.results.length ? steps.results.map(step=>({channel:step.channel,timezone:step.timezone,whyThisTime:step.why_this_time})) : pending ? JSON.parse(pending.settings_json) : []};
+    return {composition, stepSettings:steps.results.length ? steps.results.map(step=>({channel:step.channel,timezone:step.timezone,scheduleMode:step.schedule_mode,whyThisTime:step.why_this_time})) : pending ? JSON.parse(pending.settings_json) : []};
   }
   async function start(value: Snapshot, operatorId: string, name: string) {
     const composition = draftCompositionSchema.parse({...value.composition,name,steps:[]});

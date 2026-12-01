@@ -4,7 +4,7 @@ import type { DraftComposition } from './draft-composition';
 /** Schema wall-clock names target the same controls as their resolved instant fields. */
 export function compositionFieldErrors(fields: unknown, issues: unknown, draft: DraftComposition): FieldErrors {
   const allowed = [...Object.keys(draft), ...draft.steps.flatMap((_step, index) =>
-    ['timezone', 'scheduledAt', 'sendByAt', 'localScheduledAt', 'localSendByAt', 'whyThisTime'].map(field => `steps.${index}.${field}`)),
+    ['timezone', 'scheduleMode', 'scheduledAt', 'sendByAt', 'localScheduledAt', 'localSendByAt', 'whyThisTime'].map(field => `steps.${index}.${field}`)),
     ...['audiencePercent', 'durationMinutes', 'minimumClickPercent', 'defaultVariant'].map(field => `subjectTest.${field}`),
     ...(draft.subjectTest?.subjects.map((_, index) => `subjectTest.subjects.${index}`) ?? []),
     ...draft.links.flatMap((_link, index) => ['label', 'destinationUrl'].map(field => `links.${index}.${field}`))];

@@ -301,7 +301,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       await refreshDeliveryProgress(runtime,channel);
     }
     const nextDelay=await nextDispatchDelay(runtime.platform,stepId);
-    if(nextDelay!==undefined&&nextDelay<=43_200&&!await repository.channelOutage(adapterName(channel),channel))await runtime.platform.jobs.retry({kind:'campaign.dispatch',idempotencyKey:`dispatch:${stepId}`,payload},nextDelay);
+    if(nextDelay!==undefined&&!await repository.channelOutage(adapterName(channel),channel))await runtime.platform.jobs.retry({kind:'campaign.dispatch',idempotencyKey:`dispatch:${stepId}`,payload},Math.min(nextDelay,43_200));
     await refreshDeliveryProgress(runtime,channel);
     await repository.completeStep(stepId, new Date());
     await repository.completeCampaigns(new Date());

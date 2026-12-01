@@ -172,9 +172,9 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         contactId: contact.id,
         destination: channelData.destination,
         country: channelData.country,
-        timeZone: channelData.timeZone,
-        timeZoneEvidenceAt: channelData.timeZoneEvidenceAt,
-        timeZoneEvidenceSource: channelData.timeZoneEvidenceSource,
+        timeZone: input.channel === 'email' ? contact.emailTimeZone ?? undefined : channelData.timeZone,
+        timeZoneEvidenceAt: input.channel === 'email' ? contact.emailTimeZoneRecordedAt ?? undefined : channelData.timeZoneEvidenceAt,
+        timeZoneEvidenceSource: input.channel === 'email' ? contact.emailTimeZoneSource ?? undefined : channelData.timeZoneEvidenceSource,
         personalisation,
       },
     };

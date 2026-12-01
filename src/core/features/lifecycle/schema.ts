@@ -47,6 +47,7 @@ export const recipientSteps = sqliteTable(
     attemptCount: integer('attempt_count').notNull(),
     firstAttemptAt: integer('first_attempt_at',{mode:'timestamp_ms'}),
     actualSender: text('actual_sender'),
+    scheduledAt: integer('scheduled_at', { mode: 'timestamp_ms' }),
     nextAttemptAt: integer('next_attempt_at', { mode: 'timestamp_ms' }),
     handoffStartedAt: integer('handoff_started_at', { mode: 'timestamp_ms' }),
     reconcileUntil: integer('reconcile_until', { mode: 'timestamp_ms' }),

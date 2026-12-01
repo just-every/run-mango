@@ -6,6 +6,7 @@ import {providerHoldGuard} from './provider-holds';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
 import { createApprovalAuthorityRepository, senderEvidenceDetail, senderFromGuard } from '@/core/features/sender-verification/approval-authority';
 import type { SenderLease } from '@/core/features/sender-verification/types';
+import type { planRecipientLocalSteps } from './schedule';
 import type { Database } from '@/core/platform/db/client';
 import { ulid } from '@/core/shared/ids';
 
@@ -111,6 +112,7 @@ export function createCampaignLifecycleRepository(database: Database) {
         channel: String(row.channel) as Channel,
         sequence: Number(row.sequence),
         timezone: String(row.timezone),
+        scheduleMode: row.schedule_mode === 'recipient-local' ? 'recipient-local' : 'fixed',
         scheduledAt: timestamp(row.scheduled_at),
         sendByAt: timestamp(row.send_by_at),
         whyThisTime: String(row.why_this_time),
@@ -233,6 +235,7 @@ export function createCampaignLifecycleRepository(database: Database) {
       reviewedAt?: number;
       idempotencyKey: string;
       candidates: FrozenCandidate[];
+      schedule: ReturnType<typeof planRecipientLocalSteps>['schedule'];
       audienceSummary?: {incumbentHeldCount?:number;noHistoryCount?:number;dormancyIncludedCount?:number;openOnlyCount?:number;candidateCount: number; exclusions: Record<string, number>; personalisationUsage?: PersonalisationUsage[]};
       now: Date;
       reconciliationWindowMs: Partial<Record<Channel, number>>;
@@ -409,6 +412,10 @@ export function createCampaignLifecycleRepository(database: Database) {
       );
 
       if(input.audienceSummary)statements.push(client.prepare(`UPDATE campaign_audiences SET dormancy_included_count=?,no_history_count=?,open_only_count=?,incumbent_held_count=? WHERE revision_id=? AND ${approvalGuard}`).bind(input.audienceSummary.dormancyIncludedCount??0,input.audienceSummary.noHistoryCount??0,input.audienceSummary.openOnlyCount??0,input.audienceSummary.incumbentHeldCount??0,snapshot.revision.id,...approvalGuardValues()));
+      for (const [stepId, step] of input.schedule) {
+        statements.push(client.prepare(`UPDATE campaign_steps SET dispatch_at = ?, dispatch_until = ?
+          WHERE id = ? AND ${approvalGuard}`).bind(step.scheduledAt, step.sendByAt, stepId, ...approvalGuardValues()));
+      }
       for (const candidate of candidates) {
         const candidateId = ulid(nowMs);
         statements.push(
@@ -430,14 +437,17 @@ export function createCampaignLifecycleRepository(database: Database) {
           const recipientId = ulid(nowMs);
           const testVariant = testVariants?.get(candidate.contactIdentityKey) ?? null;
           const deliveryKey = `${snapshot.campaign.id}:${snapshot.revision.id}:${step.id}:${candidate.contactIdentityKey}`;
-          const reconcileUntil = step.sendByAt.getTime() + (input.reconciliationWindowMs[step.channel] ?? 0);
+          const local = input.schedule.get(step.id)?.recipients.get(candidate.contactId);
+          const due = local?.scheduledAt ?? step.scheduledAt.getTime();
+          const deadline = local?.sendByAt ?? step.sendByAt.getTime();
+          const reconcileUntil = deadline + (input.reconciliationWindowMs[step.channel] ?? 0);
           statements.push(
             client.prepare(
               `INSERT INTO recipient_steps
                (id, campaign_id, revision_id, step_id, contact_id, contact_identity_key, channel,
                 destination, idempotency_key, transport_disposition, attempt_count, next_attempt_at,
-                reconcile_until, send_by_at, created_at, updated_at, subject_test_variant)
-               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?, ?, ?
+                reconcile_until, send_by_at, scheduled_at, created_at, updated_at, subject_test_variant)
+               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?, ?, ?, ?
                WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND active_revision_id = ?)
                  AND ${approvalGuard}
                ON CONFLICT(revision_id, step_id, contact_identity_key) DO NOTHING`,
@@ -451,9 +461,10 @@ export function createCampaignLifecycleRepository(database: Database) {
               step.channel,
               channel.destination,
               deliveryKey,
-              testVariant === null && testEndsAt !== null ? testEndsAt : step.scheduledAt.getTime(),
+              testVariant === null && testEndsAt !== null ? testEndsAt : due,
               reconcileUntil,
-              testVariant === null ? step.sendByAt.getTime() : testEndsAt,
+              testVariant === null ? deadline : testEndsAt,
+              local?.scheduledAt ?? null,
               nowMs,
               nowMs,
               testVariant,
