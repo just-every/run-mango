@@ -155,6 +155,13 @@ export const walk0 = async () => {
     await source.db.prepare("INSERT INTO sending_connection(id,generation,state,account_id,account_name,secret_cipher,last_four,broader,connected_by,connected_at) VALUES(1,'synthetic-mango-91','connected','synthetic-mango-92','Synthetic Mango','synthetic-mango-93','o-93',0,'portable-operator',1)").run();
     await source.db.prepare('INSERT INTO tracking_domain(id,host,updated_at,operator_id) VALUES(1,?,?,?)')
       .bind('links.example.test',1,'portable-operator').run();
+    const membersPath = `/api/audience/segments/${savedSegment.id}/members`;
+    const sourceMembersResponse = await source.call(membersPath, { cookie: source.cookie });
+    expect(sourceMembersResponse.status).toBe(200);
+    const sourceMembers = await sourceMembersResponse.json();
+    expect(sourceMembers).toMatchObject({
+      status: 'available', members: expect.arrayContaining([expect.objectContaining({ id: 'prior-upgrade' })]),
+    });
     const allTables = (await source.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND sql IS NOT NULL").all()).results;
     await command(['export', '--origin', source.origin, '--session-file', session, '--out', archive]);
     const records = [];
@@ -212,11 +219,10 @@ export const walk0 = async () => {
     expect(await target.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first());
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     await target.resume();
-    const membersPath = `/api/audience/segments/${savedSegment.id}/members`;
     expect((await target.call(membersPath, { cookie: source.cookie })).status).toBe(401);
     const restoredMembers = await target.call(membersPath, { cookie: target.cookie });
     expect(restoredMembers.status).toBe(200);
-    expect(await restoredMembers.json()).toMatchObject({ status: 'available', members: [{ id: 'prior-upgrade' }] });
+    expect(await restoredMembers.json()).toEqual(sourceMembers);
     const restoredContact = await target.call('/api/contacts/prior-upgrade', { cookie: target.cookie });
     expect(restoredContact.status).toBe(200);
     expect((await restoredContact.json()).timeline).toContainEqual(expect.objectContaining({

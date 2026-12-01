@@ -3,7 +3,7 @@ import type { CommerceSourceType, createStoreService } from '@/core/features/sto
 import { propertyRuleIssue } from './properties/rule-validation';
 import type { createAudienceRepository } from './repository';
 import { segmentAvailability } from './segment-availability';
-import { ruleCoverage, type CoverageStore } from './source-coverage';
+import { productCoverage, ruleCoverage, type CoverageStore } from './source-coverage';
 
 type Repository = ReturnType<typeof createAudienceRepository>;
 type Store = Pick<ReturnType<typeof createStoreService>, 'freshness'> & CoverageStore;
@@ -27,12 +27,16 @@ export async function readAudienceRules(repository: Repository, inclusion: strin
 
 export async function audienceRuleFreshness(
   repository: Repository, store: Store, rules: Extract<Awaited<ReturnType<typeof readAudienceRules>>, { ok: true }>, now: Date,
-  additionalSources: CommerceSourceType[] = [],
+  campaignProductIds: string[] = [],
 ) {
   const { inclusion, exclusions } = rules;
-  const sources = [...new Set([...rules.sourceTypes.map(storeSourceType), ...additionalSources])];
+  const sources = [...new Set([
+    ...rules.sourceTypes.map(storeSourceType),
+    ...(campaignProductIds.length ? ['order', 'refund'] as const : []),
+  ])];
   return [
     ...await store.freshness(sources, now),
+    ...await productCoverage(store, campaignProductIds, now),
     ...await ruleCoverage(store, inclusion, exclusions, now),
     ...await segmentAvailability(repository, inclusion, exclusions),
   ];

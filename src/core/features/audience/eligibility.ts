@@ -173,10 +173,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const parsed = await readAudienceRules(repository, JSON.stringify(input.inclusionRule), JSON.stringify(input.exclusionRules));
     if (!parsed.ok) return { status: 'unavailable' as const, sourceTypes: [], detail: parsed.detail };
     const products = productIdsFromRules(parsed.inclusion, parsed.exclusions);
-    const freshnessIssues = [
-      ...await audienceRuleFreshness(repository, store, parsed, input.now, products.length ? ['order', 'refund'] : []),
-      ...await productCoverage(store, products, input.now),
-    ];
+    const freshnessIssues = await audienceRuleFreshness(repository, store, parsed, input.now, products);
     const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
     const contacts = await repository.listContacts();
     const counts = new Map<string, number>();
