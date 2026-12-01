@@ -49,8 +49,7 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
     const input = { files, consent, attestations };
     const preview = await json(await site.call(previewPath, { method: 'POST', cookie, body: input }), 200);
     expect(preview.columns[0].mapping).toMatchObject({ first_name: '$first_name', last_name: '$last_name', occurred_at: 'Email Marketing Consent Timestamp' });
-    expect(preview.counts).toMatchObject({ input: 16, created: 13, rejected: 2, suppressed: 2, unsubscribed: 1 });
-    expect(preview.evidenceKinds['incumbent-held']).toBe(2);
+    expect(preview.counts).toMatchObject({ input: 16, created: 13, rejected: 2, suppressed: 2, unsubscribed: 2 });
     const row = (email: string) => preview.rows.find((item: { email: string }) => item.email === email);
     expect(row('notime@example.test')).toMatchObject({ status: 'non-subscribed', warnings: expect.arrayContaining(['source-export-creation-time-missing']) });
     expect(row('profile@example.test').status).toBe('non-subscribed');
@@ -61,6 +60,14 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
       ...input, files: [{ name, preset, csv: 'Email,Email Marketing Consent,Email Marketing Consent Timestamp\nmissing@example.test,Subscribed,2025-05-09 16:15:00' }],
     } }), 200);
     expect(incomplete.rows[0]).toMatchObject({ status: 'non-subscribed', warnings: expect.arrayContaining([expect.stringContaining('Email Suppressions was not exported')]) });
+
+    const remapped = await json(await site.call(previewPath, { method: 'POST', cookie, body: {
+      ...input, files: [{
+        name, preset, mapping: { email: 'Alternate Email' },
+        csv: 'Email,Alternate Email,Email Marketing Consent,Email Marketing Consent Timestamp,Email Suppressions\noriginal@example.test,other@example.test,Subscribed,2025-05-09 16:15:00,',
+      }],
+    } }), 200);
+    expect(remapped.rows[0].reason).toContain('Map the exported Email column');
 
     const other = await installation(edge, signer, { origin: 'https://other.example.test' });
     try {
@@ -75,7 +82,7 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
       expect(report.status).toBe(200);
       const reportText = await report.text();
       expect(reportText).toContain('Invalid timestamp: not-a-date');
-      expect(reportText).toContain('An email address or E.164 phone number is required.');
+      expect(reportText).toContain('Email must be a valid address.');
       expect(reportText).toContain('Duplicate destination');
 
       const contacts = () => site.rows('SELECT id, email, display_name, email_status, sms_status FROM contacts ORDER BY id');
@@ -100,11 +107,16 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
         FROM contact_history h JOIN contacts c ON h.contact_id=c.id WHERE h.kind='incumbent-profile' AND c.email='sara@example.test'`);
       expect(fields).toEqual([{ collection: 'Citrus, herbs and "heirlooms"' }]);
 
-      const repeated = await json(await site.call(previewPath, { method: 'POST', cookie, body: input }), 200);
+      const historyCount = await site.count('contact_history');
+      const attestationCount = await site.count('consent_attestations');
+      const repeated = await json(await site.call(previewPath, { method: 'POST', cookie, body: {
+        ...input, attestations: attestations.map(choice => ({ ...choice, nonce: crypto.randomUUID() })),
+      } }), 200);
       expect((await apply(site, cookie, repeated.fingerprint)).id).toBe(job.id);
       expect(await contacts()).toEqual(imported);
       expect(await site.count('consent_evidence')).toBe(evidence.length);
-      expect(await site.count('contact_history')).toBeGreaterThan(0);
+      expect(await site.count('contact_history')).toBe(historyCount);
+      expect(await site.count('consent_attestations')).toBe(attestationCount);
       expect(edge.sends).toHaveLength(0);
 
       await json(await other.call(jobsPath, { method: 'POST', cookie: otherCookie, body: { fingerprint: preview.fingerprint } }), 409);

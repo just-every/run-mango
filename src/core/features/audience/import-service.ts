@@ -3,6 +3,7 @@ import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
 import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
+import {klaviyoListPreset} from '../move-in/klaviyo-list';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
@@ -141,7 +142,19 @@ export function createAudienceImportService(platform: Platform) {
       // semantics affect a typed review; labels and unrelated definitions do not.
       const mappedKeys=new Set(input.files.flatMap(file=>Object.entries(file.mapping??{}).filter(([key,header])=>key.startsWith('property:')&&header).map(([key])=>key.slice(9))));
       const definitions=mappedKeys.size?(await propertyDefinitions(previewDb)).filter(d=>mappedKeys.has(d.key)).map(({key,type,options})=>({key,type,options})).sort((a,b)=>a.key.localeCompare(b.key)):undefined;
-      const sourceDigest=await sha256(canonicalJson({input,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
+      // Uploading the same Klaviyo CSV again gives its form a fresh nonce. The
+      // contents, mapping, scope and answers still identify the same review.
+      const klaviyoKeys = new Set(input.files.filter(file => file.preset === klaviyoListPreset)
+        .map(file => sourceIdentity(file.preset, file.name).sourceKey));
+      const reviewInput = klaviyoKeys.size && input.attestations ? {
+        ...input,
+        attestations: input.attestations.map(choice => {
+          if (!klaviyoKeys.has(choice.sourceKey)) return choice;
+          const { nonce, ...answer } = choice;
+          return answer;
+        }),
+      } : input;
+      const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(existing){
         // Reuse a review while every row still targets the same contact revision, or

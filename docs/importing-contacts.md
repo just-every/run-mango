@@ -4,12 +4,9 @@ You can bring existing contacts into Mango with a CSV file. The import is built 
 
 ## Which formats exist
 
-Mango has exactly two kinds of import:
-
 - **Generic CSV.** You map your file's columns to Mango's fields. The presets are **CSV: subscribed**, **CSV: unsubscribed**, **CSV: cleaned**, **CSV: non-subscribed**, and the status each represents applies to the file's rows.
 - **Mango audience export.** A file you downloaded from Mango's own **Download contacts CSV** button. See [Backup and export](./backup-and-export.md).
-
-Use the Klaviyo list or segment preset for CSV downloads from Klaviyo. For other CSVs with an email column, choose a generic preset and review the suggested columns. The [move-in guide](./moving-in.md) describes the supported exports and how to check them in preview.
+- **Source exports.** Choose the matching preset for a provider's CSV or upload the Mailchimp account ZIP. The [move-in guide](./moving-in.md) gives the export and preview steps for each supported source.
 
 ## Limits and file rules
 
@@ -25,7 +22,7 @@ Up to 10 files, 10 MB in total, and 50,000 rows per review. Files must end in `.
 
 ## How consent is kept
 
-A row becomes **subscribed** only if it carries an original opt-in time, a confirmation time and all six consent fields. Otherwise it is imported as **non-subscribed** with the warning "Original consent scope, opt-in time and confirmation time are required before this contact can receive marketing." A confirmation time before the opt-in time rejects the row. Times without a time zone are read as UTC.
+For generic CSVs, a row becomes **subscribed** only if it carries an original opt-in time, a confirmation time and all six consent fields. Rows missing this evidence import as **non-subscribed** with a warning. A confirmation time before the opt-in time rejects the row. Times without a time zone are read as UTC. See the [move-in guide](./moving-in.md) for the attestation steps for supported provider exports.
 
 Match the **Brand or legal sender** to your Settings sender name and the **Message category** to the category in your drafts (`newsletter` by default), including case. If any eligible contact's consent was recorded for a different sender or category, approval names the required and recorded scopes. Correct the draft only if the recorded category describes the email; otherwise narrow the audience or obtain confirmed consent for that sender and category. Never relabel historical consent to pass approval.
 

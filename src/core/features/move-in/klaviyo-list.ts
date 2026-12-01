@@ -1,7 +1,7 @@
 export const klaviyoListPreset = 'klaviyo-list';
 
 export const klaviyoListColumns: Record<string, string[]> = {
-  email: ['$email'],
+  email: ['email', '$email', 'email address'],
   first_name: ['$first_name'],
   last_name: ['$last_name'],
   phone: ['$phone_number'],
@@ -31,12 +31,19 @@ export function klaviyoListRow(raw: Record<string, string>, mapped: Record<strin
   else if (states.includes('unsubscribed')) status = 'unsubscribed';
   else if (suppressions.length && states.length && states.every(state => state === 'subscribed')) status = 'subscribed';
 
+  const email = cells('email').find(Boolean) ?? cells('emailaddress').find(Boolean) ?? '';
+  if (status !== 'non-subscribed' && email.toLowerCase() !== mapped.email.trim().toLowerCase()) {
+    throw new Error('Map the exported Email column to apply Klaviyo email consent or restrictions.');
+  }
+  if (!email) status = 'non-subscribed';
+
   return {
     status,
     unknown,
     warnings: missingSuppressions ? ['Email Suppressions was not exported. Include that column before importing Klaviyo-held email consent.'] : [],
     values: {
       ...mapped,
+      country: cells('country').find(Boolean) ?? mapped.country,
       display_name: '',
       // Email consent comes from the provider's channel fields. Profile dates,
       // custom statuses and manual column mapping cannot supply that evidence.

@@ -58,7 +58,9 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           Object.assign(values, sourceRow.values);
           row.status = sourceRow.status;
           row.warnings.push(...sourceRow.warnings);
-          if (sourceRow.unknown) row.warnings.push('Unknown source subscription state; no consent inferred.');
+          if (sourceRow.unknown) row.warnings.push(isKlaviyoList
+            ? 'Unknown source subscription state; no consent inferred.'
+            : 'Unknown source subscription state; kept non-subscribed.');
         }
         const optOuts = file.preset === 'mango' && values.ledger_json ? optOutLedger(JSON.parse(values.ledger_json)) : undefined;
         if (optOuts) { row.optOuts = optOuts; row.status = optOutStatus(optOuts); values.source_status = row.status; }
@@ -67,12 +69,15 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           row.email = canonicalEmail(values.email) ?? '';
           row.phone = canonicalPhone(values.phone) ?? '';
           if (!row.email && !row.phone && !row.ledger?.tables.contact_phones?.length) throw new Error('An email address or E.164 phone number is required.');
-          const smsStatus = (values.sms_status || 'non-subscribed').trim().toLowerCase().replace(/[_\s]+/g, '-');
-          row.smsStatus = statusAliases[smsStatus] ?? smsStatus;
+          const smsState = (raw: string) => {
+            const status = raw.trim().toLowerCase().replace(/[_\s]+/g, '-');
+            return isKlaviyoList && status === 'never-subscribed' ? 'non-subscribed' : statusAliases[status] ?? status;
+          };
+          row.smsStatus = smsState(values.sms_status || 'non-subscribed');
           if (!Object.hasOwn(restrictiveRank, row.smsStatus)) throw new Error('Unknown source SMS status.');
           // Explicit mapping cannot conceal another SMS column's restriction.
           for(const [,raw] of Object.entries(original).filter(([header,value])=>Boolean(value)&&isSmsStatusHeader(header,file.preset))){
-            const normalized=raw.trim().toLowerCase().replace(/[_\s]+/g,'-'),status=statusAliases[normalized]??normalized;
+            const status = smsState(raw);
             if(!Object.hasOwn(restrictiveRank,status))throw new Error('Unknown source SMS status.');
             if(restrictiveRank[status]>restrictiveRank[row.smsStatus])row.smsStatus=status;
           }
@@ -137,6 +142,6 @@ export const restrictiveRank: Record<string,number> = {subscribed:0,pending:1,'n
 
 const statusAliases: Record<string, string> = {
   cleaned: 'suppressed', bounced: 'suppressed', 'hard-bounce': 'suppressed',
-  complained: 'suppressed', blocked: 'suppressed', transactional: 'non-subscribed', 'never-subscribed': 'non-subscribed',
+  complained: 'suppressed', blocked: 'suppressed', transactional: 'non-subscribed',
   confirmed: 'subscribed', unconfirmed: 'pending', 'pending-confirmation': 'pending',
 };

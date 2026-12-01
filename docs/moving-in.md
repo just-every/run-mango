@@ -1,11 +1,11 @@
 # Moving in from an email tool
 
-Use **Audience → Import contacts** to review an audience CSV before applying it. This guide covers Mailchimp and Kit as a **documented format, tested on synthetic files shaped from the published help page, not on a real export**. No real export was supplied. Review your own headers, statuses and original consent records before importing.
+Use **Audience → Import contacts** to review a CSV or account archive before applying it. The examples use synthetic files based on the providers' published formats. Review your own headers, statuses and original consent records before importing.
 
 ## Prepare and review
 
 1. Export your email contacts, including opt-outs and suppressions. Unzip the download and keep each status file separate. Choose CSV files, not campaign reports or SMS exports.
-2. Choose the generic preset shown below for each file. A preset establishes a minimum restriction. Every recognized status column can make a row more restrictive, even if you map another status column.
+2. Choose the preset listed for your export. A preset establishes how Mango reads that file's consent and restrictions.
 3. Press **Preview import**. Review the suggested field mapping, change it if needed, then refresh the preview. Suggestions ignore case, spaces and underscores; absent fields stay unmapped.
 4. Check the created, updated, rejected, unsubscribed and suppressed counts and every warning. Preview saves a review plan but changes no contacts. Correct rejected rows before starting.
 5. Press **Start import**. The journal shows progress and offers resume or retry after an interruption. Repeating the same reviewed file is safe. Use **Undo import** to reverse that job's changes; a later opt-out or other conflicting edit prevents undo from overwriting it.
