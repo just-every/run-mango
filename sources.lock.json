@@ -1175,7 +1175,7 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "7918472def40ad23e5216351dc6e7d55f26942e6184920772c144a6f84596f60",
+      "sha256": "a8a52501c28a098ed4e09d64ba3bf52db6868f643f0bdb3fb8d71960ece9bf99",
       "executable": false
     },
     "extensions/mango-pixel/INSTALL.md": {
@@ -6367,7 +6367,7 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "cb5927f7cc4274e77117e38fd801bfeefc3c776575d23a215613380851d2c6f4",
+      "sha256": "44504407a0b525526498b40aaebb1b3182d05b8d0eadb91758a43211e2fda7cf",
       "executable": false
     },
     "src/routes/app.audience_.$id.tsx": {

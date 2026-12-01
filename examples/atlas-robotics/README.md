@@ -10,7 +10,8 @@ example uses synthetic addresses and a fictitious postal address.
 1. Copy [config.ts](config.ts) over `src/ext/config.ts` and apply the three
    [Lobby theme tokens](lobby.css) to the existing `:root` in
    `public/rer-theme.css`. These are the existing source extension points
-   for the public name, timezone, run-site footer and installed Lobby theme.
+   for the public name, browser title, timezone, run-site footer and installed
+   Lobby theme.
    Keep this source customization in its own commit. Refresh the source lock
    as described in the [upgrade guide](../../ADOPTING.md).
 2. Run the [local setup](../../RUN-LOCALLY.md) with

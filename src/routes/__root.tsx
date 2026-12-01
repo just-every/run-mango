@@ -5,6 +5,7 @@ import {MangoEditor, editorLeaf} from '@/core/features/editor/client';
 import { fontLinks } from '../core/features/site/font-head';
 import { trackPointerFocus } from '../core/app/client/lib/pointer-focus';
 import { TimeZoneProvider, useHydrated } from '../core/app/client/lib/time-zone';
+import { productConfig } from '@/ext/config';
 function DocumentHydration() {
  const hydrated = useHydrated();
  const app = useRouterState({select: state => state.location.pathname === '/app' || state.location.pathname.startsWith('/app/')});
@@ -18,7 +19,7 @@ function Document() {
 }
 export const Route = createRootRoute({
  head: () => ({
-  meta: [{charSet: 'utf-8'}, {name: 'viewport', content: 'width=device-width, initial-scale=1'}, {title: 'Mango'}],
+  meta: [{charSet: 'utf-8'}, {name: 'viewport', content: 'width=device-width, initial-scale=1'}, {title: productConfig.productName}],
   // Mango's mark, served from the deployment's own public/ directory (regenerate with scripts/generate-icons.mjs).
   links: [
    ...fontLinks,
