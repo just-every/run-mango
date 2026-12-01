@@ -55,6 +55,11 @@ If automatic tool downloads fail in a managed shell, use the [exact-tool fallbac
 
 Wait for `RER_READY`. `rer dev` starts Mango in the background and prints `RER_SIGNED_IN` (the owner) and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. Its fragment carries the checkout's dev key; never share it. `--as teammate` or `--as signed-out` selects another local persona. The product name reads **Mango Dev**, with no bar or outbox, and sign-in is one click. `reset` removes the key so earlier browser sessions stop working. Scripts use `rer dev --json` or the key header. The first sign-in opens `/setup`, where you save your business sender identity; a configured installation opens the app. Setup exits with no server running. Use the free port in `RER_OPEN` and stop dev with `rer dev --stop` before verification or data operations. Local authentication mail is silently suppressed.
 
+If setup reports **First owner claimed** and then fails while opening the
+application in a headless environment, run `rer dev` from the same checkout.
+Wait for `RER_READY`, then finish the sender form from the private `RER_OPEN`
+link. Keep the existing local state.
+
 Node may print `ExperimentalWarning: SQLite is an experimental feature and might change at any time` when rer loads Node’s built-in SQLite API for local tooling. This warning alone is not a command failure; check the command result and, for dev, wait for `RER_READY`.
 
 ```sh
@@ -98,6 +103,27 @@ For local experiments, a synthetic owner address such as
 `owner@example.test` works. In an automated shell, keep dev output private
 because it contains `RER_OPEN`. Parse or open that URL in the same environment
 and log only the readiness result.
+
+## Adapt Mango to your business
+
+Start with [the Juniper Legal example](examples/juniper-legal/README.md). It
+shows how to apply one configuration file and register an installation-owned
+contact property. Use `src/ext/config.ts` for the installation name, signup
+heading and introduction, and accent colour. Choose a light six-digit hex
+accent with readable dark text. Set the legal sender, postal address and signup
+frequency in the app so the recorded consent uses your own sender and disclosure.
+
+Define typed contact fields with the authenticated
+`POST /api/settings/properties` API. List their stable keys in
+`audiencePropertyKeys` to show them on manual entry, Audience rows, and the
+selected contacts CSV. Existing property search works by key and value.
+Properties remain optional and separate from marketing consent. An unregistered
+key is omitted until you define it.
+
+Set `storeTimezone` to your IANA zone and optionally set
+`defaultSendByLocalTime` in 24-hour `HH:mm` format. A new deadline defaults to
+23:59 if you omit the setting. The schedule editor and API use the chosen
+local date, and an explicit deadline must follow the resolved send time.
 
 ## Source synchronization
 

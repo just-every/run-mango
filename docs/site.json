@@ -102,6 +102,10 @@
   ],
   "githubOnly": [
     {
+      "source": "examples/juniper-legal/README.md",
+      "reason": "Synthetic business adaptation for developers working from the source checkout"
+    },
+    {
       "source": "ACCEPTANCE.md",
       "reason": "Release evidence gates for the contract clauses, for maintainers"
     },

@@ -31,6 +31,11 @@ rer dev
 `dev` starts Mango in the background and prints `RER_READY`, `RER_SIGNED_IN` and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. The checkout's dev key stays in its fragment; keep the link private. Sign-in is one click and authentication mail is silently suppressed, with no outbox or injected bar. The nav and title read Mango Dev. On first use, save your business details in **Set up your sender identity** to enter the app; edit them later in Settings. Stop with `rer dev --stop`. To try sample contacts, drafts and sent history in isolated state, use `rer demo`; it shows Mango Demo, allows real public reads and mocks third-party effects. `rer demo --stop` deletes that sample workspace.
 
 
+If setup reports **First owner claimed** and then fails while opening the
+application in a headless environment, run `rer dev` from the same checkout.
+Wait for `RER_READY`, then finish the sender form from the private `RER_OPEN`
+link. Keep the existing local state.
+
 Node may print `ExperimentalWarning: SQLite is an experimental feature and might change at any time` when rer loads Node’s built-in SQLite API for local tooling. This warning alone is not a command failure; check the command result and, for dev, wait for `RER_READY`.
 
 To run Mango's own checks, install the headless browser its tests use with `pnpm exec playwright install chromium`, stop the server, then run `rer verify`. `rer describe` lists every command and its flags.
