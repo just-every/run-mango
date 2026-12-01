@@ -4,6 +4,7 @@ import { eventSigner } from '../go-live/sendgrid-events';
 import { approve, confirmedContact, dispatch, draftCampaign, installation, json, sender } from '../go-live/harness';
 import { sourceRuntime } from '../go-live/source-runtime.mjs';
 import { openPage } from '../support/navigation';
+import { saveFullDraft } from '../support/save-full-draft';
 import { activityAddress, activityCampaign, activityPeople } from './campaign-activity-fixture';
 
 export async function campaignActivityJourney(page: Page) {
@@ -103,13 +104,7 @@ export async function campaignActivityJourney(page: Page) {
           await button('Copy segment into draft').click();
           await expect(field('Audience conditions summary')).toContainText('Seed catalog');
           await expect(estimate).toContainText('1 eligible contact');
-          const [response] = await Promise.all([
-            page.waitForResponse(response => response.request().method() === 'PATCH'
-              && new URL(response.url()).pathname === `/api/campaign-revisions/${campaign.revisionId}`),
-            button('Save full draft').click(),
-          ]);
-          expect(response.status()).toBe(200);
-          await expect(page.getByRole('status').filter({hasText:'Draft saved.'})).toBeVisible();
+          await saveFullDraft(page, campaign.revisionId);
           await json(await site.call(`/api/campaign-revisions/${campaign.revisionId}`, {
             method:'PATCH', cookie, body:{inclusionRuleJson:spoofedLink},
           }), 200);

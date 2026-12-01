@@ -4,6 +4,7 @@ import {providerEdge} from '../go-live/edge';
 import {eventSigner} from '../go-live/sendgrid-events';
 import {installation,json,sender,confirmedContact,draftCampaign,approve,dispatch} from '../go-live/harness';
 import {openPage,reloadPage} from '../support/navigation';
+import {saveFullDraft} from '../support/save-full-draft';
 import {png} from '../support/images';
 const localRequire=createRequire(import.meta.url),axeSource=createRequire(localRequire.resolve('@axe-core/playwright'))('axe-core').source as string;
 
@@ -63,7 +64,7 @@ export async function fullPromotionalEmailJourney(page:Page,info:TestInfo){
       const preceding=index===5?'columns':'product-grid';await page.getByRole('button',{name:`Block ${index}: ${kind}`,exact:true}).dragTo(page.getByRole('button',{name:`Block ${index-1}: ${preceding}`,exact:true}));await expect(page.getByRole('button',{name:`Block ${index-1}: ${kind}`,exact:true})).toBeVisible();await page.getByRole('button',{name:`Block ${index-1}: ${kind}`,exact:true}).dragTo(page.getByRole('button',{name:`Block ${index}: ${preceding}`,exact:true}));
     }
     mark('save draft');
-    const save=async()=>{await page.getByRole('button',{name:'Save full draft',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Draft saved.'})).toBeVisible();};await save();
+    const save=()=>saveFullDraft(page,draft.revisionId);await save();
     const read=async()=>(await json(await site.call(`/api/campaigns/${draft.campaignId}`,{cookie}),200)).revision;
     const saved=await read();expect(saved.emailBody.match(/\{\{unsubscribe_url\}\}/g)).toHaveLength(1);expect(saved.emailBody).toContain('{{physical_address}}');
     mark('reload saved draft');await reloadPage(page);await page.getByRole('button',{name:'Block builder',exact:true}).click();await page.getByRole('button',{name:'Block 5: product-grid',exact:true}).click();await expect(page.getByRole('combobox',{name:'Selected product',exact:true}).getByRole('option')).toHaveCount(6);

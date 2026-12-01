@@ -9255,7 +9255,7 @@
       "executable": false
     },
     "tests/audience-controls/audience-summary-journey.ts": {
-      "sha256": "8d3923494fa9ef4b1daf404a7f291a80abe980630c232ed4e10afeedd49b3741",
+      "sha256": "48ab204d75492742883432a23e62369eaf39f7a92a0dd13e28c0009aea1c3315",
       "executable": false
     },
     "tests/audience-controls/bulk-browser.ts": {
@@ -9279,7 +9279,7 @@
       "executable": false
     },
     "tests/audience-controls/campaign-activity-journey.ts": {
-      "sha256": "51099fb49ca5377d43fada450beabc4b0511e40350b5275f0c63626259561f10",
+      "sha256": "c6f1f20a2a72add87b30fe4048d81c2f220822449815ace07c13588173638a26",
       "executable": false
     },
     "tests/audience-controls/channel-snapshot-journey.ts": {
@@ -9515,7 +9515,7 @@
       "executable": false
     },
     "tests/campaign-authoring/full-promotional-email-journey.ts": {
-      "sha256": "3896f903be355152f387dce3a839e83c8998f3f56ad738fc6aeef1fe6d02ff80",
+      "sha256": "ee1a6ec6e578acc0d911404c53a986c613b819a17b7231accf5e10528ed6f55e",
       "executable": false
     },
     "tests/campaign-authoring/local-images.spec.ts": {
@@ -10728,6 +10728,10 @@
     },
     "tests/support/review-port.mjs": {
       "sha256": "d1f95608a65acc3f51ea49c624f572f0d06f0eaf06d83f5fe04c92c0234f028b",
+      "executable": false
+    },
+    "tests/support/save-full-draft.ts": {
+      "sha256": "500ee13e9b853740f179eafde78a5f3ba4b9266376efaee0600285019a01a040",
       "executable": false
     },
     "tests/support/sender-verification.ts": {

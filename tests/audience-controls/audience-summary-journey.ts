@@ -5,6 +5,7 @@ import {draftCampaign,json,approve,dispatch} from '../go-live/harness';
 import {openPage,reloadPage} from '../support/navigation';
 import type {ExclusionRule,InclusionRule} from '../../src/core/features/lifecycle/rules';
 import {waitForAudienceEstimate} from './live-estimate';
+import {saveFullDraft} from '../support/save-full-draft';
 
 /** The expected meaning comes from the recorded garden customers, not a formatter. */
 export async function audienceSummaryJourney(page:Page,info:TestInfo) {
@@ -98,13 +99,7 @@ export async function audienceSummaryJourney(page:Page,info:TestInfo) {
     console.log('PROBE AUD-010 acceptance-1: saved nested rules -> authenticated collection and campaign row retain all conditions; one eligible customer 5, no delivery authority');
     await openPage(page,`${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`);
     await field('Include 1 value').fill('1');await field('Exclude 1 value').fill('94103');
-    const [saveResponse]=await Promise.all([
-      page.waitForResponse(response=>response.request().method()==='PATCH'
-        && new URL(response.url()).pathname===`/api/campaign-revisions/${campaign.revisionId}`),
-      page.getByRole('button',{name:'Save full draft',exact:true}).click(),
-    ]);
-    expect(saveResponse.status()).toBe(200);
-    await expect(page.getByRole('status').filter({hasText:'Draft saved.'})).toBeVisible();
+    await saveFullDraft(page,campaign.revisionId);
     const changed:InclusionRule={...inclusion,predicates:[{...inclusion.predicates[0],value:1}]};
     const changedExclusions:ExclusionRule[]=[{...exclusions[0],predicate:{...exclusions[0].predicate,value:'94103'}}];
     await saved(changed,changedExclusions);
