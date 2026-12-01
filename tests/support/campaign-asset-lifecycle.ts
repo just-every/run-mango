@@ -19,7 +19,9 @@ export async function campaignAssetLifecycle() {
   const work = await mkdtemp(join(tmpdir(), 'mango-campaign-images-'));
   let source: Installation | undefined, destination: Installation | undefined;
   try {
-    source = await installation(edge, signer);
+    // Use Wrangler's migration ledger for both persistent installations so
+    // reopening the restored destination recognizes the applied migrations.
+    source = await installation(edge, signer, { stateDirectory: join(work, 'source-state'), reuseEmptySchema: true });
     const site = source, cookie = await site.open();
     await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
     await site.control('/_golive/sender-evidence');
