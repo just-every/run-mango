@@ -51,7 +51,7 @@ export async function createDraft(database: Database, composition: DraftComposit
   const dormancyPolicyJson=JSON.stringify(await installationDormancyPolicy(database.$client));
   const utmPolicyJson=parsed.utmPolicyJson===undefined?JSON.stringify(await loadAnalyticsPolicy(database.$client)):parsed.utmPolicyJson;
   const revision = { utmPolicyJson, dormancyPolicyJson, id:revisionId,campaignId,version:1,state:'draft',name:parsed.name!,emailSubject:parsed.emailSubject!,
-    emailBody:parsed.emailBody!,emailText:parsed.emailText!,preheader:parsed.preheader ?? '',smsBody:parsed.smsBody ?? '',
+    subjectTest:parsed.subjectTest, emailBody:parsed.emailBody!,emailText:parsed.emailText!,preheader:parsed.preheader ?? '',smsBody:parsed.smsBody ?? '',
     senderName:parsed.senderName!,fromEmail:parsed.fromEmail!,replyToEmail:parsed.replyToEmail!,smsSender:parsed.smsSender ?? '',
     physicalAddress:parsed.physicalAddress!,messageCategory:parsed.messageCategory!,audienceRule:summarizeAudienceRules(activity.rules.inclusionRuleJson, activity.rules.exclusionRulesJson),
     ...activity.rules,sourceTypesJson:JSON.stringify(rules.sourceTypes),

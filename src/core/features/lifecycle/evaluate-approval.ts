@@ -1,3 +1,4 @@
+import { subjectTestCheck } from './subject-test-dispatch';
 import { evaluateAudience } from './evaluate-audience';
 import { messageFallbackKeys } from '@/core/features/campaigns/message-content';
 import { authoringSourceIssues } from '@/core/features/campaigns/authoring-source-status';
@@ -16,6 +17,10 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
       if (preparation.status === 'rejected') throw preparation.reason;
       snapshot.revision.sourceTypesJson = JSON.stringify(parsedRules.ok ? parsedRules.sourceTypes : []);
       const checkResult = await runApprovalChecks({ snapshot, candidates, platform: runtime.platform, repository, now, prepared: preparation.value });
+      // Sender-only reapproval preserves the original experiment and frozen audience.
+      if (snapshot.revision.state === 'draft' && snapshot.revision.subjectTest) {
+        checkResult.checks.push(subjectTestCheck(snapshot, candidates, now));
+      }
       const sourceIssues = audience.status !== 'ok' && 'sourceIssues' in audience ? audience.sourceIssues : undefined;
       checkResult.checks.push({
         // This finding contains only source names and our closed reason

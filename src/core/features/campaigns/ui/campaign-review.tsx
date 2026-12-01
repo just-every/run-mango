@@ -1,3 +1,4 @@
+import { SubjectTestSummary } from './subject-test-summary';
 import {CatalogCounts} from './catalog-counts';
 import {DormancyControls} from './dormancy-controls';
 import { BlockedLinkHosts } from './blocked-link-hosts';
@@ -255,7 +256,9 @@ export function CampaignReviewPage() {
       <Modal open={navigation.status === 'blocked'} onClose={() => {if (navigation.status === 'blocked') navigation.reset();}} title="Leave without saving?" description="Your changes to this draft will be discarded.">
         <div className="detail-actions"><button className="secondary-action" type="button" onClick={() => {if (navigation.status === 'blocked') navigation.reset();}}>Keep editing</button><button className="danger-action--line" type="button" onClick={() => {if (navigation.status === 'blocked') navigation.proceed();}}>Discard and leave</button></div>
       </Modal>
-      <Modal open={confirmingApproval} onClose={() => setConfirmingApproval(false)} title="Approve and schedule?" description={`Mango will send revision ${revision.version} exactly as saved to its eligible contacts at the scheduled time. Until it sends, you can cancel it from the campaign page.`}>
+      <Modal open={confirmingApproval} onClose={() => setConfirmingApproval(false)} title="Approve and schedule?" description={revision.subjectTest
+        ? `Mango will start the approved subject-line test for revision ${revision.version} at the scheduled time. The rest of the audience will wait for the winning or default subject.`
+        : `Mango will send revision ${revision.version} exactly as saved to its eligible contacts at the scheduled time. Until it sends, you can cancel it from the campaign page.`}>
         <div className="detail-actions"><button className="secondary-action" type="button" onClick={() => setConfirmingApproval(false)}>Keep reviewing</button><button className="primary-action" type="button" disabled={Boolean(busy) || dirty || approvalBlocked} onClick={() => {setConfirmingApproval(false); void action('approve');}}>Approve &amp; schedule</button></div>
       </Modal>
       <header className="page-head review-heading">
@@ -286,6 +289,7 @@ export function CampaignReviewPage() {
         <p>{dirty ? 'Your edits are still here. Save them, or discard them before reloading the saved revision.' : 'Reload the saved revision, then review its content and checks.'}</p>
         <button className="secondary-action" type="button" onClick={() => void recover()} disabled={Boolean(busy) || dirty}>Reload saved revision</button>
       </section> : null}
+      {editable && revision.subjectTest && <SubjectTestSummary test={revision.subjectTest} />}
       <ApprovalCheckList checks={findings} onAcknowledge={can('campaign.approve') ? check => void acknowledge(check) : undefined} acknowledgementDisabled={Boolean(busy) || dirty || needsCanonicalRead} title="Approval checks" eyebrow="Saved revision" emptyMessage="Approval will check this saved revision and current consent." />
       <BlockedLinkHosts campaignId={id} blockedHosts={data.blockedHosts} findings={findings} links={data.links} canAllow={can('campaign.approve')} disabled={Boolean(busy) || dirty || needsCanonicalRead} onAllowed={async () => {await reload(); setActionBlockers(undefined);}} />
       <p className="saved-audience-summary notice-note"><strong>Saved audience:</strong> {revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)}</p>
@@ -307,6 +311,7 @@ export function CampaignReviewPage() {
           </section> : null}
           {editable && can('campaign.test') ? <Disclosure className="panel test-send-panel" title="Send a test">
             <p className="muted-copy">{testAccess.data?.canType ? 'Up to five email addresses, separated by commas.' : 'Choose a test destination.'}</p>
+            {testChannel === 'email' && revision.subjectTest && <p>Test emails use the saved default subject line.</p>}
             {testAccess.data ? <p role="status" aria-label="Daily test allowance">{testAccess.data.allowance.remaining} of {testAccess.data.allowance.limit} test messages left today.</p> : <LoadState error={testAccess.error} />}
 
             {!testDestination.trim() ? <p>Enter a test destination to send a test.</p> : null}

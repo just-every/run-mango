@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 9 | 109 | 88 | 206 |
-| All | 36 | 192 | 88 | 316 |
+| Target and push further | 9 | 110 | 87 | 206 |
+| All | 36 | 193 | 87 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4265,7 +4265,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `FLOW-014` | Priority and cross-message frequency | target | missing |  | not implemented |
 | `FLOW-015` | Sequences | target | missing |  | not implemented |
 | `FLOW-016` | Flow portability | target | missing |  | not implemented |
-| `EXP-001` | Campaign A/B tests | target | missing |  | not implemented |
+| `EXP-001` | Campaign A/B tests | target | partial | `tests/go-live/subject-test.journeys.ts` exercises saved subject previews, a default-subject test email, a three-subject approval, frozen recipients, provider retry, timed Queue rollout of the observed leader or declared default, and archive restoration of the variant configuration, assignments and result. | Single-email campaigns support subject variants and an observed click-rate threshold. Preheader, sender name, content, send-time variants, additional metrics and EXP-005 statistical evidence remain open. |
 | `EXP-002` | Multivariate tests | target | missing |  | not implemented |
 | `EXP-003` | Flow splits and flow holdouts | target | missing |  | not implemented |
 | `EXP-004` | Global holdout | target | partial | `tests/go-live/global-holdout.journeys.ts` · `tests/portability.spec.ts` | Owners set a percentage and UTC end date. Campaign review names the exclusion and dispatch rechecks queued recipients. The exclusion survives contact merges during the holdout. Insights reports observed net USD revenue per contact in the original held-out and marketing-eligible cohorts, excluding merged and erased identities. Local proof uses a captured mail transport and seeded orders. Remaining: marketing flow delivery and its acceptance. |

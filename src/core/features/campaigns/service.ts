@@ -107,7 +107,7 @@ export function createCampaignService(
     async editSchedule(id:string,operatorId:string) {
       const detail=await campaignDetail(id);if(!detail?.revision)return undefined;
       const {revision,steps,links}=detail;
-      const composition:DraftComposition={name:revision.name,emailSubject:revision.emailSubject,emailBody:revision.emailBody,emailText:revision.emailText,
+      const composition:DraftComposition={name:revision.name,emailSubject:revision.emailSubject,subjectTest:revision.subjectTest,emailBody:revision.emailBody,emailText:revision.emailText,
         preheader:revision.preheader,smsBody:revision.smsBody,senderName:revision.senderName,fromEmail:revision.fromEmail,replyToEmail:revision.replyToEmail,
         smsSender:revision.smsSender,physicalAddress:revision.physicalAddress,messageCategory:revision.messageCategory,inclusionRuleJson:revision.inclusionRuleJson,
         exclusionRulesJson:revision.exclusionRulesJson,sourceTypesJson:revision.sourceTypesJson,trackingEnabled:revision.trackingEnabled,utmPolicyJson:revision.utmPolicyJson,

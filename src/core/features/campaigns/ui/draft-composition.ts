@@ -9,6 +9,7 @@ export type DraftComposition = Pick<
   | 'messageCategory'
   | 'name'
   | 'emailSubject'
+  | 'subjectTest'
   | 'emailBody'
   | 'emailText'
   | 'preheader'
@@ -25,7 +26,7 @@ export type DraftComposition = Pick<
   steps: DraftStep[];
 };
 
-export type DraftScalarField = Exclude<keyof DraftComposition, 'links' | 'steps' | 'trackingEnabled' | 'designTemplateKey'>;
+export type DraftScalarField = Exclude<keyof DraftComposition, 'links' | 'steps' | 'trackingEnabled' | 'designTemplateKey' | 'subjectTest'>;
 
 export function toDraftComposition(
   revision: Revision,
@@ -39,6 +40,7 @@ export function toDraftComposition(
     name: revision.name,
     trackingEnabled: revision.trackingEnabled ?? false,
     emailSubject: revision.emailSubject,
+    subjectTest: revision.subjectTest ?? null,
     emailBody: revision.emailBody,
     emailText: revision.emailText,
     preheader: revision.preheader ?? '',

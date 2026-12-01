@@ -3,6 +3,7 @@ import {CatalogUnavailable} from './catalog-blocks';
 import {ReusableBlockError} from './reusable-block-model';
 import {MobileEmailError} from './email-mobile';
 import { CampaignExportLimitError } from './export';
+import type { CampaignResults } from './result-model';
 import { hasPermission } from '@/core/features/auth/permissions';
 import { campaignReportCsvResponse } from '@/core/features/insights/campaign-recipient-csv';
 import { EmailTooLargeError } from './email-size';
@@ -38,6 +39,12 @@ const settled = async <T,>(save: Promise<T>) => {
 export function createCampaignRoutes(service: ReturnType<typeof createCampaignService>, authoring: ReturnType<typeof createAuthoringService>, mediaOrigin: string,
   db: D1Database, refreshChecks: (campaignId: string, revisionId: string) => Promise<{kind: string}>) {
   const routes = new Hono<{Variables:AuthVariables}>();
+  function subjectTestReport<T extends {campaign: unknown; results?: CampaignResults}>(detail: T, canReadReports: boolean) {
+    if (canReadReports || !detail.results?.steps.some(step => step.subjectTestResult)) return detail;
+    return {...detail, results: {...detail.results,
+      steps: detail.results.steps.map(({subjectTestResult: _, ...step}) => step),
+    }};
+  }
   routes.route('/',createCampaignReuseRoutes(authoring.reuse));
   async function reviewForOperator(campaignId: string, operatorId: string) {
     const [review,policy] = await Promise.all([service.review(campaignId),campaignApprovalPolicy(db)]);
@@ -115,7 +122,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     const parsed = readParams(context, identifier);
     if ('error' in parsed) return parsed.error;
     const detail = await service.campaignDetail(parsed.data.id);
-    return detail ? context.json({ ...detail, mediaOrigin }) : context.json({ error: 'not_found' }, 404);
+    return detail ? context.json({ ...subjectTestReport(detail, hasPermission(context.get('operator').role, 'report.read')), mediaOrigin }) : context.json({ error: 'not_found' }, 404);
   });
   routes.post('/campaigns/:id/edit-schedule',async context=>{
     const outcome=await settled(service.editSchedule(context.req.param('id'),context.get('operator').id));
@@ -127,7 +134,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     const parsed = readParams(context, identifier);
     if ('error' in parsed) return parsed.error;
     const review = await reviewForOperator(parsed.data.id,context.get('operator').id);
-    return review ? context.json(review) : context.json({ error: 'not_found' }, 404);
+    return review ? context.json({ ...subjectTestReport(review, hasPermission(context.get('operator').role, 'report.read')), mediaOrigin }) : context.json({ error: 'not_found' }, 404);
   });
   routes.patch('/campaign-revisions/:id', async (context) => {
     const params = readParams(context, identifier);

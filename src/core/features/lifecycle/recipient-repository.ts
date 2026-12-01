@@ -78,6 +78,18 @@ export type ApprovalCheck = {
   blocking: boolean;
 };
 
+// Remainder recipients also need a committed decision if their next-attempt time
+// has arrived. Test recipients and pre-existing campaigns use the normal gate.
+const subjectTestReady = `(
+  subject_test_variant IS NOT NULL OR NOT EXISTS (
+    SELECT 1 FROM campaign_revisions v
+    WHERE v.id = recipient_steps.revision_id AND v.subject_test_ends_at IS NOT NULL
+  ) OR EXISTS (
+    SELECT 1 FROM step_dispatches d WHERE d.step_id = recipient_steps.step_id AND d.revision_id = recipient_steps.revision_id
+      AND d.subject_test_result_json IS NOT NULL
+  )
+)`;
+
 export function createRecipientLifecycleRepository(database: Database) {
   const client = database.$client;
 
@@ -156,6 +168,7 @@ export function createRecipientLifecycleRepository(database: Database) {
         `SELECT id FROM recipient_steps
          WHERE step_id = ? AND transport_disposition = 'queued' AND send_by_at > ?
            AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+           AND ${subjectTestReady}
            AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
          ORDER BY created_at LIMIT ?`,
       ).bind(stepId, now.getTime(), now.getTime(), now.getTime(), limit).all<{ id: string }>();
@@ -170,6 +183,7 @@ export function createRecipientLifecycleRepository(database: Database) {
            AND EXISTS(SELECT 1 FROM campaigns c WHERE c.id=recipient_steps.campaign_id
              AND c.active_revision_id=recipient_steps.revision_id AND c.state='dispatching')
            AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+           AND ${subjectTestReady}
            AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
          RETURNING *`,
       ).bind(leaseToken, now.getTime() + leaseMs, now.getTime(), id, now.getTime(), now.getTime(), now.getTime()).first<Row>();
@@ -179,13 +193,18 @@ export function createRecipientLifecycleRepository(database: Database) {
     async getDeliveryEnvelope(recipientStepId: string) {
       const [row, links] = await Promise.all([
         client.prepare(
-          `SELECT r.*, v.name, v.email_subject, v.email_body, v.email_text, v.preheader, v.sms_body,
+          `SELECT r.*, v.name,
+             CASE WHEN v.subject_test_json IS NULL AND v.subject_test_ends_at IS NULL AND r.subject_test_variant IS NULL
+               THEN v.email_subject ELSE json_extract(v.subject_test_json, '$.subjects[' ||
+                 COALESCE(r.subject_test_variant, json_extract(d.subject_test_result_json, '$.variant')) || ']')
+             END email_subject,
+             v.email_body, v.email_text, v.preheader, v.sms_body,
              v.sender_name, v.message_category, v.from_email, v.reply_to_email, v.sms_sender, v.physical_address,
-             v.dormancy_policy_json, v.utm_policy_json, v.tracking_enabled, v.preference_link_enabled,
-             v.source_types_json, v.inclusion_rule_json, v.exclusion_rules_json, s.timezone
+             v.dormancy_policy_json, v.utm_policy_json, v.tracking_enabled, v.preference_link_enabled, v.source_types_json, v.inclusion_rule_json, v.exclusion_rules_json, s.timezone
            FROM recipient_steps r
            JOIN campaign_revisions v ON v.id = r.revision_id
            JOIN campaign_steps s ON s.id = r.step_id
+           LEFT JOIN step_dispatches d ON d.step_id = s.id AND d.revision_id = r.revision_id
            WHERE r.id = ?`,
         ).bind(recipientStepId).first<Row>(),
         client.prepare(
@@ -194,6 +213,7 @@ export function createRecipientLifecycleRepository(database: Database) {
         ).bind(recipientStepId).all<Row>(),
       ]);
       if (!row) return undefined;
+      if (typeof row.email_subject !== 'string') throw new Error('The approved subject line is unavailable for this recipient.');
       return {
         recipient: recipientFromRow(row),
         timezone: String(row.timezone),
@@ -203,7 +223,7 @@ export function createRecipientLifecycleRepository(database: Database) {
         exclusionRulesJson: String(row.exclusion_rules_json),
         revision: {
           id:String(row.revision_id), ...(row.utm_policy_json==null?{}:{utmPolicyJson:String(row.utm_policy_json)}),
-          name: String(row.name), emailSubject: String(row.email_subject), emailBody: String(row.email_body),
+          name: String(row.name), emailSubject: row.email_subject, emailBody: String(row.email_body),
           emailText: String(row.email_text), preheader: String(row.preheader), smsBody: String(row.sms_body),
           senderName: String(row.sender_name), messageCategory: String(row.message_category), fromEmail: String(row.from_email), replyToEmail: String(row.reply_to_email),
           smsSender: String(row.sms_sender), physicalAddress: String(row.physical_address), trackingEnabled: bool(row.tracking_enabled),

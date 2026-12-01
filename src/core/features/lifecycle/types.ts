@@ -1,3 +1,4 @@
+import type { SubjectTest } from '@/core/features/campaigns/subject-test';
 import type { InclusionRule, ExclusionRule } from './rules';
 import type { Hono } from 'hono';
 
@@ -167,6 +168,7 @@ export type CampaignRevisionSnapshot = {
     exclusionRulesJson: string;
     sourceTypesJson: string;
     emailSubject: string;
+    subjectTest?: SubjectTest;
     emailBody: string;
     emailText: string;
     preheader: string;

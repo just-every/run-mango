@@ -701,6 +701,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_campaign_subject_tests.sql",
+      "sha256": "c857e72d76da0aa5870cf854c31309fc5442c8cfed0ad50d4b5a4f97bd189daf",
+      "sql": "ALTER TABLE campaign_revisions ADD COLUMN subject_test_json TEXT;\nALTER TABLE campaign_revisions ADD COLUMN subject_test_ends_at INTEGER;\nALTER TABLE recipient_steps ADD COLUMN subject_test_variant INTEGER CHECK (subject_test_variant BETWEEN 0 AND 7);\nALTER TABLE step_dispatches ADD COLUMN subject_test_result_json TEXT;\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_global_holdout.sql",
       "sha256": "59dfc5546e3b41dc50ed97c05c7da58fc19f487e384c32deddd37042a141473e",
       "sql": "CREATE TABLE global_holdouts (\n  id INTEGER PRIMARY KEY,\n  seed TEXT NOT NULL UNIQUE,\n  percentage INTEGER NOT NULL CHECK (percentage BETWEEN 1 AND 100),\n  started_at INTEGER NOT NULL,\n  ends_at INTEGER NOT NULL CHECK (ends_at >= started_at)\n);\n\nCREATE TABLE global_holdout_contacts (\n  holdout_id INTEGER NOT NULL REFERENCES global_holdouts(id) ON DELETE CASCADE,\n  contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  PRIMARY KEY (holdout_id, contact_id)\n);\n\nCREATE INDEX global_holdout_contacts_contact ON global_holdout_contacts (contact_id);\n"

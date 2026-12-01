@@ -1,3 +1,4 @@
+import {subjectTestSchema} from './subject-test';
 import {mobileSettingsSchema} from './email-mobile';
 import { completeInclusionRuleSchema, completeExclusionRuleSchema, maxAudienceRuleJson } from '@/core/features/lifecycle/rules';
 import { z } from 'zod';
@@ -58,6 +59,7 @@ export const draftCompositionSchema = z
     // Accepted for older clients only. Persistence always overwrites it from the rules.
     audienceRule: z.string().max(4_000).optional(),
     emailSubject: z.string().max(250).optional(),
+    subjectTest: subjectTestSchema.nullable().optional(),
     emailBody: z.string().optional(),
     emailMobile: mobileSettingsSchema.optional(),
     emailText: z.string().optional(),
