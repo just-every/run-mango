@@ -55,7 +55,7 @@ test('[EXP-004] owners withhold marketing without changing consent and see obser
     const held = ids.filter(assignedToHoldout);
     const allowed = ids.filter(id => !assignedToHoldout(id));
     expect(held.length).toBeGreaterThan(1);
-    expect(allowed.length).toBeGreaterThan(2);
+    expect(allowed.length).toBeGreaterThan(3);
 
     // Editing only the end date keeps the cohort and its original measurement start.
     const editedEnd = utcDay(now + 2 * dayMs);
@@ -89,7 +89,8 @@ test('[EXP-004] owners withhold marketing without changing consent and see obser
     }
 
     const purchases = [
-      ['held', held[0], 12000, 2000, 'USD', startedAt + 1000],
+      ['held', held[0], 11000, 2000, 'USD', startedAt + 1000],
+      ['held-repeat', held[0], 1000, 0, 'USD', startedAt + 2000],
       ['allowed', allowed[0], 18000, 0, 'USD', startedAt + 1000],
       ['other-currency', held[0], 9000, 0, 'EUR', startedAt + 1000],
       ['before-start', allowed[0], 7000, 0, 'USD', startedAt - 1000],
@@ -117,13 +118,34 @@ test('[EXP-004] owners withhold marketing without changing consent and see obser
     await expect(report.getByRole('row', {name: /^Marketing eligible/}).getByRole('cell').last())
       .toHaveText(`USD ${(Number(amount(18000, allowed.length)) / 100).toFixed(2)}`);
 
-    // A tightening after approval still fences the handoff of an already queued reader.
+    // Changing contact identity through a merge cannot bypass an active holdout.
     const nextDue = new Date((await site.control('/_golive/clock')).now + 60_000);
-    const queued = await draftCampaign(site, cookie, 'Already approved', [email(allowed[2])], nextDue);
+    const mergedCampaign = await draftCampaign(site, cookie, 'Before the merge', [email(allowed[2])], nextDue);
+    await approve(site, cookie, mergedCampaign);
+    await json(await site.call('/api/contacts/merge', {method: 'POST', cookie, body: {
+      survivorContactId: allowed[2], mergedContactId: held[0],
+    }}), 200);
+    const afterMerge = await draftCampaign(site, cookie, 'After the merge', [email(allowed[2]), email(allowed[3])], nextDue);
+    const refreshed = await json(await site.call(`/api/campaigns/${afterMerge.campaignId}/checks`, {
+      method: 'POST', cookie, body: {revisionId: afterMerge.revisionId},
+    }), 200);
+    expect(refreshed.exclusions).toContainEqual({reason: 'global-holdout', count: 1});
+    await site.control('/_golive/clock', {advanceMs: 61_000});
+    expect(await dispatch(site, mergedCampaign.campaignId, nextDue)).toEqual([
+      expect.objectContaining({transport_disposition: 'skipped', skip_reason: 'global-holdout'}),
+    ]);
+    expect((await readOverview()).incrementalRevenue[0]).toMatchObject({
+      heldOut: {contacts: held.length - 1, netRevenueUsdMinor: '0'},
+      marketingEligible: {contacts: allowed.length - 1, netRevenueUsdMinor: '18000'},
+    });
+
+    // A tightening after approval still fences the handoff of an already queued reader.
+    const tightenedDue = new Date((await site.control('/_golive/clock')).now + 60_000);
+    const queued = await draftCampaign(site, cookie, 'Already approved', [email(allowed[3])], tightenedDue);
     await approve(site, cookie, queued);
     await json(await site.call(settingsPath, {method: 'PUT', cookie, body: {percentage: 100, endDate: editedEnd}}), 200);
     await site.control('/_golive/clock', {advanceMs: 61_000});
-    expect(await dispatch(site, queued.campaignId, nextDue)).toEqual([
+    expect(await dispatch(site, queued.campaignId, tightenedDue)).toEqual([
       expect.objectContaining({transport_disposition: 'skipped', skip_reason: 'global-holdout'}),
     ]);
     expect(marketing()).toEqual([email(allowed[0]), email(allowed[1])].sort());

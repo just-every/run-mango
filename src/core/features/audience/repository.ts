@@ -3,7 +3,7 @@ import {settleMergeStatus} from './merge-status';
 import {recordManualSmsCapture} from './manual-sms-capture';
 import {manualEmailEligibility} from './manual-email-policy';
 import {createSegmentFacts} from './segment-facts';
-import {activeHoldout} from './global-holdout';
+import {activeHoldout, mergedIntoContact, mergeSourcesBySurvivor} from './global-holdout';
 import {listGrowthEvents} from '@/core/features/insights/schema';
 import {recipientOptOutSql, recipientSuppressionSql} from './public-resubscribe-policy';
 import { followupMember } from './followup-membership';
@@ -75,6 +75,8 @@ export function createAudienceRepository(database: Database) {
   return {
     ...createSegmentFacts(database.$client),
     activeHoldout: (now: Date) => activeHoldout(database.$client, now),
+    mergedIntoContact: (contactId: string, since: number) => mergedIntoContact(database.$client, contactId, since),
+    mergeSourcesBySurvivor: (since: number) => mergeSourcesBySurvivor(database.$client, since),
     capturePublicSignupAtomic: createPublicCaptureWriter(database),
     async canCaptureManualEmail(destination:string,destinationHash:string){
       const guard=manualEmailEligibility(destination,destinationHash);

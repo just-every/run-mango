@@ -50,7 +50,7 @@ export function GlobalHoldoutSettings() {
 
   return <section className="panel page-flow" aria-labelledby="global-holdout-title">
     <h2 id="global-holdout-title">Marketing holdout</h2>
-    <p>Randomly withhold marketing through the end date in UTC. Held-out contacts stay subscribed.</p>
+    <p>Randomly withhold marketing campaigns through the end date in UTC. Held-out contacts stay subscribed.</p>
     <p>Set the percentage to 0 to end the holdout. A different percentage starts a new cohort.</p>
     {resource.error && <p role="alert">{resource.error} <button className="secondary-action" onClick={() => void resource.reload()}>Try again</button></p>}
     {resource.loading && <p role="status">Loading holdout settings…</p>}

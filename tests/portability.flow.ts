@@ -120,6 +120,8 @@ export const walk0 = async () => {
     expect(followup.status).toBe(201);const followupDraft=await followup.json();
     const holdoutPolicy = {percentage: 5, endDate: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)};
     expect((await source.call('/api/settings/global-holdout', {method:'PUT', cookie:source.cookie, body:holdoutPolicy})).status).toBe(200);
+    const holdout = await source.db.prepare('SELECT * FROM global_holdouts').first();
+    expect(holdout).toMatchObject({percentage: holdoutPolicy.percentage});
     const holdoutMembers = (await source.db.prepare('SELECT holdout_id, contact_id FROM global_holdout_contacts ORDER BY contact_id').all()).results;
     expect(holdoutMembers.length).toBeGreaterThan(0);
     const bytes = Uint8Array.from([0, 255, 127, 1]);
@@ -176,7 +178,7 @@ export const walk0 = async () => {
     await writeFile(session, target.cookie, { mode: 0o600 });
     await command(['import', '--origin', target.origin, '--session-file', session, '--from', archive]);
     expect((await target.db.prepare('SELECT holdout_id, contact_id FROM global_holdout_contacts ORDER BY contact_id').all()).results).toEqual(holdoutMembers);
-    expect(await target.db.prepare('SELECT percentage FROM global_holdouts').first()).toEqual({percentage:holdoutPolicy.percentage});
+    expect(await target.db.prepare('SELECT * FROM global_holdouts').first()).toEqual(holdout);
     // Restore and erasure cannot share a running app: only restore mode can
     // publish R2 objects, and that mode rejects deletion of an existing contact.
     expect((await target.call('/api/contacts/portable-contact', {method:'DELETE',cookie:target.cookie})).status).toBe(503);

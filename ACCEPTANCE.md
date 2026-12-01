@@ -3287,7 +3287,7 @@ Core · target · **partial**
 1. a review excludes the holdout members with the global-holdout cause, and the overview report shows revenue per contact for holdout and messaged groups.
 
 **Evidence.** `tests/go-live/global-holdout.journeys.ts` · `tests/portability.spec.ts`
-**Gap.** Owners set a percentage and UTC end date. Campaign review names the exclusion, dispatch rechecks queued recipients, and Insights shows observed net USD revenue per contact for the held-out and marketing-eligible cohorts. Local proof uses a captured mail transport and seeded orders. Remaining: marketing flow delivery and its acceptance.
+**Gap.** Owners set a percentage and UTC end date. Campaign review names the exclusion and dispatch rechecks queued recipients. The exclusion survives contact merges during the holdout. Insights reports observed net USD revenue per contact in the original held-out and marketing-eligible cohorts, excluding merged and erased identities. Local proof uses a captured mail transport and seeded orders. Remaining: marketing flow delivery and its acceptance.
 
 #### EXP-005 — Honest test statistics
 

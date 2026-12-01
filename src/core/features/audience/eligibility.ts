@@ -3,7 +3,7 @@ import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/
 import {createRuleMatcher} from './rule-matcher';
 import {segmentAvailability} from './segment-availability';
 import {readDormancyPolicy} from './dormancy-policy';
-import {globalHoldoutReason, isHeldOut} from './global-holdout';
+import {globalHoldoutReason, isContactHeldOut} from './global-holdout';
 import { contactPersonalisation } from './contact-personalisation';
 import {productCoverage,ruleCoverage,type CoverageStore} from './source-coverage';
 import {commerceExclusions} from './commerce-exclusions';
@@ -122,7 +122,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const channelData = await selectedChannel(repository, contact.id, input.channel, now, isSuppressed);
     if (!channelData) return { eligible: false as const, reason: 'channel-not-subscribed', detail: 'Only a subscribed destination with confirmed consent is eligible for marketing.' };
     const holdout = await repository.activeHoldout(now);
-    if (holdout && await isHeldOut(holdout, contact.id)) {
+    if (holdout && await isContactHeldOut(holdout, contact.id, () => repository.mergedIntoContact(contact.id, holdout.startedAt))) {
       return { eligible: false as const, reason: globalHoldoutReason, detail: 'This contact is in the installation-wide marketing holdout.' };
     }
     if ((await dormancy(contact.id,now,input.dormancyPolicyJson)).excluded) {
@@ -189,6 +189,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now),...await segmentAvailability(repository,parsed.inclusion,parsed.exclusions)];
     const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
     const [contacts, holdout] = await Promise.all([repository.listContacts(), repository.activeHoldout(input.now)]);
+    const mergeSources = holdout ? await repository.mergeSourcesBySurvivor(holdout.startedAt) : undefined;
     const counts = new Map<string, number>();
     const candidates: FrozenCandidate[] = [];
     let candidateCount = 0, openOnlyCount=0;
@@ -214,7 +215,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         const reason=status==='subscribed'?`${channel}-consent-or-suppression`:`${channel}-${status}`;
         counts.set(reason,(counts.get(reason)??0)+1);
       }
-      if (Object.keys(channels).length && holdout && await isHeldOut(holdout, contact.id)) reasons.add(globalHoldoutReason);
+      if (Object.keys(channels).length && holdout && mergeSources && await isContactHeldOut(holdout, contact.id, () => mergeSources(contact.id))) reasons.add(globalHoldoutReason);
       for(const reason of reasons) counts.set(reason,(counts.get(reason)??0)+1);
       if(reasons.size || !Object.keys(channels).length) continue;
       if(inactivity.noHistory)noHistoryContactIds.push(contact.id);

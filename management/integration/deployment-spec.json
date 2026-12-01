@@ -686,6 +686,12 @@
       "name": "core-0112_global_holdout.sql",
       "sha256": "59dfc5546e3b41dc50ed97c05c7da58fc19f487e384c32deddd37042a141473e",
       "sql": "CREATE TABLE global_holdouts (\n  id INTEGER PRIMARY KEY,\n  seed TEXT NOT NULL UNIQUE,\n  percentage INTEGER NOT NULL CHECK (percentage BETWEEN 1 AND 100),\n  started_at INTEGER NOT NULL,\n  ends_at INTEGER NOT NULL CHECK (ends_at >= started_at)\n);\n\nCREATE TABLE global_holdout_contacts (\n  holdout_id INTEGER NOT NULL REFERENCES global_holdouts(id) ON DELETE CASCADE,\n  contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  PRIMARY KEY (holdout_id, contact_id)\n);\n\nCREATE INDEX global_holdout_contacts_contact ON global_holdout_contacts (contact_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0113_global_holdout_merges.sql",
+      "sha256": "0a9fc708907460f796ef7f26dd84f3a9af9c5091cd06a2a592a0f31d3f81f013",
+      "sql": "CREATE INDEX contact_merges_survivor_time ON contact_merges (survivor_contact_id, occurred_at);\nCREATE INDEX contact_merges_time ON contact_merges (occurred_at);\n\nCREATE TRIGGER contact_merges_audience_generation AFTER INSERT ON contact_merges BEGIN\n  UPDATE audience_source_authority SET generation = generation + 1 WHERE id = 1;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
