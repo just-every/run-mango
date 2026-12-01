@@ -5,6 +5,7 @@ import {syncSource} from '../go-live/source-edge';
 import {product} from '../shopify/fixtures';
 import {openPage} from '../support/navigation';
 import {catalog,type segmentFixture} from './segment-fixture';
+import {waitForAudienceEstimate} from './live-estimate';
 
 /** Collection and category purchases resolve through the synced Shopify catalog
  * and the same builder, estimate and review doors as every other condition. */
@@ -33,7 +34,8 @@ export async function catalogSegmentJourney(page:Page,info:TestInfo,f:Awaited<Re
   await field('Include group 1 1 value').fill(catalog.spring);
   await page.getByRole('button',{name:'Add Include group 1 condition',exact:true}).click();
   await field('Include group 1 2 field').selectOption('order:boughtCategory');
-  await field('Include group 1 2 value').fill(catalog.seeds);
+  await waitForAudienceEstimate(page,()=>field('Include group 1 2 value').fill(catalog.seeds),
+    inclusion=>inclusion.groups?.[0]?.predicates[1]?.value===catalog.seeds);
   const live=page.getByLabel('Live audience estimate',{exact:true});
   await expect(live).toContainText('2 candidates · 2 eligible contacts · 0 excluded contacts');
   const summary=page.getByLabel('Audience conditions summary',{exact:true});

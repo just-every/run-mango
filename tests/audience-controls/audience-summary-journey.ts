@@ -4,6 +4,7 @@ import {audienceSummaryCases} from './audience-summary-cases';
 import {draftCampaign,json,approve,dispatch} from '../go-live/harness';
 import {openPage,reloadPage} from '../support/navigation';
 import type {ExclusionRule,InclusionRule} from '../../src/core/features/lifecycle/rules';
+import {waitForAudienceEstimate} from './live-estimate';
 
 /** The expected meaning comes from the recorded garden customers, not a formatter. */
 export async function audienceSummaryJourney(page:Page,info:TestInfo) {
@@ -74,17 +75,8 @@ export async function audienceSummaryJourney(page:Page,info:TestInfo) {
       await expect(page.getByLabel('Live audience estimate',{exact:true})).toContainText('2 candidates · 1 eligible contact · 1 excluded contact');
     };
     const loadEditor=async(navigate:()=>Promise<unknown>,minimum:number,excludedZip:string)=>{
-      const [estimate]=await Promise.all([
-        page.waitForResponse(response=>{
-          const request=response.request();
-          if(request.method()!=='POST'||new URL(response.url()).pathname!=='/api/campaign-authoring/audience')return false;
-          const body=request.postDataJSON();
-          return JSON.parse(body.inclusionRuleJson).predicates[0]?.value===minimum
-            && JSON.parse(body.exclusionRulesJson)[0]?.predicate.value===excludedZip;
-        }),
-        navigate(),
-      ]);
-      expect(estimate.status()).toBe(200);
+      await waitForAudienceEstimate(page,navigate,(inclusion,exclusions)=>inclusion.predicates[0]?.value===minimum
+        && exclusions[0]?.predicate.value===excludedZip);
       await editor(minimum,excludedZip);
     };
     const collection=async(minimum:number,excludedZip:string)=>{
