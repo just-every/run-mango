@@ -80,6 +80,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (read && p === '/api/audience/signup/refusals') return 'form.manage';
   if (/^\/api\/audience\/(?:signup-allowance|signup-limits)(?:\/|$)/.test(p)) return 'settings.manage';
   if (/^\/api\/(?:forms(?:\/[^/]+(?:\/(?:publish|kiosk))?)?|audience\/signup)$/.test(p)) return 'form.manage';
+  if (read && /^\/api\/audience\/segments\/[^/]+\/members$/.test(p)) return 'contact.unmasked';
   if (/^\/api\/audience\/segments(?:\/[^/]+)?$/.test(p)) return read ? 'segment.read' : 'segment.manage';
   if (read && /^\/api\/audience\/campaign-activity(?:\/[^/]+\/links)?$/.test(p)) return 'segment.read';
   if (/^\/api\/reusable-email-blocks(?:\/[^/]+(?:\/(?:place|placements))?)?$/.test(p)) return read ? 'campaign.read' : 'draft.write';

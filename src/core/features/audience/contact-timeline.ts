@@ -130,6 +130,11 @@ export async function readContactTimeline(db:D1Database, contactId:string, detai
         source:'Subscriber preference center'},row.occurredAt);
       continue;
     }
+    if (row.kind === 'segment-joined' || row.kind === 'segment-left') {
+      const { segmentName } = JSON.parse(row.detail) as { segmentName: string };
+      add({ id: `history:${row.id}`, kind: row.kind, detail: segmentName, source: 'Saved segment' }, row.occurredAt);
+      continue;
+    }
     if(row.kind==='property-change'){
       const change=JSON.parse(row.detail) as import('./properties/types').PropertyChange;
       const job=change.source.kind==='import'&&change.source.reference?await db.prepare("SELECT job_id FROM ik_provenance WHERE json_extract(record_json,'$.sourceId')=? LIMIT 1").bind(change.source.reference).first<{job_id:string}>():null;

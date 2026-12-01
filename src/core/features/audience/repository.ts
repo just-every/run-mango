@@ -89,7 +89,7 @@ export function createAudienceRepository(database: Database) {
     async followupExists(cohort:string){return Boolean(await database.$client.prepare('SELECT id FROM campaign_followups WHERE id=?').bind(cohort).first());},
     followupMember:(cohort:string,contactId:string)=>followupMember(database.$client,cohort,contactId),
     listContacts() {
-      return database.select().from(contacts).orderBy(asc(contacts.displayName));
+      return database.select().from(contacts).orderBy(asc(contacts.displayName), asc(contacts.id));
     },
 
     /** `exact` matches only a complete normalized address, so a fragment reveals nothing about hidden destinations. */

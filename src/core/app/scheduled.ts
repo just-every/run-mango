@@ -6,6 +6,7 @@ import { summariseSignupRefusals } from '@/core/features/audience/signup-refusal
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 import { createCampaignReuseService } from '@/core/features/campaigns/reuse-service';
 import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
+import { reconcileSegmentMembership } from '@/core/features/audience/segment-membership';
 
 /** Records the production Worker scheduler entry, never an HTTP read or a deployment. */
 export async function runScheduled<Environment extends {DB:D1Database; MANGO_RESTORE_MODE?:string}>(
@@ -22,6 +23,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
       const { platform } = services;
       const { recurrence } = createCampaignReuseService(platform);
       await withErasureWriteFence(platform.database.$client, () => recurrence.prepareDue(controller.scheduledTime));
+      await reconcileSegmentMembership(platform, new Date());
     }
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
     await sendApprovalRequestMail(services.platform);

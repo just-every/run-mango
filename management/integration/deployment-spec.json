@@ -725,6 +725,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_live_segment_membership.sql",
+      "sha256": "5a21505b088c5da3060a6e893c8efb35bb714ee79f2edfa88c34bfe5c68a147c",
+      "sql": "ALTER TABLE audience_segments ADD COLUMN membership_checked_at INTEGER;\n\n-- Membership transitions live in the contact ledger and follow contact merges, erasure and backup.\nCREATE INDEX contact_history_segment_membership ON contact_history(\n  json_extract(CASE WHEN json_valid(detail) THEN detail END, '$.segmentId'), contact_id, occurred_at DESC, id DESC\n) WHERE kind IN ('segment-joined', 'segment-left');\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_recipient_local_email.sql",
       "sha256": "ba3dd260c25bedda67fbf62950afd464e3a0760b5336fac233d2062a4851b832",
       "sql": "ALTER TABLE contacts ADD COLUMN email_time_zone TEXT;\nALTER TABLE contacts ADD COLUMN email_time_zone_source TEXT;\nALTER TABLE contacts ADD COLUMN email_time_zone_recorded_at INTEGER;\n\nCREATE TRIGGER email_time_zone_audience_generation\nAFTER UPDATE OF email_time_zone, email_time_zone_source, email_time_zone_recorded_at ON contacts\nWHEN NEW.email_time_zone IS NOT OLD.email_time_zone\n  OR NEW.email_time_zone_source IS NOT OLD.email_time_zone_source\n  OR NEW.email_time_zone_recorded_at IS NOT OLD.email_time_zone_recorded_at\nBEGIN\n  UPDATE audience_source_authority SET generation=generation+1 WHERE id=1;\nEND;\n\nALTER TABLE campaign_steps ADD COLUMN schedule_mode TEXT NOT NULL DEFAULT 'fixed'\n  CHECK (schedule_mode IN ('fixed', 'recipient-local'));\nALTER TABLE campaign_steps ADD COLUMN dispatch_at INTEGER;\nALTER TABLE campaign_steps ADD COLUMN dispatch_until INTEGER;\n\nALTER TABLE recipient_steps ADD COLUMN scheduled_at INTEGER;\n"

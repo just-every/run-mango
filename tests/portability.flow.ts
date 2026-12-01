@@ -48,6 +48,10 @@ async function refuseOpeningHistory(target: Awaited<ReturnType<typeof portabilit
 
 export const walk0 = async () => {
 
+  const savedSegment = { id: 'prior-segment', name: 'Prior audience' };
+  const membershipRule = JSON.stringify({ version: 1, operator: 'all', predicates: [
+    { sourceType: 'contact', field: 'emailStatus', comparator: 'eq', value: 'unsubscribed' },
+  ] });
   let priorReferralContact: string;
   const campaignActivityLink = 'portable-catalog-link';
   const source = await portabilityRuntime({beforeMigration:async(file:string,db:D1Database)=>{
@@ -66,6 +70,9 @@ export const walk0 = async () => {
           'Monthly newsletters','signup-v1',1,1,2,1,2)`).bind(priorReferralContact,email),
       ]);
     }
+    if (file === '0112_live_segment_membership.sql') await db.prepare(`
+      INSERT INTO audience_segments(id,name,inclusion_rule_json,exclusion_rules_json,created_by,created_at,updated_at)
+      VALUES(?,?,?,'[]','portable-operator',1,1)`).bind(savedSegment.id, savedSegment.name, membershipRule).run();
     if(file==='0093_recipient_unsubscribe_method.sql')await db.batch([
       db.prepare("INSERT INTO recipient_steps(id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,destination,idempotency_key,transport_disposition,attempt_count,send_by_at,created_at,updated_at) VALUES('synthetic-mango-historic-recipient','synthetic-mango-old-campaign','synthetic-mango-old-revision','synthetic-mango-old-step','prior-upgrade','prior-upgrade','email','prior@example.test','synthetic-mango-historic-recipient','accepted',1,3,1,1)"),
       db.prepare("INSERT INTO public_action_tokens(id,contact_id,channel,recipient_step_id,purpose,token_digest,expires_at,used_at,created_at,updated_at) VALUES('synthetic-mango-historic-unsubscribe','prior-upgrade','email','synthetic-mango-historic-recipient','unsubscribe','synthetic-mango-historic-digest',3,2,1,2)")]);
@@ -78,6 +85,18 @@ export const walk0 = async () => {
       db.prepare("INSERT INTO commerce_receipts(id,digest,received_at) VALUES('synthetic-mango-24','synthetic-mango-25',1)")]);
   }}), target = await portabilityRuntime({ restore: true });
   try {
+    const priorMembers = await source.call(`/api/audience/segments/${savedSegment.id}/members`, { cookie: source.cookie });
+    expect(priorMembers.status).toBe(200);
+    expect(await priorMembers.json()).toMatchObject({ status: 'available', members: [{ id: 'prior-upgrade' }] });
+    expect(await source.db.prepare('SELECT membership_checked_at FROM audience_segments WHERE id=?')
+      .bind(savedSegment.id).first()).toEqual({ membership_checked_at: null });
+    await source.db.batch([
+      source.db.prepare('UPDATE audience_segments SET membership_checked_at=2 WHERE id=?').bind(savedSegment.id),
+      source.db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at)
+        VALUES('portable-segment-join','prior-upgrade','segment-joined',?,2,2,2)`)
+        .bind(JSON.stringify({ segmentId: savedSegment.id, segmentName: savedSegment.name })),
+    ]);
+
     const followupSource=await seedFollowup(source.db,{config:{mailSender:{displayName:'Orchard Studio'}}} as any);
     await source.db.batch([
       source.db.prepare(`INSERT INTO campaign_revision_links(id,revision_id,sequence,label,destination_url,created_at,updated_at)
@@ -382,6 +401,11 @@ export const walk0 = async () => {
     expect(restoredRewards.milestones).toContainEqual(expect.objectContaining({id:milestone.id,kind:'file'}));
     expect(restoredRewards.awards).toContainEqual(expect.objectContaining({id:awardId,kind:'manual',...earnedGift}));
     expect(await (await target.bucket.get(`referral-rewards/${milestone.id}`))?.text()).toBe('Keep the guide');
+    const restoredContact = await target.call('/api/contacts/prior-upgrade', { cookie: target.cookie });
+    expect(restoredContact.status).toBe(200);
+    expect((await restoredContact.json()).timeline).toContainEqual(expect.objectContaining({
+      id: 'history:portable-segment-join', kind: 'segment-joined', detail: savedSegment.name,
+    }));
     await writeFile(session, target.cookie, { mode: 0o600 });
     expect((await target.call('/api/portability/imports',{method:'POST',cookie:target.cookie,body:{confirmed:true,manifest}})).status).toBe(401);
     expect((await target.call('/api/portability/imports/prior-transfer/finalize',{method:'POST',cookie:target.cookie,body:{}})).status).toBe(401);
