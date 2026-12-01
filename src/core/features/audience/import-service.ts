@@ -1,5 +1,7 @@
 import {propertyDefinitions} from './properties/read';
 import {audiencePropertyColumns, withAudiencePropertyValues} from './properties/columns';
+import {reportMangoPropertyColumns} from './properties/import';
+import {exportedPropertyColumns} from './import-mapping';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
@@ -119,6 +121,7 @@ export function createAudienceImportService(platform: Platform) {
           else if(holder){row.skipped=`${holder}; left ${contactId?'as it is now':'to that import'}.`;row.warnings.push(row.skipped);}
           else try {
             const native = await importSnapshot(state,row,input,platform.config.contactHashSalt,now,sourceId,options.archive===true);
+            reportMangoPropertyColumns(row,state.definitions);
             row.status=native.status;
             if(native.kept)row.warnings.push(native.kept);
             const current=state.targets.get(native.id);
@@ -140,7 +143,8 @@ export function createAudienceImportService(platform: Platform) {
       const {normalized,effects,source,plan,now}=await this.review(input,context,previewDb,options);
       // Preserve released cache keys for ordinary imports. Only mapped property
       // semantics affect a typed review; labels and unrelated definitions do not.
-      const mappedKeys=new Set(input.files.flatMap(file=>Object.entries(file.mapping??{}).filter(([key,header])=>key.startsWith('property:')&&header).map(([key])=>key.slice(9))));
+      const mappedKeys=new Set(normalized.columns.flatMap(({headers,mapping})=>Object.entries({...exportedPropertyColumns(headers),...mapping})
+        .filter(([key,header])=>key.startsWith('property:')&&header).map(([key])=>key.slice(9))));
       const definitions=mappedKeys.size?(await propertyDefinitions(previewDb)).filter(d=>mappedKeys.has(d.key)).map(({key,type,options})=>({key,type,options})).sort((a,b)=>a.key.localeCompare(b.key)):undefined;
       const sourceDigest=await sha256(canonicalJson({input,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();

@@ -20,7 +20,7 @@ export function validateProperty(definition:PropertyDefinition,value:unknown,mod
   if(value===null||value===undefined||(mode==='import'&&value===''))return null;
   if(type==='text'&&typeof value==='string'&&value.length<=2000)return value;
   if(type==='number') {
-    const number=mode!=='api'&&typeof value==='string'&&/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value.trim())?Number(value):value;
+    const number=mode!=='api'&&typeof value==='string'&&/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())?Number(value):value;
     if(typeof number==='number'&&Number.isFinite(number))return number;
   }
   if(type==='money'){const minor=moneyMinor(value);if(minor!==undefined)return minor;}

@@ -31,6 +31,7 @@ export function createAudiencePublicRoutes(service: ReturnType<typeof createAudi
     if (result.kind !== 'confirmation-required') return invalidLink(context);
     return messagePage(context, 200, {
       title: 'Confirm subscription', heading: 'Confirm subscription', text: productConfig.readerSignup?.confirmationText ?? 'Confirm that you want to receive this newsletter.', mark: 'stamp',
+      readerSignup: true,
       form: { action: `/consent/confirm/${safeToken(params.data.token)}`, button: 'Confirm subscription' },
     });
   });
@@ -45,7 +46,7 @@ export function createAudiencePublicRoutes(service: ReturnType<typeof createAudi
     const result = await service.confirmConsent(params.data.token, new Date(), context.req.header('CF-Connecting-IP'));
     if (result.kind === 'already-confirmed') return messagePage(context, 410, { ...alreadyUsed, text: 'It cannot change your current subscription status.' });
     if (result.kind === 'confirmed') {
-      return messagePage(context, 200, { title: 'Subscription confirmed', heading: 'Subscription confirmed', text: 'Your consent has been recorded.', mark: 'posted' });
+      return messagePage(context, 200, { title: 'Subscription confirmed', heading: 'Subscription confirmed', text: 'Your consent has been recorded.', mark: 'posted', readerSignup: true });
     }
     return invalidLink(context);
   });

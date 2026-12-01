@@ -12,7 +12,9 @@ export function ManualEntryForm({onSaved}:{onSaved:()=>void}){
  const [columnValues,setColumnValues]=useState<Record<string,PropertyValue>>({});
  if(!data)return <section className="panel"><h2>Add a contact by hand</h2><p role={error?'alert':undefined}>{error||'Loading consent settings…'}</p></section>;
  async function submit(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();if(!data)return;setBusy(true);setNotice('');setContactId('');const form=new FormData(event.currentTarget),value=(key:string)=>String(form.get(key)??'');
+  event.preventDefault();if(!data)return;setBusy(true);setNotice('');setContactId('');
+  const element=event.currentTarget,form=new FormData(element),value=(key:string)=>String(form.get(key)??'');
+  const outcomes:string[]=[];
   try{
    const instant=(local:string)=>{const resolved=resolveLocalInstant(local,zone);if(resolved.status!=='resolved')throw new Error(`${resolved.detail} Choose another time.`);return resolved.instant;};
    const entries = Object.entries(columnValues).filter(([,value]) => value !== null && (!Array.isArray(value) || value.length > 0));
@@ -22,7 +24,6 @@ export function ManualEntryForm({onSaved}:{onSaved:()=>void}){
    if(new Set(entries.map(([name])=>name)).size!==entries.length)throw new Error('Each property needs a unique name.');
    const fields=Object.fromEntries(entries);
    if(!emailOn&&!smsOn)throw new Error('Select at least one channel.');
-   const outcomes:string[]=[];
    for(const channel of ['email','sms'] as const){if(channel==='email'?!emailOn:!smsOn)continue;
     const sms=channel==='sms',p=data.sms;
     const body={contact:{...(value('email')?{email:value('email')}:{}),...(value('phone')?{phone:value('phone')}:{}),displayName:value('name')},channel,
@@ -31,11 +32,14 @@ export function ManualEntryForm({onSaved}:{onSaved:()=>void}){
      captureMethod:'operator-entry',captureSource:value('source'),permissionMethod:value(channel+'Method'),affirmed:form.get(channel+'Affirmed')==='on',
      ...(sms?{expressWrittenConsent:form.get(channel+'Affirmed')==='on'}:{}),consentText:value(channel+'Text'),consentVersion:'manual-entry-v1',occurredAt:instant(value(channel+'When')),properties:fields};
     const response=await fetch('/api/contacts/consent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),result=await response.json() as {detail?:string;error?:string;contact:{id:string;emailStatus:string}};
-    if(!response.ok)throw new Error(`${outcomes.join(' ')} ${result.detail||(response.status===403?'Your role cannot add contacts.':response.status===400?'Check the contact details and permission fields.':'The entry could not be saved.')}`.trim());
-    setContactId(result.contact.id);onSaved();outcomes.push(sms?'SMS permission recorded; the phone stays pending until its confirmation reply.':result.contact.emailStatus==='subscribed'?'Email subscribed with operator-recorded evidence.':'Email permission recorded; confirmation is required.');
+    if(!response.ok)throw new Error(result.detail||(response.status===403?'Your role cannot add contacts.':response.status===400?'Check the contact details and permission fields.':'The entry could not be saved.'));
+    setContactId(result.contact.id);outcomes.push(sms?'SMS permission recorded; the phone stays pending until its confirmation reply.':result.contact.emailStatus==='subscribed'?'Email subscribed with operator-recorded evidence.':'Email permission recorded; confirmation is required.');
    }
+   element.reset();
+   setEmail(true);setSms(false);setColumnValues({});setProperties([]);
    setNotice(outcomes.join(' '));
-  }catch(error){setNotice(error instanceof Error?error.message:'The entry could not be saved.');}finally{setBusy(false);}
+  }catch(error){setNotice([...outcomes,error instanceof Error?error.message:'The entry could not be saved.'].join(' '));}
+  finally{if(outcomes.length)onSaved();setBusy(false);}
  }
  const when=()=>localDateTime(new Date(Date.now()-60000).toISOString(),zone);
  return <section className="panel" aria-labelledby="manual-entry-title"><p className="eyebrow">Permission recorded by an operator</p><h2 id="manual-entry-title">Add a contact by hand</h2><p>Email uses {data.mode.mode==='single'?'single':'double'} opt-in. Hand entry cannot reverse an unsubscribe or suppression. SMS always requires the person’s confirmation reply.</p>

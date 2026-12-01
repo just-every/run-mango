@@ -9,6 +9,7 @@ import { StandaloneFrame } from '@/core/app/client/ui/standalone-frame';
 import { Art } from '@/core/features/site/drawings/Art';
 import { Envelope } from '@/core/features/site/drawings/Envelope';
 import { productConfig } from '@/ext/config';
+import { readerSignupAccent } from '@/core/shared/product-config';
 
 export type SubscribeInfo = {
   sms?: {sender:string;brand:string;programme:string;frequency:string;jurisdiction:string;consentText:string;disclosure:string};
@@ -35,6 +36,7 @@ export function SubscribePage({info}:{info:SubscribeInfo}) {
 
 function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
   const brand = productConfig.readerSignup;
+  const accent = readerSignupAccent(productConfig);
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
   const sms=channel==='sms'&&info.sms;
@@ -95,10 +97,10 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
   ) : null;
 
   return (
-    <StandaloneFrame className="subscribe-page" style={brand && {
-      '--ms-sun': brand.accentColor,
-      '--ms-sun-hover': `color-mix(in srgb, ${brand.accentColor}, black 8%)`,
-    } as React.CSSProperties} card={{ w: 576, h: 720, seed: 67, children: (
+    <StandaloneFrame className="subscribe-page" style={!sms && accent ? {
+      '--ms-sun': accent,
+      '--ms-sun-hover': `color-mix(in srgb, ${accent}, black 8%)`,
+    } as React.CSSProperties : undefined} card={{ w: 576, h: 720, seed: 67, children: (
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
         <h1 id="subscribe-title" className="standalone-title">{sms?info.sms!.programme:brand?.heading ?? 'Get the newsletter'}</h1>

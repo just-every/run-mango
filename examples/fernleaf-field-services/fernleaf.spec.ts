@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { productConfig as example } from './config';
-import { authoringRuntime } from '../../tests/campaign-authoring/browser-runtime.mjs';
-import { localSessionCookieName } from '../../tests/support/local-session';
+import { kioskInstallation } from '../../tests/go-live/kiosk-harness';
+import { confirmationLink, messagesFor, responseJson } from '../../tests/go-live/resubscribe-support';
 import { openPage } from '../../tests/support/navigation';
 import { parseCsv } from '../../src/core/features/audience/csv';
 
@@ -11,41 +11,71 @@ async function downloadCsv(page: Page, name: string) {
     page.waitForEvent('download'),
     page.getByRole('button', {name, exact: true}).click(),
   ]);
-  return parseCsv(await readFile((await download.path())!, 'utf8'));
+  return readFile((await download.path())!, 'utf8');
 }
 
 test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({page}) => {
-  const runtime = await authoringRuntime({suite: 'fernleaf'});
+  const site = await kioskInstallation(false);
+  const {runtime, cookie} = site;
   const {url} = runtime;
+  const [key] = example.audiencePropertyColumns!;
+  const crews = ['Eastside', 'West Hills', 'Commercial'];
+  const label = 'Service crew';
+  const reader = 'neighbor@example.test';
+  const contactEmail = 'taylor@example.test';
+  const column = 'property: ' + key;
+  let fullCsv: string, selectedCsv: string;
   try {
+    const headers = {Origin: url, Cookie: cookie};
+    await responseJson(await site.call('/api/settings/sender', undefined, headers), 200);
+    const savedSender = await page.request.put(url + '/api/settings/sender', {headers, data: {
+      displayName: example.productName, fromEmail: 'newsletter@example.test',
+      replyToEmail: 'reply@example.test', physicalAddress: '123 Test Street, Portland OR 97201',
+    }});
+    expect(savedSender.status()).toBe(200);
+
+    await page.setExtraHTTPHeaders({'CF-Connecting-IP': '192.0.2.42'});
     await openPage(page, url + '/subscribe');
     await expect(page.getByRole('heading', {name: example.readerSignup!.heading})).toBeVisible();
-    await expect(page.getByText(example.productName, {exact: true})).toBeVisible();
     await expect(page.getByText(example.readerSignup!.intro)).toBeVisible();
-    await expect(page.getByRole('button', {name: 'Request confirmation'})).toHaveCSS('background-color', 'rgb(181, 204, 160)');
+    const accent = example.readerSignup!.accentColor.slice(1).match(/../g)!.map(hex => parseInt(hex, 16));
+    const background = `rgb(${accent.join(', ')})`;
+    const submit = page.getByRole('button', {name: 'Request confirmation'});
+    await expect(submit).toHaveCSS('background-color', background);
+    await page.getByLabel('Email address (required)').fill(reader);
+    await page.getByRole('checkbox', {name: new RegExp(example.productName)}).check();
+    const requested = page.waitForResponse(response => new URL(response.url()).pathname === '/subscribe' && response.request().method() === 'POST');
+    await submit.click();
+    expect((await requested).status()).toBe(202);
+    const pending = await site.rows(`SELECT email_status FROM contacts WHERE email='${reader}'`);
+    expect(pending).toEqual([{email_status: 'pending'}]);
+    const messages = await messagesFor(site, reader);
+    expect(messages).toHaveLength(1);
+    await openPage(page, confirmationLink(site, messages[0]));
+    await expect(page.getByText(example.readerSignup!.confirmationText)).toBeVisible();
+    const confirm = page.getByRole('button', {name: 'Confirm subscription'});
+    await expect(confirm).toHaveCSS('background-color', background);
+    await confirm.click();
+    await expect(page.getByRole('heading', {name: 'Subscription confirmed'})).toBeVisible();
 
-    const opened = await page.request.post(url + '/_authoring/open', {headers: {'X-Test-Token': runtime.token}});
-    expect(opened.status()).toBe(200);
-    const {token} = await opened.json();
-    await page.context().addCookies([{name: localSessionCookieName(url), value: token, url}]);
-    const headers = {Origin: url};
+    const [name, value] = cookie.split('=');
+    await page.context().addCookies([{name, value, url}]);
     const optIn = await page.request.put(url + '/api/settings/opt-in/manual', {headers, data: {mode: 'single'}});
     expect(optIn.status()).toBe(200);
 
     await openPage(page, url + '/app/settings');
     const definitions = page.getByRole('region', {name: 'Custom property definitions'});
-    const [key] = example.audiencePropertyColumns!;
     await definitions.getByLabel('Property key').fill(key);
-    await definitions.getByLabel('Property label').fill('Service crew');
+    await definitions.getByLabel('Property label').fill(label);
     await definitions.getByLabel('Property type').selectOption('list');
-    await definitions.getByLabel('Allowed values, separated by semicolons').fill('Eastside; West Hills; Commercial');
+    await definitions.getByLabel('Allowed values, separated by semicolons').fill(crews.join('; '));
     await definitions.getByRole('button', {name: 'Create property'}).click();
     await expect(definitions.getByRole('heading', {name: 'Service crew'})).toBeVisible();
 
     await openPage(page, url + '/app/audience');
     const form = page.getByRole('region', {name: 'Add a contact by hand'});
     await form.getByLabel('Name', {exact: true}).fill('Taylor Grounds');
-    await form.getByLabel('Email', {exact: true}).fill('taylor@example.test');
+    await form.getByLabel('Email', {exact: true}).fill(contactEmail);
     await form.getByLabel('Service crew').selectOption('Eastside');
     await form.getByLabel('Where permission was recorded').fill('Signed permission card at spring service visit');
     await form.getByLabel('Email consent wording shown').fill('Send me seasonal grounds care newsletters.');
@@ -57,11 +87,12 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
     await expect(ledger.getByRole('columnheader', {name: 'Service crew'})).toBeVisible();
     const contact = ledger.getByRole('row', {name: /Taylor Grounds/});
     await expect(contact.getByRole('cell', {name: 'Eastside'})).toBeVisible();
-    await expect(ledger.getByRole('row', {name: /opted-out/}).getByRole('cell', {name: '—'})).toBeVisible();
-    const column = 'property: ' + key;
-    const full = await downloadCsv(page, 'Download contacts CSV');
-    expect(full.find(row => row.email === 'taylor@example.test')?.[column]).toBe('Eastside');
-    expect(full.find(row => row.email === 'opted-out@example.test')?.[column]).toBe('');
+    await expect(form.getByLabel(label)).toHaveValues([]);
+    await expect(ledger.getByRole('row', {name: new RegExp(reader)}).getByRole('cell', {name: '—'})).toBeVisible();
+    fullCsv = await downloadCsv(page, 'Download contacts CSV');
+    const full = parseCsv(fullCsv);
+    expect(full.find(row => row.email === contactEmail)?.[column]).toBe('Eastside');
+    expect(full.find(row => row.email === reader)?.[column]).toBe('');
 
     await page.getByText('Search contacts', {exact: true}).click();
     await page.getByLabel('Search by').selectOption('property');
@@ -73,8 +104,8 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
     await contact.getByRole('checkbox').check();
     await page.getByLabel('Bulk action').selectOption('export');
     await page.getByRole('button', {name: 'Apply to selection'}).click();
-    const selected = await downloadCsv(page, 'Download selected contacts CSV');
-    expect(selected).toEqual([expect.objectContaining({'email address': 'taylor@example.test', [column]: 'Eastside'})]);
+    selectedCsv = await downloadCsv(page, 'Download selected contacts CSV');
+    expect(parseCsv(selectedCsv)).toEqual([expect.objectContaining({'email address': contactEmail, [column]: 'Eastside'})]);
 
     const draft = await page.request.post(url + '/api/campaigns', {headers, data: {}});
     expect(draft.status()).toBe(201);
@@ -90,5 +121,38 @@ test('Fernleaf signup, crew ledger and Portland campaign scheduling', async ({pa
     }).toMatchObject([{timezone: example.storeTimezone, scheduledAt: '2032-07-15T15:00:00.000Z'}]);
   } finally {
     await runtime.close();
+  }
+
+  for (const [preset,csv,emailStatus] of [['mango',fullCsv,'subscribed'],['csv-non-subscribed',selectedCsv,'non-subscribed']] as const) {
+    const target = await kioskInstallation(false);
+    try {
+      const options = {Cookie:target.cookie,Origin:target.runtime.url};
+      const previewImport = (csv:string, preset:string) => target.call('/api/audience/import-preview', {files:[{name:'contacts.csv',csv,preset}]}, options).then(response => responseJson(response));
+      const ledger = () => target.call('/api/audience', undefined, options).then(response => responseJson(response));
+      expect(await ledger()).toEqual({contacts:[]});
+      if (preset === 'mango') {
+        const refused = await previewImport(csv, 'csv-non-subscribed');
+        expect(refused.rows[0].reason).toContain('Mango audience export');
+      } else {
+        const missing = await previewImport(csv, preset);
+        expect(missing.rows[0].warnings).toContain(`property_not_found: ${key}; property skipped`);
+      }
+      await responseJson(await target.call('/api/settings/properties', {key,label,type:'list',options:crews}, options), 201);
+      const preview = await previewImport(csv, preset);
+      expect(preview.counts.rejected).toBe(0);
+      if (preset === 'csv-non-subscribed') {
+        expect(preview.columns[0].mapping['property:'+key]).toBe('Property: '+key);
+        expect(preview.rows[0].warnings).toContainEqual(expect.stringContaining('Contact ID is not imported'));
+      } else {
+        expect(preview.warnings).toEqual([]);
+      }
+      const {job} = await responseJson(await target.call('/api/audience/imports', {fingerprint:preview.fingerprint}, options));
+      expect(job.state).toBe('completed');
+      expect((await ledger()).contacts).toContainEqual(expect.objectContaining({
+        email: contactEmail, displayName: 'Taylor Grounds', propertyValues: {[key]:'Eastside'}, emailStatus,
+      }));
+    } finally {
+      await target.runtime.close();
+    }
   }
 });

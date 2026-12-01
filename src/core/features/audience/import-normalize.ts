@@ -5,13 +5,14 @@ import type {IncumbentFile} from '../move-in/incumbent-policy';
 import { csvRows, parseCsv } from './csv';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
-import { resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
+import { exportedPropertyColumns, resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
 import { maxContactImportRows } from './import-limits';
 import { optOutLedger, optOutStatus, type OptOutLine } from './import-opt-out-lines';
 
 export type NormalizedImportRow = {
   file: string; row: number; email: string; phone: string; smsStatus: string; displayName: string; status: string; reason?: string; skipped?: string; warnings: string[];
   values: Record<string, string>; propertyColumns?:Record<string,string>; ledger?: AudienceSnapshot;
+  selectedExport?: true;
   sourceExtras?:SourceExtras;
   sourceAttestation?:PlannedAttestation;
   incumbent?: {id:string;evidenceAt:number;timeQuality:string;source:string;facts:Record<string,string>};
@@ -41,15 +42,31 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
     if (!(file.preset in presetStatuses)) throw new Error(`Unknown CSV preset: ${file.preset}`);
     const headers = csvRows(file.csv)[0] ?? [];
     const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping);
+    const propertyHeaders = exportedPropertyColumns(headers);
+    const mangoEncoding = headers.some(header => header.trim().toLowerCase() === '__mango_csv_encoding');
+    const selectedExport = headers.some(header => header.trim().toLowerCase() === 'contact id')
+      && mangoEncoding;
+    const consumed = new Set(Object.values(mapping).filter(Boolean).map(header => header.trim().toLowerCase()));
+    const skippedHeaders = file.preset === 'mango' ? [] : [
+      ...Object.values(propertyHeaders), ...(selectedExport ? ['Contact ID', 'Name', 'Email Address', 'Phone'] : []),
+    ].filter(header => !consumed.has(header.trim().toLowerCase()));
     columns.push({name:file.name,headers,mapping});
     for (const [index, original] of parseCsv(file.csv).entries()) {
       const values = { ...original };
       for (const [field, header] of Object.entries(mapping)) if(!field.startsWith('property:')||header)values[field] = original[header.trim().toLowerCase()] ?? '';
       let sourceRow:ReturnType<typeof csvSourceRow>|undefined;
       const propertyColumns=Object.fromEntries(Object.entries(mapping).filter(([key,header])=>key.startsWith('property:')&&header).map(([key,header])=>[key.slice(9),header]));
-      const row: NormalizedImportRow = {file:file.name,row:index+2,email:'',phone:'',smsStatus:'non-subscribed',displayName:'',status:file.preset==='mango'?(values.email_status || 'non-subscribed'):presetStatuses[file.preset],warnings:[],values,...(Object.keys(propertyColumns).length?{propertyColumns}:{})};
+      const row: NormalizedImportRow = {file:file.name,row:index+2,email:'',phone:'',smsStatus:'non-subscribed',displayName:'',status:file.preset==='mango'?(values.email_status || 'non-subscribed'):presetStatuses[file.preset],warnings:[],values,...(Object.keys(propertyColumns).length?{propertyColumns}:{}),...(selectedExport?{selectedExport:true}:{})};
       try {
         if (original.__parse_error) throw new Error(original.__parse_error);
+        if (file.preset !== 'mango' && original.ledger_json && mangoEncoding) {
+          throw new Error('Choose the Mango audience export preset to retain the consent ledger and restrictions.');
+        }
+        for (const header of skippedHeaders) {
+          if (original[header.trim().toLowerCase()]) row.warnings.push(header === 'Contact ID'
+            ? 'Contact ID is not imported. Mango matches by email or phone and assigns local IDs to new contacts.'
+            : `Column "${header}" is not mapped and will be skipped.`);
+        }
         // An opt-out whose address no contact holds carries only its portable identity (import-opt-out-lines).
         if(Object.hasOwn(sourcePresets,file.preset)){sourceRow=csvSourceRow(file.preset,original,values);Object.assign(values,sourceRow.values);row.status=sourceRow.status;if(sourceRow.unknown)row.warnings.push('Unknown source subscription state; kept non-subscribed.');}
         const optOuts = file.preset === 'mango' && values.ledger_json ? optOutLedger(JSON.parse(values.ledger_json)) : undefined;
@@ -58,6 +75,10 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           if(file.preset==='mango' && values.ledger_json)row.ledger=JSON.parse(values.ledger_json);
           row.email = canonicalEmail(values.email) ?? '';
           row.phone = canonicalPhone(values.phone) ?? '';
+          if (selectedExport && values.phone && !row.phone) {
+            throw new Error('Phone is not a single E.164 number. Use the full Mango audience export to transfer multiple phone numbers.');
+          }
+          if (selectedExport && values.email && !row.email) throw new Error('Email Address is invalid.');
           if (!row.email && !row.phone && !row.ledger?.tables.contact_phones?.length) throw new Error('An email address or E.164 phone number is required.');
           const smsStatus = (values.sms_status || 'non-subscribed').trim().toLowerCase().replace(/[_\s]+/g, '-');
           row.smsStatus = statusAliases[smsStatus] ?? smsStatus;

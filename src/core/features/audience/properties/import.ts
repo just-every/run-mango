@@ -1,7 +1,8 @@
 import type {NormalizedImportRow} from '../import-normalize';
 import type {AudienceSnapshot} from '../import-types';
 import type {PropertyDefinition} from './types';
-import {propertyFields} from './read';
+import {propertyFields,propertyPersonalisation} from './read';
+import {exportedPropertyColumns} from '../import-mapping';
 import {validateProperty} from './validation';
 import {changedProperties,changeRow} from './write';
 /** Each failed property is reported independently; contact and consent processing
@@ -11,8 +12,13 @@ export function importPropertyValues(row:NormalizedImportRow,definitions:Propert
   for(const key of Object.keys(row.propertyColumns??{})){
     const value=row.values['property:'+key],definition=definitions.find(d=>d.key===key);
     if(!definition){row.warnings.push(`property_not_found: ${key}; property skipped`);continue;}
-    try{fields[key]=validateProperty(definition,value,'import');}
-    catch(error){row.warnings.push(`${error instanceof Error?error.message:'property_invalid'}; property skipped`);}
+    try {
+      const input = row.selectedExport && definition.type === 'list' && value?.startsWith('[')
+        ? JSON.parse(value) : value;
+      fields[key] = validateProperty(definition,input,'import');
+    } catch {
+      row.warnings.push(`property_invalid_${definition.type}: ${key}; property skipped`);
+    }
   }
   return fields;
 }
@@ -23,5 +29,24 @@ export function appendImportProperties(snapshot:AudienceSnapshot,row:NormalizedI
   for(const change of changedProperties(definitions,before,fields,{kind:'import',label:`CSV import: ${row.file}`,reference})){
     change.source.column=mapping[change.key];
     snapshot.tables.contact_history.push(changeRow(String(snapshot.tables.contacts[0].id),change,now));
+  }
+}
+
+export function reportMangoPropertyColumns(row:NormalizedImportRow,definitions:PropertyDefinition[]) {
+  if (!row.ledger) return;
+  const columns = Object.entries(exportedPropertyColumns(Object.keys(row.values)))
+    .filter(([,header]) => row.values[header] !== '');
+  if (!columns.length) return;
+  const history = row.ledger.tables.contact_history.toSorted((a,b) =>
+    Number(a.occurred_at)-Number(b.occurred_at) || String(a.id).localeCompare(String(b.id)))
+    .map(({kind,detail}) => ({kind:String(kind),detail:String(detail)}));
+  const values = propertyPersonalisation(definitions,propertyFields({},history));
+  for (const [field,header] of columns) {
+    const key = field.slice(9);
+    if (!Object.hasOwn(values,key)) {
+      row.warnings.push(`Define property "${key}" in this installation to read its restored history. CSV display values are not imported separately.`);
+    } else if (values[key] !== row.values[header]) {
+      row.warnings.push(`Column "${header}" differs from the contact ledger. Only the ledger value is restored. Use rer export and import to transfer integration profiles.`);
+    }
   }
 }

@@ -12,3 +12,8 @@ export interface ProductConfig {
   };
   audiencePropertyColumns?: readonly string[];
 }
+
+export function readerSignupAccent(config: ProductConfig) {
+  const accent = config.readerSignup?.accentColor;
+  return accent && /^#[0-9a-f]{6}$/i.test(accent) ? accent : undefined;
+}

@@ -1,5 +1,6 @@
 import { productConfig } from '@/ext/config';
-import { propertyDefinitions, propertyFields, propertyPersonalisation } from './read';
+import { propertyDefinitions, propertyFields, readTypedProperty } from './read';
+import { formatProperty } from './validation';
 import type { PropertyDefinition } from './types';
 
 /** Installation-selected properties that appear on entry, the ledger and selected CSVs. */
@@ -14,7 +15,7 @@ export async function audiencePropertyColumns(db: D1Database) {
 }
 
 export async function withAudiencePropertyValues<T extends { id: string }>(
-  db: D1Database, contacts: T[], columns: PropertyDefinition[],
+  db: D1Database, contacts: T[], columns: PropertyDefinition[], selectionCsv = false,
 ): Promise<Array<T & { propertyValues?: Record<string, string | undefined> }>> {
   if (!columns.length || !contacts.length) return contacts;
   const ids = JSON.stringify(contacts.map(contact => contact.id));
@@ -33,8 +34,16 @@ export async function withAudiencePropertyValues<T extends { id: string }>(
     rows.push(row);
     changes.set(row.contact_id, rows);
   }
-  return contacts.map(contact => ({
-    ...contact,
-    propertyValues: propertyPersonalisation(columns, propertyFields(fields.get(contact.id) ?? {}, changes.get(contact.id) ?? [])),
-  }));
+  return contacts.map(contact => {
+    const values = propertyFields(fields.get(contact.id) ?? {}, changes.get(contact.id) ?? []);
+    const propertyValues = Object.fromEntries(columns.map(definition => {
+      const {value} = readTypedProperty(definition, values);
+      // Preserve a list choice containing its own separator, or a choice that
+      // could be mistaken for an array. Ordinary choices stay spreadsheet-readable.
+      const formatted = selectionCsv && Array.isArray(value) && value.some(choice => /[;]|^\[/.test(choice))
+        ? JSON.stringify(value) : formatProperty(definition, value);
+      return [definition.key, formatted];
+    }));
+    return {...contact, propertyValues};
+  });
 }

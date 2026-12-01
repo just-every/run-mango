@@ -44,7 +44,7 @@ export function createContactBulkRoutes(platform:Platform) {
     const job=await readBulkReceipt(db,c.req.param('id'));if(!job||job.action!=='export'||job.state!=='complete')return c.json({error:'export_not_ready'},409);
     const rows=(await db.prepare(`SELECT c.id,c.display_name,c.email,c.email_status,c.sms_status,(SELECT group_concat(phone_e164,'; ') FROM contact_phones WHERE contact_id=c.id) phones FROM contact_bulk_items i JOIN contacts c ON c.id=i.contact_id WHERE i.job_id=? AND i.state='succeeded' ORDER BY i.ordinal`).bind(job.id).all<{id:string} & Record<string,unknown>>()).results;
     const columns=await audiencePropertyColumns(db);
-    const contacts=await withAudiencePropertyValues(db,rows,columns);
+    const contacts=await withAudiencePropertyValues(db,rows,columns,true);
     const csv=encodeCsv([
       ['Contact ID','Name','Email Address','Phone','Email Marketing Status','SMS Marketing Status',...columns.map(column=>`Property: ${column.key}`)],
       ...contacts.map(row=>[row.id,row.display_name,row.email,row.phones,row.email_status,row.sms_status,...columns.map(column=>row.propertyValues?.[column.key])]),
