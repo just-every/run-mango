@@ -9255,11 +9255,11 @@
       "executable": false
     },
     "tests/audience-controls/audience-summary-journey.ts": {
-      "sha256": "ce24b89f25a00fb6ceebccb208646d819f8fe32e31becf12c65d3bdd28f1c280",
+      "sha256": "57218398d80efaf688085c457dae17921ea73b41dd32f6b6b5db01567bb46b28",
       "executable": false
     },
     "tests/audience-controls/bulk-browser.ts": {
-      "sha256": "7bb4164ac3c7f8243f7384d7ac776fa79f518d44939468233b426995d735c030",
+      "sha256": "49861ee0237d15ce92d47c0b8f2622186ea7acbcbaa96c3977fada012cec0e9d",
       "executable": false
     },
     "tests/audience-controls/bulk-fixture.ts": {
@@ -9279,7 +9279,7 @@
       "executable": false
     },
     "tests/audience-controls/campaign-activity-journey.ts": {
-      "sha256": "af5f134db52bbe776c6a62d386050c6a5951753eccf1f578747fd40facc503f6",
+      "sha256": "51099fb49ca5377d43fada450beabc4b0511e40350b5275f0c63626259561f10",
       "executable": false
     },
     "tests/audience-controls/channel-snapshot-journey.ts": {
@@ -10759,7 +10759,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "dc2500f5ddecee8e4213d4815be2d8a98d31f3f9a9bb6f21a1c3bfd20630235c",
+      "sha256": "04b9b26e328e0bdd37c4cab21e63b8df13ea9a284ed6ea3d51d9d689cb237cb5",
       "executable": false
     },
     "vite.site.config.ts": {

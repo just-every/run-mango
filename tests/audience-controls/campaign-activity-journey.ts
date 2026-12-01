@@ -103,7 +103,12 @@ export async function campaignActivityJourney(page: Page) {
           await button('Copy segment into draft').click();
           await expect(field('Audience conditions summary')).toContainText('Seed catalog');
           await expect(estimate).toContainText('1 eligible contact');
-          await button('Save full draft').click();
+          const [response] = await Promise.all([
+            page.waitForResponse(response => response.request().method() === 'PATCH'
+              && new URL(response.url()).pathname === `/api/campaign-revisions/${campaign.revisionId}`),
+            button('Save full draft').click(),
+          ]);
+          expect(response.status()).toBe(200);
           await expect(page.getByRole('status').filter({hasText:'Draft saved.'})).toBeVisible();
           await json(await site.call(`/api/campaign-revisions/${campaign.revisionId}`, {
             method:'PATCH', cookie, body:{inclusionRuleJson:spoofedLink},

@@ -73,6 +73,20 @@ export async function audienceSummaryJourney(page:Page,info:TestInfo) {
       meaning(await builder.innerText(),minimum,excludedZip);
       await expect(page.getByLabel('Live audience estimate',{exact:true})).toContainText('2 candidates · 1 eligible contact · 1 excluded contact');
     };
+    const loadEditor=async(navigate:()=>Promise<unknown>,minimum:number,excludedZip:string)=>{
+      const [estimate]=await Promise.all([
+        page.waitForResponse(response=>{
+          const request=response.request();
+          if(request.method()!=='POST'||new URL(response.url()).pathname!=='/api/campaign-authoring/audience')return false;
+          const body=request.postDataJSON();
+          return JSON.parse(body.inclusionRuleJson).predicates[0]?.value===minimum
+            && JSON.parse(body.exclusionRulesJson)[0]?.predicate.value===excludedZip;
+        }),
+        navigate(),
+      ]);
+      expect(estimate.status()).toBe(200);
+      await editor(minimum,excludedZip);
+    };
     const collection=async(minimum:number,excludedZip:string)=>{
       const list=await json(await site.call('/api/campaigns',{cookie}),200);
       const entry=list.campaigns.find((item:any)=>item.id===campaign.campaignId);
@@ -87,16 +101,22 @@ export async function audienceSummaryJourney(page:Page,info:TestInfo) {
       expect(f.edge.sends.filter(send=>send.body.subject===`${name}: what is growing this month`)).toEqual([]);
     };
     await saved(inclusion,exclusions);await selection(inclusion,exclusions,4);
-    await openPage(page,`${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`);await editor(2,'94102');
+    await loadEditor(()=>openPage(page,`${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`),2,'94102');
     await collection(2,'94102');await noAuthority();
     console.log('PROBE AUD-010 acceptance-1: saved nested rules -> authenticated collection and campaign row retain all conditions; one eligible customer 5, no delivery authority');
     await openPage(page,`${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`);
     await field('Include 1 value').fill('1');await field('Exclude 1 value').fill('94103');
-    await page.getByRole('button',{name:'Save full draft',exact:true}).click();
+    const [saveResponse]=await Promise.all([
+      page.waitForResponse(response=>response.request().method()==='PATCH'
+        && new URL(response.url()).pathname===`/api/campaign-revisions/${campaign.revisionId}`),
+      page.getByRole('button',{name:'Save full draft',exact:true}).click(),
+    ]);
+    expect(saveResponse.status()).toBe(200);
     await expect(page.getByRole('status').filter({hasText:'Draft saved.'})).toBeVisible();
     const changed:InclusionRule={...inclusion,predicates:[{...inclusion.predicates[0],value:1}]};
     const changedExclusions:ExclusionRule[]=[{...exclusions[0],predicate:{...exclusions[0].predicate,value:'94103'}}];
-    await saved(changed,changedExclusions);await reloadPage(page);await editor(1,'94103');
+    await saved(changed,changedExclusions);
+    await loadEditor(()=>reloadPage(page),1,'94103');
     await selection(changed,changedExclusions,0);await noAuthority();
     console.log('PROBE AUD-010 acceptance-2: edited numeric predicate and custom exclusion -> saved reload retains all and any, editor labels, values, comparison and 90-day window; sole eligible identity changes to customer 1');
     // Behaviour assertions above run at one width. These are the candidate's

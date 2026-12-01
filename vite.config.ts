@@ -46,9 +46,9 @@ export default defineConfig(async ({command, isPreview}): Promise<UserConfig> =>
  ...(process.env.MANGO_PREVIEW_OUT ? {environments: {client: {build: {outDir: `${process.env.MANGO_PREVIEW_OUT}/client`}}, ssr: {build: {outDir: `${process.env.MANGO_PREVIEW_OUT}/server`}}}} : {}),
  resolve: {alias: {'@': fileURLToPath(new URL('./src', import.meta.url))}},
  server: {host: '127.0.0.1', port: 15660, strictPort: true, allowedHosts: true,
-  // Fresh isolated fixtures observe current file stats, not delayed native
-  // watcher events from checkout creation. Actual source edits still reload.
-  ...(runtime === 'authoring' ? {watch: {usePolling: true}} : {}),
+  // Browser fixtures boot from a fixed checkout. Polling its sources in every
+  // isolated Vite process competes with the other fixtures for startup time.
+  ...(runtime === 'authoring' ? {watch: null} : {}),
   fs: {
   allow: ['src', 'public', 'node_modules', 'seed.json', ...fixtureSources, ...(authoringConfig ? [cacheDir] : [])],
   // An explicit deny list replaces Vite's defaults; retain its sensitive-file

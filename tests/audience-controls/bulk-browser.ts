@@ -7,6 +7,7 @@ import {openPage,reloadPage} from '../support/navigation';
 
 export async function bulkBrowserJourney(page:Page,info:TestInfo) {
   page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(60000);
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   const runtime=await authoringRuntime({suite:'contact-bulk',fixtureWorker:'tests/audience-controls/bulk-worker.ts',vars:(url:string)=>({MANGO_PUBLIC_BASE_URL:url})});
   try {
@@ -15,7 +16,7 @@ export async function bulkBrowserJourney(page:Page,info:TestInfo) {
     await page.context().addCookies([{name:localSessionCookieName(runtime.url),value:(await open.json()).token,url:runtime.url}]);
     const seeded=await request.post(`${runtime.url}/_bulk/seed`,{headers});expect(seeded.status()).toBe(200);
     const {people}=await seeded.json();
-    await openPage(page,`${runtime.url}/app/audience`);
+    await openPage(page,`${runtime.url}/app/audience`,{waitUntil:'domcontentloaded'});
     await page.getByText('Search contacts',{exact:true}).click();
     await page.getByRole('combobox',{name:'Search by',exact:true}).selectOption('property');
     await page.getByLabel('Property key',{exact:true}).fill('favourite');
