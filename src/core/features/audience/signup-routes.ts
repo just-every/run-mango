@@ -94,6 +94,8 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
   });
   routes.post('/subscribe', context => capture(context));
   routes.post('/join/:slug', async context => {
+    const origin = context.req.header('Origin');
+    if (origin && origin !== signupOrigin(platform,context.req.url)) return context.json({error:'invalid_origin'},403);
     const slug = landingSlug.safeParse(context.req.param('slug'));
     const page = slug.success ? await findPublishedLandingPage(db,slug.data) : null;
     return page ? capture(context,page) : missing(context);

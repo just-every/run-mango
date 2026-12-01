@@ -11,7 +11,7 @@ const tokenSchema = z.string().min(16).max(2048).regex(/^[A-Za-z0-9_.-]+$/);
 export async function landingReadAllowed(context: Context, platform: Platform) {
   const network = signupNetwork(context.req.header('CF-Connecting-IP') ?? '');
   if (!network) return platform.config.local === true;
-  const key = await sha256(`${platform.config.contactHashSalt}:signup:landing-read:${network}`);
+  const key = await sha256(`${platform.config.contactHashSalt}:signup:${network}`);
   return Boolean(await reserveSignupAllowance(platform.database.$client,`signup-landing-read:${key}`,'minute',60));
 }
 
@@ -20,7 +20,7 @@ async function downloadGrant(platform: Platform, token: string, slug?: string) {
   const now = new Date();
   const verified = await platform.publicTokens.verify(token,'consent-confirmation',now).catch(() => null);
   if (!verified) return null;
-  return authorizedLandingDownload(platform.database.$client,verified.id,await platform.publicTokens.digest(token),now.getTime(),slug);
+  return authorizedLandingDownload(platform.database.$client,verified.id,await sha256(token),now.getTime(),slug);
 }
 
 export async function confirmedLandingDownloadLink(platform: Platform, token: string) {

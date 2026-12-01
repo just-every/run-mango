@@ -3,8 +3,11 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {authoringRuntime} from '../campaign-authoring/browser-runtime.mjs';
 import {localSessionCookieName} from '../support/local-session';
 
-export async function kioskInstallation(challenge=true) {
-  const runtime=await authoringRuntime({suite:'kiosk',fixtureWorker:'tests/go-live/kiosk-worker.ts',startupTimeout:180000,vars:{KIOSK_TEST_CHALLENGE:challenge?'1':'0'}});
+export async function kioskInstallation(challenge=true, signupHost?: string) {
+  const runtime=await authoringRuntime({suite:'kiosk',fixtureWorker:'tests/go-live/kiosk-worker.ts',startupTimeout:180000,vars:url=>({
+    KIOSK_TEST_CHALLENGE:challenge?'1':'0',
+    ...(signupHost?{KIOSK_TEST_SIGNUP_ORIGIN:url.replace('127.0.0.1',signupHost)}:{}),
+  })});
   const control=async(path:string,body:unknown={})=>{
     const response=await fetch(runtime.url+path,{method:'POST',headers:{'X-Test-Token':runtime.token,'Content-Type':'application/json'},body:JSON.stringify(body)});
     expect(response.status).toBe(200);return response.json();

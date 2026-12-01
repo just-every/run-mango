@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 8 | 101 | 97 | 206 |
+| All | 35 | 184 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4219,7 +4219,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `FORM-001` | Hosted and embedded signup | target | partial | `src/core/features/audience/signup-routes.ts` · `tests/audience-import/signup.spec.ts` — “CONT-003/009 public signup remains pending until single-use expiring confirmation and records source time method IP”; “CONT-007/009 signed SMS signup confirms once; linked STOP is durable and HELP/START cannot subscribe or duplicate replies” | The cited signup journey asserts pending consent, one confirmation, replay and expiry. It does not assert an embedded-origin refusal or absence of campaign/flow authority after submission; the old evidence set has no embed-origin journey. Missing public-door journey: “Hosted and embedded signup — complete acceptance”, covering the unasserted outcomes above. |
 | `FORM-002` | Popups, flyouts and full-page forms | target | missing |  | not implemented |
 | `FORM-003` | Multi-step capture and incentives | target | missing |  | not implemented |
-| `FORM-004` | Landing pages | target | missing |  | not implemented |
+| `FORM-004` | Landing pages | target | partial | `tests/go-live/landing-signup.journeys.ts` exercises operator publishing, public signup on a locally configured subdomain, landing-page consent attribution, and PDF access only after affirmative email confirmation. `tests/portability.spec.ts` covers local export and restore of pages, capture links, and PDF bytes. | The deployed origin or configured custom hostname serves the page. Live custom-subdomain DNS and automatic TLS remain unverified. |
 | `FORM-005` | Form performance and tests | target | missing |  | not implemented |
 | `FORM-006` | Referral program | target | missing |  | not implemented |
 | `FORM-007` | Abuse resistance | target | partial | `src/core/features/audience/signup-security.ts` · `tests/audience-import/signup.spec.ts` — “CONT-009 durable signup limits, body bounds, honeypot and concurrent destination claim prevent extra provider calls”; “CONT-003 a stale or missing rendered disclosure cannot capture changed sender consent” | The cited signup test asserts body/disclosure rejection, honeypot no-mail, duplicate mail and durable network refusal. It does not assert every sender-before-claim guard, network normalization/restart/counter ceiling, Turnstile action/hostname/reuse/failure mode or status-free acknowledgment for all protected address states; additional challenge tests exist outside the old Evidence cell. Missing public-door journey: “Abuse resistance — complete acceptance”, covering the unasserted outcomes above. |
