@@ -34,7 +34,12 @@ export function createAudienceImportRoutes(platform: Platform) {
     // SMS columns are offered only where text messages are enabled.
     fields:Object.keys(defaultMapping).filter(id=>platform.sms||!id.startsWith('sms_')).map(id=>({id,label:id.replaceAll('_',' ')})).concat((await propertyDefinitions(platform.database.$client)).map(d=>({id:'property:'+d.key,label:`${d.label} (${d.type==='money'?'USD money':d.type})` })))});
   });
-  routes.get('/audience/signup/refusals',async context=>context.json({...await readSignupRefusals(platform.database.$client),challengeConfigured:Boolean(platform.config.signupTurnstile)}));
+  routes.get('/audience/signup/refusals',async context=>{
+    const [report, settings] = await Promise.all([readSignupRefusals(platform.database.$client), loadSignupSettings(platform)]);
+    const challengeConfigured = Boolean(platform.config.signupTurnstile);
+    return context.json({...report,challengeConfigured,popupVerificationUnavailable:
+      settings.popupDismissDays != null && settings.popupChallengeEnabled && !challengeConfigured});
+  });
   routes.get('/audience/signup',async context=>{
     const origin=platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl;
     const url=new URL('/subscribe',origin).toString();
@@ -45,6 +50,8 @@ export function createAudienceImportRoutes(platform: Platform) {
       url,
       embed:`<iframe src="${url}" title="Subscribe to the newsletter" width="100%" height="560" style="border:0"></iframe>`,
       popupDismissDays:settings.popupDismissDays ?? null,
+      popupChallengeEnabled:settings.popupChallengeEnabled,
+      challengeConfigured:Boolean(platform.config.signupTurnstile),
       popupEmbed:settings.popupDismissDays != null && settings.embedOrigins.length
         ? `<script async src="${new URL('/subscribe/popup.js', origin)}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
         : null,

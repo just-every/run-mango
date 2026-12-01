@@ -13,6 +13,8 @@ type SignupToolsData = {
   kioskEnabled:boolean;
   kioskDeviceLabel:string;
   popupDismissDays: number | null;
+  popupChallengeEnabled: boolean;
+  challengeConfigured: boolean;
   popupEmbed: string | null;
 };
 
@@ -78,7 +80,7 @@ export function AudienceSignupTools() {
           </div>
         </div>
       </div>
-      <SignupSettingsForm challengeEnabled={data.challengeEnabled} kioskEnabled={data.kioskEnabled} kioskDeviceLabel={data.kioskDeviceLabel} frequencyDisclosure={data.frequencyDisclosure} embedOrigins={data.embedOrigins} popupDismissDays={data.popupDismissDays} saved={reload} />
+      <SignupSettingsForm challengeEnabled={data.challengeEnabled} kioskEnabled={data.kioskEnabled} kioskDeviceLabel={data.kioskDeviceLabel} frequencyDisclosure={data.frequencyDisclosure} embedOrigins={data.embedOrigins} popup={{dismissDays:data.popupDismissDays, challengeEnabled:data.popupChallengeEnabled, challengeConfigured:data.challengeConfigured}} saved={reload} />
       {popupEmbed ? <section className="signup-settings-form" aria-labelledby="exit-intent-popup-title">
         <label className="audience-signup-snippet">
           <span>Popup script</span>

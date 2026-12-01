@@ -58,12 +58,48 @@ test('[FORM-002] configured desktop exit popup contains focus, remembers dismiss
     await json(await site.call('/api/settings/opt-in/hosted', {method:'PUT', cookie, body:{mode:'single'}}), 200);
     await settings.getByLabel('Allowed embed origins').fill(allowed.url);
     await settings.getByRole('checkbox', {name:'Enable desktop exit-intent popup'}).check();
+    const requireVerification = settings.getByRole('checkbox', {name:'Require visitor verification on the popup'});
+    await expect(requireVerification).toBeChecked();
     const days = 2;
     await settings.getByLabel('Days to hide after dismissal').fill(String(days));
     await settings.getByRole('button', {name:'Save signup settings'}).click();
     const publishedSnippet = page.getByRole('textbox', {name:'Popup script', exact:true});
     await expect(publishedSnippet).toBeVisible();
     snippet = await publishedSnippet.inputValue();
+
+    const unavailable = await visitor.newPage();
+    try {
+      await unavailable.goto(allowed.url);
+      await exitAtTop(unavailable);
+      const blockedForm = unavailable.frameLocator('dialog iframe');
+      await expect(blockedForm.getByRole('alert')).toContainText('Signup verification is unavailable');
+      await expect(blockedForm.getByRole('button', {name:'Request confirmation'})).toHaveCount(0);
+    } finally { await unavailable.close(); }
+    const offered = await json(await site.call('/subscribe/info'), 200);
+    const blockedSignup = await site.call(popupUrl(allowed.url), {
+      method:'POST', headers:{'CF-Connecting-IP':'192.0.2.178'},
+      body:{email:'blocked@example.test',consent:true,disclosure:JSON.stringify({disclosure:offered.disclosure,popup:true})},
+    });
+    expect(await json(blockedSignup, 503)).toMatchObject({error:'popup_verification_unavailable'});
+    expect(await site.count('audience_signup_requests')).toBe(0);
+    await openPage(page, site.runtime.url + '/app');
+    await expect(page.getByRole('alert', {name:'Signup popup verification'})).toBeVisible();
+
+    const author = await site.open('popup-author@example.test', 'popup-author');
+    await json(await site.call('/api/operators/popup-author/role', {method:'PUT', cookie, body:{role:'author'}}), 200);
+    const unauthorizedChange = await site.call('/api/audience/signup', {
+      method:'PUT', cookie:author, body:{frequencyDisclosure:'Weekly',popupChallengeEnabled:false},
+    });
+    expect(await json(unauthorizedChange, 403)).toMatchObject({error:'challenge_change_owner_or_admin_required'});
+    expect(await json(await site.call('/api/audience/signup', {cookie}), 200)).toMatchObject({
+      popupChallengeEnabled:true, frequencyDisclosure:offered.frequencyDisclosure, embedOrigins:[allowed.url],
+    });
+    await openPage(page, site.runtime.url + '/app/audience');
+    await requireVerification.uncheck();
+    await settings.getByRole('button', {name:'Save signup settings'}).click();
+    await expect(settings.getByRole('status')).toContainText('Signup settings saved');
+    const challengeChanges = await site.rows("SELECT actor_id,detail_json FROM lifecycle_audit_entries WHERE action='signup.challenge.changed'");
+    expect(challengeChanges).toEqual([{actor_id:'go-live-owner', detail_json:JSON.stringify({challengeEnabled:true,popupChallengeEnabled:false})}]);
 
     const blocked = shop.waitForResponse(response => response.url() === loader);
     await shop.goto(unlisted.url);
@@ -135,6 +171,8 @@ test('[FORM-002] configured desktop exit popup contains focus, remembers dismiss
     const contact = () => site.call('/api/contacts/search?address=' + encodeURIComponent(destination), {cookie})
       .then(response => json(response, 200)).then(result => result.contacts[0]);
     expect(await contact()).toMatchObject({email:destination, emailStatus:'pending'});
+    const evidence = await site.rows("SELECT capture_method,capture_source,confirmation_required FROM consent_evidence");
+    expect(evidence).toEqual([{capture_method:'exit-intent-popup',capture_source:site.runtime.url + popupUrl(allowed.url),confirmation_required:1}]);
     const matching = edge.sends.filter(send => send.to === destination);
     expect(matching).toHaveLength(1);
     const content = matching[0].body.content.find((part: {type:string}) => part.type === 'text/plain').value;

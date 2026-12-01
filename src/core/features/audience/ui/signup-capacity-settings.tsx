@@ -18,7 +18,7 @@ export function SignupCapacitySettings() {
       {data.allowances.map(level=><Allowance key={`${level.name}:${level.value}:${level.scheduled?.value}`} level={level} save={save}/>)}
       <p>Confirmation reservations per destination per UTC day: {data.destinationPerDay}. Floor 3 · Ceiling 3 (fixed).</p>
     </>}
-    {signup.data?<SignupSettingsForm {...signup.data} popupDismissDays={undefined} saved={signup.reload}/>:null}
+    {signup.data?<SignupSettingsForm {...signup.data} saved={signup.reload}/>:null}
     {notice?<p role="status">{notice}</p>:null}
   </section>;
 }

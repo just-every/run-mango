@@ -1,7 +1,7 @@
 import {eraseFixture} from './erase';
 import { test, expect } from '@playwright/test';
 import { native } from './native';
-import { createSignupRoutes, signupDescription } from '../../src/core/features/audience/signup-routes';
+import { createSignupRoutes, loadSignupDescription, signupDescription } from '../../src/core/features/audience/signup-routes';
 import { createAudiencePublicRoutes } from '../../src/core/features/audience/public-routes';
 
 // Each case boots a native Worker and exercises the complete admission path.
@@ -111,10 +111,28 @@ test('security: sender and Turnstile preflight fail closed before contact storag
    globalThis.fetch=async (input,init)=>new URL(input instanceof Request ? input.url : String(input)).hostname === 'challenges.cloudflare.com' ? reply===null ? Promise.reject(new Error('unavailable')) : Response.json(reply) : original(input,init);
    expect((await call('bad@example.test','192.0.2.45',{'cf-turnstile-response':crypto.randomUUID()})).status).toBe(400);expect(await snapshot(h.f.db)).toEqual(before);
   }
-  globalThis.fetch=async(input,init)=>{if(new URL(input instanceof Request ? input.url : String(input)).hostname !== 'challenges.cloudflare.com')return original(input,init);const form=new URLSearchParams(await new Request(input,init).text());expect(form.get('secret')).toBe('test-secret');expect(['good-token','expired-token']).toContain(form.get('response'));return Response.json({success:true,challenge_ts:new Date(Date.now()-(form.get('response')==='expired-token'?301000:0)).toISOString(),action:'newsletter-signup',hostname:'mango.example.test'});};
+  globalThis.fetch=async(input,init)=>{if(new URL(input instanceof Request ? input.url : String(input)).hostname !== 'challenges.cloudflare.com')return original(input,init);const form=new URLSearchParams(await new Request(input,init).text());expect(form.get('secret')).toBe('test-secret');expect(['good-token','expired-token','popup-token']).toContain(form.get('response'));return Response.json({success:true,challenge_ts:new Date(Date.now()-(form.get('response')==='expired-token'?301000:0)).toISOString(),action:'newsletter-signup',hostname:'mango.example.test'});};
   expect((await call('valid@example.test','192.0.2.46',{'cf-turnstile-response':'good-token'})).status).toBe(202);expect(h.f.outbound).toHaveLength(1);
   expect((await call('expired@example.test','192.0.2.46',{'cf-turnstile-response':'expired-token'})).status).toBe(400);
   expect((await call('reused@example.test','192.0.2.46',{'cf-turnstile-response':'good-token'})).status).toBe(400);expect(h.f.outbound).toHaveLength(1);
+  await test.step('a new popup requires a fresh challenge even with hosted verification disabled', async () => {
+    const storefront = 'https://storefront.example.test';
+    await h.f.db.prepare(`INSERT INTO signup_settings(id,frequency_disclosure,updated_by,updated_at,embed_origins,challenge_enabled,popup_dismiss_days)
+      VALUES('newsletter','Monthly','fixture-owner',1,?,0,7)`).bind(JSON.stringify([storefront])).run();
+    const app = createSignupRoutes(h.f.services.audienceService, h.f.platform, h.f.db);
+    const info = await loadSignupDescription(h.f.platform, undefined, true);
+    expect(info.turnstileSiteKey).toBe(h.f.platform.config.signupTurnstile?.siteKey);
+    const submitPopup = (email: string, token?: string) => app.request('/subscribe?' + new URLSearchParams({popup:storefront}), {
+      method:'POST', headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.47'},
+      body:JSON.stringify({email,consent:true,disclosure:info.disclosure,'cf-turnstile-response':token}),
+    });
+    expect((await submitPopup('popup-missing@example.test')).status).toBe(400);
+    expect((await submitPopup('popup-accepted@example.test','popup-token')).status).toBe(202);
+    expect((await submitPopup('popup-replayed@example.test','popup-token')).status).toBe(400);
+    expect(h.f.outbound).toHaveLength(2);
+    expect(await h.f.db.prepare("SELECT email,email_status FROM contacts WHERE email LIKE 'popup-%'").all().then(result=>result.results))
+      .toEqual([{email:'popup-accepted@example.test',email_status:'pending'}]);
+  });
   }finally{globalThis.fetch=original;}
  }finally{await h.close();}
 });

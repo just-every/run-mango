@@ -14,9 +14,9 @@ In **Audience → Hosted form and embed**, add the storefront under **Allowed em
 
 The popup opens when a desktop mouse pointer leaves through the top of the page. Visitors can close it with **Close** or **Escape**. The browser remembers a dismissal for the chosen number of days. After an accepted submission it keeps the popup hidden on that storefront while its site data is retained. Clearing site data resets that preference.
 
-The popup uses the same newsletter disclosure and verification settings as the hosted form and always requires email confirmation. Mango records the capture as an exit-intent popup and keeps the storefront origin with the consent evidence. Removing the origin or disabling the popup blocks new loads there.
+The popup uses the hosted form's newsletter disclosure and always requires email confirmation. Visitor verification is on by default. Configure both Turnstile keys to accept popup signups, or have an Owner or Admin turn off verification for the popup in signup settings. Mango records that change in Activity. Removing an allowed origin or disabling the popup blocks new loads and submissions there.
 
-Migration 0112 adds the popup setting. Existing installations start with the popup disabled and keep their saved signup settings and allowed origins.
+Mango records the capture as an exit-intent popup and keeps the storefront origin with the consent evidence. Existing installations start with the popup disabled and keep their saved hosted-form settings and allowed origins.
 
 ## What a visitor sees
 

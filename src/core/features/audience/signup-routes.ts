@@ -24,9 +24,10 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
 export async function loadSignupDescription(platform: Platform, saved?: Awaited<ReturnType<typeof loadSignupSettings>>, popup = false) {
   const settings = saved ?? await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
-  if(!settings.challengeEnabled)delete description.turnstileSiteKey;
+  const challengeEnabled = popup ? settings.popupChallengeEnabled : settings.challengeEnabled;
+  if(!challengeEnabled)delete description.turnstileSiteKey;
   const kioskEnabled = !popup && settings.kioskEnabled;
-  return {...description,sms:popup ? undefined : description.sms,challengeEnabled:settings.challengeEnabled,kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,
+  return {...description,sms:popup ? undefined : description.sms,challengeEnabled,kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,
     disclosure:kioskEnabled ? JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel})
       : popup ? JSON.stringify({disclosure:description.disclosure,popup:true}) : description.disclosure};
 }
@@ -69,6 +70,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       return context.json({error:'rate_limited',detail:'Too many signups right now. Please try again in a few minutes.'},429);
     };
     if(description.kioskEnabled&&!platform.config.signupTurnstile)return context.json({error:'kiosk_verification_unavailable',detail:'This kiosk needs verification configured before it can accept signups.'},503);
+    if(popup&&description.challengeEnabled&&!description.turnstileSiteKey)return context.json({error:'popup_verification_unavailable',detail:'Signup verification is unavailable. Please try again later.'},503);
     const ip = context.req.header('CF-Connecting-IP') ?? '';
     const network = signupNetwork(ip);
     if (!network) return context.json({ error: 'client_ip_required' }, 400);

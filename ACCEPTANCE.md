@@ -2661,8 +2661,8 @@ Core · target · **partial** · From FORM-008 · Cites BASE-ROLE-001, BASE-AUDI
 4. Key configuration is all-or-nothing; the documented challenge protocol bounds token length and verification time and checks action and hostname.
 5. The carrier journey reads new-form defaults, allowed/denied toggles, activity and failed token replay.
 
-**Evidence.** `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-capacity-journey.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/portability.spec.ts`
-**Gap.** Hosted/kiosk challenge defaults, toggles, token replay and missing-key warning are exercised. Popup/flyout/full-page/landing carriers and their provisioning proof remain open; RL-103 preserves all those obligations.
+**Evidence.** `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-capacity-journey.ts` · `tests/go-live/signup-popup.journeys.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/portability.spec.ts`
+**Gap.** Hosted and kiosk challenges retain their defaults. The desktop popup defaults to verification even when hosted verification is off, blocks intake and surfaces a Home warning when keys are missing, and restricts changes to Owners and Admins with audit. The server proof covers expired, missing and replayed tokens at a test network boundary. Flyout, full-page and landing carriers and hosted provisioning proof remain open under RL-103.
 
 #### FORM-009 — Kiosk and event forms
 

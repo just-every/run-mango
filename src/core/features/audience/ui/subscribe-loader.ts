@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 export const loadSubscribeInfo = createServerFn({ method: 'GET' })
-  .inputValidator((input: unknown) => typeof input === 'string' ? input : undefined)
+  .validator((input: unknown) => typeof input === 'string' ? input : undefined)
   .handler(async ({data}) => {
     const [{currentPlatform}, {loadSignupDescription}, {loadSenderSettings}] = await Promise.all([
       import('@/core/app/request-platform'), import('@/core/features/audience/signup-routes'),

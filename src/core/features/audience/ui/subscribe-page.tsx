@@ -18,6 +18,7 @@ export type SubscribeInfo = {
   frequencyDisclosure: string;
   disclosure: string;
   privacyNote: string;
+  challengeEnabled?: boolean;
   turnstileSiteKey?: string;
 };
 
@@ -33,6 +34,7 @@ export function SubscribePage({info, popupOrigin}:{info:SubscribeInfo; popupOrig
 }
 
 function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; popupOrigin?: string }) {
+  const verificationUnavailable = Boolean(popupOrigin && info.challengeEnabled && !info.turnstileSiteKey);
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
   const sms=channel==='sms'&&info.sms;
@@ -48,7 +50,7 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
   const [error, setError] = useState<string>();
   const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const confirmation = useRef<HTMLParagraphElement>(null);
+  const popupStatus = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {setReady(true);if(info.sms&&new URLSearchParams(window.location.search).get('channel')==='sms')setChannel('sms');}, [info.sms]);
   useEffect(() => {
@@ -61,7 +63,7 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
     const focusLast = (event: MessageEvent) => {
       if (event.origin !== popupOrigin || event.source !== window.parent || event.data !== 'mango:signup-popup:focus-last') return;
       const controls = document.querySelectorAll<HTMLElement>('.subscribe-form :is(input, button):not(:disabled, [tabindex="-1"])');
-      (confirmation.current ?? controls[controls.length - 1])?.focus();
+      (popupStatus.current ?? controls[controls.length - 1])?.focus();
     };
     document.addEventListener('keydown', escape);
     window.addEventListener('message', focusLast);
@@ -72,7 +74,7 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
     };
   }, [ready, popupOrigin]);
   useEffect(() => {
-    if (popupOrigin && message) confirmation.current?.focus();
+    if (popupOrigin && message) popupStatus.current?.focus();
   }, [popupOrigin, message]);
 
   const submit = async () => {
@@ -111,7 +113,7 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
 
   const success = message ? (
     <div className="subscribe-success">
-      <p ref={confirmation} className="subscribe-confirmation" role="status" tabIndex={popupOrigin ? -1 : undefined}>{message}</p>
+      <p ref={popupStatus} className="subscribe-confirmation" role="status" tabIndex={popupOrigin ? -1 : undefined}>{message}</p>
       <Art label="An envelope with a Mango stamp, postmarked yes" className="subscribe-success-art">
         <Envelope className="subscribe-success-envelope" seed={71} postmark={{ rim: 'YES' }} lines={false} />
       </Art>
@@ -125,7 +127,7 @@ function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; p
         <h1 id="subscribe-title" className="standalone-title">{sms?info.sms!.programme:'Get the newsletter'}</h1>
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
         <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}</p>
-        {popupOrigin && success ? success : <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>
+        {verificationUnavailable ? <p ref={popupStatus} className="inline-error" role="alert" tabIndex={-1}>Signup verification is unavailable. Please try again later.</p> : popupOrigin && success ? success : <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>
           {info.sms?<label>Channel<select value={channel} onChange={event=>{setChannel(event.target.value as 'email'|'sms');setConsent(false);}}><option value="email">Email</option><option value="sms">SMS · {info.sms.programme}</option></select></label>:null}
           {sms?<><label>Phone (required)<Field name="phone" label="Phone" required validate={()=>/^\+61\d{9}$/.test(phone.trim())?undefined:'Enter an Australian E.164 mobile number, such as +61412345678.'}><input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+61412345678" required /></Field></label><label>Your current time zone (required)<Field name="timeZone" label="Time zone" required><input value={timeZone} onChange={event=>setTimeZone(event.target.value)} placeholder="Australia/Brisbane" required /></Field></label><p>Sender {info.sms!.sender} · {info.sms!.jurisdiction}</p></>:<label>
             <span>Email address (required)</span>
