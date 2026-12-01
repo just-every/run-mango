@@ -2874,7 +2874,7 @@ Core · target · **partial** · Rules D-1
 4. With no remaining item, the chosen hide-or-skip behavior applies.
 
 **Evidence.** `tests/go-live/bestseller-grid-journey.ts`
-**Gap.** The newsletter builder ranks up to six Shopify products by recorded units from qualifying orders in the preceding 90 days. The local provider fixture exercises live price refresh, stock, publication and host exclusions, HTML and plain text, and both empty-grid outcomes after approval. Cart and checkout items, viewed products, new arrivals, recently viewed, frequently bought together, purchase-history personalization and live provider acceptance remain unproved.
+**Gap.** The newsletter builder ranks up to six Shopify products by recorded units from qualifying orders in the preceding 90 days. The local provider fixture exercises live price refresh, stock, publication and host exclusions, HTML and plain text, and both empty-grid outcomes after approval. It also exercises catalog outage refusal for email test sends while SMS test sends remain available. A product sync records storefront and image hosts for the verified Shopify shop, including after a restore. Cart and checkout items, viewed products, new arrivals, recently viewed, frequently bought together, purchase-history personalization and live provider acceptance remain unproved.
 
 #### BUILD-007 — Coupons
 

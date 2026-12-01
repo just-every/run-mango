@@ -1,5 +1,5 @@
 import {liveCatalogValues} from '@/core/features/campaigns/catalog-values';
-import {catalogBlocks,insertCatalogHtml,catalogTextValues} from '@/core/features/campaigns/catalog-blocks';
+import {catalogBlocks,insertCatalogHtml,catalogTextValues,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
 import { textLinkDestinations } from '@/core/features/campaigns/message-links';
 import { demoLinkOrigin } from '@/core/features/bootstrap/demo-links';
 import { inspectEmailHtml } from '@/core/features/campaigns/email-html-policy';
@@ -23,13 +23,21 @@ export function blockedLinkHosts(destinations: Array<{destination: string; inspe
 }
 
 /** Review, approval and test-send inspect the same transmitted destinations. */
-export async function inspectRevisionLinks(snapshot: LinkCheckInput, platform: LifecyclePlatform, inspect?:InspectDestination) {
-  const inspectDestination=inspect??await messageDestinationInspector(platform);
+export async function inspectRevisionLinks(snapshot: LinkCheckInput, platform: LifecyclePlatform, options:{inspect?:InspectDestination;catalog?:CatalogRenderings}={}) {
+  const inspectDestination=options.inspect??await messageDestinationInspector(platform);
   const demoOrigin = demoLinkOrigin(platform.config);
-  if(catalogBlocks(snapshot.revision.emailBody).length){try{const values=await liveCatalogValues(platform,snapshot.revision.emailBody,new Date(),inspectDestination);snapshot={...snapshot,revision:{...snapshot.revision,emailBody:insertCatalogHtml(snapshot.revision.emailBody,values),emailText:catalogTextValues(snapshot.revision.emailText,values)}};const issues=inspectEmailHtml(snapshot.revision.emailBody,undefined,demoOrigin).issues;if(issues.length)return [{destination:'Catalog presentation',inspection:{ok:false,detail:issues.join(' ')}}];}catch{return [{destination:'Catalog products',inspection:{ok:false,detail:'The catalog values could not be read.'}}];}}
+  let revision=snapshot.revision;
+  if(catalogBlocks(revision.emailBody).length){
+    try{
+      const values=options.catalog??await liveCatalogValues(platform,revision.emailBody,new Date(),inspectDestination);
+      revision={...revision,emailBody:insertCatalogHtml(revision.emailBody,values),emailText:catalogTextValues(revision.emailText,values)};
+      const issues=inspectEmailHtml(revision.emailBody,undefined,demoOrigin).issues;
+      if(issues.length)return [{destination:'Catalog presentation',inspection:{ok:false,detail:issues.join(' ')}}];
+    }catch{return [{destination:'Catalog products',inspection:{ok:false,detail:'The catalog values could not be read.'}}];}
+  }
   const destinations = new Set(snapshot.links.map(link => link.destinationUrl));
-  for (const destination of inspectEmailHtml(snapshot.revision.emailBody, undefined, demoOrigin).destinations) destinations.add(destination);
-  const authored = `${snapshot.revision.emailBody}\n${snapshot.revision.emailText}\n${snapshot.revision.smsBody}`;
+  for (const destination of inspectEmailHtml(revision.emailBody, undefined, demoOrigin).destinations) destinations.add(destination);
+  const authored = `${revision.emailBody}\n${revision.emailText}\n${revision.smsBody}`;
   for (const destination of textLinkDestinations(authored)) destinations.add(destination);
   return Promise.all([...destinations].map(async destination => ({destination,inspection:await inspectDestination(destination)})));
 }

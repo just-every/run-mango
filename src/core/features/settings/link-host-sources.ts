@@ -4,19 +4,19 @@ import {socialNetworks} from '@/core/shared/social-networks';
 const social=socialNetworks.map(network=>network.host);
 const originals=new WeakMap<object,string[]>();
 export function originalLinkHosts(platform:Pick<Platform,'config'>){let saved=originals.get(platform.config);if(!saved){saved=[...platform.config.allowedLinkHosts];originals.set(platform.config,saved);}return saved;}
-function urlHost(value:unknown){if(value instanceof URL)value=value.href;if(typeof value!=='string')return;try{const url=new URL(value);if(url.protocol==='https:'&&!url.username&&!url.password)return url.hostname;}catch{}}
+function urlHost(value:unknown){if(value instanceof URL)value=value.href;if(typeof value!=='string')return;try{const url=new URL(value);if(url.protocol==='https:'&&!url.username&&!url.password&&!url.hostname.includes('*'))return url.hostname;}catch{}}
 export async function derivedHostSources(platform:Pick<Platform,'config'|'database'|'commerce'>,refreshCatalog=false){
  const rows:HostSource[]=[{host:platform.config.publicBaseUrl.hostname,source:'Deployment host',sourceId:'deployment'},...social.map(host=>({host,source:'Social defaults',sourceId:'social-defaults'}))];
  const module=platform.config.modules?.commerce;
  const db=platform.database.$client;
- if(module?.enabled&&platform.commerce?.capabilities().provider==='shopify'){
-  const host=urlHost(module.config?.storeUrl);
-  if(host)rows.push({host,source:'Configured Shopify connection host',sourceId:'shopify-configuration'});
-  const sourceId='shopify-catalog', source='Shopify catalog';
+ const shop=module?.enabled&&platform.commerce?.capabilities().provider==='shopify'?urlHost(module.config?.storeUrl):undefined;
+ if(shop){
+  rows.push({host:shop,source:'Configured Shopify connection host',sourceId:'shopify-configuration'});
+  const sourceId='shopify-catalog:'+shop, source='Shopify catalog';
   if(refreshCatalog){
    const products=await db.prepare(`SELECT DISTINCT json_extract(payload,'$.catalog.url') url,
      json_extract(payload,'$.catalog.image.url') image FROM source_records WHERE provider='shopify' AND source_type='product'
-     AND json_type(payload,'$.catalog')='object'`).all<{url:string|null;image:string|null}>();
+     AND json_extract(payload,'$.catalogShop')=?`).bind(shop).all<{url:string|null;image:string|null}>();
    const hosts=new Set(products.results.flatMap(product=>[urlHost(product.url),urlHost(product.image)]));
    for(const catalogHost of hosts)if(catalogHost)rows.push({host:catalogHost,source,sourceId});
   }else{

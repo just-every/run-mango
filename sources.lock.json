@@ -1003,7 +1003,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "12b3117219219d521573af57916e7b09166c0a30082aabbff2869441d72ef3e9",
+      "sha256": "93d65a1d2f343421600b0003cfea2fa445d4ccb09e77f24dce68a86f2584827a",
       "executable": false
     },
     "agent-surface.json": {
@@ -1039,7 +1039,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a053ef6d51aed83c1cd5b4c35a3a10054d81075c9566427e25b56397ee149ba0",
+      "sha256": "aa3a99ca7cd1bc44cbaa9fdfbf61c5eced58a1108aabb70da0fa941d60d7c0f0",
       "executable": false
     },
     "DEMO.md": {
@@ -5287,7 +5287,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/link-checks.ts": {
-      "sha256": "ed7c0ac81fc7c6dac89729cbe9e696dfcc0473ba121fe33eedb2b2f277bdca54",
+      "sha256": "1e1fa65129cd16d5f29f00f9cc5aec34e8225f788faee3a2f87ce2e83de91120",
       "executable": false
     },
     "src/core/features/lifecycle/marketing-history.ts": {
@@ -5295,7 +5295,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/message-renderer.ts": {
-      "sha256": "99baf30ee4f6be4943035eec697af171e0025c10c45ba91ae79c805ee4cb7c4f",
+      "sha256": "f52d8919700b94611e4b9a1564494a92f0aacb98177b37c35b3b3acddd6b8bd7",
       "executable": false
     },
     "src/core/features/lifecycle/message-tracking.ts": {
@@ -5387,7 +5387,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/test-send.ts": {
-      "sha256": "c636133c7ec10136303fc526dee250c331528172919e42e125476648656a2b84",
+      "sha256": "f17dcda16b585f99edca166c6fa20e475ca5b4708a0f22c4fd867b881f4096ec",
       "executable": false
     },
     "src/core/features/lifecycle/tracked-link-policy.ts": {
@@ -5719,7 +5719,7 @@
       "executable": false
     },
     "src/core/features/settings/link-host-sources.ts": {
-      "sha256": "81a7545df9739757f3d975a12a351b8c6371053c91324aaa4fdaa6c9b4e2c6f1",
+      "sha256": "9b82ff517e30bfac663c7eff42cbc5a64d4b52efc5cc279425f364033d78df27",
       "executable": false
     },
     "src/core/features/settings/link-hosts-validation.ts": {
@@ -6195,7 +6195,7 @@
       "executable": false
     },
     "src/core/platform/adapters/shopify.ts": {
-      "sha256": "6c175eeee2818da20db843af2b2cf9ff48e757b3c6e844727796bf5269d5137c",
+      "sha256": "c741a8b7cf3a09c1b60f30d32b9d6b3713727007dc3e791ca7bbb797767f6135",
       "executable": false
     },
     "src/core/platform/adapters/shopify/admin.ts": {
@@ -9391,7 +9391,7 @@
       "executable": false
     },
     "tests/go-live/bestseller-grid-journey.ts": {
-      "sha256": "ad87781c9c31e675c4fd3729f94f7e3bed73a023ebe0d6724b80f1ad4f5ee69d",
+      "sha256": "7f8d47daaef54c053d9867938866ba6a99b90ee9232b64e99369193dcf0dc152",
       "executable": false
     },
     "tests/go-live/built-source-journey.ts": {

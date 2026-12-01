@@ -5,7 +5,7 @@ import {hmacSha256Base64,timingSafeEqual} from '@/core/platform/crypto';
 import {sha256} from '@/core/shared/ids';
 import {createShopifyAdmin} from './shopify/admin';
 import {querySpecs,type AdminSource} from './shopify/queries';
-import {gid,losslessJson,object,text} from './shopify/values';
+import {gid,losslessJson,object,text,type Node} from './shopify/values';
 import {normalizeAdmin,normalizeCart} from './shopify/normalize';
 import {createCommerceEventLog} from '@/core/features/store/shopify/event-log';
 import {createShopifyCollector} from '@/core/features/store/shopify/collector';
@@ -36,6 +36,11 @@ export function createShopifyAdapter(options:{storeUrl:URL;accessToken:string;we
     }
     checked = true;
   }
+  function normalize(type:AdminSource,node:Node) {
+    const records=normalizeAdmin(type,node);
+    // Product URLs can authorize derived link hosts only for this verified shop.
+    return type==='product'?records.map(record=>({...record,payload:{...record.payload,catalogShop:shop}})):records;
+  }
   return {
     capabilities(){return {provider:'shopify',sourceTypes:[...Object.keys(querySpecs),...(log?['cart','browsing-event']:[])],detail:log?'Shopify store records, with cart and browsing events.':'Shopify store records. Cart and browsing events are off.'};},
     async refreshHealth(progress){await verifyAccess(progress);if(health)await health(progress);},
@@ -57,7 +62,7 @@ export function createShopifyAdapter(options:{storeUrl:URL;accessToken:string;we
       else{
         const kind=querySpecs[type].kind;
         const id=type==='refund'?gid('Order',payload.order_id):type==='inventory'?gid('InventoryItem',payload.inventory_item_id??payload.id):gid(kind,payload.admin_graphql_api_id??payload.id);
-        try{await verifyAccess();records=normalizeAdmin(type,await admin.node(type,id));}
+        try{await verifyAccess();records=normalize(type,await admin.node(type,id));}
         catch(error){throw new CommerceWebhookUnreadable(error instanceof Error?error.message:'Shopify Admin read failed.',`shopify:delivery:${delivery}`,type);}
         if(type==='refund')records=records.filter(record=>record.sourceId===gid('Refund',payload.admin_graphql_api_id??payload.id));
         if(!records.length)throw new Error('Shopify webhook record could not be reconciled.');
@@ -70,7 +75,7 @@ export function createShopifyAdapter(options:{storeUrl:URL;accessToken:string;we
       await verifyAccess();
       const records=[];
       for(const [type,ids] of [['product',[...new Set(items.map(item=>item.productId))]],['variant',[...new Set(items.map(item=>item.variantId))]]] as const){
-        for(const id of ids){const node=await admin.catalogNode(type,id);if(node)records.push(...normalizeAdmin(type,node));}
+        for(const id of ids){const node=await admin.catalogNode(type,id);if(node)records.push(...normalize(type,node));}
       }
       return records;
     },
@@ -82,7 +87,7 @@ export function createShopifyAdapter(options:{storeUrl:URL;accessToken:string;we
       if(!Object.hasOwn(querySpecs,type))throw new Error(`Shopify does not supply ${type}.`);
       await verifyAccess(progress);
       const page=await admin.page(type as AdminSource,cursor,progress);
-      return {records:page.nodes.flatMap(node=>normalizeAdmin(type as AdminSource,node)),nextCursor:page.nextCursor,coverage:{mode:'snapshot',exhaustive:true,complete:page.nextCursor===undefined}};
+      return {records:page.nodes.flatMap(node=>normalize(type as AdminSource,node)),nextCursor:page.nextCursor,coverage:{mode:'snapshot',exhaustive:true,complete:page.nextCursor===undefined}};
     },
   };
 }

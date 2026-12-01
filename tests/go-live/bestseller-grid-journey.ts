@@ -3,15 +3,17 @@ import {id,line,order,page} from '../shopify/fixtures';
 import {openPage} from '../support/navigation';
 import {chosenCatalogEdge} from './chosen-catalog-edge';
 import {providerEdge} from './edge';
-import {approve,confirmedContact,dispatch,draftCampaign,installation,json,sender} from './harness';
+import {approve,confirmedContact,consent,dispatch,draftCampaign,installation,json,sender} from './harness';
 import {eventSigner} from './sendgrid-events';
+import {smsDisclosure,smsProgramme,smsSender} from './sms-bindings';
+import {confirmSmsReply} from './sms-confirm-reply';
 import {syncSource} from './source-edge';
 
 export async function bestsellerGridJourney(browser:Page) {
   const orders:unknown[]=[];
   const catalog=chosenCatalogEdge({six:true,orders});
   const edge=await providerEdge({commerce:request=>catalog.commerce(request),links:catalog.links});
-  const site=await installation(edge,eventSigner(),{commerce:true,networkHosts:['cdn.shopify.com']});
+  const site=await installation(edge,eventSigner(),{commerce:true,sms:true,networkHosts:['cdn.shopify.com']});
   try{
     const cookie=await site.open();
     const email='bestsellers@example.test';
@@ -21,6 +23,18 @@ export async function bestsellerGridJourney(browser:Page) {
     await browser.context().addCookies([{name:cookie.split('=')[0],value:cookie.split('=')[1],url:site.runtime.url}]);
 
     const clock=await site.control('/_golive/clock',{hold:true});
+    const phone='+61411111111', policy=smsProgramme(), disclosure=JSON.parse(smsDisclosure());
+    const observedAt=new Date(clock.now).toISOString();
+    await json(await site.call('/api/contacts/consent',{method:'POST',cookie,body:{
+      ...consent,channel:'sms',permissionMethod:'in-person',affirmed:true,expressWrittenConsent:true,
+      smsProgram:policy.programme,brandOrLegalSender:policy.brand,messageCategory:policy.category,frequencyDisclosure:policy.frequency,
+      destinationJurisdiction:policy.jurisdiction,consentText:disclosure.text,consentVersion:disclosure.version,
+      timeZone:'Australia/Brisbane',locationSource:'operator-entry',locationRecordedAt:observedAt,occurredAt:observedAt,
+      contact:{email,phone,displayName:'Garden reader'},
+    }}),201);
+    await site.control('/_golive/cron');
+    await expect.poll(()=>edge.sms.sends.length,{timeout:60000}).toBe(1);
+    await confirmSmsReply(site,edge);
     const purchasedAt=new Date(clock.now-86_400_000).toISOString();
     const units=(lineId:number,product:number,variant:number,quantity:number)=>({...line(lineId,product,variant),quantity,currentQuantity:quantity});
     const purchase=(orderId:number,lines:ReturnType<typeof units>[])=>({...order,id:id('Order',orderId),createdAt:purchasedAt,updatedAt:purchasedAt,processedAt:purchasedAt,customer:null,
@@ -53,6 +67,26 @@ export async function bestsellerGridJourney(browser:Page) {
       const saved=browser.waitForResponse(response=>new URL(response.url()).pathname===`/api/campaign-revisions/${draft.revisionId}`&&response.request().method()==='PATCH');
       await browser.getByRole('button',{name:'Save full draft',exact:true}).click();
       expect((await saved).status()).toBe(200);
+      if(empty==='skip'){
+        const smsBody='The spring beds are in.';
+        await json(await site.call(`/api/campaign-revisions/${draft.revisionId}`,{method:'PATCH',cookie,body:{smsBody,smsSender}}),200);
+        const testSend=(channel:'email'|'sms',to:string)=>site.call(`/api/campaigns/${draft.campaignId}/test-send`,{
+          method:'POST',cookie,body:{revisionId:draft.revisionId,channel,to},
+        });
+        const before=edge.sends.length;
+        catalog.fail();
+        try{
+          const refused=await json(await testSend('email','owner@example.test'),409);
+          expect(refused.blockers[0].detail).toContain('catalog values are unavailable');
+          expect(edge.sends).toHaveLength(before);
+          const sent=await json(await testSend('sms',phone),200);
+          expect(sent.status).toBe('test-sent');
+          expect(edge.sms.sends.at(-1)?.body.messages[0].message).toContain(smsBody);
+        }finally{
+          catalog.reset();
+          catalog.price(1612,'28.00');
+        }
+      }
       await approve(site,cookie,draft);
       return async ()=>{
         const before=marketing().length;

@@ -1,5 +1,5 @@
 import {liveCatalogValues,CatalogBlocked} from '@/core/features/campaigns/catalog-values';
-import {catalogBlocks,insertCatalogHtml,catalogTextValues,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
+import {catalogBlocks,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
 import {CatalogDeliverySkip} from '@/core/features/campaigns/catalog-outcomes';
 import {inspectRevisionLinks} from './link-checks';
 import {messageDestinationInspector} from '@/core/features/campaigns/destination-inspection';
@@ -40,17 +40,17 @@ export async function prepareDeliveryRequest(
     return { request, trackedLinks: [] };
   }
   let catalog:CatalogRenderings|undefined;
+  const revision=envelope.recipient.channel==='email'?envelope.revision:{...envelope.revision,emailBody:'',emailText:''};
   const demoOrigin=demoLinkOrigin(runtime.platform.config);
-  const blocks=catalogBlocks(envelope.revision.emailBody);
+  const blocks=catalogBlocks(revision.emailBody);
   if(blocks.length){
     const inspect=await messageDestinationInspector(runtime.platform);
-    try{catalog=await liveCatalogValues(runtime.platform,envelope.revision.emailBody,now,inspect);}catch(error){throw new CatalogDeliverySkip(error instanceof CatalogBlocked?'catalog-blocked':'catalog-unavailable');}
+    try{catalog=await liveCatalogValues(runtime.platform,revision.emailBody,now,inspect);}catch(error){throw new CatalogDeliverySkip(error instanceof CatalogBlocked?'catalog-blocked':'catalog-unavailable');}
     if(Object.values(catalog).some(value=>value.skip))throw new CatalogDeliverySkip('catalog-empty',blocks.flatMap(({key})=>catalog![key].hidden));
-    const expanded={emailBody:insertCatalogHtml(envelope.revision.emailBody,catalog),emailText:catalogTextValues(envelope.revision.emailText,catalog),smsBody:envelope.revision.smsBody};
-    if(inspectEmailHtml(expanded.emailBody,undefined,demoOrigin).issues.length||(await inspectRevisionLinks({revision:expanded,links:[]},runtime.platform,inspect)).some(row=>!row.inspection.ok))throw new CatalogDeliverySkip('catalog-blocked');
+    if((await inspectRevisionLinks({revision,links:[]},runtime.platform,{inspect,catalog})).some(row=>!row.inspection.ok))throw new CatalogDeliverySkip('catalog-blocked');
   }
-  const htmlPolicy = inspectEmailHtml(envelope.revision.emailBody, undefined, demoOrigin);
-  const invalidTokens = invalidMessagePersonalisation(envelope.revision);
+  const htmlPolicy = inspectEmailHtml(revision.emailBody, undefined, demoOrigin);
+  const invalidTokens = invalidMessagePersonalisation(revision);
   if (invalidTokens.length || (envelope.recipient.channel === 'email' && htmlPolicy.issues.length)) {
     throw new Error(`Saved content is outside the allowed authoring set: ${[...htmlPolicy.issues, ...invalidTokens].join(' ')}`);
   }
@@ -64,7 +64,7 @@ export async function prepareDeliveryRequest(
   const {trackedLinks,rewritten}=await renderTracking(runtime.platform,{analytics:analyticsContext(envelope.revision),channel:envelope.recipient.channel,enabled:envelope.revision.trackingEnabled,smsBody:envelope.revision.smsBody,links:[...envelope.links,...Object.values(catalog??{}).flatMap(value=>value.items.map(item=>({destinationUrl:item.url})))],sendByAt:envelope.recipient.sendByAt});
   const unsubscribeUrl = `${publicBaseUrl}${confirmationUnsubscribePath(unsubscribe.token)}`;
   const oneClickUrl = `${publicBaseUrl}${oneClickUnsubscribePath(unsubscribe.token)}`;
-  const rendered = renderMessageContent(envelope.revision, {catalog,analytics:analyticsContext(envelope.revision), values: eligibility.contact.personalisation, unsubscribeUrl, rewrittenLinks: rewritten});
+  const rendered = renderMessageContent(revision, {catalog,analytics:analyticsContext(revision), values: eligibility.contact.personalisation, unsubscribeUrl, rewrittenLinks: rewritten});
   const smsApproval=envelope.recipient.channel==='sms'?await runtime.platform.database.$client.prepare('SELECT policy_digest,sender,policy_json FROM sms_approval_policies WHERE revision_id=?').bind(envelope.recipient.revisionId).first<{policy_digest:string;sender:string;policy_json:string}>():undefined;
   if(envelope.recipient.channel==='sms'&&!smsApproval)throw new Error('SMS approval lacks its frozen programme policy; review the revision again.');
   const smsPolicy=smsApproval?smsProgrammeSchema.parse(JSON.parse(smsApproval.policy_json).policy):undefined;

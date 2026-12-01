@@ -1,5 +1,6 @@
 import {liveCatalogValues} from '@/core/features/campaigns/catalog-values';
-import {catalogBlocks} from '@/core/features/campaigns/catalog-blocks';
+import {catalogBlocks,CatalogUnavailable,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
+import {messageDestinationInspector} from '@/core/features/campaigns/destination-inspection';
 import {analyticsContext} from '@/core/features/settings/analytics-policy';
 import { testDestination, testDestinationBlock, waitForTestSlot, testSendAccess } from './test-destinations';
 import { utf8Bytes, emailByteLimit } from '@/core/features/campaigns/email-size';
@@ -16,6 +17,7 @@ import { digestJson, sha256 } from './digest';
 import type { LifecycleRepository } from './repository';
 import type { Channel, LifecycleRuntime } from './types';
 import { reserveTestRequest, type TestSendReservation } from './test-send-allowance';
+import { inspectRevisionLinks } from './link-checks';
 
 export function createTestSender(runtime: LifecycleRuntime, repository: LifecycleRepository) {
   const publicBaseUrl = runtime.platform.config.publicBaseUrl.toString().replace(/\/$/, '');
@@ -76,11 +78,23 @@ export function createTestSender(runtime: LifecycleRuntime, repository: Lifecycl
       const smsPolicy=input.channel==='sms'?await smsPolicyAuthority(runtime.platform.config):undefined;
       if(smsPolicy&&snapshot.revision.smsSender!==smsPolicy.sender)return {kind:'blocked' as const,detail:'SMS sender changed. Save and review the current programme sender.'};
       const marker = '[MANGO TEST — NOT A CAMPAIGN SEND]';
-      const catalog=await liveCatalogValues(runtime.platform,snapshot.revision.emailBody,now);
-      if(input.channel==='email'&&catalogBlocks(snapshot.revision.emailBody).some(({key,state})=>state.version===2&&catalog[key].skip)){
-        return {kind:'blocked' as const,detail:'No bestsellers are currently available. This grid is set to skip the message.'};
+      const revision=input.channel==='email'?snapshot.revision:{...snapshot.revision,emailBody:'',emailText:''};
+      const blocks=catalogBlocks(revision.emailBody);
+      let catalog:CatalogRenderings|undefined;
+      if(blocks.length){
+        const inspect=await messageDestinationInspector(runtime.platform);
+        try{catalog=await liveCatalogValues(runtime.platform,revision.emailBody,now,inspect);}
+        catch(error){
+          if(error instanceof CatalogUnavailable)return {kind:'blocked' as const,detail:error.message};
+          throw error;
+        }
+        if(blocks.some(({key,state})=>state.version===2&&catalog![key].skip)){
+          return {kind:'blocked' as const,detail:'No bestsellers are currently available. This grid is set to skip the message.'};
+        }
+        const blocked=(await inspectRevisionLinks({revision:{...revision,smsBody:''},links:[]},runtime.platform,{inspect,catalog})).find(row=>!row.inspection.ok);
+        if(blocked)return {kind:'blocked' as const,detail:blocked.inspection.detail};
       }
-      const rendered = renderMessageContent(snapshot.revision, {catalog,analytics:analyticsContext(snapshot.revision), values: {displayName: 'Test recipient'}, unsubscribeUrl: 'https://preview.invalid/unsubscribe/test-example'});
+      const rendered = renderMessageContent(revision, {catalog,analytics:analyticsContext(revision), values: {displayName: 'Test recipient'}, unsubscribeUrl: 'https://preview.invalid/unsubscribe/test-example'});
       const content = input.channel === 'email'
         ? {subject: `${marker} ${rendered.subject}`, html: `<p><strong>${marker}</strong></p>${rendered.html}`, text: `${marker}\n\n${rendered.text}`, preheader: `${marker} ${rendered.preheader}`, test: true,
           from: {name: snapshot.revision.senderName, email: snapshot.revision.fromEmail}, replyTo: snapshot.revision.replyToEmail}
