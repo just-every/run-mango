@@ -43,11 +43,11 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
     const isBrevo = isBrevoPreset(file.preset);
     const separator = isBrevo ? brevoCsvSeparator(file.csv) : ',';
     const headers = csvRows(file.csv, separator)[0] ?? [];
+    const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping);
+    columns.push({name:file.name,headers,mapping});
     if (isBrevo && !headers.some(header => header.trim().toLowerCase() === 'email')) {
       throw new Error('Brevo exports must include the EMAIL column.');
     }
-    const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping);
-    columns.push({name:file.name,headers,mapping});
     for (const [index, original] of parseCsv(file.csv, separator).entries()) {
       const values = { ...original };
       for (const [field, header] of Object.entries(mapping)) if(!field.startsWith('property:')||header)values[field] = original[header.trim().toLowerCase()] ?? '';

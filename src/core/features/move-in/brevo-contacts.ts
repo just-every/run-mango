@@ -4,6 +4,10 @@ export const brevoPresets = {
   'brevo-subscribed': 'subscribed',
   'brevo-blocklisted': 'suppressed',
 } as const;
+export const brevoSourceNames: Record<keyof typeof brevoPresets, string> = {
+  'brevo-subscribed': 'Brevo (filtered to Subscribed)',
+  'brevo-blocklisted': 'Brevo (filtered to Blocklisted)',
+};
 
 export function isBrevoPreset(preset: string): preset is keyof typeof brevoPresets {
   return Object.hasOwn(brevoPresets, preset);
