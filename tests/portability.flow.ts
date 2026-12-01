@@ -217,10 +217,10 @@ export const walk0 = async () => {
     const uploaded = await fetch(`${source.origin}/api/campaign-assets`, { method: 'POST', body: form, headers: { Origin: source.origin, Cookie: source.cookie } });
     expect(uploaded.status).toBe(201);
     const campaignImage = (await uploaded.json()).asset;
-    const sender = await source.call('/api/settings/sender',{method:'PUT',cookie:source.cookie,body:{
+    const landingSender = await source.call('/api/settings/sender',{method:'PUT',cookie:source.cookie,body:{
       displayName:'Orchard Studio',fromEmail:'newsletter@example.test',replyToEmail:'reply@example.test',physicalAddress:'123 Orchard Street, Brisbane QLD',
     }});
-    expect(sender.status,await sender.clone().text()).toBe(200);
+    expect(landingSender.status,await landingSender.clone().text()).toBe(200);
     const landing = new FormData(), landingPdf = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
     for (const [key,value] of Object.entries({slug:'portable-waitlist',template:'waitlist',title:'Portable waitlist',
       description:'Shared on this installation.',privacyUrl:'https://example.test/privacy',challengeEnabled:'false',imageSha256:campaignImage.sha256})) landing.set(key,value);
