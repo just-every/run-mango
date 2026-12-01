@@ -22,7 +22,7 @@ export function CampaignCalendarView({ view, date }: { view: CalendarView; date?
   const [editing, setEditing] = useState<CalendarStep>();
   const [local, setLocal] = useState('');
   const [moving, setMoving] = useState(false);
-  const [moveError, setMoveError] = useState('');
+  const [moveError, setMoveError] = useState<{ detail: string; campaignId?: string }>();
 
   if (loading && !data) return <LoadState />;
   if (!data) return <LoadState error={error} />;
@@ -40,34 +40,42 @@ export function CampaignCalendarView({ view, date }: { view: CalendarView; date?
   for (let day = start; day < end; day = calendarDay(day, 1)) days.push(day);
 
   const showDate = (date: string) => {
-    setMoveError('');
+    setMoveError(undefined);
     void navigate({ search: prior => ({ ...prior, date }) });
   };
   const selectStep = (step: CalendarStep) => {
-    setMoveError('');
+    setMoveError(undefined);
     setLocal(localDateTime(step.at, data.timezone));
     setEditing(step);
   };
   const move = async (step: CalendarStep, localScheduledAt: string) => {
-    setMoveError('');
+    setMoveError(undefined);
     setMoving(true);
     try {
-      const result = await requestJson<{ campaignId?: string; detail?: string }>(`/api/campaigns/${step.campaignId}/edit-schedule`, {
+      const result = await requestJson<{ campaignId?: string; detail?: string; error?: string }>(`/api/campaigns/${step.campaignId}/edit-schedule`, {
         method: 'POST', body: JSON.stringify({ revisionId: step.revisionId, stepId: step.stepId, localScheduledAt }),
       });
       if (result.status !== 201 || !result.data.campaignId) {
-        setMoveError(result.data.detail ?? 'Unable to open a replacement draft.');
-        if (result.status === 409) await reload();
+        setMoveError({
+          detail: result.data.detail ?? 'Unable to open a replacement draft.',
+          campaignId: result.data.error === 'replacement_draft_exists' ? step.campaignId : undefined,
+        });
+        if (result.data.error === 'schedule_changed') await reload();
         return;
       }
       setEditing(undefined);
       await navigate({ to: '/app/campaigns/$id/review', params: { id: result.data.campaignId } });
     } catch {
-      setMoveError('The replacement draft could not be confirmed. Check the campaign before trying again.');
+      setMoveError({ detail: 'The replacement draft could not be confirmed. Check the campaign before trying again.' });
     } finally {
       setMoving(false);
     }
   };
+
+  const moveNotice = moveError ? <p role="alert" className="inline-error">
+    {moveError.detail}
+    {moveError.campaignId ? <> <Link to="/app/campaigns/$id/review" params={{ id: moveError.campaignId }}>Open replacement draft</Link></> : null}
+  </p> : null;
 
   return <section className="panel campaign-calendar" aria-labelledby="campaign-calendar-period" aria-busy={loading || moving}>
     <div className="campaign-calendar__head">
@@ -78,7 +86,7 @@ export function CampaignCalendarView({ view, date }: { view: CalendarView; date?
         <button className="secondary-action" type="button" disabled={moving || !isCalendarDate(next)} onClick={() => showDate(next)}>Next {view}</button>
       </div>
     </div>
-    {moveError && !editing ? <p role="alert" className="inline-error">{moveError}</p> : null}
+    {!editing ? moveNotice : null}
     {moving && !editing ? <p role="status">Opening replacement draft…</p> : null}
     {!data.steps.length ? <p className="muted-copy">No campaign steps in this period.</p> : null}
     <div className="campaign-calendar__days" data-view={view}>
@@ -115,13 +123,13 @@ export function CampaignCalendarView({ view, date }: { view: CalendarView; date?
     </div>
     <Modal open={Boolean(editing)} role="dialog" title="Reschedule campaign step"
       description="The new time goes into a draft for approval. The approved schedule stays active until a replacement is approved."
-      onClose={() => { if (!moving) { setEditing(undefined); setMoveError(''); } }}>
+      onClose={() => { if (!moving) { setEditing(undefined); setMoveError(undefined); } }}>
       <form className="campaign-calendar__form" onSubmit={event => {
         event.preventDefault();
         if (editing && !moving) void move(editing, local);
       }}>
         <label>New send time ({data.timezone})<input type="datetime-local" required value={local} disabled={moving} onChange={event => setLocal(event.target.value)} /></label>
-        {moveError ? <p className="inline-error" role="alert">{moveError}</p> : null}
+        {moveNotice}
         <button type="submit" className="primary-action" disabled={moving || !local || local === localDateTime(editing?.at ?? '', data.timezone)}>
           {moving ? 'Opening draft…' : 'Open replacement draft'}
         </button>

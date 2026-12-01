@@ -1003,7 +1003,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c6036ce43bd1f82619623846c6230efa59eba406dd44affe14ee9169bdd70936",
+      "sha256": "58f8d1f0a237095ee2700e0b888fc59040178e826cb7af9f0bf589fee6a9d86c",
       "executable": false
     },
     "agent-surface.json": {
@@ -1039,7 +1039,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "937488f9e5b1aef9611ed57d1962ac5a25a7ad313ad56d018afa96db912f4464",
+      "sha256": "ab65cb3fef7e7d10a882d12855f115c8ec48a48d6f6a39c42e42a611ec160aa2",
       "executable": false
     },
     "DEMO.md": {
@@ -1215,7 +1215,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e7eef7dfb6699923171a08ed2540de1ff7a05e98907b59d8597e8de733f2fa21",
+      "sha256": "7aa419d998a2d5fbb68434549e193d2ace9cffa5b18437fc5cc7450d8c687873",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -1660,6 +1660,10 @@
     },
     "migrations/core/0111_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0112_campaign_calendar_occurrences.sql": {
+      "sha256": "2c51db2d0cd47d3832ce417c2354f94bef08060c8c31a06588e8d2b437276e68",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -3959,7 +3963,7 @@
       "executable": false
     },
     "src/core/features/campaigns/calendar-repository.ts": {
-      "sha256": "56cac4d483cda6c2663041c7d7c9229afa54af0052a7a2e7dd06b1c72ab7dc64",
+      "sha256": "da40403141386a5e26ff8805946c3e317c64c767e9e143a73ba580fd0b627707",
       "executable": false
     },
     "src/core/features/campaigns/calendar.ts": {
@@ -4023,7 +4027,7 @@
       "executable": false
     },
     "src/core/features/campaigns/edit-schedule.ts": {
-      "sha256": "04288e7fe89ace3c8c87938bdca0ceba36d254bbf74d5ddcc9350f12c38c6dd9",
+      "sha256": "02599221799ecf3e8685d5c69baa44de3032d3e9125ced5ccbc2bcdcb819c036",
       "executable": false
     },
     "src/core/features/campaigns/email-advisories.ts": {
@@ -4175,7 +4179,7 @@
       "executable": false
     },
     "src/core/features/campaigns/routes.ts": {
-      "sha256": "f0924eca395f464ff8e11090ef1ee6f1f6844c728b547c7ec54d7929d893fc1a",
+      "sha256": "2e93a5333db8b309e5d41189d38c0f701ea82824386c5921d1fb63044cda83fc",
       "executable": false
     },
     "src/core/features/campaigns/saved-email-size.ts": {
@@ -4231,7 +4235,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-calendar.tsx": {
-      "sha256": "8d816150076393cbf915fabfd8c3e70a901670679f92ebc3beec15fc6f646ece",
+      "sha256": "99bb65586e4b84de4edc77774df2f33d8c5ffe599831a18b344cded48917020e",
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-detail.tsx": {
@@ -5375,7 +5379,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/schema.ts": {
-      "sha256": "68ef74b217a72424df7eb02d0d504c15d4a00114367f649f2519051cfa80ec70",
+      "sha256": "38b8fa27f917972bafb7ec4d121d746811f290d0314c91698870f4ae61942ccf",
       "executable": false
     },
     "src/core/features/lifecycle/sendgrid-facts.ts": {
@@ -9399,7 +9403,7 @@
       "executable": false
     },
     "tests/go-live/campaign-calendar.journeys.ts": {
-      "sha256": "2da72982be6c9df6cf22519ea17b695ab4df6724371be207f0580839affe8d59",
+      "sha256": "274a63123771ac2c2bf427c6411b8602ba5f9ddf5dcbae88a6054e2234a306b4",
       "executable": false
     },
     "tests/go-live/cancellation-journey.ts": {

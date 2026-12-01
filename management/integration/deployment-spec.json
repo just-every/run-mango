@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_campaign_calendar_occurrences.sql",
+      "sha256": "2c51db2d0cd47d3832ce417c2354f94bef08060c8c31a06588e8d2b437276e68",
+      "sql": "CREATE INDEX recipient_steps_calendar_occurrence_idx ON recipient_steps (\n  revision_id, step_id, COALESCE(handed_off_at, provider_accepted_at, delivered_at)\n) WHERE COALESCE(handed_off_at, provider_accepted_at, delivered_at) IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

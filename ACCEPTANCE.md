@@ -2301,7 +2301,7 @@ Core · target · **partial** · Rules D-1, D-3
 4. Dragging a scheduled campaign opens a new CAMP-007 draft revision while its approved revision remains active.
 
 **Evidence.** `tests/go-live/campaign-calendar.journeys.ts`
-**Gap.** The Campaigns week and month views place approved scheduled steps and recorded sends on newsletter-local dates. Moving a scheduled step opens an unapproved replacement draft and preserves the active revision's approved time. Live-flow volume estimates, configured US retail dates, daily contact pressure and prospective AUD-004 exclusions remain open.
+**Gap.** The Campaigns week and month views place approved scheduled steps and recorded sends on newsletter-local dates. Moving a step opens an unapproved replacement draft, retains its saved content and linked blocks, and leaves the approved revision and schedule active. Live-flow volume estimates, configured US retail dates, daily contact pressure and prospective AUD-004 exclusions remain open.
 
 #### CAMP-016 — Follow-up to non-engaged recipients
 

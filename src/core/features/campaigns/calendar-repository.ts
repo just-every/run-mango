@@ -18,8 +18,11 @@ export async function readCampaignCalendar(database: Database, view: CalendarVie
       SELECT c.id campaignId, r.id revisionId, s.id stepId, r.name, s.sequence, s.channel,
         c.state campaignState, r.state revisionState, s.scheduled_at scheduledAt, s.send_by_at sendByAt,
         d.state dispatchState, d.started_at startedAt,
-        (SELECT MIN(${marketingOccurrenceSql}) FROM recipient_steps
-          WHERE campaign_id = c.id AND revision_id = r.id AND step_id = s.id) sentAt
+        CASE WHEN d.started_at IS NOT NULL THEN (
+          SELECT ${marketingOccurrenceSql} FROM recipient_steps
+          WHERE revision_id = r.id AND step_id = s.id AND ${marketingOccurrenceSql} IS NOT NULL
+          ORDER BY ${marketingOccurrenceSql} LIMIT 1
+        ) END sentAt
       FROM campaigns c JOIN campaign_revisions r ON r.id = c.active_revision_id AND r.campaign_id = c.id
       JOIN campaign_steps s ON s.revision_id = r.id
       LEFT JOIN step_dispatches d ON d.step_id = s.id AND d.revision_id = r.id

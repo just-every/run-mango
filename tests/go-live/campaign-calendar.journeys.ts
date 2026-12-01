@@ -58,6 +58,14 @@ test('[CAMP-015] calendar shows newsletter-local sends and a move opens an unapp
     const path = `/app/campaigns?view=week&date=${newsletterDay}`;
     const api = `/api/campaigns/calendar?view=week&date=${newsletterDay}`;
     expect((await site.call(api)).status).toBe(401);
+    expect((await site.call('/api/campaigns/calendar?view=week&date=2027-02-30', { cookie })).status).toBe(400);
+    const analyst = await site.open('calendar-analyst@example.test', 'calendar-analyst');
+    const support = await site.open('calendar-support@example.test', 'calendar-support');
+    await json(await site.call('/api/operators/calendar-analyst/role', { method: 'PUT', cookie, body: { role: 'analyst' } }), 200);
+    await json(await site.call('/api/operators/calendar-support/role', { method: 'PUT', cookie, body: { role: 'support' } }), 200);
+    expect((await json(await site.call(api, { cookie: analyst }), 200)).steps).toContainEqual(
+      expect.objectContaining({ campaignId: scheduled.campaignId, state: 'scheduled' }));
+    expect((await site.call(api, { cookie: support })).status).toBe(403);
     await page.context().addCookies([{ name: cookie.split('=')[0], value: cookie.split('=')[1], url: site.runtime.url }]);
     await openPage(page, site.runtime.url + path);
     const day = (date: string) => page.locator(`section[aria-labelledby="calendar-day-${date}"]`);
@@ -88,6 +96,7 @@ test('[CAMP-015] calendar shows newsletter-local sends and a move opens an unapp
       revisionId: scheduled.revisionId, stepId: approvedBefore.steps[0].id, localScheduledAt: `${movedDay}T09:30`,
     };
     const moveStep = (body: typeof scheduleMove) => site.call(`${detail}/edit-schedule`, { method: 'POST', cookie, body });
+    expect((await site.call(`${detail}/edit-schedule`, { method: 'POST', cookie: analyst, body: scheduleMove })).status).toBe(403);
     expect(await json(await moveStep({ ...scheduleMove, revisionId: sent.revisionId }), 409)).toMatchObject({ error: 'schedule_changed' });
     const response = page.waitForResponse(result => new URL(result.url()).pathname === `${detail}/edit-schedule`);
     await scheduledCard.dragTo(day(movedDay).getByRole('heading'));
@@ -117,6 +126,14 @@ test('[CAMP-015] calendar shows newsletter-local sends and a move opens an unapp
     await openPage(page, site.runtime.url + path);
     await expect(scheduledCard).toBeVisible();
     await expect(day(movedDay).getByRole('link', { name: 'Calendar upcoming issue' })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await scheduledCard.getByRole('button', { name: 'Reschedule' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel(/New send time/).fill(`${movedDay}T10:00`);
+    await dialog.getByRole('button', { name: 'Open replacement draft' }).click();
+    await dialog.getByRole('link', { name: 'Open replacement draft' }).click();
+    await expect(page).toHaveURL(new RegExp(`/app/campaigns/${scheduled.campaignId}/review$`));
+    expect((await json(await site.call(`${detail}/review`, { cookie }), 200)).revision.id).toBe(draft.revision.id);
   } finally {
     await site.runtime.close();
     await edge.close();

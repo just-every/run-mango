@@ -125,13 +125,15 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     return detail ? context.json({ ...detail, mediaOrigin }) : context.json({ error: 'not_found' }, 404);
   });
   routes.post('/campaigns/:id/edit-schedule',async context=>{
+    const params = readParams(context, identifier);
+    if ('error' in params) return params.error;
     const body = context.req.raw.body ? await readJson(context, scheduleEdit) : {data:undefined};
     if ('error' in body) return body.error;
-    const outcome=await settled(service.editSchedule(context.req.param('id'),context.get('operator').id,body.data));
+    const outcome=await settled(service.editSchedule(params.data.id,context.get('operator').id,body.data));
     if ('refused' in outcome) return context.json(outcome.refused,400);
     const result=outcome.saved;
-    if (result?.kind === 'existing-draft') return context.json({error:'replacement_draft_exists',detail:'A replacement draft already exists. Open the campaign review to continue it.'},409);
-    if (result?.kind === 'stale') return context.json({error:'schedule_changed',detail:'The approved schedule changed or started sending. Reload the calendar before moving this step.'},409);
+    if (result?.kind === 'existing-draft') return context.json({error:'replacement_draft_exists',detail:'A replacement draft already exists.'},409);
+    if (result?.kind === 'stale') return context.json({error:'schedule_changed',detail:'The step could not be moved. Check the current approved schedule and choose a new time.'},409);
     if (result?.kind === 'invalid-time') return context.json({error:'invalid_schedule_time',detail:result.detail},400);
     return result?context.json(result,201):context.json({error:'not_found'},404);
   });

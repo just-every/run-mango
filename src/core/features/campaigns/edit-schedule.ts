@@ -24,6 +24,13 @@ export async function moveScheduledStep(database: Database, campaignId: string, 
   if (scheduledAt <= timestamp)
     return {kind:'invalid-time' as const, detail:'Choose a time in the future.'};
 
+  const sourceIds = await db.prepare(`SELECT 'step' kind, id FROM campaign_steps WHERE revision_id = ?
+    UNION ALL SELECT 'link', id FROM campaign_revision_links WHERE revision_id = ?
+    UNION ALL SELECT 'placement', id FROM reusable_email_block_placements WHERE target_kind = 'campaign' AND target_id = ?`)
+    .bind(move.revisionId, move.revisionId, move.revisionId)
+    .all<{kind:'step' | 'link' | 'placement'; id:string}>();
+  const newIds = (kind: 'step' | 'link' | 'placement') =>
+    JSON.stringify(Object.fromEntries(sourceIds.results.filter(row => row.kind === kind).map(row => [row.id, ulid()])));
   const revisionId = ulid();
   // Only this insert decides whether the move won. All other writes select
   // through the new revision so a stale request leaves no records behind.
@@ -48,23 +55,26 @@ export async function moveScheduledStep(database: Database, campaignId: string, 
     db.prepare(`INSERT INTO campaign_steps (
       id, revision_id, sequence, channel, timezone, scheduled_at, send_by_at, why_this_time, timing_origin,
       created_at, updated_at)
-      SELECT draft.id || ':' || s.sequence, draft.id, s.sequence, s.channel,
+      SELECT ids.value, draft.id, s.sequence, s.channel,
         CASE WHEN s.id = ? THEN ? ELSE s.timezone END,
         CASE WHEN s.id = ? THEN ? ELSE s.scheduled_at END,
         CASE WHEN s.id = ? THEN ? + s.send_by_at - s.scheduled_at ELSE s.send_by_at END,
         CASE WHEN s.id = ? THEN 'Rescheduled by the operator.' ELSE s.why_this_time END,
         CASE WHEN s.id = ? THEN 'operator' ELSE s.timing_origin END, ?, ?
-      FROM campaign_steps s JOIN campaign_revisions draft ON draft.id = ? WHERE s.revision_id = ?`)
+      FROM campaign_steps s JOIN campaign_revisions draft ON draft.id = ?
+      JOIN json_each(?) ids ON ids.key = s.id WHERE s.revision_id = ?`)
       .bind(move.stepId, timezone, move.stepId, scheduledAt, move.stepId, scheduledAt,
-        move.stepId, move.stepId, timestamp, timestamp, revisionId, move.revisionId),
+        move.stepId, move.stepId, timestamp, timestamp, revisionId, newIds('step'), move.revisionId),
     db.prepare(`INSERT INTO campaign_revision_links (id, revision_id, sequence, label, destination_url, created_at, updated_at)
-      SELECT draft.id || ':' || l.sequence, draft.id, l.sequence, l.label, l.destination_url, ?, ?
-      FROM campaign_revision_links l JOIN campaign_revisions draft ON draft.id = ? WHERE l.revision_id = ?`)
-      .bind(timestamp, timestamp, revisionId, move.revisionId),
+      SELECT ids.value, draft.id, l.sequence, l.label, l.destination_url, ?, ?
+      FROM campaign_revision_links l JOIN campaign_revisions draft ON draft.id = ?
+      JOIN json_each(?) ids ON ids.key = l.id WHERE l.revision_id = ?`)
+      .bind(timestamp, timestamp, revisionId, newIds('link'), move.revisionId),
     db.prepare(`INSERT INTO reusable_email_block_placements (id, block_id, target_kind, target_id, node_id, position, block_json)
-      SELECT draft.id || ':' || ROW_NUMBER() OVER (ORDER BY p.id), p.block_id, p.target_kind, draft.id, p.node_id, p.position, p.block_json
+      SELECT ids.value, p.block_id, p.target_kind, draft.id, p.node_id, p.position, p.block_json
       FROM reusable_email_block_placements p JOIN campaign_revisions draft ON draft.id = ?
-      WHERE p.target_kind = 'campaign' AND p.target_id = ?`).bind(revisionId, move.revisionId),
+      JOIN json_each(?) ids ON ids.key = p.id WHERE p.target_kind = 'campaign' AND p.target_id = ?`)
+      .bind(revisionId, newIds('placement'), move.revisionId),
     db.prepare(`INSERT INTO campaign_state_transitions
       (id, campaign_id, from_state, to_state, actor_type, actor_id, reason, occurred_at, created_at)
       SELECT ?, campaign_id, 'draft', 'draft', 'operator', ?, 'scheduled-edit-created', ?, ?

@@ -1,5 +1,6 @@
 import {sql} from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { marketingOccurrenceSql } from './marketing-history';
 
 export const stepDispatches = sqliteTable('step_dispatches', {
   stepId: text('step_id').primaryKey(),
@@ -63,6 +64,9 @@ export const recipientSteps = sqliteTable(
     uniqueIndex('recipient_steps_once_idx').on(table.revisionId, table.stepId, table.contactIdentityKey),
     index('recipient_steps_dispatch_idx').on(table.stepId, table.transportDisposition, table.nextAttemptAt),
     index('recipient_steps_reconcile_idx').on(table.transportDisposition, table.reconcileUntil),
+    index('recipient_steps_calendar_occurrence_idx')
+      .on(table.revisionId, table.stepId, sql.raw(marketingOccurrenceSql))
+      .where(sql`${sql.raw(marketingOccurrenceSql)} IS NOT NULL`),
   ],
 );
 
