@@ -12,15 +12,17 @@ function countSuite({ specs = [], suites = [] }) {
   return suites.reduce((count, child) => count + countSuite(child), cases);
 }
 
-function countBrowserStage(stage) {
+function countBrowserCases(selection) {
   const result = execFileSync(process.execPath, [
-    'node_modules/@playwright/test/cli.js', 'test', ...playwrightSelection(stage), '--list', '--reporter=json',
+    'node_modules/@playwright/test/cli.js', 'test', ...selection, '--list', '--reporter=json',
   ], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   const { suites } = JSON.parse(result);
   return suites.reduce((count, suite) => count + countSuite(suite), 0);
 }
 
-const browserCases = Object.keys(configs).reduce((count, stage) => count + countBrowserStage(stage), 0);
+const selections = Object.keys(configs).map(stage => playwrightSelection(stage));
+selections.push(['--config', 'examples/fernleaf-field-services/playwright.config.ts']);
+const browserCases = selections.reduce((count, selection) => count + countBrowserCases(selection), 0);
 const operationFiles = globSync('operations/**/*.test.mjs').sort();
 if (!operationFiles.length) throw new Error('No Node operations tests found');
 const operations = run({ files: operationFiles });
