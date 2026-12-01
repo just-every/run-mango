@@ -9443,7 +9443,7 @@
       "executable": false
     },
     "tests/campaign-authoring/browser-runtime.mjs": {
-      "sha256": "d42abc1cf07dfcba80235c5c85bade0240752bd08aa6e8220fe24101b6d2f7ae",
+      "sha256": "992e9faf55f00659349d1c2f2ece886c0b063103166b5ca1d19d9daa236e3678",
       "executable": false
     },
     "tests/campaign-authoring/browser.spec.ts": {
@@ -9667,7 +9667,7 @@
       "executable": false
     },
     "tests/campaign-results/worker.ts": {
-      "sha256": "14af96b32db7c77b35a5afdd414888f191b6bbf8b6cb4961bb1c5697179714eb",
+      "sha256": "d94bd2bfc7874004bcd595e9c83557312106d6fb78ed29ee8ef61001d01c7794",
       "executable": false
     },
     "tests/contract.js": {
@@ -9887,7 +9887,7 @@
       "executable": false
     },
     "tests/go-live/email-size.flow.ts": {
-      "sha256": "32a1f3ff7ce7597043ae550d8aefdb7a978c02a47694423a5eb17f7fd4d1af2c",
+      "sha256": "a720c27ef12f1a94a90aa5b7327afb7d9b03c0753556a00425df8d246d484476",
       "executable": false
     },
     "tests/go-live/embed-origin.journeys.ts": {
@@ -10535,7 +10535,7 @@
       "executable": false
     },
     "tests/prior-approval/fixture.ts": {
-      "sha256": "072cd7ecc26c7978ae337c6d47dcce9e0c6506e18621f6e3f8d8aaa67d738979",
+      "sha256": "a029b2849d26568dabcbd428e6bab5db05af883a7d13bfba8485587dbe237256",
       "executable": false
     },
     "tests/prior-approval/historical-draft.ts": {

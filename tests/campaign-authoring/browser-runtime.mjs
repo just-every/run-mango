@@ -16,7 +16,8 @@ import { testTemplate } from '../support/queue-consumers.mjs';
 export async function authoringRuntime({
   suite = 'campaign-authoring',
   fixtureWorker = 'tests/campaign-authoring/worker.ts',
-  startupTimeout = 90000,
+  // Match the shared fixture's cold-start budget while still requiring /health.
+  startupTimeout = 120000,
   vars = {},
   token = `synthetic-${crypto.randomUUID()}`,
   stateDirectory,

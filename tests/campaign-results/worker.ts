@@ -59,7 +59,7 @@ export default {async fetch(request:Request,bindings:LocalAppBindings,context:Ex
     const service=createCampaignService(createCampaignRepository(platform.database),createCampaignCompositionRepository(platform.database),services.storeService,{smsEnabled:!disabledSms,now:()=>fixedNow});
     // Native campaign routes own all reads. Lifecycle cancellation remains on the real app below.
     const routes=createCampaignRoutes(service,createAuthoringService(platform,services.lifecycleRuntime,services.storeService),platform.config.publicBaseUrl.origin,
-      (campaignId,revisionId)=>createLifecycleServices(services.lifecycleRuntime).approval.preview({campaignId,revisionId}));
+      bindings.DB,(campaignId,revisionId)=>createLifecycleServices(services.lifecycleRuntime).approval.preview({campaignId,revisionId}));
     app.route('/api',routes);
   },true);
   if(new URL(request.url).pathname.startsWith('/_results/')) return app.fetch(request,bindings,context);

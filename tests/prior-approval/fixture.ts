@@ -9,10 +9,16 @@ export {legacyApproval, approvalBytes, recipientBytesAfterAuthorityMigration} fr
 const require = createRequire(import.meta.url);
 const {Miniflare} = createRequire(require.resolve('wrangler/package.json'))('miniflare');
 export async function migrate(db: D1Database, from = 0, until = Number.POSITIVE_INFINITY) {
-  for (const file of (await readdir('migrations/core')).filter(file => file.endsWith('.sql')).sort()) {
+  const files = (await readdir('migrations/core')).filter(file => {
     const number = Number(file.slice(0,4));
-    if (number < from || number > until) continue;
-    await db.batch(sqlStatements((await readFile(`migrations/core/${file}`,'utf8'))).map(sql=>db.prepare(sql)));
+    return file.endsWith('.sql') && !(number < from || number > until);
+  }).sort();
+  const migrations = await Promise.all(files.map(async file => sqlStatements(await readFile(`migrations/core/${file}`, 'utf8'))));
+  // Set up an empty installation in one round trip over the D1 bridge. The
+  // legacy cutoff and populated upgrade retain their per-migration transactions.
+  const batches = from === 0 && until === Number.POSITIVE_INFINITY ? [migrations.flat()] : migrations;
+  for (const statements of batches) {
+    if (statements.length) await db.batch(statements.map(sql => db.prepare(sql)));
   }
 }
 export async function fixture(legacy = true, assets = false) {
