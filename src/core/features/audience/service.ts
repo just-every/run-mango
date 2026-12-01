@@ -1,4 +1,5 @@
 import type {SenderWriteAuthority} from '@/core/features/settings/sender-authority';
+import type { SignupFormAttribution } from './signup-form-analytics';
 import type {OptInMode} from './opt-in-modes';
 import {recipientOptOuts, recipientSuppression} from './public-resubscribe-policy';
 import type { SyncWriteFence } from '@/core/features/store/sync-write-fence';
@@ -275,13 +276,13 @@ export function createAudienceService(
   }
 
   // Public reconsent creates evidence without relaxing the existing channel state.
-  async function capturePublicSignup(input: ConsentCapture, now = new Date()) {
+  async function capturePublicSignup(input: ConsentCapture, now = new Date(), form?: SignupFormAttribution) {
     const manual=input.optInPolicy?.mode?.point==='manual' && Boolean(input.optInPolicy.operator) && input.optInPolicy.allowResubscribe===false;
     if (input.channel !== 'email' || !await (manual?canCaptureManualEmail:canCapturePublicEmail)(input.contact.email ?? '')) return undefined;
     const destination = canonicalEmail(input.contact.email)!;
     const publicInput = {...input, confirmationRequired: input.confirmationRequired!==false || (!manual && await publicSignupState(destination)==='resubscribe')};
     const values = consentValues(publicInput, ulid(now.getTime()), destination, now);
-    const captured = await repository.capturePublicSignupAtomic(values, await hashDestination(destination), input.contact.displayName, input.captureIp,input.optInPolicy);
+    const captured = await repository.capturePublicSignupAtomic(values, await hashDestination(destination), input.contact.displayName, input.captureIp,input.optInPolicy,form);
     if (!captured) return undefined;
     const evidence = await repository.getConsent(values.id);
     const contact = evidence && await repository.getContact(evidence.contactId);

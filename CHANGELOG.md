@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Insights shows the hosted signup funnel by device, page and source, with a two-headline test and hourly allowance refusals. Apply additive migration `0112_signup_form_analytics.sql` before running the updated Worker. Existing consent and refusal history stays available on its original surfaces. The new funnel begins at installation.
+
 ## 0.5.3 — 2026-12-01
 
 An outside agent deploys Mango with mail.sender's answer in an env file and edits nothing: Mango now pins rer 0.2.153, which binds MAIL_PROVIDER, MAIL_FROM, MAIL_RELAY_URL, TEXT_RELAY_URL and MAIL_API_KEY as given. OPERATIONS.md and AGENTS.md say mail settings, the relay's or your own provider's, go in an owned 0600 env file and never in deploy.json. The Base agent door moves to the Base of rer 0.2.153: a Business token is refused until a signed policy envelope binds this installation's Business, an installation with no Business settings row counts as stopped, and a relay pull's cursor passes every relay row it scanned.

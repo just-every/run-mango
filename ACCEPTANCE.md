@@ -8,10 +8,10 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 35 | 183 | 89 | 307 |
+| Core | 35 | 185 | 87 | 307 |
 | Agent surface | 0 | 0 | 9 | 9 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 35 | 183 | 98 | 316 |
+| Full target | 35 | 185 | 96 | 316 |
 
 Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542bc` (25 October 2026). STORE-006, AUD-002, CAMP-005, CONT-030 and PUB-001 were restored to done, and the AUD-006, CONT-013, DATA-001, DESIGN-004, INT-007 and PUB-006 rows rechecked, from the code and tests at commit `5562157b3f0d16fa007d9853ef957262ffe6d19f` (2 November 2026) by ct judge ct-judge-mango-restore-20261102-0845 against push Verify 41350719203. The CONT-013 row was rechecked from the code and tests at commit `041c8774846492d19701f319d5ba0d1ccfbc8020` (2 November 2026) by ct judge ct-judge-mango-cont013-fix2-20261102-1710 against push Verify 41483647383. BUILD-008 was rechecked from the code and tests at commit `188b2fc8ccc0e6d889873cd34432dd25241e86ff` (4 November 2026), with all five acceptance outcomes exercised by its focused native journey; the status candidate retains those source and test bytes. The INT-007 row was judged done from the code and tests at commit `8d0dd13a2484cc2d4d1fbbfba9a94c11772657fd` (4 November 2026) by ct judge ct-judge-mango-int007-20261104-1930, accepted on landing behind the guarded lander's exact-SHA push Verify. REPORT-004 was exercised through its registered native results journey from the code and tests at commit `797f9ba04919493fb2c5418609243400882f96f8` (4 November 2026); this status candidate retains those source and test bytes. CONT-011 was exercised through its registered segments journey and authenticated merge routes from the code and tests at commit `004a433fa788698e3fb07d64af1a69f78a521a97` (5 November 2026); this status candidate retains those source and test bytes. Recorded SMS states establish merge ordering without claiming SMS transport or carrier registration. AUD-010 was exercised through its native registered segments journey on this cloud candidate, including the audience derivation code saved in commit `9df269d34f008ad08bc4d4d59ae51bbb1cbbb057` (6 November 2026) and the completed condition and display-door proof. The fleet receipt identifies the exact final candidate and its local run; acceptance text and earlier judgments are unchanged. Field proof register: 13 rows; 0 passed, 0 failed, 13 not run.
 
@@ -2553,7 +2553,7 @@ Core · target · **missing** · Cites BASE-PUBLIC-001 · Rules D-2
 
 #### FORM-005 — Form performance and tests
 
-Core · target · **missing** · Rules D-2
+Core · target · **partial** · Rules D-2
 
 **Requirement.** A form reports its own acquisition funnel and compares deliberate variants without premature winner claims.
 
@@ -2562,8 +2562,8 @@ Core · target · **missing** · Rules D-2
 2. Copy, incentive and timing variants use a predeclared winner metric under EXP-005.
 3. An equal-session two-variant journey reads separate views, submissions and confirmations, and names no winner before the evidence threshold.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/signup-forms.journeys.ts` · `src/core/features/insights/signup-forms-report.ts`
+**Gap.** Hosted email funnel, confirmed returns, hourly refusal reasons and later qualifying purchasers are grouped by device, page and source. The local browser journey gives the two built-in headlines equal views and checks separate counts and no winner below the fixed sample threshold. Incentive and timing variants and additional form carriers remain open.
 
 #### FORM-006 — Referral program
 
@@ -2695,8 +2695,8 @@ Core · target · **partial** · Cites BASE-OPS-004, BASE-AUDIT-001 · Rules D-2
 5. Each hour with refusals has one activity summary with counts by form and reason and no addresses.
 6. The over-limit and fourth-destination journeys read the appropriate response and report, Home and activity counts for both cases.
 
-**Evidence.** `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-refusal-screens.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/sync-integrations.journeys.ts` · `tests/go-live/activity-log.ts`
-**Gap.** Hosted/kiosk errors, retained entries, generic destination acknowledgment, Home and activity are exercised. FORM-005’s per-form report remains required and unbuilt under RL-104; Settings counts do not replace it. Other growth carriers remain open.
+**Evidence.** `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-refusal-screens.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/go-live/sync-integrations.journeys.ts` · `tests/go-live/activity-log.ts` · `tests/go-live/signup-forms.journeys.ts`
+**Gap.** Hosted/kiosk errors, retained entries, generic destination acknowledgment, Home and activity are exercised. Insights now reports hosted email allowance refusals by UTC hour and reason. The per-form Insights report for kiosk and other growth carriers remains open.
 
 ### Segments and predictions
 
@@ -3291,15 +3291,15 @@ Core · target · **missing**
 
 #### EXP-005 — Honest test statistics
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Every experiment states its method (two-proportion test or Bayesian probability to beat control), sample size, observed difference, interval, and the minimum detectable effect it was powered for; a sample-size calculator runs before sending. No variant is labeled a winner below the declared threshold, and stopping early is allowed only by a rule declared before sending.
 
 **Acceptance.**
 1. an experiment with too few conversions reports "no reliable difference" with its interval rather than a winner.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `src/core/features/insights/signup-copy-results.ts` · `tests/go-live/signup-forms.journeys.ts`
+**Gap.** The hosted headline comparison declares its effect size, sample, outcome window and interval, and the local browser journey verifies its under-threshold result. Campaign and other experiment types remain open.
 
 #### EXP-006 — Send-time optimization
 

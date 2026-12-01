@@ -10,7 +10,7 @@ Two things must be in place first. Your sender identity must be fully saved in S
 
 ## What a visitor sees
 
-The page is titled "Get the newsletter". It asks for an email address, an optional name, and a required checkbox reading "I agree to receive email newsletters from" your sender name, "I can unsubscribe at any time." The button is **Request confirmation**.
+The hosted email form shows one of two headlines. It asks for an email address, an optional name, and a required checkbox reading "I agree to receive email newsletters from" your sender name, "I can unsubscribe at any time." The button is **Request confirmation**.
 
 Under the default double opt-in mode, Mango then sends one confirmation email. Opening the link only shows a page with a **Confirm subscription** button; the person is not subscribed until they press it, so mailbox scanners and link previewers cannot subscribe anyone. A link works once and expires after 30 days. Until confirmed, a new contact is "pending" and receives no marketing. A returning unsubscriber keeps their restricted state until confirmation, even when this form uses single opt-in. An Owner or Admin can choose single opt-in for future hosted or kiosk captures in Settings → Opt-in. A new eligible person then subscribes with the saved affirmative evidence and receives no confirmation email; repeating a subscribed address changes nothing. The acknowledgment stays generic in every mode.
 
@@ -55,9 +55,17 @@ Sender, body, challenge, honeypot, field, disclosure and destination checks prec
 
 Every existing form defaults to requiring verification. An Owner or Admin may turn it off under Signup-form settings; Authors and Managers cannot, and kiosks always require it. Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` together for the hostname in `MANGO_PUBLIC_BASE_URL`. The script loads only after a trusted interaction. Mango sends the token and visitor IP to Cloudflare once, verifies action, hostname and challenge time within five minutes, and fails closed for missing, reused, expired or unverifiable tokens. One-sided configuration fails startup. Without keys, ordinary forms use their unchallenged partition and Home shows a warning; kiosks remain blocked.
 
-An address-independent allowance refusal returns 429 with `Retry-After` in seconds to that window's end. Hosted and kiosk forms retain the visitor's entries and show “Too many signups right now. Please try again in a few minutes.” They show no success or incentive. Destination-dependent confirmation refusals retain the same generic acknowledgment, without mail or subscription authority. Settings lists refusals by UTC hour, form and reason; Home shows the rolling-hour allowance count with links, and Activity records one address-free summary per closed hour. A wider form report is not built yet.
+An address-independent allowance refusal returns 429 with `Retry-After` in seconds to that window's end. Hosted and kiosk forms retain the visitor's entries and show “Too many signups right now. Please try again in a few minutes.” They show no success or incentive. Destination-dependent confirmation refusals retain the same generic acknowledgment, without mail or subscription authority. Settings lists refusals by UTC hour, form and reason; Home shows the rolling-hour allowance count with links, and Activity records one address-free summary per closed hour.
 
 > **Tip:** Open your own signup page before you share it, check that the consent text names the right sender, and sign yourself up once to see the confirmation email.
+
+## Signup form performance
+
+Open **Insights → Signup form performance** to see views, submissions, confirmations, resubscriptions and allowance refusals for the hosted email form. Rows group the hosted page and approved embeds by device class and source. Use a recognised `utm_medium` such as `email`, `social`, `search`, `referral` or `paid` to categorise campaign links. Mango records the category and discards the original URL and query values. Hourly refusals break down by reason. The later-purchaser count uses qualifying orders after a contact's signup and counts the contact once within each row.
+
+The built-in headline test assigns each pair of form views one of each headline in random order. Insights shows separate funnels and the observed difference with a confidence interval. The winner metric is completed email signups within seven days per form view. A decision requires the predeclared sample size for both headlines, the full outcome window and an interval that excludes zero. Changes to the headline wording or winner metric in a customised seed require a new experiment identifier.
+
+The report starts recording when the feature is installed. A form view carries a fresh receipt for crediting its submission without a tracking cookie. The form report stores coarse categories and connects successful submissions to the existing consent evidence for purchase attribution. Erasing a contact removes that link and leaves anonymous funnel counts.
 
 ## Saved segments
 

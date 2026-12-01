@@ -62,6 +62,9 @@ export async function dispatchDocuments(
   }
   if (path.startsWith('/__dev') && platform.config.local !== true) return Response.json({error: 'not_found'}, {status: 404});
   if (path !== '/health') await prepareRequest?.();
+  if (path === '/subscribe' && ['GET','HEAD'].includes(request.method) && environment.MANGO_RESTORE_MODE === '1') {
+    return Response.json({error:'restore_in_progress'},{status:503,headers:{'Cache-Control':'no-store'}});
+  }
   if (path === '/subscribe' && url.searchParams.get('paid') === '1') {
     const available = await platform.database.$client.prepare('SELECT id FROM paid_tier WHERE id=1 AND EXISTS(SELECT 1 FROM stripe_connection WHERE id=1)').first();
     if (!available) return new Response('Paid signup is unavailable.', {status:404,headers:{'Cache-Control':'no-store'}});

@@ -4,7 +4,8 @@ import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
 import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings } from './signup-settings';
-import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals';
+import { countSignupRefusal, isSignupAllowanceRefusal, type SignupRefusalReason } from './signup-refusals';
+import { recordSignupFormView, signupFormAttribution, signupFormEvent, type SignupFormAttribution } from './signup-form-analytics';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { sha256 } from '@/core/shared/ids';
@@ -20,11 +21,13 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
   const disclosure=JSON.stringify({sender,consentText,frequencyDisclosure,version:'newsletter-signup-v1'});
   return {sms:smsSignupDescription(platform),sender,consentText,frequencyDisclosure,disclosure,...(platform.config.signupTurnstile ? {turnstileSiteKey:platform.config.signupTurnstile.siteKey}:{}),privacyNote:'Your email address and consent evidence are stored by this newsletter operator.'};
 }
-export async function loadSignupDescription(platform: Platform) {
+export async function loadSignupDescription(platform: Platform, request?: Request) {
   const settings=await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
-  return {...description,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
+  const copyTest = request && !settings.kioskEnabled && senderIdentitySchema.safeParse(platform.config.mailSender).success
+    ? await recordSignupFormView(platform.database.$client, request, settings.embedOrigins) : undefined;
+  return {...description,copyTest,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
 }
 export async function limitedBody(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0)>8192) throw new Error('too_large');
@@ -42,7 +45,12 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect('/subscribe?submitted=1', 303);
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
     const description = await loadSignupDescription(platform);
-    const refuse = (reason: SignupRefusalReason) => countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason);
+    let attribution: SignupFormAttribution | undefined;
+    const refuse = (reason: SignupRefusalReason) => {
+      const now = Date.now();
+      const event = attribution && isSignupAllowanceRefusal(reason) ? signupFormEvent(db, attribution, reason, now) : undefined;
+      return countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason, now, event);
+    };
     const rateLimited = async (reason: SignupRefusalReason,retryAfter?:number) => {
       await badAttempt();await refuse(reason);
       const clock=await db.prepare("SELECT 3600-CAST(strftime('%s','now') AS INTEGER)%3600 AS remaining").first<{remaining:number}>();
@@ -59,6 +67,10 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     let body:unknown;
     try {const text=await limitedBody(context.req.raw);body=isJson?JSON.parse(text):Object.fromEntries(new URLSearchParams(text));}
     catch{await badAttempt();return context.json({error:'invalid_signup_body'},400);}
+    if (!description.kioskEnabled) {
+      const receipt = body && typeof body === 'object' && 'formReceipt' in body ? body.formReceipt : undefined;
+      attribution = await signupFormAttribution(db, context.req.raw, receipt);
+    }
     const challenge = body && typeof body === 'object' && 'cf-turnstile-response' in body ? body['cf-turnstile-response'] : undefined;
     const challenged=Boolean(description.turnstileSiteKey);
     if (!challenged) {
@@ -70,6 +82,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const parsed = signup.safeParse(body);
     if (!parsed.success) {await badAttempt();return context.json({ error: 'invalid_signup', detail: 'A valid email and affirmative consent are required.', fields: parsed.error.flatten().fieldErrors }, 400);}
     if(parsed.data.disclosure!==description.disclosure){await badAttempt();return context.json({error:'signup_disclosure_changed',detail:'The newsletter details changed. Reload the form and review your consent before subscribing.'},409);}
+    if (attribution) await signupFormEvent(db, attribution, 'submission').run();
     const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});
     if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
     const email=parsed.data.email;
@@ -96,7 +109,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
         destinationJurisdiction: 'Not provided', captureMethod: description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:new URL('/subscribe', platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl).toString(),
         captureIp: ip, consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
-        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now));
+        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now), attribution);
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {
