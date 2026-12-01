@@ -684,8 +684,8 @@
     {
       "binding": "DB",
       "name": "core-0112_signup_popup.sql",
-      "sha256": "01f5b7c88a13c4b2ef6deb839c36744a8d0d1d9d46a0bf7eba173ba5a3ba4cba",
-      "sql": "ALTER TABLE signup_settings ADD COLUMN popup_dismiss_days INTEGER\n  CHECK (popup_dismiss_days BETWEEN 1 AND 365);\n"
+      "sha256": "cad5f640adb84851bd9558e860b2bd8812a76f4553edf617b6cc3056c870573e",
+      "sql": "ALTER TABLE signup_settings ADD COLUMN popup_dismiss_days INTEGER\n  CHECK (popup_dismiss_days IS NULL OR (typeof(popup_dismiss_days) = 'integer' AND popup_dismiss_days BETWEEN 1 AND 365));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

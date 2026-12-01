@@ -22,7 +22,7 @@ export const signupPopupScript = String.raw`
     document.removeEventListener('pointerout', exit);
     if (hidden() || document.querySelector('dialog[data-mango-signup-popup]')) return;
 
-    const previousFocus = document.activeElement;
+    let previousFocus;
     const dialog = document.createElement('dialog');
     dialog.setAttribute('data-mango-signup-popup', '');
     dialog.setAttribute('aria-label', 'Newsletter signup');
@@ -73,6 +73,7 @@ export const signupPopupScript = String.raw`
       if (event.data === 'mango:signup-popup:ready' && !dialog.open) {
         if (hidden()) { dispose(); return; }
         window.clearTimeout(timeout);
+        previousFocus = document.activeElement;
         dialog.showModal();
       } else if (dialog.open && event.data === 'mango:signup-popup:escape') {
         dialog.close();

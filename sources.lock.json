@@ -1143,7 +1143,7 @@
       "executable": false
     },
     "docs/signup-and-consent.md": {
-      "sha256": "916d87af04612fb20cdc8cb985d5f073425f0d2f3116854805fb425036abf993",
+      "sha256": "01d056c45dd34497516d645081e619bdb909eee53d2b2bc5b3bac9e549085c7c",
       "executable": false
     },
     "docs/site.json": {
@@ -1215,7 +1215,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "47dede8c5436c9bb963e8ae0fc4a370ed98a413e264e2f632fa35328ebf306fd",
+      "sha256": "404db27893cde1fa401ce9ca59bde736a2ec73acc117c5e44a7143803ba91694",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -1660,6 +1660,10 @@
     },
     "migrations/core/0111_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0112_signup_popup.sql": {
+      "sha256": "cad5f640adb84851bd9558e860b2bd8812a76f4553edf617b6cc3056c870573e",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -3582,6 +3586,10 @@
       "sha256": "4a61dc74054e1f55357fc0000abb3fa017908f47691cc701dd2d356e051381be",
       "executable": false
     },
+    "src/core/features/audience/signup-popup-script.ts": {
+      "sha256": "d874319ea827848f1c00a84867ed468c272939e9871e213607e48fe38f3c4c93",
+      "executable": false
+    },
     "src/core/features/audience/signup-refusals.ts": {
       "sha256": "ec4bfc503c3bdc659edba05b0774bbb5b78965eb51a60eac1382a7867a512ff9",
       "executable": false
@@ -3747,7 +3755,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/subscribe-loader.ts": {
-      "sha256": "25f6429ea384fe08183c6c11cd096759417ac3ad96b55fd2c9778568f97631d9",
+      "sha256": "675c937035b4e17f54158031bcfe1ffbad9822fc936088f839d40342e0b6587a",
       "executable": false
     },
     "src/core/features/audience/ui/subscribe-page.tsx": {
@@ -9748,6 +9756,10 @@
     },
     "tests/go-live/signup-capacity-journey.ts": {
       "sha256": "3611b4b0771daa942deac3a8447b0294c69d1a27274c4da722e6936d3fcc3c9b",
+      "executable": false
+    },
+    "tests/go-live/signup-popup.journeys.ts": {
+      "sha256": "c7eb130b32e9d144170d0df6d473808708546182ae31db422ae3ce99474b4182",
       "executable": false
     },
     "tests/go-live/signup-refusal-screens.ts": {

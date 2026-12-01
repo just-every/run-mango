@@ -16,6 +16,8 @@ The popup opens when a desktop mouse pointer leaves through the top of the page.
 
 The popup uses the same newsletter disclosure and verification settings as the hosted form and always requires email confirmation. Mango records the capture as an exit-intent popup and keeps the storefront origin with the consent evidence. Removing the origin or disabling the popup blocks new loads there.
 
+Migration 0112 adds the popup setting. Existing installations start with the popup disabled and keep their saved signup settings and allowed origins.
+
 ## What a visitor sees
 
 The page is titled "Get the newsletter". It asks for an email address, an optional name, and a required checkbox reading "I agree to receive email newsletters from" your sender name, "I can unsubscribe at any time." The button is **Request confirmation**.

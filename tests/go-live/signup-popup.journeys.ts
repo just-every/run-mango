@@ -114,10 +114,23 @@ test('[FORM-002] configured desktop exit popup contains focus, remembers dismiss
     const destination = 'popup-reader@example.test';
     await email.fill(destination);
     await frame.getByRole('checkbox').check();
-    const sent = shop.waitForResponse(response => response.url() === site.runtime.url + popupUrl(allowed.url)
-      && response.request().method() === 'POST');
-    await submit.click();
-    expect((await sent).status()).toBe(202);
+    const postSignup = async () => {
+      const result = shop.waitForResponse(response => response.url() === site.runtime.url + popupUrl(allowed.url)
+        && response.request().method() === 'POST');
+      await submit.click();
+      return (await result).status();
+    };
+    const saved = await json(await site.call('/api/audience/signup', {cookie}), 200);
+    const saveOrigins = async (embedOrigins: string[]) => json(await site.call('/api/audience/signup', {
+      method:'PUT', cookie, body:{frequencyDisclosure:saved.frequencyDisclosure, embedOrigins},
+    }), 200);
+    expect((await saveOrigins([])).popupDismissDays).toBe(days);
+    expect(await postSignup()).toBe(404);
+    await expect(frame.getByRole('alert')).toBeVisible();
+    await expect(email).toHaveValue(destination);
+    expect(edge.sends).toHaveLength(0);
+    expect((await saveOrigins([allowed.url])).popupDismissDays).toBe(days);
+    expect(await postSignup()).toBe(202);
     await expect(frame.getByRole('status')).toContainText('Request received');
     const contact = () => site.call('/api/contacts/search?address=' + encodeURIComponent(destination), {cookie})
       .then(response => json(response, 200)).then(result => result.contacts[0]);
@@ -127,6 +140,10 @@ test('[FORM-002] configured desktop exit popup contains focus, remembers dismiss
     const content = matching[0].body.content.find((part: {type:string}) => part.type === 'text/plain').value;
     const confirmation = /https:\/\/\S+\/consent\/confirm\/\S+/.exec(content);
     expect(confirmation).not.toBeNull();
+    await shop.reload();
+    await exitAtTop(shop);
+    await expect(dialog).toHaveCount(0);
+    expect(frameLoads).toBe(2);
     await shop.goto(site.local(confirmation![0]));
     expect(await contact()).toMatchObject({emailStatus:'pending'});
     await shop.getByRole('button', {name:'Confirm subscription'}).click();
