@@ -9415,7 +9415,7 @@
       "executable": false
     },
     "tests/audience-import/signup-security.spec.ts": {
-      "sha256": "ce0c84146e9a7b7b165dbeac55620101a89292a636589b4b2cdd46ec044f2e24",
+      "sha256": "f96273c20fcb7970d6e61db7a0accd54e0fe61df68767eadf6bf6593fb8e81a7",
       "executable": false
     },
     "tests/audience-import/signup.spec.ts": {
