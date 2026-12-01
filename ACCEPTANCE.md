@@ -3179,7 +3179,7 @@ Core · target · **partial** · Rules D-2, D-3
 3. Cart, browse, restock and price-drop flows are not blocked by campaign sends.
 4. The abandoned-checkout draft contains three messages, an order goal and seven-day relevance, with volume calculated from seeded checkout events.
 
-**Evidence.** `tests/go-live/flow-starters.journeys.ts` — “[FLOW-012] lifecycle starters estimate recent volume and save editable drafts without delivery authority.” The Flows page loads editable welcome and abandoned-checkout starters with explained timings and trailing seven-day estimates from this installation’s email confirmations and recorded checkout abandonments. The checkout draft reloads with three emails, an order goal and seven-day relevance. Saving creates no enrollments, dispatches or mail handoffs.
+**Evidence.** `tests/go-live/flow-starters.journeys.ts` — “[FLOW-012] lifecycle starters estimate recent volume and save editable drafts without delivery authority.” The Flows page loads editable welcome and abandoned-checkout starters with explained timings. Trailing seven-day estimates use this installation’s email confirmations and recorded checkout abandonments. Signed WooCommerce replays leave the estimate unchanged, and a separate installation has its own counts and drafts. The checkout draft reloads with three emails, an edited preheader, an order goal and seven-day relevance. Saving creates no enrollments, dispatches or mail handoffs. `tests/portability.spec.ts` compares the complete checkout draft graph through native export and restore.
 **Gap.** The remaining starters, frequency settings and 30-day skip counts, frequency behavior during execution, and activation remain open.
 
 #### FLOW-013 — Flow analytics and path inspection
