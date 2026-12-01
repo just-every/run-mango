@@ -71,3 +71,38 @@ test('[MGMT-002] native owner editor mounts at 1440, refuses visitors and loses 
     expect((await (await page.request.get(runtime.url+'/auth/environment')).json()).editorEligible).toBe(false);
   } finally {await context.close();await runtime?.close();server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
+
+test('signed-in shell displays the setup company name from src/branding.json instead of the seed name', async ({browser}) => {
+  test.setTimeout(600000);
+  const name = 'Ashgrove Dispatch & News Studio';
+  let runtime: Awaited<ReturnType<typeof authorityRuntime>> | undefined;
+  const context = await browser.newContext({viewport: {width: 1440, height: 900}}), page = await context.newPage();
+  try {
+    runtime = await authorityRuntime();
+    const brandPath = join(runtime.checkout, 'src/branding.json');
+    const current = JSON.parse(await readFile(brandPath, 'utf8'));
+    await writeFile(brandPath, JSON.stringify({...current, name}, null, 2) + '\n');
+    await runtime.setup(false); await runtime.variables();
+    await runtime.start();
+    await signIn(page, runtime.url);
+    await page.goto(runtime.url + '/app');
+    await page.waitForFunction(() => document.documentElement.dataset.mangoHydrated === 'true');
+    const brandText = (await page.locator('.app-brand__name[data-rer-name]').innerText()).trim();
+    const brandLabel = await page.locator('.operator-header__brand').getAttribute('aria-label');
+    const title = await page.title();
+    expect(brandText).toContain(name);
+    expect(brandText).not.toContain('Mango');
+    expect(brandLabel).toBe(name);
+    expect(title).toContain(name);
+    expect(title).not.toContain('Mango');
+    const agents = await page.request.get(runtime.url + '/agents');
+    expect(agents.status()).toBe(200);
+    const agentsHtml = await agents.text();
+    expect(agentsHtml).toContain(`<a href="/app">${name.replaceAll('&', '&amp;')}</a>`);
+    expect(agentsHtml).not.toContain('>Mango<');
+    if (process.env.MANGO_BRAND_SHOTS) await page.screenshot({path: join(process.env.MANGO_BRAND_SHOTS, 'mango-1440.png')});
+    await page.setViewportSize({width: 390, height: 844});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.MANGO_BRAND_SHOTS) await page.screenshot({path: join(process.env.MANGO_BRAND_SHOTS, 'mango-390.png')});
+  } finally {await context.close(); await runtime?.close();}
+});

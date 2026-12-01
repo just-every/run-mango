@@ -21,7 +21,7 @@ export function SetupPage({ identity, ownerEmail }: { identity: SenderIdentity; 
       </header>
       <main className="setup-main">
         <section className="setup-copy" aria-labelledby="setup-title">
-          <p className="eyebrow">Welcome to Mango</p>
+          <p className="eyebrow">Welcome to {productConfig.productName}</p>
           <h1 id="setup-title" className="standalone-title">Set up your sender identity</h1>
           <p className="setup-lede">Tell readers who you are. Save these details to open your newsletter desk; you can edit them later in Settings.</p>
           <SettingsSenderForm identity={start} saved={async () => {window.location.assign('/app');}} />

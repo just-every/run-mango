@@ -1,3 +1,4 @@
+import { productConfig } from '@/ext/config';
 import {ProviderDeferredError} from '@/core/shared/provider-deferred-error';
 import { ProviderTransportError, type DeliveryRequest, type ProviderHandoff, type SenderAdapter } from '@/core/shared/platform';
 import { recordExternalCost } from '@/core/features/insights/cost-recording';
@@ -70,8 +71,8 @@ export function createChallengeService(input: { options: VerificationOptions; re
       const context = await input.currentConfiguration();
       const id = crypto.randomUUID(), nonce = crypto.randomUUID();
       const request = { recipientStepId: `sender-probe:${id}`, idempotencyKey: `sender-probe:${id}`, handoffStartedAt: new Date(context.now),
-        sender: context.binding.from, to: approval.recipient, content: { subject: `[Mango sender check] ${approval.subject}`,
-          text: `${approval.text}\n\nMango sender verification challenge: ${nonce}` }, callbackUrl: options.config.publicBaseUrl.origin };
+        sender: context.binding.from, to: approval.recipient, content: { subject: `[${productConfig.productName} sender check] ${approval.subject}`,
+          text: `${approval.text}\n\n${productConfig.productName} sender verification challenge: ${nonce}` }, callbackUrl: options.config.publicBaseUrl.origin };
       return insertChallenge(db, context, { id, nonce, request, recipient: approval.recipient, connectorId: connector.id, lifetimeMs: 3_600_000 });
     },
     async sendChallenge(id: string, adapter: Pick<SenderAdapter, 'send' | 'reconcile'>) {

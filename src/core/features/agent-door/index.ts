@@ -1,3 +1,4 @@
+import branding from '@/branding.json' with { type: 'json' }
 import type { AppBindings, Platform } from '@/core/shared/platform'
 import { createAppServices } from '@/core/app/app'
 import { effectiveRole } from '@/core/features/auth/product-roles'
@@ -39,7 +40,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     return authority?.role === 'owner' ? person : null
   }
   return createAgentDoor({
-    seed: 'mango', name: 'Mango', specialist: 'marketing', db: env.DB, origin, trust,
+    seed: 'mango', name: branding.name, specialist: 'marketing', db: env.DB, origin, trust,
     capabilities: CORE_CAPABILITIES, tools: [setupStatus],
     notTools: [{ clauses: ['MAIL-001'], reason: 'installation' }],
     people: {

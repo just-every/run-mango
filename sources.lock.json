@@ -1027,7 +1027,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c281c715b0515c6b10749f37357d1fef4402b9ac957812b7da8c7b17175c371f",
+      "sha256": "e2678b3c16335eb63b018acd46f0a76e2332e384f6fbf51b8da1de2615c9bf73",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1703,7 +1703,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "a8263dfd66216399312712bef36bb716ef976eb87534c98fd4ed9f143ad43c2d",
+      "sha256": "c4a67a90f9d22ab7a66aac0c76429e69d8753d9f95ec6eefdca63265461949ee",
       "executable": false
     },
     "playwright.config.js": {
@@ -1711,7 +1711,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "98f7b223ea895ea99fa46b37c62f51a6730a7bd2528a183f02af35d143ef5956",
+      "sha256": "308e4073491e4321998550c6849d3a9e371a266477fdf6a06ba63704bad0a0d5",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1795,7 +1795,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "263ba61a54e6fd524e51c1e671fe014a2c9eb0e4cdadbb3ea1500323ba116cd0",
+      "sha256": "755e2e8955eda58529c9a3af38f45a3a80d863b5307e13703b13d29b57e07f8c",
       "executable": false
     },
     "RENDERING.md": {
@@ -2735,7 +2735,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "f971fc4ccb7cd36eaac93c516f35711b979e4bc418d15dfea6e3f0bfc73f8bae",
+      "sha256": "de483578d0a524004d1010698518924afdeb392d4d292425baaab6a9a3bd00d7",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -2927,11 +2927,11 @@
       "executable": false
     },
     "src/core/app/client/public-pages.tsx": {
-      "sha256": "5fb29a170d1999c0dc5e9c963ea8e21384dd980aa887a09eb5d20a2aec37feee",
+      "sha256": "e2dcbb808e821197fff7e796a764b9e2be88d82a6b68335356a7ee7d6476c667",
       "executable": false
     },
     "src/core/app/client/setup-page.tsx": {
-      "sha256": "63157f4dd1f324fceef2fb306d593a93c7e740771e4203d0a5b8b5ea1c586f5a",
+      "sha256": "3b4f90c309a96454fdfc7607a0d50d9df5e207a4c7f514552fa31fe0b664fdc8",
       "executable": false
     },
     "src/core/app/client/styles.css": {
@@ -3023,7 +3023,7 @@
       "executable": false
     },
     "src/core/app/client/styles/shell.css": {
-      "sha256": "880ac714372fed12c3cb45252988a702ee22447f0936d62cda9785100f2568d2",
+      "sha256": "99002c4d6f92f41f99275fa1f1cf8185a2eb112fe250b2d8d0d96d94d3123dd9",
       "executable": false
     },
     "src/core/app/client/styles/surfaces.css": {
@@ -3047,7 +3047,7 @@
       "executable": false
     },
     "src/core/app/client/ui/layout.tsx": {
-      "sha256": "10d9ce4080a2ef90a4925efe68d77913c4aaa1042039f5f8cccde83d7a0904e1",
+      "sha256": "816579162a689b257cb9163481982b4205da8fcdc3d1c00094fe6dafebdba25d",
       "executable": false
     },
     "src/core/app/client/ui/materials.ts": {
@@ -3107,7 +3107,7 @@
       "executable": false
     },
     "src/core/app/worker.dev.ts": {
-      "sha256": "e50ac03c59a3e273c489db5546c9ec59a94f20d30f1f26e46b27880a1ad04ecc",
+      "sha256": "f2f4994da1d72ae94d0a31500ec3c4c61599ad833936be2da4ec95fe454e2364",
       "executable": false
     },
     "src/core/app/worker.local.ts": {
@@ -3119,7 +3119,7 @@
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
-      "sha256": "e9e79b7a7343c91c4095a29801758f0174235347205115a93071a0214022c862",
+      "sha256": "a2d7b3a29aac6592f31f249b0896ee4176c576471dbeb55c16ac47ff339b23ca",
       "executable": false
     },
     "src/core/features/agent-door/setup-status.ts": {
@@ -3811,7 +3811,7 @@
       "executable": false
     },
     "src/core/features/auth/owner-claim.ts": {
-      "sha256": "56e6719871449cb62a6b3d99ba6664cf82fae1af11e530c2d67797040fa13505",
+      "sha256": "c7b703b9de91c4f86aa365178167a066bfcfa90672342d50419f0accc96563d1",
       "executable": false
     },
     "src/core/features/auth/owner-signin.ts": {
@@ -3843,7 +3843,7 @@
       "executable": false
     },
     "src/core/features/auth/service.ts": {
-      "sha256": "05d1b769616056c5feb84decac779ff6f8acbbf4215998948aadaa1a79627787",
+      "sha256": "de8b77f0b772a9ecee6d54283a0559fa4817f3c7fc9ce545906b7ea895d61fe1",
       "executable": false
     },
     "src/core/features/auth/setup-complete.ts": {
@@ -4843,7 +4843,7 @@
       "executable": false
     },
     "src/core/features/insights/report-scheduler.ts": {
-      "sha256": "9089737f0c539309f6873f783a976131177359181aa9ef723856cbe72a300b7d",
+      "sha256": "c0d1ff3dd3bf2da4c1fe7d91d8f725a2658d6f241a7e3d1e9b302fc78095b9ea",
       "executable": false
     },
     "src/core/features/insights/repository.ts": {
@@ -5335,7 +5335,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/provider-notices.ts": {
-      "sha256": "1ec6918f8c1e159df32595dceff7c96f8a525099a003a2955c92c820442e9a27",
+      "sha256": "dde4115d275b046e36852987c198b7e37fb800f408bf407bd82b74af1cd40049",
       "executable": false
     },
     "src/core/features/lifecycle/provider-outages.ts": {
@@ -5575,7 +5575,7 @@
       "executable": false
     },
     "src/core/features/sender-verification/challenges.ts": {
-      "sha256": "ed16979bb63f28a1f37e6452ffd723bd2a09aeb2e8626042699c737681cb1352",
+      "sha256": "9f4d03d717664cbbca4d29dc28b546775296a31d6c22b27d81f73dc09efb410e",
       "executable": false
     },
     "src/core/features/sender-verification/configuration.ts": {
@@ -6359,7 +6359,7 @@
       "executable": false
     },
     "src/ext/config.ts": {
-      "sha256": "266d3a62d97242e12a56121f5ce66ad62d223aed37a900aef8bc6cfd2c014958",
+      "sha256": "a9c4ea73caabd8bf63ee816a2d99cd8dacbc8ae49dd270ebc086c5ac1cfdc795",
       "executable": false
     },
     "src/identity.ts": {
@@ -6371,7 +6371,7 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "cb5927f7cc4274e77117e38fd801bfeefc3c776575d23a215613380851d2c6f4",
+      "sha256": "57822544b0a5e2fe70e87dd273e25d77b505536eb81a7a400f6fe2c3c850f6db",
       "executable": false
     },
     "src/routes/app.audience_.$id.tsx": {
@@ -9903,7 +9903,7 @@
       "executable": false
     },
     "tests/local-start/editor.journey.ts": {
-      "sha256": "fc71260d759ab30c911f42f4defea74b6b51d08b079ca6c3755a349c39dd67fc",
+      "sha256": "33babb0365301ffaa2b50801b00694d7387411ca71a4c883fc3b47d14d1106a3",
       "executable": false
     },
     "tests/local-start/finish-setup.mjs": {

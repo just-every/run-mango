@@ -52,7 +52,7 @@ export function OperatorLayout() {
   // the document publishes its hydrated time zone.
   const content = (resources: Record<string, unknown>) => <ResourceSnapshot.Provider value={resources}><Outlet /><AppHydration /></ResourceSnapshot.Provider>;
   return <div className="operator-layout mango-app"><SkipLink /><header className="operator-header" onKeyDown={event => {if (event.key === 'Escape' && open) {event.preventDefault(); close();}}}>
-    <Link className="operator-header__brand" to={operator.role==='support'?'/app/audience':operator.role==='analyst'?'/app/insights':'/app'} aria-label="Mango"><Brand /></Link>
+    <Link className="operator-header__brand" to={operator.role==='support'?'/app/audience':operator.role==='analyst'?'/app/insights':'/app'} aria-label={productConfig.productName}><Brand /></Link>
     <button ref={trigger} className="operator-menu-toggle secondary-action" type="button" aria-expanded={open} aria-controls="operator-navigation" onClick={() => open ? close() : setOpen(true)}>{current ? `Menu · ${current}` : 'Menu'}</button>
     <nav ref={nav} id="operator-navigation" className={`operator-nav${open ? ' is-open' : ''}`} aria-label="Operator navigation" onKeyDown={event => {if (event.key === 'Escape' && open) {event.preventDefault(); close();}}} onClick={event => {if ((event.target as Element).closest('a')) setOpen(false);}}>
       {destinations.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
