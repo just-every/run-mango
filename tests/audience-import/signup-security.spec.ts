@@ -29,9 +29,9 @@ test('security: confirmation scanner GET and HEAD write nothing; affirmative POS
   expect((await app.request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"confirm":true}'})).status).toBe(410);
  }finally{await h.close();}
 });
-test('security: public capture preserves subscribed, suppressed, erased suppression, complaint and owner blocks and a pre-fix erasure without mail or evidence; an erased unsubscriber returns only through their own confirmation',async()=>{
- test.setTimeout(180000);
- for(const state of ['subscribed','suppressed','erased-suppressed','erased-complaint','erased-owner-block','pre-fix-erasure','erased-optout'])await test.step(`public capture after ${state}`,async()=>{
+test.describe('security: public capture preserves subscribed, suppressed, erased suppression, complaint and owner blocks and a pre-fix erasure without mail or evidence; an erased unsubscriber returns only through their own confirmation',()=>{
+ // Each state uses a fresh migrated installation and has its own test deadline.
+ for(const state of ['subscribed','suppressed','erased-suppressed','erased-complaint','erased-owner-block','pre-fix-erasure','erased-optout'])test(`public capture after ${state}`,async()=>{
  const h=await native();try{
   const audience=h.f.services.audienceService,call=client(h.f);await call('existing@example.test');const token=confirmationUrl(h.f).split('/').at(-1)!;await audience.confirmConsent(token);
   const contact=await h.f.db.prepare('SELECT id FROM contacts').first<{id:string}>();
@@ -173,7 +173,7 @@ test('security: sender and Turnstile preflight fail closed before contact storag
     await h.f.db.prepare(`INSERT INTO signup_settings(id,frequency_disclosure,updated_by,updated_at,embed_origins,challenge_enabled,popup_dismiss_days)
       VALUES('newsletter','Monthly','fixture-owner',1,?,0,7)`).bind(JSON.stringify([storefront])).run();
     const app = createSignupRoutes(h.f.services.audienceService, h.f.platform, h.f.db);
-    const info = await loadSignupDescription(h.f.platform, undefined, true);
+    const info = await loadSignupDescription(h.f.platform, {popup: true});
     expect(info.turnstileSiteKey).toBe(h.f.platform.config.signupTurnstile?.siteKey);
     const submitPopup = (email: string, token?: string) => app.request('/subscribe?' + new URLSearchParams({popup:storefront}), {
       method:'POST', headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.47'},

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir, readlink, symlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { matrix } from './plan.mjs';
+import { mainFixtureFiles, matrix } from './plan.mjs';
 
 const [mode, tier, ...extra] = process.argv.slice(2);
 if (mode === '--matrix' && !extra.length) console.log(JSON.stringify(matrix(tier)));
@@ -32,7 +32,7 @@ else {
       MANGO_TEST_WORK_DIR: workDir,
       MANGO_VERIFY_STAGE: member.stage, MANGO_VERIFY_SHARD: member.shard ?? '',
       MANGO_VERIFY_FILES: member.files ? JSON.stringify(member.files) : '',
-      MANGO_NO_FIXTURE_SERVER: member.stage === 'main' && member.files?.every(file => !['docs.spec.ts','rendering.spec.ts'].includes(file)) ? '1' : '0' } });
+      MANGO_NO_FIXTURE_SERVER: member.stage === 'main' && member.files?.every(file => !mainFixtureFiles.includes(file)) ? '1' : '0' } });
     if (child.error) console.error(child.error);
     if (child.error || child.status !== 0) process.exitCode = 1;
   }

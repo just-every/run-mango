@@ -12,6 +12,7 @@ export const configs = {
 };
 export const stageNames = ['static', ...Object.keys(configs)];
 const slowLocalFiles = ['local.journey.ts'];
+export const mainFixtureFiles = ['docs.spec.ts', 'rendering.spec.ts'];
 export function playwrightSelection(stage, files) {
   return ['--config', configs[stage], ...(files ?? (stage === 'local-start-slow' ? slowLocalFiles : [])).map(filePattern)];
 }
@@ -58,7 +59,14 @@ export function verificationGroups({stage,shard,files,testsOnly}, cpuBudget) {
   ];
   if(stage==='static')return staticGroups;
   if(stage)return [[browser(stage,files,shard)]];
-  return [...(testsOnly?[]:staticGroups),...Object.keys(configs).filter(name=>name!=='local-start-slow').map(name=>[browser(name)])];
+  const routine = [
+    // The other main files own their native runtimes. Starting the shared
+    // Worker before them adds memory pressure across the whole main suite.
+    [{ ...browser('main'), env: { MANGO_MAIN_STANDALONE: '1' } }],
+    [{ ...browser('main', mainFixtureFiles), name: 'main-documents', env: { MANGO_MAIN_STANDALONE: '0', MANGO_NO_FIXTURE_SERVER: '0' } }],
+    ...Object.keys(configs).filter(name => name !== 'main' && name !== 'local-start-slow').map(name => [browser(name)]),
+  ];
+  return [...(testsOnly ? [] : staticGroups), ...routine];
 }
 export function matrix(tier) {
   if(!['push','slow','all'].includes(tier))throw new Error('Matrix tier must be push, slow or all.');

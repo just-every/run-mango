@@ -1807,7 +1807,7 @@
       "executable": false
     },
     "playwright.config.js": {
-      "sha256": "52ea3f0dfd2a8735abe89659455ff89a3c7cf16f4baad4ee101980d3652f974a",
+      "sha256": "901a9b160797fd2877bd4c060b53a7d6b21245dd1bf608b7def89d20950597d8",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -2791,7 +2791,7 @@
       "executable": false
     },
     "scripts/verification/ci.mjs": {
-      "sha256": "f885f38c3d7e2d494ee454f1f0512ffa1e0919e2da775f49108f3c7d1d670317",
+      "sha256": "00d192e418f5a994d76f71b4a6afd74a9be7b357907494c3a1c4f36705afac09",
       "executable": false
     },
     "scripts/verification/local-start.config.mjs": {
@@ -2799,7 +2799,7 @@
       "executable": false
     },
     "scripts/verification/plan.mjs": {
-      "sha256": "b58ef101103e5facf7fa90fcf4beecd9b01e18c4ab82e74dc1de76ac88764c44",
+      "sha256": "184a04bbf0e04683ea8be9ac9f6656d9785107da0b527287a5bb5c631d7a4b6b",
       "executable": false
     },
     "scripts/verification/public-timing.mjs": {
@@ -2819,7 +2819,7 @@
       "executable": false
     },
     "scripts/verification/stages.mjs": {
-      "sha256": "1ea5fe8d6cf5950d73819a074ee4831443d63bf9f3138b09e752326ffaad9518",
+      "sha256": "4e54835935cb7cf670da69ef46c519bbfac1db789a7854138b730279be803f24",
       "executable": false
     },
     "scripts/verification/terminal-output.mjs": {
@@ -9299,7 +9299,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "73c82a55d1eb4c1ce4b5c724aca8cc2bd617d311579034a8217cb679cc0ede8c",
+      "sha256": "6745f80f56f8192062db883e67affa3637fe4fa06d9990b23b8ec4d98f763b6c",
       "executable": false
     },
     "tests/agent-owner.mjs": {
@@ -9483,7 +9483,7 @@
       "executable": false
     },
     "tests/audience-import/signup-security.spec.ts": {
-      "sha256": "f96273c20fcb7970d6e61db7a0accd54e0fe61df68767eadf6bf6593fb8e81a7",
+      "sha256": "7a0b7e8814b04f9462a36f6ee8611edc74c6b2618a9fffeb37efb9db5109de48",
       "executable": false
     },
     "tests/audience-import/signup.spec.ts": {
