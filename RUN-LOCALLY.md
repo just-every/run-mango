@@ -80,6 +80,12 @@ npm exec --yes \
 
 Run `rer install`, `rer setup --owner-email owner@example.test` and `rer dev` again in that shell. Keep using the same shell for `rer verify` and `pnpm` commands. An existing Node installation can run the launcher and still be too new for Mango's project tasks.
 
+### Linux containers
+
+If the container does not reap orphaned children, setup can report a failure after claiming the owner, and browser tests can fail during teardown with `Owned processes remain after cancellation`. Start a shell under an init process that reaps children, then run the same commands there. Use `tini -s -g -- bash`, or `docker-init -s -g -- bash` when the Docker init binary is already installed. In a Docker container you launch yourself, `docker run --init` also provides this behavior.
+
+Rer keeps the owner and local data on a setup retry. After `RER_READY`, check `/health` on the printed loopback origin. Browser automation should run inside the same container. Keep the separate `RER_OPEN` line in a private local terminal.
+
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
 copy cached at `~/.rer/node/node-vVERSION-PLATFORM-ARCH/`; when needed on
@@ -227,7 +233,7 @@ then commit locally with `git add src/ext/config.ts` and
 needed; deploy refuses uncommitted tracked changes.
 `rer deploy --dry-run` validates and builds locally without a
 provider request. The default environment is `production`; select another with
-`--environment NAME`. Pinned rer 0.2.85 claims the first hosted owner after the
+`--environment NAME`. The pinned rer claims the first hosted owner after the
 health check and removes the one-time setup token. Repeated deployments retain
 the existing owner. Preserve your private inputs, receipt, backups and local
 customizations when updating: run `git pull --ff-only`, then

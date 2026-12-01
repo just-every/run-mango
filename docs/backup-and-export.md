@@ -6,7 +6,7 @@ Mango can export your contacts in a form that preserves their consent evidence a
 
 Open **Audience** and choose **Download contacts CSV**. You get a file named `audience.csv` with one row per contact and these columns:
 
-`email`, `phone`, `display_name`, `email_status`, `sms_status`, `consent_source`, `consent_timestamp`, `consent_method`, `consent_ip`, `confirmation_timestamp`, `confirmation_ip`, `ledger_json`, and a final marker column, `__mango_csv_encoding`.
+`email`, `phone`, `display_name`, `email_status`, `sms_status`, `consent_source`, `consent_timestamp`, `consent_method`, `consent_ip`, `confirmation_timestamp`, `confirmation_ip`, `ledger_json`, any property columns configured by the installation owner, and a final marker column, `__mango_csv_encoding`. Each configured property uses the column name `Property: <key>` and is empty for contacts without a value.
 
 The first eleven columns are for reading and for spreadsheets. The `ledger_json` column is the lossless part: it holds that contact's complete record, including every consent record, history entries, suppressions, and the opt-out record. Opt-outs are stored as hashes in a portable form, so your installation's secret salt is never in the file. An opt-out or suppression whose address no contact holds any more (for example after the import that created the contact was undone, or after the contact was deleted) is exported on a row of its own with no address: its `ledger_json` names the address only by that portable hash.
 

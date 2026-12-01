@@ -1,4 +1,5 @@
 import {propertyDefinitions} from './properties/read';
+import {audiencePropertyColumns, withAudiencePropertyValues} from './properties/columns';
 import {validatePropertyFields,editContactProperties} from './properties/write';
 import {PropertyError} from './properties/types';
 import {programme} from '@/core/features/sms/policy';
@@ -30,8 +31,16 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
   const erasure=createContactErasure(database,platform.config.contactHashSalt,{ASSETS_BUCKET:environment.ASSETS_BUCKET});
   const routes = new Hono<{Variables:AuthVariables}>();
 
-  routes.get('/audience', async (context) => context.json({ contacts: await service.list() }));
-  routes.get('/contacts/consent',async c=>{const description=await loadSignupDescription(platform);return c.json({...description,mode:await loadOptInMode(database,'manual'),sms:description.sms?{...description.sms,available:true,category:programme(platform).category}:{available:false,detail:platform.config.modules.sms.enabled?'SMS transport is unavailable.':platform.config.modules.sms.detail}});});
+  routes.get('/audience', async context => {
+    const contacts = await service.list();
+    if (!hasPermission(contactPrivacyRole(context.get('operator')), 'contact.unmasked')) return context.json({contacts});
+    const columns = await audiencePropertyColumns(database);
+    return context.json({
+      contacts: await withAudiencePropertyValues(database, contacts, columns),
+      ...(columns.length ? {propertyColumns: columns.map(({key, label}) => ({key, label}))} : {}),
+    });
+  });
+  routes.get('/contacts/consent',async c=>{const description=await loadSignupDescription(platform);return c.json({...description,propertyColumns:await audiencePropertyColumns(database),mode:await loadOptInMode(database,'manual'),sms:description.sms?{...description.sms,available:true,category:programme(platform).category}:{available:false,detail:platform.config.modules.sms.enabled?'SMS transport is unavailable.':platform.config.modules.sms.detail}});});
   routes.get('/contacts/search', async context => {
     const query=z.object({address:z.string().trim().min(2).max(320)}).safeParse(context.req.query());
     if(!query.success)return context.json({error:'invalid_search'},400);

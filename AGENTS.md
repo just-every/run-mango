@@ -25,6 +25,8 @@ Reset deletes local data and credentials. Export before resetting if you need th
 
 Managed hosting includes sign-in and subscription-confirmation mail: Run Edit Run supplies `MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and a private `MAIL_API_KEY`. Newsletters require a separate owner-supplied SendGrid or Resend connection (`MARKETING_MAIL_PROVIDER`, `MARKETING_MAIL_API_KEY` and provider-specific webhook inputs) and a verified business sender. Missing marketing configuration blocks approval. Free and Assisted hosting retain their own-provider mail; see [Mail and sender authority](OPERATIONS.md#mail-and-sender-authority). Mail settings (mail.sender's answer or the company's own provider) go only in an owned mode-0600 `--env-file`, never in `deploy.json`: see [Where mail settings go](OPERATIONS.md#where-mail-settings-go).
 
+For business adaptations, start with [Adapt Mango to a business](ADAPTING.md) and the [Fernleaf Field Services example](examples/fernleaf-field-services/README.md).
+
 # Building Mango
 
 Mango is an approval-first newsletter desk and an editable, self-hostable seed. Read CONTRACT.md, BASELINE.md, seed.json, HANDOVER.md and recorded owner intent before changing behavior. AGENTS.consumer.md provides the distributed owner guide.

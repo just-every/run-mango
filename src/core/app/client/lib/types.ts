@@ -194,6 +194,7 @@ export type Contact = {
   lastActivityAt: string | null;
   createdAt: string;
   updatedAt: string;
+  propertyValues?: Record<string, string>;
 };
 
 export type ContactHistory = {
