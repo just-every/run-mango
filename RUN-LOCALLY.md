@@ -57,20 +57,28 @@ Node may print `ExperimentalWarning: SQLite is an experimental feature and might
 when rer loads Node’s built-in SQLite API for local tooling. The warning alone is not a command
 failure; check the command result and wait for `RER_READY` when starting dev.
 
-## Install for a real owner
+## Install from a checkout
 
-rer itself needs Node 22 or later already installed (nodejs.org, `brew install node` or nvm).
-Pinned rer 0.2.85 selects and acquires Node 22.20.0 and pnpm 10.12.4 for this
-checkout; neither needs a separate manual install. To install with a real owner
-mailbox, run the verbs yourself from the runnable
-edition's root: install locked dependencies, prepare its local owner, then start
-development:
+Use Node 22 or later to run the launcher. Install it with `npm install -g @runeditrun/rer` if `rer` is unavailable. Run these commands from the Mango checkout root.
 
 ```sh
 rer install
-rer setup --owner-email you@example.com
+rer setup --owner-email owner@example.test
 rer dev
 ```
+
+Use your own email to identify the local owner. The exact tool versions for this checkout are in `package.json` under `devDependencies.@runeditrun/rer`, `engines.node` and `packageManager`. The launcher switches to the checkout's rer and uses the project's pinned Node and pnpm.
+
+If the automatic Node or pnpm downloads fail but npm can reach its registry, put both pinned tools on `PATH` in one shell. This command reads the exact pins from the checkout.
+
+```sh
+npm exec --yes \
+  --package="node@$(node -p 'require("./package.json").engines.node')" \
+  --package="$(node -p 'require("./package.json").packageManager')" \
+  -- bash
+```
+
+Run `rer install`, `rer setup --owner-email owner@example.test` and `rer dev` again in that shell. Keep using the same shell for `rer verify` and `pnpm` commands. An existing Node installation can run the launcher and still be too new for Mango's project tasks.
 
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
