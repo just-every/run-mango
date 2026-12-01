@@ -142,7 +142,9 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         composition.steps===undefined?[]:database.select().from(campaignSteps).where(eq(campaignSteps.revisionId,id)),
       ]);
 
-      composition = normalizeAuthoredContent({...composition, emailBody:composition.emailBody ?? storedRevision.emailBody, links:composition.links ?? (composition.emailBody !== undefined ? [] : storedLinks.map(({label,destinationUrl})=>({label,destinationUrl})))});
+      composition = normalizeAuthoredContent({...composition,
+        subjectTest: composition.subjectTest === undefined ? storedRevision.subjectTest : composition.subjectTest,
+        emailBody:composition.emailBody ?? storedRevision.emailBody, links:composition.links ?? (composition.emailBody !== undefined ? [] : storedLinks.map(({label,destinationUrl})=>({label,destinationUrl})))});
       assertReusableDraft(JSON.parse(storedRevision.reusablePlacements),composition.emailBody!);
       await savedEmailSize(database, {...storedRevision,...composition}, sizeOptions);
       // Persist the complete rule pair and its summary in the same guarded update.
@@ -226,7 +228,7 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       }
       if(composition.designTemplateKey&&actorId) {
         const source={...storedRevision,...composition};
-        const fields=['name','emailSubject','emailBody','emailText','preheader','smsBody','senderName','fromEmail','replyToEmail','smsSender','physicalAddress','messageCategory','inclusionRuleJson','exclusionRulesJson','trackingEnabled','utmPolicyJson'] as const;
+        const fields=['name','emailSubject','subjectTest','emailBody','emailText','preheader','smsBody','senderName','fromEmail','replyToEmail','smsSender','physicalAddress','messageCategory','inclusionRuleJson','exclusionRulesJson','trackingEnabled','utmPolicyJson'] as const;
         const value={composition:Object.fromEntries(fields.map(key=>[key,source[key]])),stepSettings:[]};
         const templateId=`design:${id}:${composition.designTemplateKey}`;
         prepare(`INSERT INTO campaign_templates(id,name,composition_json,created_by,updated_by,created_at,updated_at)

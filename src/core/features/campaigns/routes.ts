@@ -151,7 +151,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
       const review = await service.review(revision.campaignId);
       context.header('Server-Timing', `draft_write;dur=${(written-started).toFixed(1)}, draft_checks;dur=${(checked-written).toFixed(1)}, draft_read;dur=${(performance.now()-checked).toFixed(1)}`);
       return context.json({revision,
-        checksRefreshed: checks.kind === 'preview', review: review ? {...review, mediaOrigin} : undefined});
+        checksRefreshed: checks.kind === 'preview', review: review ? {...subjectTestReport(review, hasPermission(context.get('operator').role, 'report.read')), mediaOrigin} : undefined});
     }
     return context.json({ revision: result.composition.revision, composition: result.composition });
   });

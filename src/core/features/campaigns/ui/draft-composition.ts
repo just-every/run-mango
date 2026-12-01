@@ -33,14 +33,15 @@ export function toDraftComposition(
   links: RevisionLink[],
   steps: Step[],
 ): DraftComposition {
+  const subjectTest = revision.state === 'erasure-invalidated' ? null : revision.subjectTest ?? null;
   return {
     inclusionRuleJson:revision.inclusionRuleJson,
     exclusionRulesJson:revision.exclusionRulesJson,
     messageCategory:revision.messageCategory,
     name: revision.name,
     trackingEnabled: revision.trackingEnabled ?? false,
-    emailSubject: revision.emailSubject,
-    subjectTest: revision.subjectTest ?? null,
+    emailSubject: subjectTest?.subjects[subjectTest.defaultVariant] ?? revision.emailSubject,
+    subjectTest,
     emailBody: revision.emailBody,
     emailText: revision.emailText,
     preheader: revision.preheader ?? '',

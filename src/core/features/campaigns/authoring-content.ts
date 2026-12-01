@@ -75,6 +75,10 @@ function savedBody(source: string, links: NonNullable<DraftComposition['links']>
  * body without its managed footer). A body whose footer or links a parser moves on the next read is saved again
  * until it stays, so what is stored is what every later save stores. */
 export function normalizeAuthoredContent(composition: DraftComposition): DraftComposition {
+  if (composition.subjectTest) {
+    const {subjects, defaultVariant} = composition.subjectTest;
+    composition = {...composition, emailSubject: subjects[defaultVariant]};
+  }
   if (composition.emailBody === undefined) return composition;
   assertMobileAuthority(composition.emailBody);
   const {emailMobile,...persisted}=composition;

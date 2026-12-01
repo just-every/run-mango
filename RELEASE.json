@@ -1,8 +1,10 @@
 {
   "version": "0.5.4",
-  "publicReleaseNotes": "The signed-in shell, root title, accessible brand link, sign-in/setup screens, agent door and staff emails use the company name from src/branding.json, with long names wrapping cleanly on desktop and mobile. Updates the pinned RER CLI to 0.2.161.",
+  "publicReleaseNotes": "The signed-in shell, root title, accessible brand link, sign-in/setup screens, agent door and staff emails use the company name from src/branding.json, with long names wrapping cleanly on desktop and mobile. Updates the pinned RER CLI to 0.2.161. Single-email campaigns can compare subject lines at a fixed cutoff using a click-rate sample-size plan (EXP-001 and EXP-005).",
   "previousVersion": "0.5.3",
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json, update to v0.5.4 with the exact rer 0.2.161 pin, and redeploy with rer deploy. No database migrations are required.",
-  "migrations": []
+  "agentUpdateInstructions": "Preserve src/branding.json, update to v0.5.4 with the exact rer 0.2.161 pin, and redeploy with rer deploy. When updating to the subject-test branch, back up the installation and apply migration 0112 through the normal setup or deploy migration path. Existing campaigns keep their single subject.",
+  "migrations": [
+    "migrations/core/0112_campaign_subject_tests.sql"
+  ]
 }

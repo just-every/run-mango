@@ -48,18 +48,31 @@ export function assignSubjectTestVariants(test: SubjectTest, candidates: FrozenC
   return variants;
 }
 
+// These rows authorize recording statistics. Recipient handoff has its own
+// active-campaign, consent and send-by checks, including after a pause.
+const dueExperiments = `
+  SELECT v.id revisionId, s.id stepId, v.subject_test_json config, v.subject_test_ends_at cutoff
+  FROM campaign_revisions v
+  JOIN campaigns c ON c.id = v.campaign_id AND c.active_revision_id = v.id
+  JOIN campaign_steps s ON s.revision_id = v.id
+  JOIN step_dispatches d ON d.step_id = s.id AND d.revision_id = v.id
+  WHERE v.state = 'approved' AND v.subject_test_ends_at <= ?1
+    AND c.state IN ('scheduled', 'dispatching', 'paused', 'completed')
+    AND d.subject_test_result_json IS NULL`;
+
+export async function recordDueSubjectTests(database: Database, now: Date) {
+  // A test can outlive its queued recipients or its send window. It still
+  // owes the operator a cutoff report even if no dispatch job runs again.
+  const due = await database.$client.prepare(dueExperiments + ' ORDER BY cutoff, stepId LIMIT 25')
+    .bind(now.getTime()).all<{stepId: string; revisionId: string}>();
+  for (const row of due.results) await decideSubjectTest(database, row.stepId, row.revisionId, now);
+}
+
 export async function decideSubjectTest(database: Database, stepId: string, revisionId: string, now: Date) {
   const client = database.$client;
   const sample = await client.prepare(`
     WITH experiment AS (
-      SELECT v.subject_test_json config, v.subject_test_ends_at cutoff
-      FROM campaign_revisions v
-      JOIN campaigns c ON c.id = v.campaign_id AND c.active_revision_id = v.id
-      JOIN campaign_steps s ON s.revision_id = v.id
-      JOIN step_dispatches d ON d.step_id = s.id AND d.revision_id = v.id
-      WHERE v.id = ?2 AND s.id = ?1 AND v.state = 'approved' AND c.state IN ('scheduled', 'dispatching')
-        AND v.subject_test_ends_at <= ?3 AND s.send_by_at > ?3
-        AND d.state = 'dispatching' AND d.subject_test_result_json IS NULL
+      ${dueExperiments} AND s.id = ?2 AND v.id = ?3
     ),
     stats AS (
       SELECT subject.key variant, COUNT(r.id) accepted, COUNT(CASE WHEN EXISTS (
@@ -67,34 +80,29 @@ export async function decideSubjectTest(database: Database, stepId: string, revi
           AND f.automated = 0 AND f.occurred_at < e.cutoff
       ) THEN 1 END) clicked
       FROM experiment e, json_each(e.config, '$.subjects') subject
-      LEFT JOIN recipient_steps r ON r.step_id = ?1 AND r.revision_id = ?2
+      LEFT JOIN recipient_steps r ON r.step_id = ?2 AND r.revision_id = ?3
         AND r.subject_test_variant = subject.key
-        AND COALESCE(r.handed_off_at, r.provider_accepted_at, r.delivered_at) < e.cutoff
+        AND (r.handed_off_at < e.cutoff OR r.provider_accepted_at < e.cutoff OR r.delivered_at < e.cutoff)
       GROUP BY subject.key
     )
     SELECT e.config, e.cutoff, (
       SELECT json_group_array(json_object('variant', variant, 'accepted', accepted, 'clicked', clicked) ORDER BY variant) FROM stats
     ) counts
     FROM experiment e
-  `).bind(stepId, revisionId, now.getTime()).first<{config: string; cutoff: number; counts: string}>();
+  `).bind(now.getTime(), stepId, revisionId).first<{config: string; cutoff: number; counts: string}>();
   if (!sample) return;
 
   const test = storedSubjectTestSchema.parse(JSON.parse(sample.config));
   const result = subjectTestOutcome(test, JSON.parse(sample.counts) as SubjectTestCount[]);
   // Commit the exact counts used for the decision. Concurrent retries can only
   // publish once, while the still-active approved revision owns the step.
-  const committingAt = Date.now();
   await client.prepare(`
     UPDATE step_dispatches
-    SET subject_test_result_json = ?4, updated_at = ?3
-    WHERE step_id = ?1 AND revision_id = ?2 AND state = 'dispatching'
-      AND subject_test_result_json IS NULL
+    SET subject_test_result_json = ?4, updated_at = ?1
+    WHERE step_id = ?2 AND revision_id = ?3 AND subject_test_result_json IS NULL
       AND EXISTS (
-        SELECT 1 FROM campaign_revisions v
-        JOIN campaigns c ON c.id = v.campaign_id AND c.active_revision_id = v.id
-        JOIN campaign_steps s ON s.revision_id = v.id
-        WHERE v.id = ?2 AND s.id = ?1 AND v.state = 'approved' AND c.state IN ('scheduled', 'dispatching')
-          AND s.send_by_at > ?3 AND v.subject_test_ends_at = ?5 AND v.subject_test_json = ?6
+        ${dueExperiments} AND s.id = ?2 AND v.id = ?3
+          AND v.subject_test_ends_at = ?5 AND v.subject_test_json = ?6
       )
-  `).bind(stepId, revisionId, committingAt, JSON.stringify(result), sample.cutoff, sample.config).run();
+  `).bind(Date.now(), stepId, revisionId, JSON.stringify(result), sample.cutoff, sample.config).run();
 }

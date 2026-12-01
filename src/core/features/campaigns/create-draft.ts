@@ -19,7 +19,7 @@ const completeCompositionSchema = draftCompositionSchema.superRefine((compositio
     'fromEmail', 'replyToEmail', 'physicalAddress', 'messageCategory',
     'inclusionRuleJson'] as const;
   for (const field of required) {
-    if (!composition[field]?.trim()) {
+    if (!composition[field]?.trim() && !(field === 'emailSubject' && composition.subjectTest)) {
       context.addIssue({ code: 'custom', path: [field], message: 'Required when creating an explicit composition.' });
     }
   }

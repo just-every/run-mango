@@ -28,7 +28,7 @@ export function createFollowupService(database:Database,snapshot:(id:string)=>Pr
     if(now<cutoffAt)return {kind:'too-early' as const,availableAt:new Date(cutoffAt).toISOString()};
     const saved=await snapshot(original.revisionId);if(!saved)return {kind:'unavailable' as const};
     const cohort=ulid();
-    const draft=await createDraft(database,{...saved.composition,name:`Follow-up: ${original.name}`.slice(0,160),emailSubject:input.subject,
+    const draft=await createDraft(database,{...saved.composition,name:`Follow-up: ${original.name}`.slice(0,160),emailSubject:input.subject,subjectTest:null,
       inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'campaign',field:'followup',comparator:'eq',value:cohort}]}),steps:[]},operatorId,({campaignId,revisionId})=>[
         database.insert(campaignFollowups).values({id:cohort,campaignId,sourceCampaignId:id,sourceRevisionId:original.revisionId,metric:input.metric,cutoffAt,delayHours:input.delayHours,createdAt:now}),
         database.insert(draftStepSettings).values({revisionId,settingsJson:JSON.stringify(saved.stepSettings.filter(step=>step.channel==='email'))}),

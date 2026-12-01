@@ -1,3 +1,4 @@
+import { recordDueSubjectTests } from './subject-test-dispatch';
 import {advanceBulkJob,sweepBulkJobs} from '@/core/features/audience/bulk/jobs';
 import {advisorySizeOptions} from './advisory-size-options';
 import {expireAttestations} from '../move-in/incumbent-attestation';
@@ -104,6 +105,7 @@ export async function runLifecycleCron(_event: unknown, runtime: LifecycleRuntim
       },
     });
   }
+  await recordDueSubjectTests(runtime.platform.database, now);
   await resumeSmsServices(runtime.platform);
   await createProposalRepository(runtime.platform.database).expireDue(now);
   if (runtime.platform.commerce) {

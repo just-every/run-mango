@@ -17,7 +17,7 @@ export function CompositionContentFields({campaignId, draft, savedEmailBody, med
       <p className="audience-rule-summary" aria-label="Audience summary" aria-live="polite">{summarizeAudienceRules(draft.inclusionRuleJson, draft.exclusionRulesJson)}</p>
     </div>
     {text('messageCategory', 'Consent message category')}
-    {text('emailSubject', 'Email subject')}
+    {!draft.subjectTest && text('emailSubject', 'Email subject')}
     {text('preheader', 'Email preheader')}
     {text('physicalAddress', 'Physical postal address')}
     <RichEmailEditor campaignId={campaignId} busy={busy} value={draft.emailBody} onChange={value => setField('emailBody', value)} designImport={<DesignImport campaignId={campaignId} draft={draft} savedEmailBody={savedEmailBody} mediaOrigin={mediaOrigin} busy={busy} onImport={html => setField('emailBody', html, true)} />} />

@@ -3298,7 +3298,7 @@ Core · target · **partial**
 **Acceptance.**
 1. an experiment with too few conversions reports "no reliable difference" with its interval rather than a winner.
 
-**Evidence.** `tests/go-live/subject-test.journeys.ts` exercises the sample-size calculator, immutable approved effect and cutoff reporting. A small click-rate lead sends the default. A sufficiently powered and reliable lead sends the winner.
+**Evidence.** `tests/go-live/subject-test.journeys.ts` exercises the sample-size calculator, immutable approved effect and cutoff reporting. A small click-rate lead sends the default. A sufficiently powered and reliable lead sends the winner. After the send window closes, a late scheduler still records the cutoff statistics without sending expired mail. Native export and restore preserve the approved plan, assignments and decision.
 **Gap.** Local journey covers fixed-cutoff subject-line tests. Wider experiment types and hosted provider evidence remain open.
 
 #### EXP-006 — Send-time optimization

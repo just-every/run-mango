@@ -22,12 +22,12 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
     const perSubject = 8;
     const remainder = 3;
     const testSize = 3 * perSubject;
-    const groups = ['winner', 'default'].map(outcome =>
+    const groups = ['winner', 'default', 'late'].map(outcome =>
       Array.from({length: testSize + remainder}, (_, index) => `${outcome}-${index}@example.test`));
     for (const email of groups.flat()) await confirmedContact(site, edge, cookie, email, 'Garden reader');
     const subjects = ['Garden market this Saturday', 'See what is growing',
       'Our March garden letter brings a weekend planting guide, a tour of the market and new seedlings'];
-    const plan = {subjects, audiencePercent:90, durationMinutes:20, minimumClickPercent:5, baselineClickPercent:10, minimumDetectableEffect:80, defaultVariant:2};
+    const basePlan = {subjects, audiencePercent:90, durationMinutes:20, minimumClickPercent:5, baselineClickPercent:10, minimumDetectableEffect:80, defaultVariant:2};
     const clock = () => site.control('/_golive/clock') as Promise<{now:number}>;
     const advanceTo = async (time: number, hold = false) => {
       const {now} = await site.control('/_golive/clock', {hold:true});
@@ -45,8 +45,11 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
       expect(redirect.origin + redirect.pathname).toBe(destination);
     };
 
+    let winnerCampaignId: string;
     for (const [index, emails] of groups.entries()) {
       const winner = index === 0;
+      const missedWindow = index === 2;
+      const plan = missedWindow ? {...basePlan, minimumDetectableEffect: 5} : basePlan;
       const start = (await clock()).now + 5 * 60_000;
       const campaign = await draftCampaign(site, cookie, winner ? 'Garden market' : 'Garden letter', emails, new Date(start));
       const reviewUrl = `${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`;
@@ -64,6 +67,7 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
           body:{revisionId:campaign.revisionId,idempotencyKey:`blocked-${campaign.revisionId}`}}), 409);
         expect(blocked.blockers).toContainEqual(expect.objectContaining({kind:'experiment.subject-lines'}));
         await json(await edit({subjectTest:null}), 200);
+        await json(await edit({emailSubject:''}), 200);
         await openPage(page, reviewUrl);
         await page.getByRole('checkbox',{name:'Run a subject-line test'}).check();
         await page.getByRole('button',{name:'Add subject line',exact:true}).click();
@@ -76,6 +80,7 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
         const effect = page.getByLabel('Minimum detectable effect (percentage points)');
         const sampleSize = page.getByRole('status',{name:'Required sample size'});
         const sample = async () => Number((await sampleSize.textContent())?.match(/^([\d,]+)/)?.[1].replaceAll(',', ''));
+        await expect(page.getByLabel('Email subject (required for approval)', {exact:true})).toHaveCount(0);
         await effect.fill('20');
         const smallerEffectSample = await sample();
         await effect.fill(String(plan.minimumDetectableEffect));
@@ -109,6 +114,7 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
       const {id:stepId,sendByAt} = approved.steps[0];
       const cutoff = Date.parse(approved.revision.subjectTestEndsAt);
       expect(approved.revision.subjectTest).toEqual(plan);
+      expect(approved.revision.emailSubject).toBe(subjects[plan.defaultVariant]);
       expect(cutoff).toBe(start + plan.durationMinutes * 60_000);
       await json(await edit({subjectTest:null}), 409);
 
@@ -147,7 +153,7 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
         await expect.poll(async () => (await emissions())[job].completedQueues.length, {timeout:30_000}).toBeGreaterThan(jobs[job].completedQueues.length);
       };
       const messages = (variant: number) => sends().filter(send => send.body.subject === subjects[variant]);
-      const leaderClicks = winner ? perSubject : 2;
+      const leaderClicks = winner || missedWindow ? perSubject : 2;
       for (const message of messages(1).slice(0, leaderClicks)) await click(message);
       await click(messages(1)[0]); // Repeat clicks do not add another recipient.
       await click(messages(2)[0]);
@@ -157,6 +163,24 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
       expect(sends()).toHaveLength(testSize);
       expect((await read()).results.steps[0].subjectTestResult).toBeUndefined();
 
+      if (missedWindow) {
+        // No dispatch job is due once the window expires. The cron must still
+        // report the experiment using only evidence from before the cutoff.
+        await advanceTo(Date.parse(sendByAt) + 1, true);
+        await click(messages(0)[0]);
+        await site.control('/_golive/cron');
+        const decision = (await read()).results.steps[0].subjectTestResult as SubjectTestResult;
+        expect(decision).toMatchObject({variant:plan.defaultVariant, reason:'underpowered',
+          counts:[0, leaderClicks, 1].map((clicked, variant) => ({variant,accepted:perSubject,clicked}))});
+        expect(decision.evidence!.requiredPerSubject).toBeGreaterThan(perSubject);
+        expect(decision.evidence!.comparisons.every(comparison => comparison.lower > 0)).toBe(true);
+        expect((await recipients()).filter(row => row.subject_test_variant === null).map(row => row.transport_disposition))
+          .toEqual(Array(remainder).fill('skipped'));
+        await replay();
+        expect(sends()).toHaveLength(testSize);
+        expect((await read()).results.steps[0].subjectTestResult).toEqual(decision);
+        continue;
+      }
       await advanceTo(cutoff, true);
       await click(messages(0)[0]); // At the cutoff, this click belongs only to campaign reporting.
       await Promise.all([site.control('/_golive/cron'), replay()]);
@@ -200,6 +224,17 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
       await expect(comparisons).toContainText(`+${100 * closest.difference} percentage points`);
       await expect(comparisons).toContainText(/confidence interval/i);
       if (winner) {
+        winnerCampaignId = campaign.campaignId;
+        const duplicate = await json(await site.call(`${api}/duplicate`,{method:'POST',cookie}),201);
+        const template = await json(await site.call('/api/campaign-templates',{method:'POST',cookie,
+          body:{name:'Garden experiment',revisionId:campaign.revisionId}}),201);
+        const fromTemplate = await json(await site.call(`/api/campaign-templates/${template.id}/start`,{method:'POST',cookie}),201);
+        for (const copy of [duplicate, fromTemplate]) {
+          const detail = await json(await site.call(`/api/campaigns/${copy.campaignId}`,{cookie}),200);
+          expect(detail.revision).toMatchObject({state:'draft', subjectTest:plan, subjectTestEndsAt:null,
+            emailSubject:subjects[plan.defaultVariant]});
+          expect(detail.results).toBeUndefined();
+        }
         const author = await site.open('author@example.test','experiment-author');
         await json(await site.call('/api/operators/experiment-author/role',{method:'PUT',cookie,body:{role:'author'}}), 200);
         expect((await json(await site.call(api,{cookie:author}),200)).results.steps[0].subjectTestResult).toBeUndefined();
@@ -207,6 +242,12 @@ test('[EXP-001, EXP-005] approve three subjects and release the remainder once u
         await json(await site.call(`${api}/results`,{cookie:author}),403);
       }
     }
+    const followupSubject = 'More from the garden market';
+    const followup = await json(await site.call(`/api/campaigns/${winnerCampaignId!}/followup`, {
+      method:'POST',cookie,body:{subject:followupSubject,delayHours:1,metric:'click'},
+    }),201);
+    const followupDraft = await json(await site.call(`/api/campaigns/${followup.campaignId}`, {cookie}),200);
+    expect(followupDraft.revision).toMatchObject({state:'draft',emailSubject:followupSubject,subjectTest:null});
     await restoreSubjectTests(site, cookie, edge, signer);
     expect(edge.unexpected).toEqual([]);
   } finally {

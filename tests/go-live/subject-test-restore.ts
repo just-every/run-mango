@@ -17,6 +17,7 @@ export async function restoreSubjectTests(source: Installation, cookie: string,
     ['campaign_revisions', ['subject_test_json', 'subject_test_ends_at']],
     ['recipient_steps', ['subject_test_variant']],
     ['step_dispatches', ['subject_test_result_json']],
+    ['campaign_templates', ['composition_json']],
   ]);
   const experimentRows = async (file: string) => (await archiveRows(file)).filter(row => fields.has(row.table));
   const original = await experimentRows(archive);
@@ -29,6 +30,9 @@ export async function restoreSubjectTests(source: Installation, cookie: string,
     const targetSession = join(target.runtime.directory,'subject-test-target-session');
     const targetCookie = await target.open('owner@example.test','restore-experiment-owner');
     await writeFile(targetSession,targetCookie,{mode:0o600});
+    const campaignId = original.find(item => item.table === 'campaign_revisions' && item.row.subject_test_ends_at != null)!.row.campaign_id;
+    const report = `/api/campaigns/${campaignId}`;
+    await json(await source.call(report, {cookie:targetCookie}), 401);
     expect(await target.count('campaign_revisions')).toBe(0);
     await transfer(['import','--origin',target.runtime.url,'--session-file',targetSession,'--from',archive]);
     await json(await target.call('/api/operator',{cookie}),401);
