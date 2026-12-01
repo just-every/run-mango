@@ -2760,7 +2760,7 @@ Core · target · **done**
 3. Each prediction shows its method, training date and back-tested error on held-out recent orders.
 4. Above/below-minimum fixtures read both the contact profile prediction panel and matching segment availability.
 
-**Evidence.** `tests/audience-controls/segments.spec.ts` — “[SEG-004] Prediction history gates, held-out error and saved audience membership” · `tests/audience-controls/predictions-journey.ts` — local contact page and saved segment preview exercise each history minimum independently, all four prediction comparisons, and errors calculated from held-out orders.
+**Evidence.** `tests/audience-controls/segments.spec.ts` — “[SEG-004] Prediction history gates, held-out error and saved audience membership” · `tests/audience-controls/predictions-journey.ts` — the contact page, segment preview and contact search exercise both history minima, all four comparisons, shorter and annual spend backtests, and unavailable estimates after a late refund. `tests/portability.spec.ts` exercises a saved prediction rule through export and restore.
 **Gap.** None.
 
 #### SEG-005 — Engagement and lead scoring

@@ -46,11 +46,18 @@ export async function seedPredictionOrders(sql: (statement: string) => Promise<u
       json_object('lines',json_array(),'refunds',json_array(),'gross',gross,'refund',refund,'qualifying',qualifying,'currency',currency),id,${now},${now} FROM orders;
     INSERT INTO commerce_orders(source_record_id,provider_order_id,contact_id,purchased_at,gross_amount_minor,reported_refund_minor,currency,qualifying,was_qualifying,financial_status,updated_at)
     SELECT id,provider_source_id,contact_id,occurred_at,payload->>'gross',payload->>'refund',payload->>'currency',
-      payload->>'qualifying',payload->>'qualifying',CASE WHEN payload->>'qualifying'=1 THEN 'PAID' ELSE 'PENDING' END,updated_at
+      payload->>'qualifying',payload->>'qualifying',CASE WHEN payload->>'qualifying'=1 THEN 'PAID' ELSE 'PENDING' END,occurred_at
     FROM source_records WHERE id LIKE 'forecast-order-%';
   `);
   return {
     first, oldest, day, nextOrderDate,
+    async addAnnualHistoryAndLateRefund() {
+      await sql(`UPDATE commerce_orders SET purchased_at=${midnight - 400 * day},updated_at=${midnight - 400 * day} WHERE provider_order_id='forecast-order-oldest';
+        UPDATE source_records SET contact_id='forecast-1' WHERE id='forecast-order-second';
+        INSERT INTO commerce_refunds(provider_refund_id,provider_order_id,source_record_id,contact_id,financial_state,
+          original_amount_minor,amount_minor,currency,occurred_at,updated_at)
+        VALUES ('late-refund','forecast-order-first','forecast-order-first','forecast-0','SUCCESS',100,100,'USD',${now},${now});`);
+    },
     async reachCustomerMinimum() {
       await sql(`UPDATE commerce_orders SET qualifying=1,was_qualifying=1,financial_status='PAID' WHERE provider_order_id='forecast-order-unpaid';
         UPDATE commerce_orders SET purchased_at=${oldest + day} WHERE provider_order_id='forecast-order-oldest';`);

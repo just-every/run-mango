@@ -56,7 +56,7 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     const smsServices=(await database.prepare('SELECT id,purpose,state,reason,provider_message_id,created_at,updated_at FROM sms_service_messages WHERE contact_id=? ORDER BY created_at DESC LIMIT 100').bind(parsed.data.id).all()).results;
     const timeline=await readContactTimeline(database,parsed.data.id,detail);
     const profile = hasPermission(contactPrivacyRole(context.get('operator')), 'contact.unmasked')
-      ? await (await import('./contact-profile')).createContactProfileReader(platform)(parsed.data.id, true)
+      ? await (await import('./contact-profile')).readContactProfile(platform, parsed.data.id, true)
       : undefined;
     return context.json({...detail,profile,timeline,campaignHistory,importObservations,smsServices,consent:detail.consent.map(evidence=>({...evidence,captureIp:metadata.find(row=>row.id===evidence.id)?.capture_ip ?? null,confirmationIp:metadata.find(row=>row.id===evidence.id)?.confirmation_ip ?? null}))});
   });

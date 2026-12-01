@@ -1,3 +1,4 @@
+import {SegmentUnavailable} from '../saved-membership';
 import {pendingErasure} from '../erasure/maintenance';
 import {Hono} from 'hono';
 import type {AuthVariables} from '@/core/features/auth/routes';
@@ -15,7 +16,13 @@ export function createContactBulkRoutes(platform:Platform) {
   const routes=new Hono<{Variables:AuthVariables}>(),db=platform.database.$client;
   routes.get('/audience/search',async c=>{
     const input=contactSearchSchema.safeParse(c.req.query());if(!input.success)return c.json({error:'invalid_search'},400);
-    const ids=await searchContacts(platform,input.data),repository=createAudienceRepository(platform.database);
+    let ids: string[];
+    try { ids = await searchContacts(platform, input.data); }
+    catch (error) {
+      if (error instanceof SegmentUnavailable) return c.json({error:'segment_unavailable',detail:error.message},409);
+      throw error;
+    }
+    const repository=createAudienceRepository(platform.database);
     const contacts=[];for(let offset=0;offset<Math.min(ids.length,1000);offset+=80)contacts.push(...await repository.listContactsById(ids.slice(offset,Math.min(offset+80,1000))));
     return c.json({contacts,total:ids.length});
   });
@@ -30,7 +37,8 @@ export function createContactBulkRoutes(platform:Platform) {
     const authority=await audienceImportContext(platform,c.get('operator').id,c.req.raw);
     const sessionHash=String(authority.authorization.predicate('erase','mango').params![0]);
     try{return c.json({job:await startBulkJob(platform,input.data,c.get('operator').id,sessionHash)},202);}
-    catch{return c.json({error:'bulk_not_started',detail:'No matching contacts or the initiating authority is no longer active.'},409);}
+    catch(error){if(error instanceof SegmentUnavailable)return c.json({error:'segment_unavailable',detail:error.message},409);
+      return c.json({error:'bulk_not_started',detail:'No matching contacts or the initiating authority is no longer active.'},409);}
   });
   routes.get('/audience/bulk/:id',async c=>{const job=await readBulkReceipt(db,c.req.param('id'));return job?c.json({job}):c.json({error:'not_found'},404);});
   routes.post('/audience/bulk/:id/resume',async c=>{

@@ -5,8 +5,8 @@ import {
 } from './prediction-fields';
 import { dayMs, type RetentionDatabase } from './types';
 
-type History = Omit<PurchasePeriod, 'contactId' | 'period'>;
-type Periods = [History?, History?, History?];
+type History = Pick<PurchasePeriod, 'first' | 'last' | 'orders' | 'usdOrders' | 'usdMinor'>;
+type Periods = [PurchasePeriod?, PurchasePeriod?, PurchasePeriod?, PurchasePeriod?];
 type Population = Map<string, Periods>;
 
 const windowMs = predictionWindowDays * dayMs;
@@ -26,14 +26,23 @@ function riskGroup(last: number, at: number) {
   return at - last <= windowMs ? 0 : 1;
 }
 
+function projectedSpend(history: History, at: number, days: number) {
+  const exposure = Math.max(predictionWindowDays, (at - history.first) / dayMs);
+  return history.usdOrders ? round(history.usdMinor / 100 / exposure * days) : null;
+}
+
 function fit(population: Population, at: number, heldOut: boolean) {
   const cohorts = [{ customers: 0, inactive: 0 }, { customers: 0, inactive: 0 }];
   let intervals = 0, elapsed = 0;
   const histories = new Map<string, History>();
-  for (const [id, [early, recent, latest]] of population) {
-    const before = heldOut ? early : combine(early, recent);
+  for (const [id, [priorYear, early, recent, latest]] of population) {
+    const revision = (priorYear ?? early ?? recent ?? latest)!;
+    if (heldOut && revision.revisedBeforeHoldout) continue;
+    const older = combine(priorYear, early);
+    const before = heldOut ? older : combine(older, recent);
     const after = heldOut ? recent : latest;
-    if (before) {
+    const calibrationRevised = heldOut ? revision.revisedBeforeCalibration : revision.revisedBeforeHoldout;
+    if (before && !calibrationRevised) {
       const cohort = cohorts[riskGroup(before.last, at - windowMs)];
       cohort.customers++;
       if (!after) cohort.inactive++;
@@ -52,10 +61,9 @@ function fit(population: Population, at: number, heldOut: boolean) {
     const gap = history.orders > 1 ? (history.last - history.first) / (history.orders - 1) : typicalGap;
     const cohort = cohorts[riskGroup(history.last, at)];
     const risk = cohort.customers ? cohort.inactive / cohort.customers : pooledRisk;
-    const observedDays = Math.max(predictionWindowDays, (at - history.first) / dayMs);
     return {
       predictedNextOrderDate: gap === null ? null : date(Math.max(at, history.last + Math.max(dayMs, gap))),
-      predictedSpend12mUsd: history.usdOrders ? round(history.usdMinor / 100 / observedDays * horizon) : null,
+      predictedSpend12mUsd: projectedSpend(history, at, horizon),
       predictedChurnRisk: risk === null ? null : round(risk * 100),
       averageDaysBetweenOrders: gap === null ? null : round(gap / dayMs),
     };
@@ -63,7 +71,7 @@ function fit(population: Population, at: number, heldOut: boolean) {
   return { histories, estimate };
 }
 
-function backtest(population: Population, cutoff: number): PredictionEvidence['errors'] {
+function backtest(population: Population, cutoff: number, yearFrom: number) {
   const model = fit(population, cutoff, true);
   const totals = {
     predictedNextOrderDate: { value: 0, customers: 0 },
@@ -76,7 +84,7 @@ function backtest(population: Population, cutoff: number): PredictionEvidence['e
     totals[field].customers++;
   }
   for (const [id, history] of model.histories) {
-    const actual = population.get(id)?.[2];
+    const actual = population.get(id)?.[3];
     const predicted = model.estimate(history, predictionWindowDays);
     if (predicted.predictedSpend12mUsd !== null)
       add('predictedSpend12mUsd', Math.abs(predicted.predictedSpend12mUsd - (actual?.usdMinor ?? 0) / 100));
@@ -88,18 +96,29 @@ function backtest(population: Population, cutoff: number): PredictionEvidence['e
     if (predicted.averageDaysBetweenOrders !== null)
       add('averageDaysBetweenOrders', Math.abs(predicted.averageDaysBetweenOrders - (actual.last - history.last) / dayMs / actual.orders));
   }
-  return Object.fromEntries(predictionFieldNames.map(field => {
+  const annual = {value: 0, customers: 0};
+  for (const [priorYear, early, recent, latest] of population.values()) {
+    if (!priorYear || priorYear.revisedBeforeYear) continue;
+    const estimate = projectedSpend(priorYear, yearFrom, yearDays);
+    if (estimate === null) continue;
+    const observed = (early?.usdMinor ?? 0) + (recent?.usdMinor ?? 0) + (latest?.usdMinor ?? 0);
+    annual.value += Math.abs(estimate - observed / 100);
+    annual.customers++;
+  }
+  if (annual.customers) totals.predictedSpend12mUsd = annual;
+  const errors = Object.fromEntries(predictionFieldNames.map(field => {
     const { value, customers } = totals[field];
     return [field, customers ? { value: value / customers, customers } : null];
   })) as PredictionEvidence['errors'];
+  return {errors, spendValidationDays: annual.customers ? yearDays : predictionWindowDays};
 }
 
 /** A fresh fit and temporal holdout from the same installation's order facts. */
 export async function readPurchasePredictions(database: RetentionDatabase, now: Date) {
-  const at = now.getTime(), cutoff = at - windowMs;
+  const at = now.getTime(), cutoff = at - windowMs, yearFrom = at - yearDays * dayMs;
   const population: Population = new Map();
   let first = at, last = -Infinity;
-  for (const period of await readPurchasePeriods(database, at, cutoff, cutoff - windowMs)) {
+  for (const period of await readPurchasePeriods(database, at, cutoff, cutoff - windowMs, yearFrom)) {
     const periods = population.get(period.contactId) ?? [];
     periods[period.period] = period;
     population.set(period.contactId, periods);
@@ -111,14 +130,18 @@ export async function readPurchasePredictions(database: RetentionDatabase, now: 
     return { status: 'not-enough-history' as const,
       detail: `Not enough history. Predictions need ${purchasePredictionMinimum.customers} purchasing customers and ${purchasePredictionMinimum.days} days of recorded purchase history. Recorded: ${population.size} customers across ${days} days.` };
   }
+  const validation = backtest(population, cutoff, yearFrom);
   const model = fit(population, at, false);
   const values = new Map<string, PredictionValues>(), availableFields = new Set<PredictionField>();
   for (const [id, history] of model.histories) {
     const estimate = model.estimate(history, yearDays);
     values.set(id, estimate);
-    for (const field of predictionFieldNames) if (estimate[field] !== null) availableFields.add(field);
+    for (const field of predictionFieldNames) {
+      if (!validation.errors[field]) estimate[field] = null;
+      if (estimate[field] !== null) availableFields.add(field);
+    }
   }
   return { status: 'available' as const, values, availableFields, evidence: {
-    trainedAt: now.toISOString(), holdoutFrom: new Date(cutoff).toISOString(), errors: backtest(population, cutoff),
+    trainedAt: now.toISOString(), holdoutFrom: new Date(cutoff).toISOString(), ...validation,
   } };
 }

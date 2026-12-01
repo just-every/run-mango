@@ -54,7 +54,11 @@ export async function purchasePredictionsJourney(page: Page) {
       inclusionRuleJson: JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'contact',field:'id',comparator:'eq',value:'forecast-0'}]}),
       exclusionRulesJson: JSON.stringify([{version:1,reason:'low-churn-risk',predicate:{sourceType:'contact',field:'predictedChurnRisk',comparator:'lt',value:50}}]),
     };
+    const search = () => page.request.get(`${runtime.url}/api/audience/search?field=segment&value=${segment.id}`);
     const unavailable = async () => {
+      const response = await search();
+      expect(response.status()).toBe(409);
+      expect(await response.json()).toMatchObject({error:'segment_unavailable',detail:expect.stringMatching(/not enough history/i)});
       for (const rules of [undefined, exclusion]) {
         const result = await preview(rules);
         expect(result, result.detail).toMatchObject({status:'unavailable',candidateCount:null,eligibleCount:null,detail:expect.stringMatching(/not enough history/i)});
@@ -81,6 +85,7 @@ export async function purchasePredictionsJourney(page: Page) {
       predictedNextOrderDate:fixture.nextOrderDate,predictedSpend12mUsd:annual,predictedChurnRisk:0,averageDaysBetweenOrders:45,
     });
     const oldestForecast = Math.round(20 * predictionWindowDays / ((cutoff - fixture.oldest) / fixture.day) * 100) / 100;
+    expect(evidence.spendValidationDays).toBe(predictionWindowDays);
     expect(evidence.errors).toEqual({
       predictedNextOrderDate:{value:30,customers:1},predictedSpend12mUsd:{value:(1000 + oldestForecast) / 2,customers:2},
       predictedChurnRisk:{value:0.5,customers:2},averageDaysBetweenOrders:{value:30,customers:1},
@@ -88,6 +93,9 @@ export async function purchasePredictionsJourney(page: Page) {
     expect((await readContact(1)).profile.segments).toEqual([]);
     expect((await readContact(2)).profile.predictions.values.predictedSpend12mUsd).toBeNull();
     expect((await readContact(purchasePredictionMinimum.customers)).profile.predictions.status).toBe('no-orders');
+    const found = await search();
+    expect(found.status()).toBe(200);
+    expect(await found.json()).toMatchObject({total:1,contacts:[{id:'forecast-0'}]});
     const result = await preview();
     expect(result, result.detail).toMatchObject({status:'ok',candidateCount:1,eligibleCount:1});
     expect(await preview(exclusion)).toMatchObject({status:'ok',candidateCount:1,eligibleCount:0,exclusions:[{reason:'low-churn-risk',count:1}]});
@@ -108,5 +116,21 @@ export async function purchasePredictionsJourney(page: Page) {
     await expect(panel.getByText('45 days',{exact:true})).toBeVisible();
     await expect(panel.getByText('0%',{exact:true})).toBeVisible();
     await expect(panel.getByText(/projects recorded net USD spend/i)).toBeVisible();
+    await fixture.addAnnualHistoryAndLateRefund();
+    const updated = (await readContact(0)).profile;
+    expect(updated.segments).toEqual([{id:segment.id,name:segmentName,state:'unavailable'}]);
+    expect(updated.predictions.evidence.spendValidationDays).toBe(365);
+    expect(updated.predictions.evidence.errors.predictedSpend12mUsd.customers).toBe(1);
+    // At the annual cutoff the buyer had spent $20 in the minimum exposure
+    // window. Their single purchase in the following year was $1,000.
+    expect(updated.predictions.evidence.errors.predictedSpend12mUsd.value).toBeCloseTo(1000 - 20 * 365 / predictionWindowDays, 2);
+    // Only forecast-0 repeated in the short holdout. Its earlier order was
+    // revised by the late refund, so there is no comparable interval or date.
+    expect(updated.predictions.values).toMatchObject({averageDaysBetweenOrders:null,predictedNextOrderDate:null});
+    expect(updated.predictions.evidence.errors).toMatchObject({averageDaysBetweenOrders:null,predictedNextOrderDate:null});
+    expect(await preview()).toMatchObject({status:'unavailable',candidateCount:null});
+    await reloadPage(page);
+    await expect(panel).toContainText(/mean absolute USD error over 365 days/i);
+    await expect(panel).toContainText(/held-out error unavailable/i);
   } finally { await runtime.close(); }
 }

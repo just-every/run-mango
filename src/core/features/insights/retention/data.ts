@@ -9,21 +9,35 @@ const qualifyingPurchases = `FROM commerce_orders o
       AND o.gross_amount_minor>a.reversed_minor AND o.purchased_at<=?1`;
 
 export type PurchasePeriod = {
-  contactId: string; period: 0 | 1 | 2; first: number; last: number;
+  contactId: string; period: 0 | 1 | 2 | 3; first: number; last: number;
   orders: number; usdOrders: number; usdMinor: number;
+  revisedBeforeYear: number; revisedBeforeCalibration: number; revisedBeforeHoldout: number;
 };
 
-/** Aggregate the three chronological windows in one snapshot. Forecasts need
- * neither identity details nor order, product, or consent payloads. */
-export async function readPurchasePeriods(database: RetentionDatabase, now: number, holdoutFrom: number, calibrationFrom: number) {
+/** A provider revision overwrites its previous financial state. Exclude
+ * affected histories from historical fits where that state cannot be known.
+ * Include voided and fully reversed orders in the revision check too. */
+export async function readPurchasePeriods(database: RetentionDatabase, now: number, holdoutFrom: number, calibrationFrom: number, yearFrom: number) {
   const db = '$client' in database ? database.$client : database;
-  const result = await db.prepare(`SELECT o.contact_id contactId,
-    CASE WHEN o.purchased_at<=?3 THEN 0 WHEN o.purchased_at<=?2 THEN 1 ELSE 2 END period,
-    MIN(o.purchased_at) first, MAX(o.purchased_at) last, COUNT(*) orders,
-    COUNT(*) FILTER (WHERE o.currency='USD') usdOrders,
-    TOTAL(o.gross_amount_minor-a.reversed_minor) FILTER (WHERE o.currency='USD') usdMinor
-    ${qualifyingPurchases} AND c.merge_lock IS NULL GROUP BY o.contact_id,period`)
-    .bind(now,holdoutFrom,calibrationFrom).all<PurchasePeriod>();
+  const result = await db.prepare(`WITH revisions AS (
+    SELECT o.contact_id, o.purchased_at, MAX(o.updated_at, COALESCE((
+      SELECT MAX(f.updated_at) FROM commerce_refunds f WHERE f.provider_order_id=o.provider_order_id
+    ), o.updated_at)) revision FROM commerce_orders o WHERE o.purchased_at<=?1
+  ), revised AS (
+    SELECT contact_id, MAX(purchased_at<=?4 AND revision>?4) revisedBeforeYear,
+      MAX(purchased_at<=?3 AND revision>?3) revisedBeforeCalibration,
+      MAX(purchased_at<=?2 AND revision>?2) revisedBeforeHoldout
+    FROM revisions GROUP BY contact_id
+  ), periods AS (
+    SELECT o.contact_id contactId,
+      CASE WHEN o.purchased_at<=?4 THEN 0 WHEN o.purchased_at<=?3 THEN 1 WHEN o.purchased_at<=?2 THEN 2 ELSE 3 END period,
+      MIN(o.purchased_at) first, MAX(o.purchased_at) last, COUNT(*) orders,
+      COUNT(*) FILTER (WHERE o.currency='USD') usdOrders,
+      TOTAL(o.gross_amount_minor-a.reversed_minor) FILTER (WHERE o.currency='USD') usdMinor
+      ${qualifyingPurchases} AND c.merge_lock IS NULL GROUP BY o.contact_id,period
+  ) SELECT periods.*, revisedBeforeYear, revisedBeforeCalibration, revisedBeforeHoldout
+    FROM periods JOIN revised ON revised.contact_id=periods.contactId`)
+    .bind(now,holdoutFrom,calibrationFrom,yearFrom).all<PurchasePeriod>();
   return result.results;
 }
 

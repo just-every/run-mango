@@ -30,6 +30,7 @@ export type PredictionError = { value: number; customers: number };
 export type PredictionEvidence = {
   trainedAt: string;
   holdoutFrom: string;
+  spendValidationDays: number;
   errors: Record<PredictionField, PredictionError | null>;
 };
 

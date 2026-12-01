@@ -59,6 +59,7 @@ export const contactProfileJourney = async ({page,request},testInfo)=>{
       await expect(page.getByRole('region',{name:'Segment membership'})).toContainText('Harvest VIP');
       await expect(page.getByRole('region',{name:'Topics and channel consent'})).toContainText('newsletter');
       await expect(page.getByRole('region',{name:'Flow enrollments'})).toContainText('No flow enrollments.');
+      await expect(page.getByRole('region',{name:'Contact predictions'})).toContainText(/not enough history/i);
       const region=page.locator('section[aria-labelledby="timeline-title"]');
       await expect(region.locator('[data-timeline-kind="message-delivered"]')).toBeVisible();
       // Older facts stay reachable rather than being silently truncated.
@@ -97,6 +98,7 @@ export const contactProfileJourney = async ({page,request},testInfo)=>{
       for(const width of [1440]) {
         await page.setViewportSize({width,height:1000});await openPage(page,`${runtime.url}/app/audience/${fixture.contactId}`);
         await expect(page.getByRole('region',{name:'Contact identities'})).toContainText('restricted');
+        await expect(page.getByRole('region',{name:'Contact predictions'})).toContainText(/restricted/i);
         for(const marker of ['nadia@example.test','nadia-merged@example.test','+15555550123','Autumn linen','harvest-vip'])await expect(page.locator('main').first()).not.toContainText(marker);
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
         expect((await new AxeBuilder({page}).analyze()).violations.filter(v=>v.impact==='serious'||v.impact==='critical')).toEqual([]);

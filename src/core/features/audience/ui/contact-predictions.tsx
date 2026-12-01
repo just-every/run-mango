@@ -15,7 +15,7 @@ const metrics: Record<PredictionField, { method: string; error: string; formatEr
   },
   predictedSpend12mUsd: {
     method: `Projects recorded net USD spend per day over 365 days. Uses at least ${predictionWindowDays} days of exposure. Other currencies are excluded.`,
-    error: `Mean absolute USD error over ${predictionWindowDays} days`,
+    error: 'Mean absolute USD error',
     formatError: value => usd.format(value),
   },
   predictedChurnRisk: {
@@ -47,15 +47,19 @@ export function ContactPredictions({ predictions }: { predictions?: PredictionRe
       : predictions.status === 'no-orders' ? <p>No qualifying orders are recorded for this contact.</p>
       : <>
           <p>Trained <time dateTime={predictions.evidence.trainedAt}>{formatDate(predictions.evidence.trainedAt)}</time> on this installation’s orders using the latest recorded payment and refund state.</p>
-          <p className="muted-copy">Held-out errors use an earlier fit and the following {predictionWindowDays} days of orders, from <time dateTime={predictions.evidence.holdoutFrom}>{formatDate(predictions.evidence.holdoutFrom)}</time>. Errors describe the installation’s validation group.</p>
+          <p className="muted-copy">Date, interval and churn errors use the {predictionWindowDays} days of orders starting <time dateTime={predictions.evidence.holdoutFrom}>{formatDate(predictions.evidence.holdoutFrom)}</time>. Each backtest omits customers whose earlier orders or refunds were revised after its cutoff.</p>
           <dl>
             {predictionFieldNames.map(field => {
               const metric = metrics[field], error = predictions.evidence.errors[field];
+              const errorLabel = field === 'predictedSpend12mUsd'
+                ? `${metric.error} over ${predictions.evidence.spendValidationDays} days` : metric.error;
               return <div key={field}>
                 <dt><strong>{predictionFields[field]}</strong></dt>
                 <dd>{formatValue(field, predictions.values[field])}</dd>
                 <dd className="muted-copy">{metric.method}</dd>
-                <dd className="muted-copy">{error ? `${metric.error} · ${metric.formatError(error.value)} (${error.customers} customers)` : 'Held-out error unavailable with the recorded orders.'}</dd>
+                {field === 'predictedSpend12mUsd' && predictions.evidence.spendValidationDays === predictionWindowDays && error &&
+                  <dd>A full year of held-out USD spend is unavailable. The shorter check validates the daily spending rate.</dd>}
+                <dd className="muted-copy">{error ? `${errorLabel} · ${metric.formatError(error.value)} (${error.customers} ${error.customers === 1 ? 'customer' : 'customers'})` : 'Held-out error unavailable with the recorded orders.'}</dd>
               </div>;
             })}
           </dl>
