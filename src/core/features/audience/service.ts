@@ -35,7 +35,7 @@ export type AudienceDependencies = {
   publicTokens: PublicTokenSigner;
   confirmationDispatcher: ConfirmationDispatcher;
   referrals?: {
-    link(contactId: string): Promise<string | undefined>;
+    link(contactId: string, requestUrl?: URL): Promise<string | undefined>;
     deliverForConfirmation(evidenceId: string): Promise<void>;
   };
   store: Pick<ReturnType<typeof createStoreService>, 'freshness' | 'ingestSuccessfulCommerceBatch' | 'recordCommerceSyncFailure' | 'sourceActivities' | 'sourceRecords' | 'moveSourceData'>;
@@ -417,7 +417,7 @@ export function createAudienceService(
     return { kind: 'confirmation-required' as const };
   }
 
-  async function confirmConsent(token: string, now = new Date(), confirmationIp?: string) {
+  async function confirmConsent(token: string, now = new Date(), confirmationIp?: string, requestUrl?: URL) {
     const verified = await requiredDependencies().publicTokens.verifyPublicToken(token, 'consent-confirmation');
     if (!verified) return { kind: 'invalid' as const };
     const confirmation = await repository.getConfirmationByTokenDigest(await sha256(token));
@@ -438,7 +438,7 @@ export function createAudienceService(
     if (confirmation.channel !== 'email' || !referrals) return { kind: 'confirmed' as const, contact };
     // Consent is already committed. Queued awards can still be processed by the scheduler
     // if this request stops, and delivery errors cannot turn confirmation into a failure.
-    const [link] = await Promise.allSettled([referrals.link(contact.id), referrals.deliverForConfirmation(evidence.id)]);
+    const [link] = await Promise.allSettled([referrals.link(contact.id, requestUrl), referrals.deliverForConfirmation(evidence.id)]);
     return { kind: 'confirmed' as const, contact, referralLink: link.status === 'fulfilled' ? link.value : undefined };
   }
 

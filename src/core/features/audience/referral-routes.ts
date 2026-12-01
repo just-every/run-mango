@@ -103,8 +103,7 @@ export function referralOperatorRoutes(platform: Platform) {
   routes.post('/audience/referrals/links/:id', async context => {
     const id = entityId.safeParse(context.req.param('id'));
     if (!id.success) return context.json({error: 'invalid_contact'}, 400);
-    const origin = platform.config.local ? new URL(context.req.url) : platform.config.publicBaseUrl;
-    const url = await createReferralRewards(platform).link(id.data, origin);
+    const url = await createReferralRewards(platform).link(id.data, new URL(context.req.url));
     return url ? context.json({url}) : context.json({error: 'confirmed_subscriber_required'}, 404);
   });
   return routes;

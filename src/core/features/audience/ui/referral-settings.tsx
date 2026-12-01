@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
+import { useHydrated } from '@/core/app/client/lib/time-zone';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import { LoadState } from '@/core/app/client/ui/layout';
 
@@ -33,6 +34,7 @@ type ReferralSettingsData = {
 const path = '/api/audience/referrals';
 
 export function ReferralSettings() {
+  const hydrated = useHydrated();
   const [page, setPage] = useState(1);
   const {data, error, loading, reload} = useResource<ReferralSettingsData>(page === 1 ? path : `${path}?page=${page}`);
   const [kind, setKind] = useState<RewardKind>('code');
@@ -86,9 +88,9 @@ export function ReferralSettings() {
   return <section className="panel audience-signup-tools" aria-labelledby="referral-settings-title">
     <h2 id="referral-settings-title">Referral rewards</h2>
     <p className="muted-copy">Readers get a shareable link after confirming. Each milestone counts new subscribers who confirm through that link. Reward email uses your SendGrid or Resend connection.</p>
-    <form className="signup-settings-form" onSubmit={event => void save(event)}>
+    <form className="signup-settings-form" method="post" onSubmit={event => void save(event)}>
       <h3>Add a milestone</h3>
-      <fieldset className="referral-settings-fields" disabled={busy}>
+      <fieldset className="referral-settings-fields" disabled={!hydrated || busy}>
         <label>Confirmed referrals required <input name="threshold" type="number" defaultValue={3} min={1} max={10000} required /></label>
         <label>Reward title <input name="title" maxLength={100} required /></label>
         <label>Reward type <select name="kind" value={kind} onChange={event => setKind(event.target.value as RewardKind)}>
@@ -113,7 +115,7 @@ export function ReferralSettings() {
         <strong>{award.title}</strong> · {award.reader}{award.email ? ` (${award.email})` : ''} · {deliveryStatus[award.state]}
         {award.instructions ? <p>{award.instructions}</p> : null}
         {award.fulfilledAt ? <p>Fulfilled {formatDate(new Date(award.fulfilledAt).toISOString())}</p> : award.kind === 'manual'
-          ? <button className="secondary-action" type="button" disabled={busy} onClick={() => void fulfill(award.id)}>Mark gift fulfilled</button> : null}
+          ? <button className="secondary-action" type="button" disabled={!hydrated || busy} onClick={() => void fulfill(award.id)}>Mark gift fulfilled</button> : null}
       </li>)}</ul> : <p className="muted-copy">No rewards earned yet.</p>}
       {page > 1 ? <button className="secondary-action" type="button" onClick={() => setPage(page - 1)}>Previous rewards</button> : null}
       {data.more ? <button className="secondary-action" type="button" onClick={() => setPage(page + 1)}>More rewards</button> : null}
@@ -122,6 +124,7 @@ export function ReferralSettings() {
 }
 
 export function ContactReferralLink({id}: {id: string}) {
+  const hydrated = useHydrated();
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -146,7 +149,7 @@ export function ContactReferralLink({id}: {id: string}) {
   return <section className="panel">
     <h2>Referral link</h2>
     {url ? <label>Shareable referral link <input type="url" value={url} readOnly onFocus={event => event.currentTarget.select()} /></label>
-      : <button className="secondary-action" type="button" disabled={loading} onClick={() => void loadLink()}>Show referral link</button>}
+      : <button className="secondary-action" type="button" disabled={!hydrated || loading} onClick={() => void loadLink()}>Show referral link</button>}
     {error ? <p className="inline-error" role="alert">{error}</p> : null}
   </section>;
 }

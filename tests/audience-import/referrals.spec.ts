@@ -24,7 +24,11 @@ test('[FORM-006] confirmed referrals unlock code, file and manual milestones onc
     }), f.bindings);
     const {disclosure} = await (await call('/subscribe/info')).json() as {disclosure: string};
     const subscribe = async (email: string, referral?: string) => {
-      const response = await call(referral ?? '/subscribe', {email, consent: true, disclosure});
+      const sharedLink = referral && new URL(referral);
+      const response = await call(sharedLink ? sharedLink.pathname : '/subscribe', {
+        email, consent: true, disclosure,
+        ...(sharedLink ? {referral: sharedLink.searchParams.get('ref')} : {}),
+      });
       expect(response.status).toBe(202);
     };
     const latestConfirmation = (email: string) => {

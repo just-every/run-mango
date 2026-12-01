@@ -23,15 +23,15 @@ type Award = {
 export function createReferralRewards(platform: Platform) {
   const db = platform.database.$client;
 
-  async function link(contactId: string, origin = platform.config.publicBaseUrl) {
-    const code = crypto.randomUUID().replaceAll('-', '');
+  async function link(contactId: string, requestUrl?: URL) {
+    const code = `r_${crypto.randomUUID().replaceAll('-', '')}`;
     const row = await db.prepare(`INSERT INTO subscriber_referral_links (contact_id, code, created_at)
       SELECT c.id, ?, ? FROM contacts c WHERE c.id = ?
         AND EXISTS (SELECT 1 FROM contact_email_addresses a WHERE ${activeEmail})
       ON CONFLICT(contact_id) DO UPDATE SET code = subscriber_referral_links.code RETURNING code`)
       .bind(code, Date.now(), contactId).first<{code: string}>();
     if (!row) return undefined;
-    const url = new URL('/subscribe', origin);
+    const url = new URL('/subscribe', platform.config.local && requestUrl ? requestUrl : platform.config.publicBaseUrl);
     url.searchParams.set('ref', row.code);
     return url.href;
   }

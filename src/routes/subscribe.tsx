@@ -11,7 +11,7 @@ import '@/core/app/client/ui/materials';
 const flag = (value: unknown) => value === '1' || value === 1 || value === true;
 
 export const Route = createFileRoute('/subscribe')({
-  validateSearch: (search: Record<string, unknown>): {paid?: 1; returned?: 1; ref?: string} => ({...(flag(search.paid) ? {paid: 1 as const} : {}), ...(flag(search.returned) ? {returned: 1 as const} : {}), ...(typeof search.ref === 'string' && /^[0-9a-f]{32}$/.test(search.ref) ? {ref: search.ref} : {})}),
+  validateSearch: (search: Record<string, unknown>): {paid?: 1; returned?: 1; ref?: string} => ({...(flag(search.paid) ? {paid: 1 as const} : {}), ...(flag(search.returned) ? {returned: 1 as const} : {}), ...(typeof search.ref === 'string' && /^r_[0-9a-f]{32}$/.test(search.ref) ? {ref: search.ref} : {})}),
   loaderDeps: ({search}) => ({paid: search.paid === 1}),
   loader: async ({deps}) => deps.paid ? {kind:'paid' as const, info: await loadPaidSubscribeInfo()} : {kind:'free' as const, info: await loadSubscribeInfo()},
   component: editorLeaf(SubscribeRoute),

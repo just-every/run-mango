@@ -2,7 +2,7 @@ import disposableDomains from 'disposable-email-domains/index.json' with { type:
 import { z } from 'zod';
 
 const disposable = new Set(disposableDomains);
-export const referralCodeSchema = z.string().regex(/^[0-9a-f]{32}$/);
+const referralCodeSchema = z.string().regex(/^r_[0-9a-f]{32}$/);
 
 // Include subdomains of listed disposable services without matching lookalike domains.
 function hasDisposableDomain(email: string) {
