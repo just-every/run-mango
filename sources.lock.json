@@ -1139,7 +1139,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "d97d469b265d1d944252858173b934d5281953339d58c4d1990129a037dbe783",
+      "sha256": "0aa0a1a783549787830b31de0396b3fd405208ececf171db5a73cdf703fec6ce",
       "executable": false
     },
     "docs/signup-and-consent.md": {
@@ -3411,11 +3411,11 @@
       "executable": false
     },
     "src/core/features/audience/import-service.ts": {
-      "sha256": "4cdf11fc2af0b05ead3a4064f3c69a942052544579706a7deae1f7c9dbf92480",
+      "sha256": "71f873e90f004be9ef2ac7077980e76ae055ce2301128aaf4e939988e8b93a8b",
       "executable": false
     },
     "src/core/features/audience/import-snapshot.ts": {
-      "sha256": "0a947e4b31bb09d352a7f1a325d074a189ec004e07c2615a80775bff3c812c92",
+      "sha256": "ab1e3bf3b12ce0686d535fe0ca07fb0f55e4073cd31b005bd9456faa463c8072",
       "executable": false
     },
     "src/core/features/audience/import-start.ts": {
@@ -3535,7 +3535,7 @@
       "executable": false
     },
     "src/core/features/audience/repository.ts": {
-      "sha256": "4ec4538dc4a4936d5ff62c8d05cca89eeeafee8764380ebf13d2cc66d38547f2",
+      "sha256": "636568e94880864d9458c26958d46c499e607b848e154790babc3a21e8fd3251",
       "executable": false
     },
     "src/core/features/audience/routes.ts": {
@@ -5432,6 +5432,10 @@
     },
     "src/core/features/move-in/archive-service.ts": {
       "sha256": "febdc0b023b232f9b7e16c321e05eea2c14d507023697f2a7f64a001619165ec",
+      "executable": false
+    },
+    "src/core/features/move-in/brevo-completion.ts": {
+      "sha256": "c73af30faf97243f115286277ccbb1c94166658730acd197aa6adaac71f4a3e4",
       "executable": false
     },
     "src/core/features/move-in/brevo-contacts.ts": {
@@ -9919,7 +9923,7 @@
       "executable": false
     },
     "tests/move-in/brevo.journeys.ts": {
-      "sha256": "a76565017db97c9be7f49dab6aede08156dbc31e452fd0b399d15765cc0242cd",
+      "sha256": "9ecb4e31a205698b91cc584bfa16ad4f02a9a28df5bb8ea51267c76ce82e9c89",
       "executable": false
     },
     "tests/move-in/csv-rules-journey.ts": {

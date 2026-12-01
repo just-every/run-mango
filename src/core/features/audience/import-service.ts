@@ -1,4 +1,5 @@
 import {brevoReplayInput,isBrevoPreset} from '../move-in/brevo-contacts';
+import {recordBrevoImportCompletion} from '../move-in/brevo-completion';
 import {propertyDefinitions} from './properties/read';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
@@ -7,7 +8,7 @@ import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
-import {sharedAudienceImport} from './import-authority';
+import {audienceImportActor,sharedAudienceImport} from './import-authority';
 import {createAudienceStream,isAudienceStream,audienceStreamActions} from './import-stream';
 import {readAudiencePlan,saveAudiencePlan} from './import-plans';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
@@ -50,8 +51,15 @@ export function createAudienceImportService(platform: Platform) {
   // An archive's contacts are continued and undone with the archive, never as a separate CSV import.
   const finish=async<T extends {id:string;state:string}>(job:T,context:D1ImportContext,plan?:ImportPlan)=>{
     if(!['completed','undone','rolled_back'].includes(job.state))return job;
-    if(!plan){const key=await db.prepare('SELECT operation_key FROM ik_jobs WHERE id=? UNION ALL SELECT operation_key FROM ik_d1_streams WHERE id=?').bind(job.id,job.id).first<{operation_key:string}>();const stored=key?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(key.operation_key).first<{fingerprint:string;plan_json:string}>():null;if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);}
+    let fingerprint=plan?.fingerprint;
+    if(!plan){
+      const key=await db.prepare('SELECT operation_key FROM ik_jobs WHERE id=? UNION ALL SELECT operation_key FROM ik_d1_streams WHERE id=?').bind(job.id,job.id).first<{operation_key:string}>();
+      fingerprint=key?.operation_key;
+      const stored=fingerprint?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(fingerprint).first<{fingerprint:string;plan_json:string}>():null;
+      if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);
+    }
     if(plan){if(job.state==='completed')await applySourceExtras(platform,plan,context.authorization.principalId);else await undoSourceExtras(platform,plan);}
+    if(job.state==='completed'&&fingerprint)await recordBrevoImportCompletion(db,fingerprint,job.id,audienceImportActor(context));
     return job;
   };
   const notArchive=async(id:string)=>{if(await db.prepare('SELECT 1 FROM move_in_archives WHERE audience_stream=?').bind(id).first())throw new Error('This import belongs to an archive move-in. Continue or undo it from the archive.');};
@@ -179,7 +187,7 @@ export function createAudienceImportService(platform: Platform) {
       const plan=await readAudiencePlan(db,row);
       if(plan.entries.some(e=>(e.source.payload as unknown as {sourceAttestation?:unknown}).sourceAttestation)){if(!actor)throw new Error('Source attestation requires the applying operator.');await recordCsvAttestations(db,plan,actor.operator,actor.request,platform.config.local===true);}
       await applyStartRestrictions(db,platform.config.contactHashSalt,plan);
-      if(plan.entries.length>10000)return createAudienceStream(plan,context);
+      if(plan.entries.length>10000)return finish(await createAudienceStream(plan,context),context,plan);
       const reviewed={...context,reviewedFingerprint:fingerprint,operationKey:fingerprint};
       const job=await createD1ImportJob(plan,reviewed);
       return finish(await applyD1ImportBatches(job,reviewed),context,plan);

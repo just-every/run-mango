@@ -1,3 +1,4 @@
+import { brevoAttestationVersion, brevoCompletionKey } from '../move-in/brevo-completion';
 import {preparePropertyMerge} from './properties/merge';
 import {settleMergeStatus} from './merge-status';
 import {recordManualSmsCapture} from './manual-sms-capture';
@@ -223,8 +224,17 @@ export function createAudienceRepository(database: Database) {
     },
 
     async importedHistoryWindow(contactId:string,now:Date,cutoff:number) {
-      const coverage=await database.$client.prepare(`SELECT min(a.applied_at) started, max(h.has_history) hasHistory FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id WHERE h.contact_id=? AND a.state='applied' AND a.applied_at<=?`)
-        .bind(contactId,now.getTime()).first<{started:number|null;hasHistory:number|null}>();
+      // A Brevo export carries no engagement history. Completion starts the
+      // grace window without treating the export timestamp as contact activity.
+      const coverage=await database.$client.prepare(`SELECT min(started) started, max(has_history) hasHistory FROM (
+        SELECT a.applied_at AS started, h.has_history FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id
+        WHERE h.contact_id=?1 AND a.state='applied' AND a.applied_at<=?2
+        UNION ALL
+        SELECT completion.occurred_at, 0 FROM consent_evidence e
+        JOIN incumbent_consent_links l ON l.id=e.id JOIN consent_attestations a ON a.id=l.attestation_id
+        JOIN lifecycle_audit_entries completion ON completion.operation_key=?3 || substr(a.archive_id,5)
+        WHERE e.contact_id=?1 AND a.wording_version=?4 AND completion.occurred_at<=?2
+      )`).bind(contactId,now.getTime(),brevoCompletionKey,brevoAttestationVersion).first<{started:number|null;hasHistory:number|null}>();
       const opens=await database.$client.prepare(`SELECT 1 FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=? AND a.state='applied' AND f.kind='open' AND f.occurred_at>=? AND f.occurred_at<=? LIMIT 1`)
         .bind(contactId,cutoff,now.getTime()).first();
       return {noHistory:coverage?.started!=null&&!coverage.hasHistory&&coverage.started>cutoff,importedOpens:Boolean(opens)};

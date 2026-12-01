@@ -161,7 +161,9 @@ test('Brevo contact exports preserve profiles and email restrictions within the 
       const audience = await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`, {
         method: 'POST', cookie, body: { revisionId: campaign.revisionId },
       }), 200);
-      expect(audience, JSON.stringify(audience.exclusions)).toMatchObject({ candidateCount: 5, eligibleCount: 1, incumbentHeldCount: 1 });
+      expect(audience, JSON.stringify(audience.exclusions)).toMatchObject({
+        candidateCount: 5, eligibleCount: 1, incumbentHeldCount: 1, noHistoryCount: 1,
+      });
 
       const other = await installation(edge, signer);
       try {
