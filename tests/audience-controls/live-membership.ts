@@ -19,6 +19,9 @@ export async function liveMembershipJourney(page: Page) {
   try {
     const cookie = await site.open();
     const read = async (path: string, status = 200) => json(await site.call(path, { cookie }), status);
+    await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
+    await site.control('/_golive/sender-evidence');
+    await confirmedContact(site, edge, cookie, customer.email, 'Garden buyer');
     const minute = 60_000, hour = 60 * minute;
     const { now } = await site.control('/_golive/clock', { hold: true });
     const start = now + hour - now % hour + minute;
@@ -27,9 +30,6 @@ export async function liveMembershipJourney(page: Page) {
       await site.control('/_golive/clock', { advanceMs: at - clock.now });
     }
     await advanceTo(start);
-    await json(await site.call('/api/settings/sender', { method: 'PUT', cookie, body: sender }), 200);
-    await site.control('/_golive/sender-evidence');
-    await confirmedContact(site, edge, cookie, customer.email, 'Garden buyer');
     const contact = (await read('/api/audience')).contacts.find((row: { email: string }) => row.email === customer.email);
     const detail = () => read(`/api/contacts/${contact.id}`);
     async function transitions(): Promise<ContactTimelineEntry[]> {
@@ -89,8 +89,9 @@ export async function liveMembershipJourney(page: Page) {
     await openPage(page, site.runtime.url + '/app/audience');
     await page.getByRole('button', { name: 'View members of Repeat buyers' }).click();
     const memberDialog = page.getByRole('dialog', { name: 'Members of Repeat buyers' });
+    const memberLink = memberDialog.locator(`a[href="/app/audience/${contact.id}"]`);
     await expect(memberDialog.getByText('1 matching contact')).toBeVisible();
-    await expect(memberDialog.getByRole('link', { name: contact.displayName })).toBeVisible();
+    await expect(memberLink).toBeVisible();
 
     await advanceTo(start + 25 * hour);
     expect(await read(membersPath)).toMatchObject({ status: 'unavailable', total: null, detail: expect.stringMatching(/older than/) });
@@ -98,7 +99,7 @@ export async function liveMembershipJourney(page: Page) {
     expect((await detail()).profile.segments).toContainEqual({ id: segment.id, name: segment.name, state: 'unavailable' });
     await memberDialog.getByRole('button', { name: 'Refresh members' }).click();
     await expect(memberDialog.getByText('Segment membership unavailable')).toBeVisible();
-    await expect(memberDialog.getByRole('link', { name: contact.displayName })).toHaveCount(0);
+    await expect(memberLink).toHaveCount(0);
     orderSyncBroken = true;
     try {
       await site.control('/_golive/cron');
