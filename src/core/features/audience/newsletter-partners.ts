@@ -1,0 +1,56 @@
+import { z } from 'zod';
+import type { Platform } from '@/core/shared/platform';
+import { hmacSha256 } from '@/core/platform/crypto';
+import { seal, unseal } from '@/core/features/store/stripe/secrets';
+
+export const referralReference = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const partnerSettings = z.object({
+  origin: z.string().trim().url().max(300),
+  name: z.string().trim().min(1).max(100),
+  offered: z.boolean(),
+  pairing: referralReference.optional(),
+}).strict();
+
+export function partnerOrigin(value: string, local: boolean) {
+  const url = new URL(value);
+  const loopback = local && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && url.protocol === 'http:';
+  const publicHost = url.protocol === 'https:' && !url.port
+    && /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/i.test(url.hostname)
+    && !/\.(localhost|local|internal|test|invalid|example)$/i.test(url.hostname);
+  if ((!publicHost && !loopback) || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('Invalid partner origin.');
+  }
+  return url.origin;
+}
+
+export function newsletterOrigin(platform: Platform, request: Request) {
+  return platform.config.local === true ? new URL(request.url).origin : platform.config.publicBaseUrl.origin;
+}
+
+export type NewsletterPartner = {origin: string; name: string; offered: boolean};
+export type Recommendation = {name: string; url: string};
+type StoredPartner = {id: string; origin: string; name: string; offered: number; pairing_cipher: string; incoming_reference: string; outgoing_reference: string};
+
+export async function newsletterPartners(db: D1Database) {
+  const rows = await db.prepare('SELECT id,origin,name,offered,pairing_cipher,incoming_reference,outgoing_reference FROM newsletter_partners ORDER BY name,origin').all<StoredPartner>();
+  return rows.results;
+}
+
+export function recommendationReference(pairing: string, source: string, destination: string) {
+  return hmacSha256(pairing, `mango-recommendation-v1\0${source}\0${destination}`);
+}
+
+export function partnerPairing(platform: Platform, partner: StoredPartner) {
+  return unseal(partner.pairing_cipher, `newsletter-partners:${platform.config.sessionSigningKey}`);
+}
+
+export async function signupRecommendations(db: D1Database) {
+  const partners = await db.prepare('SELECT name,origin,outgoing_reference FROM newsletter_partners WHERE offered=1 ORDER BY name,origin')
+    .all<Pick<StoredPartner,'name'|'origin'|'outgoing_reference'>>();
+  return partners.results.map(partner => {
+    const url = new URL('/subscribe', partner.origin);
+    url.searchParams.set('recommendedBy', partner.outgoing_reference);
+    return {name: partner.name, url: url.href};
+  });
+}
+

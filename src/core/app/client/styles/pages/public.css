@@ -59,6 +59,7 @@
 /* Request received: the notice beside an envelope postmarked YES. */
 .subscribe-success { display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: var(--sp-5); }
 .subscribe-confirmation { margin: 0; }
+.subscribe-recommendations { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .subscribe-success-art { width: 132px; aspect-ratio: 4 / 3; }
 .subscribe-success-art .art-inner > * { top: 12%; left: 2%; width: 94%; height: 70%; rotate: -4deg; }
 

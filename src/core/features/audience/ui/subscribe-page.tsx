@@ -1,3 +1,4 @@
+import type { Recommendation } from '../newsletter-partners';
 import {KioskSignupPage} from './kiosk-signup-page';
 import { Field, ValidationForm } from '@/core/app/client/ui/validation-form';
 import { mapFieldErrors, type FieldErrors } from '@/core/app/client/ui/field-errors';
@@ -23,6 +24,7 @@ export type SubscribeInfo = {
 
 type ApiMessage = {
   status?: string;
+  recommendations?: Recommendation[];
   error?: string;
   detail?: string;
   fields?: unknown;
@@ -45,6 +47,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
   const [website, setWebsite] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [error, setError] = useState<string>();
   const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -69,6 +72,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
         }),
       });
       if (response.status === 202 && response.data.status === 'confirmation-required') {
+        setRecommendations(sms ? [] : response.data.recommendations ?? []);
         setMessage(sms ? 'Request received. Open the confirmation text and reply as it asks. It arrives during the permitted local hours for your number.' : 'Request received. If we send a confirmation email, press Confirm subscription in that email.');
         return;
       }
@@ -89,6 +93,11 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
       <Art label="An envelope with a Mango stamp, postmarked yes" className="subscribe-success-art">
         <Envelope className="subscribe-success-envelope" seed={71} postmark={{ rim: 'YES' }} lines={false} />
       </Art>
+      {recommendations.length > 0 && <div className="subscribe-recommendations">
+        <h2>Partner newsletters</h2>
+        <p>Optional. Each partner has its own signup form. Your details stay here.</p>
+        <ul>{recommendations.map(({name,url}) => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer">{name}</a></li>)}</ul>
+      </div>}
     </div>
   ) : null;
 

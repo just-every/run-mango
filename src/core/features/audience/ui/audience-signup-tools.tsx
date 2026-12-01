@@ -1,3 +1,5 @@
+import { NewsletterPartnerSettings } from './newsletter-partner-settings';
+import { Can } from '@/core/features/auth/ui/permissions';
 import { SignupSettingsForm } from './signup-settings-form';
 import { useRef, useState } from 'react';
 
@@ -74,6 +76,7 @@ export function AudienceSignupTools() {
         </div>
       </div>
       <SignupSettingsForm challengeEnabled={data.challengeEnabled} kioskEnabled={data.kioskEnabled} kioskDeviceLabel={data.kioskDeviceLabel} frequencyDisclosure={data.frequencyDisclosure} embedOrigins={data.embedOrigins} saved={reload} />
+      <Can permission="settings.manage"><NewsletterPartnerSettings /></Can>
     </section>
   );
 }

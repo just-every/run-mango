@@ -1,3 +1,4 @@
+import { signupRecommendations } from './newsletter-partners';
 import {loadOptInMode} from './opt-in-modes';
 import {signupCapacity} from './signup-capacity';
 import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
@@ -39,9 +40,13 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
   routes.get('/subscribe/info', async context => context.json(await loadSignupDescription(platform)));
   routes.post('/subscribe', async context => {
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
-    const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect('/subscribe?submitted=1', 303);
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
     const description = await loadSignupDescription(platform);
+    const success = async () => isJson
+      ? context.json({ status: 'confirmation-required', ...(!description.kioskEnabled
+        ? {recommendations: await signupRecommendations(db)}
+        : {}) }, 202)
+      : context.redirect('/subscribe?submitted=1', 303);
     const refuse = (reason: SignupRefusalReason) => countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason);
     const rateLimited = async (reason: SignupRefusalReason,retryAfter?:number) => {
       await badAttempt();await refuse(reason);
