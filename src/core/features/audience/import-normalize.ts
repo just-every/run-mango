@@ -7,13 +7,14 @@ import { csvRows, parseCsv } from './csv';
 import { brevoColumnCanMap, brevoRowError, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
-import { resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
+import { exportedPropertyColumns, resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
 import { maxContactImportRows } from './import-limits';
 import { optOutLedger, optOutStatus, type OptOutLine } from './import-opt-out-lines';
 
 export type NormalizedImportRow = {
   file: string; row: number; email: string; phone: string; smsStatus: string; displayName: string; status: string; reason?: string; skipped?: string; warnings: string[];
   values: Record<string, string>; propertyColumns?:Record<string,string>; ledger?: AudienceSnapshot;
+  selectedExport?: true;
   sourceExtras?:SourceExtras;
   sourceAttestation?:PlannedAttestation;
   incumbent?: {id:string;evidenceAt:number;timeQuality:string;source:string;facts:Record<string,string>};
@@ -49,6 +50,14 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
       for (const field of Object.keys(mapping)) if (!brevoColumnCanMap(field)) delete mapping[field];
       mapping.email = headers.find(header => header.trim().toLowerCase() === 'email')!;
     }
+    const propertyHeaders = exportedPropertyColumns(headers);
+    const mangoEncoding = headers.some(header => header.trim().toLowerCase() === '__mango_csv_encoding');
+    const selectedExport = headers.some(header => header.trim().toLowerCase() === 'contact id')
+      && mangoEncoding;
+    const consumed = new Set(Object.values(mapping).filter(Boolean).map(header => header.trim().toLowerCase()));
+    const skippedHeaders = file.preset === 'mango' ? [] : [
+      ...Object.values(propertyHeaders), ...(selectedExport ? ['Contact ID', 'Name', 'Email Address', 'Phone'] : []),
+    ].filter(header => !consumed.has(header.trim().toLowerCase()));
     columns.push({name:file.name,headers,mapping});
     for (const [index, original] of (brevo?.rows ?? parseCsv(file.csv, !isKlaviyoList)).entries()) {
       const values = brevo ? {} : { ...original };
@@ -56,10 +65,18 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
       for (const [field, header] of Object.entries(mapping)) if(!field.startsWith('property:')||header)values[field] = original[header.trim().toLowerCase()] ?? '';
       let sourceRow:ReturnType<typeof csvSourceRow>|undefined;
       const propertyColumns=Object.fromEntries(Object.entries(mapping).filter(([key,header])=>key.startsWith('property:')&&header).map(([key,header])=>[key.slice(9),header]));
-      const row: NormalizedImportRow = {file:file.name,row:index+2,email:'',phone:'',smsStatus:'non-subscribed',displayName:'',status:file.preset==='mango'?(values.email_status || 'non-subscribed'):presetStatuses[file.preset],warnings:[],values,...(Object.keys(propertyColumns).length?{propertyColumns}:{})};
+      const row: NormalizedImportRow = {file:file.name,row:index+2,email:'',phone:'',smsStatus:'non-subscribed',displayName:'',status:file.preset==='mango'?(values.email_status || 'non-subscribed'):presetStatuses[file.preset],warnings:[],values,...(Object.keys(propertyColumns).length?{propertyColumns}:{}),...(selectedExport?{selectedExport:true}:{})};
       try {
         const parseError = brevo ? brevo.rows[index][brevoRowError] : original.__parse_error;
         if (parseError) throw new Error(parseError);
+        if (file.preset !== 'mango' && original.ledger_json && mangoEncoding) {
+          throw new Error('Choose the Mango audience export preset to retain the consent ledger and restrictions.');
+        }
+        for (const header of skippedHeaders) {
+          if (original[header.trim().toLowerCase()]) row.warnings.push(header === 'Contact ID'
+            ? 'Contact ID is not imported. Mango matches by email or phone and assigns local IDs to new contacts.'
+            : `Column "${header}" is not mapped and will be skipped.`);
+        }
         // An opt-out whose address no contact holds carries only its portable identity (import-opt-out-lines).
         if (Object.hasOwn(sourcePresets, file.preset)) {
           sourceRow = csvSourceRow(file.preset, original, values);
@@ -74,6 +91,9 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
         if (optOuts) { row.optOuts = optOuts; row.status = optOutStatus(optOuts); values.source_status = row.status; }
         else {
           if(file.preset==='mango' && values.ledger_json)row.ledger=JSON.parse(values.ledger_json);
+          if (selectedExport && values.phone?.includes(';')) {
+            throw new Error('Use the full Mango audience export to transfer multiple phone numbers.');
+          }
           row.email = canonicalEmail(values.email) ?? '';
           row.phone = canonicalPhone(values.phone) ?? '';
           if (!row.email && !row.phone && !row.ledger?.tables.contact_phones?.length) throw new Error('An email address or E.164 phone number is required.');
@@ -143,6 +163,16 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             if (!timestamp(values.occurred_at) || !timestamp(values.confirmed_at) || evidence.some(field => !input.consent?.[field]?.trim())) {
               row.status = 'non-subscribed'; row.warnings.push('Original consent scope, opt-in time and confirmation time are required before this contact can receive marketing.');
             } else if (timestamp(values.confirmed_at)! < timestamp(values.occurred_at)!) throw new Error('Confirmation precedes opt-in.');
+          }
+          if (selectedExport) {
+            const emailStatus = row.email ? row.status : 'non-subscribed';
+            const smsStatus = row.phone ? row.smsStatus : 'non-subscribed';
+            for (const [header, status] of [['email marketing status', emailStatus], ['sms marketing status', smsStatus]]) {
+              const exported = original[header]?.trim().toLowerCase();
+              if (exported && exported !== status) {
+                row.warnings.push(`The selected CSV reports ${header} as ${exported}. The reviewed import uses ${status}. To transfer original consent evidence, use the full Mango audience export.`);
+              }
+            }
           }
         }
       } catch (error) { row.reason = error instanceof Error ? error.message : 'Invalid CSV row.'; }

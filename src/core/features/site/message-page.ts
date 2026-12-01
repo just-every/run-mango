@@ -25,6 +25,7 @@ export type MessagePage = {
   links?: { href: string; label: string }[];
   shareLink?: { label: string; url: string };
   mark?: 'stamp' | 'posted';
+  readerSignup?: boolean;
 };
 
 const escapes: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -72,8 +73,8 @@ function hashStyles() {
 
 /** The page's HTML and the headers that go with it: its one inline stylesheet is allowed by hash, and the only other
  * loads are the site's own font stylesheet and files (same origin), declared in the head as the root route does. */
-export async function renderMessagePage({ title, ...card }: MessagePage) {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${fontHead}<style>${messageStyles}</style></head><body>${body(card)}</body></html>`;
+export async function renderMessagePage({ title, readerSignup, ...card }: MessagePage) {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${fontHead}<style>${messageStyles}</style></head><body${readerSignup ? ' class="reader-signup"' : ''}>${body(card)}</body></html>`;
   const policy = `default-src 'none'; style-src 'self' 'sha256-${await hashStyles()}'; font-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
   return { html, headers: { 'Content-Security-Policy': policy } };
 }

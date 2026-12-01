@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { readParams } from '@/core/api/input';
+import { productConfig } from '@/ext/config';
 
 import { invalidLink, messagePage } from './message-response';
 import type { createAudienceService } from './service';
@@ -33,7 +34,8 @@ export function createAudiencePublicRoutes(service: ReturnType<typeof createAudi
     if (result.kind === 'already-confirmed') return messagePage(context, 410, alreadyUsed);
     if (result.kind !== 'confirmation-required') return invalidLink(context);
     return messagePage(context, 200, {
-      title: 'Confirm subscription', heading: 'Confirm subscription', text: 'Confirm that you want to receive this newsletter.', mark: 'stamp',
+      title: 'Confirm subscription', heading: 'Confirm subscription', text: productConfig.readerSignup?.confirmationText ?? 'Confirm that you want to receive this newsletter.', mark: 'stamp',
+      readerSignup: true,
       form: { action: `/consent/confirm/${safeToken(params.data.token)}`, button: 'Confirm subscription' },
     });
   });
@@ -50,7 +52,7 @@ export function createAudiencePublicRoutes(service: ReturnType<typeof createAudi
     if (result.kind === 'confirmed') {
       const download = platform ? await confirmedLandingDownloadLink(platform,params.data.token) : undefined;
       return messagePage(context, 200, {
-        title: 'Subscription confirmed', heading: 'Subscription confirmed', text: 'Your consent has been recorded.', mark: 'posted',
+        title: 'Subscription confirmed', heading: 'Subscription confirmed', text: 'Your consent has been recorded.', mark: 'posted', readerSignup: !download,
         links: download ? [download] : undefined,
         shareLink: result.referralLink ? { label: 'Your referral link', url: result.referralLink } : undefined,
       });

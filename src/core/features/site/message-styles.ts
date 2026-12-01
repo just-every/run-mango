@@ -4,6 +4,10 @@
 // follow site/styles/paper.css and mail.css; the frame, title, text and button sizes are pages/public.css's standalone
 // ones. Keep them in step. The faces are the site's own, linked from the head (public/fonts/fonts.css).
 
+import { productConfig } from '@/ext/config';
+import { readerSignupAccent } from '@/core/shared/product-config';
+
+const accent = readerSignupAccent(productConfig);
 const palette = ':root{--ground:#fbf7ee;--paper:#fffdf8;--ink:#1d1b17;--ink-soft:#37332d;--muted:#5c574f;--pencil:#a59c8a;--sun:#ffcf47;--sun-hover:#ffc21f;--mango:#f6b828;--amber:#8c5b0c;'
   + "--serif:Newsreader,'Newsreader Fallback','Newsreader Fallback Times',Georgia,serif;--sans:Outfit,'Outfit Fallback','Avenir Next','Segoe UI',sans-serif;color-scheme:light;"
   // The docs' sunny pencil stroke under a title (DocsTitleStroke), as a mask painted in the sun colour.
@@ -60,4 +64,5 @@ const content = 'h1{margin:0;font:400 clamp(36px,4vw,48px)/1.04 var(--serif);let
   + '@media(max-width:480px){button{width:100%}}'
   + '@media(prefers-reduced-motion:reduce){button,a{transition:none}}';
 
-export const messageStyles = palette + frame + paper + stamp + postmark + content;
+export const messageStyles = palette + frame + paper + stamp + postmark + content
+  + (accent ? `body.reader-signup{--sun:${accent};--sun-hover:color-mix(in srgb,${accent},black 8%)}` : '');

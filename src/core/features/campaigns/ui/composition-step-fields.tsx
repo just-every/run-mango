@@ -2,11 +2,12 @@ import { productConfig } from '@/ext/config';
 import { Field } from '@/core/app/client/ui/validation-form';
 import { useLoaderData } from '@tanstack/react-router';
 import { resolveLocalInstant } from '@/core/features/lifecycle/schedule';
-import { localDateTime, useHydrated, useTimeZone, zoneList } from '@/core/app/client/lib/time-zone';
+import { localDateTime, useHydrated, zoneList } from '@/core/app/client/lib/time-zone';
+import { productConfig } from '@/ext/config';
 import type { DraftComposition, DraftStep } from './draft-composition';
 
 export function CompositionStepFields({steps, setSteps}: {steps:DraftComposition['steps'];setSteps:(steps:DraftStep[])=>void}) {
-  const viewerZone = useTimeZone(), hydrated = useHydrated();
+  const hydrated = useHydrated();
   const { modules } = useLoaderData({ from: '/app' });
   const update = (index:number, changes:Partial<DraftStep>) => setSteps(steps.map((step,i)=>i===index?{...step,...changes}:step));
   const localChange = (index:number, step:DraftStep, local:string, deadline=false) => {
@@ -58,6 +59,6 @@ export function CompositionStepFields({steps, setSteps}: {steps:DraftComposition
         <button type="button" className="text-link edit-action" onClick={()=>setSteps(steps.filter((_,i)=>i!==index))}>Remove step {index+1}</button>
       </div>;
     })}
-    <Field name="steps" label="Channel steps" advisory validate={() => steps.length ? undefined : "Add a channel step before approval."}><button type="button" className="text-link edit-action edit-action--add" onClick={()=>setSteps([...steps,{channel:'email',timezone:viewerZone,scheduledAt:'',sendByAt:'',localScheduledAt:'',localSendByAt:'',whyThisTime:'Selected by the operator.'}])}>Add email step</button></Field>
+    <Field name="steps" label="Channel steps" advisory validate={() => steps.length ? undefined : "Add a channel step before approval."}><button type="button" className="text-link edit-action edit-action--add" onClick={()=>setSteps([...steps,{channel:'email',timezone:productConfig.storeTimezone,scheduledAt:'',sendByAt:'',localScheduledAt:'',localSendByAt:'',whyThisTime:'Selected by the operator.'}])}>Add email step</button></Field>
   </fieldset>;
 }

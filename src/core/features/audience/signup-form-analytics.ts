@@ -36,18 +36,19 @@ function dimensions(request: Request, view?: z.infer<typeof signupViewSchema>): 
 
 /** Randomize the order within each pair. D1 serializes the allocation and the
  * insert, so concurrent views cannot both take the same slot in a pair. */
-export async function recordSignupFormView(db: D1Database, request: Request, context: z.infer<typeof signupViewSchema>) {
+export async function recordSignupFormView(db: D1Database, request: Request, context: z.infer<typeof signupViewSchema>, customHeading?: string) {
   const {device, page, source} = dimensions(request, context);
   const receipt = crypto.randomUUID();
+  const experiment = customHeading ? '' : signupCopyTest.id;
   const view = await db.prepare(`INSERT INTO signup_form_views(receipt,experiment,ordinal,variant,device,page,source,viewed_at)
     SELECT ?,?,COALESCE(last.ordinal,0)+1,
-      CASE WHEN last.ordinal % 2 = 1 THEN CASE last.variant WHEN 'a' THEN 'b' ELSE 'a' END
+      CASE WHEN ? = '' THEN 'a' WHEN last.ordinal % 2 = 1 THEN CASE last.variant WHEN 'a' THEN 'b' ELSE 'a' END
            WHEN (random() & 1)=0 THEN 'a' ELSE 'b' END,?,?,?,?
     FROM (SELECT 1) LEFT JOIN (
       SELECT ordinal,variant FROM signup_form_views WHERE experiment=? ORDER BY ordinal DESC LIMIT 1
     ) last ON 1=1 RETURNING variant`)
-    .bind(receipt,signupCopyTest.id,device,page,source,Date.now(),signupCopyTest.id).first<{variant:SignupCopyVariant}>();
-  return view ? {receipt, headline:signupCopyTest.headlines[view.variant]} : undefined;
+    .bind(receipt,experiment,experiment,device,page,source,Date.now(),experiment).first<{variant:SignupCopyVariant}>();
+  return view ? {receipt, headline:customHeading ?? signupCopyTest.headlines[view.variant]} : undefined;
 }
 
 export async function signupFormAttribution(db: D1Database, request: Request, receipt: unknown): Promise<SignupFormAttribution> {

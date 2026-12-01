@@ -10,6 +10,8 @@ import { StandaloneFrame } from '@/core/app/client/ui/standalone-frame';
 import { Art } from '@/core/features/site/drawings/Art';
 import { Envelope } from '@/core/features/site/drawings/Envelope';
 import { signupCopyTest } from '../signup-copy';
+import { productConfig } from '@/ext/config';
+import { readerSignupAccent } from '@/core/shared/product-config';
 
 export type SubscribeInfo = {
   sms?: {sender:string;brand:string;programme:string;frequency:string;jurisdiction:string;consentText:string;disclosure:string};
@@ -69,6 +71,8 @@ export function SubscribePage({info, popupOrigin, referral}:{info:SubscribeInfo;
 
 export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }: { info: SubscribeInfo; popupOrigin?: string; landing?: LandingSignupPage; referral?:string }) {
   const verificationUnavailable = Boolean(popupOrigin && info.challengeEnabled && !info.turnstileSiteKey);
+  const brand = productConfig.readerSignup;
+  const accent = readerSignupAccent(productConfig);
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
   const sms=channel==='sms'&&info.sms;
@@ -168,16 +172,20 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }
   ) : null;
 
   return (
-    <StandaloneFrame className={popupOrigin ? 'subscribe-page subscribe-page--popup' : 'subscribe-page'} card={{ w: 576, h: 720, seed: 67, children: (
+    <StandaloneFrame className={popupOrigin ? 'subscribe-page subscribe-page--popup' : 'subscribe-page'} style={!sms && !landing && accent ? {
+      '--ms-sun': accent,
+      '--ms-sun-hover': `color-mix(in srgb, ${accent}, black 8%)`,
+    } as React.CSSProperties : undefined} card={{ w: 576, h: 720, seed: 67, children: (
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
         <h1 id="subscribe-title" className="standalone-title">{landing?.title ?? (sms ? info.sms!.programme
-          : !popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a)}</h1>
+          : brand?.heading ?? (!popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a))}</h1>
         {landing ? <>
           <p>{landing.description}</p>
           {landing.imageUrl ? <img className="w-full max-h-56 object-contain" src={landing.imageUrl} alt="" /> : null}
           {landing.hasDownload ? <p>Confirm your email subscription to get the PDF.</p> : null}
         </> : null}
+        {!sms && !landing && brand ? <p>{brand.intro}</p> : null}
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
         <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}
           {landing ? <> <a href={landing.privacyUrl} rel="noreferrer">Privacy policy</a></> : null}

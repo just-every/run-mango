@@ -102,6 +102,14 @@
   ],
   "githubOnly": [
     {
+      "source": "ADAPTING.md",
+      "reason": "Source configuration reference for installation owners and their coding agents"
+    },
+    {
+      "source": "examples/fernleaf-field-services/README.md",
+      "reason": "Local example for source adopters"
+    },
+    {
       "source": "ACCEPTANCE.md",
       "reason": "Release evidence gates for the contract clauses, for maintainers"
     },
