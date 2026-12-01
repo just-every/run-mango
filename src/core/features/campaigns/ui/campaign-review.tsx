@@ -102,7 +102,7 @@ export function CampaignReviewPage() {
   const approvalBlocked = needsCanonicalRead || Boolean(data.approvalRestriction) || blockingFindings.length > 0;
   const sourceBlocked = blockingFindings.some(check => check.kind === 'audience.source-freshness');
 
-  const recheckSources = async () => {
+  const refreshChecks = async () => {
     if (busy || dirty || needsCanonicalRead) return;
     setBusy('reload'); setNotice(undefined); setNoticeKind('error');
     try {
@@ -269,7 +269,7 @@ export function CampaignReviewPage() {
         </div>
         {<div className="page-head__actions review-heading__actions">
           <DuplicateCampaign campaignId={id} disabled={dirty||Boolean(busy)}/>
-          {editable && sourceBlocked ? <button className="secondary-action" type="button" disabled={Boolean(busy) || dirty || needsCanonicalRead} onClick={() => void recheckSources()}>{busy === 'reload' ? 'Checking…' : 'Recheck sources'}</button> : null}
+          {editable ? <button className="secondary-action" type="button" disabled={Boolean(busy) || dirty || needsCanonicalRead} onClick={() => void refreshChecks()}>{busy === 'reload' ? 'Checking…' : sourceBlocked ? 'Recheck sources' : 'Refresh audience and checks'}</button> : null}
           {editable ? <button className="primary-action" type="button" aria-describedby={!dirty && blockingFindings.length ? 'approval-blocked-reason' : undefined} onClick={() => dirty ? (document.getElementById('campaign-composer') as HTMLFormElement | null)?.requestSubmit() : setConfirmingApproval(true)} disabled={Boolean(busy) || (!dirty && (approvalBlocked || !can('campaign.approve')))}>
             {busy === 'save' ? 'Saving…' : busy === 'approve' ? 'Checking…' : dirty ? 'Save changes' : can('campaign.approve') ? 'Approve & schedule' : 'Save changes'}
           </button> : null}

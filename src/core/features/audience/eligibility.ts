@@ -4,6 +4,7 @@ import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/
 import {createRuleMatcher} from './rule-matcher';
 import {segmentAvailability} from './segment-availability';
 import {readDormancyPolicy} from './dormancy-policy';
+import {globalHoldoutReason, isContactHeldOut} from './global-holdout';
 import { contactPersonalisation } from './contact-personalisation';
 import {productCoverage,ruleCoverage,type CoverageStore} from './source-coverage';
 import {commerceExclusions} from './commerce-exclusions';
@@ -130,6 +131,10 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const restriction = await readPreferenceRestriction(repository.preferenceDatabase, contact.id, input.preferenceCampaign);
     const [preferenceReason] = preferenceExclusions(restriction, input.channel, now, input.lastMarketingAt);
     if (preferenceReason) return { eligible: false as const, reason: preferenceReason, detail: 'A recipient marketing preference excludes this message.' };
+    const holdout = await repository.activeHoldout(now);
+    if (holdout && await isContactHeldOut(holdout, contact.id, () => repository.mergedIntoContact(contact.id, holdout.startedAt))) {
+      return { eligible: false as const, reason: globalHoldoutReason, detail: 'This contact is in the installation-wide marketing holdout.' };
+    }
     if ((await dormancy(contact.id,now,input.dormancyPolicyJson)).excluded) {
       return { eligible: false as const, reason: 'dormant', detail: 'No click, order, or consent change was recorded in the dormancy window.' };
     }
@@ -194,10 +199,12 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const products = productIdsFromRules(parsed.inclusion, parsed.exclusions);
     const requiredSources = [...new Set([...parsed.sourceTypes.map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
     const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now),...await segmentAvailability(repository,parsed.inclusion,parsed.exclusions)];
-    const [contacts, preferences] = await Promise.all([
+    const [contacts, preferences, holdout] = await Promise.all([
       repository.listContacts(),
       readPreferenceRestrictions(repository.preferenceDatabase, input.preferenceCampaign),
+      repository.activeHoldout(input.now),
     ]);
+    const mergeSources = holdout ? await repository.mergeSourcesBySurvivor(holdout.startedAt) : undefined;
     const counts = new Map<string, number>();
     const candidates: FrozenCandidate[] = [];
     let candidateCount = 0, openOnlyCount=0;
@@ -223,6 +230,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         const reason=status==='subscribed'?`${channel}-consent-or-suppression`:`${channel}-${status}`;
         counts.set(reason,(counts.get(reason)??0)+1);
       }
+      if (Object.keys(channels).length && holdout && mergeSources && await isContactHeldOut(holdout, contact.id, () => mergeSources(contact.id))) reasons.add(globalHoldoutReason);
       const restriction = preferences.get(contact.id);
       const preferenceReasons = new Set<string>();
       for (const channel of input.channels) {

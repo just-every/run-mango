@@ -17,6 +17,7 @@ import {wooFlowRoutes} from '@/core/features/store/woocommerce/flows';
 import {wooCommerceRoutes} from '@/core/features/store/woocommerce/routes';
 import { createAttributionPolicyRoutes } from '@/core/features/insights/attribution-policy-routes';
 import {createDormancyRoutes} from '@/core/features/audience/dormancy-routes';
+import {globalHoldoutRoutes} from '@/core/features/audience/global-holdout-routes';
 import {domainSetupRoutes} from '@/core/features/sender-verification/setup-routes';
 import {stripeRoutes} from '@/core/features/store/stripe/routes';
 import {hasPermission,requiredPermission} from '@/core/features/auth/permissions';
@@ -390,6 +391,7 @@ export function createApp(
   app.route('/api',sendingConnectionRoutes(platform));
   app.route('/api', createLinkHostRoutes(platform));
   app.route('/api',createDormancyRoutes(platform));
+  app.route('/api',globalHoldoutRoutes(platform));
   app.route('/api', reviewLinkHostRoutes(platform,lifecycleServices.approval));
   app.route('/api', stripe.settings);
   app.route('/api', woo.settings);

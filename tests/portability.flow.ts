@@ -83,6 +83,7 @@ export const walk0 = async () => {
       source.db.prepare("INSERT INTO subscriber_preferences(contact_id,email_interval_days,paused_until,revision,updated_at) VALUES('prior-upgrade',7,100,'portable-preferences',1)"),
       source.db.prepare("INSERT INTO subscriber_topic_opt_outs(contact_id,sender,topic,occurred_at) VALUES('prior-upgrade','Mango','promotions',1)"),
     ]);
+    expect(await source.db.prepare('SELECT COUNT(*) AS count FROM global_holdouts').first()).toEqual({count:0});
     expect((await source.db.prepare('SELECT count(*) n FROM imported_engagement_facts').first()).n).toBe(0);
     const openingProperties=JSON.stringify({synthetic_mango_1491_date:'2026-04-15',synthetic_mango_1492_money:'$1,234.56',synthetic_mango_1493_date:'yesterday'});
     await source.db.prepare("INSERT INTO integration_contact_profiles(contact_id,fields_json,tags_json) VALUES('prior-upgrade',?,'[]')").bind(openingProperties).run();
@@ -181,6 +182,12 @@ export const walk0 = async () => {
     expect((await sourceClicker.json()).profile.segments).toContainEqual({id:activitySegment.id, name:activitySegment.name, state:'member'});
     const followup=await source.call(`/api/campaigns/${followupSource!.campaignId}/followup`,{method:'POST',cookie:source.cookie,body:{subject:'A portable follow-up',delayHours:48,metric:'click'}});
     expect(followup.status).toBe(201);const followupDraft=await followup.json();
+    const holdoutPolicy = {percentage: 5, endDate: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)};
+    expect((await source.call('/api/settings/global-holdout', {method:'PUT', cookie:source.cookie, body:holdoutPolicy})).status).toBe(200);
+    const holdout = await source.db.prepare('SELECT * FROM global_holdouts').first();
+    expect(holdout).toMatchObject({percentage: holdoutPolicy.percentage});
+    const holdoutMembers = (await source.db.prepare('SELECT holdout_id, contact_id FROM global_holdout_contacts ORDER BY contact_id').all()).results;
+    expect(holdoutMembers.length).toBeGreaterThan(0);
     const bytes = Uint8Array.from([0, 255, 127, 1]);
     await source.bucket.put('campaigns/original.png', bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: { label: 'Original' } });
     const image = png(5, 4);
@@ -253,6 +260,8 @@ export const walk0 = async () => {
     expect((await target.call('/api/portability/exports', { method: 'POST', cookie: target.cookie, body: {}, origin: 'https://other.example.test' })).status).toBe(403);
     await writeFile(session, target.cookie, { mode: 0o600 });
     await command(['import', '--origin', target.origin, '--session-file', session, '--from', archive]);
+    expect((await target.db.prepare('SELECT holdout_id, contact_id FROM global_holdout_contacts ORDER BY contact_id').all()).results).toEqual(holdoutMembers);
+    expect(await target.db.prepare('SELECT * FROM global_holdouts').first()).toEqual(holdout);
     // Restore and erasure cannot share a running app: only restore mode can
     // publish R2 objects, and that mode rejects deletion of an existing contact.
     expect((await target.call('/api/contacts/portable-contact', {method:'DELETE',cookie:target.cookie})).status).toBe(503);

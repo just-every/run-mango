@@ -3,6 +3,7 @@ import {campaignPerformance} from './campaign-performance-query';
 import {listGrowth} from './list-growth';
 import {costReport,type CostReport} from './cost-report';
 import {readSenderRates} from './sender-rates-report';
+import {holdoutReport} from './holdout-report';
 import type {OverviewPeriod} from './overview-period';
 
 function totals(report:CostReport) {
@@ -34,8 +35,8 @@ async function periodReport(database:Database,period:OverviewPeriod) {
 export async function overviewReport(database:Database,period:OverviewPeriod) {
   const start=Date.parse(`${period.from}T00:00:00Z`),days=(Date.parse(`${period.to}T00:00:00Z`)-start)/86400000+1;
   const previousPeriod={from:new Date(start-days*86400000).toISOString().slice(0,10),to:new Date(start-86400000).toISOString().slice(0,10)};
-  const [current,previous]=await Promise.all([periodReport(database,period),periodReport(database,previousPeriod)]);
-  return {days,current,previous,flows:null,incrementalRevenue:null,
+  const [current,previous,holdouts]=await Promise.all([periodReport(database,period),periodReport(database,previousPeriod),holdoutReport(database.$client,period)]);
+  return {days,current,previous,flows:null,incrementalRevenue:holdouts.length ? holdouts : null,
     note:'Campaign revenue and engagement use the performance table’s scheduled-step UTC period and all recorded outcomes for those steps. Costs, membership changes and provider evidence use their own occurrence times in the selected UTC days. Only USD attribution is totaled; other currencies are not converted. Financial corrections use the latest recorded state. Prior periods have the same number of UTC days.'};
 }
 export type OverviewReport=Awaited<ReturnType<typeof overviewReport>>;
