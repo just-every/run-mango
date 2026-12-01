@@ -1,7 +1,7 @@
 import {KioskSignupPage} from './kiosk-signup-page';
 import { Field, ValidationForm } from '@/core/app/client/ui/validation-form';
 import { mapFieldErrors, type FieldErrors } from '@/core/app/client/ui/field-errors';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { requestJson } from '@/core/app/client/lib/api';
 import { SignupChallenge } from './signup-challenge';
@@ -18,6 +18,7 @@ export type SubscribeInfo = {
   frequencyDisclosure: string;
   disclosure: string;
   privacyNote: string;
+  challengeEnabled?: boolean;
   turnstileSiteKey?: string;
 };
 
@@ -28,11 +29,12 @@ type ApiMessage = {
   fields?: unknown;
 };
 
-export function SubscribePage({info}:{info:SubscribeInfo}) {
-  return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info}/>;
+export function SubscribePage({info, popupOrigin}:{info:SubscribeInfo; popupOrigin?: string}) {
+  return info.kioskEnabled?<KioskSignupPage info={info}/>:<NewsletterSubscribePage info={info} popupOrigin={popupOrigin}/>;
 }
 
-function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
+function NewsletterSubscribePage({ info, popupOrigin }: { info: SubscribeInfo; popupOrigin?: string }) {
+  const verificationUnavailable = Boolean(popupOrigin && info.challengeEnabled && !info.turnstileSiteKey);
   const [channel,setChannel]=useState<'email'|'sms'>('email');
   const [phone,setPhone]=useState(''),[timeZone,setTimeZone]=useState('');
   const sms=channel==='sms'&&info.sms;
@@ -48,8 +50,32 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
   const [error, setError] = useState<string>();
   const [ready, setReady] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const popupStatus = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {setReady(true);if(info.sms&&new URLSearchParams(window.location.search).get('channel')==='sms')setChannel('sms');}, [info.sms]);
+  useEffect(() => {
+    if (!ready || !popupOrigin || window.parent === window) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      window.parent.postMessage('mango:signup-popup:escape', popupOrigin);
+    };
+    const focusLast = (event: MessageEvent) => {
+      if (event.origin !== popupOrigin || event.source !== window.parent || event.data !== 'mango:signup-popup:focus-last') return;
+      const controls = document.querySelectorAll<HTMLElement>('.subscribe-form :is(input, button):not(:disabled, [tabindex="-1"])');
+      (popupStatus.current ?? controls[controls.length - 1])?.focus();
+    };
+    document.addEventListener('keydown', escape);
+    window.addEventListener('message', focusLast);
+    window.parent.postMessage('mango:signup-popup:ready', popupOrigin);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('message', focusLast);
+    };
+  }, [ready, popupOrigin]);
+  useEffect(() => {
+    if (popupOrigin && message) popupStatus.current?.focus();
+  }, [popupOrigin, message]);
 
   const submit = async () => {
     if (busy) return;
@@ -57,7 +83,8 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
     setMessage(undefined);
     setError(undefined);
     try {
-      const response = await requestJson<ApiMessage>(sms?'/subscribe/sms':'/subscribe', {
+      const target = popupOrigin ? '/subscribe?' + new URLSearchParams({popup: popupOrigin}) : sms ? '/subscribe/sms' : '/subscribe';
+      const response = await requestJson<ApiMessage>(target, {
         method: 'POST',
         body: JSON.stringify({
           ...(sms?{phone:phone.trim(),timeZone}:{email:email.trim()}),
@@ -70,6 +97,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
       });
       if (response.status === 202 && response.data.status === 'confirmation-required') {
         setMessage(sms ? 'Request received. Open the confirmation text and reply as it asks. It arrives during the permitted local hours for your number.' : 'Request received. If we send a confirmation email, press Confirm subscription in that email.');
+        if (popupOrigin) window.parent.postMessage('mango:signup-popup:submitted', popupOrigin);
         return;
       }
       setErrors(mapFieldErrors(response.data.fields, ['email','phone','timeZone','displayName','consent']));
@@ -85,7 +113,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
 
   const success = message ? (
     <div className="subscribe-success">
-      <p className="subscribe-confirmation" role="status">{message}</p>
+      <p ref={popupStatus} className="subscribe-confirmation" role="status" tabIndex={popupOrigin ? -1 : undefined}>{message}</p>
       <Art label="An envelope with a Mango stamp, postmarked yes" className="subscribe-success-art">
         <Envelope className="subscribe-success-envelope" seed={71} postmark={{ rim: 'YES' }} lines={false} />
       </Art>
@@ -93,13 +121,13 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
   ) : null;
 
   return (
-    <StandaloneFrame className="subscribe-page" card={{ w: 576, h: 720, seed: 67, children: (
+    <StandaloneFrame className={popupOrigin ? 'subscribe-page subscribe-page--popup' : 'subscribe-page'} card={{ w: 576, h: 720, seed: 67, children: (
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
         <h1 id="subscribe-title" className="standalone-title">{sms?info.sms!.programme:'Get the newsletter'}</h1>
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
         <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}</p>
-        <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>
+        {verificationUnavailable ? <p ref={popupStatus} className="inline-error" role="alert" tabIndex={-1}>Signup verification is unavailable. Please try again later.</p> : popupOrigin && success ? success : <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>
           {info.sms?<label>Channel<select value={channel} onChange={event=>{setChannel(event.target.value as 'email'|'sms');setConsent(false);}}><option value="email">Email</option><option value="sms">SMS · {info.sms.programme}</option></select></label>:null}
           {sms?<><label>Phone (required)<Field name="phone" label="Phone" required validate={()=>/^\+61\d{9}$/.test(phone.trim())?undefined:'Enter an Australian E.164 mobile number, such as +61412345678.'}><input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+61412345678" required /></Field></label><label>Your current time zone (required)<Field name="timeZone" label="Time zone" required><input value={timeZone} onChange={event=>setTimeZone(event.target.value)} placeholder="Australia/Brisbane" required /></Field></label><p>Sender {info.sms!.sender} · {info.sms!.jurisdiction}</p></>:<label>
             <span>Email address (required)</span>
@@ -121,7 +149,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
           {error ? <p className="inline-error" role="alert">{error}</p> : null}
           {success}
           <button className="primary-action" type="submit" disabled={!ready || busy || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : 'Request confirmation'}</button>
-        </ValidationForm>
+        </ValidationForm>}
       </section>
     ) }} />
   );

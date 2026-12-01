@@ -12,6 +12,10 @@ type SignupToolsData = {
   challengeEnabled:boolean;
   kioskEnabled:boolean;
   kioskDeviceLabel:string;
+  popupDismissDays: number | null;
+  popupChallengeEnabled: boolean;
+  challengeConfigured: boolean;
+  popupEmbed: string | null;
 };
 
 function publicHttpUrl(value: string) {
@@ -26,24 +30,27 @@ function publicHttpUrl(value: string) {
 export function AudienceSignupTools() {
   const { data, error, loading, reload } = useResource<SignupToolsData>('/api/audience/signup');
   const snippet = useRef<HTMLTextAreaElement>(null);
+  const popupSnippet = useRef<HTMLTextAreaElement>(null);
   const [copyMessage, setCopyMessage] = useState<string>();
+  const [popupCopyMessage, setPopupCopyMessage] = useState<string>();
 
   if (loading && !data) return <section className="panel audience-signup-tools"><p className="eyebrow">Public sign-up</p><h2>Hosted form and embed</h2><p className="muted-copy">Loading the configured public form…</p></section>;
   if (!data) return <section className="panel audience-signup-tools" role="alert"><p className="eyebrow">Public sign-up</p><h2>Hosted form and embed</h2><p>{error ?? 'The configured public form could not be loaded.'}</p></section>;
 
   const url = publicHttpUrl(data.url);
   if (!url || !data.embed) return <section className="panel audience-signup-tools" role="alert"><p className="eyebrow">Public sign-up</p><h2>Hosted form and embed</h2><p>The server did not return a valid public form URL and embed snippet.</p></section>;
+  const popupEmbed = data.popupEmbed;
 
-  const copySnippet = async () => {
-    setCopyMessage(undefined);
+  const copySnippet = async (value: string, field: HTMLTextAreaElement | null, setMessage: (message?: string) => void) => {
+    setMessage(undefined);
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
-      await navigator.clipboard.writeText(data.embed);
-      setCopyMessage('Embed snippet copied.');
+      await navigator.clipboard.writeText(value);
+      setMessage('Embed snippet copied.');
     } catch {
-      snippet.current?.focus();
-      snippet.current?.select();
-      setCopyMessage('The snippet is selected. Copy it from the text field.');
+      field?.focus();
+      field?.select();
+      setMessage('The snippet is selected. Copy it from the text field.');
     }
   };
 
@@ -68,12 +75,22 @@ export function AudienceSignupTools() {
             <textarea ref={snippet} readOnly rows={3} value={data.embed} aria-label="Hosted signup iframe embed snippet" onFocus={(event) => event.currentTarget.select()} />
           </label>
           <div className="audience-signup-actions">
-            <button className="secondary-action" type="button" onClick={() => void copySnippet()}>Copy embed snippet</button>
+            <button className="secondary-action" type="button" onClick={() => void copySnippet(data.embed, snippet.current, setCopyMessage)}>Copy embed snippet</button>
             {copyMessage ? <p role="status" aria-live="polite">{copyMessage}</p> : null}
           </div>
         </div>
       </div>
-      <SignupSettingsForm challengeEnabled={data.challengeEnabled} kioskEnabled={data.kioskEnabled} kioskDeviceLabel={data.kioskDeviceLabel} frequencyDisclosure={data.frequencyDisclosure} embedOrigins={data.embedOrigins} saved={reload} />
+      <SignupSettingsForm challengeEnabled={data.challengeEnabled} kioskEnabled={data.kioskEnabled} kioskDeviceLabel={data.kioskDeviceLabel} frequencyDisclosure={data.frequencyDisclosure} embedOrigins={data.embedOrigins} popup={{dismissDays:data.popupDismissDays, challengeEnabled:data.popupChallengeEnabled, challengeConfigured:data.challengeConfigured}} saved={reload} />
+      {popupEmbed ? <section className="signup-settings-form" aria-labelledby="exit-intent-popup-title">
+        <label className="audience-signup-snippet">
+          <span>Popup script</span>
+          <textarea ref={popupSnippet} readOnly rows={3} value={popupEmbed} onFocus={(event) => event.currentTarget.select()} />
+        </label>
+        <div className="audience-signup-actions">
+          <button className="secondary-action" type="button" onClick={() => void copySnippet(popupEmbed, popupSnippet.current, setPopupCopyMessage)}>Copy popup script</button>
+          {popupCopyMessage ? <p role="status">{popupCopyMessage}</p> : null}
+        </div>
+      </section> : data.popupDismissDays != null ? <p className="muted-copy">Save an allowed embed origin to get the popup script.</p> : null}
     </section>
   );
 }

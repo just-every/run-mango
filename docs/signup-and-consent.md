@@ -8,6 +8,16 @@ Your signup page lives at `/subscribe` on your deployment. In the app, open **Au
 
 Two things must be in place first. Your sender identity must be fully saved in Settings; until it is, signup answers with an error and stores nothing. And the page shows how often you will write, taken from **Newsletter frequency** under **Signup-form settings** on the same Audience page (default "Occasional newsletters"). Changing it affects new requests only; people who already consented keep the exact wording they accepted.
 
+## Desktop exit-intent popup
+
+In **Audience → Hosted form and embed**, add the storefront under **Allowed embed origins**, enable the desktop exit-intent popup, and set how many days it should stay hidden after dismissal. Save signup settings, then use **Copy popup script** to install the script on the storefront pages where you want it to run.
+
+The popup opens when a desktop mouse pointer leaves through the top of the page. Visitors can close it with **Close** or **Escape**. The browser remembers a dismissal for the chosen number of days. After an accepted submission it keeps the popup hidden on that storefront while its site data is retained. Clearing site data resets that preference.
+
+The popup uses the hosted form's newsletter disclosure and always requires email confirmation. Visitor verification is on by default. Configure both Turnstile keys to accept popup signups, or have an Owner or Admin turn off verification for the popup in signup settings. Mango records that change in Activity. Removing an allowed origin or disabling the popup blocks new loads and submissions there.
+
+Mango records the capture as an exit-intent popup and keeps the storefront origin with the consent evidence. Existing installations start with the popup disabled and keep their saved hosted-form settings and allowed origins.
+
 ## What a visitor sees
 
 The page is titled "Get the newsletter". It asks for an email address, an optional name, and a required checkbox reading "I agree to receive email newsletters from" your sender name, "I can unsubscribe at any time." The button is **Request confirmation**.
@@ -36,7 +46,7 @@ In **Settings → Subscriber preference center**, an Owner or Admin can offer we
 
 ## Resubscribing
 
-A person who unsubscribed can use the hosted form, an embedded copy or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
+A person who unsubscribed can use the hosted form, an embedded copy, a popup or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
 
 ## What signup will not do
 

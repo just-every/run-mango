@@ -683,6 +683,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_signup_popup.sql",
+      "sha256": "cad5f640adb84851bd9558e860b2bd8812a76f4553edf617b6cc3056c870573e",
+      "sql": "ALTER TABLE signup_settings ADD COLUMN popup_dismiss_days INTEGER\n  CHECK (popup_dismiss_days IS NULL OR (typeof(popup_dismiss_days) = 'integer' AND popup_dismiss_days BETWEEN 1 AND 365));\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_subscriber_preferences.sql",
       "sha256": "c43622b439617c60e4f30a51ea050db65e8bc892ba129ecd3bcc190da92aa35d",
       "sql": "CREATE TABLE subscriber_preference_settings (\n  id INTEGER PRIMARY KEY CHECK (id = 1),\n  options_json TEXT NOT NULL CHECK (json_valid(options_json)),\n  revision TEXT NOT NULL,\n  updated_by TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n\nCREATE TABLE subscriber_preferences (\n  contact_id TEXT PRIMARY KEY NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  email_interval_days INTEGER NOT NULL DEFAULT 0 CHECK (email_interval_days IN (0, 7, 30)),\n  paused_until INTEGER NOT NULL DEFAULT 0,\n  revision TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n\nCREATE TABLE subscriber_topic_opt_outs (\n  contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  sender TEXT NOT NULL,\n  topic TEXT NOT NULL,\n  occurred_at INTEGER NOT NULL,\n  PRIMARY KEY (contact_id, sender, topic)\n);\n\n-- Keep a preference change between the final read and handoff/approval from\n-- slipping past the existing transaction-time audience authority fence.\nCREATE TRIGGER subscriber_preferences_insert AFTER INSERT ON subscriber_preferences\nBEGIN UPDATE audience_source_authority SET generation=generation+1 WHERE id=1; END;\nCREATE TRIGGER subscriber_preferences_update AFTER UPDATE ON subscriber_preferences\nBEGIN UPDATE audience_source_authority SET generation=generation+1 WHERE id=1; END;\n\nCREATE TRIGGER subscriber_preferences_contact_erased BEFORE DELETE ON contacts BEGIN\n  DELETE FROM subscriber_topic_opt_outs WHERE contact_id=OLD.id;\n  DELETE FROM subscriber_preferences WHERE contact_id=OLD.id;\nEND;\n"
@@ -692,6 +698,12 @@
       "name": "core-0113_approved_preference_links.sql",
       "sha256": "7f4eb0cf75fcc7bbc5c030df65665099847078bd4c2cf0f3a667f91f24739495",
       "sql": "-- Existing approvals retain the footer they were reviewed with.\nALTER TABLE campaign_revisions ADD COLUMN preference_link_enabled INTEGER NOT NULL DEFAULT 0 CHECK (preference_link_enabled IN (0, 1));\n\n-- Unsubscribe-all from a preference link is a visible-link opt-out.\nCREATE TRIGGER recipient_preference_link_unsubscribe AFTER UPDATE OF used_at ON public_action_tokens\nWHEN NEW.purpose='subscriber-preferences' AND OLD.used_at IS NULL AND NEW.used_at IS NOT NULL BEGIN\n  UPDATE recipient_steps SET message_unsubscribed_at=NEW.used_at, unsubscribe_method=NEW.used_method\n  WHERE id=NEW.recipient_step_id AND (message_unsubscribed_at IS NULL OR NEW.used_at<message_unsubscribed_at\n    OR (NEW.used_at=message_unsubscribed_at AND unsubscribe_method IS NULL));\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0113_signup_popup_challenge.sql",
+      "sha256": "8d09781b0900fa769661cedbdeb630a5ca449ce175370ed36c91df7644153f1c",
+      "sql": "ALTER TABLE signup_settings ADD COLUMN popup_challenge_enabled INTEGER NOT NULL DEFAULT 1\n  CHECK (popup_challenge_enabled IN (0, 1));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

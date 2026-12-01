@@ -84,7 +84,9 @@ export const walk0 = async () => {
 
     expect(await source.db.prepare("SELECT state,tax_amount,read_started_at FROM paid_subscriptions WHERE subscription_id='synthetic-mango-21'").first()).toEqual({state:'active',tax_amount:80,read_started_at:0});
     expect(await source.db.prepare("SELECT stripe_applied_at FROM commerce_receipts WHERE id='synthetic-mango-24'").first()).toEqual({stripe_applied_at:null});
-    expect(await source.db.prepare("SELECT challenge_enabled,frequency_disclosure FROM signup_settings WHERE id='newsletter'").first()).toEqual({challenge_enabled:1,frequency_disclosure:'Monthly'});
+    expect(await source.db.prepare("SELECT challenge_enabled,frequency_disclosure,popup_dismiss_days,popup_challenge_enabled FROM signup_settings WHERE id='newsletter'").first()).toEqual({challenge_enabled:1,frequency_disclosure:'Monthly',popup_dismiss_days:null,popup_challenge_enabled:1});
+    const popupSettings={frequencyDisclosure:'Monthly',embedOrigins:['https://storefront.example.test'],popupDismissDays:4,popupChallengeEnabled:false};
+    expect((await source.call('/api/audience/signup',{method:'PUT',cookie:source.cookie,body:popupSettings})).status).toBe(200);
     await source.db.prepare("INSERT INTO signup_allowance_levels(name,effective_at,value,operator_id,updated_at) VALUES('globalHour',1,1200,'portable-operator',1)").run();
     expect(await source.db.prepare("SELECT email_subject,utm_policy_json FROM campaign_revisions WHERE id='synthetic-mango-old-revision'").first()).toEqual({email_subject:'Historic subject',utm_policy_json:null});
     const analytics={enabled:true,source:'synthetic-mango',emailMedium:'email',smsMedium:'sms',campaign:'portable',content:''};
@@ -192,7 +194,12 @@ export const walk0 = async () => {
     expect(await target.db.prepare("SELECT mode FROM opt_in_modes WHERE point='hosted'").first()).toEqual({mode:'single'});
     expect(await target.db.prepare('SELECT host FROM link_host_exclusions WHERE host=?').bind('legacy.example.test').first()).toEqual({host:'legacy.example.test'});
     expect(await target.db.prepare('SELECT capture_method,capture_source,confirmation_required FROM consent_evidence WHERE id=?').bind(handEvidence.id).first()).toEqual({capture_method:'operator-recorded',capture_source:handEvidence.captureSource,confirmation_required:0});
-    expect(await target.db.prepare("SELECT challenge_enabled,frequency_disclosure FROM signup_settings WHERE id='newsletter'").first()).toEqual({challenge_enabled:1,frequency_disclosure:'Monthly'});
+    const readSignupSettings = (db: D1Database) => db.prepare("SELECT * FROM signup_settings WHERE id='newsletter'").first();
+    expect(await readSignupSettings(target.db)).toEqual(await readSignupSettings(source.db));
+    expect(await readSignupSettings(target.db)).toMatchObject({
+      challenge_enabled:1,frequency_disclosure:popupSettings.frequencyDisclosure,embed_origins:JSON.stringify(popupSettings.embedOrigins),
+      popup_dismiss_days:popupSettings.popupDismissDays,popup_challenge_enabled:0,
+    });
     expect((await target.db.prepare('SELECT * FROM imported_engagement_facts ORDER BY id').all()).results).toEqual(importedFacts);
     expect((await target.db.prepare('SELECT * FROM move_in_contact_history ORDER BY id').all()).results).toEqual(importedCoverage);
     expect((await target.db.prepare('SELECT * FROM contact_property_definitions ORDER BY key').all()).results).toEqual(propertyDefinitions);
