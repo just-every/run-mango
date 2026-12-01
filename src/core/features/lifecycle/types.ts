@@ -173,6 +173,7 @@ export type CampaignRevisionSnapshot = {
     physicalAddress: string;
     messageCategory: string;
     trackingEnabled: boolean;
+    lastEditorOperatorId: string | null;
     updatedAt: Date;
   };
   campaign: {

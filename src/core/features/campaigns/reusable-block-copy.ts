@@ -5,7 +5,7 @@ import type {ReusableTarget} from './reusable-block-targets';
 export async function copyReusableRevision(platform:Platform,value:ReusableTarget,content:DraftComposition,blockId:string,blockJson:string,guard:string,actor:string,now:number){
   const db=platform.database.$client,id=crypto.randomUUID(),source=value.target.id;
   const columns=(await db.prepare('PRAGMA table_info(campaign_revisions)').all<{name:string}>()).results.map(row=>row.name);
-  const values:unknown[]=[],overrides:Record<string,unknown>={id,state:'draft',email_body:content.emailBody,email_text:content.emailText,content_digest:null,approved_at:null,approved_by_operator_id:null,created_at:now,updated_at:now};
+  const values:unknown[]=[],overrides:Record<string,unknown>={id,state:'draft',email_body:content.emailBody,email_text:content.emailText,content_digest:null,approved_at:null,approved_by_operator_id:null,last_editor_operator_id:actor,created_at:now,updated_at:now};
   const select=columns.map(column=>{
     if(column==='version')return '(SELECT COALESCE(MAX(version),0)+1 FROM campaign_revisions WHERE campaign_id=r.campaign_id)';
     if(Object.hasOwn(overrides,column)){values.push(overrides[column]);return '?';}

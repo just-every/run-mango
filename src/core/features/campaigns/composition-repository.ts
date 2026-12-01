@@ -54,12 +54,12 @@ function draftGuard(revisionId: string, savedAt: Date) {
   )`;
 }
 
-function revisionUpdate(composition: DraftComposition, updatedAt: Date, revisionId: string, savedAt: Date) {
+function revisionUpdate(composition: DraftComposition, updatedAt: Date, revisionId: string, savedAt: Date, actorId?: string) {
   const fields = (Object.keys(revisionColumns) as MutableRevisionField[]).flatMap((field) =>
     composition[field] === undefined ? [] : [[revisionColumns[field], composition[field]] as const],
   );
-  const assignments = [...fields.map(([column]) => `${column} = ?`), 'updated_at = MAX(updated_at + 1, ?)'];
-  const values = [...fields.map(([, value]) => value), updatedAt.getTime()];
+  const assignments = [...fields.map(([column]) => `${column} = ?`), 'updated_at = MAX(updated_at + 1, ?)', 'last_editor_operator_id = ?'];
+  const values = [...fields.map(([, value]) => value), updatedAt.getTime(), actorId ?? null];
   return {
     sql: `UPDATE campaign_revisions SET ${assignments.join(', ')} WHERE id = ? AND state = 'draft' AND updated_at = ?`,
     values: [...values, revisionId, savedAt.getTime()],
@@ -69,17 +69,11 @@ function revisionUpdate(composition: DraftComposition, updatedAt: Date, revision
 export function createCampaignCompositionRepository(database: Database, sizeOptions: EmailSizeOptions = {}) {
   async function read(revisionId: string) {
     const reads = await Promise.allSettled([
-      database.query.campaignRevisions.findFirst({where: eq(campaignRevisions.id, revisionId)}),
-      database
-        .select()
-        .from(campaignSteps)
-        .where(eq(campaignSteps.revisionId, revisionId))
-        .orderBy(asc(campaignSteps.sequence)),
-      database
-        .select()
-        .from(campaignRevisionLinks)
-        .where(eq(campaignRevisionLinks.revisionId, revisionId))
-        .orderBy(asc(campaignRevisionLinks.sequence)),
+      database.batch([
+        database.select().from(campaignRevisions).where(eq(campaignRevisions.id, revisionId)),
+        database.select().from(campaignSteps).where(eq(campaignSteps.revisionId, revisionId)).orderBy(asc(campaignSteps.sequence)),
+        database.select().from(campaignRevisionLinks).where(eq(campaignRevisionLinks.revisionId, revisionId)).orderBy(asc(campaignRevisionLinks.sequence)),
+      ]),
       database.query.campaignAudiences.findFirst({
         where: eq(campaignAudiences.revisionId, revisionId),
       }),
@@ -94,12 +88,11 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       if (result.status === 'rejected') throw result.reason;
       return result.value;
     };
-    const revision = value(reads[0]);
+    const [[revision],steps,links] = value(reads[0]);
     if (!revision) return undefined;
-    const steps = value(reads[1]), links = value(reads[2]);
     const pending = await database.$client.prepare('SELECT settings_json FROM campaign_draft_step_settings WHERE revision_id=?').bind(revisionId).first<{settings_json:string}>();
-    const audience = value(reads[3]), projection = value(reads[4]);
-    const audienceChannelCounts = value(reads[5]).map(row => row.count);
+    const audience = value(reads[1]), projection = value(reads[2]);
+    const audienceChannelCounts = value(reads[3]).map(row => row.count);
 
     // Old full saves and revision copies also carry unknown generated prose. Only
     // durable manual provenance or exact recorded observations permit display.
@@ -230,7 +223,7 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         prepare(`INSERT INTO campaign_templates(id,name,composition_json,created_by,updated_by,created_at,updated_at)
           SELECT ?,?,?,?,?,?,? WHERE ${guard} ON CONFLICT(id) DO NOTHING`,templateId,source.name,JSON.stringify(value),actorId,actorId,updatedAt.getTime(),updatedAt.getTime());
       }
-      const update = revisionUpdate(composition, updatedAt, id, storedRevision.updatedAt);
+      const update = revisionUpdate(composition, updatedAt, id, storedRevision.updatedAt, actorId);
       prepare(update.sql, ...update.values);
       const results = await database.$client.batch(statements);
       const updateResult = results.at(-1);

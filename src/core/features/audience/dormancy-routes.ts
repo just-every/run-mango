@@ -34,7 +34,7 @@ export function createDormancyRoutes(platform:Platform) {
           statements.push(db.prepare(`DELETE FROM campaign_checks WHERE revision_id=? AND ${authorized}`).bind(revisionId,key));
           statements.push(db.prepare(`DELETE FROM campaign_audience_channel_counts WHERE audience_id IN (SELECT id FROM campaign_audiences WHERE revision_id=?) AND ${authorized}`).bind(revisionId,key));
           statements.push(db.prepare(`DELETE FROM campaign_audiences WHERE revision_id=? AND ${authorized}`).bind(revisionId,key));
-          statements.push(db.prepare(`UPDATE campaign_revisions SET dormancy_policy_json=?,updated_at=max(updated_at+1,?) WHERE id=? AND ${authorized}`).bind(policyJson,at,revisionId,key));
+          statements.push(db.prepare(`UPDATE campaign_revisions SET dormancy_policy_json=?,last_editor_operator_id=?,updated_at=max(updated_at+1,?) WHERE id=? AND ${authorized}`).bind(policyJson,actor,at,revisionId,key));
         } else statements.push(db.prepare(`INSERT INTO audience_exclusion_settings(id,policy_json,updated_at,operator_id) SELECT 1,?,?,? WHERE ${authorized} ON CONFLICT(id) DO UPDATE SET policy_json=excluded.policy_json,updated_at=excluded.updated_at,operator_id=excluded.operator_id`).bind(policyJson,at,actor,key));
         const result=await db.batch(statements);
         if(!result[0].meta.changes)return c.json({error:'policy_authority_changed'},409);

@@ -1,3 +1,4 @@
+import {separateCampaignApprover} from '@/core/features/auth/campaign-approval-policy';
 import type { Database } from '@/core/platform/db/client';
 import type { CampaignRevisionSnapshot } from '@/core/features/lifecycle/types';
 import { associationStatement, leaseGuard, leaseValues } from './repository';
@@ -108,10 +109,10 @@ export function createApprovalAuthorityRepository(database: Database) {
           AND EXISTS (SELECT 1 FROM recipient_steps pending WHERE pending.campaign_id = c.id
             AND pending.revision_id = r.id AND pending.channel = 'email'
             AND pending.transport_disposition = 'queued' AND pending.send_by_at > ?)
-          AND ${leaseGuard} AND ${senderFromGuard})`;
+          AND ${separateCampaignApprover} AND ${leaseGuard} AND ${senderFromGuard})`;
       const values = [snapshot.campaign.id, snapshot.revision.id, ...identityColumns.map(column => approval[column]),
         snapshot.revision.updatedAt.getTime(), approvedFrom, snapshot.campaign.updatedAt.getTime(), now,
-        ...leaseValues(senderLease, now), senderLease.id, approvedFrom];
+        operatorId, operatorId, ...leaseValues(senderLease, now), senderLease.id, approvedFrom];
       const detail = JSON.stringify({campaignId: snapshot.campaign.id, approvalKey: approval.idempotency_key,
         revisionDigest, approval, approvedFrom, senderEvidence: senderLease});
       const inserted = `EXISTS (SELECT 1 FROM lifecycle_audit_entries WHERE id = ? AND operation_key = ?)`;

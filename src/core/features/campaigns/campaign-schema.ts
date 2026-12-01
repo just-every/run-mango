@@ -43,6 +43,7 @@ export const campaignRevisions = sqliteTable(
     utmPolicyJson: text('utm_policy_json'),
     contentDigest: text('content_digest'),
     approvedAt: integer('approved_at', { mode: 'timestamp_ms' }),
+    lastEditorOperatorId: text('last_editor_operator_id'),
     approvedByOperatorId: text('approved_by_operator_id'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),

@@ -12,7 +12,7 @@ type Json = null | boolean | number | string | Json[] | {[key: string]: Json};
 function pathsFor(pathname: string, search: string, role: AuthenticatedOperator['role']) {
   switch (pathname) {
     // The Desk's work and urgent lines arrive in the first render; a read the role may not make is left out.
-    case '/app': return ['/api/decision-desk', '/api/campaigns', '/api/sending-alert', '/api/settings/sender/renewal', '/api/audience/signup/refusals']
+    case '/app': return ['/api/decision-desk', '/api/campaigns', '/api/campaign-approval-requests', '/api/sending-alert', '/api/settings/sender/renewal', '/api/audience/signup/refusals']
       .filter(path => hasPermission(role, requiredPermission('GET', path)));
     case '/app/campaigns': {
       const input = new URLSearchParams(search), filters = new URLSearchParams();
@@ -24,7 +24,7 @@ function pathsFor(pathname: string, search: string, role: AuthenticatedOperator[
     case '/app/insights': return ['/api/insights', '/api/insights/open-tracking', '/api/insights/deliverability'];
     case '/app/flows': return ['/api/flow-drafts'];
     case '/app/store': return ['/api/store'];
-    case '/app/settings': return ['/api/operator', '/api/settings/providers', '/api/settings/sender', '/api/settings/link-hosts', '/api/operators', '/api/settings/audience-exclusions', '/api/settings/properties', '/api/settings/woocommerce', '/api/settings/integrations/reviews-loyalty', '/api/audience/signup-allowance', '/api/audience/signup', '/api/audience/signup/refusals', '/api/settings/opt-in', '/api/settings/analytics', '/api/settings/analytics/campaigns', '/api/settings/integrations/audit?limit=50&cursor=0'];
+    case '/app/settings': return ['/api/operator', '/api/settings/providers', '/api/settings/campaign-approval', '/api/settings/sender', '/api/settings/link-hosts', '/api/operators', '/api/settings/audience-exclusions', '/api/settings/properties', '/api/settings/woocommerce', '/api/settings/integrations/reviews-loyalty', '/api/audience/signup-allowance', '/api/audience/signup', '/api/audience/signup/refusals', '/api/settings/opt-in', '/api/settings/analytics', '/api/settings/analytics/campaigns', '/api/settings/integrations/audit?limit=50&cursor=0'];
   }
   const campaign = /^\/app\/campaigns\/([^/]+)(?:\/(review|scheduled))?$/.exec(pathname);
   if (campaign) {

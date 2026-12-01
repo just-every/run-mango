@@ -1,3 +1,4 @@
+import {CampaignApprovalSetting} from '@/core/features/auth/ui/campaign-approval-setting';
 import {productRoles,type ProductRole} from '@/core/features/auth/permissions';
 import { useState, type FormEvent } from 'react';
 
@@ -88,6 +89,7 @@ export function SettingsOperators({ current }: { current: SettingsOperator }) {
     <section className="panel settings-operators" aria-labelledby="operators-title">
       <div className="section-heading"><div><p className="eyebrow">Team access</p><h2 id="operators-title">Operators</h2></div></div>
       <p>The owner assigns each operator a role. New operators start as Admin. Changes apply on their next request and are recorded.</p>
+      {current.role === 'owner' ? <CampaignApprovalSetting /> : null}
       <form className="settings-add-operator" onSubmit={(event) => void addOperator(event)}>
         <label htmlFor="operator-email">Operator email</label>
         <div className="settings-actions">
