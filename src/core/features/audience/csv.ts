@@ -1,7 +1,7 @@
 export type CsvRecord = Record<string, string>;
 
 /** RFC 4180 records, including embedded newlines and doubled quotation marks. */
-export function csvRows(csv: string): string[][] {
+export function csvRows(csv: string, separator: ',' | ';' = ',', keepEmptyFields = false): string[][] {
   const rows: string[][] = []; let row: string[] = []; let field = ''; let quoted = false; let closed = false;
   const input = csv.replace(/^\uFEFF/u, '');
   for (let index = 0; index < input.length; index++) {
@@ -10,14 +10,14 @@ export function csvRows(csv: string): string[][] {
       if (char === '"' && input[index + 1] === '"') { field += '"'; index++; }
       else if (char === '"') { quoted = false; closed = true; }
       else field += char;
-    } else if (char === ',' || char === '\n' || char === '\r') {
+    } else if (char === separator || char === '\n' || char === '\r') {
       row.push(field); field = ''; closed = false;
-      if (char !== ',') { if (row.some(Boolean)) rows.push(row); row = []; if (char === '\r' && input[index + 1] === '\n') index++; }
+      if (char !== separator) { if ((keepEmptyFields && row.length > 1) || row.some(Boolean)) rows.push(row); row = []; if (char === '\r' && input[index + 1] === '\n') index++; }
     } else if (char === '"' && !field) quoted = true;
     else { if (closed && char.trim()) throw new Error('CSV contains text after a quoted field.'); field += char; }
   }
   if (quoted) throw new Error('CSV contains an unclosed quoted field.');
-  row.push(field); if (row.some(Boolean)) rows.push(row);
+  row.push(field); if ((keepEmptyFields && row.length > 1) || row.some(Boolean)) rows.push(row);
   return rows;
 }
 export function parseCsv(csv: string, decodeMangoEncoding = true): CsvRecord[] {

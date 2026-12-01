@@ -1,3 +1,5 @@
+import {brevoReplayInput,isBrevoPreset} from '../move-in/brevo-contacts';
+import {recordBrevoImportCompletion} from '../move-in/brevo-completion';
 import {propertyDefinitions} from './properties/read';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
@@ -7,7 +9,7 @@ import {klaviyoListPreset} from '../move-in/klaviyo-list';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
-import {sharedAudienceImport} from './import-authority';
+import {audienceImportActor,sharedAudienceImport} from './import-authority';
 import {createAudienceStream,isAudienceStream,audienceStreamActions} from './import-stream';
 import {readAudiencePlan,saveAudiencePlan} from './import-plans';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
@@ -50,8 +52,15 @@ export function createAudienceImportService(platform: Platform) {
   // An archive's contacts are continued and undone with the archive, never as a separate CSV import.
   const finish=async<T extends {id:string;state:string}>(job:T,context:D1ImportContext,plan?:ImportPlan)=>{
     if(!['completed','undone','rolled_back'].includes(job.state))return job;
-    if(!plan){const key=await db.prepare('SELECT operation_key FROM ik_jobs WHERE id=? UNION ALL SELECT operation_key FROM ik_d1_streams WHERE id=?').bind(job.id,job.id).first<{operation_key:string}>();const stored=key?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(key.operation_key).first<{fingerprint:string;plan_json:string}>():null;if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);}
+    let fingerprint=plan?.fingerprint;
+    if(!plan){
+      const key=await db.prepare('SELECT operation_key FROM ik_jobs WHERE id=? UNION ALL SELECT operation_key FROM ik_d1_streams WHERE id=?').bind(job.id,job.id).first<{operation_key:string}>();
+      fingerprint=key?.operation_key;
+      const stored=fingerprint?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(fingerprint).first<{fingerprint:string;plan_json:string}>():null;
+      if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);
+    }
     if(plan){if(job.state==='completed')await applySourceExtras(platform,plan,context.authorization.principalId);else await undoSourceExtras(platform,plan);}
+    if(job.state==='completed'&&fingerprint)await recordBrevoImportCompletion(db,fingerprint,job.id,audienceImportActor(context));
     return job;
   };
   const notArchive=async(id:string)=>{if(await db.prepare('SELECT 1 FROM move_in_archives WHERE audience_stream=?').bind(id).first())throw new Error('This import belongs to an archive move-in. Continue or undo it from the archive.');};
@@ -66,6 +75,7 @@ export function createAudienceImportService(platform: Platform) {
       const csvSources=Object.fromEntries(input.files.flatMap(file=>{const id=sourceIdentity(file.preset,file.name),record=csvProof.find(r=>r.sourceKey===id.sourceKey);return record?[[file.name,{...record,exportCreatedAt:record.exportCreatedAt}]]:[];}));
       const incumbentSources=options.incumbentSources??csvSources;
       const normalized = normalizeImport(input,incumbentSources);
+      const brevoFiles = new Set(input.files.filter(file => isBrevoPreset(file.preset)).map(file => file.name));
       if(input.sourceExtras&&normalized.rows.length)normalized.rows[0].sourceExtras=input.sourceExtras;
       for(const proof of csvProof){const file=input.files.find(f=>sourceIdentity(f.preset,f.name).sourceKey===proof.sourceKey);const row=normalized.rows.find(r=>r.file===file?.name);if(row)row.sourceAttestation=proof;}
       const previewContext = {...context,storage:{...context.storage,database:previewDb}};
@@ -83,7 +93,12 @@ export function createAudienceImportService(platform: Platform) {
         if(previous){const name=previous.displayName.trim().length>=row.displayName.trim().length?previous.displayName:row.displayName;previous.sourceDisplayName??=previous.displayName;row.sourceDisplayName=row.displayName;previous.displayName=row.displayName=name;}
         if(previous && restrictiveRank[row.smsStatus]>restrictiveRank[previous.smsStatus]){previous.smsStatus=row.smsStatus;previous.values={...previous.values,...Object.fromEntries(Object.entries(row.values).filter(([key])=>key.startsWith('sms_')))};}
         if(previous && restrictiveRank[previous.smsStatus]>restrictiveRank[row.smsStatus]){row.smsStatus=previous.smsStatus;row.values={...row.values,...Object.fromEntries(Object.entries(previous.values).filter(([key])=>key.startsWith('sms_')))};}
-        if (!previous || restrictiveRank[row.status] > restrictiveRank[previous.status]) winners.set(key,row);
+        const replacesPrevious = !previous || restrictiveRank[row.status] > restrictiveRank[previous.status];
+        const duplicate = replacesPrevious ? previous : row;
+        if (duplicate && brevoFiles.has(duplicate.file)) {
+          duplicate.warnings.push('Brevo attributes from this duplicate row were kept in the source CSV only.');
+        }
+        if (replacesPrevious) winners.set(key,row);
       }
       const phoneRows=new Map<string,typeof normalized.rows[number]>();
       for(const row of winners.values())if(row.phone){const other=phoneRows.get(row.phone);if(other&&other.email!==row.email){other.reason=row.reason='Phone appears with different email identities. Resolve the identities explicitly.';}else phoneRows.set(row.phone,row);}
@@ -150,7 +165,7 @@ export function createAudienceImportService(platform: Platform) {
       // contents, mapping, scope and answers still identify the same review.
       const klaviyoKeys = new Set(input.files.filter(file => file.preset === klaviyoListPreset)
         .map(file => sourceIdentity(file.preset, file.name).sourceKey));
-      const reviewInput = klaviyoKeys.size && input.attestations ? {
+      const klaviyoReviewInput = klaviyoKeys.size && input.attestations ? {
         ...input,
         attestations: input.attestations.map(choice => {
           if (!klaviyoKeys.has(choice.sourceKey)) return choice;
@@ -158,6 +173,7 @@ export function createAudienceImportService(platform: Platform) {
           return answer;
         }),
       } : input;
+      const reviewInput=brevoReplayInput(klaviyoReviewInput,normalized.columns,sourceIdentity);
       const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(existing){
@@ -188,7 +204,7 @@ export function createAudienceImportService(platform: Platform) {
       const plan=await readAudiencePlan(db,row);
       if(plan.entries.some(e=>(e.source.payload as unknown as {sourceAttestation?:unknown}).sourceAttestation)){if(!actor)throw new Error('Source attestation requires the applying operator.');await recordCsvAttestations(db,plan,actor.operator,actor.request,platform.config.local===true);}
       await applyStartRestrictions(db,platform.config.contactHashSalt,plan);
-      if(plan.entries.length>10000)return createAudienceStream(plan,context);
+      if(plan.entries.length>10000)return finish(await createAudienceStream(plan,context),context,plan);
       const reviewed={...context,reviewedFingerprint:fingerprint,operationKey:fingerprint};
       const job=await createD1ImportJob(plan,reviewed);
       return finish(await applyD1ImportBatches(job,reviewed),context,plan);

@@ -4,6 +4,7 @@ import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
 import {klaviyoCountryMatches,klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRows, parseCsv } from './csv';
+import { brevoColumnCanMap, brevoRowError, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
 import { resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
@@ -40,18 +41,25 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
   if (input.files.reduce((sum, file) => sum + new TextEncoder().encode(file.csv).length, 0) > 10_000_000) throw new Error('Audience import is limited to 10 MB.');
   for (const file of input.files) {
     if (!(file.preset in presetStatuses)) throw new Error(`Unknown CSV preset: ${file.preset}`);
-    const headers = csvRows(file.csv)[0] ?? [];
+    const brevo = isBrevoPreset(file.preset) ? readBrevoCsv(file.csv) : undefined;
+    const headers = brevo?.headers ?? csvRows(file.csv)[0] ?? [];
     const isKlaviyoList = file.preset === klaviyoListPreset;
     const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping, file.preset);
+    if (brevo) {
+      for (const field of Object.keys(mapping)) if (!brevoColumnCanMap(field)) delete mapping[field];
+      mapping.email = headers.find(header => header.trim().toLowerCase() === 'email')!;
+    }
     columns.push({name:file.name,headers,mapping});
-    for (const [index, original] of parseCsv(file.csv, !isKlaviyoList).entries()) {
-      const values = { ...original };
+    for (const [index, original] of (brevo?.rows ?? parseCsv(file.csv, !isKlaviyoList)).entries()) {
+      const values = brevo ? {} : { ...original };
+      const rawStatusFields = brevo ? [] : Object.entries(original);
       for (const [field, header] of Object.entries(mapping)) if(!field.startsWith('property:')||header)values[field] = original[header.trim().toLowerCase()] ?? '';
       let sourceRow:ReturnType<typeof csvSourceRow>|undefined;
       const propertyColumns=Object.fromEntries(Object.entries(mapping).filter(([key,header])=>key.startsWith('property:')&&header).map(([key,header])=>[key.slice(9),header]));
       const row: NormalizedImportRow = {file:file.name,row:index+2,email:'',phone:'',smsStatus:'non-subscribed',displayName:'',status:file.preset==='mango'?(values.email_status || 'non-subscribed'):presetStatuses[file.preset],warnings:[],values,...(Object.keys(propertyColumns).length?{propertyColumns}:{})};
       try {
-        if (original.__parse_error) throw new Error(original.__parse_error);
+        const parseError = brevo ? brevo.rows[index][brevoRowError] : original.__parse_error;
+        if (parseError) throw new Error(parseError);
         // An opt-out whose address no contact holds carries only its portable identity (import-opt-out-lines).
         if (Object.hasOwn(sourcePresets, file.preset)) {
           sourceRow = csvSourceRow(file.preset, original, values);
@@ -78,7 +86,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             row.smsStatus = smsState(values.sms_status || 'non-subscribed');
             if (!Object.hasOwn(restrictiveRank, row.smsStatus)) throw new Error('Unknown source SMS status.');
             // Explicit mapping cannot conceal another SMS column's restriction.
-            for (const [header, raw] of Object.entries(original)) {
+            for (const [header, raw] of rawStatusFields) {
               if (!raw || !isSmsStatusHeader(header)) continue;
               const status = smsState(raw);
               if (!Object.hasOwn(restrictiveRank, status)) throw new Error('Unknown source SMS status.');
@@ -142,6 +150,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
       if (rows.length > maxContactImportRows) throw new Error(`Audience import is limited to ${maxContactImportRows} rows per review.`);
     }
   }
+  if (!rows.length) throw new Error('Choose at least one export containing contact rows.');
   return { rows, columns };
 }
 export const restrictiveRank: Record<string,number> = {subscribed:0,pending:1,'non-subscribed':2,unsubscribed:3,suppressed:4};

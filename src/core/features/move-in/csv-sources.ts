@@ -1,3 +1,4 @@
+import {brevoContactRow,brevoSourceNames,isBrevoPreset} from './brevo-contacts';
 import type {ImportInput} from '../audience/import-types';
 import {sha256} from '@/core/shared/ids';
 import {planAttestations,type PlannedAttestation} from './incumbent-attestation';
@@ -5,9 +6,10 @@ import type {AttestationScope} from './incumbent-policy';
 import {klaviyoListPreset,klaviyoListRow} from './klaviyo-list';
 export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo',[klaviyoListPreset]:'Klaviyo'};
 const key=(s:string)=>s.toLowerCase().replace(/[\s_-]/g,'');
+Object.assign(sourcePresets,brevoSourceNames);
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
-  const files=input.files.filter(f=>Object.hasOwn(sourcePresets,f.preset));
+  const files=input.files.filter(f=>Object.hasOwn(sourcePresets,f.preset)&&f.preset!=='brevo-blocklisted');
   if(!files.length)return [];
   const digest=await sha256(JSON.stringify(files.map(f=>({name:f.name,preset:f.preset,csv:f.csv}))));
   return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);
@@ -19,6 +21,7 @@ const list=(value:string|undefined)=>{if(!value)return [];const parsed=value.tri
 export function csvSourceRow(preset:string,raw:Record<string,string>,mapped:Record<string,string>) {
   if(preset===klaviyoListPreset)return klaviyoListRow(raw,mapped);
   const fields=Object.fromEntries(Object.entries(raw).map(([name,value])=>[key(name),value]));
+  if (isBrevoPreset(preset)) return brevoContactRow(preset,raw,mapped);
   const get=(...names:string[])=>names.map(n=>fields[key(n)]).find(v=>v?.trim())??'';
   const sourceStates=Object.entries(fields).filter(([name])=>['status','emailstatus','emailmarketingstatus','subscriptionstatus','subscriptionstate','emailconsent','emailconsentstatus'].includes(name)).map(([,v])=>v.trim().toLowerCase().replace(/\s+/g,'-')).filter(Boolean);
   let status=sourceStates.length?'subscribed':'non-subscribed',unknown=false;

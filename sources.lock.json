@@ -1139,7 +1139,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "4d784ff4bae0280e8f6e1c141c7950199cf20268628c26bed4c225bf95369353",
+      "sha256": "26be7badf0bb4d6e17ae0dd0a8169f5d3be9963fc6449fe0a23ebd3eef8587be",
       "executable": false
     },
     "docs/signup-and-consent.md": {
@@ -3223,7 +3223,7 @@
       "executable": false
     },
     "src/core/features/audience/csv.ts": {
-      "sha256": "52bb237b377980e94b132019b63ed32adf2a300e934435c8dece3b44858c4dcf",
+      "sha256": "10d075a003e58f1ee4e324c42b0439d500d093e8b824c7266f12cae17e585846",
       "executable": false
     },
     "src/core/features/audience/dormancy-policy.ts": {
@@ -3379,7 +3379,7 @@
       "executable": false
     },
     "src/core/features/audience/import-normalize.ts": {
-      "sha256": "95d9ac6df36b12888114041bdf581c1ddb32f4b96fe3339a160a2a7ac1f31f56",
+      "sha256": "7bc0c5da7d6bf84d9b7a318de9096a645e384eba55f15af239afe5134280bd47",
       "executable": false
     },
     "src/core/features/audience/import-opt-out-lines.ts": {
@@ -3415,11 +3415,11 @@
       "executable": false
     },
     "src/core/features/audience/import-service.ts": {
-      "sha256": "0ab4e2814410a15a30632be71ea5a88289c767ca65f49c896009e730ea675d0c",
+      "sha256": "dd4f972d7a40bf96a17050c3e73d389f3e64ad5fc10008596b6ba9d37198f323",
       "executable": false
     },
     "src/core/features/audience/import-snapshot.ts": {
-      "sha256": "0a947e4b31bb09d352a7f1a325d074a189ec004e07c2615a80775bff3c812c92",
+      "sha256": "ab1e3bf3b12ce0686d535fe0ca07fb0f55e4073cd31b005bd9456faa463c8072",
       "executable": false
     },
     "src/core/features/audience/import-start.ts": {
@@ -3439,7 +3439,7 @@
       "executable": false
     },
     "src/core/features/audience/import-types.ts": {
-      "sha256": "0ae4894240f16262440b9e75f50f34a9937aa6e9df8d3cbb996e3ee9d0fd5200",
+      "sha256": "240f4ebe80fa6fab4b6ff2138deac2c0c1ae138dd67cb62cbd284262ea399bb0",
       "executable": false
     },
     "src/core/features/audience/import-undo.ts": {
@@ -3539,7 +3539,7 @@
       "executable": false
     },
     "src/core/features/audience/repository.ts": {
-      "sha256": "4ec4538dc4a4936d5ff62c8d05cca89eeeafee8764380ebf13d2cc66d38547f2",
+      "sha256": "636568e94880864d9458c26958d46c499e607b848e154790babc3a21e8fd3251",
       "executable": false
     },
     "src/core/features/audience/routes.ts": {
@@ -3647,7 +3647,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/audience-import-source-form.tsx": {
-      "sha256": "2ee65b33d5bfb3b92b04d6432d1717fdc73724d7a8190d73e37d6a9d901f3add",
+      "sha256": "588358249987ff32f03ffb3a58422f86ebbe417caee12bc43454118d02a2e19e",
       "executable": false
     },
     "src/core/features/audience/ui/audience-import-types.ts": {
@@ -5438,16 +5438,24 @@
       "sha256": "febdc0b023b232f9b7e16c321e05eea2c14d507023697f2a7f64a001619165ec",
       "executable": false
     },
+    "src/core/features/move-in/brevo-completion.ts": {
+      "sha256": "c73af30faf97243f115286277ccbb1c94166658730acd197aa6adaac71f4a3e4",
+      "executable": false
+    },
+    "src/core/features/move-in/brevo-contacts.ts": {
+      "sha256": "9871c06f92bb3d9b23c4159ebdedd98d1d43b389cec593c43ce40b72a992a130",
+      "executable": false
+    },
     "src/core/features/move-in/conversion-report.ts": {
       "sha256": "760a015c1f58c7b08b078b97cd34e32319b6764f4ddc1aa1834c312caad6ff45",
       "executable": false
     },
     "src/core/features/move-in/csv-review.ts": {
-      "sha256": "996e5ef268a4ef948d335c43e6b076b34740d84fa1c6fe56bc03d1cc9b0d7ef8",
+      "sha256": "1ec1617ad2f8df8b341237cd94c2f8ae477ba4b2094413fc45b7d12cfecdfd10",
       "executable": false
     },
     "src/core/features/move-in/csv-sources.ts": {
-      "sha256": "702b9abc06a96506fc8fc7814c51ab89240878d167abf780103425168565e976",
+      "sha256": "c145f043fea2a04429e39c86ab8f732b7e8beb3dcd722ee13685e2a9b8aa06cf",
       "executable": false
     },
     "src/core/features/move-in/html-import.ts": {
@@ -9926,6 +9934,10 @@
       "sha256": "6410befa07ee72f37f9d831c6a62ee48a8c761f0d12394ac9dfc1ef68a606df5",
       "executable": false
     },
+    "tests/move-in/brevo.journeys.ts": {
+      "sha256": "fa5e73db560580409012108348e4ec9d2fb74554c653a0366293c43c59605d10",
+      "executable": false
+    },
     "tests/move-in/csv-rules-journey.ts": {
       "sha256": "f25e9246e1adce687496681c766126aca1c372095f8d3c6d8283c677e8260419",
       "executable": false
@@ -10012,6 +10024,14 @@
     },
     "tests/move-in/fixtures/account-export/templates/Welcome.html": {
       "sha256": "ca4309ecb8cf3a6f2f4d52e9f0bd73b6149de3214e0fb78b7c532000a2171f4f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/brevo-blocklisted.csv": {
+      "sha256": "4321136bba41075d0ee8253e4b2e51e13ceb0f7598ac5c9887b3b944ef1ee72f",
+      "executable": false
+    },
+    "tests/move-in/fixtures/brevo-subscribed.csv": {
+      "sha256": "074f9e4f170e5431dd0951ff05e17f484bb80f92d6aa32f86597f127b5588d95",
       "executable": false
     },
     "tests/move-in/fixtures/klaviyo-garden-newsletter.csv": {

@@ -219,3 +219,11 @@ per collection, 50 pages per collection and 100 templates per export. Each page 
 are reviewed one-time imports, not a parallel-run synchronization.
 
 API source reads stop at 100 requests for one reviewed export. An incomplete or oversized read is refused as a whole; it does not import a partial audience.
+
+## Brevo email contacts
+
+In Brevo, go to **CRM → Contacts** and choose **Add filter → Marketing → Email → Email campaigns subscriptions**. Export **Subscribed** and **Blocklisted** separately. For each nonempty filter result, select all matching contacts and choose **More actions → Export**. Include **EMAIL** and any attributes you want to keep, such as **CONTACT ID**, **FIRSTNAME**, **LASTNAME**, **LAST CHANGED**, **CREATION DATE** and custom fields. Choose comma or semicolon and download the export from Notifications. [Brevo export instructions](https://help.brevo.com/hc/en-us/articles/5310065850642-Export-your-contacts-from-Brevo) · [Brevo blocklist instructions](https://help.brevo.com/hc/en-us/articles/5311015528594-View-your-blocklisted-contacts-unsubscriptions-complaints-hard-bounces)
+
+In Mango, upload the files in **Audience → Import contacts** and pick the Brevo preset matching each file's filter. Blocklisted addresses are suppressed, including addresses that also appear in the subscribed file. Subscribed addresses need their original consent scope, **Source-held consent** attestation and the CSV export creation time. Brevo's last-change and creation dates remain profile attributes. Mango records the original consent time as unknown. For contacts relying on Brevo consent, the no-history window begins when the import finishes.
+
+Open an imported contact's **Properties** to see the applied row's attributes, including phone and list fields if present. This import applies email campaign status only. Mango reports rows without valid email addresses and identifies duplicate rows whose attributes stay in the source file. Review the rows, press **Start import**, then check the reconciliation report. The Brevo path is tested with synthetic exports based on the documented format.

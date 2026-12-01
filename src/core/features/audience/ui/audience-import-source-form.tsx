@@ -1,3 +1,4 @@
+import { brevoColumnCanMap, isBrevoPreset } from '@/core/features/move-in/brevo-contacts';
 import { Field, ValidationForm } from '@/core/app/client/ui/validation-form';
 import { BodyText } from '@/core/features/site/BodyText';
 import { useEffect, useState, type ChangeEvent } from 'react';
@@ -54,7 +55,7 @@ export function AudienceImportSourceForm({
   files,
   archive,
   presets,
-  fields,
+  fields: importFields,
   messageCategories,
   consent,
   columns,
@@ -164,11 +165,14 @@ export function AudienceImportSourceForm({
           <div className="audience-import-mappings">
             {mappingColumns.map((column) => {
               const preset = files.find((file) => file.name === column.name)?.preset;
+              const brevo = Boolean(preset && isBrevoPreset(preset));
+              const fields = brevo ? importFields.filter((field) => brevoColumnCanMap(field.id)) : importFields;
               const mapping = {...column.mapping, ...mappings[column.name]};
               const destinationError = () => mapping.email || mapping.phone ? undefined : 'Map an email or E.164 phone column.';
               return (
                 <fieldset className="audience-import-mapping-file" key={column.name}>
                   <legend>{column.name}</legend>
+                  {brevo && <p className="quiet-caption">Brevo uses EMAIL as the address and imports email campaign status with the selected preset. Other fields are preserved as contact attributes.</p>}
                   {preset === 'mango' ? (
                     <p className="quiet-caption">Mango exports use their lossless consent-ledger mapping.</p>
                   ) : (

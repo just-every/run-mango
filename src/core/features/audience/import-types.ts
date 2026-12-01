@@ -1,3 +1,4 @@
+import {brevoPresets} from '../move-in/brevo-contacts';
 import type {SourceExtras} from '../move-in/source-api';
 import type {AttestationInput} from '../move-in/incumbent-policy';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
@@ -11,6 +12,7 @@ export const presetStatuses: Record<string, string> = {
   [klaviyoListPreset]: 'non-subscribed',
   'csv-subscribed': 'subscribed', 'csv-unsubscribed': 'unsubscribed',
   'csv-cleaned': 'suppressed', 'csv-non-subscribed': 'non-subscribed', mango: 'non-subscribed',
+  ...brevoPresets,
 };
 export const defaultMapping: Record<string, readonly string[]> = {
   email: ['email address', 'email'],
