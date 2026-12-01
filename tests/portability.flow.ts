@@ -10,6 +10,8 @@ import { readArchive } from '../src/vendor/base/portability/index.mjs';
 import { platformTable } from '../src/vendor/base/portability/bookkeeping.mjs';
 import { stageArchive } from './portability/flows';
 import { png } from './support/images';
+import { recordSignupFormView } from '../src/core/features/audience/signup-form-analytics';
+import { sender } from './go-live/harness';
 
 // Admission refusals reuse the smaller archives already produced by the erasure
 // journey, leaving the populated CLI round-trip within its existing time budget.
@@ -85,6 +87,24 @@ export const walk0 = async () => {
     expect((await source.call('/api/settings/opt-in/manual',{method:'PUT',cookie:source.cookie,body:{mode:'single'}})).status).toBe(200);
     const hand=await source.call('/api/contacts/consent',{method:'POST',cookie:source.cookie,body:{contact:{email:'synthetic-mango-portable-manual@example.test',displayName:'Portable market visitor'},channel:'email',brandOrLegalSender:'Mango',messageCategory:'newsletter',frequencyDisclosure:'Monthly',destinationJurisdiction:'AU',captureMethod:'operator-entry',captureSource:'Market permission card',permissionMethod:'written',affirmed:true,properties:{interest:'Seedlings'},consentText:'Please send the monthly newsletter.',consentVersion:'manual-entry-v1',occurredAt:new Date(Date.now()-60000).toISOString()}});
     expect(hand.status,await hand.clone().text()).toBe(201);const handEvidence=(await hand.json()).evidence;
+    const signupReport = async (site: typeof source) => {
+      const response = await site.call('/api/insights/signup-forms',{cookie:site.cookie});
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect((await signupReport(source)).breakdown).toEqual([]);
+    expect((await source.call('/api/settings/sender',{method:'PUT',cookie:source.cookie,body:sender})).status).toBe(200);
+    const signupUrl = source.origin + '/subscribe';
+    const view = await recordSignupFormView(source.db,new Request(signupUrl),[]);
+    expect(view).toBeDefined();
+    const {disclosure} = await (await source.call('/subscribe/info')).json();
+    const signup = await fetch(signupUrl,{
+      method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.12'},
+      body:JSON.stringify({email:'portable-hosted@example.test',consent:true,disclosure,formReceipt:view!.receipt}),
+    });
+    expect(signup.status,await signup.text()).toBe(202);
+    const signupBeforeExport = await signupReport(source);
+    expect(signupBeforeExport.breakdown).toEqual([expect.objectContaining({views:1,submissions:1,captures:1,confirmationRequests:0})]);
     expect(await source.db.prepare('SELECT hosts,auto_sources FROM link_host_settings WHERE id=1').first()).toEqual({hosts:'legacy.example.test',auto_sources:0});
     expect((await source.call('/api/settings/link-hosts',{method:'PUT',cookie:source.cookie,body:{hosts:'portable.example.test'}})).status).toBe(200);
     const flowDraft={name:'synthetic-mango-103',trigger:'Email confirmation',nodes:[{id:'start',kind:'trigger',label:'Confirmed',next:['end']},{id:'end',kind:'exit',label:'Exit',next:[]}]};
@@ -192,6 +212,7 @@ export const walk0 = async () => {
     expect(await target.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first()).toEqual(await source.db.prepare("SELECT fields_json FROM integration_contact_profiles WHERE contact_id='prior-upgrade'").first());
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     await target.resume();
+    expect(await signupReport(target)).toEqual(signupBeforeExport);
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
     await writeFile(session, target.cookie, { mode: 0o600 });
     expect((await target.call('/api/portability/imports',{method:'POST',cookie:target.cookie,body:{confirmed:true,manifest}})).status).toBe(401);

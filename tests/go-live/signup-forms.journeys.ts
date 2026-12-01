@@ -74,8 +74,12 @@ test('[FORM-005] equal hosted signup traffic produces separate copy funnels and 
     await openPage(operator,site.runtime.url+'/app/insights');
     const panel = operator.getByRole('region',{name:'Signup form performance'});
     const comparison = panel.getByRole('table',{name:'Signup copy variant funnel'});
-    await expect(comparison.getByRole('row').filter({hasText:emailCopy})).toContainText(emailCopy);
-    await expect(comparison.getByRole('row').filter({hasText:socialCopy})).toContainText(socialCopy);
+    for (const copy of [emailCopy,socialCopy]) {
+      const row = comparison.getByRole('row').filter({hasText:copy});
+      for (const [label,count] of Object.entries({Views:variants[copy].views,Submissions:variants[copy].submissions,Confirmations:variants[copy].confirmations})) {
+        await expect(row.locator(`[data-label="${label}"]`)).toHaveText(String(count));
+      }
+    }
     await expect(panel.getByRole('status')).toContainText('No winner');
     await expect(panel.getByText(/Wilson-based interval/)).toBeVisible();
     await expect(panel.getByRole('table',{name:'Hosted signup allowance refusals by hour'})).toContainText('Destination');
