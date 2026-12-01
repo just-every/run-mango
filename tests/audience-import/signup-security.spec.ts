@@ -30,8 +30,11 @@ test('security: confirmation scanner GET and HEAD write nothing; affirmative POS
  }finally{await h.close();}
 });
 test('security: public capture preserves subscribed, suppressed, erased suppression, complaint and owner blocks and a pre-fix erasure without mail or evidence; an erased unsubscriber returns only through their own confirmation',async()=>{
- test.setTimeout(180000);
- for(const state of ['subscribed','suppressed','erased-suppressed','erased-complaint','erased-owner-block','pre-fix-erasure','erased-optout'])await test.step(`public capture after ${state}`,async()=>{
+ const states=['subscribed','suppressed','erased-suppressed','erased-complaint','erased-owner-block','pre-fix-erasure','erased-optout'];
+ const installationTimeout=60_000;
+ // Each state starts its own migrated D1 installation and exercises its own consent record.
+ test.setTimeout(states.length * installationTimeout);
+ for(const state of states)await test.step(`public capture after ${state}`,async()=>{
  const h=await native();try{
   const audience=h.f.services.audienceService,call=client(h.f);await call('existing@example.test');const token=confirmationUrl(h.f).split('/').at(-1)!;await audience.confirmConsent(token);
   const contact=await h.f.db.prepare('SELECT id FROM contacts').first<{id:string}>();
@@ -54,7 +57,7 @@ test('security: public capture preserves subscribed, suppressed, erased suppress
     await audience.recordChannelOptOut({destination:'existing@example.test',channel:'email',reason:'provider-unsubscribe',occurredAt:new Date(erased!.created_at-60000)});
   }
   const before=await snapshot(h.f.db);const sent=h.f.outbound.length;
-  expect((await call('existing@example.test','192.0.2.45')).status).toBe(202);
+  expect((await call('existing@example.test','192.0.2.45')).status,state).toBe(202);
   const after=await snapshot(h.f.db);
   if(state==='erased-optout'){
     // The erased unsubscriber's own request recreates an unsubscribed profile holding only that
@@ -76,7 +79,7 @@ test('security: public capture preserves subscribed, suppressed, erased suppress
     if(state==='suppressed'){expect(after[4]).toHaveLength(before[4].length+1);expect(after[4]).toContainEqual(expect.objectContaining({kind:'resubscribe-refused'}));}
     else expect(after[4]).toEqual(before[4]);}
  }finally{await h.close();}
- });
+ },{timeout:installationTimeout});
 });
 test('security: equivalent IP addresses share a signup budget and invalid IPs fail closed', async () => {
  const h = await native();
