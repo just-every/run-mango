@@ -127,7 +127,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
             <h2 ref={profileTitle} tabIndex={-1}>Add your name (optional)</h2>
             <label>Given name<Field name="givenName" label="Given name"><input name="givenName" autoComplete="given-name" maxLength={99} value={givenName} onChange={event => setGivenName(event.currentTarget.value)} disabled={busy} /></Field></label>
             <label>Family name<Field name="familyName" label="Family name"><input name="familyName" autoComplete="family-name" maxLength={99} value={familyName} onChange={event => setFamilyName(event.currentTarget.value)} disabled={busy} /></Field></label>
-            <button className="secondary-action" type="button" disabled={busy} onClick={() => {setProfileStep(false); setChallenge(''); setError(undefined);}}>Back to email</button>
+            <button className="secondary-action" type="button" disabled={busy} onClick={() => {setProfileStep(false); setError(undefined);}}>Back to email</button>
           </> : <>
           {info.sms?<label>Channel<select value={channel} onChange={event=>{setChannel(event.target.value as 'email'|'sms');setConsent(false);}}><option value="email">Email</option><option value="sms">SMS · {info.sms.programme}</option></select></label>:null}
           {sms?<><label>Phone (required)<Field name="phone" label="Phone" required validate={()=>/^\+61\d{9}$/.test(phone.trim())?undefined:'Enter an Australian E.164 mobile number, such as +61412345678.'}><input type="tel" value={phone} onChange={event=>setPhone(event.target.value)} placeholder="+61412345678" required /></Field></label><label>Your current time zone (required)<Field name="timeZone" label="Time zone" required><input value={timeZone} onChange={event=>setTimeZone(event.target.value)} placeholder="Australia/Brisbane" required /></Field></label><p>Sender {info.sms!.sender} · {info.sms!.jurisdiction}</p></>:<label>
@@ -147,7 +147,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
             <label htmlFor="subscribe-website">Leave this field empty</label>
             <input id="subscribe-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.currentTarget.value)} />
           </div>
-          {info.turnstileSiteKey && (!guide || profileStep) ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} onToken={setChallenge} /> : null}
+          {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} onToken={setChallenge} /> : null}
           {error ? <p className="inline-error" role="alert">{error}</p> : null}
           {success}
           <button className="primary-action" type="submit" disabled={!ready || busy || Boolean(info.turnstileSiteKey && (!guide || profileStep) && !challenge)}>{busy ? 'Submitting…' : guide && !profileStep ? 'Continue' : 'Request confirmation'}</button>
