@@ -11,7 +11,7 @@ import { growthPeriod } from './growth-period';
 
 const reportPath = '/partner-recommendations/report';
 const reportBody = z.object({confirmed: z.number().int().safe().nonnegative()}).strict();
-export type PartnerGrowth = {name: string; origin: string; gainedHere: number; gainedByPartner: number | null};
+export type PartnerGrowth = {name: string; origin: string; gainedHere: number; gainedByPartner: number | null; disconnected: boolean};
 
 function reportProof(pairing: string, reference: string, from: string, to: string) {
   return hmacSha256(pairing, `mango-recommendation-report-v1\0${reference}\0${from}\0${to}`);
@@ -37,9 +37,12 @@ export function partnerGrowthRoutes(platform: Platform) {
     if (!partner || !timingSafeEqual(proof,await reportProof(await partnerPairing(platform,partner),reference.data,period.from,period.to))) {
       return context.json({error:'invalid_partner_proof'},401);
     }
-    const result = await db.prepare(`SELECT coalesce(sum(confirmed),0) confirmed FROM newsletter_partner_growth
-      WHERE partner_id=? AND day BETWEEN ? AND ?`).bind(partner.id,period.from,period.to).first<{confirmed:number}>();
-    return context.json({confirmed:result!.confirmed});
+    const result = await db.prepare(`SELECT coalesce(sum(g.confirmed),0) confirmed FROM newsletter_partners p
+      LEFT JOIN newsletter_partner_growth g ON g.partner_id=p.id AND g.day BETWEEN ? AND ?
+      WHERE p.id=? AND p.incoming_reference=? AND p.pairing_cipher=? AND p.disconnected_at IS NULL GROUP BY p.id`)
+      .bind(period.from,period.to,partner.id,reference.data,partner.pairing_cipher).first<{confirmed:number}>();
+    if (!result) return context.json({error:'invalid_partner_proof'},401);
+    return context.json(result);
   });
   return routes;
 }
@@ -53,7 +56,9 @@ export async function partnerGrowth(platform: Platform, from: string, to: string
   ]);
   const totals = new Map(local.results.map(row => [row.partner_id,row.confirmed]));
   return Promise.all(partners.map(async partner => {
-    let gainedByPartner: number | null = null;
+    const row = {name:partner.name,origin:partner.origin,gainedHere:totals.get(partner.id) ?? 0,
+      gainedByPartner:null,disconnected:partner.disconnected_at !== null};
+    if (row.disconnected) return row;
     try {
       const origin = partnerOrigin(partner.origin,platform.config.local === true);
       const url = new URL(reportPath,origin);
@@ -62,10 +67,10 @@ export async function partnerGrowth(platform: Platform, from: string, to: string
       const result = reportBody.parse(await readPartnerReport(url,{
         Accept:'application/json', Authorization:`Bearer ${proof}`, 'X-Mango-Recommendation':partner.outgoing_reference,
       }));
-      gainedByPartner = result.confirmed;
+      return {...row,gainedByPartner:result.confirmed};
     } catch {
       // A refused or unavailable partner report remains unknown in Insights.
+      return row;
     }
-    return {name:partner.name,origin:partner.origin,gainedHere:totals.get(partner.id) ?? 0,gainedByPartner};
   }));
 }

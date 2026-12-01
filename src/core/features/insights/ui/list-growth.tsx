@@ -54,7 +54,7 @@ export function ListGrowth() {
               <tbody>{data.partners.map(partner => <tr key={partner.origin}>
                 <th scope="row">{partner.name}</th>
                 <td data-label="Gained by us">{partner.gainedHere}</td>
-                <td data-label="Gained by partner">{partner.gainedByPartner ?? 'Unavailable'}</td>
+                <td data-label="Gained by partner">{partner.disconnected ? 'Disconnected' : partner.gainedByPartner ?? 'Unavailable'}</td>
               </tr>)}</tbody>
             </table>
           </div>

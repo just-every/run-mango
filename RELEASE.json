@@ -6,6 +6,7 @@
   "agentUpdateInstructions": "Back up the installation, update to the tagged source, run rer install (rer 0.2.153) and apply the additive newsletter partner migrations with rer setup locally or rer deploy when updating a hosted installation. Mail settings go in an owned mode-0600 --env-file, never deploy.json: if an earlier agent set MAIL_PROVIDER or MAIL_RELAY_URL in deploy.json, restore deploy.json and give them in the env file. A Worker that already holds mail keeps it; change it with rer deploy --env-file FILE --set-secret and the names that change.",
   "migrations": [
     "migrations/core/0112_newsletter_partners.sql",
-    "migrations/core/0113_newsletter_partner_growth.sql"
+    "migrations/core/0113_newsletter_partner_growth.sql",
+    "migrations/core/0114_newsletter_partner_custody.sql"
   ]
 }

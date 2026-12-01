@@ -4452,7 +4452,7 @@ Core · target · **done** · Rules D-2
 1. The signup acknowledgement offers optional partner links. Opening one goes to the partner’s own signup form and consent wording without transferring the reader’s submitted details or creating a contact.
 2. The partner can count a new referred subscriber only after that reader gives the partner separate consent and completes email confirmation. Each publisher can see the confirmed gain in Insights for the same UTC period. Reading the form or confirmation link and replaying confirmation add no gains. The installations exchange aggregate counts without sharing subscriber records or consent evidence.
 
-**Evidence.** `tests/go-live/partner-recommendations.journeys.ts` verifies a one-way recommendation across two local installations, separate consent, no contact on click, replay-safe confirmation and one gain in each publisher’s report.
+**Evidence.** `tests/go-live/partner-recommendations.journeys.ts` verifies a one-way recommendation across two local installations, separate consent, no contact on click, replay-safe confirmation, pair-scoped report access and disconnection without cancelling pending consent. `tests/portability.spec.ts` verifies restored report access with matching private authority.
 **Gap.** Hosted partner transport has no live deployment evidence.
 
 #### PUB-004 — Direct sponsorships

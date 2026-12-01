@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createHmac, randomBytes } from 'node:crypto';
 import { openPage, hydrated } from '../support/navigation';
 import { providerEdge } from './edge';
 import { eventSigner } from './sendgrid-events';
@@ -44,7 +45,9 @@ test('[PUB-003] a publisher recommends a partner and both count only the partner
     await config.getByRole('button',{name:'Save partner'}).click();
     await expect(owner.getByRole('button',{name:`Edit ${partnerName}`})).toBeVisible();
     const sourceSettings = await json(await source.call(settings,{cookie:sourceCookie}),200);
-    expect(sourceSettings).toEqual({partners:[{name:partnerName,origin:partner.runtime.url,offered:true}]});
+    expect(sourceSettings).toEqual({partners:[{name:partnerName,origin:partner.runtime.url,offered:true,disconnected:false}]});
+    expect((await source.call(settings,{method:'PUT',cookie:sourceCookie,
+      body:{name:'Unrelated newsletter',origin:'https://harbor.example.com',offered:true,pairing}})).status).toBe(409);
     await json(await partner.call(settings,{method:'PUT',cookie:partnerCookie,
       body:{name:sourceName,origin:source.runtime.url,offered:false,pairing}}),200);
 
@@ -69,8 +72,8 @@ test('[PUB-003] a publisher recommends a partner and both count only the partner
     await expect(landing.getByLabel('Email address')).toHaveValue('');
     await expect(landing.getByRole('checkbox',{name:new RegExp(partnerName)})).not.toBeChecked();
     expect((await partner.call(`/api/contacts/search?address=${encodeURIComponent(email)}`,{cookie:partnerCookie}).then(response=>json(response,200))).contacts).toEqual([]);
-    expect((await sourceReport()).partners).toEqual([{name:partnerName,origin:partner.runtime.url,gainedHere:0,gainedByPartner:0}]);
-    expect((await partnerReport()).partners).toEqual([{name:sourceName,origin:source.runtime.url,gainedHere:0,gainedByPartner:0}]);
+    expect((await sourceReport()).partners).toEqual([{name:partnerName,origin:partner.runtime.url,gainedHere:0,gainedByPartner:0,disconnected:false}]);
+    expect((await partnerReport()).partners).toEqual([{name:sourceName,origin:source.runtime.url,gainedHere:0,gainedByPartner:0,disconnected:false}]);
 
     await availableTransport(partner);
     await submit(landing,email);
@@ -95,16 +98,43 @@ test('[PUB-003] a publisher recommends a partner and both count only the partner
     expect(sent.channels.find((row: {channel:string}) => row.channel === 'email').closing).toBe(0);
     expect(received.channels.find((row: {channel:string}) => row.channel === 'email').closing).toBe(1);
     expect(JSON.stringify([sent.partners,received.partners]).includes(email)).toBe(false);
-    const publicPeriod = new URLSearchParams({from:received.from,to:received.to});
-    expect((await partner.call(`/partner-recommendations/report?${publicPeriod}`,{
-      headers:{'X-Mango-Recommendation':recommendationUrl.searchParams.get('recommendedBy')!},
-    })).status).toBe(401);
+    const {from,to} = received;
+    const reference = recommendationUrl.searchParams.get('recommendedBy')!;
+    const signature = (secret: string) => createHmac('sha256',secret)
+      .update(`mango-recommendation-report-v1\0${reference}\0${from}\0${to}`).digest('base64url');
+    const sharedReport = (proof?: string) => partner.call(`/partner-recommendations/report?${new URLSearchParams({from,to})}`,{
+      headers:{'X-Mango-Recommendation':reference,...(proof ? {Authorization:`Bearer ${proof}`} : {})},
+    });
+    expect((await sharedReport()).status).toBe(401);
+    expect((await sharedReport(signature(randomBytes(32).toString('base64url')))).status).toBe(401);
+    expect(await json(await sharedReport(signature(pairing)),200)).toEqual({confirmed:1});
 
     for (const [site,name,counts] of [[source,partnerName,['0','1']],[partner,sourceName,['1','0']]] as const) {
       await openPage(owner,site.runtime.url+'/app/insights');
       const row = owner.getByRole('table',{name:'Partner recommendation totals'}).getByRole('row',{name:new RegExp(name)});
       await expect(row.getByRole('cell')).toHaveText([...counts]);
     }
+
+    const pending = 'pending-referral@example.test';
+    await openPage(landing,recommendationUrl.href);
+    await availableTransport(partner);
+    await submit(landing,pending);
+    expect(await partner.count('newsletter_partner_signups')).toBe(1);
+    await openPage(owner,partner.runtime.url+'/app/audience');
+    await owner.getByRole('button',{name:`Edit ${sourceName}`}).click();
+    await owner.getByRole('button',{name:'Disconnect partner',exact:true}).click();
+    await owner.getByRole('button',{name:'Confirm disconnection'}).click();
+    await expect(owner.getByText('Partner disconnected.',{exact:true})).toBeVisible();
+    expect(await partner.count('newsletter_partner_signups')).toBe(0);
+    expect((await sharedReport(signature(pairing))).status).toBe(401);
+    expect((await sourceReport()).partners[0].gainedByPartner).toBeNull();
+    const pendingMessage = edge.sends.findLast(send => send.to === pending);
+    const pendingText = pendingMessage!.body.content.find((part: {type:string}) => part.type === 'text/plain').value;
+    const pendingConfirmation = /https:\/\/\S+\/consent\/confirm\/\S+/.exec(pendingText)![0];
+    expect((await fetch(partner.local(pendingConfirmation),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=true'})).status).toBe(200);
+    const disconnected = await partnerReport();
+    expect(disconnected.partners[0]).toMatchObject({gainedHere:1,gainedByPartner:null,disconnected:true});
+    expect(disconnected.channels.find((row: {channel:string}) => row.channel === 'email').closing).toBe(2);
   } finally {
     await Promise.allSettled([owners.close(),readers.close(),source.runtime.close(),partner.runtime.close(),edge.close()]);
   }

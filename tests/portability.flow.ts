@@ -2,7 +2,7 @@ import {accountExport} from './move-in/archive';
 import {consentEvidence} from './move-in/support';
 import {seedFollowup} from './campaign-results/followup-fixture';
 import { expect, test } from '@playwright/test';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { portabilityRuntime } from './portability/runtime.mjs';
@@ -201,7 +201,15 @@ export const walk0 = async () => {
     expect(await target.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     await target.resume();
     expect((await(await target.call('/api/settings/link-hosts',{cookie:target.cookie})).json()).hosts).toEqual(['portable.example.test']);
-    expect((await(await target.call('/api/audience/signup/partners',{cookie:target.cookie})).json()).partners).toEqual([partner]);
+    expect((await(await target.call('/api/audience/signup/partners',{cookie:target.cookie})).json()).partners).toEqual([{...partner,disconnected:false}]);
+    const from = '2026-01-21', to = from;
+    const reference = savedPartner.row.incoming_reference;
+    const proof = createHmac('sha256',pairing).update(`mango-recommendation-report-v1\0${reference}\0${from}\0${to}`).digest('base64url');
+    const restoredReport = await fetch(`${target.origin}/partner-recommendations/report?${new URLSearchParams({from,to})}`,{
+      headers:{'X-Mango-Recommendation':reference,Authorization:`Bearer ${proof}`},
+    });
+    expect(restoredReport.status).toBe(200);
+    expect(await restoredReport.json()).toEqual({confirmed:4});
     await writeFile(session, target.cookie, { mode: 0o600 });
     expect((await target.call('/api/portability/imports',{method:'POST',cookie:target.cookie,body:{confirmed:true,manifest}})).status).toBe(401);
     expect((await target.call('/api/portability/imports/prior-transfer/finalize',{method:'POST',cookie:target.cookie,body:{}})).status).toBe(401);

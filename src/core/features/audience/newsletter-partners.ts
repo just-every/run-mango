@@ -27,17 +27,17 @@ export function newsletterOrigin(platform: Platform, request: Request) {
   return platform.config.local === true ? new URL(request.url).origin : platform.config.publicBaseUrl.origin;
 }
 
-export type NewsletterPartner = {origin: string; name: string; offered: boolean};
+export type NewsletterPartner = {origin: string; name: string; offered: boolean; disconnected: boolean};
 export type Recommendation = {name: string; url: string};
-type StoredPartner = {id: string; origin: string; name: string; offered: number; pairing_cipher: string; incoming_reference: string; outgoing_reference: string};
+type StoredPartner = {id: string; origin: string; name: string; offered: number; pairing_cipher: string; outgoing_reference: string; disconnected_at: number | null};
 
 export async function newsletterPartners(db: D1Database) {
-  const rows = await db.prepare('SELECT id,origin,name,offered,pairing_cipher,incoming_reference,outgoing_reference FROM newsletter_partners ORDER BY name,origin').all<StoredPartner>();
+  const rows = await db.prepare('SELECT id,origin,name,offered,pairing_cipher,outgoing_reference,disconnected_at FROM newsletter_partners ORDER BY name,origin').all<StoredPartner>();
   return rows.results;
 }
 
 export function referringPartner(db: D1Database, reference: string) {
-  return db.prepare('SELECT id,pairing_cipher FROM newsletter_partners WHERE incoming_reference=?')
+  return db.prepare('SELECT id,pairing_cipher FROM newsletter_partners WHERE incoming_reference=? AND disconnected_at IS NULL')
     .bind(reference).first<Pick<StoredPartner,'id'|'pairing_cipher'>>();
 }
 
@@ -49,8 +49,12 @@ export function partnerPairing(platform: Platform, partner: Pick<StoredPartner,'
   return unseal(partner.pairing_cipher, `newsletter-partners:${platform.config.sessionSigningKey}`);
 }
 
+export function partnerPairingFingerprint(platform: Platform, pairing: string) {
+  return hmacSha256(platform.config.sessionSigningKey, `mango-recommendation-pairing-v1\0${pairing}`);
+}
+
 export async function signupRecommendations(db: D1Database) {
-  const partners = await db.prepare('SELECT name,origin,outgoing_reference FROM newsletter_partners WHERE offered=1 ORDER BY name,origin')
+  const partners = await db.prepare('SELECT name,origin,outgoing_reference FROM newsletter_partners WHERE offered=1 AND disconnected_at IS NULL ORDER BY name,origin')
     .all<Pick<StoredPartner,'name'|'origin'|'outgoing_reference'>>();
   return partners.results.map(partner => {
     const url = new URL('/subscribe', partner.origin);

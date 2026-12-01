@@ -88,7 +88,7 @@ export function createPublicCaptureWriter(database: Database) {
     const evidenceIndex=statements.length-1;
     if (partnerReference && !single) statements.push(
       db.prepare(`INSERT INTO newsletter_partner_signups(evidence_id,partner_id)
-        SELECT ?,id FROM newsletter_partners WHERE changes()=1 AND incoming_reference=?
+        SELECT ?,id FROM newsletter_partners WHERE changes()=1 AND incoming_reference=? AND disconnected_at IS NULL
         AND NOT EXISTS(SELECT 1 FROM contact_history WHERE id=? AND kind='resubscribe-request')`)
         .bind(id,partnerReference,`${id}_resubscribe`),
     );

@@ -692,6 +692,12 @@
       "name": "core-0113_newsletter_partner_growth.sql",
       "sha256": "507f5c7f3496aad747d84c44da10c11c148f09f769691ffb6bbf7644ec94c53d",
       "sql": "-- Pending attribution is attached only to locally captured consent.\nCREATE TABLE newsletter_partner_signups (\n evidence_id TEXT PRIMARY KEY REFERENCES consent_evidence(id) ON DELETE CASCADE,\n partner_id TEXT NOT NULL REFERENCES newsletter_partners(id)\n);\nCREATE TRIGGER newsletter_partner_signup_confirmed AFTER UPDATE OF confirmed_at ON consent_confirmations\nWHEN OLD.confirmed_at IS NULL AND NEW.confirmed_at IS NOT NULL BEGIN\n DELETE FROM newsletter_partner_signups WHERE evidence_id=NEW.consent_evidence_id;\nEND;\n\n-- Keep only anonymous daily totals after confirmation, including after contact erasure.\nCREATE TABLE newsletter_partner_growth (\n partner_id TEXT NOT NULL REFERENCES newsletter_partners(id),\n day TEXT NOT NULL,\n confirmed INTEGER NOT NULL CHECK(confirmed>0),\n PRIMARY KEY(partner_id,day)\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0114_newsletter_partner_custody.sql",
+      "sha256": "4d2c33bc23061a6ff93eef566b10a6ab27e9bd2a8218943777e20360405f4366",
+      "sql": "ALTER TABLE newsletter_partners ADD COLUMN pairing_fingerprint TEXT;\nALTER TABLE newsletter_partners ADD COLUMN disconnected_at INTEGER;\nCREATE UNIQUE INDEX newsletter_partner_pairing_fingerprint ON newsletter_partners(pairing_fingerprint);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

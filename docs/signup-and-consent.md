@@ -16,11 +16,13 @@ Under the default double opt-in mode, Mango then sends one confirmation email. O
 
 ## Partner newsletters
 
-Owners and Admins can pair newsletters under **Audience → Hosted form and embed → Partner newsletters**. Add each other’s exact public HTTPS origin and the same pairing code on both installations. Generate the code in one installation and share it privately with the other publisher before saving. Turn on **Offer this link after email signup** in each installation that should recommend the other. Turning it off stops new offers from that installation. Replacing a code invalidates the previous pairing, so update both installations when rotating it.
+Owners and Admins can pair newsletters under **Audience → Hosted form and embed → Partner newsletters**. Add each other’s exact public HTTPS origin and the same pairing code on both installations. Generate a different code for each partner and share it privately with that publisher before saving. Turn on **Offer this link after email signup** in each installation that should recommend the other. Turning it off stops new offers from that installation. Replacing a code invalidates the previous pairing, so update both installations when rotating it.
 
 The hosted email signup acknowledgement shows those links as optional. The partner’s form asks for the reader’s own details and consent. A newly referred reader completes email confirmation even if the partner uses single opt-in for ordinary signups.
 
 In **Insights → List growth**, **Partner recommendations** shows the confirmed signups gained by each newsletter in the selected UTC dates. An unavailable partner count is marked **Unavailable**. The counts do not change either publisher’s membership totals. Replaying confirmation adds no gain. After confirmation, Mango keeps anonymous daily counts without retaining the link from the referral to the reader’s consent record.
+
+Use **Disconnect partner** to stop offering the link, attributing pending and future signups, and sharing reports. Readers can still confirm their signup directly with the newsletter. Confirmed local gains remain in Insights. Reconnecting the same origin resumes sharing its historical totals. If you restore to a different public origin, pair both installations again for the new address.
 
 ## What Mango records
 
