@@ -35,7 +35,7 @@ export function CampaignApprovalSetting() {
         onChange={event => void save(event.target.checked)} />
       Require two-person campaign approval
     </label>
-    <p className="muted-copy">Another eligible operator must approve each saved campaign revision. Approval requests appear on the reviewer’s Decision Desk and are sent by email.</p>
+    <p className="muted-copy">Another eligible operator must approve each saved campaign revision. Reviewers see requests on their Decision Desk and get email through your connected sending provider.</p>
     {setting.error ? <p className="inline-error" role="alert">Campaign approval settings could not load. <button type="button" onClick={() => void setting.reload()}>Try again</button></p> : null}
     {notice ? <p className={failed?'inline-error':'action-notice'} role={failed?'alert':'status'}>{notice}</p> : null}
   </div>;

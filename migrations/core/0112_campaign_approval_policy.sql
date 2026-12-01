@@ -1,26 +1,27 @@
-ALTER TABLE campaign_revisions ADD COLUMN last_editor_operator_id TEXT;
-
 -- Existing user-authored revisions already carry attribution in their save and
 -- creation history. Leave an unproven editor unknown until the next draft save.
-UPDATE campaign_revisions AS r SET last_editor_operator_id = COALESCE(
+-- A single assignment to the new column also lets Base replay it after restore.
+ALTER TABLE campaign_revisions ADD COLUMN last_editor_operator_id TEXT;
+
+UPDATE campaign_revisions SET last_editor_operator_id = CASE WHEN state = 'draft' THEN COALESCE(
   (SELECT a.actor_id FROM lifecycle_audit_entries a
-    WHERE a.entity_type = 'campaign-revision' AND a.entity_id = r.id
+    WHERE a.entity_type = 'campaign-revision' AND a.entity_id = campaign_revisions.id
       AND a.actor_type = 'operator'
       AND a.action IN ('draft.saved', 'audience.dormancy-changed', 'reusable-block.draft-created')
-      AND a.occurred_at = r.updated_at
+      AND a.occurred_at = campaign_revisions.updated_at
     ORDER BY a.occurred_at DESC, a.id DESC LIMIT 1),
   (SELECT t.actor_id FROM campaign_state_transitions t
-    WHERE t.campaign_id = r.campaign_id AND t.actor_type = 'operator'
+    WHERE t.campaign_id = campaign_revisions.campaign_id AND t.actor_type = 'operator'
       AND t.reason IN ('draft-created', 'scheduled-edit-created', 'proposal-adopted')
-      AND t.occurred_at = r.created_at
-      AND r.created_at = r.updated_at
+      AND t.occurred_at = campaign_revisions.created_at
+      AND campaign_revisions.created_at = campaign_revisions.updated_at
     ORDER BY t.id DESC LIMIT 1),
   (SELECT t.actor_id FROM campaigns c JOIN proposal_transitions t ON t.proposal_id = c.proposal_id
-    WHERE c.id = r.campaign_id AND t.reason = 'grounded-generation'
-      AND t.occurred_at = r.created_at AND t.actor_id <> 'system:proposal-generation'
-      AND r.created_at = r.updated_at
+    WHERE c.id = campaign_revisions.campaign_id AND t.reason = 'grounded-generation'
+      AND t.occurred_at = campaign_revisions.created_at AND t.actor_id <> 'system:proposal-generation'
+      AND campaign_revisions.created_at = campaign_revisions.updated_at
     ORDER BY t.id DESC LIMIT 1)
-) WHERE r.state = 'draft';
+) END;
 
 CREATE TABLE campaign_approval_policy (
   id INTEGER PRIMARY KEY CHECK (id = 1),

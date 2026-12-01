@@ -150,10 +150,6 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         || !['scheduled', 'dispatching', 'paused'].includes(snapshot.campaign.state)) {
         return { kind: 'conflict' as const, detail: 'Only the active approved revision can be explicitly reapproved.' };
       }
-      if ((await campaignApprovalPolicy(runtime.platform.database.$client)).enabled) {
-        const restriction = campaignApprovalRestriction(snapshot.revision.lastEditorOperatorId, input.operatorId);
-        if (restriction) return {kind:'conflict' as const, detail:restriction};
-      }
       const approval = await repository.readApprovalIdentity(input.campaignId, input.revisionId);
       if (!approval || !snapshot.steps.some(step => step.channel === 'email')) {
         return { kind: 'conflict' as const, detail: 'Sender reapproval requires an immutable email approval record.' };
