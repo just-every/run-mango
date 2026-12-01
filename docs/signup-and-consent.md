@@ -8,6 +8,14 @@ Your signup page lives at `/subscribe` on your deployment. In the app, open **Au
 
 Two things must be in place first. Your sender identity must be fully saved in Settings; until it is, signup answers with an error and stores nothing. And the page shows how often you will write, taken from **Newsletter frequency** under **Signup-form settings** on the same Audience page (default "Occasional newsletters"). Changing it affects new requests only; people who already consented keep the exact wording they accepted.
 
+## Desktop exit-intent popup
+
+In **Audience → Hosted form and embed**, add the storefront under **Allowed embed origins**, enable the desktop exit-intent popup, and set how many days it should stay hidden after dismissal. Save signup settings, then use **Copy popup script** to install the script on the storefront pages where you want it to run.
+
+The popup opens when a desktop mouse pointer leaves through the top of the page. Visitors can close it with **Close** or **Escape**. The browser remembers a dismissal for the chosen number of days. After an accepted submission it keeps the popup hidden on that storefront while its site data is retained. Clearing site data resets that preference.
+
+The popup uses the same newsletter disclosure and verification settings as the hosted form and always requires email confirmation. Mango records the capture as an exit-intent popup and keeps the storefront origin with the consent evidence. Removing the origin or disabling the popup blocks new loads there.
+
 ## What a visitor sees
 
 The page is titled "Get the newsletter". It asks for an email address, an optional name, and a required checkbox reading "I agree to receive email newsletters from" your sender name, "I can unsubscribe at any time." The button is **Request confirmation**.
@@ -30,7 +38,7 @@ Every marketing email carries a visible **Unsubscribe** link. It opens a "Confir
 
 ## Resubscribing
 
-A person who unsubscribed can use the hosted form, an embedded copy or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
+A person who unsubscribed can use the hosted form, an embedded copy, a popup or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
 
 ## What signup will not do
 

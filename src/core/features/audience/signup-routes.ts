@@ -3,7 +3,8 @@ import {signupCapacity} from './signup-capacity';
 import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
 import { smsSignupDescription } from '@/core/features/sms/signup';
-import { loadSignupSettings } from './signup-settings';
+import { loadSignupSettings, popupAllowed } from './signup-settings';
+import { signupPopupScript } from './signup-popup-script';
 import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -20,11 +21,14 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
   const disclosure=JSON.stringify({sender,consentText,frequencyDisclosure,version:'newsletter-signup-v1'});
   return {sms:smsSignupDescription(platform),sender,consentText,frequencyDisclosure,disclosure,...(platform.config.signupTurnstile ? {turnstileSiteKey:platform.config.signupTurnstile.siteKey}:{}),privacyNote:'Your email address and consent evidence are stored by this newsletter operator.'};
 }
-export async function loadSignupDescription(platform: Platform) {
-  const settings=await loadSignupSettings(platform);
+export async function loadSignupDescription(platform: Platform, saved?: Awaited<ReturnType<typeof loadSignupSettings>>, popup = false) {
+  const settings = saved ?? await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
-  return {...description,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
+  const kioskEnabled = !popup && settings.kioskEnabled;
+  return {...description,sms:popup ? undefined : description.sms,challengeEnabled:settings.challengeEnabled,kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,
+    disclosure:kioskEnabled ? JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel})
+      : popup ? JSON.stringify({disclosure:description.disclosure,popup:true}) : description.disclosure};
 }
 export async function limitedBody(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0)>8192) throw new Error('too_large');
@@ -37,11 +41,26 @@ export async function limitedBody(request: Request) {
 export function createSignupRoutes(service: ReturnType<typeof createAudienceService>, platform: Platform, db: D1Database) {
   const routes = new Hono();
   routes.get('/subscribe/info', async context => context.json(await loadSignupDescription(platform)));
+  routes.get('/subscribe/popup.js', async context => {
+    context.header('Cache-Control', 'no-store');
+    context.header('Vary', 'Origin');
+    context.header('X-Content-Type-Options', 'nosniff');
+    const site = context.req.header('Origin');
+    const settings = await loadSignupSettings(platform);
+    if (!site || !popupAllowed(settings, site)) return context.notFound();
+    context.header('Access-Control-Allow-Origin', site);
+    context.header('Content-Type', 'text/javascript; charset=utf-8');
+    return context.body(`'use strict';\n${signupPopupScript.trim()}(${settings.popupDismissDays});\n`);
+  });
   routes.post('/subscribe', async context => {
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
+    const site = context.req.query('popup');
+    const popup = site !== undefined;
     const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect('/subscribe?submitted=1', 303);
+    const settings = await loadSignupSettings(platform);
+    if (popup && !popupAllowed(settings, site)) return context.json({error:'popup_unavailable',detail:'This signup popup is no longer available.'},404);
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
-    const description = await loadSignupDescription(platform);
+    const description = await loadSignupDescription(platform, settings, popup);
     const refuse = (reason: SignupRefusalReason) => countSignupRefusal(db, description.kioskEnabled ? 'kiosk' : 'hosted', reason);
     const rateLimited = async (reason: SignupRefusalReason,retryAfter?:number) => {
       await badAttempt();await refuse(reason);
@@ -81,8 +100,8 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND
       (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000)) LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
     if(prior&&state!=='resubscribe')return success();
-    const optIn=await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
-    const confirmationRequired=state==='resubscribe'||optIn.mode==='double';
+    const optIn = popup ? undefined : await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
+    const confirmationRequired=state==='resubscribe'||optIn?.mode!=='single';
     const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:lookupId;
     const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,levels:capacity.levels});
     if(reservation.kind==='duplicate')return success();
@@ -92,9 +111,11 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     }
     const now=reservation.now;
     try {
+      const captureUrl = new URL('/subscribe', platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl);
+      if (popup) captureUrl.searchParams.set('popup', site);
       const captured=await service.capturePublicSignup({ contact: { email, displayName: parsed.data.displayName }, channel: 'email',
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
-        destinationJurisdiction: 'Not provided', captureMethod: description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:new URL('/subscribe', platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl).toString(),
+        destinationJurisdiction: 'Not provided', captureMethod: popup ? 'exit-intent-popup' : description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:captureUrl.toString(),
         captureIp: ip, consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
         confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now));
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}

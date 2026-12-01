@@ -1,0 +1,153 @@
+import {createServer} from 'node:http';
+import {AxeBuilder} from '@axe-core/playwright';
+import {expect, test, type Page} from '@playwright/test';
+import {openPage} from '../support/navigation';
+import {providerEdge} from './edge';
+import {installation, json, sender} from './harness';
+import {eventSigner} from './sendgrid-events';
+
+async function storefront(snippet: () => string) {
+  const server = createServer((_request, response) => {
+    response.writeHead(200, {'Content-Type': 'text/html'});
+    response.end(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Storefront</title><main><h1>Storefront</h1><button>Browse products</button></main>${snippet()}</html>`);
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Storefront did not start.');
+  return {url: `http://127.0.0.1:${address.port}`, close: () => new Promise<void>((resolve, reject) => {
+    server.closeAllConnections();
+    server.close(error => error ? reject(error) : resolve());
+  })};
+}
+
+async function exitAtTop(page: Page) {
+  await page.mouse.move(50, 50);
+  await page.mouse.move(50, -2);
+}
+
+test('[FORM-002] configured desktop exit popup contains focus, remembers dismissal and confirms a signup by email', async ({page, browser}) => {
+  const edge = await providerEdge();
+  const site = await installation(edge, eventSigner());
+  let snippet = '';
+  const allowed = await storefront(() => snippet);
+  const unlisted = await storefront(() => snippet);
+  const visitor = await browser.newContext({extraHTTPHeaders: {'CF-Connecting-IP': '192.0.2.178'}});
+  const shop = await visitor.newPage();
+  const loader = site.runtime.url + '/subscribe/popup.js';
+  const popupUrl = (origin: string) => '/subscribe?' + new URLSearchParams({popup: origin});
+  const dialog = shop.getByRole('dialog', {name: 'Newsletter signup'});
+  const frame = dialog.frameLocator('iframe');
+  const close = dialog.getByRole('button', {name: 'Close'});
+  const email = frame.getByLabel('Email address');
+  const submit = frame.getByRole('button', {name: 'Request confirmation'});
+  let frameLoads = 0;
+  shop.on('request', request => {
+    if (request.isNavigationRequest() && request.url() === site.runtime.url + popupUrl(allowed.url)) frameLoads++;
+  });
+
+  try {
+    const cookie = await site.open();
+    await json(await site.call('/api/settings/sender', {method:'PUT', cookie, body:sender}), 200);
+    await page.context().addCookies([{name:cookie.split('=')[0], value:cookie.split('=')[1], url:site.runtime.url}]);
+    await openPage(page, site.runtime.url + '/app/audience');
+    const settings = page.getByRole('form', {name:'Signup-form settings'});
+    await expect(settings.getByRole('checkbox', {name:'Enable desktop exit-intent popup'})).not.toBeChecked();
+    expect((await site.call('/subscribe/popup.js', {headers:{Origin:allowed.url}})).status).toBe(404);
+    // The popup always requires confirmation even if the standalone form is set to single opt-in.
+    await json(await site.call('/api/settings/opt-in/hosted', {method:'PUT', cookie, body:{mode:'single'}}), 200);
+    await settings.getByLabel('Allowed embed origins').fill(allowed.url);
+    await settings.getByRole('checkbox', {name:'Enable desktop exit-intent popup'}).check();
+    const days = 2;
+    await settings.getByLabel('Days to hide after dismissal').fill(String(days));
+    await settings.getByRole('button', {name:'Save signup settings'}).click();
+    const publishedSnippet = page.getByRole('textbox', {name:'Popup script', exact:true});
+    await expect(publishedSnippet).toBeVisible();
+    snippet = await publishedSnippet.inputValue();
+
+    const blocked = shop.waitForResponse(response => response.url() === loader);
+    await shop.goto(unlisted.url);
+    expect((await blocked).status()).toBe(404);
+    await exitAtTop(shop);
+    await expect(dialog).toHaveCount(0);
+    expect((await site.call(popupUrl(unlisted.url))).status).toBe(404);
+
+    const touch = await browser.newContext({isMobile:true, hasTouch:true, viewport:{width:390,height:844}});
+    try {
+      const phone = await touch.newPage();
+      await phone.goto(allowed.url);
+      await exitAtTop(phone);
+      await expect(phone.getByRole('dialog')).toHaveCount(0);
+    } finally { await touch.close(); }
+
+    const now = new Date();
+    await shop.clock.setFixedTime(now);
+    await shop.goto(allowed.url);
+    const browse = shop.getByRole('button', {name:'Browse products'});
+    await browse.focus();
+    await shop.mouse.move(50, 50);
+    await shop.mouse.move(-2, 50);
+    expect(frameLoads).toBe(0);
+    await exitAtTop(shop);
+    await expect(email).toBeVisible();
+    await expect(close).toBeFocused();
+    await shop.keyboard.press('Shift+Tab');
+    await expect(submit).toBeFocused();
+    await shop.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+    await shop.keyboard.press('Tab');
+    await expect(email).toBeFocused();
+    const audit = await new AxeBuilder({page:shop}).analyze();
+    expect(audit.violations.filter(result => result.impact === 'serious' || result.impact === 'critical')).toEqual([]);
+    await shop.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(browse).toBeFocused();
+    await shop.reload();
+    await exitAtTop(shop);
+    await expect(dialog).toHaveCount(0);
+    expect(frameLoads).toBe(1);
+    expect(edge.sends).toHaveLength(0);
+
+    await shop.clock.setFixedTime(new Date(now.getTime() + days * 86400000 + 1));
+    await shop.reload();
+    await exitAtTop(shop);
+    const destination = 'popup-reader@example.test';
+    await email.fill(destination);
+    await frame.getByRole('checkbox').check();
+    const sent = shop.waitForResponse(response => response.url() === site.runtime.url + popupUrl(allowed.url)
+      && response.request().method() === 'POST');
+    await submit.click();
+    expect((await sent).status()).toBe(202);
+    await expect(frame.getByRole('status')).toContainText('Request received');
+    const contact = () => site.call('/api/contacts/search?address=' + encodeURIComponent(destination), {cookie})
+      .then(response => json(response, 200)).then(result => result.contacts[0]);
+    expect(await contact()).toMatchObject({email:destination, emailStatus:'pending'});
+    const matching = edge.sends.filter(send => send.to === destination);
+    expect(matching).toHaveLength(1);
+    const content = matching[0].body.content.find((part: {type:string}) => part.type === 'text/plain').value;
+    const confirmation = /https:\/\/\S+\/consent\/confirm\/\S+/.exec(content);
+    expect(confirmation).not.toBeNull();
+    await shop.goto(site.local(confirmation![0]));
+    expect(await contact()).toMatchObject({emailStatus:'pending'});
+    await shop.getByRole('button', {name:'Confirm subscription'}).click();
+    await expect.poll(contact).toMatchObject({emailStatus:'subscribed'});
+
+    await shop.clock.setFixedTime(new Date(now.getTime() + days * 3 * 86400000));
+    await shop.goto(allowed.url);
+    await exitAtTop(shop);
+    await expect(dialog).toHaveCount(0);
+    expect(frameLoads).toBe(2);
+
+    await openPage(page, site.runtime.url + '/app/audience');
+    await expect(settings.getByLabel('Days to hide after dismissal')).toHaveValue(String(days));
+    await settings.getByRole('checkbox', {name:'Enable desktop exit-intent popup'}).uncheck();
+    await settings.getByRole('button', {name:'Save signup settings'}).click();
+    await expect(publishedSnippet).toHaveCount(0);
+    expect((await site.call('/subscribe/popup.js', {headers:{Origin:allowed.url}})).status).toBe(404);
+    expect(edge.unexpected).toEqual([]);
+  } finally {
+    await visitor.close();
+    await allowed.close(); await unlisted.close();
+    await site.runtime.close(); await edge.close();
+  }
+});

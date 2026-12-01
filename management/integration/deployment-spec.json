@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_signup_popup.sql",
+      "sha256": "01f5b7c88a13c4b2ef6deb839c36744a8d0d1d9d46a0bf7eba173ba5a3ba4cba",
+      "sql": "ALTER TABLE signup_settings ADD COLUMN popup_dismiss_days INTEGER\n  CHECK (popup_dismiss_days BETWEEN 1 AND 365);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

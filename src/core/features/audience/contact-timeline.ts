@@ -144,7 +144,7 @@ export async function readContactTimeline(db:D1Database, contactId:string, detai
   }
   for(const row of detail.consent) {
     const source=`${row.captureMethod} · ${captureSource(row.captureSource)}`;
-    if(['hosted-signup-form','kiosk','embedded-signup-form'].includes(row.captureMethod))add({id:`form:${row.id}`,kind:'form-submitted',detail:`${row.channel} · ${row.messageCategory}`,source},row.occurredAt);
+    if(['hosted-signup-form','kiosk','embedded-signup-form','exit-intent-popup'].includes(row.captureMethod))add({id:`form:${row.id}`,kind:'form-submitted',detail:`${row.channel} · ${row.messageCategory}`,source},row.occurredAt);
     add({id:`consent:${row.id}`,kind:'consent-captured',detail:`${row.channel} · ${row.messageCategory}`,source},row.occurredAt);
     if(row.confirmedAt)add({id:`confirmation:${row.id}`,kind:'consent-confirmed',detail:`${row.channel} · ${row.messageCategory}`,source},row.confirmedAt);
   }

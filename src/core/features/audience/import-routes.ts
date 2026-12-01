@@ -39,7 +39,16 @@ export function createAudienceImportRoutes(platform: Platform) {
     const origin=platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl;
     const url=new URL('/subscribe',origin).toString();
     const settings=await loadSignupSettings(platform);
-    return context.json({...await loadSignupDescription(platform),embedOrigins:settings.embedOrigins,url,embed:`<iframe src="${url}" title="Subscribe to the newsletter" width="100%" height="560" style="border:0"></iframe>`});
+    return context.json({
+      ...await loadSignupDescription(platform, settings),
+      embedOrigins:settings.embedOrigins,
+      url,
+      embed:`<iframe src="${url}" title="Subscribe to the newsletter" width="100%" height="560" style="border:0"></iframe>`,
+      popupDismissDays:settings.popupDismissDays ?? null,
+      popupEmbed:settings.popupDismissDays != null && settings.embedOrigins.length
+        ? `<script async src="${new URL('/subscribe/popup.js', origin)}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
+        : null,
+    });
   });
   routes.put('/audience/signup',async context=>{
     context.header('Cache-Control','no-store');

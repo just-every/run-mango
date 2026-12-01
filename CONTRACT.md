@@ -4053,8 +4053,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 8 | 100 | 98 | 206 |
-| All | 35 | 183 | 98 | 316 |
+| Target and push further | 8 | 101 | 97 | 206 |
+| All | 35 | 184 | 97 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4217,7 +4217,7 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `RESULT-008` | Recipients per outcome | target | partial | `tests/campaign-results/performance.journeys.ts` · `tests/campaign-results/recipient-method-journey.ts` · `tests/campaign-results/results.journeys.ts` · `tests/portability.spec.ts` | Message-bound link, one-click and signed SMS reply methods are retained with their first recorded time, shown in the recipient list and CSV and preserved as anonymous counts after erasure. Historical methods remain unknown. Flow messages and role masking remain absent; very large saved cohorts require CSV. |
 | `SCALE-001` | Capacity for the first buyer | target | partial | `seed.json` · `src/core/features/audience/import-limits.ts` | acceptance not yet met: A generated installation of 250,000 contacts with a year of order and activity events passes the MOVE-012 move-in, an exact review count within 60 seconds, a complete hand-off to the provider edge at the declared rate with no duplicate (SEND-001), and a segment update within SEG-002's time, with wall time and peak memory recorded against seed.json → limits; the per-email size floor is proved under BUILD-012, and the intake floor under FORM-008. |
 | `FORM-001` | Hosted and embedded signup | target | partial | `src/core/features/audience/signup-routes.ts` · `tests/audience-import/signup.spec.ts` — “CONT-003/009 public signup remains pending until single-use expiring confirmation and records source time method IP”; “CONT-007/009 signed SMS signup confirms once; linked STOP is durable and HELP/START cannot subscribe or duplicate replies” | The cited signup journey asserts pending consent, one confirmation, replay and expiry. It does not assert an embedded-origin refusal or absence of campaign/flow authority after submission; the old evidence set has no embed-origin journey. Missing public-door journey: “Hosted and embedded signup — complete acceptance”, covering the unasserted outcomes above. |
-| `FORM-002` | Popups, flyouts and full-page forms | target | missing |  | not implemented |
+| `FORM-002` | Popups, flyouts and full-page forms | target | partial | `tests/go-live/signup-popup.journeys.ts` | Operators can publish a desktop exit-intent newsletter popup using an asynchronous script for exact allowed origins, with a configurable dismissal period and browser-local signup suppression. The Chromium storefront journey covers focus containment, Escape, double opt-in and reload suppression at a test mail edge. Remaining: visual builder and brand kit, other form types, other targeting rules and storefront carriers, and suppression of identified subscribers. |
 | `FORM-003` | Multi-step capture and incentives | target | missing |  | not implemented |
 | `FORM-004` | Landing pages | target | missing |  | not implemented |
 | `FORM-005` | Form performance and tests | target | missing |  | not implemented |

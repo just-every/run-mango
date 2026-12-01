@@ -13,9 +13,12 @@
 
 .standalone-card { width: min(100%, 30rem); }
 .subscribe-page .standalone-card { width: min(100%, 36rem); }
+.subscribe-page--popup .simple-page__header { display: none; }
+.subscribe-page--popup .simple-page { align-content: start; padding: var(--sp-4); }
 .setup-page .standalone-card { width: min(100%, 42rem); }
 .mango-app .paper.standalone-card::before { inset: 12px -8px -9px 10px; }
 .mango-app .standalone-card .paper-face { padding: 44px 44px 40px; box-shadow: var(--ms-shadow-lift); }
+.mango-app.subscribe-page--popup .standalone-card .paper-face { padding: 24px; }
 /* The card is a letter: the mango stamp on its corner. */
 .mango-app .standalone-stamp { position: absolute; top: -16px; right: 28px; width: 56px; rotate: 6deg; }
 
