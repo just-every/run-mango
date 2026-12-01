@@ -1,4 +1,4 @@
-import {approvalPolicyEnabled, separateCampaignApprover} from '../auth/campaign-approval-policy';
+import {approvalPolicyEnabled, campaignDraftForReview, separateCampaignApprover} from '../auth/campaign-approval-policy';
 import {reputationGuard} from './reputation-guard';
 import {providerHoldGuard} from './provider-holds';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
@@ -275,7 +275,8 @@ export function createCampaignLifecycleRepository(database: Database) {
              SELECT 1 FROM campaign_revisions r JOIN campaigns c ON c.id = r.campaign_id
              WHERE r.id = ? AND r.campaign_id = ? AND r.state = 'draft' AND r.updated_at = ?
                AND c.updated_at = ? AND ${replaceGuard} AND ${senderGuard}
-               AND ${separateCampaignApprover} AND (NOT ${approvalPolicyEnabled} OR r.updated_at=?)
+               AND ${separateCampaignApprover}
+               AND (NOT ${approvalPolicyEnabled} OR (r.updated_at=? AND r.id=${campaignDraftForReview}))
                AND EXISTS(SELECT 1 FROM audience_source_authority WHERE id=1 AND generation=?)
                AND COALESCE((SELECT enabled FROM open_tracking_settings WHERE id=1),0)=?
                AND COALESCE((SELECT generation FROM open_tracking_settings WHERE id=1),0)=?

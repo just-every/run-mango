@@ -1,8 +1,8 @@
 import {expect,test} from '@playwright/test';
 
-import {openPage} from '../support/navigation';
+import {hydrated,openPage} from '../support/navigation';
 import {providerEdge} from './edge';
-import {availableTransport,confirmedContact,draftCampaign,installation,json,sender} from './harness';
+import {availableTransport,consent,draftCampaign,installation,json,sender} from './harness';
 import {eventSigner} from './sendgrid-events';
 
 test('[OPER-005] a second operator approves the exact saved campaign from the request',async ({browser}) => {
@@ -10,6 +10,8 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
   const site = await installation(edge,eventSigner(),{managed:'connected'});
   const ownerBrowser = await browser.newContext();
   const editorBrowser = await browser.newContext();
+  ownerBrowser.setDefaultTimeout(20_000);
+  editorBrowser.setDefaultTimeout(20_000);
   try {
     const ownerEmail = 'owner@example.test';
     const owner = await site.open(ownerEmail);
@@ -26,18 +28,27 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     const policy = settingsPage.getByRole('checkbox',{name:/two-person campaign approval/i});
     await expect(policy).toBeEnabled();
     await expect(policy).not.toBeChecked();
-    const changed = settingsPage.waitForResponse(r => new URL(r.url()).pathname===settings && r.request().method()==='PUT');
-    await policy.check();
-    expect((await changed).status()).toBe(200);
+    const [changed] = await Promise.all([
+      settingsPage.waitForResponse(r => new URL(r.url()).pathname===settings && r.request().method()==='PUT'),
+      policy.click(),
+    ]);
+    expect(changed.status(),await changed.text()).toBe(200);
     await expect(policy).toBeChecked();
 
     await site.control('/_golive/sender-evidence');
-    await confirmedContact(site,edge,owner,'reader@example.test','Newsletter Reader');
+    const reader = 'reader@example.test';
+    await availableTransport(site);
+    await json(await site.call('/api/contacts/consent',{method:'POST',cookie:owner,body:{
+      ...consent,contact:{email:reader,displayName:'Newsletter Reader'},occurredAt:new Date().toISOString(),
+    }}),201);
+    const confirmation = /https:\/\/\S+\/consent\/confirm\/\S+/.exec(edge.relaySends.at(-1)!.body.text)![0];
+    expect((await fetch(site.local(confirmation),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:'confirm=true'})).status).toBe(200);
     const name = 'Planting notes';
     const scheduled = new Date((await site.control('/_golive/clock')).now+2*3600_000);
     // The reviewer creates the draft. Who last saved it, rather than its
     // creator or requester role, determines who may approve it.
-    const campaign = await draftCampaign(site,owner,name,['reader@example.test'],scheduled);
+    const campaign = await draftCampaign(site,owner,name,[reader],scheduled);
     const api = `/api/campaigns/${campaign.campaignId}`;
     const reviewPath = `/app/campaigns/${campaign.campaignId}/review`;
     const draftPath = `/api/campaign-revisions/${campaign.revisionId}`;
@@ -104,11 +115,15 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     const notification = reviewPage.getByRole('region',{name:/campaigns requested for your approval/i}).getByRole('link',{name});
     await expect(notification).toHaveAttribute('href',newLink.pathname+newLink.search);
     await notification.click();
+    await hydrated(reviewPage);
     await expect(reviewPage.frameLocator('iframe[title="Saved email preview"]').locator('body')).toContainText('Plant the second batch next week.');
     await reviewPage.getByRole('button',{name:'Approve & schedule'}).click();
-    const approved = reviewPage.waitForResponse(r => new URL(r.url()).pathname===api+'/approve');
-    await reviewPage.getByRole('dialog').getByRole('button',{name:'Approve & schedule'}).click();
-    expect((await approved).status()).toBe(200);
+    const [approved] = await Promise.all([
+      reviewPage.waitForResponse(r => new URL(r.url()).pathname===api+'/approve'),
+      reviewPage.getByRole('alertdialog').getByRole('button',{name:'Approve & schedule'}).click(),
+    ]);
+    expect(approved.status(),await approved.text()).toBe(200);
+    await expect(reviewPage).toHaveURL(/\/scheduled$/);
     const scheduledCampaign = await json(await site.call(api,{cookie:owner}),200);
     expect(scheduledCampaign.campaign).toMatchObject({state:'scheduled',activeRevisionId:campaign.revisionId});
     expect(scheduledCampaign.revision.approvedByOperatorId).toBe('go-live-owner');

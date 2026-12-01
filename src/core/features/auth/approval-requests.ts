@@ -6,7 +6,7 @@ import {ulid} from '@/core/shared/ids';
 
 import {currentApprovalRequest, sendApprovalRequestMail} from './approval-request-mail';
 import {approvalReviewLink} from './approval-review-link';
-import {activeProductOperators, approvalPolicyEnabled, campaignApprovalRestriction, eligibleCampaignReviewer} from './campaign-approval-policy';
+import {activeProductOperators, approvalPolicyEnabled, campaignApprovalRestriction, campaignDraftForReview, eligibleCampaignReviewer} from './campaign-approval-policy';
 import type {AuthVariables} from './routes';
 
 export function approvalRequestRoutes(platform: Platform, campaigns: Pick<ReturnType<typeof createCampaignService>, 'review'>) {
@@ -23,12 +23,14 @@ export function approvalRequestRoutes(platform: Platform, campaigns: Pick<Return
   });
 
   routes.get('/campaigns/:id/approval-requests', async c => {
-    const rows = (await db.prepare(`SELECT a.entity_id AS revisionId,a.occurred_at AS requestedAt,o.display_name AS operator,a.detail_json AS detailJson,
-      CAST(substr(a.operation_key,length('approval-request:' || a.entity_id || ':')+1) AS INTEGER) AS savedAt
+    const savedAt = c.req.query('savedAt') ?? null;
+    if (savedAt !== null && !/^\d+$/.test(savedAt)) return c.json({error:'invalid_request'},400);
+    const rows = (await db.prepare(`SELECT a.entity_id AS revisionId,a.occurred_at AS requestedAt,o.display_name AS operator,a.detail_json AS detailJson
       FROM lifecycle_audit_entries a LEFT JOIN operators o ON o.id=a.actor_id
       JOIN campaign_revisions v ON v.id=a.entity_id WHERE v.campaign_id=? AND a.action='campaign.approval-requested'
-      ORDER BY a.occurred_at DESC LIMIT 10`).bind(c.req.param('id'))
-      .all<{revisionId:string;requestedAt:number;operator:string|null;detailJson:string;savedAt:number}>()).results;
+        AND (? IS NULL OR a.operation_key='approval-request:' || v.id || ':' || ?)
+      ORDER BY a.occurred_at DESC LIMIT 10`).bind(c.req.param('id'),savedAt,savedAt)
+      .all<{revisionId:string;requestedAt:number;operator:string|null;detailJson:string}>()).results;
     return c.json({requests:rows.map(({detailJson,...entry}) => ({...entry, blockedHosts:JSON.parse(detailJson).blockedHosts??[]}))});
   });
 
@@ -45,11 +47,10 @@ export function approvalRequestRoutes(platform: Platform, campaigns: Pick<Return
     if (savedAt !== undefined && savedAt !== version) return c.json({error:'stale_revision'},409);
     const key = `approval-request:${revisionId}:${version}`, now = Date.now();
     const guard = `v.id=? AND v.updated_at=? AND c.id=? AND v.state='draft' AND c.state IN ('draft','scheduled')
-      AND v.id=(SELECT current.id FROM campaign_revisions current WHERE current.campaign_id=c.id AND current.state='draft'
-        ORDER BY (current.id=c.active_revision_id) DESC,current.version DESC LIMIT 1)`;
+      AND v.id=${campaignDraftForReview}`;
     const target = `${eligibleCampaignReviewer} AND n.id<>? AND n.id<>v.last_editor_operator_id`;
     const saved = [revisionId,version,campaignId], targetValues = [actor];
-    const detail = JSON.stringify({campaignId,revisionId,savedAt:version,blockedHosts:review.blockedHosts.map(({host}) => ({host}))});
+    const detail = JSON.stringify({campaignId,revisionId,blockedHosts:review.blockedHosts.map(({host}) => ({host}))});
     const [state, , , requestRows] = await db.batch<{enabled:number;eligible:number;requestId:string}>([
       db.prepare(`SELECT ${approvalPolicyEnabled} AS enabled, EXISTS(SELECT 1 FROM ${activeProductOperators} WHERE ${target}) AS eligible
         FROM campaign_revisions v JOIN campaigns c ON c.id=v.campaign_id WHERE ${guard}`).bind(...targetValues,...saved),

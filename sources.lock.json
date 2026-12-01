@@ -3791,11 +3791,11 @@
       "executable": false
     },
     "src/core/features/auth/approval-request-mail.ts": {
-      "sha256": "4a2685d7548ac427b8ec892cb70a61b6f059fc35656b50d1ecf62804fac1619a",
+      "sha256": "cf1b889b59e232e2c1a0be75aebaddebcdb8ac3709c31cf4e045620da4b6289d",
       "executable": false
     },
     "src/core/features/auth/approval-requests.ts": {
-      "sha256": "7d499a6db1f38b949f868d2a70bcd3a63e8ea47a3312109d88cdd9cceb884a9b",
+      "sha256": "d380affd17facfcb24f0661e735eeb7fda328835669c91a5b94f54086462d872",
       "executable": false
     },
     "src/core/features/auth/approval-review-link.ts": {
@@ -3807,7 +3807,7 @@
       "executable": false
     },
     "src/core/features/auth/campaign-approval-policy.ts": {
-      "sha256": "5e1d9957faf0177345fdc01b01c738c0569515e13a6704e65f3c93ffeb7c5d4b",
+      "sha256": "c0f364960a4995df9426f03d184a4f02841cd2b2319567908af90c411aa461be",
       "executable": false
     },
     "src/core/features/auth/contact-actions.ts": {
@@ -3875,7 +3875,7 @@
       "executable": false
     },
     "src/core/features/auth/ui/approval-requests.tsx": {
-      "sha256": "ca3ba3f92cf3d72e0d32b6468fedf5949474479aa4be6fa6b1a09adc4712131f",
+      "sha256": "a077b3c32ea12e752b62e0a5e12ff5ff30f4b8fc92e85aec05b5dc8733a3beb0",
       "executable": false
     },
     "src/core/features/auth/ui/campaign-approval-setting.tsx": {
@@ -5255,7 +5255,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/campaign-repository.ts": {
-      "sha256": "7250b8a49c98c611ec8489f25d0c3d1f48edf45e9b61f9d99eb2adca57cd98a3",
+      "sha256": "88d01656b95b057380e6320a408db013c54b7392029ca6d6adeea192c6f38a7f",
       "executable": false
     },
     "src/core/features/lifecycle/checks-preparation.ts": {
@@ -9411,7 +9411,7 @@
       "executable": false
     },
     "tests/go-live/campaign-approval-policy.journeys.ts": {
-      "sha256": "26b88a46407db0e343bbebabb7d33395bdfceb393dcf810fd913d8d24f773035",
+      "sha256": "d46c99ceec297b40228f9ece614652c514f9952baf5081d5a9f00fe52c2ec265",
       "executable": false
     },
     "tests/go-live/cancellation-journey.ts": {

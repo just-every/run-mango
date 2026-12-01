@@ -4,7 +4,7 @@ import {ProviderDeferredError} from '@/core/shared/provider-deferred-error';
 import type {Platform} from '@/core/shared/platform';
 
 import {approvalReviewLink} from './approval-review-link';
-import {activeProductOperators, approvalPolicyEnabled, eligibleCampaignReviewer} from './campaign-approval-policy';
+import {activeProductOperators, approvalPolicyEnabled, campaignDraftForReview, eligibleCampaignReviewer} from './campaign-approval-policy';
 
 export const currentApprovalRequest = `JOIN lifecycle_audit_entries a ON a.id=m.request_id
   JOIN campaign_revisions v ON v.id=a.entity_id
@@ -12,15 +12,15 @@ export const currentApprovalRequest = `JOIN lifecycle_audit_entries a ON a.id=m.
   WHERE a.action='campaign.approval-requested' AND ${approvalPolicyEnabled}
     AND v.state='draft' AND c.state IN ('draft','scheduled')
     AND a.operation_key='approval-request:' || v.id || ':' || v.updated_at
-    AND v.id=(SELECT current.id FROM campaign_revisions current
-      WHERE current.campaign_id=c.id AND current.state='draft'
-      ORDER BY (current.id=c.active_revision_id) DESC,current.version DESC LIMIT 1)`;
+    AND v.id=${campaignDraftForReview}`;
+const eligibleNoticeRecipient = `EXISTS(SELECT 1 FROM ${activeProductOperators}
+  WHERE n.id=m.operator_id AND ${eligibleCampaignReviewer})`;
 
 export async function sendApprovalRequestMail(platform: Platform, requestId?: string) {
   const {config, database} = platform;
   const db = database.$client;
   const notices = (await db.prepare(`SELECT m.delivery_id AS id FROM campaign_approval_notices m
-    ${currentApprovalRequest} AND m.status='pending' AND m.retry_at<=? AND (? IS NULL OR m.request_id=?)
+    ${currentApprovalRequest} AND ${eligibleNoticeRecipient} AND m.status='pending' AND m.retry_at<=? AND (? IS NULL OR m.request_id=?)
     ORDER BY m.retry_at,m.delivery_id LIMIT 20`).bind(Date.now(),requestId??null,requestId??null).all<{id:string}>()).results;
   if (!notices.length) return;
 
@@ -30,7 +30,7 @@ export async function sendApprovalRequestMail(platform: Platform, requestId?: st
     const notice = await db.prepare(`UPDATE campaign_approval_notices SET status='handoff-unknown'
       WHERE delivery_id=? AND status='pending' AND retry_at<=? AND EXISTS (
         SELECT 1 FROM campaign_approval_notices m ${currentApprovalRequest} AND m.delivery_id=?
-        AND EXISTS(SELECT 1 FROM ${activeProductOperators} WHERE n.id=m.operator_id AND ${eligibleCampaignReviewer})
+        AND ${eligibleNoticeRecipient}
       )
       RETURNING
         (SELECT n.email FROM oa_operators n WHERE n.id=operator_id) AS email,

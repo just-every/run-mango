@@ -7,7 +7,6 @@ import {usePermissions} from './permissions';
 
 type ApprovalRequest = {
   revisionId:string;
-  savedAt:number;
   operator:string|null;
   requestedAt:number;
   blockedHosts:Array<{host:string}>;
@@ -48,7 +47,7 @@ export function ApprovalRequests({campaignId,revisionId,savedAt,editable,dirty,s
     }
   }
 
-  const latest = resource.data?.requests.find(row => row.revisionId===revisionId && (!editable || row.savedAt===savedAt));
+  const latest = resource.data?.requests.find(row => row.revisionId===revisionId);
   if (!latest && !showRequest && !notice) return null;
   return <div className="notice-note">
     {latest ? <p>Approval requested by {latest.operator??'an operator'} on {formatDate(new Date(latest.requestedAt).toISOString())}.</p> : null}

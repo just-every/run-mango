@@ -10,6 +10,10 @@ import {effectiveRole} from './product-roles';
 import type {AuthVariables} from './routes';
 
 export const approvalPolicyEnabled = 'EXISTS(SELECT 1 FROM campaign_approval_policy WHERE id=1 AND enabled=1)';
+// Match the campaign review's active draft or the latest editable replacement.
+export const campaignDraftForReview = `(SELECT draft.id FROM campaign_revisions draft
+  WHERE draft.campaign_id=c.id AND draft.state='draft'
+  ORDER BY (draft.id=c.active_revision_id) DESC,draft.version DESC LIMIT 1)`;
 export const activeProductOperators = `oa_operators n JOIN operators p ON p.id=n.id
   LEFT JOIN operator_product_roles r ON r.operator_id=n.id`;
 const reviewerRoles = productRoles.filter(role => hasPermission(role, 'campaign.approve')).map(role => `'${role}'`).join(',');
