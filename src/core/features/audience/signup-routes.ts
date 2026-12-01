@@ -12,6 +12,7 @@ import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
 import { signupNetwork, reserveSignupAllowance, verifySignupChallenge } from './signup-security';
+import { activeSignupGuide } from './signup-guides';
 
 const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional() });
 export function signupDescription(platform: Platform, frequencyDisclosure = 'Occasional newsletters') {
@@ -23,8 +24,12 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
 export async function loadSignupDescription(platform: Platform) {
   const settings=await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
+  const guide = settings.kioskEnabled ? null : await activeSignupGuide(platform.database.$client);
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
-  return {...description,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
+  const disclosure = settings.kioskEnabled
+    ? JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel})
+    : guide ? JSON.stringify({disclosure:description.disclosure,guideId:guide.id}) : description.disclosure;
+  return {...description,guide,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure};
 }
 export async function limitedBody(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0)>8192) throw new Error('too_large');
@@ -36,7 +41,10 @@ export async function limitedBody(request: Request) {
 }
 export function createSignupRoutes(service: ReturnType<typeof createAudienceService>, platform: Platform, db: D1Database) {
   const routes = new Hono();
-  routes.get('/subscribe/info', async context => context.json(await loadSignupDescription(platform)));
+  routes.get('/subscribe/info', async context => {
+    context.header('Cache-Control', 'no-store');
+    return context.json(await loadSignupDescription(platform));
+  });
   routes.post('/subscribe', async context => {
     const isJson = (context.req.header('content-type') ?? '').includes('application/json');
     const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect('/subscribe?submitted=1', 303);
@@ -82,7 +90,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000)) LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
     if(prior&&state!=='resubscribe')return success();
     const optIn=await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
-    const confirmationRequired=state==='resubscribe'||optIn.mode==='double';
+    const confirmationRequired=Boolean(description.guide)||state==='resubscribe'||optIn.mode==='double';
     const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:lookupId;
     const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,levels:capacity.levels});
     if(reservation.kind==='duplicate')return success();
@@ -96,7 +104,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
         destinationJurisdiction: 'Not provided', captureMethod: description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:new URL('/subscribe', platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl).toString(),
         captureIp: ip, consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
-        confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now));
+        confirmationRequired, signupGuideId: description.guide?.id, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now));
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {

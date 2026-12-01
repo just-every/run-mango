@@ -73,7 +73,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/audience\/bulk(?:\/|$)/.test(p))return 'settings.manage';
   if (read && p === '/api/audience/signup/refusals') return 'form.manage';
   if (/^\/api\/audience\/(?:signup-allowance|signup-limits)(?:\/|$)/.test(p)) return 'settings.manage';
-  if (/^\/api\/(?:forms(?:\/[^/]+(?:\/(?:publish|kiosk))?)?|audience\/signup)$/.test(p)) return 'form.manage';
+  if (/^\/api\/(?:forms(?:\/[^/]+(?:\/(?:publish|kiosk))?)?|audience\/signup(?:\/guide)?)$/.test(p)) return 'form.manage';
   if (/^\/api\/audience\/segments(?:\/[^/]+)?$/.test(p)) return read ? 'segment.read' : 'segment.manage';
   if (/^\/api\/reusable-email-blocks(?:\/[^/]+(?:\/(?:place|placements))?)?$/.test(p)) return read ? 'campaign.read' : 'draft.write';
   if (p === '/api/campaigns/export') return 'audience.export';

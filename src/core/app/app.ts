@@ -43,6 +43,7 @@ import { createIntegrationService } from '@/core/features/integrations/service';
 import { createIntegrationApiRoutes, createIntegrationSettingsRoutes } from '@/core/features/integrations/routes';
 import { createAudienceImportRoutes } from '@/core/features/audience/import-routes';
 import { createSignupRoutes } from '@/core/features/audience/signup-routes';
+import { createSignupGuideRoutes } from '@/core/features/audience/signup-guides';
 import { createPortabilityRoutes } from '@/core/features/portability/routes';
 import { createMediaRoutes } from '@/core/features/campaign-assets/media-routes';
 import { createCampaignAssetRoutes } from '@/core/features/campaign-assets/upload-routes';
@@ -322,7 +323,7 @@ export function createApp(
       editorEligible: editorConfigured && await authService.isNativeOwner(context.req.raw)});
   });
   app.route('/', createPublicAuthRoutes(authService, { secureCookie }));
-  app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client));
+  app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client,platform.blobs));
   app.route('/', createSenderCheckRoutes(platform));
   app.route('/', createSignupRoutes(audienceService, platform, environment.DB));
   app.route('/', createSmsSignupRoutes(platform,audienceService));
@@ -398,6 +399,7 @@ export function createApp(
   app.route('/api', createContactBulkRoutes(platform));
   app.route('/api', createAudienceRoutes(audienceService,environment.DB,platform,environment));
   app.route('/api', createAudienceImportRoutes(platform));
+  app.route('/api', createSignupGuideRoutes(platform));
   app.route('/api', optInRoutes(platform));
   app.route('/api', analyticsSettingsRoutes(platform));
   app.route('/api', signupCapacityRoutes(platform));

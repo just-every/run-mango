@@ -31,6 +31,7 @@ import {
   publicActionTokens,
   publicTokenRateLimits,
   smsComplianceReplies,
+  signupGuideEntitlements,
   survivingOptOuts,
 } from './schema';
 
@@ -258,6 +259,18 @@ export function createAudienceRepository(database: Database) {
         .then((rows) => rows[0]);
     },
 
+    async findConfirmedSignupGuide(confirmationId: string, digest: string, now: Date) {
+      return database.$client.prepare(`SELECT guide.id, guide.filename FROM consent_confirmations c
+        JOIN consent_evidence e ON e.id=c.consent_evidence_id AND e.contact_id=c.contact_id
+        JOIN signup_guide_entitlements g ON g.guide_id=e.signup_guide_id AND g.contact_id=c.contact_id
+        JOIN signup_guides guide ON guide.id=g.guide_id
+        JOIN contact_email_addresses a ON a.email=e.destination AND a.contact_id=c.contact_id
+        JOIN contacts owner ON owner.id=c.contact_id AND owner.merge_lock IS NULL
+        WHERE c.id=? AND c.token_digest=? AND c.channel='email' AND c.confirmed_at IS NOT NULL AND c.expires_at>?
+          AND e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at=c.confirmed_at`)
+        .bind(confirmationId, digest, now.getTime()).first<{id: string; filename: string}>();
+    },
+
     async confirmConsentAtomic(confirmation: typeof consentConfirmations.$inferSelect, evidence: typeof consentEvidence.$inferSelect, destinationHash: string, now: Date, confirmationIp?: string) {
       const email = confirmation.channel === 'email';
       const status = email ? contacts.emailStatus : contacts.smsStatus;
@@ -289,6 +302,9 @@ export function createAudienceRepository(database: Database) {
           sql`${listGrowthEvents.id} IN (SELECT event_id FROM list_growth_attribution WHERE contact_id=${confirmation.contactId} AND evidence_id=${evidence.id})`)),
         database.insert(contactHistory).select(sql`SELECT ${`${evidence.id}_confirmed`},${confirmation.contactId},'consent-confirmed',${`${confirmation.channel} confirmation completed.`},${now.getTime()},${now.getTime()},${now.getTime()} WHERE ${eligible}`).onConflictDoNothing(),
         database.insert(contactHistory).select(sql`SELECT ${`${evidence.id}_resubscribed`},${confirmation.contactId},'resubscribed',${`${confirmation.channel} subscription restored by the recipient's confirmation.`},${now.getTime()},${now.getTime()},${now.getTime()} WHERE ${eligible} AND ${publicResubscribe}`).onConflictDoNothing(),
+        ...(email && evidence.signupGuideId ? [database.insert(signupGuideEntitlements)
+          .select(sql`SELECT ${confirmation.contactId},${evidence.signupGuideId},${now.getTime()} WHERE ${eligible}`)
+          .onConflictDoNothing()] : []),
         database.update(consentConfirmations).set({confirmedAt:now,updatedAt:now}).where(and(eq(consentConfirmations.id,confirmation.id),eligible)),
         database.delete(contactSuppressions).where(and(eq(contactSuppressions.destinationHash,destinationHash),eq(contactSuppressions.channel,confirmation.channel),sql.raw(recipientSuppressionSql),publicResubscribe,sql`EXISTS(SELECT 1 FROM consent_confirmations WHERE id=${confirmation.id} AND confirmed_at=${now.getTime()})`)),
       ]);
@@ -516,6 +532,10 @@ export function createAudienceRepository(database: Database) {
         await database.update(contactPhones).set({ contactId: survivorContactId, updatedAt: occurredAt }).where(eq(contactPhones.id, phone.id));
       }
       await database.$client.batch([
+        database.$client.prepare(`INSERT INTO signup_guide_entitlements(contact_id,guide_id,created_at)
+          SELECT ?,guide_id,created_at FROM signup_guide_entitlements WHERE contact_id=?
+          ON CONFLICT(contact_id,guide_id) DO UPDATE SET created_at=min(created_at,excluded.created_at)`).bind(survivorContactId,mergedContactId),
+        database.$client.prepare('DELETE FROM signup_guide_entitlements WHERE contact_id=?').bind(mergedContactId),
         database.$client.prepare(`UPDATE move_in_contact_history SET has_history=max(has_history,COALESCE((SELECT has_history FROM move_in_contact_history other WHERE other.archive_id=move_in_contact_history.archive_id AND other.contact_id=?),0)) WHERE contact_id=?`).bind(mergedContactId,survivorContactId),
         database.$client.prepare('DELETE FROM move_in_contact_history WHERE contact_id=? AND archive_id IN (SELECT archive_id FROM move_in_contact_history WHERE contact_id=?)').bind(mergedContactId,survivorContactId),
         database.$client.prepare('UPDATE move_in_contact_history SET contact_id=? WHERE contact_id=?').bind(survivorContactId,mergedContactId),

@@ -243,6 +243,13 @@
       "clauses": [
         "FORM-009"
       ]
+    },
+    {
+      "id": "hosted-signup-guide",
+      "description": "Operators can offer a private PDF on the hosted email form. Readers review and consent first, then may add their name. Explicit email confirmation unlocks the private attachment and records one entitlement per contact and guide.",
+      "clauses": [
+        "FORM-003"
+      ]
     }
   ],
   "nonGoals": [
@@ -818,6 +825,8 @@
       "image/webp"
     ],
     "maxCampaignAssetPixelsPerSide": 4096,
+    "maxSignupGuideBytes": 5242880,
+    "allowedSignupGuideContentTypes": ["application/pdf"],
     "maxEmailHtmlBytes": 102400,
     "maxSmsSegmentsPerRecipientStep": 3,
     "emailHandoffsPerMinute": 3000,

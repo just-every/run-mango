@@ -275,12 +275,12 @@ export function createAudienceService(
   }
 
   // Public reconsent creates evidence without relaxing the existing channel state.
-  async function capturePublicSignup(input: ConsentCapture, now = new Date()) {
+  async function capturePublicSignup(input: ConsentCapture & {signupGuideId?: string}, now = new Date()) {
     const manual=input.optInPolicy?.mode?.point==='manual' && Boolean(input.optInPolicy.operator) && input.optInPolicy.allowResubscribe===false;
     if (input.channel !== 'email' || !await (manual?canCaptureManualEmail:canCapturePublicEmail)(input.contact.email ?? '')) return undefined;
     const destination = canonicalEmail(input.contact.email)!;
-    const publicInput = {...input, confirmationRequired: input.confirmationRequired!==false || (!manual && await publicSignupState(destination)==='resubscribe')};
-    const values = consentValues(publicInput, ulid(now.getTime()), destination, now);
+    const publicInput = {...input, confirmationRequired: Boolean(input.signupGuideId) || input.confirmationRequired!==false || (!manual && await publicSignupState(destination)==='resubscribe')};
+    const values = {...consentValues(publicInput, ulid(now.getTime()), destination, now), signupGuideId: input.signupGuideId};
     const captured = await repository.capturePublicSignupAtomic(values, await hashDestination(destination), input.contact.displayName, input.captureIp,input.optInPolicy);
     if (!captured) return undefined;
     const evidence = await repository.getConsent(values.id);
@@ -429,7 +429,19 @@ export function createAudienceService(
     }
     const contact = await repository.confirmConsentAtomic(confirmation, evidence, await hashDestination(evidence.destination), now, confirmationIp);
     if (!contact) return { kind: 'blocked-by-later-opt-out' as const };
-    return { kind: 'confirmed' as const, contact };
+    return { kind: 'confirmed' as const, contact, signupGuideId: evidence.signupGuideId };
+  }
+
+  async function confirmedSignupGuide(token: string, now = new Date()) {
+    const verified = await requiredDependencies().publicTokens.verifyPublicToken(token, 'consent-confirmation');
+    if (!verified) return { kind: 'invalid' as const };
+    const digest = await sha256(token);
+    const guide = await repository.findConfirmedSignupGuide(verified.id, digest, now);
+    return guide ? { kind: 'available' as const, guide, digest } : { kind: 'invalid' as const };
+  }
+
+  async function takeSignupGuideAllowance(digest: string, now = new Date()) {
+    return await repository.takePublicTokenAllowance(digest, now) <= publicTokenAllowance;
   }
 
   async function issueMarketingUnsubscribe(input: { contactId: string; channel: Channel; recipientStepId: string; expiresAt: Date }, now = new Date()) {
@@ -655,6 +667,8 @@ export function createAudienceService(
     capturePublicSignup,
     previewConsentConfirmation,
     confirmConsent,
+    confirmedSignupGuide,
+    takeSignupGuideAllowance,
     issueUnsubscribeToken,
     issueMarketingUnsubscribe,
     previewUnsubscribeToken,

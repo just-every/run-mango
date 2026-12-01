@@ -79,11 +79,11 @@ export function createPublicCaptureWriter(database: Database) {
         .bind(`${id}_captured`, ...ownerValues, `email consent captured through ${evidence.captureMethod}.`, occurred, occurred, occurred, ...guard),
       db.prepare(`INSERT INTO consent_evidence(id,contact_id,channel,destination,brand_or_legal_sender,sms_program,message_category,
         frequency_disclosure,destination_jurisdiction,capture_method,capture_source,consent_text,consent_version,occurred_at,
-        confirmation_required,confirmed_at,created_at,updated_at)
-        SELECT ?,${owner},'email',?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${eligible} RETURNING id`)
+        confirmation_required,confirmed_at,created_at,updated_at,signup_guide_id)
+        SELECT ?,${owner},'email',?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${eligible} RETURNING id`)
         .bind(id, ...ownerValues, destination, evidence.brandOrLegalSender, evidence.messageCategory, evidence.frequencyDisclosure,
           evidence.destinationJurisdiction, evidence.captureMethod, evidence.captureSource, evidence.consentText, evidence.consentVersion,
-          occurred, evidence.confirmationRequired?1:0, evidence.confirmedAt?.getTime()??null, now, now, ...guard),
+          occurred, evidence.confirmationRequired?1:0, evidence.confirmedAt?.getTime()??null, now, now, evidence.signupGuideId ?? null, ...guard),
     );
     const evidenceIndex=statements.length-1;
     if(single)statements.push(

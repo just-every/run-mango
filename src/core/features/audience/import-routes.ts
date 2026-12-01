@@ -13,6 +13,7 @@ import type { Platform } from '@/core/shared/platform';
 import { createAudienceImportService, audienceImportContext } from './import-service';
 import { defaultMapping, presetStatuses } from './import-types';
 import { loadSignupDescription } from './signup-routes';
+import { activeSignupGuide } from './signup-guides';
 import { AudienceCsvUnavailable } from './import-opt-out-lines';
 import { importConflict } from './import-conflict';
 import { recordActivity } from '@/core/features/auth/activity-record';
@@ -39,7 +40,9 @@ export function createAudienceImportRoutes(platform: Platform) {
     const origin=platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl;
     const url=new URL('/subscribe',origin).toString();
     const settings=await loadSignupSettings(platform);
-    return context.json({...await loadSignupDescription(platform),embedOrigins:settings.embedOrigins,url,embed:`<iframe src="${url}" title="Subscribe to the newsletter" width="100%" height="560" style="border:0"></iframe>`});
+    const description=await loadSignupDescription(platform);
+    const guide=settings.kioskEnabled ? await activeSignupGuide(platform.database.$client) : description.guide;
+    return context.json({...description,guide,embedOrigins:settings.embedOrigins,url,embed:`<iframe src="${url}" title="Subscribe to the newsletter" width="100%" height="560" style="border:0"></iframe>`});
   });
   routes.put('/audience/signup',async context=>{
     context.header('Cache-Control','no-store');
