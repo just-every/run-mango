@@ -262,7 +262,8 @@ export function createAudienceRepository(database: Database) {
     async findConfirmedSignupGuide(confirmationId: string, digest: string, now: Date) {
       return database.$client.prepare(`SELECT guide.id, guide.filename FROM consent_confirmations c
         JOIN consent_evidence e ON e.id=c.consent_evidence_id AND e.contact_id=c.contact_id
-        JOIN signup_guide_entitlements g ON g.guide_id=e.signup_guide_id AND g.contact_id=c.contact_id
+        JOIN signup_guide_requests r ON r.consent_evidence_id=e.id
+        JOIN signup_guide_entitlements g ON g.guide_id=r.guide_id AND g.contact_id=c.contact_id
         JOIN signup_guides guide ON guide.id=g.guide_id
         JOIN contact_email_addresses a ON a.email=e.destination AND a.contact_id=c.contact_id
         JOIN contacts owner ON owner.id=c.contact_id AND owner.merge_lock IS NULL
@@ -302,8 +303,8 @@ export function createAudienceRepository(database: Database) {
           sql`${listGrowthEvents.id} IN (SELECT event_id FROM list_growth_attribution WHERE contact_id=${confirmation.contactId} AND evidence_id=${evidence.id})`)),
         database.insert(contactHistory).select(sql`SELECT ${`${evidence.id}_confirmed`},${confirmation.contactId},'consent-confirmed',${`${confirmation.channel} confirmation completed.`},${now.getTime()},${now.getTime()},${now.getTime()} WHERE ${eligible}`).onConflictDoNothing(),
         database.insert(contactHistory).select(sql`SELECT ${`${evidence.id}_resubscribed`},${confirmation.contactId},'resubscribed',${`${confirmation.channel} subscription restored by the recipient's confirmation.`},${now.getTime()},${now.getTime()},${now.getTime()} WHERE ${eligible} AND ${publicResubscribe}`).onConflictDoNothing(),
-        ...(email && evidence.signupGuideId ? [database.insert(signupGuideEntitlements)
-          .select(sql`SELECT ${confirmation.contactId},${evidence.signupGuideId},${now.getTime()} WHERE ${eligible}`)
+        ...(email ? [database.insert(signupGuideEntitlements)
+          .select(sql`SELECT ${confirmation.contactId},guide_id,${now.getTime()} FROM signup_guide_requests WHERE consent_evidence_id=${evidence.id} AND ${eligible}`)
           .onConflictDoNothing()] : []),
         database.update(consentConfirmations).set({confirmedAt:now,updatedAt:now}).where(and(eq(consentConfirmations.id,confirmation.id),eligible)),
         database.delete(contactSuppressions).where(and(eq(contactSuppressions.destinationHash,destinationHash),eq(contactSuppressions.channel,confirmation.channel),sql.raw(recipientSuppressionSql),publicResubscribe,sql`EXISTS(SELECT 1 FROM consent_confirmations WHERE id=${confirmation.id} AND confirmed_at=${now.getTime()})`)),

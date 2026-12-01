@@ -4,6 +4,7 @@ import { openPage } from '../support/navigation';
 import { availableTransport, installation, json, sender } from './harness';
 import { providerEdge } from './edge';
 import { eventSigner } from './sendgrid-events';
+import { eraseHttp } from '../audience-import/erase';
 
 // A one-page PDF with an empty page and a valid cross-reference table.
 const guide = Buffer.from(`%PDF-1.4
@@ -124,6 +125,10 @@ test('[FORM-003] a hosted signup releases a private guide after explicit email c
     await openPage(signup, site.runtime.url + '/subscribe');
     await expect(signup.getByText(filename)).toHaveCount(0);
     expect((await reader.request.get(downloadUrl)).status()).toBe(200);
+    expect((await eraseHttp(site, cookie, contact.id)).state).toBe('complete');
+    expect(await entitlements()).toEqual([]);
+    expect(await site.rows('SELECT consent_evidence_id FROM signup_guide_requests')).toEqual([]);
+    expect((await reader.request.get(downloadUrl)).status()).toBe(404);
   } finally {
     await reader.close();
     await site.runtime.close();

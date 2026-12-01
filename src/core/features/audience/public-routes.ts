@@ -50,8 +50,9 @@ export function createAudiencePublicRoutes(service: ReturnType<typeof createAudi
     const result = await service.confirmConsent(params.data.token, new Date(), context.req.header('CF-Connecting-IP'));
     if (result.kind === 'already-confirmed') return messagePage(context, 410, { ...alreadyUsed, text: 'It cannot change your current subscription status.' });
     if (result.kind === 'confirmed') {
+      const download = await service.confirmedSignupGuide(params.data.token);
       return messagePage(context, 200, { title: 'Subscription confirmed', heading: 'Subscription confirmed', text: 'Your consent has been recorded.', mark: 'posted',
-        links: result.signupGuideId ? guideLink(params.data.token) : undefined });
+        links: download.kind === 'available' ? guideLink(params.data.token) : undefined });
     }
     return invalidLink(context);
   });

@@ -280,8 +280,8 @@ export function createAudienceService(
     if (input.channel !== 'email' || !await (manual?canCaptureManualEmail:canCapturePublicEmail)(input.contact.email ?? '')) return undefined;
     const destination = canonicalEmail(input.contact.email)!;
     const publicInput = {...input, confirmationRequired: Boolean(input.signupGuideId) || input.confirmationRequired!==false || (!manual && await publicSignupState(destination)==='resubscribe')};
-    const values = {...consentValues(publicInput, ulid(now.getTime()), destination, now), signupGuideId: input.signupGuideId};
-    const captured = await repository.capturePublicSignupAtomic(values, await hashDestination(destination), input.contact.displayName, input.captureIp,input.optInPolicy);
+    const values = consentValues(publicInput, ulid(now.getTime()), destination, now);
+    const captured = await repository.capturePublicSignupAtomic(values, await hashDestination(destination), input.contact.displayName, input.captureIp,input.optInPolicy,input.signupGuideId);
     if (!captured) return undefined;
     const evidence = await repository.getConsent(values.id);
     const contact = evidence && await repository.getContact(evidence.contactId);
@@ -429,7 +429,7 @@ export function createAudienceService(
     }
     const contact = await repository.confirmConsentAtomic(confirmation, evidence, await hashDestination(evidence.destination), now, confirmationIp);
     if (!contact) return { kind: 'blocked-by-later-opt-out' as const };
-    return { kind: 'confirmed' as const, contact, signupGuideId: evidence.signupGuideId };
+    return { kind: 'confirmed' as const, contact };
   }
 
   async function confirmedSignupGuide(token: string, now = new Date()) {

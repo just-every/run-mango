@@ -11,7 +11,7 @@ import {manualEmailEligibility} from './manual-email-policy';
  * writes share the D1 transaction that checks the destination's current state. */
 export function createPublicCaptureWriter(database: Database) {
   const db = database.$client;
-  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority}) => {
+  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority}, signupGuideId?: string) => {
     const {id, contactId, destination} = evidence, now = evidence.createdAt.getTime(), occurred = evidence.occurredAt.getTime();
     const single=evidence.confirmationRequired===false;
     const manual=policy?.mode?.point==='manual' && Boolean(policy.operator) && policy.allowResubscribe===false;
@@ -79,13 +79,16 @@ export function createPublicCaptureWriter(database: Database) {
         .bind(`${id}_captured`, ...ownerValues, `email consent captured through ${evidence.captureMethod}.`, occurred, occurred, occurred, ...guard),
       db.prepare(`INSERT INTO consent_evidence(id,contact_id,channel,destination,brand_or_legal_sender,sms_program,message_category,
         frequency_disclosure,destination_jurisdiction,capture_method,capture_source,consent_text,consent_version,occurred_at,
-        confirmation_required,confirmed_at,created_at,updated_at,signup_guide_id)
-        SELECT ?,${owner},'email',?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${eligible} RETURNING id`)
+        confirmation_required,confirmed_at,created_at,updated_at)
+        SELECT ?,${owner},'email',?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${eligible} RETURNING id`)
         .bind(id, ...ownerValues, destination, evidence.brandOrLegalSender, evidence.messageCategory, evidence.frequencyDisclosure,
           evidence.destinationJurisdiction, evidence.captureMethod, evidence.captureSource, evidence.consentText, evidence.consentVersion,
-          occurred, evidence.confirmationRequired?1:0, evidence.confirmedAt?.getTime()??null, now, now, evidence.signupGuideId ?? null, ...guard),
+          occurred, evidence.confirmationRequired?1:0, evidence.confirmedAt?.getTime()??null, now, now, ...guard),
     );
     const evidenceIndex=statements.length-1;
+    // Bind the offered guide only when this transaction captured new evidence.
+    if (signupGuideId) statements.push(db.prepare(`INSERT INTO signup_guide_requests(consent_evidence_id,guide_id)
+      SELECT id,? FROM consent_evidence WHERE id=? AND confirmation_required=1 AND changes()=1`).bind(signupGuideId,id));
     if(single)statements.push(
       db.prepare(`UPDATE contacts SET email_status='subscribed',email_status_at=CASE WHEN email_status='subscribed' THEN email_status_at ELSE ? END,last_activity_at=MAX(COALESCE(last_activity_at,0),?),updated_at=?
         WHERE changes()=1 AND id=(SELECT contact_id FROM consent_evidence WHERE id=? AND confirmation_required=0) AND email_status NOT IN ('unsubscribed','suppressed')`).bind(occurred,occurred,now,id),

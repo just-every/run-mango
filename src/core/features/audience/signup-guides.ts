@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import { readCapped, uploadedFile } from '@/core/api/capped-body';
+import { hasPermission, productRoles } from '@/core/features/auth/permissions';
+import { effectiveRole } from '@/core/features/auth/product-roles';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import { senderWriteAuthority, senderWriteGuard, SenderAuthorityChanged } from '@/core/features/settings/sender-authority';
 import type { Platform } from '@/core/shared/platform';
@@ -9,6 +11,11 @@ import { ulid } from '@/core/shared/ids';
 const maxBytes = 5 * 1024 * 1024;
 export const signupGuideContentType = 'application/pdf';
 export const signupGuideKey = (id: string) => `signup-guides/${id}.pdf`;
+
+const formManagers = productRoles.filter(role => hasPermission(role, 'form.manage'));
+const formManageGuard = `EXISTS(SELECT 1 FROM oa_operators n JOIN operators p ON p.id=n.id
+  LEFT JOIN operator_product_roles r ON r.operator_id=n.id WHERE n.id=? AND n.status='active'
+  AND ${effectiveRole} IN (${formManagers.map(() => '?').join(',')}))`;
 
 export function activeSignupGuide(db: D1Database) {
   return db.prepare('SELECT id,filename FROM signup_guides WHERE active=1').first<{id: string; filename: string}>();
@@ -61,8 +68,9 @@ export function createSignupGuideRoutes(platform: Platform) {
       const now = Date.now(), auditId = ulid(now);
       const results = await db.batch([
         db.prepare(`INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)
-          SELECT ?,?,'signup-form','newsletter',?,'operator',?,'{}',?,? WHERE ${senderWriteGuard} RETURNING id`)
-          .bind(auditId, auditId, upload ? 'signup.guide.published' : 'signup.guide.withdrawn', operator.id, now, now, authority.sessionId, authority.operatorId, authority.version, now),
+          SELECT ?,?,'signup-form','newsletter',?,'operator',?,'{}',?,? WHERE ${senderWriteGuard} AND ${formManageGuard} RETURNING id`)
+          .bind(auditId, auditId, upload ? 'signup.guide.published' : 'signup.guide.withdrawn', operator.id, now, now,
+            authority.sessionId, authority.operatorId, authority.version, now, operator.id, ...formManagers),
         db.prepare('UPDATE signup_guides SET active=0 WHERE active=1 AND EXISTS(SELECT 1 FROM lifecycle_audit_entries WHERE id=?)').bind(auditId),
         ...(upload ? [db.prepare(`INSERT INTO signup_guides(id,filename,active,created_at)
           SELECT ?,?,1,? WHERE EXISTS(SELECT 1 FROM lifecycle_audit_entries WHERE id=?)

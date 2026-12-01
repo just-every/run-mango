@@ -98,7 +98,6 @@ export const consentEvidence = sqliteTable(
     consentVersion: text('consent_version').notNull(),
     occurredAt: integer('occurred_at', { mode: 'timestamp_ms' }).notNull(),
     confirmationRequired: integer('confirmation_required', { mode: 'boolean' }).notNull(),
-    signupGuideId: text('signup_guide_id'),
     confirmedAt: integer('confirmed_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),

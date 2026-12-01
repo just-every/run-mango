@@ -6,7 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { portabilityRuntime } from './portability/runtime.mjs';
 import { runCommand } from '../scripts/installer/run-command.mjs';
-import { readArchive } from '../src/vendor/base/portability/index.mjs';
+import { readArchive, sha256 } from '../src/vendor/base/portability/index.mjs';
 import { platformTable } from '../src/vendor/base/portability/bookkeeping.mjs';
 import { stageArchive } from './portability/flows';
 import { png } from './support/images';
@@ -55,6 +55,9 @@ export const walk0 = async () => {
     if(file==='0081_imported_engagement.sql')await db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at) VALUES('prior-upgrade','prior@example.test','Prior data','unsubscribed','never-subscribed',1,1)").run();
     if(file==='0090_analytics_tagging.sql')await db.batch([db.prepare("INSERT INTO campaigns(id,state,active_revision_id,created_at,updated_at) VALUES('synthetic-mango-old-campaign','draft','synthetic-mango-old-revision',1,1)"),db.prepare("INSERT INTO campaign_revisions(id,campaign_id,version,state,name,email_subject,email_body,email_text,sms_body,sender_name,from_email,created_at,updated_at) VALUES('synthetic-mango-old-revision','synthetic-mango-old-campaign',1,'draft','Historic draft','Historic subject','<p>Historic</p>','Historic','','Mango','sender@example.test',1,1)")]);
     if(file==='0089_signup_capacity.sql')await db.prepare("INSERT INTO signup_settings(id,frequency_disclosure,updated_by,updated_at) VALUES('newsletter','Monthly','portable-operator',1)").run();
+    if(file==='0112_signup_guides.sql')await db.prepare(`INSERT INTO consent_evidence(id,contact_id,channel,destination,brand_or_legal_sender,message_category,
+      frequency_disclosure,destination_jurisdiction,capture_method,capture_source,consent_text,consent_version,occurred_at,confirmation_required,confirmed_at,created_at,updated_at)
+      VALUES('prior-guide-migration','prior-upgrade','email','prior@example.test','Mango','newsletter','Monthly','AU','hosted-signup-form','Hosted','Yes','v1',1,1,2,1,2)`).run();
     if(file==='0087_paid_state_authority.sql') await db.batch([
       db.prepare("INSERT INTO paid_subscriptions(subscription_id,customer_id,contact_id,state,stripe_status,tax_amount,currency,state_event_id,state_at,created_at,updated_at) VALUES('synthetic-mango-21','synthetic-mango-22','prior-upgrade','active','active',80,'usd','synthetic-mango-23',1,1,1)"),
       db.prepare("INSERT INTO commerce_receipts(id,digest,received_at) VALUES('synthetic-mango-24','synthetic-mango-25',1)")]);
@@ -62,6 +65,8 @@ export const walk0 = async () => {
   try {
     expect(await source.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     expect(await source.db.prepare("SELECT display_name FROM contacts WHERE id='prior-upgrade'").first()).toEqual({display_name:'Prior data'});
+    expect(await source.db.prepare("SELECT confirmed_at FROM consent_evidence WHERE id='prior-guide-migration'").first()).toEqual({confirmed_at:2});
+    expect((await source.db.prepare('SELECT * FROM signup_guide_requests').all()).results).toEqual([]);
     expect((await source.db.prepare('SELECT count(*) n FROM imported_engagement_facts').first()).n).toBe(0);
     const openingProperties=JSON.stringify({synthetic_mango_1491_date:'2026-04-15',synthetic_mango_1492_money:'$1,234.56',synthetic_mango_1493_date:'yesterday'});
     await source.db.prepare("INSERT INTO integration_contact_profiles(contact_id,fields_json,tags_json) VALUES('prior-upgrade',?,'[]')").bind(openingProperties).run();
@@ -119,6 +124,13 @@ export const walk0 = async () => {
     expect(followup.status).toBe(201);const followupDraft=await followup.json();
     const bytes = Uint8Array.from([0, 255, 127, 1]);
     await source.bucket.put('campaigns/original.png', bytes, { httpMetadata: { contentType: 'image/png' }, customMetadata: { label: 'Original' } });
+    const guideId = await sha256(bytes), guideObject = `signup-guides/${guideId}.pdf`;
+    await source.bucket.put(guideObject, bytes, {httpMetadata: {contentType: 'application/pdf'}});
+    await source.db.batch([
+      source.db.prepare('INSERT INTO signup_guides(id,filename,active,created_at) VALUES(?,?,1,1)').bind(guideId,'Garden guide.pdf'),
+      source.db.prepare("INSERT INTO signup_guide_requests(consent_evidence_id,guide_id) VALUES('prior-guide-migration',?)").bind(guideId),
+      source.db.prepare("INSERT INTO signup_guide_entitlements(contact_id,guide_id,created_at) VALUES('prior-upgrade',?,2)").bind(guideId),
+    ]);
     const image = png(5, 4);
     const form = new FormData();
     form.append('file', new Blob([image]), 'original.png');
@@ -185,6 +197,12 @@ export const walk0 = async () => {
     expect(await target.db.prepare('SELECT host FROM link_host_exclusions WHERE host=?').bind('legacy.example.test').first()).toEqual({host:'legacy.example.test'});
     expect(await target.db.prepare('SELECT capture_method,capture_source,confirmation_required FROM consent_evidence WHERE id=?').bind(handEvidence.id).first()).toEqual({capture_method:'operator-recorded',capture_source:handEvidence.captureSource,confirmation_required:0});
     expect(await target.db.prepare("SELECT challenge_enabled,frequency_disclosure FROM signup_settings WHERE id='newsletter'").first()).toEqual({challenge_enabled:1,frequency_disclosure:'Monthly'});
+    expect(await target.db.prepare('SELECT filename FROM signup_guides WHERE id=? AND active=1').bind(guideId).first()).toEqual({filename:'Garden guide.pdf'});
+    expect(await target.db.prepare('SELECT consent_evidence_id FROM signup_guide_requests WHERE guide_id=?').bind(guideId).first()).toEqual({consent_evidence_id:'prior-guide-migration'});
+    expect(await target.db.prepare('SELECT contact_id FROM signup_guide_entitlements WHERE guide_id=?').bind(guideId).first()).toEqual({contact_id:'prior-upgrade'});
+    const restoredGuide = await target.bucket.get(guideObject);
+    expect(restoredGuide?.httpMetadata.contentType).toBe('application/pdf');
+    expect(new Uint8Array(await restoredGuide!.arrayBuffer())).toEqual(bytes);
     expect((await target.db.prepare('SELECT * FROM imported_engagement_facts ORDER BY id').all()).results).toEqual(importedFacts);
     expect((await target.db.prepare('SELECT * FROM move_in_contact_history ORDER BY id').all()).results).toEqual(importedCoverage);
     expect((await target.db.prepare('SELECT * FROM contact_property_definitions ORDER BY key').all()).results).toEqual(propertyDefinitions);
