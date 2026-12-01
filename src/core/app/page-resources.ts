@@ -20,8 +20,7 @@ function pathsFor(pathname: string, search: string, role: AuthenticatedOperator[
       for (const key of ['state', 'channel']) if (input.get(key)) filters.set(key, input.get(key)!);
       const view = input.get('view'), date = input.get('date');
       const calendar = view === 'week' || view === 'month' ? [campaignCalendarPath(view, isCalendarDate(date) ? date : undefined)] : [];
-      return [`/api/campaigns${filters.size ? `?${filters}` : ''}`, '/api/campaign-starters', '/api/decision-desk', '/api/sponsorship-slots', ...calendar]
-        .filter(path => hasPermission(role, requiredPermission('GET', path)));
+      return [`/api/campaigns${filters.size ? `?${filters}` : ''}`, '/api/campaign-starters', '/api/decision-desk', ...calendar];
     }
     case '/app/audience': return ['/api/audience', '/api/audience/segments', '/api/audience/signup',
       ...(hasPermission(role, 'settings.manage') ? ['/api/audience/referrals'] : [])];
