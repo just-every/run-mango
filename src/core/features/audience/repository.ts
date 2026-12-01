@@ -211,23 +211,26 @@ export function createAudienceRepository(database: Database) {
 
     async lastQualifyingActivity(contactId: string, now: Date) {
       const row = await database.$client.prepare(`SELECT MAX(at) at FROM (
-        SELECT CASE WHEN e.confirmed_at<=? THEN e.confirmed_at
-          WHEN l.time_quality IN ('OPTIN_TIME','CONFIRM_TIME') AND a.revoked_at IS NULL AND l.evidence_at<=? THEN l.evidence_at END at
-        FROM consent_evidence e LEFT JOIN incumbent_consent_links l ON l.id=e.id LEFT JOIN consent_attestations a ON a.id=l.attestation_id WHERE e.contact_id=?
-        UNION ALL SELECT occurred_at FROM contact_history WHERE contact_id=? AND kind IN ('consent-captured','consent-confirmed','opt-out') AND occurred_at<=?
-        UNION ALL SELECT c.occurred_at FROM link_click_facts c JOIN recipient_steps r ON r.id=c.recipient_step_id WHERE r.contact_id=? AND c.automated=0 AND c.occurred_at<=?
-        UNION ALL SELECT f.occurred_at FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=? AND f.kind='click' AND f.occurred_at<=? AND a.state='applied'
-        UNION ALL SELECT purchased_at FROM commerce_orders WHERE contact_id=? AND qualifying=1 AND purchased_at<=?
-      )`).bind(now.getTime(),now.getTime(),contactId,contactId,now.getTime(),contactId,now.getTime(),contactId,now.getTime(),contactId,now.getTime()).first<{at:number|null}>();
+        SELECT CASE WHEN e.confirmed_at<=?2 THEN e.confirmed_at
+          WHEN l.time_quality IN ('OPTIN_TIME','CONFIRM_TIME') AND a.revoked_at IS NULL AND l.evidence_at<=?2 THEN l.evidence_at END at
+        FROM consent_evidence e LEFT JOIN incumbent_consent_links l ON l.id=e.id LEFT JOIN consent_attestations a ON a.id=l.attestation_id WHERE e.contact_id=?1
+        UNION ALL SELECT occurred_at FROM contact_history WHERE contact_id=?1
+          AND kind IN ('consent-captured','consent-confirmed','opt-out','incumbent-click','incumbent-order') AND occurred_at<=?2
+        UNION ALL SELECT c.occurred_at FROM link_click_facts c JOIN recipient_steps r ON r.id=c.recipient_step_id WHERE r.contact_id=?1 AND c.automated=0 AND c.occurred_at<=?2
+        UNION ALL SELECT f.occurred_at FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=?1 AND f.kind='click' AND f.occurred_at<=?2 AND a.state='applied' AND a.applied_at<=?2
+        UNION ALL SELECT purchased_at FROM commerce_orders WHERE contact_id=?1 AND qualifying=1 AND purchased_at<=?2
+      )`).bind(contactId,now.getTime()).first<{at:number|null}>();
       return row?.at == null ? undefined : new Date(row.at);
     },
 
     async importedHistoryWindow(contactId:string,now:Date,cutoff:number) {
-      const coverage=await database.$client.prepare(`SELECT min(a.applied_at) started, max(h.has_history) hasHistory FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id WHERE h.contact_id=? AND a.state='applied' AND a.applied_at<=?`)
-        .bind(contactId,now.getTime()).first<{started:number|null;hasHistory:number|null}>();
+      const coverage=await database.$client.prepare(`SELECT min(a.applied_at) started, max(h.has_history) hasHistory,
+        EXISTS (SELECT 1 FROM contact_history WHERE contact_id=?1 AND kind IN ('incumbent-click','incumbent-order','incumbent-open') AND occurred_at<=?2) hasSourceHistory
+        FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id WHERE h.contact_id=?1 AND a.state='applied' AND a.applied_at<=?2`)
+        .bind(contactId,now.getTime()).first<{started:number|null;hasHistory:number|null;hasSourceHistory:number}>();
       const opens=await database.$client.prepare(`SELECT 1 FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=? AND a.state='applied' AND f.kind='open' AND f.occurred_at>=? AND f.occurred_at<=? LIMIT 1`)
         .bind(contactId,cutoff,now.getTime()).first();
-      return {noHistory:coverage?.started!=null&&!coverage.hasHistory&&coverage.started>cutoff,importedOpens:Boolean(opens)};
+      return {noHistory:coverage?.started!=null&&!coverage.hasHistory&&!coverage.hasSourceHistory&&coverage.started>cutoff,importedOpens:Boolean(opens)};
     },
 
     /** Use original activity times and give contacts with no history a full initial window. */
@@ -257,10 +260,10 @@ export function createAudienceRepository(database: Database) {
       ) OR EXISTS (
         SELECT 1 FROM contacts c CROSS JOIN move_in WHERE c.id=?1 AND (
           (move_in.has_history=0 AND move_in.started_at>?2)
-          OR (move_in.started_at IS NULL AND c.created_at>?2 AND c.created_at<=?3 AND NOT EXISTS (
-            SELECT 1 FROM contact_history WHERE contact_id=?1 AND kind IN ('incumbent-click','incumbent-order','incumbent-open')
-              AND occurred_at<=?3
-          ))
+          OR (move_in.started_at IS NULL AND c.created_at>?2 AND c.created_at<=?3)
+        ) AND NOT EXISTS (
+          SELECT 1 FROM contact_history WHERE contact_id=?1 AND kind IN ('incumbent-click','incumbent-order','incumbent-open')
+            AND occurred_at<=?3
         )
       )`).bind(contactId,cutoff,now.getTime()).first();
       return Boolean(row);

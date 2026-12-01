@@ -12,19 +12,21 @@ export function createDormancyRoutes(platform:Platform) {
   routes.get('/settings/audience-exclusions',async c=>c.json({policy:await installationDormancyPolicy(db)}));
   for(const campaign of [false,true]) {
     routes.put(campaign?'/campaigns/:id/dormancy':'/settings/audience-exclusions',async c=>{
-      const schema=campaign?z.object({revisionId:z.string().min(1),policy:campaignInactivityPolicySchema}).strict():z.object({policy:dormancyPolicySchema.omit({includeOpenOnly:true})}).strict();
+      const schema=campaign?z.object({revisionId:z.string().min(1),expectedUpdatedAt:z.string().datetime().optional(),policy:campaignInactivityPolicySchema}).strict():z.object({policy:dormancyPolicySchema.omit({includeOpenOnly:true})}).strict();
       const input=schema.safeParse(await c.req.json().catch(()=>null));
       if(!input.success)return c.json({error:'invalid_dormancy_policy'},400);
       const policy={...input.data.policy,includeOpenOnly:'includeOpenOnly' in input.data.policy?input.data.policy.includeOpenOnly:false};
       const revisionId='revisionId' in input.data?input.data.revisionId:undefined;
+      const expectedUpdatedAt='expectedUpdatedAt' in input.data&&typeof input.data.expectedUpdatedAt==='string'
+        ?Date.parse(input.data.expectedUpdatedAt):null;
       try {
         const actor=c.get('operator').id,authority=await senderWriteAuthority(platform,c.req.raw,actor),at=Date.now(),key=crypto.randomUUID();
         const allowed=campaign?"'owner','admin','manager'":"'owner','admin'";
         const roleGuard=`EXISTS(SELECT 1 FROM oa_operators n JOIN operators p ON p.id=n.id LEFT JOIN operator_product_roles r ON r.operator_id=n.id WHERE n.id=? AND n.status='active' AND ${effectiveRole} IN (${allowed}))`;
         const guard=`${senderWriteGuard} AND ${roleGuard}`;
         const values=[authority.sessionId,actor,authority.version,at,actor];
-        const campaignGuard=campaign?" AND EXISTS(SELECT 1 FROM campaign_revisions r JOIN campaigns c ON c.active_revision_id=r.id WHERE r.id=? AND c.id=? AND c.state='draft' AND r.state='draft')":'';
-        const scoped=campaign?[revisionId,c.req.param('id')]:[];
+        const campaignGuard=campaign?" AND EXISTS(SELECT 1 FROM campaign_revisions r JOIN campaigns c ON c.active_revision_id=r.id WHERE r.id=? AND c.id=? AND c.state='draft' AND r.state='draft' AND r.updated_at=coalesce(?,r.updated_at))":'';
+        const scoped=campaign?[revisionId,c.req.param('id'),expectedUpdatedAt]:[];
         const policyJson=JSON.stringify(policy);
         const statements=[db.prepare(`INSERT INTO lifecycle_audit_entries(id,operation_key,actor_type,actor_id,action,entity_type,entity_id,detail_json,occurred_at,created_at)
           SELECT ?,?,'operator',?,?,?, ?,?,?,? WHERE ${guard}${campaignGuard}`)

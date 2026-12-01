@@ -4,6 +4,7 @@ import type { FieldErrors } from '@/core/app/client/ui/field-errors';
 import { authoredLinks } from '../authoring-content';
 import { authoredEditorHtml, authoredHtmlTemplate } from './editor-html';
 import { AudienceRuleEditor } from './audience-rule-editor';
+import type { CampaignInactivityPolicy } from '@/core/features/audience/dormancy-policy';
 import type { DraftComposition, DraftLink, DraftScalarField, DraftStep } from './draft-composition';
 
 import { CompositionContentFields } from './composition-content-fields';
@@ -13,6 +14,7 @@ import { CompositionStepFields } from './composition-step-fields';
 export function CampaignCompositionEditor({
   campaignId,
   draft,
+  inactivityPolicy,
   savedEmailBody,
   mediaOrigin,
   busy,
@@ -23,6 +25,7 @@ export function CampaignCompositionEditor({
 }: {
   campaignId: string;
   draft: DraftComposition;
+  inactivityPolicy: CampaignInactivityPolicy;
   /** The saved revision's body, so the design import summary can say whether the import is saved. */
   savedEmailBody: string;
   /** The deployment's own origin, where its campaign images are served (CAMP-012). */
@@ -70,7 +73,7 @@ export function CampaignCompositionEditor({
       <CompositionContentFields campaignId={campaignId} busy={busy} draft={draft} savedEmailBody={savedEmailBody} mediaOrigin={mediaOrigin} setField={setField} />
 <label><input type="checkbox" checked={draft.trackingEnabled} onChange={event=>onChange({...draft,trackingEnabled:event.target.checked})}/> Track link clicks</label>
       <SegmentPicker draft={draft} onChange={onChange} />
-      <AudienceRuleEditor draft={draft} onChange={onChange} />
+      <AudienceRuleEditor draft={draft} onChange={onChange} inactivityPolicy={inactivityPolicy} />
       <CompositionLinkFields links={draft.links} setLink={setLink} busy={busy} addLink={() => onChange({...draft, links: [...draft.links, {label: '', destinationUrl: ''}]})} removeLink={index => {const template=authoredHtmlTemplate(draft.emailBody);for(const anchor of template.content.querySelectorAll('a')) if(anchor.getAttribute('href')===draft.links[index].destinationUrl) anchor.replaceWith(document.createTextNode(anchor.textContent??''));onChange({...draft,emailBody:authoredEditorHtml(template), links: draft.links.filter((_link, itemIndex) => itemIndex !== index)});}} />
       <CompositionStepFields steps={draft.steps} setSteps={steps=>onChange({...draft,steps})} />
       </fieldset>

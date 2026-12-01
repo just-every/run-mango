@@ -1995,8 +1995,8 @@ Core · target · **partial** · Rules D-2
 4. Imported clicks and orders use original times, imported opens count for nothing, and a no-history contact’s 180-day window starts at completed move-in.
 5. Review shows the unengaged count and exclusion against imported engagement history.
 
-**Evidence.** `tests/move-in/engaged-only.journeys.ts`
-**Gap.** Campaign review saves an opt-in Engaged only policy and counts unengaged contacts separately. Approval preserves the policy and dispatch rechecks it using original activity times. The clock-controlled journey covers imported clicks, opens, move-in grace, an expiring click, and unchanged contact and consent records. Flow-message choices and operator-approved re-permission suppression remain open.
+**Evidence.** `tests/move-in/engaged-only.journeys.ts` · `tests/portability.spec.ts`
+**Gap.** Campaign review saves an opt-in Engaged only policy and counts unengaged contacts separately in the live estimate and saved review. Approval preserves the reviewed policy and dispatch rechecks it using original activity times. The clock-controlled journey covers imported clicks, opens and orders, move-in grace, an expiring click, and unchanged contact and consent records. The portability journey covers restoration of the campaign option. Flow-message choices and operator-approved re-permission suppression remain open.
 
 #### CONT-021 — US privacy requests
 

@@ -12,6 +12,7 @@ import type { LifecycleApp } from './types';
 const identifier = z.object({ id: z.string().min(1), token: z.string().min(32).optional() });
 const approvalBody = z.object({
   revisionId: z.string().min(1),
+  expectedUpdatedAt: z.string().datetime().optional(),
   idempotencyKey: z.string().min(16).max(200),
 });
 const testSendBody = z.object({
@@ -67,6 +68,7 @@ export function registerLifecycleHttpRoutes(
     const result = await approval.approve({
       campaignId: params.data.id,
       revisionId: body.data.revisionId,
+      expectedUpdatedAt: body.data.expectedUpdatedAt,
       idempotencyKey: body.data.idempotencyKey,
       operatorId: actor,
     });

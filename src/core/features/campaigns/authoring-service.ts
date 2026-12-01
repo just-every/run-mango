@@ -17,6 +17,7 @@ import { adoptProposal } from './adopt-proposal';
 import type { DraftComposition } from './draft-composition';
 import { authoringSourceIssues } from './authoring-source-status';
 import { ProposalAudienceUnavailable } from '@/core/features/proposals/unavailable';
+import type {AuthoringAudience} from './authoring-audience';
 
 export function createAuthoringService(platform: Platform, runtime: LifecycleRuntime, store: ReturnType<typeof createStoreService>) {
   const composition = createCampaignCompositionRepository(platform.database, {publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true});
@@ -50,12 +51,14 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       return repository.transition(id,'dismissed',operatorId,reason,new Date());
     },
     adopt: (id: string, operatorId: string) => adoptProposal(platform.database, id, operatorId, defaults(),{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true}),
-    async audience(draft: {inclusionRuleJson:string; exclusionRulesJson:string; channels:('email'|'sms')[]; stepCounts?:{email:number;sms:number}}) {
+    async audience(draft: AuthoringAudience) {
       const unavailableCounts = {candidateCount:null, excludedCount:null, eligibleCount:null, channelCounts:null};
       const channels = [...new Set(draft.channels)];
       // Existing channel-only API clients request one step for each selected channel.
       const stepCounts = draft.stepCounts ?? {email:Number(channels.includes('email')),sms:Number(channels.includes('sms'))};
-      const result=await evaluateAudience(runtime,createLifecycleRepository(platform.database),{...draft,channels},new Date());
+      const result=await evaluateAudience(runtime,createLifecycleRepository(platform.database),{
+        ...draft, channels, dormancyPolicyJson:JSON.stringify(draft.inactivityPolicy),
+      },new Date());
       const {audience,candidates,exclusionCounts,blockingEligibility}=result;
       if(audience.status!=='ok') return {status:audience.status,...unavailableCounts,detail:'sourceIssues' in audience && audience.sourceIssues?.length
         ? authoringSourceIssues(audience.sourceIssues)

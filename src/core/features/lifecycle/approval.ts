@@ -37,6 +37,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
     async approve(input: {
       campaignId: string;
       revisionId: string;
+      expectedUpdatedAt?: string;
       operatorId: string;
       idempotencyKey: string;
       now?: Date;
@@ -60,6 +61,9 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         return { kind: 'approved' as const, revisionDigest: digest, idempotent: true };
       }
       if (snapshot.revision.state !== 'draft') return { kind: 'conflict' as const, detail: 'Revision is immutable after approval.' };
+      if (input.expectedUpdatedAt && snapshot.revision.updatedAt.getTime() !== Date.parse(input.expectedUpdatedAt)) {
+        return {kind:'conflict' as const,detail:'The saved revision changed. Reload it and review the current audience before approving.'};
+      }
       const linkedProposal=await runtime.platform.database.$client.prepare('SELECT c.proposal_id,p.state,p.send_by_at FROM campaigns c LEFT JOIN proposals p ON p.id=c.proposal_id WHERE c.id=?').bind(snapshot.campaign.id).first<{proposal_id:string|null;state:string|null;send_by_at:number|null}>();
       if (linkedProposal?.proposal_id && (linkedProposal.state !== 'proposed' || !linkedProposal.send_by_at || linkedProposal.send_by_at <= now.getTime())) return {kind:'conflict' as const,detail:'Only an unexpired proposed suggestion can be approved.'};
 

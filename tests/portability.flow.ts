@@ -107,6 +107,11 @@ export const walk0 = async () => {
     const importedCoverage=(await source.db.prepare('SELECT * FROM move_in_contact_history ORDER BY id').all()).results;
     const draft = await source.call('/api/campaigns' , { method: 'POST', cookie: source.cookie, body: { mode: 'blank' } });
     expect(draft.status).toBe(201);
+    const {campaignId, revisionId} = await draft.clone().json();
+    const policyChange = await source.call(`/api/campaigns/${campaignId}/dormancy`, {method:'PUT', cookie:source.cookie, body:{
+      revisionId, policy:{...JSON.parse((await (await source.call(`/api/campaigns/${campaignId}/review`, {cookie:source.cookie})).json()).revision.dormancyPolicyJson), engagedOnly:true},
+    }});
+    expect(policyChange.status).toBe(200);
     const reusable=await source.call('/api/campaign-templates',{method:'POST',cookie:source.cookie,body:{revisionId:(await draft.clone().json()).revisionId,name:'Portable newsletter template'}});
     expect(reusable.status).toBe(201);
     const portableReusable=await source.call('/api/reusable-email-blocks',{method:'POST',cookie:source.cookie,body:{name:'synthetic-mango-154 footer',block:{html:'<p>synthetic-mango-154 reusable footer</p>'}}});expect(portableReusable.status).toBe(201);const portableBlock=await portableReusable.json();
@@ -149,6 +154,7 @@ export const walk0 = async () => {
     expect(original.some(row=>row.table==='consent_attestations'&&row.row.source_name==='Klaviyo — synthetic-mango-150.csv')).toBe(true);
     expect(original.some(row=>row.table==='campaign_templates'&&row.row.name==='synthetic-mango-150-template')).toBe(true);
     expect(original.some(row=>row.table==='contact_history'&&row.row.kind==='incumbent-order'&&row.row.occurred_at===Date.parse('2026-03-02T00:00:00Z'))).toBe(true);
+    expect(JSON.parse(original.find(row=>row.table==='campaign_revisions'&&row.row.id===revisionId).row.dormancy_policy_json).engagedOnly).toBe(true);
     expect(original.some(row=>row.table==='flow_draft_revisions'&&JSON.parse(row.row.graph_json).name===flowDraft.name)).toBe(true);
     expect(original.some(row => row.table === 'campaign_templates' && row.row.name === 'Portable newsletter template')).toBe(true);
     expect(original.some(row=>row.table==='reusable_email_blocks'&&row.row.id===portableBlock.id)).toBe(true);expect(original.some(row=>row.table==='reusable_email_block_placements'&&row.row.block_id===portableBlock.id)).toBe(true);
@@ -201,6 +207,9 @@ export const walk0 = async () => {
     expect((await target.call('/api/operator', { cookie: target.cookie })).status).toBe(200);
     const restoredFollowup=await target.call(`/api/campaigns/${followupDraft.campaignId}/followup-parent`,{cookie:target.cookie});
     expect(restoredFollowup.status).toBe(200);expect((await restoredFollowup.json()).followup.sourceCampaignId).toBe(followupSource.campaignId);
+    const restoredDraft=await target.call(`/api/campaigns/${campaignId}/review`,{cookie:target.cookie});
+    expect(restoredDraft.status).toBe(200);
+    expect(JSON.parse((await restoredDraft.json()).revision.dormancyPolicyJson).engagedOnly).toBe(true);
     const media = await target.call(`/media/${campaignImage.sha256}`);
     expect(media.status).toBe(200);
     expect(media.headers.get('content-type')).toBe('image/png');

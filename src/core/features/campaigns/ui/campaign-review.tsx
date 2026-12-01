@@ -1,5 +1,6 @@
 import {CatalogCounts} from './catalog-counts';
 import {DormancyControls} from './dormancy-controls';
+import {readCampaignInactivityPolicy} from '@/core/features/audience/dormancy-policy';
 import { BlockedLinkHosts } from './blocked-link-hosts';
 import { CampaignAttributionSummary } from './campaign-attribution';
 import {ApprovalRequests} from '@/core/features/auth/ui/approval-requests';
@@ -123,7 +124,7 @@ export function CampaignReviewPage() {
         method: 'POST',
         body: JSON.stringify(kind === 'test'
           ? { revisionId: revision.id, channel: testChannel, to: testAccess.data?.canType ? testDestination.split(',').map(value=>value.trim()).filter(Boolean) : testDestination }
-          : { revisionId: revision.id, idempotencyKey: crypto.randomUUID() }),
+          : { revisionId: revision.id, expectedUpdatedAt: revision.updatedAt, idempotencyKey: crypto.randomUUID() }),
       },
     );
     if (response.status === 409 && response.data.blockers) {
@@ -131,6 +132,11 @@ export function CampaignReviewPage() {
       setFieldErrors(approvalFieldErrors(response.data.blockers, draft));
       if (kind === 'approve') setValidationRequest(request => request + 1);
       setNotice(kind === 'test' ? `${response.data.results?.length ? 'Tests already sent to '+response.data.results.map(item=>item.to).join(', ')+'. ' : ''}Test stopped. Resolve the blockers below before trying again.` : 'Not approved. Resolve the blockers below and try again.');
+      return;
+    }
+    if (kind === 'approve' && response.data.error === 'approval_conflict') {
+      setNeedsCanonicalRead(true);
+      setNotice('Approval could not proceed. Reload and review the saved revision.');
       return;
     }
     if (response.status < 300 && response.data.status === 'scheduled') {
@@ -275,7 +281,7 @@ export function CampaignReviewPage() {
       <CatalogCounts summary={data.catalogSummary}/>
       <div className="review-layout">
         {editable
-          ? <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)} onChange={setDraft} serverErrors={fieldErrors} validationRequest={validationRequest} onSave={() => void save()} />
+          ? <CampaignCompositionEditor campaignId={id} draft={draft} inactivityPolicy={readCampaignInactivityPolicy(revision.dormancyPolicyJson)} savedEmailBody={revision.emailBody} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)} onChange={setDraft} serverErrors={fieldErrors} validationRequest={validationRequest} onSave={() => void save()} />
           : <RevisionPreviews revision={revision} links={data.links} mediaOrigin={data.mediaOrigin} smsPreview={data.smsPreview} />}
         <div className="review-facts">
           {editable ? <section className="review-previews">
@@ -301,10 +307,14 @@ export function CampaignReviewPage() {
             </ValidationForm>
             <TestSendHistory tests={testAccess.data?.tests??[]} />
           </Disclosure> : null}
-          {data.campaign.state==='draft'&&can('campaign.approve')?<DormancyControls campaignId={id} revisionId={revision.id} policyJson={revision.dormancyPolicyJson} disabled={Boolean(busy)||dirty||needsCanonicalRead}
-            onSaving={saving=>setBusy(saving?'inactivity':undefined)}
+          {data.campaign.state==='draft'&&can('campaign.approve')?<DormancyControls campaignId={id} revisionId={revision.id} expectedUpdatedAt={revision.updatedAt} policyJson={revision.dormancyPolicyJson} disabled={Boolean(busy)||dirty||needsCanonicalRead}
+            onSaving={saving=>{
+              setBusy(saving?'inactivity':undefined);
+              if(saving)setNeedsCanonicalRead(true);
+            }}
             onSaved={async()=>{
-              if(!await reload()){setNeedsCanonicalRead(true);throw new Error('Saved review is unavailable.');}
+              if(!(await reload())?.revision)throw new Error('Saved review is unavailable.');
+              setNeedsCanonicalRead(false);
               setActionBlockers(undefined);
             }}/>:null}
           <AudienceSnapshot revision={revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />

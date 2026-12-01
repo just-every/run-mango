@@ -1,13 +1,13 @@
 import {useState} from 'react';
 import {requestJson} from '@/core/app/client/lib/api';
 import {engagementWindowDays,readCampaignInactivityPolicy,type CampaignInactivityPolicy} from '@/core/features/audience/dormancy-policy';
-export function DormancyControls({campaignId,revisionId,policyJson,disabled,onSaving,onSaved}:{campaignId:string;revisionId:string;policyJson?:string;disabled:boolean;onSaving:(saving:boolean)=>void;onSaved:()=>Promise<void>}) {
+export function DormancyControls({campaignId,revisionId,expectedUpdatedAt,policyJson,disabled,onSaving,onSaved}:{campaignId:string;revisionId:string;expectedUpdatedAt:string;policyJson?:string;disabled:boolean;onSaving:(saving:boolean)=>void;onSaved:()=>Promise<void>}) {
   const [pending,setPending]=useState<CampaignInactivityPolicy|null>(null);
   const policy=pending??readCampaignInactivityPolicy(policyJson),[error,setError]=useState('');
   const save=async(next:typeof policy)=>{
     setPending(next);onSaving(true);setError('');
     try{
-      const result=await requestJson(`/api/campaigns/${campaignId}/dormancy`,{method:'PUT',body:JSON.stringify({revisionId,policy:next})});
+      const result=await requestJson(`/api/campaigns/${campaignId}/dormancy`,{method:'PUT',body:JSON.stringify({revisionId,expectedUpdatedAt,policy:next})});
       if(result.status>=300){setError('Inactivity policy could not be saved. Reload and try again.');return;}
       const checks=await requestJson(`/api/campaigns/${campaignId}/checks`,{method:'POST',body:JSON.stringify({revisionId})});
       await onSaved();
