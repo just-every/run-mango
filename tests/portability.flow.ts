@@ -50,17 +50,7 @@ export const walk0 = async () => {
 
   let priorReferralContact: string;
   const campaignActivityLink = 'portable-catalog-link';
-  let followupSource: Awaited<ReturnType<typeof seedFollowup>>;
   const source = await portabilityRuntime({beforeMigration:async(file:string,db:D1Database)=>{
-    if(file==='0112_campaign_activity_segments.sql') {
-      followupSource=await seedFollowup(db,{config:{mailSender:{displayName:'Orchard Studio'}}} as any);
-      await db.batch([
-        db.prepare(`INSERT INTO campaign_revision_links(id,revision_id,sequence,label,destination_url,created_at,updated_at)
-          VALUES (?,?,1,'Portable catalog','https://studio.example.test',?,?)`)
-          .bind(campaignActivityLink, `${followupSource.campaignId}-revision`, followupSource.sent, followupSource.sent),
-        db.prepare("UPDATE link_click_facts SET revision_link_id=? WHERE request_digest='clicker'").bind(campaignActivityLink),
-      ]);
-    }
     if (file === '0112_subscriber_referrals.sql') {
       priorReferralContact = 'pre-referral-reader';
       const email = 'pre-referral-reader@example.test';
@@ -88,6 +78,13 @@ export const walk0 = async () => {
       db.prepare("INSERT INTO commerce_receipts(id,digest,received_at) VALUES('synthetic-mango-24','synthetic-mango-25',1)")]);
   }}), target = await portabilityRuntime({ restore: true });
   try {
+    const followupSource=await seedFollowup(source.db,{config:{mailSender:{displayName:'Orchard Studio'}}} as any);
+    await source.db.batch([
+      source.db.prepare(`INSERT INTO campaign_revision_links(id,revision_id,sequence,label,destination_url,created_at,updated_at)
+        VALUES (?,?,1,'Portable catalog','https://studio.example.test',?,?)`)
+        .bind(campaignActivityLink, `${followupSource.campaignId}-revision`, followupSource.sent, followupSource.sent),
+      source.db.prepare("UPDATE link_click_facts SET revision_link_id=? WHERE request_digest='clicker'").bind(campaignActivityLink),
+    ]);
     expect(await source.db.prepare("SELECT message_unsubscribed_at,unsubscribe_method FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({message_unsubscribed_at:2,unsubscribe_method:null});
     expect(await source.db.prepare("SELECT display_name,email_time_zone FROM contacts WHERE id='prior-upgrade'").first()).toEqual({display_name:'Prior data',email_time_zone:null});
     expect(await source.db.prepare("SELECT scheduled_at FROM recipient_steps WHERE id='synthetic-mango-historic-recipient'").first()).toEqual({scheduled_at:null});
