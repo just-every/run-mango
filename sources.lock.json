@@ -3827,7 +3827,7 @@
       "executable": false
     },
     "src/core/features/auth/response-privacy.ts": {
-      "sha256": "de5bf8160ac00ab799030daf29bd2c022c280de7dfae4ec19cd262de5d888a40",
+      "sha256": "d39624113ea1d1502557e05bf917d3a15b5790f461b5b81d943c13d2d18f9f41",
       "executable": false
     },
     "src/core/features/auth/routes.ts": {
@@ -3939,7 +3939,7 @@
       "executable": false
     },
     "src/core/features/campaigns/authoring-content.ts": {
-      "sha256": "5aede5e26f9ee0ec4f42a29260bd03f5a8188eed4fcab782ebb3b11fcc56d368",
+      "sha256": "c20f73977a595e699d1283e6b4a01584885a5443fb35945f5fe8050df1c9230d",
       "executable": false
     },
     "src/core/features/campaigns/authoring-rules.ts": {
@@ -3991,7 +3991,7 @@
       "executable": false
     },
     "src/core/features/campaigns/conditional-email.ts": {
-      "sha256": "011417d8445b1586eb60bea8ee6e319606fc29ba81cd83192c43dbcdc81a1856",
+      "sha256": "690b799fd0c80d45e252e500bfcea12ed776e1117ef710f20183bc40bfe11e63",
       "executable": false
     },
     "src/core/features/campaigns/contact-links.ts": {
@@ -4031,7 +4031,7 @@
       "executable": false
     },
     "src/core/features/campaigns/email-blocks.ts": {
-      "sha256": "5c495d46b6530d7e3c9ae3c58918418f2bc3f11f2ad08aaf934592f7b15d2660",
+      "sha256": "5c83ea1edb0597384ec86eaf743f61c5e8277e70813a732157d33be79c4eab7a",
       "executable": false
     },
     "src/core/features/campaigns/email-contrast.ts": {
@@ -9415,7 +9415,7 @@
       "executable": false
     },
     "tests/go-live/conditional-email.journeys.ts": {
-      "sha256": "10420c95f5119243315d82fca89392e24bc70c6b99c71b9c904f4c5ca57f9fa8",
+      "sha256": "12ebb2887e05fd55b1f2e0e2172f6506c73bd4bcb8ce6adac1cdc3d6f0e096ca",
       "executable": false
     },
     "tests/go-live/confirmation-allowance-journey.ts": {

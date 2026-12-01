@@ -1,4 +1,6 @@
 import { hasPermission, permissionLocation, type ProductRole } from './permissions';
+import { ConditionalEmailError, hasConditionalEmail, selectConditionalEmail } from '@/core/features/campaigns/conditional-email';
+import { authoredLinks, htmlToText } from '@/core/features/campaigns/authoring-content';
 
 type Row = Record<string, unknown>;
 const object = (value: unknown): Row => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
@@ -91,18 +93,34 @@ export function maskCampaignReportResponse(value: unknown): Row {
 /** Audience rules can name individual addresses; masked roles see that a rule exists, not its conditions. */
 const restrictedRules = {audienceRule: 'Restricted audience rule', audienceMasked: true, inclusionRuleJson: '', exclusionRulesJson: ''};
 
+function maskRevision(value: unknown, links: unknown) {
+  const revision = {...object(value), ...restrictedRules};
+  const {emailBody} = object(value);
+  if (typeof emailBody !== 'string' || !hasConditionalEmail(emailBody)) return {revision, links, conditional: false};
+  let body: string;
+  try { body = selectConditionalEmail(emailBody, 'omit'); }
+  catch (error) {
+    if (!(error instanceof ConditionalEmailError)) throw error;
+    body = '';
+  }
+  const visible = new Set(authoredLinks(body).map(link => link.destinationUrl));
+  return {revision: {...revision, emailBody: body, emailText: htmlToText(body)},
+    links: rows(links).filter(link => typeof link.destinationUrl === 'string' && visible.has(link.destinationUrl)), conditional: true};
+}
+
 /** Generated step reasons quote the proposal's source records, which can identify customers. */
 const operatorReasons = (value: unknown) => rows(value).map(step => step.timingOrigin === 'operator' ? step : {...step, whyThisTime: 'Restricted'});
 
 /** Proposal evidence and every claim, label and rule derived from it can carry customer records. */
 function maskProposalResponse(value: unknown): Row {
   const body = object(value), composition = object(body.composition);
+  const {revision, links} = maskRevision(composition.revision, composition.links);
   return {...body, proposal: {...object(body.proposal), summary: 'Restricted', ...restrictedRules},
     exclusions: rows(body.exclusions).map(row => ({...row, reason: 'Restricted'})),
     steps: rows(body.steps).map(step => ({...step, whyThisTime: 'Restricted'})),
     evidenceItems: rows(body.evidenceItems).map(item => ({...item, observedValue: 'Restricted'})),
     explanation: 'Restricted',
-    ...(body.composition ? {composition: {...composition, revision: {...object(composition.revision), ...restrictedRules}}} : {}),
+    ...(body.composition ? {composition: {...composition, revision, links}} : {}),
     masked: true};
 }
 
@@ -125,11 +143,19 @@ export function projectPrivateResponse(role: ProductRole, path: string, value: u
   }
   if (/^\/api\/campaigns\/[^/]+(?:\/(?:review|scheduled))?$/.test(pathname ?? '')) {
     const body = object(value);
+    const {revision, links, conditional} = maskRevision(body.revision, body.links);
     // Campaign content is readable by these roles, but handoff recovery includes
     // individual recipient destinations and provider receipts outside that grant,
     // and rendered SMS examples carry each recipient's number and personalised text.
-    return {...body,revision:{...object(body.revision),...restrictedRules},masked:true,
-      ...(Array.isArray(body.checks)?{checks:rows(body.checks).map(check=>check.kind==='audience.structured-rule'?{...check,detail:'Audience conditions are restricted by your role.'}:check)}:{}), uncertainDeliveries: rows(body.uncertainDeliveries).map(row => ({
+    return {...body,revision,links,masked:true,...(conditional ? {blockedHosts: []} : {}),
+      ...(Array.isArray(body.checks)?{checks:rows(body.checks).map(check=>{
+        if (check.kind === 'audience.structured-rule') return {...check,detail:'Audience conditions are restricted by your role.'};
+        if (conditional && typeof check.kind === 'string' && check.kind.startsWith('message.')) {
+          const {blockedHosts: _hosts,...finding} = check;
+          return {...finding,detail:'Message check details are restricted by your role.'};
+        }
+        return check;
+      })}:{}), uncertainDeliveries: rows(body.uncertainDeliveries).map(row => ({
       id: id(row.id), destination: masked(row.destination), providerMessageId: null, detail: 'Restricted',
     })),
     ...(Array.isArray(body.steps) ? {steps: operatorReasons(body.steps)} : {}),

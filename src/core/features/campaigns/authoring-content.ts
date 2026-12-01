@@ -1,4 +1,4 @@
-import {conditionalRules} from './conditional-email';
+import {conditionalRules, ConditionalEmailError, hasConditionalEmail} from './conditional-email';
 import {decodeCatalogBlock,catalogTextMarker} from './catalog-blocks';
 import {assertMobileAuthority,applyMobileSettings,mobileEnvelope,mobileDocument} from './email-mobile';
 import { escapeHtml, inspectEmailHtml } from './email-html-policy';
@@ -78,6 +78,9 @@ function savedBody(source: string, links: NonNullable<DraftComposition['links']>
 export function normalizeAuthoredContent(composition: DraftComposition): DraftComposition {
   if (composition.emailBody === undefined) return composition;
   assertMobileAuthority(composition.emailBody);
+  if (hasConditionalEmail(composition.emailBody) && parseEmailHtml(composition.emailBody).lost.some(hasConditionalEmail)) {
+    throw new ConditionalEmailError('Email parsing dropped a conditional attribute. Place each condition on a complete email block.');
+  }
   conditionalRules(composition.emailBody);
   const {emailMobile,...persisted}=composition;
   const source=emailMobile===undefined?composition.emailBody:applyMobileSettings(authoredBody(composition.emailBody),emailMobile);

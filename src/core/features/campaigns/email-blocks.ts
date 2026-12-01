@@ -37,16 +37,17 @@ export function readEmailBlocks(source:string):EditorBlock[]{
   let index=0;
   return parsed.childNodes.flatMap(node=>{
     const at=node.sourceCodeLocation;
-    let html=at?envelope.body.slice(at.startOffset,at.endOffset):serializeOuter(node);
+    const written=at?(conditional?.markup??envelope.body).slice(at.startOffset,at.endOffset):serializeOuter(node);
+    let html=conditional?.restore(written)??written;
     const blockIndex='tagName'in node?index++:undefined;
     if('tagName'in node&&fallbacks.has(node))return [];
     const branch='tagName'in node?mains.get(node):undefined;
-    if(branch)html=editableBranch(branch.main);
+    if(branch&&conditional)html=editableBranch(branch.main,conditional.restore);
     const setting=blockIndex===undefined?undefined:envelope.settings.find(row=>row.block===blockIndex);
     if(setting)html=html.replace(' class="'+mobileClass(setting.block)+'"','');
     const {block:_block,...mobile}=setting??{block:0};
-    return [{id:crypto.randomUUID(),html,...(setting?{mobile}:{}),...(branch?{condition:branch.rule,
-      fallback:branch.otherwise?editableBranch(branch.otherwise):undefined}:{})}];
+    return [{id:crypto.randomUUID(),html,...(setting?{mobile}:{}),...(branch&&conditional?{condition:branch.rule,
+      fallback:branch.otherwise?editableBranch(branch.otherwise,conditional.restore):undefined}:{})}];
   });
 }
 export function writeEmailBlocks(blocks:EditorBlock[]){

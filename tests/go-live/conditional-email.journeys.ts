@@ -87,8 +87,19 @@ test('[BUILD-005] a saved newsletter previews and sends the matching block in bo
     const restricted = await site.open('reader-analyst@example.test','reader-analyst');
     await json(await site.call('/api/operators/reader-analyst/role',{method:'PUT',cookie,body:{role:'analyst'}}),200);
     await json(await site.call(previewPath,{cookie:restricted}),403);
+    const masked = await json(await site.call(`/api/campaigns/${campaign.campaignId}/review`,{cookie:restricted}),200);
+    expect(masked.revision.emailBody).toContain('The spring beds are in.');
+    for (const privateValue of [property, primary, fallback, hidden, 'data-mango-condition']) {
+      expect(JSON.stringify(masked)).not.toContain(privateValue);
+    }
     const invalid = saved.emailBody.replace(primary,'{{physical_address}}');
-    await json(await site.call(revisionPath,{method:'PATCH',cookie,body:{emailBody:invalid}}),400);
+    const marker = saved.emailBody.match(/data-mango-condition="[^"]+"/)?.[0];
+    expect(marker).toBeDefined();
+    const ambiguous = `<body ${marker!.replace('data-mango-condition', 'DATA-MANGO-CONDITION')}><p>${primary}</p></body>`;
+    for (const emailBody of [invalid, ambiguous]) {
+      const refused = await json(await site.call(revisionPath,{method:'PATCH',cookie,body:{emailBody}}),400);
+      expect(refused.error).toBe('invalid_conditional_email');
+    }
     expect((await approve(site,cookie,campaign)).status).toBe('scheduled');
     await site.control('/_golive/clock',{advanceMs:3600001,hold:false});
     expect(await dispatch(site,campaign.campaignId,due)).toEqual([regular,vip].map(email=>expect.objectContaining({email,transport_disposition:'accepted'})));
