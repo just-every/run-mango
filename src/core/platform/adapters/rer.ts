@@ -4,7 +4,6 @@ import { ProviderTransportError, type AppConfig, type SenderAdapter } from '@/co
 import { unavailableInspection } from '@/core/features/sender-verification/service';
 import { logRelayRefusal, relaySubscriberStatus, requestRelayConfirmation, type RelayAnswer } from './rer-subscribers';
 
-/** RER owns the transactional sender. Newsletter authority still needs the seed's normal evidence. */
 /** The owner-actionable causes the relay names (platform business.md); any other answer keeps the route's own words. */
 function relayCause(answer: RelayAnswer, otherwise: string) {
   if (answer.code === 'business_mail_subscribers_domain_unproved') return 'The relay mails visitors only after the owner proves the Business\'s domain by DNS or Cloudflare (Business page).';
@@ -13,6 +12,7 @@ function relayCause(answer: RelayAnswer, otherwise: string) {
   return otherwise;
 }
 
+/** RER owns the transactional sender. Newsletter authority still needs the seed's normal evidence. */
 export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 'mailRelayUrl' | 'mailAuthFrom' | 'authMail'>): SenderAdapter {
   const detail = 'Managed mail sends sign-in and subscription confirmations. Newsletter sending needs a provider with verified business sender, unsubscribe headers and delivery evidence.';
   const relay = { apiKey: config.mailProviderApiKey, relayUrl: config.mailRelayUrl! };
@@ -21,9 +21,16 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
     throw new ProviderTransportError({ outcome: 'known-not-accepted', permanent, code, detail: cause,
       ...(answer.retryAfterSeconds ? { retryAfterSeconds: answer.retryAfterSeconds } : {}) });
   };
-  const reach = async (route: string, request: () => Promise<RelayAnswer>) => {
+  // An unanswered status read sent nothing, so it is a refusal. An unanswered confirm may have mailed the visitor: its raw
+  // error is an uncertain outcome, which the signup keeps pending with a read-back row.
+  const reach = async (route: 'subscribers/status' | 'subscribers/confirm', request: () => Promise<RelayAnswer>) => {
     try { return await request(); }
-    catch (error) { logRelayRefusal(route, {}, `transport ${error instanceof Error ? error.name : typeof error}`); throw error; }
+    catch (error) {
+      const cause = `transport ${error instanceof Error ? error.name : typeof error}`;
+      if (route === 'subscribers/status') return refuse(route, {}, 'relay_unreachable', `The relay did not answer (${cause}).`, false);
+      logRelayRefusal(route, {}, `${cause}; the outcome is unknown, so the request stays pending and is read back`);
+      throw error;
+    }
   };
   /** A Business tool's relay key (mail.sender gave MAIL_SUBSCRIBE_SITE_KEY) mails a visitor only through the relay's
    * subscriber route: the relay sends its own confirmation and link, and the Cron reads back whether it was confirmed. */
@@ -37,8 +44,13 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
     if (before.state === 'confirmed') return refuse('subscribers/status', before, 'relay_subscriber_already_confirmed',
       'The relay already lists this address as confirmed and sends it no new confirmation, so Mango cannot record a fresh one.');
     const answer = await reach('subscribers/confirm', () => requestRelayConfirmation(relay, request.to, request.subscriberCheck!));
+    // A 5xx can come from the edge after the relay mailed (a 502 or 504): like no answer, its outcome is unknown.
+    if (answer.status >= 500) {
+      logRelayRefusal('subscribers/confirm', answer, 'The relay answered a server error; the outcome is unknown, so the request stays pending and is read back.');
+      throw new Error(`relay_confirm_uncertain_${answer.status}`);
+    }
     if (answer.status !== 202) return refuse('subscribers/confirm', answer, answer.code ?? `relay_status_${answer.status}`,
-      relayCause(answer, 'The relay refused the confirmation request.'), answer.status === 429 || answer.status >= 500);
+      relayCause(answer, 'The relay refused the confirmation request.'), answer.status === 429);
     return { providerMessageId: '', disposition: 'accepted' as const, providerAcceptedAt: new Date(), route: 'relay-subscriber' as const };
   }
 

@@ -8,7 +8,7 @@ import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals'
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { sha256, ulid } from '@/core/shared/ids';
-import { endRelayRefusedConfirmation, relayVisitorAnswer } from './relay-signup';
+import { settleRelaySignupFailure, relayVisitorAnswer } from './relay-signup';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
@@ -110,7 +110,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {
       await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
-      if(subscriberCheck)await endRelayRefusedConfirmation(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+      if(subscriberCheck)await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
       await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.':'Confirmation delivery could not be established; no automatic retry.');
       const answer=subscriberCheck?relayVisitorAnswer(error):undefined;
       if(answer?.retryAfter)context.header('Retry-After',String(answer.retryAfter));

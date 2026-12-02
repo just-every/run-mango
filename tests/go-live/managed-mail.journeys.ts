@@ -22,8 +22,13 @@ test("[SEND-001] a Business tool's relay key confirms a visitor through the rela
     expect((await subscribe('visitor@example.test')).status).toBe(400);
     // A token the relay refuses is answered as such and leaves nothing pending that would swallow the next signup.
     expect((await subscribe('visitor@example.test', 'spent-token')).status).toBe(400);
-    await new Promise(resolve => setTimeout(resolve, 1500)); // Mango's even confirmation spacing.
-    expect((await subscribe('visitor@example.test', 'visitor-turnstile-token')).status).toBe(202);
+    // Mango spaces confirmations evenly; a visitor inside that spacing is told when to try again.
+    let real = await subscribe('visitor@example.test', 'visitor-turnstile-token');
+    if (real.status === 429) {
+      await new Promise(resolve => setTimeout(resolve, Number(real.headers.get('Retry-After')) * 1000));
+      real = await subscribe('visitor@example.test', 'visitor-turnstile-token');
+    }
+    expect(real.status).toBe(202);
     const confirm = edge.relaySubscribers.calls.find(call => call.route === 'confirm' && call.body.turnstileToken === 'visitor-turnstile-token')!;
     expect(confirm.body).toMatchObject({email:'visitor@example.test', turnstileToken:'visitor-turnstile-token', remoteIp:'198.51.100.31'});
     expect(confirm.authorization).toBe('Bearer managed-relay-test-key');

@@ -1667,7 +1667,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "3cc9e0cbaa4bf663a6a628a348bf8c487f79201e69af3e492626ce2b22e749e7",
+      "sha256": "0d060f35959885db022bc459c18af743a07e7753ad34c830e824ba2e7177b4f5",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -3535,11 +3535,11 @@
       "executable": false
     },
     "src/core/features/audience/relay-confirmations.ts": {
-      "sha256": "2880adce94d3b8db69370cb72a194c4086fc41414a96a9ff35535101a0892daa",
+      "sha256": "2ba2e0d957a41f199e5f5200330e56b9b305492902ed842221229ed8c5638ca4",
       "executable": false
     },
     "src/core/features/audience/relay-signup.ts": {
-      "sha256": "cdcb6fda900ed57de6e9a3e323cc301314a70b835a1ebe97dcb202f99839effb",
+      "sha256": "2e8582b489d27fc460df07342f1ed0737bb4ff2aa2a4554e0d3c231df6eb3c7e",
       "executable": false
     },
     "src/core/features/audience/repository.ts": {
@@ -3595,7 +3595,7 @@
       "executable": false
     },
     "src/core/features/audience/signup-routes.ts": {
-      "sha256": "fc29807e54ce7348392e0f046a1f4744d21b2ab96ab99634283a58b768427bfb",
+      "sha256": "0581b649ae6392e39fd1656c59af3eedcb596d69d55e8653b7be19da26a74637",
       "executable": false
     },
     "src/core/features/audience/signup-security.ts": {
@@ -5983,7 +5983,7 @@
       "executable": false
     },
     "src/core/features/store/stripe/paid-signup.ts": {
-      "sha256": "07638076851b5681ef440eb222c64aaf739dd3b666ac4429a2cf8e72ba5fcf87",
+      "sha256": "b2c27fc7ca8d56dccf0d36c72d8e20a65b12f2da72ae1f7d6eab4fe9b6b50771",
       "executable": false
     },
     "src/core/features/store/stripe/paid-state.ts": {
@@ -6171,7 +6171,7 @@
       "executable": false
     },
     "src/core/platform/adapters/rer.ts": {
-      "sha256": "4ce0f5fe2586732f046a46798a415541336e1d2c96516e534752bfb864ad3975",
+      "sha256": "6d93f5233977b31318f4470c2dcaacd0fe0edad776f2a0c54640720437f0c2c5",
       "executable": false
     },
     "src/core/platform/adapters/resend-domain-verification.ts": {
@@ -9567,7 +9567,7 @@
       "executable": false
     },
     "tests/go-live/managed-mail.journeys.ts": {
-      "sha256": "e0f6574faf99ab5b40a4ece1c0786a2bab3d2330f2344a3b4c8cc52d2ce4401e",
+      "sha256": "3b5a6c54d933e11926f52399559c7b81d6c39d13a0114fe332601e727f8f8b93",
       "executable": false
     },
     "tests/go-live/manual-entry-journey.ts": {

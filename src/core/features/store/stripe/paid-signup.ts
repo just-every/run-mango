@@ -7,7 +7,7 @@ import {admitSignup, refundSignup, signupCapacityRefusal} from '@/core/features/
 import {countSignupRefusal, type SignupRefusalReason} from '@/core/features/audience/signup-refusals';
 import {senderIdentitySchema} from '@/core/features/settings/sender-validation';
 import {sha256} from '@/core/shared/ids';
-import {endRelayRefusedConfirmation} from '@/core/features/audience/relay-signup';
+import {settleRelaySignupFailure} from '@/core/features/audience/relay-signup';
 import type {PaidTier} from './paid-tier';
 
 export class PaidSignupCapacityError extends Error {
@@ -102,7 +102,7 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
       } catch (error) {
         // An uncertain confirmation is never retried automatically.
         await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
-        if(admitted.subscriberCheck)await endRelayRefusedConfirmation(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+        if(admitted.subscriberCheck)await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
         await audience.recordPublicSignupRefusal(email,'Paid checkout confirmation could not be established; no automatic retry.');
       }
     },

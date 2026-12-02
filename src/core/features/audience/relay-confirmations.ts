@@ -10,11 +10,18 @@ const relayLinkLifetimeMs = 3 * 24 * 3_600_000 + 3_600_000; // The relay's Confi
 // Shares one scheduled invocation's subrequests (50 on Workers Free) with the lifecycle and report Cron consumers.
 const statusCallsPerTick = 20;
 
-export async function recordRelayConfirmationRequest(db: D1Database, contactId: string, consentEvidenceId: string, now: Date) {
-  const at = now.getTime();
-  await db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`)
-    .bind(`${prefix}${ulid(at)}:${consentEvidenceId}`, contactId, 'confirmation-relay-requested',
-      'Confirmation requested through the RER relay’s subscriber route; the relay mails its own Confirm link.', at, at, at).run();
+/** The read-back row, and Mango's confirmation capped at the relay link's lifetime: past it nothing can confirm the request,
+ * so it must not stand in for the visitor's next signup. Without contactId the row takes the confirmation's own contact. */
+export async function recordRelayConfirmationRequest(db: D1Database, contactId: string | undefined, consentEvidenceId: string, now: Date) {
+  const at = now.getTime(), id = `${prefix}${ulid(at)}:${consentEvidenceId}`;
+  const detail = 'Confirmation requested through the RER relay’s subscriber route; the relay mails its own Confirm link.';
+  await db.batch([
+    db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at)
+      SELECT ?,${contactId === undefined ? 'contact_id' : '?'},'confirmation-relay-requested',?,?,?,? FROM consent_confirmations WHERE consent_evidence_id=?`)
+      .bind(...(contactId === undefined ? [id] : [id, contactId]), detail, at, at, at, consentEvidenceId),
+    db.prepare('UPDATE consent_confirmations SET expires_at=MIN(expires_at,?),updated_at=? WHERE consent_evidence_id=? AND confirmed_at IS NULL')
+      .bind(at + relayLinkLifetimeMs, at, consentEvidenceId),
+  ]);
 }
 
 /** Newer requests are read every minute, then every 5 minutes, then every 30, spread by id so ticks stay even. */
