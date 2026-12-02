@@ -1667,7 +1667,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "0d060f35959885db022bc459c18af743a07e7753ad34c830e824ba2e7177b4f5",
+      "sha256": "bc3834ce73ba928ec9ea546f66af0080503bf1e3c2336ad88518d9bbb02b141a",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -3595,7 +3595,7 @@
       "executable": false
     },
     "src/core/features/audience/signup-routes.ts": {
-      "sha256": "0581b649ae6392e39fd1656c59af3eedcb596d69d55e8653b7be19da26a74637",
+      "sha256": "c22c964185e1333866a5fcca7fc50fff57ba406ce2b30d40eb4275268c239940",
       "executable": false
     },
     "src/core/features/audience/signup-security.ts": {
@@ -6171,7 +6171,7 @@
       "executable": false
     },
     "src/core/platform/adapters/rer.ts": {
-      "sha256": "6d93f5233977b31318f4470c2dcaacd0fe0edad776f2a0c54640720437f0c2c5",
+      "sha256": "fd4acd05a1458352fc81d77fd5b64a6c54ffa90e54fdc99bc1106d5c884a3fba",
       "executable": false
     },
     "src/core/platform/adapters/resend-domain-verification.ts": {

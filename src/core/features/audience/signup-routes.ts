@@ -2,6 +2,7 @@ import {loadOptInMode} from './opt-in-modes';
 import {signupCapacity} from './signup-capacity';
 import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
+import { ProviderTransportError } from '@/core/shared/platform';
 import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings } from './signup-settings';
 import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals';
@@ -111,7 +112,10 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     } catch (error) {
       await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
       if(subscriberCheck)await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
-      await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.':'Confirmation delivery could not be established; no automatic retry.');
+      await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');const uncertainRelay=Boolean(subscriberCheck)&&!(error instanceof ProviderDeferredError||error instanceof ProviderTransportError);
+      await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.'
+        :uncertainRelay?'The relay\u2019s answer to the confirmation request was lost; Mango reads the outcome back from the relay for 3 days.'
+        :'Confirmation delivery could not be established; no automatic retry.');
       const answer=subscriberCheck?relayVisitorAnswer(error):undefined;
       if(answer?.retryAfter)context.header('Retry-After',String(answer.retryAfter));
       if(answer?.status===400)await badAttempt();

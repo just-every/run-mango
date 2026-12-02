@@ -44,13 +44,15 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
     if (before.state === 'confirmed') return refuse('subscribers/status', before, 'relay_subscriber_already_confirmed',
       'The relay already lists this address as confirmed and sends it no new confirmation, so Mango cannot record a fresh one.');
     const answer = await reach('subscribers/confirm', () => requestRelayConfirmation(relay, request.to, request.subscriberCheck!));
-    // A 5xx can come from the edge after the relay mailed (a 502 or 504): like no answer, its outcome is unknown.
-    if (answer.status >= 500) {
+    // The relay stores and mails only after its own checks pass, so a 5xx carrying its code (subscriber_check_unavailable)
+    // mailed nothing and is a refusal. A codeless 5xx can be an edge page after the relay mailed (a 502 or 504): like no
+    // answer, its outcome is unknown.
+    if (answer.status >= 500 && !answer.code) {
       logRelayRefusal('subscribers/confirm', answer, 'The relay answered a server error; the outcome is unknown, so the request stays pending and is read back.');
       throw new Error(`relay_confirm_uncertain_${answer.status}`);
     }
     if (answer.status !== 202) return refuse('subscribers/confirm', answer, answer.code ?? `relay_status_${answer.status}`,
-      relayCause(answer, 'The relay refused the confirmation request.'), answer.status === 429);
+      relayCause(answer, 'The relay refused the confirmation request.'), answer.status === 429 || answer.status >= 500);
     return { providerMessageId: '', disposition: 'accepted' as const, providerAcceptedAt: new Date(), route: 'relay-subscriber' as const };
   }
 
