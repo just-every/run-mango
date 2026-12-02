@@ -10095,7 +10095,7 @@
       "executable": false
     },
     "tests/portability/privacy.spec.ts": {
-      "sha256": "d2f80250a78fd5f9d95bbb9fb2bff53c923a41e77e22b5f31a1fc32924cd0588",
+      "sha256": "06fdd8774888f21c2652427cb6db84dbfdd160c1b270187bc7673f64283fc5b9",
       "executable": false
     },
     "tests/portability/runtime.mjs": {

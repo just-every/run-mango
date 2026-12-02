@@ -146,3 +146,26 @@ test('CONT-030/DATA-001 atomic epoch race refuses stale readmission and current 
     expect((await target.db.prepare('SELECT * FROM rer_portability_journal').all()).results).toEqual([]);
   } finally {await source.close();await target.close();}
 });
+
+test('[CONT-013][MOVE-006] an export after upgrade excludes a filename left by a prior contact erasure', async () => {
+  const address = 'retired-reader@example.test';
+  const site = await portabilityRuntime({ beforeMigration: async (file: string, db: D1Database) => {
+    if (file !== '0112_archive_entry_erasure.sql') return;
+    // Previous releases withdrew the source chunks, plan, stream and contact.
+    // Only the applied archive receipt and its immutable manifest survive.
+    await db.batch([
+      db.prepare(`INSERT INTO move_in_archives(id,principal_id,name,sha256,size,consent_digest,consent_json,fingerprint,state,
+        audience_plan,audience_stream,summary_json,content_total,created_at,updated_at)
+        VALUES('old-archive','owner','account.zip','archive-digest',1,'scope','{}','review','applied',
+        'withdrawn-plan','withdrawn-stream','{}',0,1,1)`),
+      db.prepare(`INSERT INTO move_in_archive_entries(archive_id,ordinal,path,size,compressed_size,sha256,part,disposition)
+        VALUES('old-archive',0,?,1,1,'retained-file-digest','raw:reports','kept as raw source, not imported')`)
+        .bind('reports/' + address + '.csv'),
+    ]);
+  } });
+  try {
+    const exported = JSON.stringify(await archiveRecords(site));
+    expect(exported).toContain('retained-file-digest');
+    expect(exported.includes(address)).toBe(false);
+  } finally { await site.close(); }
+});
