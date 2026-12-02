@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_newsletter_first_content.sql",
+      "sha256": "121be8e6bf6ad97f43f7f42a13afaf21767f0c6fec53cb59d169ec7c119e58ec",
+      "sql": "CREATE TABLE newsletter_first_content (\n  id TEXT PRIMARY KEY CHECK (id = 'newsletter'),\n  list_name TEXT NOT NULL,\n  sender_name TEXT,\n  reply_to_email TEXT,\n  physical_address TEXT,\n  created_by TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

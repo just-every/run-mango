@@ -1215,7 +1215,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e7eef7dfb6699923171a08ed2540de1ff7a05e98907b59d8597e8de733f2fa21",
+      "sha256": "f1dee78f8025b2d8df37ed5008ee9e7f5283df9edb9e1a871c6e836db0d82c2f",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -9903,7 +9903,7 @@
       "executable": false
     },
     "tests/local-start/editor.journey.ts": {
-      "sha256": "685970ad3c4e97908913f5278b8cbde66e390995bfb2a975b68c8a0bb68ff36b",
+      "sha256": "78356eac85fd0d8daff1f9bf67f4e08099f3c20568605ce892d28fa3a870ce17",
       "executable": false
     },
     "tests/local-start/finish-setup.mjs": {

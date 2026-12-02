@@ -91,6 +91,11 @@ test('company setup opens the subscriber list and keeps the installation brand i
     await runtime.setup(false, ['--answers', answers, '--non-interactive']); await runtime.variables();
     await runtime.start();
     await signIn(page, runtime.url);
+    const sender = await page.request.get(runtime.url + '/api/settings/sender');
+    expect(sender.ok()).toBe(true);
+    expect((await sender.json()).identity).toMatchObject({
+      displayName: 'Ashgrove Dispatch', replyToEmail:'letters@ashgrove.example', fromEmail:'owner@example.test',
+    });
     await page.goto(runtime.url + '/subscribe');
     await expect(page.getByRole('heading',{name:listName})).toBeVisible();
     await expect(page.getByRole('checkbox',{name:/newsletters from Ashgrove Dispatch/})).toBeVisible();
