@@ -54,7 +54,9 @@ export function productionBindings(bindings: GoLiveBindings): AppBindings {
     ...resend,
     ...(bindings.GO_LIVE_MANAGED ? {
       MAIL_PROVIDER: 'rer' as const, MAIL_FROM: 'mango@relay.example.test', MAIL_API_KEY: 'managed-relay-test-key', MAIL_RELAY_URL: 'https://relay.example.test/mail',
-      ...(bindings.GO_LIVE_MANAGED === 'none' ? {} : {
+      // 'tool': a Business tool's mail.sender answer, whose key mails visitors only through the relay's subscriber calls.
+      ...(bindings.GO_LIVE_MANAGED === 'tool' ? {MAIL_SUBSCRIBE_SITE_KEY: 'go-live-subscribe-site-key'} : {}),
+      ...(bindings.GO_LIVE_MANAGED === 'none' || bindings.GO_LIVE_MANAGED === 'tool' ? {} : {
         MARKETING_MAIL_PROVIDER: bindings.GO_LIVE_MAIL_PROVIDER === 'resend' ? 'resend' as const : 'sendgrid' as const,
         MARKETING_MAIL_API_KEY: resend.MAIL_PROVIDER_API_KEY ?? bindings.GO_LIVE_PROVIDER_KEY,
         MARKETING_MAIL_WEBHOOK_SECRET: resend.MAIL_WEBHOOK_SECRET ?? bindings.GO_LIVE_WEBHOOK_KEY,

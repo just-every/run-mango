@@ -2,10 +2,46 @@
 import { createMailSender } from '@/vendor/base/mail/index.mjs';
 import { ProviderTransportError, type AppConfig, type SenderAdapter } from '@/core/shared/platform';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
+import { logRelayRefusal, relaySubscriberStatus, requestRelayConfirmation, type RelayAnswer } from './rer-subscribers';
 
 /** RER owns the transactional sender. Newsletter authority still needs the seed's normal evidence. */
-export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 'mailRelayUrl' | 'mailAuthFrom'>): SenderAdapter {
+/** The owner-actionable causes the relay names (platform business.md); any other answer keeps the route's own words. */
+function relayCause(answer: RelayAnswer, otherwise: string) {
+  if (answer.code === 'business_mail_subscribers_domain_unproved') return 'The relay mails visitors only after the owner proves the Business\'s domain by DNS or Cloudflare (Business page).';
+  if (answer.status === 401) return 'The relay refused MAIL_API_KEY as invalid or revoked; ask mail.sender again and redeploy with its answer.';
+  if (answer.code === 'subscriber_check_failed') return 'The relay refused the visitor\'s Turnstile token (missing, used or not from its subscribe widget).';
+  return otherwise;
+}
+
+export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 'mailRelayUrl' | 'mailAuthFrom' | 'authMail'>): SenderAdapter {
   const detail = 'Managed mail sends sign-in and subscription confirmations. Newsletter sending needs a provider with verified business sender, unsubscribe headers and delivery evidence.';
+  const relay = { apiKey: config.mailProviderApiKey, relayUrl: config.mailRelayUrl! };
+  const refuse = (route: string, answer: Partial<RelayAnswer>, code: string, cause: string, permanent = true): never => {
+    logRelayRefusal(route, answer, cause);
+    throw new ProviderTransportError({ outcome: 'known-not-accepted', permanent, code, detail: cause,
+      ...(answer.retryAfterSeconds ? { retryAfterSeconds: answer.retryAfterSeconds } : {}) });
+  };
+  const reach = async (route: string, request: () => Promise<RelayAnswer>) => {
+    try { return await request(); }
+    catch (error) { logRelayRefusal(route, {}, `transport ${error instanceof Error ? error.name : typeof error}`); throw error; }
+  };
+  /** A Business tool's relay key (mail.sender gave MAIL_SUBSCRIBE_SITE_KEY) mails a visitor only through the relay's
+   * subscriber route: the relay sends its own confirmation and link, and the Cron reads back whether it was confirmed. */
+  async function requestSubscriberConfirmation(request: Parameters<SenderAdapter['send']>[0]) {
+    if (!request.subscriberCheck) return refuse('subscribers/confirm', {}, 'relay_subscriber_check_missing',
+      'The relay confirms only a request from the visitor\'s own signup form with its Turnstile check; this confirmation did not come from one.');
+    const before = await reach('subscribers/status', () => relaySubscriberStatus(relay, request.to));
+    if (before.status !== 200 || !before.state) return refuse('subscribers/status', before, before.code ?? `relay_status_${before.status}`,
+      relayCause(before, 'The relay did not answer the subscriber status check.'), before.status === 429 || before.status >= 500);
+    // A row already confirmed gets no new mail from the relay, so a fresh confirmation cannot be proved for it.
+    if (before.state === 'confirmed') return refuse('subscribers/status', before, 'relay_subscriber_already_confirmed',
+      'The relay already lists this address as confirmed and sends it no new confirmation, so Mango cannot record a fresh one.');
+    const answer = await reach('subscribers/confirm', () => requestRelayConfirmation(relay, request.to, request.subscriberCheck!));
+    if (answer.status !== 202) return refuse('subscribers/confirm', answer, answer.code ?? `relay_status_${answer.status}`,
+      relayCause(answer, 'The relay refused the confirmation request.'), answer.status === 429 || answer.status >= 500);
+    return { providerMessageId: '', disposition: 'accepted' as const, providerAcceptedAt: new Date(), route: 'relay-subscriber' as const };
+  }
+
   return {
     channel: 'email',
     async capabilities() {
@@ -19,6 +55,7 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
       if (request.purpose !== 'consent-confirmation') throw new ProviderTransportError({
         outcome: 'known-not-accepted', permanent: true, code: 'managed_newsletter_unavailable', detail,
       });
+      if (config.authMail?.subscribeSiteKey) return requestSubscriberConfirmation(request);
       let retryAfterSeconds: number | undefined;
       const mail = createMailSender({ provider: 'rer', mode: 'production', apiKey: config.mailProviderApiKey, relayUrl: config.mailRelayUrl }, {
         fetch: async (url: string, init: RequestInit) => {
@@ -34,6 +71,8 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
         to: [request.to], subject: request.content.subject ?? '', text: request.content.text,
         ...(request.content.html ? { html: request.content.html } : {}),
       });
+      if (result.status === 'rejected' || result.status === 'rate_limited') logRelayRefusal('send', { code: result.code ?? undefined },
+        result.status === 'rejected' ? 'The relay refused a confirmation sent through MAIL_RELAY_URL. A Business tool\'s relay key mails only the owner there; deploy mail.sender\'s MAIL_SUBSCRIBE_SITE_KEY so visitors are confirmed through the relay\'s subscriber route.' : 'The relay rate-limited a confirmation.');
       if (result.status === 'rejected' || result.status === 'rate_limited') throw new ProviderTransportError({
         outcome: 'known-not-accepted', permanent: result.status === 'rejected', code: result.code,
         detail: 'RER mail could not send this email. Check the Managed mail connection in RER.', retryAfterSeconds,

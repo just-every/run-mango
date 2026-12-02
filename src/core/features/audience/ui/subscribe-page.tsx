@@ -19,6 +19,7 @@ export type SubscribeInfo = {
   disclosure: string;
   privacyNote: string;
   turnstileSiteKey?: string;
+  turnstileAction?: 'subscribe';
 };
 
 type ApiMessage = {
@@ -117,7 +118,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
             <label htmlFor="subscribe-website">Leave this field empty</label>
             <input id="subscribe-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.currentTarget.value)} />
           </div>
-          {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} onToken={setChallenge} /> : null}
+          {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} action={info.turnstileAction} onToken={setChallenge} /> : null}
           {error ? <p className="inline-error" role="alert">{error}</p> : null}
           {success}
           <button className="primary-action" type="submit" disabled={!ready || busy || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : 'Request confirmation'}</button>

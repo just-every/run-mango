@@ -56,7 +56,7 @@ function KioskCapture({info,completed}:{info:SubscribeInfo;completed:()=>void}) 
     <label>Name (optional)<Field name="displayName" label="Name"><input type="text" autoComplete="off" readOnly onFocus={event=>{event.currentTarget.readOnly=false;}} value={name} maxLength={200} onChange={event=>setName(event.target.value)} disabled={!ready||busy}/></Field></label>
     <label className="subscribe-consent"><Field name="consent" label="Consent" required><input type="checkbox" checked={consent} onChange={event=>setConsent(event.target.checked)} disabled={!ready||busy}/></Field><span>{info.consentText} (required)</span></label>
     <div className="subscribe-honeypot" aria-hidden="true"><label>Leave this field empty<input type="text" tabIndex={-1} autoComplete="off" value={website} onChange={event=>setWebsite(event.target.value)}/></label></div>
-    <SignupChallenge key={attempt} siteKey={info.turnstileSiteKey} onToken={setToken}/>
+    <SignupChallenge key={attempt} siteKey={info.turnstileSiteKey} action={info.turnstileAction} onToken={setToken}/>
     {error?<p role="alert" className="inline-error">{error}</p>:null}
     <button className="primary-action" type="submit" disabled={!ready||busy||!token}>{busy?'Submitting…':'Request confirmation'}</button>
   </ValidationForm>;

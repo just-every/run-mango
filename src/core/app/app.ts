@@ -92,6 +92,7 @@ import { createStoreService } from '@/core/features/store/service';
 import { createDatabase } from '@/core/platform/db/client';
 import type { AppBindings, Platform } from '@/core/shared/platform';
 import { initialReads, initialReadOnce } from './request-platform';
+import { recordRelayConfirmationRequest } from '@/core/features/audience/relay-confirmations';
 
 export type AppEnvironment = { Bindings: AppBindings; Variables: AuthVariables };
 
@@ -130,7 +131,7 @@ function audienceDependencies(
       },
     },
     confirmationDispatcher: {
-      async sendConfirmation(input: { channel: 'email' | 'sms'; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string }, authorizeHandoff: () => Promise<boolean>) {
+      async sendConfirmation(input: { channel: 'email' | 'sms'; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; subscriberCheck?: { turnstileToken: string; remoteIp?: string } }, authorizeHandoff: () => Promise<boolean>) {
         if(input.channel==='sms'){await sendSmsConfirmation(platform,input);return true;}
         const identity = senderIdentitySchema.parse(await loadSenderSettings(platform));
         const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\"', '&quot;');
@@ -152,6 +153,7 @@ function audienceDependencies(
                 replyTo: identity.replyToEmail,
               },
           callbackUrl: new URL('/webhooks/mail/resend', platform.config.publicBaseUrl).toString(),
+          ...(input.subscriberCheck ? { subscriberCheck: input.subscriberCheck } : {}),
         };
         const adapter = platform.confirmationMailer ?? platform.mailer;
         const provider = (await adapter.capabilities()).provider ?? (platform.config.mailProvider ?? 'unreported');
@@ -181,6 +183,7 @@ function audienceDependencies(
         try { await settleHandoffCost(platform.database, adapter, request, costContext, result); }
         catch { /* The receipt controls confirmation; failed enrichment leaves its prepared cost unpriced. */ }
         if (input.channel === 'email' && result.disposition !== 'accepted') throw new Error('Confirmation delivery is uncertain; the attempt will not be repeated automatically.');
+        if (result.route === 'relay-subscriber') await recordRelayConfirmationRequest(platform.database.$client, input.contactId, input.consentId, new Date());
         return true;
       },
     },
