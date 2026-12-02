@@ -8879,7 +8879,7 @@
       "executable": false
     },
     "tests/agent-owner.mjs": {
-      "sha256": "e06591fbd00629e19f99375a8c5a5a3f306e720e045fb7aec3194bb8604d05b9",
+      "sha256": "eeb0b49edb1b655637da569a7b45f9cac6302bc7c6997054b0917131a88c42c5",
       "executable": false
     },
     "tests/approval-binding/config.js": {
