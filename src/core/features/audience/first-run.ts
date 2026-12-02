@@ -9,8 +9,8 @@ const companyContent = z.object({
   listName: z.string().trim().min(1).max(160).optional(),
   senderName: senderDisplayName.optional(),
   replyToEmail: senderEmail.optional(),
-  email: senderEmail.optional(),
-  address: senderPostalAddress.optional(),
+  email: z.string().optional(),
+  address: z.string().optional(),
 });
 
 async function applyFirstRun(env: AppBindings, content: Record<string, unknown>) {
@@ -23,8 +23,10 @@ async function applyFirstRun(env: AppBindings, content: Record<string, unknown>)
       AND NOT EXISTS (SELECT 1 FROM signup_settings)
       AND NOT EXISTS (SELECT 1 FROM campaigns)
     ON CONFLICT(id) DO NOTHING`)
-    .bind(company.listName ?? company.name, company.senderName ?? (company.name ? senderDisplayName.parse(company.name) : null),
-      company.replyToEmail ?? company.email ?? null, company.address ?? null).run();
+    .bind(company.listName ?? company.name,
+      company.senderName ?? senderDisplayName.safeParse(company.name).data ?? null,
+      company.replyToEmail ?? senderEmail.safeParse(company.email).data ?? null,
+      senderPostalAddress.safeParse(company.address).data ?? null).run();
 }
 
 export function withNewsletterFirstRun<Handler extends ExportedHandler<AppBindings>>(worker: Handler) {

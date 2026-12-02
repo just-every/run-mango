@@ -3315,7 +3315,7 @@
       "executable": false
     },
     "src/core/features/audience/first-run.ts": {
-      "sha256": "163522d4067259306ca16cbf9b35a1a2be5fb06ea0c765fa331103c6ccbadbf3",
+      "sha256": "74c80e89183823842b4adfbeac0140c755a9a5edc5920db2897db8f6ced5bc07",
       "executable": false
     },
     "src/core/features/audience/followup-membership.ts": {
