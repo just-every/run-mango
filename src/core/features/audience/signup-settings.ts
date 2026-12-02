@@ -8,9 +8,11 @@ const embedOrigin = z.string().max(300).refine(value => {
   catch { return false; }
 }, 'Use an exact HTTP or HTTPS origin without a path, wildcard or credentials.');
 export const defaultSignupFrequency = 'Occasional newsletters';
+const introControlCharacters = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu;
 export const newsletterIntroSchema = z.string().trim().max(500).refine(
-  value => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value), 'Use plain text for the newsletter introduction.',
+  value => value.search(introControlCharacters) === -1, 'Use plain text for the newsletter introduction.',
 );
+export const companyNewsletterIntro = (about: string) => newsletterIntroSchema.parse(about.replace(introControlCharacters, ' '));
 export const signupSettingsSchema = z.object({newsletterIntro:newsletterIntroSchema.optional(),frequencyDisclosure: z.string().trim().min(3, 'Describe how often subscribers will receive the newsletter.').max(200, 'Use at most 200 characters.').refine(value => !/[<>\u0000-\u001f\u007f]/u.test(value), 'Use plain text without markup or control characters.'),embedOrigins: z.array(embedOrigin).max(30).default([]),challengeEnabled:z.boolean().default(true),kioskEnabled:z.boolean().default(false),kioskDeviceLabel:z.string().trim().max(100).refine(value=>!/[<>\u0000-\u001f\u007f]/u.test(value),'Use a plain-text device label.').default('')}).strict().refine(value=>!value.kioskEnabled||value.kioskDeviceLabel.length>0,{path:['kioskDeviceLabel'],message:'Name the shared device or event.'});
 export async function loadSignupSettings(platform: Pick<Platform, 'database'>) {
   const saved = await platform.database.$client.prepare("SELECT newsletter_intro AS newsletterIntro,frequency_disclosure AS frequencyDisclosure, embed_origins AS embedOrigins,kiosk_enabled AS kioskEnabled,kiosk_device_label AS kioskDeviceLabel,challenge_enabled AS challengeEnabled FROM signup_settings WHERE id='newsletter'").first<{newsletterIntro:string;frequencyDisclosure:string;embedOrigins:string;kioskEnabled:number;kioskDeviceLabel:string;challengeEnabled:number}>();

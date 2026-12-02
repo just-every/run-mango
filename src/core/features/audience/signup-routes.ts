@@ -25,7 +25,7 @@ export async function loadSignupDescription(platform: Platform) {
   const settings=await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
-  return {...description,newsletterIntro:settings.newsletterIntro, staffSignIn:Boolean(firstRunContent),
+  return {...description,newsletterIntro:settings.newsletterIntro, staffSignIn:!platform.config.demo && Boolean(firstRunContent),
     challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
 }
 export async function limitedBody(request: Request) {

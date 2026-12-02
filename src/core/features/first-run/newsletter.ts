@@ -5,15 +5,18 @@ import { ulid } from '@/core/shared/ids';
 import type { AppBindings, Platform } from '@/core/shared/platform';
 import { createDraft } from '@/core/features/campaigns/create-draft';
 import { escapeHtml } from '@/core/features/campaigns/email-html-policy';
-import { defaultSignupFrequency, newsletterIntroSchema } from '@/core/features/audience/signup-settings';
+import { companyNewsletterIntro, defaultSignupFrequency } from '@/core/features/audience/signup-settings';
+import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
+import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
 
 const installer = 'mango-first-run';
 const introOperation = 'installer.first-run.newsletter-intro';
+class FirstRunDeferred extends Error {}
 
 async function seedNewsletter(platform: Platform, content: FirstRunContent) {
   const name = productConfig.productName;
-  const intro = content.about === undefined ? '' : newsletterIntroSchema.parse(content.about);
+  const intro = typeof content.about === 'string' ? companyNewsletterIntro(content.about) : '';
   const offers = Array.isArray(content.offers)
     ? content.offers.slice(0, 5).flatMap(offer => typeof offer?.name === 'string' ? [offer.name] : [])
     : [];
@@ -42,17 +45,44 @@ async function seedNewsletter(platform: Platform, content: FirstRunContent) {
     emailBody: `<p>Thanks for subscribing to the ${nameForEmail} newsletter.</p>`
       + (intro ? `<p>${escapeHtml(intro)}</p>` : '') + topics + `<p>Thanks for reading,<br>${nameForEmail}</p>`,
     senderName: sender.displayName.slice(0, 160),
-    fromEmail: sender.fromEmail,
-    replyToEmail: sender.replyToEmail,
+    fromEmail: senderIdentitySchema.shape.fromEmail.safeParse(sender.fromEmail).data ?? '',
+    replyToEmail: senderIdentitySchema.shape.replyToEmail.safeParse(sender.replyToEmail).data ?? '',
     physicalAddress: sender.physicalAddress,
   }, { installer });
 }
 
-export function withNewsletterFirstRun<Handler extends { fetch?: (request: never, env: AppBindings, execution: never) => unknown }>(
+type WorkerRequest = Parameters<NonNullable<ExportedHandler<AppBindings>['fetch']>>[0];
+
+export function withNewsletterFirstRun<Handler extends { fetch: (request: WorkerRequest, env: AppBindings, execution: ExecutionContext) => Promise<Response> }>(
   worker: Handler, platformFor: (env: AppBindings) => Platform,
 ) {
-  return withFirstRun<AppBindings, Handler>(worker, {
+  if (!firstRunContent) return worker;
+  const firstRun = withFirstRun<AppBindings, Handler>(worker, {
     content: firstRunContent,
-    apply: (env, content) => seedNewsletter(platformFor(env), content),
+    async apply(env, content) {
+      if (await pendingErasure(env.DB)) throw new FirstRunDeferred();
+      try {
+        await seedNewsletter(platformFor(env), content);
+      } catch (error) {
+        // An erasure can start after the read. The D1 triggers still fence both batches.
+        if (error instanceof Error && error.message.includes('CONTACT_ERASURE_PENDING')) throw new FirstRunDeferred();
+        throw error;
+      }
+    },
   });
+  return {
+    ...worker,
+    async fetch(request: WorkerRequest, env: AppBindings, execution: ExecutionContext) {
+      // Maintenance must start from an empty destination. Queue and scheduled
+      // handlers keep their existing authority to advance erasure work.
+      if (env.MANGO_RESTORE_MODE !== '1') {
+        try {
+          return await firstRun.fetch(request, env, execution);
+        } catch (error) {
+          if (!(error instanceof FirstRunDeferred)) throw error;
+        }
+      }
+      return worker.fetch(request, env, execution);
+    },
+  };
 }

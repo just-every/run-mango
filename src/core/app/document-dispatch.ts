@@ -51,7 +51,8 @@ export async function dispatchDocuments(
     : claimedWhen('SELECT singleton FROM oa_bootstrap WHERE singleton = 1');
   const state = await setupStateResponse(request, claim, claimed);
   if (state) return state;
-  if (firstRunContent && url.pathname === '/' && ['GET','HEAD'].includes(request.method)
+  if (firstRunContent && !platform.config.demo && environment.MANGO_RESTORE_MODE !== '1'
+    && url.pathname === '/' && ['GET','HEAD'].includes(request.method)
     && await environment.DB.prepare('SELECT 1 FROM oa_bootstrap WHERE singleton=1').first()
     && senderIdentitySchema.safeParse(await loadSenderSettings(platform)).success) {
     const operator = request.headers.has('cookie') && await createAppServices(platform).authService.authenticate(request);

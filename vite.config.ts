@@ -11,6 +11,7 @@ import { archiveOutputGuard } from '@runeditrun/rer/archive-output';
 import { docsSite } from './src/core/features/docs/build/plugin.ts';
 import { excludeLocalVariables } from '@runeditrun/rer/local-variables-output';
 import { privatePreloads } from './vite/private-preloads.ts';
+import { companyInput } from './vite/company-input.ts';
 // Only normal app development loads the local-only entry and checkout dev key.
 // Explicit fixture/review configs and builds/preview retain their configured entry.
 const local = (name: string) => process.env[name] ? {[name]: process.env[name]} : {};
@@ -36,7 +37,7 @@ export default defineConfig(async ({command, isPreview}): Promise<UserConfig> =>
  const fixtureSources = runtime === 'app' ? (process.env.RER_DEMO === '1' ? ['sample-data/initial.json'] : []) : ['tests', 'sample-data/initial.json'];
  return {
  cacheDir,
- plugins: [demoSockets(), cloudflare({
+ plugins: [companyInput(), demoSockets(), cloudflare({
   inspectorPort: false,
   configPath: authoringConfig ?? (runtime === 'review' ? 'wrangler.review.toml' : productionBuild ? 'wrangler.production.toml' : 'wrangler.toml'),
   persistState: {path: process.env.RER_STATE_DIR ?? process.env.MANGO_AUTHORING_TEST_STATE ?? (runtime === 'review' ? '.seed/review-state' : '.wrangler/state')},
@@ -53,7 +54,8 @@ export default defineConfig(async ({command, isPreview}): Promise<UserConfig> =>
   allow: ['src', 'public', 'node_modules', 'seed.json', ...fixtureSources, ...(authoringConfig ? [cacheDir] : [])],
   // An explicit deny list replaces Vite's defaults; retain its sensitive-file
   // patterns as well as the checkout's private state and exports.
-  deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer'],
+  deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer',
+    '**/src/branding.json', '**/src/first-run.json'],
  }},
  };
 });

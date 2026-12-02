@@ -2699,7 +2699,7 @@
       "executable": false
     },
     "scripts/verification/plan.mjs": {
-      "sha256": "73b96972446bee66dc7d4fc70328eca5f61142c4e637f94a29135e3f173753b4",
+      "sha256": "5682bb3e45500f4fd1717f6c1becc125b5cc9ea172a1fb793b8a00f0368c472b",
       "executable": false
     },
     "scripts/verification/public-timing.mjs": {
@@ -3075,7 +3075,7 @@
       "executable": false
     },
     "src/core/app/document-dispatch.ts": {
-      "sha256": "1103dea521ba81abb6413f74f37dd92684f59d114f94d8f7746778ef5744b3cd",
+      "sha256": "0c51ff306075db311248aeff0c6f222acc5fa08b7cedbacb537dd1e57f433bf8",
       "executable": false
     },
     "src/core/app/loaders.ts": {
@@ -3591,7 +3591,7 @@
       "executable": false
     },
     "src/core/features/audience/signup-routes.ts": {
-      "sha256": "757d5808d3b75e44cfcc22d00407829e50d8d50f3488913e651d98f635b54831",
+      "sha256": "b0b62ddc85acfca031ee0b8be6a3ff43b8eec0eaaeb82d5870c0e5dc5ea0c621",
       "executable": false
     },
     "src/core/features/audience/signup-security.ts": {
@@ -3599,7 +3599,7 @@
       "executable": false
     },
     "src/core/features/audience/signup-settings.ts": {
-      "sha256": "25ae0c1b3da3ff581fba2a916cef3cebda1af28a429aa603e9e4eb40fc504f2d",
+      "sha256": "be52aa880b5a9f7c280cc10be348f0c79853bdb7d6b6d605202a31a05adcbde4",
       "executable": false
     },
     "src/core/features/audience/source-coverage.ts": {
@@ -4695,7 +4695,7 @@
       "executable": false
     },
     "src/core/features/first-run/newsletter.ts": {
-      "sha256": "1faff639f37151a2cc0ac668e36120ba5773f9b111bffb2febdcd01734bd4e19",
+      "sha256": "d13912de227670d0ff51f6b4928bd048807724c7e8a2cf03e9d9a41252fd8dcc",
       "executable": false
     },
     "src/core/features/flows/graph.ts": {
@@ -5523,7 +5523,7 @@
       "executable": false
     },
     "src/core/features/portability/policy.ts": {
-      "sha256": "018b1ca04ceff8f76f52cf0caea17e95239f4595c122e32d6931051e8f4bd5c6",
+      "sha256": "5d92b9eece081066e1ace75900100fae2a996f1273a4c993672d005047fd934b",
       "executable": false
     },
     "src/core/features/portability/retire-transfers.ts": {
@@ -9882,6 +9882,10 @@
       "sha256": "39af65e7b6eea29a8d5b9b802ee33e3b519416cb54a03fbefffd65aaa3592c9a",
       "executable": false
     },
+    "tests/local-start/company-first-run.journey.ts": {
+      "sha256": "f553558eb5ebd7ec1d7800230ade02c6d3fd622fde86797bb3b3f540f631e4ed",
+      "executable": false
+    },
     "tests/local-start/config.js": {
       "sha256": "66395aaa322ce77ab1c4cd26cd868bab2faaff1d00dece9859c7387d7c6620c1",
       "executable": false
@@ -10323,11 +10327,15 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "dc2500f5ddecee8e4213d4815be2d8a98d31f3f9a9bb6f21a1c3bfd20630235c",
+      "sha256": "9ee5e1e862bf567fe9abfcacfb9d6ee6bceba712f7e8639c1627981be156a3be",
       "executable": false
     },
     "vite.site.config.ts": {
-      "sha256": "a268db040d14bc0f40593219d61a6ecb88b185a60590cdf9a8a9d870d258ff03",
+      "sha256": "3e650cba057bd42406f6e56e2bbd4e67a3f2f7ff0e68fbebd71277b094c3580d",
+      "executable": false
+    },
+    "vite/company-input.ts": {
+      "sha256": "0eeb5e638403a7246d4d9f66f79e0613e75532aabce8e601e79720976b9f71c8",
       "executable": false
     },
     "vite/private-preloads.ts": {
