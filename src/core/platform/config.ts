@@ -2,6 +2,7 @@ import { smsProgrammeSchema } from '../features/sms/policy.ts';
 import type { AppBindings, AppConfig, OptionalModuleConfig } from '@/core/shared/platform';
 import { authBindings } from './auth-bindings.ts';
 import { configuredLinkHosts } from '@/core/features/settings/link-hosts-validation';
+import branding from '@/branding.json' with { type: 'json' };
 
 export const optionalModuleInputs = {
   commerce: ['COMMERCE_STORE_URL', 'COMMERCE_API_TOKEN', 'COMMERCE_WEBHOOK_SECRET', 'COMMERCE_EXCLUSIVE_SHOP'],
@@ -124,6 +125,7 @@ export function readProductionConfig(environment: AppBindings): AppConfig {
   const mailboxReceiptRecipient = environment.MAILBOX_RECEIPT_RECIPIENT?.trim();
   if (Boolean(mailboxReceiptUrl) !== Boolean(mailboxReceiptRecipient)) throw new Error('Mailbox receiver requires both MAILBOX_RECEIPT_URL and MAILBOX_RECEIPT_RECIPIENT.');
 
+  const initialOperatorEmails = emails(required(environment, 'INITIAL_OPERATOR_EMAILS'), 'INITIAL_OPERATOR_EMAILS');
   const signingKey = required(environment, 'SESSION_SIGNING_KEY');
   if (signingKey.length < 32 || signingKey.length > 1024) throw new Error('SESSION_SIGNING_KEY must contain 32–1024 characters.');
   if (environment.AUTH_SETUP_TOKEN !== undefined && (environment.AUTH_SETUP_TOKEN.length < 32 || environment.AUTH_SETUP_TOKEN.length > 1024)) throw new Error('AUTH_SETUP_TOKEN must contain 32–1024 characters.');
@@ -179,7 +181,7 @@ export function readProductionConfig(environment: AppBindings): AppConfig {
     mailboxReceiptUrl,
     mailboxReceiptRecipient,
     ...(siteKey && secretKey ? {signupTurnstile:{siteKey,secretKey}} : {}),
-    initialOperatorEmails: emails(required(environment, 'INITIAL_OPERATOR_EMAILS'), 'INITIAL_OPERATOR_EMAILS'),
+    initialOperatorEmails,
     contactHashSalt: required(environment, 'CONTACT_HASH_SALT'),
     modules,
     mailProviderApiKey: mailOff ? '' : required(environment, marketingProvider ? 'MARKETING_MAIL_API_KEY' : mailKeyEnvironment),
@@ -196,10 +198,13 @@ export function readProductionConfig(environment: AppBindings): AppConfig {
     unresolvedProviderOutcomeHours: positiveInteger(environment, 'MANGO_UNRESOLVED_OUTCOME_HOURS'),
     emailHandoffsPerMinute: positiveInteger(environment, 'MANGO_EMAIL_HANDOFFS_PER_MINUTE'),
     deliverabilityReportingWindowDays: positiveInteger(environment, 'MANGO_DELIVERABILITY_WINDOW_DAYS'),
+    // The identity a hosted installation starts with, until the owner saves another in Settings: the postal address the
+    // owner gave at set-up (deploy asks for it), the company name the shell and staff mail already use, and the owner's
+    // own address as reply-to (and as From when mail is off), as /setup offers them.
     mailSender: {
-      displayName: environment.MAIL_SENDER_NAME?.trim() ?? '',
-      fromEmail: mailAuthFrom,
-      replyToEmail: environment.MAIL_REPLY_TO?.trim() ?? '',
+      displayName: environment.MAIL_SENDER_NAME?.trim() || branding.name,
+      fromEmail: mailAuthFrom || initialOperatorEmails[0],
+      replyToEmail: environment.MAIL_REPLY_TO?.trim() || initialOperatorEmails[0],
       physicalAddress: environment.MAIL_PHYSICAL_ADDRESS?.trim() ?? '',
     },
   };

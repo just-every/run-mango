@@ -32,6 +32,15 @@
       "group": "owner"
     },
     {
+      "name": "MAIL_PHYSICAL_ADDRESS",
+      "label": "Business postal address",
+      "kind": "text",
+      "required": false,
+      "help": "The street address or registered PO box printed in the footer of every newsletter, as anti-spam law requires. Mango's newsletter desk opens once it has one; change it later in Settings → Sender identity.",
+      "placeholder": "12 Kiln Lane, Hobart TAS 7000, Australia",
+      "group": "owner"
+    },
+    {
       "name": "SESSION_SECRET",
       "label": "Session secret",
       "kind": "secret",

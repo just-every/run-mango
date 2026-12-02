@@ -1,7 +1,7 @@
 {
   "id": "mango",
   "name": "Mango",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "maturity": "newsletter-release-candidate",
   "category": "marketing",
   "spine": {
@@ -674,9 +674,9 @@
     },
     {
       "name": "MAIL_PHYSICAL_ADDRESS",
-      "required": false,
+      "required": true,
       "secret": false,
-      "why": "Optional initial sender identity; saved Settings are authoritative and complete valid identity is required before newsletter sending."
+      "why": "The business postal address every newsletter prints in its footer; asked once at set-up (rer setup or the deploy's --env-file) and the start of the hosted sender identity. A sender identity saved in Settings is authoritative."
     },
     {
       "name": "AUTH_SETUP_TOKEN",
