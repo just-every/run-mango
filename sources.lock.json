@@ -1027,7 +1027,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "a623d33780769ed6946f409cb64edf5c458107e8c335f9f9b43c01a9d5fa1685",
+      "sha256": "d3d785f17473556bf52831e3f568f91f9ca9e90c547ca33ebe6506d753876749",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1795,7 +1795,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "edc1e5dde5183d0888585d53b367e610bfe3705d8e97a4bed9a9c7478304a294",
+      "sha256": "96177954780b32f3e0a42514d7449e73c2b756bfc634b8442b1885f041a75ce7",
       "executable": false
     },
     "RENDERING.md": {
@@ -2735,7 +2735,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "e0e0cef04f9bde8fa3939c7213b53974d2b3190bc51c060725b347c3ac0e94ce",
+      "sha256": "e3bff788faa04160295fe519042aebb5479cd91028dbbba742917267d03526b7",
       "executable": false
     },
     "src/base/actor.ts": {

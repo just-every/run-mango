@@ -2,7 +2,7 @@
 
 ## 0.5.6 — 2026-12-02
 
-Company setup names the newsletter list and sets the sender display name and reply-to. The existing From address, sending connection and saved owner settings retain authority. Run the forward migration 0112_newsletter_first_content.sql. This release also carries the relay subscriber confirmation and one-time postal-address setup changes from 0.5.5.
+Company setup names the newsletter list and sets the sender display name and reply-to. The existing From address, sending connection and saved owner settings retain authority. Run the forward migration 0112_newsletter_first_content.sql.
 
 Pins `@runeditrun/rer` 0.2.179.
 
