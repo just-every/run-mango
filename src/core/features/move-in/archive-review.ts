@@ -1,6 +1,6 @@
 import {planAttestations,incumbentFiles,type PlannedAttestation} from './incumbent-attestation';
 import type {AttestationInput} from './incumbent-policy';
-import {engagementContacts,reviewEngagement,type EngagementSummary} from './archive-engagement';
+import {engagementContacts,reviewEngagement,type EngagementSummary,type EngagementRejection} from './archive-engagement';
 import { csvRows } from '@/core/features/audience/csv';
 import type { NormalizedImportRow } from '@/core/features/audience/import-normalize';
 import type { createAudienceImportService } from '@/core/features/audience/import-service';
@@ -20,13 +20,14 @@ export type AudienceFileSummary = {
   evidenceKinds?:Record<string,number>; reasons?:Record<string,number>; outcomes: Record<'subscribed' | 'pending' | 'non-subscribed' | 'unsubscribed' | 'suppressed', number>; error?: string;
 };
 export type KeptRaw = { kind: RawKind; label: string; files: number; bytes: number };
+type RawCsvCount = { path: string; rows: number | null; error?: string };
 /** Everything Preview shows; it holds counts and row numbers, never addresses. */
 export type ArchiveSummary = {
   archive: { name: string; size: number; sha256: string; entries: number; folders: number };
   attestationSources?:Array<{id:string;sourceKey:string;sourceName:string;accepted:boolean;reason?:string}>;
   audience: AudienceFileSummary[]; content: ContentFileSummary[];
   records: Array<Pick<ContentRecord, 'ordinal' | 'kind' | 'sourcePath' | 'sourceRow' | 'title' | 'subject' | 'sentAt' | 'removed' | 'flagged' | 'mergeTags'>>;
-  engagement?: EngagementSummary; kept: KeptRaw[]; unmatchedContent: string[];
+  engagement?: EngagementSummary; engagementRejections?: EngagementRejection[]; kept: KeptRaw[]; unmatchedContent: string[]; rawCsvCounts?: RawCsvCount[];
 };
 export type ArchiveReview = { summary: ArchiveSummary; fingerprint: string; consentDigest: string; entries: Array<{ entry: ArchiveEntry; part: ArchivePart }>;
   audienceInput?: { files: ImportFile[]; consent: ArchiveConsent }; audiencePlan?: ImportPlan; attestations:PlannedAttestation[]; records: ContentRecord[] };
@@ -41,8 +42,8 @@ export function normalizeConsent(input: unknown): ArchiveConsent {
 }
 
 /** Expanded, classified entries in path order; refusals carry a named reason. */
-export async function readArchiveParts(bytes: Uint8Array<ArrayBuffer>) {
-  const read = await readZip(bytes, keepsText);
+export async function readArchiveParts(bytes: Uint8Array<ArrayBuffer>, inventory = false) {
+  const read = await readZip(bytes, keepsText, inventory ? path => /\.csv$/i.test(path) : undefined);
   return { read, entries: read.entries.map(entry => ({ entry, part: classify(entry.path, entry.text) })) };
 }
 
@@ -72,7 +73,7 @@ export function audienceCounts(path: string, status: AudienceStatus, plan: Impor
 
 export async function reviewArchive(name: string, bytes: Uint8Array<ArrayBuffer>, consent: ArchiveConsent,
   audience: { service: ReturnType<typeof createAudienceImportService>; context: D1ImportContext; db: D1Database },choices:AttestationInput[] = []): Promise<ArchiveReview> {
-  const { read, entries } = await readArchiveParts(bytes);
+  const { read, entries } = await readArchiveParts(bytes, true);
   const summaries: AudienceFileSummary[] = [], files: ImportFile[] = [], statusOf = new Map<string, AudienceStatus>();
   for (const { entry, part } of entries) {
     if (part.kind !== 'audience') continue;
@@ -104,20 +105,30 @@ export async function reviewArchive(name: string, bytes: Uint8Array<ArrayBuffer>
     throw new ArchiveRefused('too-many-entries', `This archive holds ${history} emails and ${drafts} templates; one archive may bring in at most ${contentLimits.history} emails and ${contentLimits.drafts} templates. Export a shorter time frame.`);
   }
   const kept = new Map<RawKind, KeptRaw>();
+  const rawCsvCounts: RawCsvCount[] = [];
   for (const { entry, part } of entries) {
     const kind = part.kind === 'raw' ? part.raw : content.unmatched.includes(entry.path) ? 'unmatched-content' : undefined;
     if (!kind) continue;
     const slot = kept.get(kind) ?? { kind, label: rawLabels[kind], files: 0, bytes: 0 };
     slot.files++; slot.bytes += entry.size; kept.set(kind, slot);
+    if (!/\.csv$/i.test(entry.path)) continue;
+    const text = entry.inventoryText ?? entry.text;
+    if (text === undefined) {
+      rawCsvCounts.push({ path: entry.path, rows: null, error: 'Outside the 1 MiB inventory budget for unsupported CSV files.' });
+      continue;
+    }
+    try { rawCsvCounts.push({ path: entry.path, rows: Math.max(0, csvRows(text).length - 1) }); }
+    catch { rawCsvCounts.push({ path: entry.path, rows: null, error: 'Malformed CSV quoting prevents an exact row count.' }); }
   }
   const consentDigest = await sha256(canonicalJson({consent,choices,wording:attestations.map(record=>record.wordingHash)}));
+  const engagement = reviewEngagement(entries,content.records,engagementContacts(audiencePlan));
   const summary: ArchiveSummary = {
     archive: { name, size: read.size, sha256: read.sha256, entries: read.entries.length, folders: read.folders },
     attestationSources:attestations.map(({id,sourceKey,sourceName,accepted,reason})=>({id,sourceKey,sourceName,accepted,reason})),
     audience: summaries, content: content.files,
-    engagement: reviewEngagement(entries,content.records,engagementContacts(audiencePlan)).summary,
+    engagement: engagement.summary, engagementRejections: engagement.rejected,
     records: content.records.map(({ html: _html, text: _text, contentPaths: _paths, ...record }) => record),
-    kept: [...kept.values()].sort((a, b) => a.kind < b.kind ? -1 : 1), unmatchedContent: content.unmatched,
+    kept: [...kept.values()].sort((a, b) => a.kind < b.kind ? -1 : 1), unmatchedContent: content.unmatched, rawCsvCounts,
   };
   // A plan's own fingerprint carries review timestamps; the decisions it makes do not. An audience
   // change between Preview and Import (a contact created, edited or opted out) changes these.

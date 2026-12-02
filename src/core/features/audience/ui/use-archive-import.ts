@@ -84,7 +84,10 @@ export function useArchiveImport({ setError, setNotice, owner }: Messages) {
         const response = await postArchive<{ archive?: ArchiveImport; repeated?: boolean }>('/api/audience/archives', archive, consent, preview.fingerprint,attestations);
         if (!owner.owns(operation)) return;
         if (response.status >= 300 || !response.data.archive) { if (response.status === 409) setCurrent(false); setError(message(response.data, 'The archive could not be imported. Preview it again before retrying.')); return; }
-        if (response.data.repeated) { setNotice('This archive was already imported; nothing changed.'); return; }
+        if (response.data.repeated) {
+          setNotice(archiveActive(response.data.archive) ? 'An existing import for this archive is in progress. Continue it under Archive imports.' : 'This archive was already imported; nothing changed.');
+          return;
+        }
         await drive(response.data.archive.id, 'continue', operation);
       });
     },

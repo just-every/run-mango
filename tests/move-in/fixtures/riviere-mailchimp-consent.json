@@ -1,0 +1,40 @@
+{
+  "consent": {
+    "brandOrLegalSender": "Rivière Outfitters",
+    "messageCategory": "newsletter",
+    "frequencyDisclosure": "Weekly",
+    "destinationJurisdiction": "US, CA",
+    "consentText": "Receive Rivière Outfitters field notes by email once a week.",
+    "consentVersion": "field-notes-v1"
+  },
+  "attestations": [
+    {
+      "nonce": "d4973f73-094a-43d4-a6f3-2552c59c5b20",
+      "sourceKey": "audiences/Les lettres de Rivière",
+      "typedSource": "Les lettres de Rivière",
+      "exportCreatedAt": "2026-11-30T12:00:00Z",
+      "answers": {
+        "brand": "yes",
+        "category": "yes",
+        "frequency": "yes",
+        "jurisdiction": "yes",
+        "wording": "yes",
+        "notPurchased": "yes"
+      }
+    },
+    {
+      "nonce": "d4973f73-094a-43d4-a6f3-2552c59c5b21",
+      "sourceKey": "audiences/Rivière Market",
+      "typedSource": "Rivière Market",
+      "exportCreatedAt": "2026-11-30T12:00:00Z",
+      "answers": {
+        "brand": "yes",
+        "category": "yes",
+        "frequency": "yes",
+        "jurisdiction": "yes",
+        "wording": "yes",
+        "notPurchased": "yes"
+      }
+    }
+  ]
+}

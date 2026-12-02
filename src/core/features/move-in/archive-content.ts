@@ -15,7 +15,7 @@ export type ContentRecord = {
 };
 export type ContentFileSummary = {
   path: string; kind: 'emails' | 'templates'; rows: number; created: number; duplicates: number; skipped: number;
-  rejected: number; rejectedRows: Array<{ row: number; reason: string }>; error?: string;
+  rejected: number; rejectedRows: Array<{ row: number; reason: string }>; duplicateRows?: Array<{ row: number; firstRow: number }>; error?: string;
 };
 export const contentLimits = { history: 500, drafts: 100 } as const;
 
@@ -47,25 +47,33 @@ export function reviewContent(parts: Array<{ entry: ArchiveEntry; part: ArchiveP
     const headers = csvHeaders(entry.text!).map(header => header.trim().toLowerCase());
     const column = (aliases: readonly string[]) => findHeader(headers, aliases);
     const titleKey = column(historyHeaders.title), subjectKey = column(historyHeaders.subject), sentKey = column(historyHeaders.sentAt);
-    const seen = new Set<string>();
+    const campaignKey = column(['campaignid', 'uniqueid', 'id']);
+    const seen = new Map<string, number>();
     summary.rows = rows.length;
     for (const [index, row] of rows.entries()) {
       const line = index + 2;
       if (row.__parse_error) { summary.rejected++; summary.rejectedRows.push({ row: line, reason: row.__parse_error }); continue; }
-      const cells = new Set(Object.values(row).map(value => value.trim().toLowerCase()).filter(Boolean));
-      const key = [...content.keys()].sort().find(name => cells.has(name));
+      const sourceCampaignId = campaignKey ? row[campaignKey]?.trim() : undefined;
+      const campaignId = sourceCampaignId?.toLowerCase();
+      const key = campaignId && content.has(campaignId) ? campaignId
+        : !campaignId ? Object.values(row).map(value => value.trim().toLowerCase()).filter(value => content.has(value)).sort()[0]
+        : undefined;
       const title = (titleKey ? row[titleKey] : '')?.trim() ?? '', subject = (subjectKey ? row[subjectKey] : '')?.trim() ?? '', sentAt = (sentKey ? row[sentKey] : '')?.trim() ?? '';
       if (!title && !subject && !key) { summary.rejected++; summary.rejectedRows.push({ row: line, reason: 'The row has no title, subject or matching content file.' }); continue; }
-      const identity = JSON.stringify([title, subject, sentAt, key ?? null]);
-      if (seen.has(identity)) { summary.duplicates++; continue; }
-      seen.add(identity);
+      const identity = campaignId ?? JSON.stringify([title, subject, sentAt, key ?? null]);
+      const firstRow = seen.get(identity);
+      if (firstRow !== undefined) {
+        summary.duplicates++;
+        (summary.duplicateRows ??= []).push({ row: line, firstRow });
+        continue;
+      }
+      seen.set(identity, line);
       const files = key ? content.get(key)! : {};
       if (key) used.add(key);
       const imported = files.html ? importHtml(files.html.text!) : { html: '', removed: [], flagged: [], mergeTags: [] };
       const text = files.text ? convertTemplateTokens(files.text.text!.trim()).html : (imported.html ? htmlToText(imported.html) : '');
-      const campaignKey=column(['campaignid','uniqueid','id']);
-      records.push({ sourceCampaignId:campaignKey?row[campaignKey]?.trim():undefined, ordinal: 0, kind: 'history', sourcePath: entry.path, sourceRow: line, title: title || subject || key || `Row ${line}`, subject: convertTemplateTokens(subject).html, sentAt,
-        html: imported.html, text, removed: imported.removed, flagged: imported.flagged,
+      records.push({ sourceCampaignId, ordinal: 0, kind: 'history', sourcePath: entry.path, sourceRow: line, title: title || subject || key || `Row ${line}`, subject: convertTemplateTokens(subject).html, sentAt,
+        html: imported.html, text, removed: files.html || files.text ? imported.removed : ['No matching HTML or text file in the export. Only campaign metadata was carried.'], flagged: imported.flagged,
         mergeTags: [...new Set([...imported.mergeTags, ...foreignMergeTags(`${subject}\n${text}`)])],
         contentPaths: [files.html?.path, files.text?.path].filter((path): path is string => Boolean(path)) });
       summary.created++;

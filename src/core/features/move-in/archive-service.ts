@@ -40,6 +40,7 @@ export function createArchiveService(platform: Platform) {
   const db = platform.database.$client;
   const audience = createAudienceImportService(platform);
   const record = (id: string) => db.prepare('SELECT * FROM move_in_archives WHERE id=?').bind(id).first<ArchiveRecord>();
+  const liveArchive = (sha: string) => db.prepare("SELECT * FROM move_in_archives WHERE sha256=? AND state IN ('applying','applied','undoing') ORDER BY created_at DESC,id DESC LIMIT 1").bind(sha).first<ArchiveRecord>();
   const touch = (id: string, assignments: string, ...values: unknown[]) => db.prepare(`UPDATE move_in_archives SET ${assignments},updated_at=? WHERE id=?`).bind(...values, Date.now(), id).run();
 
   async function custody(archive: ArchiveRecord) {
@@ -92,43 +93,54 @@ export function createArchiveService(platform: Platform) {
   return {
     async review(name: string, bytes: Uint8Array<ArrayBuffer>, consent: ArchiveConsent, operatorId: string, request: Request, choices:AttestationInput[] = []) {
       const context = await archiveContext(platform, operatorId, request);
+      const applied = await liveArchive(await sha256Hex(bytes));
+      if (applied) return { fingerprint: applied.fingerprint, summary: JSON.parse(applied.summary_json) as ArchiveSummary, alreadyImported: { id: applied.id, applied_at: applied.applied_at } };
       const review = await reviewArchive(name, bytes, consent, { service: audience, context, db: audiencePreviewBudget(db).db },choices);
       review.records = await Promise.all(review.records.map(record => describeConversion(platform, record)));
       review.summary.records = review.records.map(({html: _html, text: _text, contentPaths: _paths, ...record}) => record);
-      const applied = await db.prepare("SELECT id,applied_at FROM move_in_archives WHERE sha256=? AND consent_digest=? AND state IN ('applying','applied','undoing')").bind(review.summary.archive.sha256, review.consentDigest).first<{ id: string; applied_at: number | null }>();
-      return { fingerprint: review.fingerprint, summary: review.summary, alreadyImported: applied ?? null };
+      return { fingerprint: review.fingerprint, summary: review.summary, alreadyImported: null };
     },
 
     /** Custody, the record and the audience job; content and contacts then advance through `continue`. */
     async apply(name: string, bytes: Uint8Array<ArrayBuffer>, consent: ArchiveConsent, fingerprint: string, operatorId: string, request: Request, choices:AttestationInput[] = [], role="owner") {
       const context = await archiveContext(platform, operatorId, request);
       const sha = await sha256Hex(bytes);
+      const live = await liveArchive(sha);
+      if (live) return { archive: live, repeated: true };
       const review = await reviewArchive(name, bytes, consent, { service: audience, context, db: audiencePreviewBudget(db).db },choices);
       review.records = await Promise.all(review.records.map(record => describeConversion(platform, record)));
       review.summary.records = review.records.map(({html: _html, text: _text, contentPaths: _paths, ...record}) => record);
-      const live = await db.prepare("SELECT * FROM move_in_archives WHERE sha256=? AND consent_digest=? AND state IN ('applying','applied','undoing')").bind(sha, review.consentDigest).first<ArchiveRecord>();
-      if (live) return { archive: live, repeated: true };
       if (!review.audienceInput && !review.records.length) throw new ArchiveRefused('nothing-to-import', 'This archive holds no audience file, email or template that Mango imports, so nothing was saved.');
       if (review.fingerprint !== fingerprint) throw new ArchiveReviewStale('The archive, its consent evidence or the audience changed since Preview. Preview the archive again.');
       const id = ulid(), now = Date.now(), base64 = Buffer.from(bytes).toString('base64'), step = Math.ceil(custodyChunkBytes / 3) * 4;
-      await db.prepare("DELETE FROM move_in_archive_chunks WHERE archive_id NOT IN (SELECT id FROM move_in_archives)").run();
-      for (let ordinal = 0, offset = 0; offset < base64.length; ordinal += 4) {
-        const statements = [];
-        for (let index = 0; index < 4 && offset < base64.length; index++, offset += step) statements.push(db.prepare('INSERT INTO move_in_archive_chunks(archive_id,ordinal,base64) VALUES(?,?,?)').bind(id, ordinal + index, base64.slice(offset, offset + step)));
+      try {
+        for (let ordinal = 0, offset = 0; offset < base64.length; ordinal += 4) {
+          const statements = [];
+          for (let index = 0; index < 4 && offset < base64.length; index++, offset += step) statements.push(db.prepare('INSERT INTO move_in_archive_chunks(archive_id,ordinal,base64) VALUES(?,?,?)').bind(id, ordinal + index, base64.slice(offset, offset + step)));
+          await db.batch(statements);
+        }
+        const entries = review.entries.map(({ entry, part }, ordinal) => ({ ordinal, path: entry.path, size: entry.size, compressed: entry.compressedSize, sha256: entry.sha256,
+          part: part.kind === 'raw' ? `raw:${part.raw}` : part.kind === 'audience' ? `audience:${part.status}` : part.kind,
+          disposition: part.kind === 'raw' || review.summary.unmatchedContent.includes(entry.path) ? 'kept as raw source, not imported' : 'imported' }));
+        // A competing import of the same bytes forces a primary-key conflict in
+        // this transaction, including when it arrived with different attestations.
+        const statements = [db.prepare(`INSERT INTO move_in_archives(id,principal_id,name,sha256,size,consent_digest,consent_json,attestations_json,fingerprint,state,summary_json,content_total,created_at,updated_at)
+          VALUES(COALESCE((SELECT id FROM move_in_archives WHERE sha256=? AND state IN ('applying','applied','undoing') LIMIT 1),?),?,?,?,?,?,?,?,?,'applying',?,?,?,?)`).bind(sha, id, operatorId, name, sha, bytes.byteLength, review.consentDigest, JSON.stringify(consent), JSON.stringify(choices),fingerprint, JSON.stringify(review.summary), review.records.length, now, now)];
+        for (let start = 0; start < entries.length; start += 250) statements.push(db.prepare(`INSERT INTO move_in_archive_entries(archive_id,ordinal,path,size,compressed_size,sha256,part,disposition)
+          SELECT ?,json_extract(value,'$.ordinal'),json_extract(value,'$.path'),json_extract(value,'$.size'),json_extract(value,'$.compressed'),json_extract(value,'$.sha256'),json_extract(value,'$.part'),json_extract(value,'$.disposition') FROM json_each(?)`)
+          .bind(id, JSON.stringify(entries.slice(start, start + 250))));
+        const covered:Record<string,number>={};
+        for(const entry of review.audiencePlan?.entries??[]){const row=entry.source.payload as unknown as {incumbent?:{id:string}};if(row.incumbent)covered[row.incumbent.id]=(covered[row.incumbent.id]??0)+1;}
+        statements.push(...attestationStatements(db,review.attestations,id,{id:operatorId,role},request,platform.config.local===true,covered,now));
         await db.batch(statements);
+      } catch (error) {
+        await db.prepare('DELETE FROM move_in_archive_chunks WHERE archive_id=? AND NOT EXISTS(SELECT 1 FROM move_in_archives WHERE id=?)').bind(id, id).run();
+        if (error instanceof Error && error.message.includes('UNIQUE constraint failed: move_in_archives.id')) {
+          const winner = await liveArchive(sha);
+          if (winner) return { archive: winner, repeated: true };
+        }
+        throw error;
       }
-      const entries = review.entries.map(({ entry, part }, ordinal) => ({ ordinal, path: entry.path, size: entry.size, compressed: entry.compressedSize, sha256: entry.sha256,
-        part: part.kind === 'raw' ? `raw:${part.raw}` : part.kind === 'audience' ? `audience:${part.status}` : part.kind,
-        disposition: part.kind === 'raw' || review.summary.unmatchedContent.includes(entry.path) ? 'kept as raw source, not imported' : 'imported' }));
-      const statements = [db.prepare(`INSERT INTO move_in_archives(id,principal_id,name,sha256,size,consent_digest,consent_json,attestations_json,fingerprint,state,summary_json,content_total,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,'applying',?,?,?,?)`).bind(id, operatorId, name, sha, bytes.byteLength, review.consentDigest, JSON.stringify(consent), JSON.stringify(choices),fingerprint, JSON.stringify(review.summary), review.records.length, now, now)];
-      for (let start = 0; start < entries.length; start += 250) statements.push(db.prepare(`INSERT INTO move_in_archive_entries(archive_id,ordinal,path,size,compressed_size,sha256,part,disposition)
-        SELECT ?,json_extract(value,'$.ordinal'),json_extract(value,'$.path'),json_extract(value,'$.size'),json_extract(value,'$.compressed'),json_extract(value,'$.sha256'),json_extract(value,'$.part'),json_extract(value,'$.disposition') FROM json_each(?)`)
-        .bind(id, JSON.stringify(entries.slice(start, start + 250))));
-      const covered:Record<string,number>={};
-      for(const entry of review.audiencePlan?.entries??[]){const row=entry.source.payload as unknown as {incumbent?:{id:string}};if(row.incumbent)covered[row.incumbent.id]=(covered[row.incumbent.id]??0)+1;}
-      statements.push(...attestationStatements(db,review.attestations,id,{id:operatorId,role},request,platform.config.local===true,covered,now));
-      await db.batch(statements);
       // A failure from here leaves the record applying; `continue` starts the audience again from custody.
       // Release the reviewed plan first: the audience is reviewed once more as its plan is saved.
       const files = review.audienceInput?.files ?? [];
@@ -163,6 +175,7 @@ export function createArchiveService(platform: Platform) {
         if(!await writeEngagement(db,id,engagement,addresses,archive.engagement_done))return record(id);
         const summary=JSON.parse(archive.summary_json) as ArchiveSummary;
         summary.engagement=engagement.summary;
+        summary.engagementRejections=engagement.rejected;
         await touch(id, "state='applied',applied_at=?,summary_json=?", Date.now(),JSON.stringify(summary));
       } else if (archive.state === 'undoing') {
         await db.batch([db.prepare('DELETE FROM imported_engagement_facts WHERE archive_id=?').bind(id),db.prepare('DELETE FROM move_in_contact_history WHERE archive_id=?').bind(id)]);

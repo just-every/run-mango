@@ -4,7 +4,7 @@ import { isNestedArchive } from './zip-reader';
 // What each archive entry becomes, decided from folder names, file names and CSV
 // headers only. Anything unrecognised is kept as raw source and never imported.
 export type AudienceStatus = 'subscribed' | 'unsubscribed' | 'cleaned' | 'non-subscribed';
-export type RawKind = 'reports' | 'sms' | 'events' | 'appointments' | 'ecommerce' | 'gallery' | 'nested-archive' | 'unmatched-content' | 'other';
+export type RawKind = 'archived-contacts' | 'reports' | 'sms' | 'events' | 'appointments' | 'ecommerce' | 'gallery' | 'nested-archive' | 'unmatched-content' | 'other';
 export type ArchivePart =
   | { kind: 'audience'; status: AudienceStatus }
   | { kind: 'emails' } | { kind: 'engagement' }
@@ -13,6 +13,7 @@ export type ArchivePart =
   | { kind: 'raw'; raw: RawKind };
 
 export const rawLabels: Record<RawKind, string> = {
+  'archived-contacts': 'Archived contacts (kept out of the active audience)',
   reports: 'Reports (opens, clicks, geography, activity)', sms: 'SMS contacts', events: 'Custom events', appointments: 'Appointments',
   ecommerce: 'Ecommerce products and orders', gallery: 'Gallery images and files', 'nested-archive': 'Archives inside the archive (not opened)',
   'unmatched-content': 'Email content with no matching row in the emails CSV', other: 'Other files',
@@ -39,7 +40,7 @@ function audienceStatus(file: string): AudienceStatus | undefined {
   if (/non[-_ ]?subscribed|transactional/.test(name)) return 'non-subscribed';
   if (/unsubscribed/.test(name)) return 'unsubscribed';
   if (/cleaned/.test(name)) return 'cleaned';
-  if (/subscribed/.test(name)) return 'subscribed';
+  if (/(?:^|[^a-z])subscribed(?:[^a-z]|$)/.test(name)) return 'subscribed';
   return undefined;
 }
 
@@ -76,9 +77,12 @@ export function classify(path: string, text: string | undefined): ArchivePart {
   if (segments.slice(0, -1).includes('templates') && (ext === 'html' || ext === 'htm')) return { kind: 'template' };
   if (ext === 'csv' && text !== undefined) {
     const headers = csvHeaders(text);
-    const status = audienceStatus(segments.at(-1)!);
-    if (status && findHeader(headers, emailHeaders)) return { kind: 'audience', status };
-    if (!findHeader(headers, emailHeaders) && findHeader(headers, historyHeaders.subject)) return { kind: 'emails' };
+    const file = segments.at(-1)!;
+    const email = findHeader(headers, emailHeaders);
+    if (email && /(?:^|[^a-z])archived?(?:[^a-z]|$)/.test(file)) return { kind: 'raw', raw: 'archived-contacts' };
+    const status = audienceStatus(file);
+    if (status && email) return { kind: 'audience', status };
+    if (!email && findHeader(headers, historyHeaders.subject)) return { kind: 'emails' };
   }
   return { kind: 'raw', raw: 'other' };
 }

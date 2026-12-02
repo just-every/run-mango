@@ -2,6 +2,7 @@ import { incumbentImages } from './incumbent-images';
 import type { NormalizedImportRow } from '@/core/features/audience/import-normalize';
 import { readAudiencePlan } from '@/core/features/audience/import-plans';
 import type { ImportPlan } from '@/vendor/base/import-kit/src/types';
+import { rawLabels, type RawKind } from './archive-parts';
 import type { ArchiveSummary } from './archive-review';
 import type { ArchiveRecord, UndoSummary } from './archive-service';
 
@@ -10,6 +11,9 @@ import type { ArchiveRecord, UndoSummary } from './archive-service';
 const cell = (value: unknown) => String(value ?? '').replaceAll('|', '\\|').replace(/\s+/g, ' ').trim();
 const table = (headers: string[], rows: unknown[][]) => [`| ${headers.join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`, ...rows.map(row => `| ${row.map(cell).join(' | ')} |`)].join('\n');
 const time = (value: number | null) => value ? new Date(value).toISOString() : '';
+const duplicateOutcome = (winner?: NormalizedImportRow) => winner
+  ? `duplicate identity; combined using the most restrictive status with ${winner.file} row ${winner.row}`
+  : 'duplicate identity; combined using the most restrictive status';
 
 type ContentRow = { campaign_id?: string | null; kind: string; source_path: string; source_row: number | null; title: string; state: string; outcome: string | null; removed_json?: string; flagged_json?: string; merge_tags_json?: string };
 
@@ -21,35 +25,49 @@ export async function archiveReport(db: D1Database, archive: ArchiveRecord, cont
     const stored = await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(archive.audience_plan).first<{ fingerprint: string; plan_json: string }>();
     if (stored) plan = await readAudiencePlan(db, stored); else planNote = 'The reviewed audience plan was withdrawn by a contact deletion, so row-level audience outcomes are no longer available.';
   }
+  const entries = (await db.prepare('SELECT ordinal,path,part,disposition FROM move_in_archive_entries WHERE archive_id=? ORDER BY ordinal')
+    .bind(archive.id).all<{ ordinal: number; path: string; part: string; disposition: string }>()).results;
+  const paths = new Map(entries.map(item => [item.ordinal, item.path]));
+  const rawCounts = new Map(summary.rawCsvCounts?.map(item => [item.path, item]));
   const held = content.filter(item=>item.state==='held');
   const lines = [`# Move-in reconciliation: ${cell(archive.name)}`, '',
     `- Archive SHA-256: \`${archive.sha256}\` (${archive.size} bytes, ${summary.archive.entries} files)`,
     `- State: ${archive.state}; started ${time(archive.created_at)}${archive.applied_at ? `; imported ${time(archive.applied_at)}` : ''}${archive.undone_at ? `; undone ${time(archive.undone_at)}` : ''}`,
     '- Source: documented format, tested on synthetic files shaped from the published help page, not on a real export.', '',
-    '## Audience files', '', 'Each source row has one outcome: rows = created + updated + duplicates + rejected + skipped.', '',
+    '## Audience files', '', 'Each source row has one outcome: rows = created + updated + duplicates + rejected + skipped. Each row number identifies a CSV record, with the header at row 1.', '',
     table(['File', 'Treated as', 'Source rows', 'Created', 'Updated', 'Duplicates (same file)', 'Duplicates (other files)', 'Rejected', 'Skipped', 'Adds up', 'Unknown consent', 'Unsubscribed', 'Cleaned (suppressed)', 'Subscribed'],
       summary.audience.map(file => [file.path, file.status, file.rows, file.created, file.updated, file.duplicatesWithin, file.duplicatesAcross, file.rejected, file.skipped,
         file.rows === file.created + file.updated + file.duplicatesWithin + file.duplicatesAcross + file.rejected + file.skipped ? 'yes' : 'NO',
         file.unknownConsent, file.outcomes.unsubscribed, file.outcomes.suppressed, file.outcomes.subscribed])),
+    ...summary.audience.filter(file => file.error).map(file => `- ${cell(file.path)}: ${cell(file.error)}`),
     '', '## Emails and templates', '', 'Imported history and library templates carry no schedule, approval or delivery authority, and no report figures.', '',
     table(['File', 'Kind', 'Source rows', 'Created', 'Held conversions', 'Duplicates', 'Rejected', 'Skipped', 'Adds up'],
       summary.content.map(file => [file.path, file.kind === 'emails' ? 'imported history' : 'library templates', file.rows, file.created - (file.kind==='templates'?held.length:0), file.kind==='templates'?held.length:0, file.duplicates, file.rejected, file.skipped,
         file.rows === file.created + file.duplicates + file.rejected + file.skipped ? 'yes' : 'NO'])),
+    ...summary.content.filter(file => file.error).map(file => `- ${cell(file.path)}: ${cell(file.error)}`),
     '', '## Kept as raw source, not imported', '', 'These stay in the archive Mango keeps; nothing in them becomes a contact, a send fact or a report figure.', '',
     table(['Kind', 'Files', 'Bytes'], summary.kept.map(kind => [kind.label, kind.files, kind.bytes])),
+    '', table(['File', 'Source rows', 'Reason not imported'], entries.filter(item => item.disposition === 'kept as raw source, not imported').map(({ path, part }) => {
+      const count = rawCounts.get(path);
+      const kind = part.startsWith('raw:') ? part.slice(4) as RawKind : 'unmatched-content';
+      return [path, count?.rows ?? count?.error ?? '', rawLabels[kind]];
+    })),
     '', '## Unresolved consent', '',
-    ((count: number) => `${count} ${count === 1 ? 'row lacked' : 'rows lacked'} original opt-in and confirmation times or the full consent scope, and ${count === 1 ? 'was' : 'were'} imported as non-subscribed.`)(summary.audience.reduce((sum, file) => sum + file.unknownConsent, 0)), ''];
+    ((count: number) => `${count} ${count === 1 ? 'row lacked' : 'rows lacked'} sufficient source consent evidence or attestation, and ${count === 1 ? 'was' : 'were'} imported as non-subscribed.`)(summary.audience.reduce((sum, file) => sum + file.unknownConsent, 0)), ''];
   if (plan) {
     const rows = plan.entries.map(entry => ({ row: entry.source.payload as unknown as NormalizedImportRow, entry }));
     const unresolved = rows.filter(({ row }) => row.warnings.includes('Original consent scope, opt-in time and confirmation time are required before this contact can receive marketing.'));
     if (unresolved.length) lines.push(table(['File', 'Row', 'Email'], unresolved.map(({ row }) => [row.file, row.row, row.email])), '');
-    const winners = new Map(rows.filter(({ entry, row }) => entry.effects.length || row.skipped || row.held).map(({ row }) => [row.email, row.file]));
+    const winners = new Map(rows.filter(({ entry, row }) => entry.effects.length || row.skipped || row.held).map(({ row }) => [row.email || row.phone, row]));
     lines.push('## Every audience row', '', table(['File', 'Row', 'Email', 'Outcome'], rows.sort((a, b) => a.row.file < b.row.file ? -1 : a.row.file > b.row.file ? 1 : a.row.row - b.row.row).map(({ row, entry }) => [row.file, row.row, row.email,
       entry.rejection ? `rejected: ${entry.rejection}` : row.skipped ? `skipped: ${row.skipped}` : row.held ? `updated as ${row.status}: ${row.held.reason}` : entry.effects.length ? `${entry.effects[0].expectedRevision === undefined ? 'created' : 'updated'} as ${row.status}`
-        : `duplicate of a row in ${winners.get(row.email) === row.file ? 'this file' : winners.get(row.email) ?? 'another file'}`])), '');
+        : duplicateOutcome(winners.get(row.email || row.phone))])), '');
   } else if (planNote) lines.push(planNote, '');
   lines.push('## Consent evidence', '', table(['File','Evidence kind','Rows'],summary.audience.flatMap(file=>Object.entries(file.evidenceKinds??{}).map(([kind,total])=>[file.path,kind,total]))), '',table(['File','Reason','Rows'],summary.audience.flatMap(file=>Object.entries(file.reasons??{}).map(([reason,total])=>[file.path,reason,total]))),'');
   if(summary.engagement)lines.push('## Imported engagement', '', `${summary.engagement.imported} engagement rows imported; ${summary.engagement.dropped} dropped of ${summary.engagement.rows} source rows. Opens are estimates and never engagement.`, '', table(['Drop reason','Rows'],Object.entries(summary.engagement.reasons)), '');
+  if (summary.engagementRejections?.length) lines.push(table(['File', 'Row', 'Reason'], summary.engagementRejections.map(({ entry, row, reason }) => [paths.get(entry), row, reason])), '');
+  const duplicateEmails = summary.content.flatMap(file => (file.duplicateRows ?? []).map(({ row, firstRow }) => [file.path, row, firstRow]));
+  if (duplicateEmails.length) lines.push('## Duplicate campaigns', '', table(['File', 'Row', 'Kept row'], duplicateEmails), '');
   const rejected = [...summary.audience.flatMap(file => file.rejectedRows.map(item => [file.path, item.row, item.reason])), ...summary.content.flatMap(file => file.rejectedRows.map(item => [file.path, item.row, item.reason]))];
   if (rejected.length) lines.push('## Rejected rows', '', table(['File', 'Row', 'Reason'], rejected), '');
   if (content.length) lines.push('## History and templates', '', table(['Kind', 'Source', 'Title', 'State', 'Outcome'], content.map(item => [item.kind === 'history' ? 'imported history' : item.campaign_id ? 'imported draft' : 'library template',

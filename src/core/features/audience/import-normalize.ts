@@ -96,6 +96,13 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             for (const observation of row.ledger?.tables?.audience_import_observations ?? []) if (observation.source_display_name === null) delete observation.source_display_name;
           } else if (incumbentSources[file.name]) {
             const source=incumbentSources[file.name];
+            // Keep the original profile available to the owner. These attributes
+            // carry no consent authority and are separate from the mapped ledger.
+            if (!sourceRow) {
+              values.source_properties_json = JSON.stringify(original);
+              values.source_tags_json = JSON.stringify((original.tags ?? '').split(',').map(tag => tag.trim()).filter(Boolean));
+              values.source_topics_json = JSON.stringify([source.sourceName]);
+            }
             if(!source.accepted&&row.smsStatus==='subscribed'){row.smsStatus='non-subscribed';row.warnings.push(source.reason??'attestation-not-affirmed');}
             if(!source.accepted&&!['unsubscribed','suppressed'].includes(row.status)){row.status='non-subscribed';row.warnings.push(source.reason??'attestation-not-affirmed');}
             if(row.status==='subscribed') {

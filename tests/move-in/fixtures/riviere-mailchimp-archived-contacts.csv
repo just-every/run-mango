@@ -1,0 +1,3 @@
+Email Address,First Name,Last Name,OPTIN_TIME,OPTIN_IP,CONFIRM_TIME,CONFIRM_IP,MEMBER_RATING,GMTOFF,DSTOFF,TIMEZONE,CC,REGION,LAST_CHANGED,LEID,EUID,NOTES,TAGS,Favorite trail
+reader-2001@example.com,Juno,Ishikawa,2026-01-14 08:00:00,192.0.2.13,2026-01-14 08:03:00,192.0.2.14,4,-8,-7,America/Los_Angeles,US,OR,2026-02-01 06:00:00,122001,euid-2001,,Newsletter,Alder Loop
+reader-2002@example.com,Søren,Nwosu,2026-01-14 08:00:00,192.0.2.13,2026-01-14 08:03:00,192.0.2.14,4,-8,-7,America/Los_Angeles,US,OR,2026-02-01 06:00:00,122002,euid-2002,,Newsletter,Alder Loop

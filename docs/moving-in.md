@@ -53,7 +53,7 @@ Mango recognises each part from its folder names, file names and CSV headers, ne
 
 | In the export | In Mango |
 | --- | --- |
-| Audience folders: cleaned, subscribed, transactional (non-subscribed) and unsubscribed CSV files | Contacts, each file with its matching status preset: cleaned becomes suppressed, transactional becomes non-subscribed, unsubscribed stays unsubscribed. Subscribed rows become subscribed only with the full consent evidence below. |
+| Audience folders: cleaned, subscribed, transactional (non-subscribed) and unsubscribed CSV files | Contacts, each file with its matching status preset: cleaned becomes suppressed, transactional becomes non-subscribed, unsubscribed stays unsubscribed. Subscribed rows enter with incumbent-held email consent after the owner attests for that audience. Mango retains source profile fields and tags on the contact. |
 | Emails CSV with a `campaigns_content` folder of HTML and TXT | Read-only **imported history**: title, subject, the send time exactly as the source states it, and the content. Each has **Copy into a new draft**. |
 | Templates folder of HTML | **Draft starters**: ordinary drafts you edit, check and approve like any other. |
 | `reports/granular_activity` CSV files | Historical clicks and open estimates on matching contacts, linked to imported campaign history at the original times. The CSV must name `campaign_id,email,action,timestamp`; optional `url` or `link` identifies a clicked link. |
@@ -62,7 +62,7 @@ Mango recognises each part from its folder names, file names and CSV headers, ne
 | SMS, custom events, appointments, ecommerce products and orders | Kept as raw source, not imported. |
 | Content files with no row in the emails CSV, or anything unrecognised | Kept as raw source, not imported. |
 
-Mailchimp's export does not contain deleted audiences, billing receipts, third-party data, or website, landing-page and ad content, so none of these can move in.
+Mailchimp's account ZIP does not supply staff accounts, permanently deleted contacts or audiences, billing receipts, or website, landing-page and ad content. Archived contacts are a [separate export](https://mailchimp.com/help/archive-unarchive-contacts/). When an archive contains a clearly named archived-contact CSV, Mango keeps it in source custody and reports its contents as excluded from the active audience. Start with a different export if you intentionally unarchived people in Mailchimp.
 
 Imported history and library templates carry no schedule, approval or delivery authority. Reports and "sent" rows stay source records: they never create a delivery, acceptance, campaign count, result figure or revenue in Mango.
 
@@ -71,14 +71,14 @@ Imported clicks count for dormancy at their original times. Imported opens are e
 ### Preview, import and undo
 
 1. Under **Audience → Import contacts**, choose the ZIP. The file list shows it as a whole account export.
-2. Enter the consent evidence once for the whole archive: brand or legal sender, message category, disclosed frequency, destination jurisdiction, consent version and the original consent text. Supply only what people actually saw. A subscribed row also needs its own opt-in and confirmation times (`OPTIN_TIME`, `CONFIRM_TIME`); a row missing any of it imports as non-subscribed with the standard warning.
+2. Enter the consent evidence once for the whole archive: brand or legal sender, message category, disclosed frequency, destination jurisdiction, consent version and the original consent text. Supply only what people actually saw. Affirm the statements separately for each Mailchimp audience and type its name. Mango records `CONFIRM_TIME`, `OPTIN_TIME`, or `LAST_CHANGED` in that order. For rows with none of those timestamps, give the actual export creation time if known. Mango labels those rows time-unknown. Without sufficient evidence or an affirmed attestation, the report explains which rows were held non-subscribed.
 3. Press **Preview import**. Preview writes nothing. Per audience file it shows created, updated, duplicates in that file and across files, rejected rows with reasons, unknown consent, unsubscribed and cleaned. It also lists every content change and every folder kept as raw source, not imported.
 4. Press **Import archive**. Mango keeps the original ZIP as the import's raw source, with a content hash of the archive and of every entry; the import record lists each entry with its hash. Contacts, content and engagement then advance in bounded steps (at most 50 engagement/coverage writes per continuation); **Continue import** resumes an interrupted one.
 5. **Undo this import** removes the imported contacts, drafts and history records that nobody has changed. It keeps and lists, with the reason, any contact or draft edited after the import, any contact who unsubscribed or was suppressed since, any contact who existed before, and anything scheduled or sent since. It never erases an opt-out, a suppression or send history.
 
 Undo removes the archive’s imported engagement facts and its no-history coverage, including facts on contacts it keeps. Repeating an applied archive creates no duplicate facts. Contact merges move these records to the survivor; erasure removes the erased contact’s facts; installation backup and restore carry both facts and move-in completion times.
 
-An address in two files takes the most restrictive status, so an address that is both subscribed and unsubscribed imports as unsubscribed. An address already opted out in Mango stays opted out. A contact that was already in Mango keeps its name; the name in the export is kept on the contact's import record. Cleaned and unsubscribed contacts are never sendable. Importing the same archive with the same consent evidence a second time changes nothing; after an undo, it applies again cleanly and keeps every opt-out. The order of files inside the ZIP does not change the result.
+An address in two files takes the most restrictive status, so an address that is both subscribed and unsubscribed imports as unsubscribed. An address already opted out in Mango stays opted out. A contact that was already in Mango keeps its name; the name in the export is kept on the contact's import record. Cleaned and unsubscribed contacts are never sendable. Uploading identical ZIP bytes reuses the existing import and its recorded consent, even if the upload has a new name or the browser makes a new attestation ID. After an undo, the archive can be reviewed and applied again with updated evidence. Existing opt-outs still apply. The order of files inside the ZIP does not change the result.
 
 ### HTML and merge tags
 
@@ -87,6 +87,17 @@ All imported HTML is reduced to Mango's restricted email HTML. Document heads, s
 ### Reading the reconciliation report
 
 After an import, **Download reconciliation report** gives a Markdown file with no secrets. For each audience file, source rows equal created + updated + duplicates + rejected + skipped, and the **Adds up** column says whether they do. The emails CSV and templates follow the same rule. The report also lists the kinds kept as raw source, rows with unresolved consent, every audience row with its outcome, every rejected row with its reason, each history record and draft with its state and, after undo, every contact kept with its reason. Check that each file's source rows match the row count in your own copy of the export.
+
+### Run the account move-in from an agent
+
+Use the original ZIP and a native Mango Owner or Admin session. The small Node script calls the same preview, apply, continue and report routes as the Import page. Store the session privately in a JSON file with `origin` (the exact Mango origin) and `cookie` (the active session's Cookie header). Supply a separate JSON file with `consent` and an `attestations` array, using the company's actual source evidence and answers. The repository fixture `tests/move-in/fixtures/riviere-mailchimp-consent.json` shows these fields. Each attestation has a UUID `nonce`, `sourceKey` from the preview, `typedSource`, `answers`, and optionally `exportCreatedAt` with a UTC offset. Leave unanswered statements empty. The company supplies the answers and authorizes apply.
+
+```sh
+node scripts/move-mailchimp.mjs --connection session.json --archive account-export.zip --evidence consent.json
+node scripts/move-mailchimp.mjs --connection session.json --archive account-export.zip --evidence consent.json --apply
+```
+
+The first command previews without writing anything. The second previews, applies and continues pending pages. It prints counts, elapsed time, and the ID and report path. The authenticated report names individual rejected CSV records and unsupported files. For unsupported CSVs, exact row counts are available within a separate 1 MiB inventory budget. Malformed input or files outside that budget are named with a reason. Take a restore point before applying to a Mango installation with data.
 
 ### Limits for a full export
 

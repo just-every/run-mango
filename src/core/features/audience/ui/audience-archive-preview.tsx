@@ -19,7 +19,7 @@ export function AudienceArchivePreview({ preview, isCurrent }: { preview: Archiv
           </div>
         </div>
         {!isCurrent ? <p className="unsaved-notice" role="status">This preview is out of date. Preview the archive again before importing it.</p> : null}
-        {preview.alreadyImported ? <p className="action-notice" role="status">This archive was already imported with the same consent evidence. Importing it again changes nothing.</p> : null}
+        {preview.alreadyImported ? <p className="action-notice" role="status">This archive already has an import. Uploading the same file again keeps its recorded consent and existing import.</p> : null}
         <p className="muted-copy">{summary.archive.name}: {count(summary.archive.entries)} files, {size(summary.archive.size)}, SHA-256 <code>{summary.archive.sha256.slice(0, 16)}…</code>. Preview has written nothing.</p>
 
         <div className="table-scroll audience-import-table-scroll" tabIndex={0} role="region" aria-label="Audience files in the archive">
@@ -93,6 +93,9 @@ export function AudienceArchivePreview({ preview, isCurrent }: { preview: Archiv
           <dl className="audience-import-stats">
             {summary.kept.map(kind => <div key={kind.kind}><dt>{kind.label}</dt><dd>{plural(kind.files, 'file', 'files')}</dd></div>)}
           </dl>
+          {summary.rawCsvCounts?.length ? <ul>{summary.rawCsvCounts.map(file => (
+            <li key={file.path}><span className="audience-import-row-file">{file.path}</span>{file.rows === null ? file.error : plural(file.rows, 'source row', 'source rows')}</li>
+          ))}</ul> : null}
         </section>
       </div>
     </section>

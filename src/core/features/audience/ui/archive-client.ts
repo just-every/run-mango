@@ -14,7 +14,7 @@ export type ArchiveSummary = {
   audience: ArchiveFileSummary[]; content: ArchiveContentSummary[];
   records: Array<{ ordinal: number; kind: 'history' | 'draft'; sourcePath: string; sourceRow: number | null; title: string; subject: string; sentAt: string; removed: string[]; flagged: string[]; mergeTags: string[] }>;
   engagement?:{rows:number;imported:number;dropped:number;reasons:Record<string,number>};
-  kept: Array<{ kind: string; label: string; files: number; bytes: number }>; unmatchedContent: string[];
+  kept: Array<{ kind: string; label: string; files: number; bytes: number }>; unmatchedContent: string[]; rawCsvCounts?: Array<{path:string;rows:number|null;error?:string}>;
 };
 export type ArchivePreview = { fingerprint: string; summary: ArchiveSummary; alreadyImported: { id: string; applied_at: number | null } | null };
 export type ArchiveImport = {

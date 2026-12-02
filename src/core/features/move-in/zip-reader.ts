@@ -19,6 +19,7 @@ export type ArchiveEntry = {
   path: string; size: number; compressedSize: number; sha256: string;
   /** Present only for entries the caller asked to keep as text. */
   text?: string;
+  inventoryText?: string;
   bytes?: Uint8Array<ArrayBuffer>;
 };
 export type ReadArchive = { sha256: string; size: number; entries: ArchiveEntry[]; folders: number };
@@ -83,7 +84,7 @@ async function expand(data: Uint8Array<ArrayBuffer>, method: number, declared: n
 }
 
 /** Validate and expand every entry. `keepText` selects entries returned as decoded text. */
-export async function readZip(archive: Uint8Array<ArrayBuffer>, keepText: (path: string) => boolean): Promise<ReadArchive> {
+export async function readZip(archive: Uint8Array<ArrayBuffer>, keepText: (path: string) => boolean, inventoryCsv?: (path: string) => boolean): Promise<ReadArchive> {
   if (archive.byteLength > archiveLimits.archiveBytes) throw new ArchiveRefused('archive-too-large', 'archive-too-large');
   const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
   let end = -1;
@@ -145,17 +146,20 @@ export async function readZip(archive: Uint8Array<ArrayBuffer>, keepText: (path:
     if (ranges[index][0] < ranges[index - 1][1]) throw new ArchiveRefused('overlapping-entries', `${ranges[index][2]} overlaps another entry's data.`, ranges[index][2]);
   }
 
-  const entries: ArchiveEntry[] = []; let retained = 0;
+  const entries: ArchiveEntry[] = []; let retained = 0, inventoryBytes = 0;
   for (const header of headers) {
     const nameLength = view.getUint16(header.local + 26, true), extraLength = view.getUint16(header.local + 28, true);
     const start = header.local + 30 + nameLength + extraLength;
     const keep = keepText(header.path);
     const keepBytes = header.path.toLowerCase().split('/').slice(0, -1).some(part => part.split(/[^a-z0-9]+/).includes('gallery')) && header.size <= 10_485_760;
     if ((keep || keepBytes) && (retained += header.size) > archiveLimits.retainedTextBytes) throw new ArchiveRefused('retained-text-too-large', 'retained-text-too-large');
-    const expanded = await expand(archive.subarray(start, start + header.compressedSize), header.method, header.size, header.path, keep, keepBytes);
+    // Count small unsupported CSVs without reducing the budget for importable data.
+    const inventory = !keep && inventoryCsv?.(header.path) && inventoryBytes + header.size <= 1024 * 1024;
+    if (inventory) inventoryBytes += header.size;
+    const expanded = await expand(archive.subarray(start, start + header.compressedSize), header.method, header.size, header.path, keep || Boolean(inventory), keepBytes);
     if (expanded.size !== header.size) throw new ArchiveRefused('truncated', `${header.path} ended before its declared size.`, header.path);
     if (expanded.crc !== header.crc) throw new ArchiveRefused('corrupt-entry', `${header.path} fails its CRC check.`, header.path);
-    const entry: ArchiveEntry = { path: header.path, size: header.size, compressedSize: header.compressedSize, sha256: expanded.sha256, ...(keepBytes ? { bytes: expanded.bytes } : {}), ...(keep ? { text: expanded.text } : {}) };
+    const entry: ArchiveEntry = { path: header.path, size: header.size, compressedSize: header.compressedSize, sha256: expanded.sha256, ...(keepBytes ? { bytes: expanded.bytes } : {}), ...(keep ? { text: expanded.text } : {}), ...(inventory ? { inventoryText: expanded.text } : {}) };
     entries.push(entry);
   }
   entries.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
