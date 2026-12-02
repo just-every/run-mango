@@ -202,6 +202,11 @@ export function readProductionConfig(environment: AppBindings): AppConfig {
     // The identity a hosted installation starts with, until the owner saves another in Settings: the postal address the
     // owner gave at set-up (deploy asks for it), the company name the shell and staff mail already use, and the owner's
     // own address as reply-to (and as From when mail is off), as /setup offers them.
+    mailSenderOverrides: {
+      displayName: environment.MAIL_SENDER_NAME?.trim(),
+      replyToEmail: environment.MAIL_REPLY_TO?.trim(),
+      physicalAddress: environment.MAIL_PHYSICAL_ADDRESS?.trim(),
+    },
     mailSender: {
       displayName: environment.MAIL_SENDER_NAME?.trim() || branding.name,
       fromEmail: mailAuthFrom || initialOperatorEmails[0],

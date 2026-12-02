@@ -14,6 +14,7 @@ export type SubscribeInfo = {
   kioskEnabled?:boolean;
   kioskDeviceLabel?:string;
   sender: string;
+  listName?: string;
   consentText: string;
   frequencyDisclosure: string;
   disclosure: string;
@@ -97,7 +98,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
     <StandaloneFrame className="subscribe-page" card={{ w: 576, h: 720, seed: 67, children: (
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
-        <h1 id="subscribe-title" className="standalone-title">{sms?info.sms!.programme:'Get the newsletter'}</h1>
+        <h1 id="subscribe-title" className="standalone-title">{sms?info.sms!.programme:info.listName ?? 'Get the newsletter'}</h1>
         <p>{sms?info.sms!.frequency:info.frequencyDisclosure}</p>
         <p className="subscribe-privacy-note">{sms?'Your phone number, recipient time zone and consent evidence are stored by this operator.':info.privacyNote}</p>
         <ValidationForm className="subscribe-form standalone-form" onValidSubmit={() => void submit()} serverErrors={errors}>

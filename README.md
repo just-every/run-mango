@@ -31,6 +31,9 @@
 
 # Mango
 
+Give `rer setup --answers` a `company` object with its name, postal address and contact email to open `/subscribe` with its first newsletter list.
+Optional `listName`, `senderName` and `replyToEmail` customize those details. Sender settings keep the existing From address and mail connection.
+
 Mango is an approval-first newsletter desk. Public source: [just-every/run-mango](https://github.com/just-every/run-mango), version 0.2.0. CONTRACT.md preserves the complete product target; ACCEPTANCE.md separates the current local milestone from release obligations. The default newsletter profile supports operator-authored email with optional commerce, SMS and AI. Wider contract obligations and unverified release gates remain documented in ACCEPTANCE.md.
 
 ## Run it on your computer

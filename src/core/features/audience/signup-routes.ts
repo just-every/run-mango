@@ -1,3 +1,4 @@
+import { loadNewsletterFirstContent } from './first-content';
 import {loadOptInMode} from './opt-in-modes';
 import {signupCapacity} from './signup-capacity';
 import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
@@ -23,13 +24,15 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
   return {sms:smsSignupDescription(platform),sender,consentText,frequencyDisclosure,disclosure,...(platform.config.signupTurnstile ? {turnstileSiteKey:platform.config.signupTurnstile.siteKey}:{}),privacyNote:'Your email address and consent evidence are stored by this newsletter operator.'};
 }
 export async function loadSignupDescription(platform: Platform) {
-  const settings=await loadSignupSettings(platform);
+  const [settings, first] = await Promise.all([
+    loadSignupSettings(platform), loadNewsletterFirstContent(platform.database.$client),
+  ]);
   const description:ReturnType<typeof signupDescription>&{turnstileAction?:'subscribe'}=signupDescription(platform,settings.frequencyDisclosure);
   const relayKey=relaySubscribeSiteKey(platform);
   // RER's relay confirms a visitor only with a token from its own widget, which it verifies itself.
   if(relayKey){description.turnstileSiteKey=relayKey;description.turnstileAction='subscribe';}
   else if(!settings.challengeEnabled)delete description.turnstileSiteKey;
-  return {...description,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
+  return {...description,listName:first?.listName,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
 }
 export async function limitedBody(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0)>8192) throw new Error('too_large');

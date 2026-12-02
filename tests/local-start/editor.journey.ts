@@ -72,7 +72,7 @@ test('[MGMT-002] native owner editor mounts at 1440, refuses visitors and loses 
   } finally {await context.close();await runtime?.close();server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
 
-test('signed-in shell displays the setup company name from src/branding.json instead of the seed name', async ({browser}) => {
+test('company setup opens the subscriber list and keeps the installation brand in the owner workspace', async ({browser}) => {
   test.setTimeout(600000);
   const name = 'Ashgrove Dispatch & News Studio';
   let runtime: Awaited<ReturnType<typeof authorityRuntime>> | undefined;
@@ -82,9 +82,22 @@ test('signed-in shell displays the setup company name from src/branding.json ins
     const brandPath = join(runtime.checkout, 'src/branding.json');
     const current = JSON.parse(await readFile(brandPath, 'utf8'));
     await writeFile(brandPath, JSON.stringify({...current, name}, null, 2) + '\n');
-    await runtime.setup(false); await runtime.variables();
+    const answers = join(runtime.directory, 'company.json');
+    const listName = 'Ashgrove Weekly Dispatch';
+    await writeFile(answers, JSON.stringify({company:{
+      name, listName, senderName: 'Ashgrove Dispatch', replyToEmail: 'letters@ashgrove.example',
+      email: 'hello@ashgrove.example', address: '12 Press Lane, Portland OR 97201', timeZone: 'America/Los_Angeles',
+    }}), {mode:0o600});
+    await runtime.setup(false, ['--answers', answers, '--non-interactive']); await runtime.variables();
     await runtime.start();
     await signIn(page, runtime.url);
+    await page.goto(runtime.url + '/subscribe');
+    await expect(page.getByRole('heading',{name:listName})).toBeVisible();
+    await expect(page.getByRole('checkbox',{name:/newsletters from Ashgrove Dispatch/})).toBeVisible();
+    await page.getByLabel('Email address').fill('reader@ashgrove.example');
+    await page.getByRole('checkbox',{name:/newsletters from Ashgrove Dispatch/}).check();
+    await page.getByRole('button',{name:'Request confirmation'}).click();
+    await expect(page.getByRole('status')).toContainText('Request received');
     await page.goto(runtime.url + '/app');
     await page.waitForFunction(() => document.documentElement.dataset.mangoHydrated === 'true');
     const brandText = (await page.locator('.app-brand__name[data-rer-name]').innerText()).trim();

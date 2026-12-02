@@ -3,4 +3,6 @@ import { createWorker } from './core/app/worker';
 import { createWorkerPlatform } from './core/platform/worker-runtime';
 import { seedDemo } from './demo';
 
-export default withDemo(createWorker(createWorkerPlatform), { seed: seedDemo });
+import { withNewsletterFirstRun } from './core/features/audience/first-run';
+
+export default withDemo(withNewsletterFirstRun(createWorker(createWorkerPlatform)), { seed: seedDemo });

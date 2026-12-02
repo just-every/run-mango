@@ -306,6 +306,7 @@ export type AppConfig = {
   unresolvedProviderOutcomeHours: number;
   emailHandoffsPerMinute: number;
   deliverabilityReportingWindowDays: number;
+  mailSenderOverrides?: Partial<Pick<AppConfig['mailSender'], 'displayName' | 'replyToEmail' | 'physicalAddress'>>;
   mailSender: {
     displayName: string;
     fromEmail: string;

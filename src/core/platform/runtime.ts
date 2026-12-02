@@ -153,6 +153,7 @@ export function createLocalPlatform(environment: AppBindings, localSigningKey: s
     unresolvedProviderOutcomeHours: 1,
     emailHandoffsPerMinute: 1,
     deliverabilityReportingWindowDays: 30,
+    mailSenderOverrides: {physicalAddress: environment.MAIL_PHYSICAL_ADDRESS?.trim()},
     mailSender: {
       // Local installations start with no sender identity; /setup collects the real one.
       displayName: '',

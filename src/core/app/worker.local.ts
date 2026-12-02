@@ -11,6 +11,8 @@ import { runScheduled } from './scheduled';
 import { designCommandKinds } from '@/core/features/design-generation/advance';
 import { acknowledgeHealthProbe } from '@/core/features/health/queue-probe';
 
+import { withNewsletterFirstRun } from '@/core/features/audience/first-run';
+
 const worker = {
   async fetch(request, environment, executionContext) {
     const bindings = environment as LocalAppBindings;
@@ -36,4 +38,4 @@ const worker = {
   },
 } satisfies ExportedHandler<LocalAppBindings>;
 
-export default withDemo(worker, { seed: seedDemo });
+export default withDemo(withNewsletterFirstRun(worker), { seed: seedDemo });

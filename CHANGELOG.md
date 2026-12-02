@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.6 — 2026-12-02
+
+Company setup names the newsletter list and sets the sender display name and reply-to. The existing From address, sending connection and saved owner settings retain authority. Run the forward migration 0112_newsletter_first_content.sql. This release also carries the relay subscriber confirmation and one-time postal-address setup changes from 0.5.5.
+
+Pins `@runeditrun/rer` 0.2.179.
+
 ## 0.5.5 — 2026-12-02
 
 A hosted Mango opens its newsletter desk on the owner's first sign-in. Its business postal address, which every newsletter prints in its footer, is now asked for once during set-up: `rer setup` takes `MAIL_PHYSICAL_ADDRESS`, and a deploy that has neither that answer nor a Worker already holding it stops before it builds and names the one thing to ask the owner. The hosted sender identity starts from that address, the company name in `src/branding.json` and the owner's email (as reply-to, and as From when mail is off), the same values `/setup` offers; `MAIL_SENDER_NAME` and `MAIL_REPLY_TO` override them, and a sender identity saved in Settings stays authoritative. Until now deploy was reported finished while the desk still redirected to sender setup.

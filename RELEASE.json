@@ -1,8 +1,10 @@
 {
-  "version": "0.5.5",
-  "publicReleaseNotes": "A hosted Mango asks for the business postal address once during set-up and opens its newsletter desk on the owner's first sign-in. Visitors confirm their subscription through Run Edit Run's relay subscriber route when Mango sends with a Business tool's relay key; refused confirmations log their cause.",
+  "version": "0.5.6",
+  "publicReleaseNotes": "Company setup names the newsletter list and sets the sender display name and reply-to. The existing From address, sending connection and saved owner settings retain authority. Run the forward migration 0112_newsletter_first_content.sql. This release also carries the relay subscriber confirmation and one-time postal-address setup changes from 0.5.5.",
   "previousVersion": "0.5.4",
   "breaking": false,
-  "agentUpdateInstructions": "Update to v0.5.5 with the exact rer 0.2.161 pin and redeploy with rer deploy. No database migrations are required. Deploy now needs MAIL_PHYSICAL_ADDRESS (the business postal address printed in every newsletter footer) unless the Worker already holds it: ask the owner once and give it with rer setup --answers or in the deploy's --env-file; never invent it. For a Business tool's relay sender, put mail.sender's MAIL_SUBSCRIBE_SITE_KEY in the deploy's --env-file with the other mail settings (ask mail.sender again if it was not given) so visitors' signup confirmations go through the relay's subscriber route; the owner must prove the Business's domain first.",
-  "migrations": []
+  "agentUpdateInstructions": "Back up first and preserve src/branding.json and src/first-run.json. Install the tagged source with rer 0.2.179, then run rer setup locally or rer deploy for hosted use. Apply the forward migrations listed here.",
+  "migrations": [
+    "0112_newsletter_first_content.sql"
+  ]
 }
