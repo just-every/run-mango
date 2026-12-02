@@ -1,2 +1,3 @@
 # Preserve documented CSV fixture bytes, including CRLF line endings.
 tests/audience-import/fixtures/*.csv -text
+tests/move-in/fixtures/klaviyo/*.csv -text whitespace=cr-at-eol

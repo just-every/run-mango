@@ -931,7 +931,7 @@
       "executable": false
     },
     ".gitattributes": {
-      "sha256": "92a7f5f96582ea803f7ed6a7a4be691ad04ce69c2b859250ee2c4698acc35650",
+      "sha256": "ccb735ca1b047395ffca0117641732e0a8b6071c4e05902f49515de9de1db905",
       "executable": false
     },
     ".github/assets/banner-dark.webp": {
@@ -1003,7 +1003,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6ea16f38b35826de284c9968b12d28519f7f2fe278f60d1e80bc45276bc26c78",
+      "sha256": "bf6e231c0f201ee6209674c4f10c65ae9140eed48900923676bbfb07b63568ef",
       "executable": false
     },
     "agent-surface.json": {
@@ -1039,7 +1039,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "e4165deb1677b6fba1fea328fd351089524b881c96ddfb89b565733af793556c",
+      "sha256": "07abba0ec545d106a4b5716c14d5c6d74b0692dd99af6edd83d56c0f8de7214b",
       "executable": false
     },
     "DEMO.md": {
@@ -1139,7 +1139,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "77aa696d5016030cbe711e34695008fd1e5a4e7adbfa95e156697e7baf9e02be",
+      "sha256": "6e47bb8693e6bfe019dbeec63ff2d08f23a19b06e60b5332333b89b280e0ad1a",
       "executable": false
     },
     "docs/signup-and-consent.md": {
@@ -2630,6 +2630,10 @@
       "sha256": "e3547a6367f3c6a3dfd555d60795f67ae306f4449f26143b1128f59c1955e2f6",
       "executable": false
     },
+    "scripts/move-klaviyo.mjs": {
+      "sha256": "3b61413c19517adcf0218a19895b5d8fddcc286ea291dba4fa8dabec035d4d49",
+      "executable": false
+    },
     "scripts/operations-config.mjs": {
       "sha256": "bdf10a39f5ec2844e85245d7e37a733c9c1a9d80de88ba9eaf6c059de43624ce",
       "executable": false
@@ -3211,7 +3215,7 @@
       "executable": false
     },
     "src/core/features/audience/contact-timeline.ts": {
-      "sha256": "de267214ae65585d1548aed745ce77393c62139a27bb1ad9cded7b97fcefe123",
+      "sha256": "760688fd9094169e1b12277ea9818d57284eb2253ade580d11593878c17a1259",
       "executable": false
     },
     "src/core/features/audience/crypto.ts": {
@@ -3219,7 +3223,7 @@
       "executable": false
     },
     "src/core/features/audience/csv.ts": {
-      "sha256": "a8554115b237d07f5fbd814f65c3a4778eda775df4f3e13f2617a71c936bf5e8",
+      "sha256": "26bcdf2e03d4d646a2d665a462b7139ebed2e173bf208f40c8cde64c76a292cf",
       "executable": false
     },
     "src/core/features/audience/dormancy-policy.ts": {
@@ -3375,7 +3379,7 @@
       "executable": false
     },
     "src/core/features/audience/import-normalize.ts": {
-      "sha256": "83080feaf151e17119837bf3c78d2f117d58c812fe5df2f79999cf444b3fc553",
+      "sha256": "55f4cc0dd937ff26167913e5329ed9f6aeaf2dc244e92cfe9a55bb31f1e3f949",
       "executable": false
     },
     "src/core/features/audience/import-opt-out-lines.ts": {
@@ -3407,15 +3411,15 @@
       "executable": false
     },
     "src/core/features/audience/import-routes.ts": {
-      "sha256": "addc4d45f158914e146cf6def5d6244e392da65345af24d61768e0eaa7c4e636",
+      "sha256": "f4f42d4cc6d25a0b9ff5e1496fedaa1dda8a2824054467ef9f091158ba5773d3",
       "executable": false
     },
     "src/core/features/audience/import-service.ts": {
-      "sha256": "9518b1aa4ffa8a117e680872073657a264e423830b5fec05d1b8f8dcc0dcc554",
+      "sha256": "553149364398da2ec19d6fe7b17d79f43fb800110bbe7404094af50e68ee617f",
       "executable": false
     },
     "src/core/features/audience/import-snapshot.ts": {
-      "sha256": "0a947e4b31bb09d352a7f1a325d074a189ec004e07c2615a80775bff3c812c92",
+      "sha256": "83a6ea3eec572cd5e3bf7fd510d0871889993dfa9e773aa02e2977997e0aa8f7",
       "executable": false
     },
     "src/core/features/audience/import-start.ts": {
@@ -3435,7 +3439,7 @@
       "executable": false
     },
     "src/core/features/audience/import-types.ts": {
-      "sha256": "c3538a55eed529e2b8ca8f66f07caace701473bea5a11dc24ca83949f7554e4e",
+      "sha256": "859ab253d4121d358ec965f8a1dd52f7df3d6d390572e4eaee848c86109e8d0f",
       "executable": false
     },
     "src/core/features/audience/import-undo.ts": {
@@ -5439,11 +5443,11 @@
       "executable": false
     },
     "src/core/features/move-in/csv-review.ts": {
-      "sha256": "996e5ef268a4ef948d335c43e6b076b34740d84fa1c6fe56bc03d1cc9b0d7ef8",
+      "sha256": "9295156a8db07a70efc204c6db462dfbab6ee185a79cfae6cd6161d50dd50f68",
       "executable": false
     },
     "src/core/features/move-in/csv-sources.ts": {
-      "sha256": "be31deeca73464d54094d1ab768571c003c156da1b3a370beb5d530ade03d57b",
+      "sha256": "e115e9fca0e3d83e967eb16585f42dc3518f0b94ed753f09acb62eb38d5642ae",
       "executable": false
     },
     "src/core/features/move-in/html-import.ts": {
@@ -5464,6 +5468,10 @@
     },
     "src/core/features/move-in/incumbent-review.ts": {
       "sha256": "eee46325579546845eeb74b54b8aa7f1408f5e95b66bd23f2eede18fca59f6e6",
+      "executable": false
+    },
+    "src/core/features/move-in/klaviyo-csv.ts": {
+      "sha256": "b43e8bbfd3314e2e7b29c8655b6c2c0b0063b29aad0fd8c33725963ce3fe813e",
       "executable": false
     },
     "src/core/features/move-in/mailchimp-transport.ts": {
@@ -10002,6 +10010,22 @@
       "sha256": "ca4309ecb8cf3a6f2f4d52e9f0bd73b6149de3214e0fb78b7c532000a2171f4f",
       "executable": false
     },
+    "tests/move-in/fixtures/klaviyo/campaign-analytics.csv": {
+      "sha256": "3f7eb383ba4fe8c0259d9220175e226566700d957531ef96b15d20f18e01ce23",
+      "executable": false
+    },
+    "tests/move-in/fixtures/klaviyo/format.md": {
+      "sha256": "de4ce3529e5fec4f6d77424ba195232626f568d5e908a4833df2083fb20ad637",
+      "executable": false
+    },
+    "tests/move-in/fixtures/klaviyo/profiles.csv": {
+      "sha256": "acee7780b38cd208ffa608b356d715ee84b913c5bfd3062d2284b44d4d5f65e3",
+      "executable": false
+    },
+    "tests/move-in/fixtures/klaviyo/suppressions.csv": {
+      "sha256": "ab4ed46026a4d20317334ed36995351a2645bee2c4ef3c55244547ec91965a4f",
+      "executable": false
+    },
     "tests/move-in/held.flow.ts": {
       "sha256": "41f82d96430434fd5e0936babbb85e25c953e53a3027bdda12ae6149dd8b7563",
       "executable": false
@@ -10016,6 +10040,10 @@
     },
     "tests/move-in/incumbent-journey.ts": {
       "sha256": "4a0653226d1b6d86336fcd2419bd9b3b81315f918e6dbf3868428ced0461d4a2",
+      "executable": false
+    },
+    "tests/move-in/klaviyo.journeys.ts": {
+      "sha256": "67eb39384a2fe5383d5677f7fbf7e48401593aebf898d7640bb055486ad5a6df",
       "executable": false
     },
     "tests/move-in/phone-csv-journey.ts": {

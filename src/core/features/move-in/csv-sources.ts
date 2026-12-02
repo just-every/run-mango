@@ -2,14 +2,15 @@ import type {ImportInput} from '../audience/import-types';
 import {sha256} from '@/core/shared/ids';
 import {planAttestations,type PlannedAttestation} from './incumbent-attestation';
 import type {AttestationScope} from './incumbent-policy';
-export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo'};
+import {klaviyoProfiles} from './klaviyo-csv';
+export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo', [klaviyoProfiles]:'Klaviyo profiles'};
 const key=(s:string)=>s.toLowerCase().replace(/[\s_-]/g,'');
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
   const files=input.files.filter(f=>Object.hasOwn(sourcePresets,f.preset));
   if(!files.length)return [];
   const digest=await sha256(JSON.stringify(files.map(f=>({name:f.name,preset:f.preset,csv:f.csv}))));
-  return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,input.consent as AttestationScope,input.attestations??[],db);
+  return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);
 }
 const statuses:Record<string,string>={active:'subscribed',subscribed:'subscribed',unsubscribed:'unsubscribed',bounced:'suppressed','hard-bounced':'suppressed',cleaned:'suppressed',suppressed:'suppressed',complained:'suppressed',inactive:'non-subscribed',pending:'non-subscribed','non-subscribed':'non-subscribed',nonsubscribed:'non-subscribed',never_subscribed:'non-subscribed',never:'non-subscribed',unconfirmed:'non-subscribed'};
 const rank:Record<string,number>={subscribed:0,'non-subscribed':1,unsubscribed:2,suppressed:3};

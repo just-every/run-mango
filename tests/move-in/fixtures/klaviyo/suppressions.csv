@@ -1,0 +1,22 @@
+Email,Suppression Reason,Suppression Timestamp
+READER0002@EXAMPLE.COM,Hard Bounced,2026-10-15T10:03:00+05:30
+reader0011@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0012@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0013@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0014@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0015@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0016@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0017@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0018@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0019@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0020@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0021@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0022@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0023@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0024@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0025@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0026@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0027@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0028@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+reader0029@example.com,User Suppressed,2026-10-15T10:03:00+05:30
+off-list@example.com,Marked as Spam,2026-10-16T07:03:00Z

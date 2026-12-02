@@ -26,14 +26,21 @@ export async function recordCsvAttestations(db:D1Database,plan:ImportPlan,operat
   const statements=attestationStatements(db,records,'csv:'+plan.fingerprint,operator,request,local,covered,Date.now());
   if(statements.length)await db.batch(statements);
 }
+export function csvRowOutcome(entry:ImportPlan['entries'][number]) {
+  const row=entry.source.payload as unknown as NormalizedImportRow;
+  if(entry.rejection)return 'rejected';
+  if(row.klaviyo==='paired-suppression')return 'combined-suppression';
+  if(row.held)return 'updated';
+  if(entry.effects.length)return entry.effects[0].expectedRevision?'updated':'created';
+  return row.optOuts?'restriction-only':'skipped';
+}
 export function csvReconciliation(plan:ImportPlan){
   const summary=csvReview(plan),counts=csvCounts(plan);
   const cell=(value:unknown)=>String(value??'').replaceAll('|','\\|').replace(/[\r\n]+/g,' ');
   const extras=extrasOf(plan);
   const outcomes=plan.entries.map(entry=>{
     const row=entry.source.payload as unknown as NormalizedImportRow;
-    const outcome=entry.rejection?'rejected':row.held?'updated':entry.effects.length
-      ?(entry.effects[0].expectedRevision?'updated':'created'):row.optOuts?'restriction-only':'skipped';
+    const outcome=csvRowOutcome(entry);
     return `| ${cell(row.file)} | ${row.row} | ${cell(row.status)} | ${cell(entry.rejection??row.reason??row.warnings.join('; '))} | ${outcome} |`;
   });
   return [

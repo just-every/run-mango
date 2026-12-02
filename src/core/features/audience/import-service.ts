@@ -1,7 +1,7 @@
 import {propertyDefinitions} from './properties/read';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
-import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
+import {csvReview,csvCounts,csvReconciliation,csvRowOutcome,recordCsvAttestations} from '../move-in/csv-review';
 import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
@@ -32,6 +32,14 @@ import type { AudienceSnapshot, ImportInput } from './import-types';
 
 const planned=holdReason.running;
 
+function reviewedCsv(plan:ImportPlan, columns:ReturnType<typeof normalizeImport>['columns']) {
+  const rows=plan.entries.map(entry=>{
+    const {values,ledger,optOuts,klaviyoSuppressionFacts,...row}=entry.source.payload as unknown as ReturnType<typeof normalizeImport>['rows'][number];
+    return {...row,outcome:csvRowOutcome(entry),...(optOuts?{optOut:true}:{})};
+  });
+  return {...csvReview(plan),fingerprint:plan.fingerprint,counts:csvCounts(plan),columns,rows,warnings:rows.flatMap(row=>row.warnings)};
+}
+
 export async function audienceImportContext(platform: Platform, principalId: string, request: Request): Promise<D1ImportContext> {
   const name = platform.config.local === true ? localCookieName('operator_session_local', request.url) : '__Host-operator_session';
   const cookies=(request.headers.get('cookie') ?? '').split(';').map(value=>value.trim());
@@ -46,10 +54,14 @@ export async function audienceImportContext(platform: Platform, principalId: str
 }
 export function createAudienceImportService(platform: Platform) {
   const db = platform.database.$client;
+  // A stream has a kit origin job with the same ID. Its own operation key
+  // names Mango's reviewed plan, while the kit origin's key names its custody.
+  const operationKey = (id:string) => db.prepare('SELECT operation_key FROM ik_d1_streams WHERE id=? UNION ALL SELECT operation_key FROM ik_jobs WHERE id=? LIMIT 1')
+    .bind(id,id).first<{operation_key:string}>();
   // An archive's contacts are continued and undone with the archive, never as a separate CSV import.
   const finish=async<T extends {id:string;state:string}>(job:T,context:D1ImportContext,plan?:ImportPlan)=>{
     if(!['completed','undone','rolled_back'].includes(job.state))return job;
-    if(!plan){const key=await db.prepare('SELECT operation_key FROM ik_jobs WHERE id=? UNION ALL SELECT operation_key FROM ik_d1_streams WHERE id=?').bind(job.id,job.id).first<{operation_key:string}>();const stored=key?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(key.operation_key).first<{fingerprint:string;plan_json:string}>():null;if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);}
+    if(!plan){const key=await operationKey(job.id);const stored=key?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(key.operation_key).first<{fingerprint:string;plan_json:string}>():null;if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);}
     if(plan){if(job.state==='completed')await applySourceExtras(platform,plan,context.authorization.principalId);else await undoSourceExtras(platform,plan);}
     return job;
   };
@@ -72,7 +84,7 @@ export function createAudienceImportService(platform: Platform) {
       // One native effect per canonical identity, across every file. All restrictive
       // rows are handled before any sendable row, including between resume calls.
       const winners = new Map<string,typeof normalized.rows[number]>();
-      for (const row of normalized.rows.filter(row=>!row.reason&&!row.optOuts)) {
+      for (const row of normalized.rows.filter(row=>!row.reason&&!row.optOuts&&row.klaviyo!=='paired-suppression')) {
         if(row.ledger){try{validateSnapshot(row.ledger);}catch(error){row.reason=error instanceof Error?error.message:'Invalid audience ledger.';continue;}}
         const key=row.email || row.phone || String(row.ledger?.tables.contact_phones[0]?.phone_e164);
         const previous = winners.get(key);
@@ -86,7 +98,7 @@ export function createAudienceImportService(platform: Platform) {
       }
       const phoneRows=new Map<string,typeof normalized.rows[number]>();
       for(const row of winners.values())if(row.phone){const other=phoneRows.get(row.phone);if(other&&other.email!==row.email){other.reason=row.reason='Phone appears with different email identities. Resolve the identities explicitly.';}else phoneRows.set(row.phone,row);}
-      normalized.rows.sort((a,b)=>restrictiveRank[b.status]-restrictiveRank[a.status]);
+      normalized.rows.sort((a,b)=>Number(a.klaviyo==='paired-suppression')-Number(b.klaviyo==='paired-suppression')||restrictiveRank[b.status]-restrictiveRank[a.status]);
       const artifacts = await Promise.all(input.files.map(async file=>({name:file.name,sha256:await sha256(file.csv),size:new TextEncoder().encode(file.csv).length,original:{status:'available' as const,base64:Buffer.from(file.csv,'utf8').toString('base64')}})));
       const state=await readImportState(previewDb,[...winners.values()],platform.config.contactHashSalt,context.destination);
       for(const source of Object.values(incumbentSources))if(source.accepted)state.activeAttestations.add(source.id);
@@ -104,6 +116,14 @@ export function createAudienceImportService(platform: Platform) {
         const sourceId = `${input.origin?`${input.origin}:`:''}${artifacts.find(artifact=>artifact.name===row.file)!.sha256}:${index}:${row.file}:${row.row}`;
         // An opt-out-only line takes no contact effect: the import writes it when it starts (import-start).
         if (row.optOuts) row.warnings.push('An opt-out for an address no contact holds: it is restored before any contact is written and stays when the import is undone.');
+        else if (row.klaviyo==='paired-suppression') {
+          const winner=winners.get(row.email);
+          if (winner?.klaviyo==='profile'&&!winner.reason&&!winner.skipped&&winner.status==='suppressed') {
+            row.skipped='Applied to the matching Klaviyo profile as a global email suppression.';
+            row.warnings.push(row.skipped);
+            if (winner.held) row.warnings.push('The matching contact is held by another import. Suppression source fields remain in the import record.');
+          } else row.reason='The matching profile could not carry this suppression. Review the profile rejection or import the suppression CSV separately.';
+        }
         else if (!row.reason && winners.get(row.email || row.phone || String(row.ledger?.tables.contact_phones[0]?.phone_e164))===row) {
           const destination=row.email||row.phone;
           const contactId=state.byIdentity.get(destination) ?? state.byIdentity.get(row.phone) ?? null, holder=contactId?held.get(contactId):plannedIdentities.has(destination)?planned:undefined;
@@ -154,7 +174,7 @@ export function createAudienceImportService(platform: Platform) {
         const users=await previewDb.prepare("SELECT j.state FROM ik_jobs j WHERE j.destination=? AND j.principal_id=? AND (j.operation_key=? OR j.id IN (SELECT p.job_id FROM ik_d1_stream_pages p JOIN ik_d1_streams s ON s.id=p.stream_id WHERE s.destination=? AND s.principal_id=? AND s.operation_key=?))").bind(context.destination,context.authorization.principalId,existing.fingerprint,context.destination,context.authorization.principalId,existing.fingerprint).all<{state:string}>();
         const used=users.results.length>0,reversed=used&&users.results.every(row=>['rolled_back','undone'].includes(row.state));
         if(reversed)await previewDb.prepare("UPDATE audience_import_plans SET source_digest=source_digest||':reversed:'||fingerprint WHERE fingerprint=?").bind(existing.fingerprint).run();
-        else if(current||used){const rows=cached.entries.map(entry=>entry.source.payload as unknown as typeof normalized.rows[number]);return {...csvReview(cached),fingerprint:cached.fingerprint,counts:csvCounts(cached),columns:normalized.columns,rows:rows.map(({values,ledger,optOuts,...row})=>({...row,...(optOuts?{optOut:true}:{})})),warnings:rows.flatMap(row=>row.warnings)};}
+        else if(current||used){return reviewedCsv(cached,normalized.columns);}
         else{
           const unused="NOT EXISTS(SELECT 1 FROM ik_jobs WHERE operation_key=?) AND NOT EXISTS(SELECT 1 FROM ik_d1_streams WHERE operation_key=?)";
           await previewDb.batch(['audience_import_plan_chunks','audience_import_plan_contacts','audience_import_plans'].map(table=>previewDb.prepare(`DELETE FROM ${table} WHERE fingerprint=? AND ${unused}`).bind(existing.fingerprint,existing.fingerprint,existing.fingerprint)));
@@ -162,16 +182,23 @@ export function createAudienceImportService(platform: Platform) {
       }
       await saveAudiencePlan(previewDb,plan,context.authorization.principalId,sourceDigest,now,budget);
       const saved=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
-      const retained=await readAudiencePlan(previewDb,saved!);const retainedRows=retained.entries.map(entry=>entry.source.payload as unknown as typeof normalized.rows[number]);
-      return {...csvReview(retained),fingerprint:retained.fingerprint,counts:csvCounts(retained),columns:normalized.columns,rows:retainedRows.map(({values,ledger,optOuts,...row})=>({...row,...(optOuts?{optOut:true}:{})})),warnings:retainedRows.flatMap(row=>row.warnings)};
+      return reviewedCsv(await readAudiencePlan(previewDb,saved!),normalized.columns);
     },
     async create(fingerprint: string, context: D1ImportContext, actor?:{operator:{id:string;role:string};request:Request}) {
       const row=await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=? AND principal_id=?').bind(fingerprint,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(!row) throw new Error('Review this import before applying it.');
       const plan=await readAudiencePlan(db,row);
+      const refusedSuppression=plan.entries.find(entry=>{
+        const row=entry.source.payload as unknown as ReturnType<typeof normalizeImport>['rows'][number];
+        return entry.rejection&&['suppression','paired-suppression'].includes(row.klaviyo??'');
+      });
+      if (refusedSuppression) throw new Error('A Klaviyo global suppression could not be carried. Resolve its rejection in the preview before applying this import.');
       if(plan.entries.some(e=>(e.source.payload as unknown as {sourceAttestation?:unknown}).sourceAttestation)){if(!actor)throw new Error('Source attestation requires the applying operator.');await recordCsvAttestations(db,plan,actor.operator,actor.request,platform.config.local===true);}
       await applyStartRestrictions(db,platform.config.contactHashSalt,plan);
-      if(plan.entries.length>10000)return createAudienceStream(plan,context);
+      // A native Klaviyo audience carries original fields and consent evidence
+      // on each entry. Re-read one normalized page per continuation at this size.
+      const klaviyo=plan.entries.some(entry=>Boolean((entry.source.payload as unknown as {klaviyo?:string}).klaviyo));
+      if(plan.entries.length>(klaviyo?100:10_000))return createAudienceStream(plan,context);
       const reviewed={...context,reviewedFingerprint:fingerprint,operationKey:fingerprint};
       const job=await createD1ImportJob(plan,reviewed);
       return finish(await applyD1ImportBatches(job,reviewed),context,plan);
@@ -179,7 +206,7 @@ export function createAudienceImportService(platform: Platform) {
     report:async(id:string,input:D1ImportContext)=>{
       const context=await sharedAudienceImport(id,input);
       if(await isAudienceStream(id,context))await audienceStreamActions.read(id,context);else await readD1ImportJob(id,context);
-      const job=await db.prepare('SELECT operation_key FROM ik_jobs WHERE id=? UNION ALL SELECT operation_key FROM ik_d1_streams WHERE id=?').bind(id,id).first<{operation_key:string}>();
+      const job=await operationKey(id);
       const stored=job?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(job.operation_key).first<{fingerprint:string;plan_json:string}>():null;
       if(!stored)throw new Error('The reviewed source is no longer held.');
       const plan = await readAudiencePlan(db,stored);

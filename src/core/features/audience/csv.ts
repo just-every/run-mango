@@ -1,7 +1,7 @@
 export type CsvRecord = Record<string, string>;
 
 /** RFC 4180 records, including embedded newlines and doubled quotation marks. */
-export function csvRows(csv: string): string[][] {
+export function csvRows(csv: string, { keepEmptyRecords = false } = {}): string[][] {
   const rows: string[][] = []; let row: string[] = []; let field = ''; let quoted = false; let closed = false;
   const input = csv.replace(/^\uFEFF/u, '');
   for (let index = 0; index < input.length; index++) {
@@ -11,18 +11,23 @@ export function csvRows(csv: string): string[][] {
       else if (char === '"') { quoted = false; closed = true; }
       else field += char;
     } else if (char === ',' || char === '\n' || char === '\r') {
-      row.push(field); field = ''; closed = false;
-      if (char !== ',') { if (row.some(Boolean)) rows.push(row); row = []; if (char === '\r' && input[index + 1] === '\n') index++; }
+      row.push(field); field = '';
+      if (char !== ',') {
+        if (row.some(Boolean) || (keepEmptyRecords && (row.length > 1 || closed))) rows.push(row);
+        row = [];
+        if (char === '\r' && input[index + 1] === '\n') index++;
+      }
+      closed = false;
     } else if (char === '"' && !field) quoted = true;
     else { if (closed && char.trim()) throw new Error('CSV contains text after a quoted field.'); field += char; }
   }
   if (quoted) throw new Error('CSV contains an unclosed quoted field.');
-  row.push(field); if (row.some(Boolean)) rows.push(row);
+  row.push(field); if (row.some(Boolean) || (keepEmptyRecords && (row.length > 1 || closed))) rows.push(row);
   return rows;
 }
-export function parseCsv(csv: string): CsvRecord[] {
-  const rows = csvRows(csv);
-  if (rows.length < 2) throw new Error('CSV must include a header and at least one row.');
+export function parseCsv(csv: string, { allowHeaderOnly = false, keepEmptyRecords = false } = {}): CsvRecord[] {
+  const rows = csvRows(csv,{keepEmptyRecords});
+  if (rows.length < (allowHeaderOnly ? 1 : 2)) throw new Error('CSV must include a header and at least one row.');
   const headers = rows[0].map(header => header.trim().toLowerCase());
   if (headers.some(header => !header)) throw new Error('CSV has an empty header.');
   if (new Set(headers).size !== headers.length) throw new Error('CSV has duplicate headers.');

@@ -172,6 +172,34 @@ starts the reviewed contact import: it creates no campaign, flow or delivery.
 These presets read CSV files; they do not pull APIs or run parallel synchronization. SMS still requires its independent original evidence and never inherits
 an email subscription.
 
+## Move in from Klaviyo CSV downloads
+
+Use Klaviyo’s [migration guide](https://help.klaviyo.com/hc/en-us/articles/4401830387099) to download the **all-profiles** segment and the **full global email suppressions** list from the same account. The [all-profiles export](https://help.klaviyo.com/hc/en-us/articles/115005246168) includes people who never subscribed. Export **Email**, **Email Marketing Consent** and **Email Marketing Consent Timestamp**, plus the profile fields you want to keep. Clear every reason filter when exporting suppressions. If Klaviyo shows zero global suppressions, a header-only CSV with the `Email` column represents the empty list.
+
+In **Audience → Import contacts**, choose both files in the same review. Use **Klaviyo profiles CSV export** for the profile file and **Klaviyo global suppressions CSV export** for the other. Mango joins them on canonical email, keeps the profile fields and copies the suppression evidence onto the matching contact. A suppression without a matching profile creates a suppressed contact. Resolve a refused suppression before applying the review.
+
+| Source data | Mango result |
+| --- | --- |
+| First and last name, email and phone | Contact name and identities. Original column values also appear under **Properties**. |
+| Subscribed email with valid original consent time | Subscribed with incumbent-held evidence once the owner attests to the original scope. No confirmation request. |
+| Never subscribed, blank or unknown consent | Non-subscribed. Missing or invalid evidence time keeps an otherwise subscribed profile non-subscribed with a reason. |
+| Unsubscribed email or global suppression | Opted out or suppressed. A global suppression wins over any profile status. |
+| SMS consent and timestamp | Original source fields remain visible. SMS unsubscribes stay restrictive. Positive CSV SMS consent stays held under CONT-024. |
+| Other profile fields, including URLs | Original values are visible as data. Linked files are outside the CSV and never fetched. |
+
+Use a consistent snapshot with no sends until suppressions and review are complete. Global suppressions apply to every email send. Klaviyo list-only suppressions and full list/segment membership need their own source data, so do not treat an all-profiles segment as proof of either. For one-time list and segment snapshots, templates, flows and history available in the API, see the next section. Deleted records, workspace users and role grants are absent from the audience downloads. The campaign analytics CSV has aggregate metrics and IDs but no campaign bodies, archive state or recipient delivery evidence.
+
+### Run the reviewed upload as an agent
+
+Use Node 22.20 or later from the Mango checkout. Pass a private JSON file with the Mango `origin` and native owner or admin session `cookie`, acquired through Mango’s existing sign-in. Pass a second private JSON file with `consent` (the original sender, scope and wording) and `attestations` from the owner’s reviewed source. The consent fields are `brandOrLegalSender`, `messageCategory`, `frequencyDisclosure`, `destinationJurisdiction` (ISO two-letter country codes separated by spaces), `consentText` and `consentVersion`. Each attestation has a stable UUID `nonce`, `sourceKey` set to `klaviyo-profiles:<basename>`, `typedSource` set to `Klaviyo profiles — <basename>`, and the six recorded `answers` (`brand`, `category`, `frequency`, `jurisdiction`, `wording`, `notPurchased`). Use `yes` only for statements the owner actually affirms. The preview returns the source key and display name for these answers. Keep both private files mode 0600.
+
+```sh
+node scripts/move-klaviyo.mjs --connection session.json --evidence consent.json \
+  --profiles profiles.csv --suppressions suppressions.csv
+```
+
+Review the counts and row exceptions. Take a restore point before applying to a populated installation. Repeat the command with `--apply` to start the reviewed import and continue its job. Use the same file names, bytes and attestation on retry. The receipt gives the job ID and reconciliation report path. It reports duplicate or refused rows, held consent and uncarried linked content by file and row. Add `--campaigns campaign-analytics.csv` to also account for each downloaded [campaign analytics](https://help.klaviyo.com/hc/en-us/articles/360054361092) row in the receipt. Those rows are reported as uncarried, including A/B variations. Applying imports contacts and suppressions only. It creates no send, invitation, confirmation or automation enrollment.
+
 ## Read an ActiveCampaign or Klaviyo API export
 
 The Import page can read one export using an Owner/Admin credential. Supply the
@@ -197,7 +225,7 @@ remain in the report; they are not silently translated into live rules. Neither
 membership nor payment grants consent. Templates go through Mango's existing
 restricted HTML conversion into the library. Source history retains its original
 time; opens do not count as a click or purchase. Nothing activates an abandoned
-cart flow. CSV exports can use the Klaviyo preset too.
+cart flow. Use the profiles and global suppressions presets above for CSV downloads from the Klaviyo interface.
 
 Conservative SMS default: the API export preserves source SMS evidence for
 review but leaves the phone non-subscribed. A missing per-row time or collection

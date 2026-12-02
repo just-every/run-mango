@@ -1,3 +1,4 @@
+import {klaviyoProfiles,klaviyoSuppressions} from '../move-in/klaviyo-csv';
 import type {SourceExtras} from '../move-in/source-api';
 import type {AttestationInput} from '../move-in/incumbent-policy';
 export type NativeRow = Record<string, string | number | null>;
@@ -7,6 +8,7 @@ export type ImportFile = { name: string; csv: string; preset: string; mapping?: 
 export type ImportInput = { files: ImportFile[]; consent?: Record<string, string>; fingerprint?: string; origin?: string; attestations?:AttestationInput[];sourceExtras?:SourceExtras };
 export const presetStatuses: Record<string, string> = {
   beehiiv:'subscribed',omnisend:'subscribed',customerio:'subscribed',activecampaign:'subscribed',klaviyo:'subscribed',
+  [klaviyoProfiles]:'non-subscribed', [klaviyoSuppressions]:'suppressed',
   'csv-subscribed': 'subscribed', 'csv-unsubscribed': 'unsubscribed',
   'csv-cleaned': 'suppressed', 'csv-non-subscribed': 'non-subscribed', mango: 'non-subscribed',
 };

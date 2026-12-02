@@ -1,0 +1,7 @@
+# Rivière Studio synthetic Klaviyo downloads
+
+- `profiles.csv` follows the [list or segment export](https://help.klaviyo.com/hc/en-us/articles/115005078687) and [migration guide](https://help.klaviyo.com/hc/en-us/articles/4401830387099). It selects profile fields, email and SMS marketing consent and their timestamps, and three company-defined properties. The 1,202 data rows cover 1,200 unique people, a case-insensitive duplicate and a row without an identity. Examples include a phone-only profile, blank and invalid email consent times, a multiline note, Unicode names, and a URL reference to a file outside the export.
+- `suppressions.csv` represents the separate global suppression export from that guide, with email, reason and time. Twenty rows overlap profiles, and one address appears only here. The original reason and consent are distinct facts. [Klaviyo suppression behavior](https://help.klaviyo.com/hc/en-us/articles/115005246108)
+- `campaign-analytics.csv` uses the documented current [analytics CSV headings and variation rows](https://help.klaviyo.com/hc/en-us/articles/360054361092). Two rows are variations from an old, archived issue in the fictional account. The file has no archive-status column or campaign body. A third row is an SMS message. Deleted profiles and campaigns are absent from the downloads.
+
+All people and message records are invented. All email addresses use `example.com`, and phone numbers are in the NANP 555-0100 through 555-0199 fictional range.
