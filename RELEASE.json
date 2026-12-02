@@ -1,8 +1,8 @@
 {
-  "version": "0.5.4",
-  "publicReleaseNotes": "The signed-in shell, root title, accessible brand link, sign-in/setup screens, agent door and staff emails use the company name from src/branding.json, with long names wrapping cleanly on desktop and mobile. Updates the pinned RER CLI to 0.2.161. A hosted Mango asks for the business postal address once during set-up and opens its newsletter desk on the owner's first sign-in. Visitors confirm their subscription through Run Edit Run's relay subscriber route when Mango sends with a Business tool's relay key; refused confirmations log their cause.",
-  "previousVersion": "0.5.3",
+  "version": "0.5.5",
+  "publicReleaseNotes": "A hosted Mango asks for the business postal address once during set-up and opens its newsletter desk on the owner's first sign-in. Visitors confirm their subscription through Run Edit Run's relay subscriber route when Mango sends with a Business tool's relay key; refused confirmations log their cause.",
+  "previousVersion": "0.5.4",
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json, update to v0.5.4 with the exact rer 0.2.161 pin, and redeploy with rer deploy. No database migrations are required. Deploy now needs MAIL_PHYSICAL_ADDRESS (the business postal address printed in every newsletter footer) unless the Worker already holds it: ask the owner once and give it with rer setup --answers or in the deploy's --env-file; never invent it. For a Business tool's relay sender, put mail.sender's MAIL_SUBSCRIBE_SITE_KEY in the deploy's --env-file with the other mail settings (ask mail.sender again if it was not given) so visitors' signup confirmations go through the relay's subscriber route; the owner must prove the Business's domain first.",
+  "agentUpdateInstructions": "Update to v0.5.5 with the exact rer 0.2.161 pin and redeploy with rer deploy. No database migrations are required. Deploy now needs MAIL_PHYSICAL_ADDRESS (the business postal address printed in every newsletter footer) unless the Worker already holds it: ask the owner once and give it with rer setup --answers or in the deploy's --env-file; never invent it. For a Business tool's relay sender, put mail.sender's MAIL_SUBSCRIBE_SITE_KEY in the deploy's --env-file with the other mail settings (ask mail.sender again if it was not given) so visitors' signup confirmations go through the relay's subscriber route; the owner must prove the Business's domain first.",
   "migrations": []
 }

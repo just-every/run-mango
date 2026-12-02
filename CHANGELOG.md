@@ -1,10 +1,6 @@
 # Changelog
 
-## 0.5.4 — 2026-12-01
-
-The signed-in shell, root title, accessible brand link, sign-in/setup screens, agent door and staff emails use the company name entered during setup in `src/branding.json`, with long names wrapping cleanly on desktop and 390px viewports. Updates the pinned RER CLI to 0.2.161.
-
-Preserve `src/branding.json`, update to v0.5.4 with `rer install` (rer 0.2.161), and redeploy with `rer deploy`; there is no new migration.
+## 0.5.5 — 2026-12-02
 
 A hosted Mango opens its newsletter desk on the owner's first sign-in. Its business postal address, which every newsletter prints in its footer, is now asked for once during set-up: `rer setup` takes `MAIL_PHYSICAL_ADDRESS`, and a deploy that has neither that answer nor a Worker already holding it stops before it builds and names the one thing to ask the owner. The hosted sender identity starts from that address, the company name in `src/branding.json` and the owner's email (as reply-to, and as From when mail is off), the same values `/setup` offers; `MAIL_SENDER_NAME` and `MAIL_REPLY_TO` override them, and a sender identity saved in Settings stays authoritative. Until now deploy was reported finished while the desk still redirected to sender setup.
 
@@ -13,6 +9,14 @@ Give the business postal address once, in `rer setup --answers` (`MAIL_PHYSICAL_
 Visitors can confirm a subscription when Mango is deployed with a Business tool's relay sender. That key mails only the Business owner through `MAIL_RELAY_URL`, so every signup confirmation was refused (403) and the visitor stayed unconfirmed with nothing logged. With mail.sender's `MAIL_SUBSCRIBE_SITE_KEY`, the signup form now uses the relay's Turnstile widget, Mango asks the relay's subscriber route to confirm the visitor, the relay mails its own Confirm link, and the minute Cron marks the visitor confirmed once they press it. Every refused confirmation logs its cause (`mango.relay_mail_refused`).
 
 Give mail.sender's `MAIL_SUBSCRIBE_SITE_KEY` with the other mail settings in the deploy's `--env-file` (ask mail.sender again if the answer lacked it; the pinned rer's plain connected `rer deploy` does not forward it yet) and have the owner prove the Business's domain; there is no new migration.
+
+Update to v0.5.5 with `rer install` (rer 0.2.161) and redeploy with `rer deploy`; there is no new migration.
+
+## 0.5.4 — 2026-12-01
+
+The signed-in shell, root title, accessible brand link, sign-in/setup screens, agent door and staff emails use the company name entered during setup in `src/branding.json`, with long names wrapping cleanly on desktop and 390px viewports. Updates the pinned RER CLI to 0.2.161.
+
+Preserve `src/branding.json`, update to v0.5.4 with `rer install` (rer 0.2.161), and redeploy with `rer deploy`; there is no new migration.
 
 ## 0.5.3 — 2026-12-01
 
