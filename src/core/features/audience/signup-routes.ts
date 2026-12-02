@@ -2,16 +2,18 @@ import {loadOptInMode} from './opt-in-modes';
 import {signupCapacity} from './signup-capacity';
 import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
+import { ProviderTransportError } from '@/core/shared/platform';
 import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings } from './signup-settings';
 import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { sha256 } from '@/core/shared/ids';
+import { sha256, ulid } from '@/core/shared/ids';
+import { settleRelaySignupFailure, relayVisitorAnswer } from './relay-signup';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
-import { signupNetwork, reserveSignupAllowance, verifySignupChallenge } from './signup-security';
+import { signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relaySubscriberCheck, relayPlainAddress } from './signup-security';
 
 const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional() });
 export function signupDescription(platform: Platform, frequencyDisclosure = 'Occasional newsletters') {
@@ -22,8 +24,11 @@ export function signupDescription(platform: Platform, frequencyDisclosure = 'Occ
 }
 export async function loadSignupDescription(platform: Platform) {
   const settings=await loadSignupSettings(platform);
-  const description=signupDescription(platform,settings.frequencyDisclosure);
-  if(!settings.challengeEnabled)delete description.turnstileSiteKey;
+  const description:ReturnType<typeof signupDescription>&{turnstileAction?:'subscribe'}=signupDescription(platform,settings.frequencyDisclosure);
+  const relayKey=relaySubscribeSiteKey(platform);
+  // RER's relay confirms a visitor only with a token from its own widget, which it verifies itself.
+  if(relayKey){description.turnstileSiteKey=relayKey;description.turnstileAction='subscribe';}
+  else if(!settings.challengeEnabled)delete description.turnstileSiteKey;
   return {...description,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
 }
 export async function limitedBody(request: Request) {
@@ -49,7 +54,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       context.header('Retry-After',String(retryAfter??clock!.remaining));
       return context.json({error:'rate_limited',detail:'Too many signups right now. Please try again in a few minutes.'},429);
     };
-    if(description.kioskEnabled&&!platform.config.signupTurnstile)return context.json({error:'kiosk_verification_unavailable',detail:'This kiosk needs verification configured before it can accept signups.'},503);
+    if(description.kioskEnabled&&!platform.config.signupTurnstile&&!relaySubscribeSiteKey(platform))return context.json({error:'kiosk_verification_unavailable',detail:'This kiosk needs verification configured before it can accept signups.'},503);
     const ip = context.req.header('CF-Connecting-IP') ?? '';
     const network = signupNetwork(ip);
     if (!network) return context.json({ error: 'client_ip_required' }, 400);
@@ -60,12 +65,14 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     try {const text=await limitedBody(context.req.raw);body=isJson?JSON.parse(text):Object.fromEntries(new URLSearchParams(text));}
     catch{await badAttempt();return context.json({error:'invalid_signup_body'},400);}
     const challenge = body && typeof body === 'object' && 'cf-turnstile-response' in body ? body['cf-turnstile-response'] : undefined;
-    const challenged=Boolean(description.turnstileSiteKey);
+    // Mango verifies its own widget's token; RER's relay verifies its widget's token when it takes the confirmation.
+    const subscriberCheck=relaySubscriberCheck(platform,challenge,ip);
+    const challenged=Boolean(description.turnstileSiteKey)&&!relaySubscribeSiteKey(platform);
     if (!challenged) {
       const failed=await db.prepare("SELECT count FROM oa_limits WHERE key=? AND window=CAST(strftime('%s','now') AS INTEGER)/3600").bind(`signup-refused:${key}`).first<{count:number}>();
       if(failed&&failed.count>=capacity.levels.networkRefused)return rateLimited('network-rate-limit');
     }
-    if(challenged&&!await verifySignupChallenge(platform,challenge,ip,db)){await badAttempt();return context.json({error:'verification_failed',detail:'Complete the verification and try again.'},400);}
+    if(subscriberCheck===null||(challenged&&!await verifySignupChallenge(platform,challenge,ip,db))){await badAttempt();return context.json({error:'verification_failed',detail:'Complete the verification and try again.'},400);}
     if (body && typeof body === 'object' && 'website' in body && body.website) {await badAttempt();return success();}
     const parsed = signup.safeParse(body);
     if (!parsed.success) {await badAttempt();return context.json({ error: 'invalid_signup', detail: 'A valid email and affirmative consent are required.', fields: parsed.error.flatten().fieldErrors }, 400);}
@@ -73,6 +80,8 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});
     if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
     const email=parsed.data.email;
+    // RER's relay takes each address in one spelling; an alias would be refused after consent is recorded.
+    if(subscriberCheck&&!relayPlainAddress(email)){await badAttempt();return context.json({error:'invalid_signup',detail:'Use your plain email address, without a +tag or other alias.',fields:{email:['Use your plain email address.']}},400);}
     const state=await service.publicSignupState(email);
     if (state==='refused') {await refuse('existing-restriction');await service.recordPublicSignupRefusal(email,'Existing restriction prevents public confirmation.');return success();}
     const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`);
@@ -83,7 +92,8 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     if(prior&&state!=='resubscribe')return success();
     const optIn=await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
     const confirmationRequired=state==='resubscribe'||optIn.mode==='double';
-    const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:lookupId;
+    // A relay signup gets its own evidence: a request the relay refused must never stand in for the visitor's next one.
+    const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:subscriberCheck?`relay-signup_${ulid()}`:lookupId;
     const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,levels:capacity.levels});
     if(reservation.kind==='duplicate')return success();
     if(reservation.kind==='refused'){
@@ -95,13 +105,21 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       const captured=await service.capturePublicSignup({ contact: { email, displayName: parsed.data.displayName }, channel: 'email',
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
         destinationJurisdiction: 'Not provided', captureMethod: description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:new URL('/subscribe', platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl).toString(),
-        captureIp: ip, consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
+        captureIp: ip, ...(subscriberCheck?{subscriberCheck}:{}), consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
         confirmationRequired, optInPolicy:{mode:optIn}, idempotencyKey: evidenceId }, new Date(now));
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {
       await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
-      await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.':'Confirmation delivery could not be established; no automatic retry.');
+      if(subscriberCheck)await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+      await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');const uncertainRelay=Boolean(subscriberCheck)&&!(error instanceof ProviderDeferredError||error instanceof ProviderTransportError);
+      await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.'
+        :uncertainRelay?'The relay\u2019s answer to the confirmation request was lost; Mango reads the outcome back from the relay for 3 days.'
+        :'Confirmation delivery could not be established; no automatic retry.');
+      const answer=subscriberCheck?relayVisitorAnswer(error):undefined;
+      if(answer?.retryAfter)context.header('Retry-After',String(answer.retryAfter));
+      if(answer?.status===400)await badAttempt();
+      if(answer)return context.json(answer.body,answer.status);
       return success();
     }
     return success();

@@ -77,3 +77,22 @@ export async function verifySignupChallenge(platform: Platform, token: unknown, 
       && 'hostname' in result && result.hostname === platform.config.publicBaseUrl.hostname);
   } catch { return false; }
 }
+
+/** mail.sender's MAIL_SUBSCRIBE_SITE_KEY: present only for a Business tool's relay key, whose visitors are confirmed through
+ * RER's relay subscriber route with a token from the relay's own Turnstile widget (action `subscribe`). */
+export function relaySubscribeSiteKey(platform: Platform) {
+  return platform.config.authMail?.subscribeSiteKey;
+}
+
+/** The token to hand to the relay unverified (a token verifies once, and the relay verifies it): undefined when the relay
+ * is not used, null when it is and the form sent no usable token. */
+export function relaySubscriberCheck(platform: Platform, token: unknown, ip: string) {
+  if (!relaySubscribeSiteKey(platform)) return undefined;
+  return typeof token === 'string' && token && token.length <= 2048 ? { turnstileToken: token, remoteIp: ip } : null;
+}
+
+/** The relay's one spelling (platform README "Subscribers"): a plain dot-atom local part, no +tag, `%` route, quote,
+ * comment or address literal. */
+export function relayPlainAddress(email: string) {
+  return /^[a-z0-9!#$&'*/=?^_`{|}~-]+(?:\.[a-z0-9!#$&'*/=?^_`{|}~-]+)*@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email);
+}

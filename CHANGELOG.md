@@ -10,6 +10,10 @@ A hosted Mango opens its newsletter desk on the owner's first sign-in. Its busin
 
 Give the business postal address once, in `rer setup --answers` (`MAIL_PHYSICAL_ADDRESS`) or the deploy's `--env-file`; an installation whose Worker already holds it redeploys as before.
 
+Visitors can confirm a subscription when Mango is deployed with a Business tool's relay sender. That key mails only the Business owner through `MAIL_RELAY_URL`, so every signup confirmation was refused (403) and the visitor stayed unconfirmed with nothing logged. With mail.sender's `MAIL_SUBSCRIBE_SITE_KEY`, the signup form now uses the relay's Turnstile widget, Mango asks the relay's subscriber route to confirm the visitor, the relay mails its own Confirm link, and the minute Cron marks the visitor confirmed once they press it. Every refused confirmation logs its cause (`mango.relay_mail_refused`).
+
+Give mail.sender's `MAIL_SUBSCRIBE_SITE_KEY` with the other mail settings in the deploy's `--env-file` (ask mail.sender again if the answer lacked it; the pinned rer's plain connected `rer deploy` does not forward it yet) and have the owner prove the Business's domain; there is no new migration.
+
 ## 0.5.3 — 2026-12-01
 
 An outside agent deploys Mango with mail.sender's answer in an env file and edits nothing: Mango now pins rer 0.2.153, which binds MAIL_PROVIDER, MAIL_FROM, MAIL_RELAY_URL, TEXT_RELAY_URL and MAIL_API_KEY as given. OPERATIONS.md and AGENTS.md say mail settings, the relay's or your own provider's, go in an owned 0600 env file and never in deploy.json. The Base agent door moves to the Base of rer 0.2.153: a Business token is refused until a signed policy envelope binds this installation's Business, an installation with no Business settings row counts as stopped, and a relay pull's cursor passes every relay row it scanned.

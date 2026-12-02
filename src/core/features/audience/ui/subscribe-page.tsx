@@ -19,6 +19,7 @@ export type SubscribeInfo = {
   disclosure: string;
   privacyNote: string;
   turnstileSiteKey?: string;
+  turnstileAction?: 'subscribe';
 };
 
 type ApiMessage = {
@@ -69,7 +70,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
         }),
       });
       if (response.status === 202 && response.data.status === 'confirmation-required') {
-        setMessage(sms ? 'Request received. Open the confirmation text and reply as it asks. It arrives during the permitted local hours for your number.' : 'Request received. If we send a confirmation email, press Confirm subscription in that email.');
+        setMessage(sms ? 'Request received. Open the confirmation text and reply as it asks. It arrives during the permitted local hours for your number.' : info.turnstileAction === 'subscribe' ? 'Request received. If this address can get updates, a confirmation email arrives within a few minutes: press Confirm in it.' : 'Request received. If we send a confirmation email, press Confirm subscription in that email.');
         return;
       }
       setErrors(mapFieldErrors(response.data.fields, ['email','phone','timeZone','displayName','consent']));
@@ -117,7 +118,7 @@ function NewsletterSubscribePage({ info }: { info: SubscribeInfo }) {
             <label htmlFor="subscribe-website">Leave this field empty</label>
             <input id="subscribe-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.currentTarget.value)} />
           </div>
-          {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} onToken={setChallenge} /> : null}
+          {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} action={info.turnstileAction} onToken={setChallenge} /> : null}
           {error ? <p className="inline-error" role="alert">{error}</p> : null}
           {success}
           <button className="primary-action" type="submit" disabled={!ready || busy || Boolean(info.turnstileSiteKey && !challenge)}>{busy ? 'Submitting…' : 'Request confirmation'}</button>
