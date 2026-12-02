@@ -12,7 +12,7 @@ Give the business postal address once, in `rer setup --answers` (`MAIL_PHYSICAL_
 
 Visitors can confirm a subscription when Mango is deployed with a Business tool's relay sender. That key mails only the Business owner through `MAIL_RELAY_URL`, so every signup confirmation was refused (403) and the visitor stayed unconfirmed with nothing logged. With mail.sender's `MAIL_SUBSCRIBE_SITE_KEY`, the signup form now uses the relay's Turnstile widget, Mango asks the relay's subscriber route to confirm the visitor, the relay mails its own Confirm link, and the minute Cron marks the visitor confirmed once they press it. Every refused confirmation logs its cause (`mango.relay_mail_refused`).
 
-Give mail.sender's `MAIL_SUBSCRIBE_SITE_KEY` with the other mail settings in the deploy's `--env-file` (ask mail.sender again if the answer lacked it) and have the owner prove the Business's domain; there is no new migration.
+Give mail.sender's `MAIL_SUBSCRIBE_SITE_KEY` with the other mail settings in the deploy's `--env-file` (ask mail.sender again if the answer lacked it; the pinned rer's plain connected `rer deploy` does not forward it yet) and have the owner prove the Business's domain; there is no new migration.
 
 ## 0.5.3 — 2026-12-01
 

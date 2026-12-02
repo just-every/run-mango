@@ -79,6 +79,7 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
       const call = JSON.parse(await body(request)), key = `${call.list}:${call.email}`;
       relaySubscribers.calls.push({route: subscriberCall[1], body: call, authorization: String(request.headers.authorization)});
       if (subscriberCall[1] === 'status') return json(response, 200, {list: call.list, state: relaySubscribers.states.get(key) ?? 'none'});
+      if (call.turnstileToken === 'spent-token') return json(response, 403, {code: 'subscriber_check_failed'});
       if (relaySubscribers.states.get(key) !== 'confirmed') relaySubscribers.states.set(key, 'pending');
       return json(response, 202, {accepted: true});
     }

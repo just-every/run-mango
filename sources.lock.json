@@ -1027,7 +1027,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "42fab4e4327836eb2042af78f0056c0e258eb4cbe23724f380ab6ae2af92abb7",
+      "sha256": "8b32f5a987e7acf41dae2dca00af7c061c0f40a4efb43cfa1a22cba2a96c2702",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1667,7 +1667,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "1af8afa7fbfc27434096f6d10608bbb32c8f0fc10c9590e080254bd0fc3982a2",
+      "sha256": "3cc9e0cbaa4bf663a6a628a348bf8c487f79201e69af3e492626ce2b22e749e7",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -3535,7 +3535,11 @@
       "executable": false
     },
     "src/core/features/audience/relay-confirmations.ts": {
-      "sha256": "8cedc4214437c85291e179d898e8de03105c508c973d80cb43156f7dca73bdd2",
+      "sha256": "2880adce94d3b8db69370cb72a194c4086fc41414a96a9ff35535101a0892daa",
+      "executable": false
+    },
+    "src/core/features/audience/relay-signup.ts": {
+      "sha256": "cdcb6fda900ed57de6e9a3e323cc301314a70b835a1ebe97dcb202f99839effb",
       "executable": false
     },
     "src/core/features/audience/repository.ts": {
@@ -3591,7 +3595,7 @@
       "executable": false
     },
     "src/core/features/audience/signup-routes.ts": {
-      "sha256": "fc74667d32adf2cc311f82ec060ac426b0a9bcc44f5e138f6a8a41fdda19ac6c",
+      "sha256": "fc29807e54ce7348392e0f046a1f4744d21b2ab96ab99634283a58b768427bfb",
       "executable": false
     },
     "src/core/features/audience/signup-security.ts": {
@@ -3699,7 +3703,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/kiosk-signup-page.tsx": {
-      "sha256": "1e099efc9d922d177f48c7d22ae75b641a603563245610b07d5ae268fff13ad9",
+      "sha256": "6b330be01c091ba0b39f97bdf03b60885f5861558f1adc0257e8ade186ecd4aa",
       "executable": false
     },
     "src/core/features/audience/ui/manual-entry-form.css": {
@@ -3755,7 +3759,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/subscribe-page.tsx": {
-      "sha256": "898fb75f7ce8a49a3ced02c07a3c43aed7996fca34f74975c5e5b6ac8eb76a4f",
+      "sha256": "6ef66cd270f2d16468c536390a2a3021f2bc4b4c75d45da5e6c72d96bc751ff1",
       "executable": false
     },
     "src/core/features/audience/ui/use-archive-import.ts": {
@@ -5979,7 +5983,7 @@
       "executable": false
     },
     "src/core/features/store/stripe/paid-signup.ts": {
-      "sha256": "fb49636646316162de4fefa9fd1103b60b1c05f35338fc4890e8e31b94e65483",
+      "sha256": "07638076851b5681ef440eb222c64aaf739dd3b666ac4429a2cf8e72ba5fcf87",
       "executable": false
     },
     "src/core/features/store/stripe/paid-state.ts": {
@@ -9491,7 +9495,7 @@
       "executable": false
     },
     "tests/go-live/edge.ts": {
-      "sha256": "b46c22b4050988ae37995963bcc93aad62560c44308da92fd67b4b7d40020f6e",
+      "sha256": "45296b204b0795b939072228184d58012907af8055ee198b37af0d5f77503c57",
       "executable": false
     },
     "tests/go-live/email-size-imports.ts": {
@@ -9563,7 +9567,7 @@
       "executable": false
     },
     "tests/go-live/managed-mail.journeys.ts": {
-      "sha256": "b585ebeca9bdcbf5ecd733dac1a3659ca15e27d6d6630042e2bb58f085f14324",
+      "sha256": "e0f6574faf99ab5b40a4ece1c0786a2bab3d2330f2344a3b4c8cc52d2ce4401e",
       "executable": false
     },
     "tests/go-live/manual-entry-journey.ts": {

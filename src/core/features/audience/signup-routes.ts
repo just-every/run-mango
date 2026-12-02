@@ -7,7 +7,8 @@ import { loadSignupSettings } from './signup-settings';
 import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { sha256 } from '@/core/shared/ids';
+import { sha256, ulid } from '@/core/shared/ids';
+import { endRelayRefusedConfirmation, relayVisitorAnswer } from './relay-signup';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
@@ -90,7 +91,8 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     if(prior&&state!=='resubscribe')return success();
     const optIn=await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
     const confirmationRequired=state==='resubscribe'||optIn.mode==='double';
-    const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:lookupId;
+    // A relay signup gets its own evidence: a request the relay refused must never stand in for the visitor's next one.
+    const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:subscriberCheck?`relay-signup_${ulid()}`:lookupId;
     const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,levels:capacity.levels});
     if(reservation.kind==='duplicate')return success();
     if(reservation.kind==='refused'){
@@ -108,7 +110,12 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {
       await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
+      if(subscriberCheck)await endRelayRefusedConfirmation(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
       await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.':'Confirmation delivery could not be established; no automatic retry.');
+      const answer=subscriberCheck?relayVisitorAnswer(error):undefined;
+      if(answer?.retryAfter)context.header('Retry-After',String(answer.retryAfter));
+      if(answer?.status===400)await badAttempt();
+      if(answer)return context.json(answer.body,answer.status);
       return success();
     }
     return success();

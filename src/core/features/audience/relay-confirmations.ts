@@ -1,16 +1,19 @@
+import { ulid } from '@/core/shared/ids';
 import { logRelayRefusal, relaySubscriberStatus, type RelaySubscriberConfig } from '@/core/platform/adapters/rer-subscribers';
 
 /** With a Business tool's relay key, a visitor confirms in RER's relay mail, on the relay's own page (platform business.md
- * "Mail to a tool's subscribers"). Mango records which confirmations it handed to the relay's subscriber route and reads
- * each one's state back from the relay on the minute Cron; `confirmed` confirms Mango's own record of that consent. */
-const kind = 'confirmation-relay-requested';
+ * "Mail to a tool's subscribers"). Mango records each confirmation it handed to the relay's subscriber route as one
+ * contact_history row whose id leads with a ULID, so the minute Cron reads only recent requests through the primary-key
+ * index, and reads each one's state back from the relay; `confirmed` confirms Mango's own record of that consent. */
+const prefix = 'relay-confirm:';
 const relayLinkLifetimeMs = 3 * 24 * 3_600_000 + 3_600_000; // The relay's Confirm works 3 days; one hour of slack.
-const statusCallsPerTick = 40;
+// Shares one scheduled invocation's subrequests (50 on Workers Free) with the lifecycle and report Cron consumers.
+const statusCallsPerTick = 20;
 
 export async function recordRelayConfirmationRequest(db: D1Database, contactId: string, consentEvidenceId: string, now: Date) {
   const at = now.getTime();
-  await db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`)
-    .bind(`${consentEvidenceId}_relay_subscriber`, contactId, kind,
+  await db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`)
+    .bind(`${prefix}${ulid(at)}:${consentEvidenceId}`, contactId, 'confirmation-relay-requested',
       'Confirmation requested through the RER relay’s subscriber route; the relay mails its own Confirm link.', at, at, at).run();
 }
 
@@ -25,11 +28,13 @@ function due(id: string, ageMs: number, minute: number) {
 export async function syncRelayConfirmations(db: D1Database, relay: RelaySubscriberConfig,
   confirm: (consentEvidenceId: string, now: Date) => Promise<{ kind: string }>, now = new Date()) {
   const at = now.getTime(), minute = Math.floor(at / 60_000);
+  // ULIDs sort by time: the range below reads only requests from the relay link's lifetime ("relay-confirm;" ends the prefix).
   const { results } = await db.prepare(`SELECT k.consent_evidence_id AS evidenceId, e.destination, h.occurred_at AS requestedAt
-    FROM contact_history h JOIN consent_confirmations k ON h.id=k.consent_evidence_id||'_relay_subscriber'
+    FROM contact_history h JOIN consent_confirmations k ON k.consent_evidence_id=substr(h.id,${prefix.length + 28})
     JOIN consent_evidence e ON e.id=k.consent_evidence_id
-    WHERE h.kind=? AND h.occurred_at>? AND k.confirmed_at IS NULL AND k.expires_at>? AND k.channel='email'
-    ORDER BY h.occurred_at DESC LIMIT 400`).bind(kind, at - relayLinkLifetimeMs, at).all<{ evidenceId: string; destination: string; requestedAt: number }>();
+    WHERE h.id>? AND h.id<'relay-confirm;' AND k.confirmed_at IS NULL AND k.expires_at>? AND k.channel='email'
+    ORDER BY h.id DESC`).bind(`${prefix}${ulid(at - relayLinkLifetimeMs).slice(0, 10)}`, at)
+    .all<{ evidenceId: string; destination: string; requestedAt: number }>();
   const pending = results.filter(row => due(row.evidenceId, at - row.requestedAt, minute)).slice(0, statusCallsPerTick);
   let confirmed = 0;
   for (const row of pending) {
