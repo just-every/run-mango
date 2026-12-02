@@ -1,3 +1,4 @@
+import { decideSubjectTest } from './subject-test-dispatch';
 import {CatalogDeliverySkip} from '@/core/features/campaigns/catalog-outcomes';
 import { utf8Bytes, emailByteLimit } from '@/core/features/campaigns/email-size';
 import {aggregateMobileMessageParts,matchesMobileMessagePart} from './mobile-message-status';
@@ -150,7 +151,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     }
     let prepared;
     try{prepared=await prepareDeliveryRequest(runtime,{...beforeClaim,recipient:{...beforeClaim.recipient,outboundRequestJson:claimed.outboundRequestJson}},eligibility,now);}
-    catch(error){if(error instanceof CatalogDeliverySkip){await repository.markSkipped(claimed.id,claimed.leaseToken,error.reason,now);return;}throw error;}
+    catch(error){if(error instanceof CatalogDeliverySkip){await repository.markSkipped(claimed.id,claimed.leaseToken,error.reason,now,error.hidden?JSON.stringify(error.hidden):null);return;}throw error;}
     // Persisted outbound JSON is authoritative on restart, including content.from.
     const request = prepared.request;
     if(claimed.channel==='email' && 'html' in request.content && (utf8Bytes(request.content.html ?? '')>emailByteLimit||utf8Bytes(request.content.text)>emailByteLimit)) {
@@ -285,6 +286,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     await repository.expireDueRecipients(now);
     const began = await repository.beginStep(stepId, revisionId, now, now);
     if (!began) {await repository.completeCampaigns(now);return;}
+    await decideSubjectTest(runtime.platform.database, stepId, revisionId, now);
     await refreshDeliveryProgress(runtime,channel);
     const recipientIds = await repository.listDueRecipientIds(stepId, now, Math.min(rate,100));
     for (const recipientId of recipientIds) {
@@ -299,7 +301,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       await refreshDeliveryProgress(runtime,channel);
     }
     const nextDelay=await nextDispatchDelay(runtime.platform,stepId);
-    if(nextDelay!==undefined&&!await repository.channelOutage(adapterName(channel),channel))await runtime.platform.jobs.retry({kind:'campaign.dispatch',idempotencyKey:`dispatch:${stepId}`,payload},nextDelay);
+    if(nextDelay!==undefined&&!await repository.channelOutage(adapterName(channel),channel))await runtime.platform.jobs.retry({kind:'campaign.dispatch',idempotencyKey:`dispatch:${stepId}`,payload},Math.min(nextDelay,43_200));
     await refreshDeliveryProgress(runtime,channel);
     await repository.completeStep(stepId, new Date());
     await repository.completeCampaigns(new Date());

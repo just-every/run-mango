@@ -1,12 +1,14 @@
 import {useResource} from '@/core/app/client/lib/use-resource';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 
-type Report={refusedLastHour:number;challengeConfigured:boolean;hours:Array<{hour:number;form:string;reason:string;refusals:number}>};
+type Report={refusedLastHour:number;popupVerificationUnavailable:boolean;hours:Array<{hour:number;form:string;reason:string;refusals:number}>};
 
 export function SignupRefusalAlert() {
   const {data}=useResource<Report>('/api/audience/signup/refusals');
   if(!data)return null;
-  return <>{data.refusedLastHour?<section className="notice-warning desk-attention__line" role="alert" aria-label="Signup rate limit">
+  return <>{data.popupVerificationUnavailable ? <section className="notice-warning desk-attention__line" role="alert" aria-label="Signup popup verification">
+    <div className="desk-attention__row"><span>The signup popup needs both Turnstile keys before it can accept signups.</span><a className="text-link" href="/app/audience">Signup settings</a></div>
+  </section> : null}{data.refusedLastHour?<section className="notice-warning desk-attention__line" role="alert" aria-label="Signup rate limit">
     <div className="desk-attention__row">
       <span>{data.refusedLastHour} signups refused by rate limit in the last hour</span>
       <span className="desk-attention__actions"><a className="text-link" href="/subscribe">Open form</a><a className="text-link" href="/app/settings#signup-allowances">Signup allowances</a></span>

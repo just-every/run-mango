@@ -6,6 +6,9 @@ export type SyncRun = {
   lastError: string | null; createdAt: number; updatedAt: number; completedAt: number | null;
 };
 export class SourceSyncBusyError extends Error {}
+// Lease ownership cannot rely on a Worker clock that is behind D1's clock.
+export const databaseTimeMs = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
+const leaseTime = `max(?, ${databaseTimeMs})`;
 const columns = `id, provider, source_type AS sourceType, operation, state, next_cursor AS nextCursor, pages, records,
   lease_token AS leaseToken, lease_expires_at AS leaseExpiresAt, last_error AS lastError,
   created_at AS createdAt, updated_at AS updatedAt, completed_at AS completedAt`;
@@ -14,7 +17,7 @@ export function createSyncRunRepository(database: Database) {
   // Sync control only ever resolves sync runs; failed webhook and generation
   // operations share the record for their visible adapter error.
   const get = (id: string) => client.prepare(`SELECT ${columns} FROM source_sync_runs WHERE id = ? AND operation = 'sync'`).bind(id).first<SyncRun>();
-  const guard = `EXISTS (SELECT 1 FROM source_sync_runs WHERE id = ? AND state = 'running' AND lease_token = ? AND lease_expires_at > ?)`;
+  const guard = `EXISTS (SELECT 1 FROM source_sync_runs WHERE id = ? AND state = 'running' AND lease_token = ? AND lease_expires_at > ${leaseTime})`;
   function sourceState(sourceType: string, time: number, error: string | null, predicate: string, values: unknown[]) {
     return client.prepare(`INSERT INTO source_syncs (id, source_type, last_successful_at, last_error, created_at, updated_at)
       SELECT ?, ?, ?, ?, ?, ? WHERE ${predicate}
@@ -74,11 +77,11 @@ export function createSyncRunRepository(database: Database) {
       const run = await get(id);
       if (!run || ['completed', 'superseded'].includes(run.state)) return null;
       await client.batch([
-        client.prepare(`UPDATE source_sync_runs SET state = 'running', lease_token = ?, lease_expires_at = ?, last_error = NULL, updated_at = ?
-          WHERE id = ? AND state IN ('queued', 'running', 'failed') AND (lease_token IS NULL OR lease_expires_at <= ?)
+        client.prepare(`UPDATE source_sync_runs SET state = 'running', lease_token = ?, lease_expires_at = ${leaseTime} + ?, last_error = NULL, updated_at = ?
+          WHERE id = ? AND state IN ('queued', 'running', 'failed') AND (lease_token IS NULL OR lease_expires_at <= ${leaseTime})
           AND NOT EXISTS (SELECT 1 FROM source_sync_runs other WHERE other.provider = source_sync_runs.provider
             AND other.source_type = source_sync_runs.source_type AND other.id <> source_sync_runs.id AND other.state IN ('queued', 'running'))`)
-          .bind(token, time + leaseMs, time, id, time),
+          .bind(token, time, leaseMs, time, id, time),
         sourceState(run.sourceType, time, 'Full sync is in progress; completion has not been confirmed.', guard, [id, token, time]),
       ]);
       const claimed = await get(id);
@@ -86,8 +89,8 @@ export function createSyncRunRepository(database: Database) {
     },
     async renew(id:string,token:string,now:Date,leaseMs:number) {
       const time=now.getTime();
-      const renewed=await client.prepare(`UPDATE source_sync_runs SET lease_expires_at=max(?,CAST(unixepoch('subsec')*1000 AS INTEGER))+?,updated_at=?
-        WHERE id=? AND state='running' AND lease_token=? AND lease_expires_at>max(?,CAST(unixepoch('subsec')*1000 AS INTEGER))`).bind(time,leaseMs,time,id,token,time).run();
+      const renewed=await client.prepare(`UPDATE source_sync_runs SET lease_expires_at = ${leaseTime} + ?, updated_at = ?
+        WHERE id = ? AND state = 'running' AND lease_token = ? AND lease_expires_at > ${leaseTime}`).bind(time,leaseMs,time,id,token,time).run();
       if(!renewed.meta.changes)throw new SourceSyncBusyError('Sync lease changed during source hydration.');
     },
     async owns(id: string, token: string, now: Date) {
@@ -107,9 +110,10 @@ export function createSyncRunRepository(database: Database) {
           .bind(run.sourceType,run.id,coverage.mode,coverage.exhaustive?1:0,coverage.from??null,coverage.channel??null,time,...values));
       }
       statements.push(client.prepare(`UPDATE source_sync_runs SET next_cursor = ?, pages = pages + 1, records = records + ?, state = ?,
-        lease_token = ?, lease_expires_at = ?, last_error = NULL, updated_at = ?, completed_at = ? WHERE id = ? AND ${guard}`)
+        lease_token = ?, lease_expires_at = CASE WHEN ? IS NOT NULL THEN ${leaseTime} + ? END, last_error = NULL,
+        updated_at = ?, completed_at = ? WHERE id = ? AND ${guard}`)
         .bind(nextCursor ?? null, records, nextCursor === undefined ? 'completed' : 'running', nextCursor === undefined ? null : token,
-          nextCursor === undefined ? null : time + leaseMs, time, nextCursor === undefined ? time : null, run.id, ...values));
+          nextCursor ?? null, time, leaseMs, time, nextCursor === undefined ? time : null, run.id, ...values));
       const result = await client.batch(statements);
       if (!result.at(-1)?.meta.changes) throw new SourceSyncBusyError('Sync lease changed before its page could be checkpointed.');
       return (await get(run.id))!;

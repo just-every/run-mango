@@ -1,3 +1,5 @@
+import { subjectTestCheck } from './subject-test-dispatch';
+import { planRecipientLocalSteps } from './schedule';
 import { evaluateAudience } from './evaluate-audience';
 import { messageFallbackKeys } from '@/core/features/campaigns/message-content';
 import { authoringSourceIssues } from '@/core/features/campaigns/authoring-source-status';
@@ -8,14 +10,20 @@ import type { LifecycleRuntime, CampaignRevisionSnapshot } from './types';
 
 export async function evaluateApproval(runtime: LifecycleRuntime, repository: LifecycleRepository, snapshot: CampaignRevisionSnapshot, now: Date) {
       const [audienceResult, preparation] = await Promise.allSettled([
-        evaluateAudience(runtime,repository,{...snapshot.revision,channels:snapshot.steps.map(step=>step.channel)},now),
+        evaluateAudience(runtime,repository,{...snapshot.revision,channels:snapshot.steps.map(step=>step.channel),recipientLocal:snapshot.steps.some(step=>step.scheduleMode === 'recipient-local')},now),
         prepareApprovalChecks(snapshot, runtime.platform),
       ]);
       if (audienceResult.status === 'rejected') throw audienceResult.reason;
       const {parsedRules,selectedChannels,audience,candidates,exclusionCounts,blockingEligibility,personalisations}=audienceResult.value;
       if (preparation.status === 'rejected') throw preparation.reason;
       snapshot.revision.sourceTypesJson = JSON.stringify(parsedRules.ok ? parsedRules.sourceTypes : []);
-      const checkResult = await runApprovalChecks({ snapshot, candidates, platform: runtime.platform, repository, now, prepared: preparation.value });
+      const {checks: scheduleChecks, schedule} = planRecipientLocalSteps(audience.status === 'ok' ? snapshot.steps : [], candidates, now);
+      const checkResult = await runApprovalChecks({ snapshot, candidates, recipientLocalSchedule: schedule, platform: runtime.platform, repository, now, prepared: preparation.value });
+      checkResult.checks.push(...scheduleChecks);
+      // Sender-only reapproval preserves the original experiment and frozen audience.
+      if (snapshot.revision.state === 'draft' && snapshot.revision.subjectTest) {
+        checkResult.checks.push(subjectTestCheck(snapshot, candidates, now));
+      }
       const sourceIssues = audience.status !== 'ok' && 'sourceIssues' in audience ? audience.sourceIssues : undefined;
       checkResult.checks.push({
         // This finding contains only source names and our closed reason
@@ -55,5 +63,5 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
    eligibleContactCount: candidates.filter(candidate=>candidate.channels[channel]).length,
    fallbackContactCount: candidates.filter(candidate=>candidate.channels[channel] && messageFallbackKeys(snapshot.revision,channel,personalisations.get(`${candidate.contactId}:${channel}`)??{}).length).length,
  }));
- return {candidates, checkResult, audience, exclusionCounts, personalisationUsage};
+ return {candidates, schedule, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage};
 }

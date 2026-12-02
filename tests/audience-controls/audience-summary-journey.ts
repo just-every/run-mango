@@ -4,6 +4,8 @@ import {audienceSummaryCases} from './audience-summary-cases';
 import {draftCampaign,json,approve,dispatch} from '../go-live/harness';
 import {openPage,reloadPage} from '../support/navigation';
 import type {ExclusionRule,InclusionRule} from '../../src/core/features/lifecycle/rules';
+import {waitForAudienceEstimate} from './live-estimate';
+import {saveFullDraft} from '../support/save-full-draft';
 
 /** The expected meaning comes from the recorded garden customers, not a formatter. */
 export async function audienceSummaryJourney(page:Page,info:TestInfo) {
@@ -73,6 +75,11 @@ export async function audienceSummaryJourney(page:Page,info:TestInfo) {
       meaning(await builder.innerText(),minimum,excludedZip);
       await expect(page.getByLabel('Live audience estimate',{exact:true})).toContainText('2 candidates · 1 eligible contact · 1 excluded contact');
     };
+    const loadEditor=async(navigate:()=>Promise<unknown>,minimum:number,excludedZip:string)=>{
+      await waitForAudienceEstimate(page,navigate,(inclusion,exclusions)=>inclusion.predicates[0]?.value===minimum
+        && exclusions[0]?.predicate.value===excludedZip);
+      await editor(minimum,excludedZip);
+    };
     const collection=async(minimum:number,excludedZip:string)=>{
       const list=await json(await site.call('/api/campaigns',{cookie}),200);
       const entry=list.campaigns.find((item:any)=>item.id===campaign.campaignId);
@@ -87,16 +94,16 @@ export async function audienceSummaryJourney(page:Page,info:TestInfo) {
       expect(f.edge.sends.filter(send=>send.body.subject===`${name}: what is growing this month`)).toEqual([]);
     };
     await saved(inclusion,exclusions);await selection(inclusion,exclusions,4);
-    await openPage(page,`${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`);await editor(2,'94102');
+    await loadEditor(()=>openPage(page,`${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`),2,'94102');
     await collection(2,'94102');await noAuthority();
     console.log('PROBE AUD-010 acceptance-1: saved nested rules -> authenticated collection and campaign row retain all conditions; one eligible customer 5, no delivery authority');
     await openPage(page,`${site.runtime.url}/app/campaigns/${campaign.campaignId}/review`);
     await field('Include 1 value').fill('1');await field('Exclude 1 value').fill('94103');
-    await page.getByRole('button',{name:'Save full draft',exact:true}).click();
-    await expect(page.getByRole('status').filter({hasText:'Draft saved.'})).toBeVisible();
+    await saveFullDraft(page,campaign.revisionId);
     const changed:InclusionRule={...inclusion,predicates:[{...inclusion.predicates[0],value:1}]};
     const changedExclusions:ExclusionRule[]=[{...exclusions[0],predicate:{...exclusions[0].predicate,value:'94103'}}];
-    await saved(changed,changedExclusions);await reloadPage(page);await editor(1,'94103');
+    await saved(changed,changedExclusions);
+    await loadEditor(()=>reloadPage(page),1,'94103');
     await selection(changed,changedExclusions,0);await noAuthority();
     console.log('PROBE AUD-010 acceptance-2: edited numeric predicate and custom exclusion -> saved reload retains all and any, editor labels, values, comparison and 90-day window; sole eligible identity changes to customer 1');
     // Behaviour assertions above run at one width. These are the candidate's

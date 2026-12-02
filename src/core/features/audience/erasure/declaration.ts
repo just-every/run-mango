@@ -28,6 +28,7 @@ const destination="(CASE WHEN instr(json_extract(detail_json,'$.destination'),'@
 const custody=(table:string):ErasureTable=>({table,where:s=>set('job_id',s.jobs)});
 // Base requires these children to be removed by its parent-delete triggers.
 export const importJobCascadeChildren=['ik_d1_custody_states','ik_d1_stream_origins'] as const;
+const portableHashes:ErasureTable={table:'audience_portable_hashes',where:s=>({sql:'(destination_hash IN (SELECT value FROM json_each(?)) OR portable_hash IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM surviving_opt_outs o WHERE o.destination_hash=audience_portable_hashes.destination_hash) AND NOT EXISTS(SELECT 1 FROM contact_suppressions c WHERE c.destination_hash=audience_portable_hashes.destination_hash)',params:[JSON.stringify(s.hashes),JSON.stringify([...s.emails,...s.phones].map(portableHash))]})};
 export const contactErasureTables:ErasureTable[]=[
   ...['ik_d1_preparation_receipts','ik_d1_staging_headers','ik_d1_staging_chunks','ik_d1_staging_originals','ik_d1_staging_index','ik_d1_staging_pages'].map(table=>({table,where:(s:ErasureScope)=>set('stage_id',s.stages)})),
   {table:'ik_d1_staging',where:s=>set('id',s.stages)},
@@ -49,7 +50,7 @@ export const contactErasureTables:ErasureTable[]=[
   contact('public_action_tokens'),contact('consent_confirmations'),contact('contact_bounce_facts'),contact('contact_bounce_states'),
   {...contact('sms_compliance_replies'),literal:true},contact('contact_import_rows'),
   {table:'audience_signup_requests',where:s=>set('destination_hash',s.signupHashes)},
-  {table:'oa_limits',where:s=>set('key',[...s.signupHashes.flatMap(hash=>[`signup-email:${hash}`,`signup-sms:${hash}`]),...s.networkKeys.flatMap(key=>[key,key.replace('signup:','signup-kiosk:'),key.replace('signup:','signup-refused:')])])},
+  {table:'oa_limits',where:s=>set('key',[...s.signupHashes.flatMap(hash=>[`signup-email:${hash}`,`signup-sms:${hash}`]),...s.networkKeys.flatMap(key=>[key,key.replace('signup:','signup-kiosk:'),key.replace('signup:','signup-refused:'),key.replace('signup:','signup-landing-read:')])])},
   {table:'rer_mail_development_outbox',literal:true,where:s=>({sql:"EXISTS(SELECT 1 FROM json_tree(message,'$.to') t WHERE t.type='text' AND lower(t.atom) IN (SELECT value FROM json_each(?)))",params:[JSON.stringify(s.emails)]})},
   // An archive move-in that brought the contact in withdraws its whole original archive;
   // the entry list (paths and hashes) stays, and imported history keeps only redacted text.
@@ -84,7 +85,7 @@ export const contactErasureTables:ErasureTable[]=[
   // survives, so that restriction still leaves through the export (import-opt-out-lines).
   // Match the portable value too: prior mappings may use another installation's
   // hash as their key. Derive it here so already-pending erasure scopes work too.
-  {table:'audience_portable_hashes',where:s=>({sql:'(destination_hash IN (SELECT value FROM json_each(?)) OR portable_hash IN (SELECT value FROM json_each(?))) AND NOT EXISTS(SELECT 1 FROM surviving_opt_outs o WHERE o.destination_hash=audience_portable_hashes.destination_hash) AND NOT EXISTS(SELECT 1 FROM contact_suppressions c WHERE c.destination_hash=audience_portable_hashes.destination_hash)',params:[JSON.stringify(s.hashes),JSON.stringify([...s.emails,...s.phones].map(portableHash))]})},
+  portableHashes,
   contact('mango_audience_hashes'),contact('mango_import_revisions'),contact('contact_email_addresses'),contact('contact_phones'),
   {table:'contact_merges',where:s=>({sql:'survivor_contact_id IN (SELECT value FROM json_each(?)) OR merged_contact_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.ids)]})},
   // Append stages: persisted erasure cursors depend on every earlier index.
@@ -115,4 +116,19 @@ export const contactErasureTables:ErasureTable[]=[
   {...contact('contact_tag_overrides'),literal:true,mode:'contact-data'},
   {...contact('contact_topic_memberships'),literal:true,mode:'contact-data'},
   {table:'contact_bulk_jobs',literal:true,mode:'redact'},
+  // Keep the existing reconciliation pass at its durable stage index.
+  portableHashes,
+  contact('subscriber_preferences'), {...contact('subscriber_topic_opt_outs'),literal:true,mode:'contact-data'},
+  {table:'signup_landing_pages',literal:true,mode:'redact'},
+  // The foreign key deletes this link with its consent evidence.
+  {table:'signup_landing_captures',where:()=>({sql:'0',params:[]})},
+  contact('global_holdout_contacts'),
+  {table:'global_holdouts',where:()=>({sql:'0',params:[]})},
+  {table:'subscriber_referrals',where:s=>({sql:'referrer_id IN (SELECT value FROM json_each(?)) OR referred_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.ids)]})},
+  contact('subscriber_referral_awards','referrer_id'),
+  contact('subscriber_referral_links'),
+  {table:'subscriber_referral_milestones',literal:true,mode:'redact'},
+  // Recurrence stores only schedule settings and references to the campaigns above.
+  ...['campaign_recurrences','campaign_recurrence_drafts'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
+  {table:'newsletter_sponsorships',literal:true,mode:'redact'},
 ];

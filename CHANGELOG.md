@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Insights shows the hosted signup funnel by device, page and source, with a two-headline test and hourly allowance refusals. Apply additive migration `0112_signup_form_analytics.sql` before running the updated Worker. Existing consent and refusal history stays available on its original surfaces. The new funnel begins at installation.
+
 ## 0.5.6 — 2026-12-02
 
 Company setup names the newsletter list and sets the sender display name and reply-to. The existing From address, sending connection and saved owner settings retain authority. Run the forward migration 0112_newsletter_first_content.sql.

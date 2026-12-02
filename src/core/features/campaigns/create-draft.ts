@@ -1,5 +1,5 @@
 import {loadAnalyticsPolicy} from '@/core/features/settings/analytics-settings';
-import {installationDormancyPolicy} from '@/core/features/audience/dormancy-policy';
+import {installationDormancyPolicy,readDormancyPolicy} from '@/core/features/audience/dormancy-policy';
 import { savedEmailSize } from './saved-email-size';
 import type { EmailSizeOptions } from './email-size';
 import type { BatchItem } from 'drizzle-orm/batch';
@@ -11,6 +11,7 @@ import { ulid } from '@/core/shared/ids';
 import { draftCompositionSchema, type DraftComposition } from './draft-composition';
 import { campaigns, campaignRevisions, campaignRevisionLinks, campaignSteps, campaignStateTransitions } from './campaign-schema';
 import { parseStructuredRules } from '@/core/features/lifecycle/rules';
+import { normalizeCampaignActivityRules } from '@/core/features/audience/campaign-activity-rules';
 
 // Explicit composition clients keep the complete-create contract. The blank and
 // recorded-signal branches deliberately allow the operator to start unfinished.
@@ -39,27 +40,30 @@ export const createDraftSchema = z.union([
 
 /** A single transaction creates authored content; it never approves or queues it. */
 /** `alongside` adds statements that must commit in the same batch as the new draft. */
-export async function createDraft(database: Database, composition: DraftComposition, operatorId: string,
-  alongside: (draft: {campaignId: string; revisionId: string; createdAt: Date}) => BatchItem<'sqlite'>[] = () => [], sizeOptions: EmailSizeOptions = {}) {
+export async function createDraft(database: Database, composition: DraftComposition, actorId: string,
+  alongside: (draft: {campaignId: string; revisionId: string; createdAt: Date}) => BatchItem<'sqlite'>[] = () => [],
+  sizeOptions: EmailSizeOptions = {}, origin?: { dormancyPolicyJson: string }) {
   const parsed = normalizeAuthoredContent({name:'Untitled campaign', emailSubject:'', emailBody:'', emailText:'', senderName:'', fromEmail:'', replyToEmail:'', physicalAddress:'', messageCategory:'newsletter', inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'contact',field:'emailStatus',comparator:'eq',value:'subscribed'}]}), ...draftCompositionSchema.parse(composition)});
   const now = new Date(), campaignId = ulid(), revisionId = ulid();
-  const rules = parseStructuredRules(parsed.inclusionRuleJson!, parsed.exclusionRulesJson ?? '[]');
+  const ruleJson = {inclusionRuleJson: parsed.inclusionRuleJson!, exclusionRulesJson: parsed.exclusionRulesJson ?? '[]'};
+  const rules = parseStructuredRules(ruleJson.inclusionRuleJson, ruleJson.exclusionRulesJson);
   if (!rules.ok) throw new Error('Invalid audience rules.');
-  const dormancyPolicyJson=JSON.stringify(await installationDormancyPolicy(database.$client));
+  const activity = await normalizeCampaignActivityRules(database.$client, ruleJson, now);
+  const dormancyPolicyJson=JSON.stringify(origin ? readDormancyPolicy(origin.dormancyPolicyJson) : await installationDormancyPolicy(database.$client));
   const utmPolicyJson=parsed.utmPolicyJson===undefined?JSON.stringify(await loadAnalyticsPolicy(database.$client)):parsed.utmPolicyJson;
   const revision = { utmPolicyJson, dormancyPolicyJson, id:revisionId,campaignId,version:1,state:'draft',name:parsed.name!,emailSubject:parsed.emailSubject!,
-    emailBody:parsed.emailBody!,emailText:parsed.emailText!,preheader:parsed.preheader ?? '',smsBody:parsed.smsBody ?? '',
+    subjectTest:parsed.subjectTest, emailBody:parsed.emailBody!,emailText:parsed.emailText!,preheader:parsed.preheader ?? '',smsBody:parsed.smsBody ?? '',
     senderName:parsed.senderName!,fromEmail:parsed.fromEmail!,replyToEmail:parsed.replyToEmail!,smsSender:parsed.smsSender ?? '',
-    physicalAddress:parsed.physicalAddress!,messageCategory:parsed.messageCategory!,audienceRule:summarizeAudienceRules(parsed.inclusionRuleJson!, parsed.exclusionRulesJson ?? '[]'),
-    inclusionRuleJson:parsed.inclusionRuleJson!,exclusionRulesJson:parsed.exclusionRulesJson ?? '[]',sourceTypesJson:JSON.stringify(rules.sourceTypes),
+    physicalAddress:parsed.physicalAddress!,messageCategory:parsed.messageCategory!,audienceRule:summarizeAudienceRules(activity.rules.inclusionRuleJson, activity.rules.exclusionRulesJson),
+    ...activity.rules,sourceTypesJson:JSON.stringify(rules.sourceTypes),
     authoredExclusionReasonsJson:JSON.stringify(rules.exclusions.map(rule=>rule.reason)),
-    trackingEnabled:parsed.trackingEnabled ?? false,createdAt:now,updatedAt:now };
+    trackingEnabled:parsed.trackingEnabled ?? false,lastEditorOperatorId:origin ? null : actorId,createdAt:now,updatedAt:now };
   await savedEmailSize(database, revision, sizeOptions);
   const statements = [database.insert(campaigns).values({id:campaignId,state:'draft',activeRevisionId:revisionId,createdAt:now,updatedAt:now}),
     database.insert(campaignRevisions).values(revision),
-    database.insert(campaignStateTransitions).values({id:ulid(),campaignId,fromState:'draft',toState:'draft',actorType:'operator',actorId:operatorId,reason:'draft-created',occurredAt:now,createdAt:now}),
+    database.insert(campaignStateTransitions).values({id:ulid(),campaignId,fromState:'draft',toState:'draft',actorType:origin ? 'system' : 'operator',actorId,reason:'draft-created',occurredAt:now,createdAt:now}),
     ...(parsed.steps ?? []).map((step,index) => database.insert(campaignSteps).values({id:ulid(),revisionId,sequence:index+1,channel:step.channel,
-      timezone:step.timezone,scheduledAt:new Date(step.scheduledAt),sendByAt:new Date(step.sendByAt),whyThisTime:step.whyThisTime,timingOrigin:'operator',createdAt:now,updatedAt:now})),
+      timezone:step.timezone,scheduleMode:step.scheduleMode,scheduledAt:new Date(step.scheduledAt),sendByAt:new Date(step.sendByAt),whyThisTime:step.whyThisTime,timingOrigin:'operator',createdAt:now,updatedAt:now})),
     ...(parsed.links ?? []).map((link,index) => database.insert(campaignRevisionLinks).values({id:ulid(),revisionId,sequence:index+1,...link,createdAt:now,updatedAt:now})),
     ...alongside({campaignId,revisionId,createdAt:now}),
   ];

@@ -57,7 +57,11 @@ export const walk0 = async ({page}, info) => {
     const initial = (await read()).revision;
     const initialSize = measureEmailSize(initial, {publicBaseUrl: site.origin, openTrackingEnabled: true,values:{displayName:'Ava <b>Gardener</b> & Co'}});
     const targetBytes = 95 * 1024;
-    await patch({emailBody: initial.emailBody + `<p>${'x'.repeat(targetBytes - initialSize.htmlBytes - 7)}</p>`});
+    const paddingBytes = targetBytes - initialSize.htmlBytes - '<p></p>'.length;
+    const sentence = 'Seeds and garden notes. ';
+    // Exercise the same byte threshold with text that wraps normally in both previews.
+    const padding = sentence.repeat(Math.ceil(paddingBytes / sentence.length)).slice(0, paddingBytes - 1) + '.';
+    await patch({emailBody: initial.emailBody + `<p>${padding}</p>`});
     const saved = (await read()).revision;
     const measured = measureEmailSize(saved, {publicBaseUrl: site.origin, openTrackingEnabled: true,values:{displayName:'Ava <b>Gardener</b> & Co'}});
     expect(measured.htmlBytes).toBe(targetBytes);

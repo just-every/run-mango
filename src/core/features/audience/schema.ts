@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const contacts = sqliteTable(
   'contacts',
@@ -11,6 +11,9 @@ export const contacts = sqliteTable(
     displayName: text('display_name').notNull(),
     emailStatus: text('email_status').notNull(),
     smsStatus: text('sms_status').notNull(),
+    emailTimeZone: text('email_time_zone'),
+    emailTimeZoneSource: text('email_time_zone_source'),
+    emailTimeZoneRecordedAt: integer('email_time_zone_recorded_at', { mode: 'timestamp_ms' }),
     emailStatusAt: integer('email_status_at', { mode: 'timestamp_ms' }),
     smsStatusAt: integer('sms_status_at', { mode: 'timestamp_ms' }),
     sourceCustomerRecordId: text('source_customer_record_id'),
@@ -73,6 +76,12 @@ export const contactHistory = sqliteTable(
   },
   (table) => [index('contact_history_contact_idx').on(table.contactId, table.occurredAt)],
 );
+
+export const signupGuideEntitlements = sqliteTable('signup_guide_entitlements', {
+  contactId: text('contact_id').notNull(),
+  guideId: text('guide_id').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+}, table => [primaryKey({ columns: [table.contactId, table.guideId] })]);
 
 export const consentEvidence = sqliteTable(
   'consent_evidence',

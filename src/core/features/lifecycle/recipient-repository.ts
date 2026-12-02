@@ -78,6 +78,18 @@ export type ApprovalCheck = {
   blocking: boolean;
 };
 
+// Remainder recipients also need a committed decision if their next-attempt time
+// has arrived. Test recipients and pre-existing campaigns use the normal gate.
+const subjectTestReady = `(
+  subject_test_variant IS NOT NULL OR NOT EXISTS (
+    SELECT 1 FROM campaign_revisions v
+    WHERE v.id = recipient_steps.revision_id AND v.subject_test_ends_at IS NOT NULL
+  ) OR EXISTS (
+    SELECT 1 FROM step_dispatches d WHERE d.step_id = recipient_steps.step_id AND d.revision_id = recipient_steps.revision_id
+      AND d.subject_test_result_json IS NOT NULL
+  )
+)`;
+
 export function createRecipientLifecycleRepository(database: Database) {
   const client = database.$client;
 
@@ -90,7 +102,7 @@ export function createRecipientLifecycleRepository(database: Database) {
          WHERE EXISTS (
            SELECT 1 FROM campaign_steps s JOIN campaigns c ON c.active_revision_id = s.revision_id
            WHERE s.id = ? AND s.revision_id = ? AND c.state IN ('scheduled', 'dispatching')
-             AND s.scheduled_at <= ? AND s.send_by_at > ?
+             AND COALESCE(s.dispatch_at,s.scheduled_at) <= ? AND COALESCE(s.dispatch_until,s.send_by_at) > ?
          )
          ON CONFLICT(step_id) DO NOTHING`,
       ).bind(stepId, revisionId, now.getTime(), estimatedCompletionAt.getTime(), now.getTime(), now.getTime(), stepId, revisionId, now.getTime(), now.getTime()).run();
@@ -133,17 +145,20 @@ export function createRecipientLifecycleRepository(database: Database) {
 
     async listDueSteps(now: Date) {
       const rows = await client.prepare(
-        `SELECT s.*, c.id campaign_id FROM campaign_steps s
+        `SELECT s.id, s.revision_id, s.channel, c.id campaign_id,
+           COALESCE(s.dispatch_at,s.scheduled_at) AS scheduled_at, COALESCE(s.dispatch_until,s.send_by_at) AS send_by_at
+         FROM campaign_steps s
          JOIN campaigns c ON c.active_revision_id = s.revision_id
-         WHERE c.state IN ('scheduled', 'dispatching') AND s.scheduled_at <= ? AND s.send_by_at > ?
+         WHERE c.state IN ('scheduled', 'dispatching') AND COALESCE(s.dispatch_at,s.scheduled_at) <= ? AND COALESCE(s.dispatch_until,s.send_by_at) > ?
            AND (
              NOT EXISTS (SELECT 1 FROM step_dispatches d WHERE d.step_id = s.id)
              OR EXISTS (
                SELECT 1 FROM step_dispatches d JOIN recipient_steps r ON r.step_id = d.step_id
                WHERE d.step_id = s.id AND d.state = 'dispatching' AND r.transport_disposition = 'queued'
-                 AND (r.next_attempt_at IS NULL OR r.next_attempt_at <= ?)
+                 AND MAX(COALESCE(r.next_attempt_at,0),COALESCE(r.scheduled_at,0)) <= ?
              )
-           )`,
+           )
+         ORDER BY COALESCE(s.dispatch_at,s.scheduled_at), s.id`,
       ).bind(now.getTime(), now.getTime(), now.getTime()).all<Row>();
       return rows.results.map((row) => ({
         id: String(row.id), revisionId: String(row.revision_id), campaignId: String(row.campaign_id),
@@ -155,9 +170,10 @@ export function createRecipientLifecycleRepository(database: Database) {
       const rows = await client.prepare(
         `SELECT id FROM recipient_steps
          WHERE step_id = ? AND transport_disposition = 'queued' AND send_by_at > ?
-           AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+           AND MAX(COALESCE(next_attempt_at,0),COALESCE(scheduled_at,0)) <= ?
+           AND ${subjectTestReady}
            AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
-         ORDER BY created_at LIMIT ?`,
+         ORDER BY scheduled_at, created_at LIMIT ?`,
       ).bind(stepId, now.getTime(), now.getTime(), now.getTime(), limit).all<{ id: string }>();
       return rows.results.map((row) => row.id);
     },
@@ -169,7 +185,8 @@ export function createRecipientLifecycleRepository(database: Database) {
          WHERE id = ? AND transport_disposition = 'queued' AND send_by_at > ?
            AND EXISTS(SELECT 1 FROM campaigns c WHERE c.id=recipient_steps.campaign_id
              AND c.active_revision_id=recipient_steps.revision_id AND c.state='dispatching')
-           AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+           AND MAX(COALESCE(next_attempt_at,0),COALESCE(scheduled_at,0)) <= ?
+           AND ${subjectTestReady}
            AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
          RETURNING *`,
       ).bind(leaseToken, now.getTime() + leaseMs, now.getTime(), id, now.getTime(), now.getTime(), now.getTime()).first<Row>();
@@ -179,12 +196,19 @@ export function createRecipientLifecycleRepository(database: Database) {
     async getDeliveryEnvelope(recipientStepId: string) {
       const [row, links] = await Promise.all([
         client.prepare(
-          `SELECT r.*, v.name, v.email_subject, v.email_body, v.email_text, v.preheader, v.sms_body,
-             v.sender_name, v.from_email, v.reply_to_email, v.sms_sender, v.physical_address,
-             v.dormancy_policy_json, v.utm_policy_json, v.tracking_enabled, v.source_types_json, v.inclusion_rule_json, v.exclusion_rules_json, s.timezone
+          `SELECT r.*, v.name,
+             CASE WHEN v.subject_test_json IS NULL AND v.subject_test_ends_at IS NULL AND r.subject_test_variant IS NULL
+               THEN v.email_subject ELSE json_extract(v.subject_test_json, '$.subjects[' ||
+                 COALESCE(r.subject_test_variant, json_extract(d.subject_test_result_json, '$.variant')) || ']')
+             END email_subject,
+             v.email_body, v.email_text, v.preheader, v.sms_body,
+             v.sender_name, v.message_category, v.from_email, v.reply_to_email, v.sms_sender, v.physical_address,
+             v.dormancy_policy_json, v.utm_policy_json, v.tracking_enabled, v.preference_link_enabled, v.source_types_json, v.inclusion_rule_json, v.exclusion_rules_json, s.timezone, sponsor.id AS sponsorship_id
            FROM recipient_steps r
            JOIN campaign_revisions v ON v.id = r.revision_id
            JOIN campaign_steps s ON s.id = r.step_id
+           LEFT JOIN step_dispatches d ON d.step_id = s.id AND d.revision_id = r.revision_id
+           LEFT JOIN newsletter_sponsorships sponsor ON sponsor.campaign_id = r.campaign_id
            WHERE r.id = ?`,
         ).bind(recipientStepId).first<Row>(),
         client.prepare(
@@ -193,19 +217,22 @@ export function createRecipientLifecycleRepository(database: Database) {
         ).bind(recipientStepId).all<Row>(),
       ]);
       if (!row) return undefined;
+      if (typeof row.email_subject !== 'string') throw new Error('The approved subject line is unavailable for this recipient.');
       return {
         recipient: recipientFromRow(row),
         timezone: String(row.timezone),
+        sponsorshipId: row.sponsorship_id == null ? undefined : String(row.sponsorship_id),
         sourceTypes: JSON.parse(String(row.source_types_json || '[]')) as string[],
         dormancyPolicyJson: String(row.dormancy_policy_json),
         inclusionRuleJson: String(row.inclusion_rule_json),
         exclusionRulesJson: String(row.exclusion_rules_json),
         revision: {
           id:String(row.revision_id), ...(row.utm_policy_json==null?{}:{utmPolicyJson:String(row.utm_policy_json)}),
-          name: String(row.name), emailSubject: String(row.email_subject), emailBody: String(row.email_body),
+          name: String(row.name), emailSubject: row.email_subject, emailBody: String(row.email_body),
           emailText: String(row.email_text), preheader: String(row.preheader), smsBody: String(row.sms_body),
-          senderName: String(row.sender_name), fromEmail: String(row.from_email), replyToEmail: String(row.reply_to_email),
+          senderName: String(row.sender_name), messageCategory: String(row.message_category), fromEmail: String(row.from_email), replyToEmail: String(row.reply_to_email),
           smsSender: String(row.sms_sender), physicalAddress: String(row.physical_address), trackingEnabled: bool(row.tracking_enabled),
+          preferenceLinkEnabled: bool(row.preference_link_enabled),
         },
         links: links.results.map((link) => ({ label: String(link.label), destinationUrl: String(link.destination_url) })),
       };
@@ -236,15 +263,16 @@ export function createRecipientLifecycleRepository(database: Database) {
       id: string;
       leaseToken: string;
       requestJson: string;
-      trackedLinks: Array<{ tokenDigest: string; destinationUrl: string; originalDestinationUrl?:string; expiresAt: Date }>;
+      trackedLinks: Array<{ tokenDigest: string; destinationUrl: string; originalDestinationUrl?:string; expiresAt: Date; catalogOnly?: boolean }>;
       now: Date;
     }) {
       const statements = input.trackedLinks.map((link) => client.prepare(
         `INSERT INTO tracked_links (token_digest, recipient_step_id, destination_url, expires_at, created_at, original_destination_url, revision_link_id)
          VALUES (?, ?, ?, ?, ?, ?, (SELECT MIN(l.id) FROM campaign_revision_links l
            JOIN recipient_steps r ON r.revision_id=l.revision_id
-           WHERE r.id=? AND l.destination_url=? HAVING COUNT(*)=1)) ON CONFLICT(token_digest) DO NOTHING`,
-      ).bind(link.tokenDigest, input.id, link.destinationUrl, link.expiresAt.getTime(), input.now.getTime(), link.originalDestinationUrl??link.destinationUrl, input.id, link.originalDestinationUrl??link.destinationUrl));
+           WHERE r.id=? AND l.destination_url=? AND ?=0 HAVING COUNT(*)=1)) ON CONFLICT(token_digest) DO NOTHING`,
+      ).bind(link.tokenDigest, input.id, link.destinationUrl, link.expiresAt.getTime(), input.now.getTime(), link.originalDestinationUrl??link.destinationUrl,
+        input.id, link.originalDestinationUrl??link.destinationUrl, Number(link.catalogOnly ?? false)));
       statements.push(client.prepare(
         `UPDATE recipient_steps SET outbound_request_json = CASE WHEN attempt_count=0 AND handoff_started_at IS NULL AND json_type(outbound_request_json,'$.catalog')='object' THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
          WHERE id = ? AND lease_token = ? AND transport_disposition = 'queued'`,
@@ -292,12 +320,12 @@ export function createRecipientLifecycleRepository(database: Database) {
       return client.prepare('SELECT * FROM campaign_revisions WHERE id = ?').bind(revisionId).first<Row>();
     },
 
-    async markSkipped(id: string, leaseToken: string, reason: string, now: Date) {
+    async markSkipped(id: string, leaseToken: string, reason: string, now: Date, detail: string | null = null) {
       await client.prepare(
         `UPDATE recipient_steps SET transport_disposition = 'skipped', skip_reason = ?, terminal_at = ?,
-           lease_token = NULL, lease_expires_at = NULL, updated_at = ?
+           lease_token = NULL, lease_expires_at = NULL, updated_at = ?, last_error_detail = COALESCE(?,last_error_detail)
          WHERE id = ? AND lease_token = ? AND transport_disposition IN ('queued', 'handoff-unknown')`,
-      ).bind(reason, now.getTime(), now.getTime(), id, leaseToken).run();
+      ).bind(reason, now.getTime(), now.getTime(), detail, id, leaseToken).run();
     },
 
     async deferRecipient(id: string, leaseToken: string, retryAt: Date, reason: string, now: Date) {

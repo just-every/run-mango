@@ -36,7 +36,7 @@ export async function runStages(groups, { directory, env = process.env, write = 
     reportQueue = next.catch(() => {});
     return next;
   };
-  async function stage({ name, command, args, timingRequired = false }, row) {
+  async function stage({ name, command, args, env: stageEnv, timingRequired = false }, row) {
     if (cancellation.signal.aborted) return;
     const start = Date.now(), timingFile = join(directory, `${name}.files.json`);
     let store, log;
@@ -55,7 +55,7 @@ export async function runStages(groups, { directory, env = process.env, write = 
       store.setCommandSignal(cancellation.signal);
       await emit(`VERIFY_STAGE ${JSON.stringify({ name, event: 'start', at: row.startedAt })}\n`);
       const child = await store.run(name, command, args, {
-        cwd: process.cwd(), env: { ...env, MANGO_VERIFY_TIMING_FILE: timingFile }, signal: cancellation.signal,
+        cwd: process.cwd(), env: { ...env, ...stageEnv, MANGO_VERIFY_TIMING_FILE: timingFile }, signal: cancellation.signal,
       });
       row.exitCode = child.exitCode; row.signal = child.signalCode;
       if (timingRequired) {

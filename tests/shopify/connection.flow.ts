@@ -6,6 +6,8 @@ import {readFile} from 'node:fs/promises';
 import {createHash,createHmac} from 'node:crypto';
 import {shopifyRuntime,secret} from './runtime.mjs';
 import {portableHash} from '../../src/core/features/audience/portable-hashes';
+import {createDatabase} from '../../src/core/platform/db/client';
+import {createSyncRunRepository} from '../../src/core/features/store/sync-run-repository';
 import {seedShopify,page,order,customer,product,variant,inventory,id,at,line,bag} from './fixtures';
 
 const digest=(raw:string)=>createHash('sha256').update(raw).digest('hex');
@@ -59,6 +61,20 @@ export const walk0 = async()=>{
     expect(status.sourceSyncs.filter(row=>['customer','product','variant','inventory','order','refund'].includes(row.sourceType)).every(row=>row.lastSuccessfulAt&&!row.lastError)).toBe(true);
     expect((await f.db.prepare("SELECT email_status,sms_status FROM contacts WHERE id=?").bind(imported('customer').contact_id).first())).toMatchObject({email_status:'non-subscribed',sms_status:'non-subscribed'});
     expect((await f.db.prepare("SELECT product_id FROM source_activities WHERE kind='order' ORDER BY product_id").all()).results).toEqual([{product_id:id('Product',21)},{product_id:id('Product',22)}]);
+    // A Worker whose clock trails D1 can still claim and checkpoint a fresh
+    // run, and the next Worker cannot reclaim its live lease.
+    const runs = createSyncRunRepository(createDatabase(f.db));
+    const leaseMs = 120_000;
+    const behind = new Date(Date.now() - 2 * leaseMs);
+    const runId = crypto.randomUUID();
+    await runs.ensure(runId, 'shopify', 'product', behind);
+    const claimed = await runs.claim(runId, behind, leaseMs);
+    expect(claimed?.leaseExpiresAt).toBeGreaterThan(Date.now());
+    await runs.renew(runId, claimed.leaseToken, behind, leaseMs);
+    const pageCheckpoint = await runs.checkpoint(claimed, claimed.leaseToken, 'next-page', 'next-page-digest', 0, behind, leaseMs);
+    expect(pageCheckpoint.leaseExpiresAt).toBeGreaterThan(Date.now());
+    expect(await runs.claim(runId, new Date(), leaseMs)).toBeNull();
+    expect((await runs.checkpoint(pageCheckpoint, claimed.leaseToken, undefined, undefined, 0, behind, leaseMs)).state).toBe('completed');
     const updated={...order,updatedAt:'2026-10-02T10:00:00.000Z',lineItems:page([line()],'more')};
     await f.fixture('orders:',{data:{orders:page([updated])}});
     await f.fixture(`${order.id}:more`,{errors:[{message:'access denied'}],data:{node:{lineItems:page([])}}});

@@ -20,6 +20,8 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
     await site.control('/_golive/sender-evidence');
     await confirmedContact(site,edge,owner,'riley@example.test','Riley Gardener');
     const contact=(await site.rows("SELECT id FROM contacts WHERE email='riley@example.test'"))[0].id;
+    const locationEvidence = {timeZone:'America/Chicago', source:'Private location survey', recordedAt:new Date().toISOString()};
+    await json(await site.call(`/api/contacts/${contact}/email-time-zone`, {method:'PATCH',cookie:owner,body:{evidence:locationEvidence}}),200);
     const cookies:Partial<Record<ProductRole,string>>={owner};
     for(const role of ['admin','manager','author','analyst','support'] as const) {
       cookies[role]=await site.open(`${role}@example.test`,`role-${role}`);
@@ -35,15 +37,20 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
     // Existing native sessions remain signed in, but cannot retain an old grant.
     expect((await site.call('/api/operators/go-live-owner/role',{method:'PUT',cookie:owner,body:{role:'author'}})).status).toBe(409);
     const cases=[
+      ['GET','/api/insights/signup-forms',['owner','admin','manager','analyst']],
       ['GET','/api/flow-drafts',['owner','admin','manager','author','analyst']],
+      ['GET','/api/flow-drafts/starters',['owner','admin','manager','author','analyst']],
       ['POST','/api/flow-drafts',['owner','admin','manager','author']],
       ['POST','/api/campaigns/absent/approve',['owner','admin','manager']],
       ['PUT','/api/campaigns/absent/dormancy',['owner','admin','manager']],
       ['PUT','/api/settings/audience-exclusions',['owner','admin']],
+      ['GET','/api/settings/subscriber-preferences',['owner','admin']],
+      ['PUT','/api/settings/subscriber-preferences',['owner','admin']],
       ['POST','/api/flows/absent/activate',['owner','admin','manager']],
       ['POST','/api/audience/import-preview',['owner','admin']],
       ['GET','/api/audience/export',['owner','admin']],
       ['GET','/api/activity',['owner','admin']],
+      ['PATCH',`/api/contacts/${contact}/email-time-zone`,['owner','admin','manager','author']],
       ['DELETE','/api/contacts/absent',['owner','admin']],
       ['POST','/api/operators',['owner','admin']],
       ['POST','/api/settings/integrations',['owner','admin','manager']],
@@ -56,8 +63,12 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
         expect((await response.json()).error).toBe('role_forbidden');
       } else if(response.status===403)expect((await response.json()).error).not.toBe('role_forbidden');
     }
+    await json(await site.call('/api/settings/subscriber-preferences',{method:'PUT',cookie:cookies.admin,body:{frequencies:[30],displayName:false,textFields:[]}}),200);
     const flow={name:'synthetic-mango-102',trigger:'Confirmed subscription',nodes:[{id:'start',kind:'trigger',label:'Start',next:['end']},{id:'end',kind:'exit',label:'End',next:[]}]};
     await json(await site.call('/api/flow-drafts',{method:'POST',cookie:cookies.author,body:flow}),201);
+    for (const role of ['manager','analyst'] as const) {
+      expect(await json(await site.call('/api/insights/signup-forms',{cookie:cookies[role]}),200)).toHaveProperty('breakdown');
+    }
     expect((await json(await site.call('/api/flow-drafts',{cookie:cookies.analyst}),200)).revisions[0].graph).toEqual(flow);
     await json(await site.call('/api/flow-drafts',{method:'POST',cookie:cookies.analyst,body:flow}),403);
     const loop=await json(await site.call('/api/flow-drafts',{method:'POST',cookie:cookies.author,body:{...flow,nodes:[{...flow.nodes[0],next:['start']},flow.nodes[1]]}}),422);
@@ -77,6 +88,8 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
       const detail=await json(await site.call(`/api/contacts/${contact}`,{cookie:cookies[role]}),200);
       expect(detail.contact.email).toBe('••••');
       expect(JSON.stringify(detail)).not.toContain('riley@example.test');
+      expect(detail.contact).not.toHaveProperty('emailTimeZone');
+      expect(JSON.stringify(detail)).not.toContain(locationEvidence.source);
       expect(detail.consent.every((row:any)=>row.captureIp===null&&row.confirmationIp===null)).toBe(true);
       // A masked role finds a contact by its complete address only; a fragment matches nothing.
       for(const fragment of ['riley','y@example.test','+614222','2222222'])expect(await search(fragment,cookies[role]!),`${role}: ${fragment}`).toEqual([]);

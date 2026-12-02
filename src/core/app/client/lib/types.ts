@@ -1,3 +1,4 @@
+import type { SubjectTest } from '@/core/features/campaigns/subject-test';
 import type { CampaignResults } from '@/core/features/campaigns/result-model';
 export type Channel = 'email' | 'sms';
 
@@ -54,6 +55,8 @@ export type Revision = {
   utmPolicyJson?:string|null;
   audienceMasked?: boolean;
   trackingEnabled?: boolean;
+  preferenceLinkEnabled?: boolean;
+  hasSponsorship?: boolean;
   stepSettings?: Array<{channel:'email'|'sms';timezone:string;whyThisTime:string}>;
   inclusionRuleJson: string;
   exclusionRulesJson: string;
@@ -64,6 +67,8 @@ export type Revision = {
   state: string;
   name: string;
   emailSubject: string;
+  subjectTest?: SubjectTest | null;
+  subjectTestEndsAt?: string | null;
   emailBody: string;
   emailText: string;
   preheader: string;
@@ -85,6 +90,9 @@ export type Step = {
   sequence: number;
   channel: Channel;
   timezone: string;
+  scheduleMode?: 'fixed' | 'recipient-local';
+  dispatchAt?: string | null;
+  dispatchUntil?: string | null;
   scheduledAt: string;
   sendByAt: string;
   whyThisTime: string;
@@ -194,6 +202,7 @@ export type Contact = {
   lastActivityAt: string | null;
   createdAt: string;
   updatedAt: string;
+  propertyValues?: Record<string, string>;
 };
 
 export type ContactHistory = {

@@ -1,3 +1,4 @@
+import { CampaignRecurrence } from './campaign-recurrence';
 import {CatalogCounts} from './catalog-counts';
 import { CampaignAttributionSummary } from './campaign-attribution';
 import { DuplicateCampaign, SaveCampaignTemplate } from './campaign-reuse';
@@ -71,6 +72,7 @@ export function CampaignDetailPage() {
         </li>)}</ul>
       </section> : null}
       <SaveCampaignTemplate revisionId={data.revision.id} name={data.revision.name} disabled={false}/>
+      <CampaignRecurrence campaignId={id} revision={data.revision} steps={data.steps} />
       <div className="two-column-detail">
         <AudienceSnapshot revision={data.revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
         <DeliveryPlan steps={data.steps} />

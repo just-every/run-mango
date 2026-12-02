@@ -3,11 +3,16 @@ import type {Platform} from '@/core/shared/platform';
 import {savedEmailSize} from './saved-email-size';
 import {ReusableBlockError,type PlacementTarget} from './reusable-block-model';
 import type {DraftComposition} from './draft-composition';
+import {sponsorLink} from './sponsorships';
 export type ReusableTarget={target:PlacementTarget;body:string;stamp:string|number;row:Record<string,any>;container?:any};
 export async function readReusableTarget(platform:Platform,target:PlacementTarget):Promise<ReusableTarget>{
   const db=platform.database.$client;
   if(target.kind==='campaign'){
-    const row=await db.prepare(`SELECT r.*,c.active_revision_id AS current_active_revision_id,(SELECT COUNT(*) FROM campaign_revisions d WHERE d.campaign_id=r.campaign_id AND d.state='draft') AS draft_count FROM campaign_revisions r JOIN campaigns c ON c.id=r.campaign_id WHERE r.id=?`).bind(target.id).first<Record<string,any>>();
+    const row=await db.prepare(`SELECT r.*,c.active_revision_id AS current_active_revision_id,
+      (SELECT COUNT(*) FROM campaign_revisions d WHERE d.campaign_id=r.campaign_id AND d.state='draft') AS draft_count,
+      s.id AS sponsorship_id, s.sponsor_name
+      FROM campaign_revisions r JOIN campaigns c ON c.id=r.campaign_id
+      LEFT JOIN newsletter_sponsorships s ON s.campaign_id=r.campaign_id WHERE r.id=?`).bind(target.id).first<Record<string,any>>();
     if(!row)throw new ReusableBlockError('This campaign revision is unavailable.');
     return {target,body:row.email_body,stamp:row.updated_at,row};
   }
@@ -31,6 +36,9 @@ export const targetSnapshotGuard=`NOT EXISTS(SELECT 1 FROM json_each(?) p WHERE 
  WHEN 'flow' THEN NOT EXISTS(SELECT 1 FROM flow_draft_revisions f WHERE f.id=json_extract(p.value,'$.id') AND f.graph_json=json_extract(p.value,'$.stamp')) ELSE 1 END)`;
 export async function checkReusableSize(platform:Platform,value:ReusableTarget,content:DraftComposition){
   const r=value.row,c=value.target.kind==='template'?value.container.composition:value.target.kind==='flow'?value.container.nodes.find((n:any)=>n.id===value.target.nodeId).email:null;
+  if(value.target.kind==='campaign'&&r.sponsorship_id&&!sponsorLink(content.emailBody!,r.sponsorship_id,r.sponsor_name)){
+    throw new ReusableBlockError('Keep the visible sponsor label and use its link only in the sponsor block.');
+  }
   await savedEmailSize(platform.database,{inclusionRuleJson:value.target.kind==='campaign'?r.inclusion_rule_json:undefined,exclusionRulesJson:value.target.kind==='campaign'?r.exclusion_rules_json:undefined,emailSubject:c?.emailSubject??c?.subject??r.email_subject??'',preheader:c?.preheader??r.preheader??'',physicalAddress:c?.physicalAddress??r.physical_address??platform.config.mailSender.physicalAddress,smsBody:c?.smsBody??r.sms_body??'',trackingEnabled:Boolean(c?.trackingEnabled??r.tracking_enabled),emailBody:content.emailBody!,emailText:content.emailText!},{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true});
 }
 export function targetWrites(platform:Platform,value:ReusableTarget,content:DraftComposition,guard:string,actor:string,now:number):D1PreparedStatement[]{
@@ -49,6 +57,6 @@ export function targetWrites(platform:Platform,value:ReusableTarget,content:Draf
     db.prepare(`DELETE FROM campaign_audiences WHERE revision_id=? AND ${guard}`).bind(id),
     db.prepare(`DELETE FROM campaign_revision_links WHERE revision_id=? AND ${guard}`).bind(id)];
   for(const [index,link] of (content.links??[]).entries())writes.push(db.prepare(`INSERT INTO campaign_revision_links(id,revision_id,sequence,label,destination_url,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${guard}`).bind(crypto.randomUUID(),id,index+1,link.label,link.destinationUrl,now,now));
-  writes.push(db.prepare(`UPDATE campaign_revisions SET email_body=?,email_text=?,content_digest=NULL,updated_at=MAX(updated_at+1,?) WHERE id=? AND state='draft' AND ${guard}`).bind(content.emailBody!,content.emailText!,now,id));
+  writes.push(db.prepare(`UPDATE campaign_revisions SET email_body=?,email_text=?,content_digest=NULL,last_editor_operator_id=?,updated_at=MAX(updated_at+1,?) WHERE id=? AND state='draft' AND ${guard}`).bind(content.emailBody!,content.emailText!,actor,now,id));
   return writes;
 }

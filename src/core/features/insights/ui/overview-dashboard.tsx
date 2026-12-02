@@ -3,6 +3,7 @@ import {Link} from '@tanstack/react-router';
 import {useResource} from '@/core/app/client/lib/use-resource';
 import {performanceMoney,performanceRate} from '../campaign-performance-model';
 import type {OverviewReport} from '../overview-report';
+import {HoldoutRevenue} from './holdout-revenue';
 import './report-tables.css';
 const delta=(current:number,previous:number)=>`${current-previous>0?'+':''}${current-previous}`;
 export function OverviewDashboard() {
@@ -30,7 +31,7 @@ export function OverviewDashboard() {
         <tr data-overview-metric="conversions"><th scope="row">Attributed conversions · all currencies</th><td data-label="Current">{report.current.conversions}</td><td data-label="Previous">{report.previous.conversions}</td><td data-label="Change">{delta(report.current.conversions,report.previous.conversions)}</td></tr>
         <tr data-overview-metric="growth"><th scope="row">Net subscribed membership · channel total</th><td data-label="Current">{report.current.growth.net??'Unavailable before membership recording'}</td><td data-label="Previous">{report.previous.growth.net??'Unavailable before membership recording'}</td><td data-label="Change">{report.current.growth.net===null||report.previous.growth.net===null?'Unavailable':delta(report.current.growth.net,report.previous.growth.net)}</td></tr>
       </tbody></table></div>
-      <section aria-label="Incremental revenue"><h3>Holdout-measured incremental revenue</h3><p>No holdout configured. Incremental revenue is unavailable until holdout experiments exist; attribution above does not measure lift.</p></section>
+      <HoldoutRevenue results={report.incrementalRevenue} />
       <section aria-label="Flow results"><h3>Flow revenue and top flows</h3><p>No flows yet.</p></section>
       <h3>List growth by source</h3><p>Membership recording began {report.current.growth.coveredFrom}; earlier membership is unavailable.</p>
       <div className="table-scroll" role="region" tabIndex={0} aria-label="Overview list growth by source"><table className="responsive-table report-table"><thead><tr><th>Source / channel</th><th>Current net change</th><th>Previous net change</th></tr></thead><tbody>

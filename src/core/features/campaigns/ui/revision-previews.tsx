@@ -20,6 +20,7 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   const formatDate = useDateFormatter();
   const [width, setWidth] = useState<'desktop' | 'mobile'>('desktop');
   const [appearance, setAppearance] = useState<'light' | 'dark'>('light');
+  const [subjectVariant, setSubjectVariant] = useState<number>();
   const [contact, setContact] = useState<Contact>();
   const [propertyValues,setPropertyValues]=useState<{id:string;values:Record<string,string|undefined>}>(),[propertyError,setPropertyError]=useState('');
   useEffect(()=>{let active=true;setPropertyValues(undefined);setPropertyError('');if(!contact)return;void getJson<{values:Record<string,string|undefined>}>(`/api/contacts/${encodeURIComponent(contact.id)}/personalisation`).then(result=>{if(active)setPropertyValues({id:contact.id,values:result.values});}).catch(()=>{if(active)setPropertyError('Contact property values could not be loaded. Select the contact again.');});return()=>{active=false;};},[contact?.id]);
@@ -28,13 +29,18 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   const [catalog,setCatalog]=useState<{body:string;values:CatalogRenderings}>(),[catalogError,setCatalogError]=useState('');
   useEffect(()=>{let current=true;setCatalogError('');if(!needsCatalog)return;void requestJson<{renderings?:CatalogRenderings}>('/api/catalog/preview',{method:'POST',body:JSON.stringify({emailBody:revision.emailBody})}).then(result=>{if(!current)return;if(result.status!==200||!result.data.renderings){setCatalogError('Current catalog values are unavailable.');return;}setCatalog({body:revision.emailBody,values:result.data.renderings});}).catch(()=>{if(current)setCatalogError('Current catalog values are unavailable.');});return()=>{current=false;};},[revision.id,revision.updatedAt,revision.emailBody]);
   const catalogValues=catalog?.body===revision.emailBody?catalog.values:undefined;
-  const previewRevision=contact&&propertyError?{...revision,emailSubject:'Contact preview unavailable',emailBody:'<p>Contact preview is unavailable because saved values could not be loaded.</p>',emailText:'Contact preview unavailable.',smsBody:'Contact preview unavailable.'}:needsCatalog&&!catalogValues?{...revision,emailBody:'<p>Catalog preview is unavailable until current values are read.</p>',emailText:'Catalog preview unavailable.'}:revision;
+  const subjectTest = revision.state === 'erasure-invalidated' ? null : revision.subjectTest;
+  const previewVariant = subjectVariant !== undefined && subjectTest?.subjects[subjectVariant] !== undefined
+    ? subjectVariant : subjectTest?.defaultVariant;
+  const emailSubject = subjectTest && previewVariant !== undefined ? subjectTest.subjects[previewVariant] : revision.emailSubject;
+  const previewRevision=contact&&propertyError?{...revision,emailSubject:'Contact preview unavailable',emailBody:'<p>Contact preview is unavailable because saved values could not be loaded.</p>',emailText:'Contact preview unavailable.',smsBody:'Contact preview unavailable.'}:needsCatalog&&!catalogValues?{...revision,emailSubject,emailBody:'<p>Catalog preview is unavailable until current values are read.</p>',emailText:'Catalog preview unavailable.'}:{...revision,emailSubject};
 
   const rendered = useMemo(() => renderMessageContent({...previewRevision, preheader: revision.preheader ?? '', physicalAddress: revision.physicalAddress ?? ''}, {
     catalog:catalogValues,analytics:analyticsContext(revision),
     values: contact ? propertyValues?.id===contact.id?propertyValues.values:contactPersonalisation(contact, contact.email ?? '') : {displayName: 'Alex Example'},
     unsubscribeUrl: 'https://preview.invalid/unsubscribe/example',
-  }), [revision, contact, catalogValues,propertyValues,propertyError]);
+    preferenceUrl: revision.state === 'draft' || revision.preferenceLinkEnabled ? 'https://preview.invalid/preferences/example' : undefined,
+  }), [revision, emailSubject, contact, catalogValues,propertyValues,propertyError]);
   const responsive=mobileEnvelope(revision.emailBody);
   const dependent=[responsive.settings.some(row=>row.hideOnMobile)?'hide on mobile':'',responsive.settings.some(row=>row.hideOnDesktop)?'hide on desktop':'',responsive.settings.some(row=>row.orientation)?'mobile orientation':'',responsive.settings.some(row=>row.fontSize!==undefined)?'mobile font size':'',responsive.settings.some(row=>row.lineHeight!==undefined)?'mobile line height':'',responsive.settings.some(row=>row.padding!==undefined)?'mobile padding':'',responsive.settings.some(row=>row.alignment)?'mobile alignment':''].filter(Boolean);
   const showEmail = selectedChannels?.includes('email') ?? true;
@@ -51,6 +57,9 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
       {showEmail ? <article className="message-preview message-preview--email">
         <Paper w={640} h={760} seed={41} className="app-sheet email-sheet">
           <p className="eyebrow">Email · saved revision</p>
+          {subjectTest && <label>Preview subject line<select value={previewVariant} onChange={event => setSubjectVariant(Number(event.target.value))}>
+            {subjectTest.subjects.map((subject, index) => <option key={subject} value={index}>{subject}{index === subjectTest.defaultVariant ? ' (default)' : ''}</option>)}
+          </select></label>}
           <p className="preview-sender">{revision.senderName.trim() ? <span className="preview-sender__mark" aria-hidden="true">{revision.senderName.trim().charAt(0)}</span> : null}{revision.senderName}</p>
           <h3>{rendered.subject.trim() ? rendered.subject : 'Email subject not saved'}</h3>
           <p className="muted-copy">Preheader: {rendered.preheader || 'Not saved'}</p>

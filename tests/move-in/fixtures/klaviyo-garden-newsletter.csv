@@ -1,0 +1,18 @@
+Email,$first_name,$last_name,Phone Number,Country,Email Marketing Consent,Email Marketing Consent Timestamp,Email Suppressions,SMS Marketing Consent,SMS Marketing Consent Timestamp,Profile Created On,Favorite Collection,Status
+sara@example.test,Sára,"Díaz, ""Núñez""",,United States,Subscribed,2025-05-09 16:15:00.3451,,,,2024-11-14 09:00:03,"Citrus, herbs and ""heirlooms""",Customer
+visitor@example.test,,,,,Never Subscribed,,,,,2025-01-04 20:31:17,,Prospect
+IDA@example.test,Ida,Anders,,US,Subscribed,2025-02-05 13:42:00,,,,2025-01-03 10:14:00,Seed starting,Customer
+ida@example.test,Ida,Anders,,US,Subscribed,2025-02-05 13:42:00,Hard Bounce,,,2025-01-03 10:14:00,Seed starting,Customer
+marco@example.test,Marco,Bellini,,US,Unsubscribed,2025-08-02 08:42:00,,,,2024-10-02 08:30:00,Olives,Former customer
+avery@example.test,Avery,Reed,,US,,,User Suppressed,,,2025-03-12 17:14:08,Balcony garden,Customer
+review@example.test,Ren,Park,,US,Needs Review,2025-01-07 09:50:00,,,,2024-12-25 10:14:25,,Prospect
+notime@example.test,Sky,Lee,,US,Subscribed,,,,,2024-08-01 20:03:59,Edible flowers,Customer
+profile@example.test,Jo,Marin,,US,,,,,,2025-01-01 12:00:00,,Subscribed
+meilin@example.test,美琳,陈,,US,Never Subscribed,,,,,2025-05-11 17:25:55,"Window boxes
+and shade plants",Prospect
+baddate@example.test,Eva,Noel,,US,Subscribed,not-a-date,,,,2024-12-11 20:14:15,,Customer
+bad-address,Tess,North,,US,Never Subscribed,,,,,2025-04-05 18:02:00,,Prospect
+,Nia,Shaw,+12025550110,US,Never Subscribed,,,Subscribed,2025-05-15 11:25:00,2025-05-15 11:20:00,Hanging baskets,Customer
+lin@example.test,Lin,Tan,+12025550111,US,Never Subscribed,,,Unsubscribed,2025-06-15 08:01:00,2025-04-05 17:58:00,Greenhouse,Former customer
+remy@example.test,Rémy,Dubois,,Canada,Subscribed,2025-04-12 15:20:11,,,,2025-04-12 15:18:00,Wildflowers,Customer
+lee@example.test,Lee,West,,US,Subscribed,2025-04-21T10:14:50+02:00,[],Never Subscribed,,2025-03-06 09:00:00,Houseplants,Customer

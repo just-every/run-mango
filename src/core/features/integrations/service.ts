@@ -51,7 +51,7 @@ export function createIntegrationService(platform: Platform, audience: ReturnTyp
       const segment = await db.prepare('SELECT inclusion_rule_json AS inclusion,exclusion_rules_json AS exclusions FROM audience_segments WHERE id=?').bind(input.segmentId).first<{inclusion: string; exclusions: string}>();
       if (!segment || stableJson(JSON.parse(revision.inclusion)) !== stableJson(JSON.parse(segment.inclusion)) || stableJson(JSON.parse(revision.exclusions)) !== stableJson(JSON.parse(segment.exclusions))) throw new IntegrationError('approved_segment_mismatch', 409);
       const now = Date.now();
-      const steps = (await db.prepare('SELECT id,channel,scheduled_at AS scheduledAt FROM campaign_steps WHERE revision_id=? AND scheduled_at<=? AND send_by_at>? ORDER BY sequence')
+      const steps = (await db.prepare('SELECT id,channel,COALESCE(dispatch_at,scheduled_at) AS scheduledAt FROM campaign_steps WHERE revision_id=? AND COALESCE(dispatch_at,scheduled_at)<=? AND COALESCE(dispatch_until,send_by_at)>? ORDER BY sequence')
         .bind(input.revisionId, now, now).all<{id: string; channel: string; scheduledAt: number}>()).results;
       if (!steps.length) throw new IntegrationError('no_approved_step_due', 409);
       // Existing dispatch enforces revision, sender, frozen recipients, opt-out,

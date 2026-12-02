@@ -1,5 +1,7 @@
+import {brevoPresets} from '../move-in/brevo-contacts';
 import type {SourceExtras} from '../move-in/source-api';
 import type {AttestationInput} from '../move-in/incumbent-policy';
+import {klaviyoListPreset} from '../move-in/klaviyo-list';
 export type NativeRow = Record<string, string | number | null>;
 export type AudienceSnapshot = { tables: Record<string, NativeRow[]>; hashes: string[]; identities: Array<{channel: string; destination: string; hash: string}> };
 export type ImportFile = { name: string; csv: string; preset: string; mapping?: Record<string, string> };
@@ -7,8 +9,10 @@ export type ImportFile = { name: string; csv: string; preset: string; mapping?: 
 export type ImportInput = { files: ImportFile[]; consent?: Record<string, string>; fingerprint?: string; origin?: string; attestations?:AttestationInput[];sourceExtras?:SourceExtras };
 export const presetStatuses: Record<string, string> = {
   beehiiv:'subscribed',omnisend:'subscribed',customerio:'subscribed',activecampaign:'subscribed',klaviyo:'subscribed',
+  [klaviyoListPreset]: 'non-subscribed',
   'csv-subscribed': 'subscribed', 'csv-unsubscribed': 'unsubscribed',
   'csv-cleaned': 'suppressed', 'csv-non-subscribed': 'non-subscribed', mango: 'non-subscribed',
+  ...brevoPresets,
 };
 export const defaultMapping: Record<string, readonly string[]> = {
   email: ['email address', 'email'],
@@ -23,6 +27,7 @@ export const defaultMapping: Record<string, readonly string[]> = {
   sms_capture_method: ['sms_capture_method'], sms_capture_source: ['sms_capture_source'],
   sms_time_zone: ['sms_time_zone'], sms_location_source: ['sms_location_source'], sms_location_recorded_at: ['sms_location_recorded_at'],
   status: ['email marketing status', 'email marketing', 'marketing status', 'status', 'email_status'],
+  display_name: ['display_name', 'name'],
   first_name: ['first name'], last_name: ['last name'],
   capture_method: ['capture_method','consent_method','email_consent_method'],
   occurred_at: ['optin_time', 'occurred_at'], capture_ip: ['optin_ip', 'capture_ip'],

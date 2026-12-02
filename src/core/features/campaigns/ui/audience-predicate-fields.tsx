@@ -7,6 +7,7 @@ import { Field } from '@/core/app/client/ui/validation-form';
 import { incompleteCondition } from '../authoring-rules';
 import type { InclusionRule } from '@/core/features/lifecycle/rules';
 import { EventPropertyFilters } from './event-property-filters';
+import { CampaignActivityFields } from './campaign-activity-fields';
 
 export type Predicate = InclusionRule['predicates'][number];
 export const newPredicate = ():Predicate => ({sourceType:'contact',field:'emailStatus',comparator:'eq',value:'subscribed'});
@@ -21,12 +22,18 @@ export function PredicateFields({predicate,onChange,label}: {predicate:Predicate
   const date=definition?.type==='date',relative=['within_last','not_within_last'].includes(predicate.comparator);
   const boolean=definition?.type==='boolean'||predicate.sourceType==='contact'&&booleans.includes(predicate.field);
   const numeric=relative||definition?.type==='money'||definition?.type==='number'||numericFields.includes(predicate.field)||['gt','gte','lt','lte'].includes(predicate.comparator);
-  if(predicate.sourceType==='campaign')return <p>Saved non-engagement audience. Its source campaign and cutoff are shown above. Current consent and frequency protections still apply.</p>;
+  if(predicate.sourceType==='campaign'&&predicate.field==='followup')return <p>Saved non-engagement audience. Its source campaign and cutoff are shown above. Current consent and frequency protections still apply.</p>;
   return <div className="rule-editor-group"><div className="rule-editor-row">
     <label>{label} field<select aria-label={`${label} field`} value={`${predicate.sourceType}:${predicate.field}`} onChange={event=>{
       const [sourceType,field]=event.target.value.split(':');
+      if (sourceType === 'campaign') {
+        onChange(field === 'recentActivity'
+          ? {sourceType,field,comparator:'eq',value:5,activity:'sent',campaignMatch:'all'}
+          : {sourceType,field,comparator:'eq',value:'',activity:'sent'});
+        return;
+      }
       const isBoolean=sourceType==='contact'&&booleans.includes(field);
-      const next:Predicate={sourceType:sourceType as Predicate['sourceType'],field,comparator:isBoolean?'eq':numericFields.includes(field)?'gte':predicate.comparator,value:isBoolean?true:numericFields.includes(field)?1:typeof predicate.value==='boolean'?'':predicate.value};
+      const next:Predicate={sourceType:sourceType as Predicate['sourceType'],field,comparator:isBoolean?'eq':numericFields.includes(field)?'gte':predicate.comparator,value:isBoolean?true:numericFields.includes(field)?1:typeof predicate.value==='boolean'||predicate.sourceType==='campaign'?'':predicate.value};
       if(isBoolean)next.channel='email';
       if(field==='clicked'||field==='count')next.lookbackDays=90;
       if(field==='distanceMiles'){next.originZip='';next.comparator='lte';next.value=25;}
@@ -37,6 +44,7 @@ export function PredicateFields({predicate,onChange,label}: {predicate:Predicate
       {!fields.some(([source,field])=>source===predicate.sourceType&&field===predicate.field)?<option value={`${predicate.sourceType}:${predicate.field}`}>{predicate.sourceType}: {predicate.field}</option>:null}
       {fields.map(([source,field,title])=><option key={`${source}:${field}`} value={`${source}:${field}`}>{title}</option>)}
     </select></label>
+    {predicate.sourceType === 'campaign' ? <CampaignActivityFields predicate={predicate} label={label} onChange={onChange}/> : <>
     {predicate.field==='property'&&definitions.error?<p role="alert">Property definitions could not be loaded.</p>:null}
     {predicate.field==='property'?<label>{label} property name<input aria-label={`${label} property name`} value={predicate.property??''} maxLength={100} list={`${label}-properties`} onChange={event=>{const d=definitions.data?.definitions.find(d=>d.key===event.target.value);onChange({...predicate,property:event.target.value,comparator:d?propertyComparisons[d.type][0]:'eq',value:d?.type==='boolean'?true:d?.type==='money'||d?.type==='number'?0:''});}}/><datalist id={`${label}-properties`}>{definitions.data?.definitions.map(d=><option key={d.key} value={d.key}>{d.label} ({d.type})</option>)}</datalist></label>:null}
     {boolean&&!definition?<label>{label} channel<select aria-label={`${label} channel`} value={predicate.channel??'email'} onChange={event=>onChange({...predicate,channel:event.target.value as 'email'|'sms'})}><option value="email">Email</option><option value="sms">SMS</option></select></label>:null}
@@ -50,6 +58,7 @@ export function PredicateFields({predicate,onChange,label}: {predicate:Predicate
     </Field></label>
     {predicate.sourceType!=='contact'||predicate.field==='clicked'?<label>{label} lookback days<Field name={`${label}.lookbackDays`} label={`${label} lookback days`} validate={()=>lookback&&(!Number.isInteger(Number(lookback))||Number(lookback)<0||Number(lookback)>3650)?'Use a whole number of days between 0 and 3650.':undefined}><input type="number" min="0" max="3650" value={lookback} onChange={event=>{const value=event.target.value;setLookback(value);if(!value||(Number.isInteger(Number(value))&&Number(value)>=0&&Number(value)<=3650))onChange({...predicate,lookbackDays:value?Number(value):undefined});}}/></Field></label>:null}
     {predicate.field.startsWith('rfmMonetary')?<label>{label} currency<input aria-label={`${label} currency`} value={predicate.currency??'USD'} maxLength={3} onChange={event=>onChange({...predicate,currency:event.target.value.toUpperCase()})}/></label>:null}
+    </>}
   </div>
   {predicate.sourceType==='order'&&predicate.field==='count'?<EventPropertyFilters predicate={predicate} label={label} onChange={onChange}/>:null}
   {predicate.field==='boughtCollectionId'||predicate.field==='boughtCategory'?<p className="muted-copy">Matches recorded purchases of products the synced catalog currently places in this {predicate.field==='boughtCollectionId'?'collection':'category'}. Use the catalog's {predicate.field==='boughtCollectionId'?'collection ID':'full category name'}.</p>:null}

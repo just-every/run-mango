@@ -1,6 +1,12 @@
+import {sendApprovalRequestMail} from '@/core/features/auth/approval-request-mail';
 import { runLifecycleCron, type LifecycleRuntime } from '@/core/features/lifecycle';
+import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
+import { createReferralRewards } from '@/core/features/audience/referral-rewards';
 import { summariseSignupRefusals } from '@/core/features/audience/signup-refusals';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
+import { createCampaignReuseService } from '@/core/features/campaigns/reuse-service';
+import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
+import { reconcileSegmentMembership } from '@/core/features/audience/segment-membership';
 
 /** Records the production Worker scheduler entry, never an HTTP read or a deployment. */
 export async function runScheduled<Environment extends {DB:D1Database; MANGO_RESTORE_MODE?:string}>(
@@ -13,7 +19,19 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     const services=await runtime(environment);
     await services.synchronizeIncumbent?.();
     const outcome=await runLifecycleCron(controller,services);
+    if (outcome === 'completed') {
+      const { platform } = services;
+      const { recurrence } = createCampaignReuseService(platform);
+      await withErasureWriteFence(platform.database.$client, () => recurrence.prepareDue(controller.scheduledTime));
+      await reconcileSegmentMembership(platform, new Date());
+    }
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
+    await sendApprovalRequestMail(services.platform);
+    await environment.DB.prepare("DELETE FROM oa_limits WHERE key GLOB 'signup-landing-read:*' AND window<?")
+      .bind(Math.floor(controller.scheduledTime / 60_000)).run();
+    await withErasureWriteFence(environment.DB, async () => {
+      if (!await pendingErasure(environment.DB)) await createReferralRewards(services.platform).deliverQueued();
+    });
     await observations.finish(runId,outcome);
   } catch(error) {
     await observations.finish(runId,'failed');

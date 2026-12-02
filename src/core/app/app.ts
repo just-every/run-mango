@@ -1,3 +1,4 @@
+import { createPreferenceSettingsRoutes } from '@/core/features/audience/preference-settings-routes';
 import {createContactBulkRoutes} from '@/core/features/audience/bulk/routes';
 import {createPropertyRoutes} from '@/core/features/audience/properties/routes';
 import {createCatalogRoutes} from '@/core/features/campaigns/catalog-routes';
@@ -7,6 +8,7 @@ import {advisorySizeOptions} from '@/core/features/lifecycle/advisory-size-optio
 import {reusableBlockRoutes} from '@/core/features/campaigns/reusable-block-routes';
 import {flowDraftRoutes} from '@/core/features/flows/routes';
 import {optInRoutes} from '@/core/features/audience/opt-in-modes';
+import {brandKitRoutes} from '@/core/features/settings/brand-kit-routes';
 import {analyticsSettingsRoutes} from '@/core/features/settings/analytics-settings';
 import {signupCapacityRoutes} from '@/core/features/audience/signup-capacity-routes';
 import {reviewLoyaltyRoutes} from '@/core/features/integrations/reviews-loyalty/routes';
@@ -15,11 +17,13 @@ import {wooFlowRoutes} from '@/core/features/store/woocommerce/flows';
 import {wooCommerceRoutes} from '@/core/features/store/woocommerce/routes';
 import { createAttributionPolicyRoutes } from '@/core/features/insights/attribution-policy-routes';
 import {createDormancyRoutes} from '@/core/features/audience/dormancy-routes';
+import {globalHoldoutRoutes} from '@/core/features/audience/global-holdout-routes';
 import {domainSetupRoutes} from '@/core/features/sender-verification/setup-routes';
 import {stripeRoutes} from '@/core/features/store/stripe/routes';
 import {hasPermission,requiredPermission} from '@/core/features/auth/permissions';
 import {contactPrivacyRole,projectPrivateResponse} from '@/core/features/auth/response-privacy';
 import {contactSupportRoutes} from '@/core/features/auth/contact-actions';
+import {campaignApprovalPolicyRoutes} from '@/core/features/auth/campaign-approval-policy';
 import {approvalRequestRoutes} from '@/core/features/auth/approval-requests';
 import {activityRoutes} from '@/core/features/auth/activity';
 import {reviewLinkHostRoutes} from '@/core/features/settings/review-link-hosts';
@@ -42,7 +46,11 @@ import { createLinkHostRoutes, loadLinkHosts, persistLinkHostSources } from '@/c
 import { createIntegrationService } from '@/core/features/integrations/service';
 import { createIntegrationApiRoutes, createIntegrationSettingsRoutes } from '@/core/features/integrations/routes';
 import { createAudienceImportRoutes } from '@/core/features/audience/import-routes';
+import { landingOperatorRoutes } from '@/core/features/audience/landing-pages/operator-routes';
+import { createReferralRewards } from '@/core/features/audience/referral-rewards';
+import { referralOperatorRoutes, referralDownloadRoutes } from '@/core/features/audience/referral-routes';
 import { createSignupRoutes } from '@/core/features/audience/signup-routes';
+import { createSignupGuideRoutes } from '@/core/features/audience/signup-guides';
 import { createPortabilityRoutes } from '@/core/features/portability/routes';
 import { createMediaRoutes } from '@/core/features/campaign-assets/media-routes';
 import { createCampaignAssetRoutes } from '@/core/features/campaign-assets/upload-routes';
@@ -119,6 +127,7 @@ function audienceDependencies(
     restrictionChanged:(destination:string,channel:'email'|'sms')=>writeRestriction(platform,destination,channel),
     validateConsent(input: import('@/core/features/audience/service').ConsentCapture){if(input.channel==='sms')validateSmsConsent(platform,input);},
     contactHashSalt: platform.config.contactHashSalt,
+    referrals: createReferralRewards(platform),
     publicTokens: {
       issuePublicToken: (id: string, purpose: string, expiresAt: Date) => platform.publicTokens.issue({ id, purpose, expiresAt }),
       async verifyPublicToken(token: string, purpose: string) {
@@ -310,7 +319,7 @@ export function createApp(
     // Settings are independent, but both must be current before route work.
     const settings = await Promise.allSettled([
       initialReads.getStore() ? undefined : loadSenderSettings(platform),
-      environment.MANGO_RESTORE_MODE==='1'||['/subscribe','/subscribe/info','/subscribe/sms','/api/contacts/consent'].includes(context.req.path)?undefined:initialReadOnce('link-hosts', () => loadLinkHosts(platform)),
+      environment.MANGO_RESTORE_MODE==='1'||['/subscribe','/subscribe/info','/subscribe/popup.js','/subscribe/sms','/api/contacts/consent'].includes(context.req.path)?undefined:initialReadOnce('link-hosts', () => loadLinkHosts(platform)),
     ]);
     for (const result of settings) if (result.status === 'rejected') throw result.reason;
     context.header('X-Mango-Version', platform.config.appVersion);
@@ -325,9 +334,10 @@ export function createApp(
       editorEligible: editorConfigured && await authService.isNativeOwner(context.req.raw)});
   });
   app.route('/', createPublicAuthRoutes(authService, { secureCookie }));
-  app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client));
+  app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client,platform));
   app.route('/', createSenderCheckRoutes(platform));
   app.route('/', createSignupRoutes(audienceService, platform, environment.DB));
+  app.route('/', referralDownloadRoutes(platform));
   app.route('/', createSmsSignupRoutes(platform,audienceService));
   app.route('/', createMediaRoutes(environment.DB, platform.blobs));
   const woo = wooCommerceRoutes(platform, audienceService, storeService);
@@ -363,7 +373,8 @@ export function createApp(
     }
   });
   app.route('/api',contactSupportRoutes(environment.DB,audienceService));
-  app.route('/api',approvalRequestRoutes(environment.DB,campaignService));
+  app.route('/api',campaignApprovalPolicyRoutes(platform));
+  app.route('/api',approvalRequestRoutes(platform,campaignService));
   app.route('/api',activityRoutes(environment.DB));
   app.route('/api', createOperatorRoutes(authService, { secureCookie }));
   app.route('/api', createIntegrationSettingsRoutes(integrations));
@@ -382,11 +393,13 @@ export function createApp(
   app.route('/api', createPortabilityRoutes(environment, platform));
   app.route('/',createSmsInboundRoutes(platform));
   const lifecycleServices = registerLifecycleRoutes(app, lifecycleRuntime);
+  app.route('/api',landingOperatorRoutes(platform));
   app.route('/api',archiveOperatorRoutes(environment.DB,platform.config.publicBaseUrl.origin));
   app.route('/api', createSettingsRoutes(createSettingsService(platform)));
   app.route('/api',sendingConnectionRoutes(platform));
   app.route('/api', createLinkHostRoutes(platform));
   app.route('/api',createDormancyRoutes(platform));
+  app.route('/api',globalHoldoutRoutes(platform));
   app.route('/api', reviewLinkHostRoutes(platform,lifecycleServices.approval));
   app.route('/api', stripe.settings);
   app.route('/api', woo.settings);
@@ -397,19 +410,23 @@ export function createApp(
   app.route('/api', createStoreRoutes(storeService,platform.commerce));
   app.route('/api', createSyncRoutes(platform, services.storeService));
   app.route('/api', createPropertyRoutes(environment.DB));
-  app.route('/api', createSegmentRoutes(environment.DB));
+  app.route('/api', createSegmentRoutes(platform));
   app.route('/api', createContactBulkRoutes(platform));
+  app.route('/api', createPreferenceSettingsRoutes(platform));
   app.route('/api', createAudienceRoutes(audienceService,environment.DB,platform,environment));
   app.route('/api', createAudienceImportRoutes(platform));
+  app.route('/api', referralOperatorRoutes(platform));
+  app.route('/api', createSignupGuideRoutes(platform));
   app.route('/api', optInRoutes(platform));
   app.route('/api', analyticsSettingsRoutes(platform));
+  app.route('/api', brandKitRoutes(platform));
   app.route('/api', signupCapacityRoutes(platform));
   app.route('/api', createMoveInRoutes(platform));
   app.route('/api', restrictionRoutes(platform,lifecycleRuntime.synchronizeIncumbent!));
   app.route('/api', createCampaignAssetRoutes(environment.DB, platform.blobs, platform.config.publicBaseUrl));
   app.route('/api', createDesignGenerationRoutes(environment.DB, platform));
   app.route('/api',createCatalogRoutes(platform));
-  app.route('/api', createCampaignRoutes(campaignService, createAuthoringService(platform, lifecycleRuntime, storeService), platform.config.publicBaseUrl.origin,
+  app.route('/api', createCampaignRoutes(campaignService, createAuthoringService(platform, lifecycleRuntime, storeService), platform.config.publicBaseUrl.origin, environment.DB,
     (campaignId, revisionId) => lifecycleServices.approval.preview({campaignId, revisionId})));
   app.route('/api', createInsightsRoutes(insightsService,platform.database));
   app.route('/api', createOpenTrackingSettingsRoutes(platform));

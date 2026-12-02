@@ -7,7 +7,7 @@ export type Capability =
   | 'contact.subscribe' | 'contact.optout' | 'contact.privacy-request' | 'contact.erase'
   | 'audience.import' | 'audience.export' | 'segment.read' | 'segment.manage' | 'form.manage'
   | 'integration.manage' | 'activity.read' | 'operators.manage' | 'settings.manage'
-  | 'provider.connect' | 'installation.erase' | 'unclassified';
+  | 'campaign.approval-policy' | 'provider.connect' | 'holdout.manage' | 'installation.erase' | 'unclassified';
 
 const grants: Record<Exclude<ProductRole, 'owner' | 'admin'>, readonly Capability[]> = {
   manager: ['session.self', 'campaign.read', 'draft.write', 'campaign.approve', 'campaign.send', 'campaign.test',
@@ -20,7 +20,7 @@ const grants: Record<Exclude<ProductRole, 'owner' | 'admin'>, readonly Capabilit
 
 export function hasPermission(role: ProductRole, capability: Capability): boolean {
   if (role === 'owner') return true;
-  if (role === 'admin') return capability !== 'provider.connect' && capability !== 'installation.erase';
+  if (role === 'admin') return capability !== 'campaign.approval-policy' && capability !== 'provider.connect' && capability !== 'holdout.manage' && capability !== 'installation.erase';
   return grants[role]?.includes(capability) ?? false;
 }
 
@@ -63,7 +63,10 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/settings\/properties(?:\/|$)/.test(p))return 'integration.manage';
   if (/^\/api\/contacts\/[^/]+\/properties$/.test(p))return 'integration.manage';
   if (read&&/^\/api\/contacts\/[^/]+\/personalisation$/.test(p))return 'contact.unmasked';
+  if (p === '/api/settings/campaign-approval') return 'campaign.approval-policy';
+  if (read && p === '/api/campaign-approval-requests') return 'campaign.approve';
   if (p === '/api/settings/link-hosts') return 'campaign.approve';
+  if (p === '/api/settings/global-holdout') return 'holdout.manage';
   if(p==='/api/editor/config')return 'provider.connect';
   if (/^\/api\/settings(?:\/|$)/.test(p)) return 'settings.manage';
   if (/^\/api\/portability(?:\/|$)/.test(p)) {
@@ -71,11 +74,17 @@ export function requiredPermission(method: string, path: string): Capability {
   }
   if (p==='/api/audience/search'||p==='/api/audience/bulk-options')return 'contact.unmasked';
   if (/^\/api\/audience\/bulk(?:\/|$)/.test(p))return 'settings.manage';
+  if (/^\/api\/audience\/landing-pages(?:\/[^/]+)?$/.test(p)) return 'form.manage';
+  if (/^\/api\/audience\/referrals\/links\/[^/]+$/.test(p)) return 'form.manage';
+  if (/^\/api\/audience\/referrals(?:\/|$)/.test(p)) return 'settings.manage';
   if (read && p === '/api/audience/signup/refusals') return 'form.manage';
   if (/^\/api\/audience\/(?:signup-allowance|signup-limits)(?:\/|$)/.test(p)) return 'settings.manage';
-  if (/^\/api\/(?:forms(?:\/[^/]+(?:\/(?:publish|kiosk))?)?|audience\/signup)$/.test(p)) return 'form.manage';
+  if (/^\/api\/(?:forms(?:\/[^/]+(?:\/(?:publish|kiosk))?)?|audience\/signup(?:\/guide)?)$/.test(p)) return 'form.manage';
+  if (read && /^\/api\/audience\/segments\/[^/]+\/members$/.test(p)) return 'contact.unmasked';
   if (/^\/api\/audience\/segments(?:\/[^/]+)?$/.test(p)) return read ? 'segment.read' : 'segment.manage';
+  if (read && /^\/api\/audience\/campaign-activity(?:\/[^/]+\/links)?$/.test(p)) return 'segment.read';
   if (/^\/api\/reusable-email-blocks(?:\/[^/]+(?:\/(?:place|placements))?)?$/.test(p)) return read ? 'campaign.read' : 'draft.write';
+  if (p === '/api/sponsorship-slots' && (read || verb === 'POST')) return 'draft.write';
   if (p === '/api/campaigns/export') return 'audience.export';
   if (p === '/api/audience/export') return 'audience.export';
   if (/^\/api\/audience\/(?:import[^/]*|archives|archive-preview|attestations)(?:\/|$)/.test(p)) return 'audience.import';
@@ -84,14 +93,16 @@ export function requiredPermission(method: string, path: string): Capability {
   if (read && /^\/api\/contacts\/[^/]+\/rfm$/.test(p)) return 'report.read';
   if (/^\/api\/contacts\/[^/]+\/(?:optout|opt-out|unsubscribe)$/.test(p) && verb === 'POST') return 'contact.optout';
   if (/^\/api\/contacts\/[^/]+\/(?:privacy-requests|erasure-request)$/.test(p)) return 'contact.privacy-request';
+  if (verb === 'PATCH' && /^\/api\/contacts\/[^/]+\/email-time-zone$/.test(p)) return 'contact.subscribe';
   if (p === '/api/contacts/consent' && verb === 'POST') return 'contact.subscribe';
   if (/^\/api\/contacts\/[^/]+$/.test(p) && verb === 'DELETE') return 'contact.erase';
   if (/^\/api\/contacts\/merge(?:-preview)?$/.test(p)) return 'settings.manage';
   if (/^\/api\/audience\/sms-services$/.test(p)) return 'contact.unmasked';
 
-  if (/^\/api\/insights(?:\/(?:open-tracking|attribution-policy|retention|deliverability|list-growth|campaign-performance))?$/.test(p)) {
+  if (/^\/api\/insights(?:\/(?:open-tracking|attribution-policy|retention|deliverability|list-growth|campaign-performance|signup-forms))?$/.test(p)) {
     return read ? (location.searchParams.get('format') === 'csv' ? 'audience.export' : 'report.read') : 'settings.manage';
   }
+  if (read && /^\/api\/insights\/sponsorships(?:\/[^/]+)?$/.test(p)) return 'report.read';
   if (/^\/api\/campaigns\/[^/]+\/test-sends?$/.test(p)) return 'campaign.test';
   if (/^\/api\/campaigns\/[^/]+\/(?:recipients|clickers|engagement|results)$/.test(p) && read) {
     return location.searchParams.get('format') === 'csv' ? 'audience.export' : 'report.read';
@@ -102,6 +113,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/campaigns\/[^/]+\/(?:send|pause|resume|cancel)$/.test(p) && !read) return 'campaign.send';
   if(read&&/^\/api\/campaigns\/[^/]+\/approval-requests$/.test(p))return 'campaign.read';
   if (/^\/api\/campaigns\/[^/]+\/request-approval$/.test(p)) return 'draft.write';
+  if (/^\/api\/campaigns\/[^/]+\/recurrence$/.test(p)) return read ? 'campaign.read' : 'draft.write';
   if (/^\/api\/campaigns\/[^/]+\/design-jobs$/.test(p)
     || /^\/api\/design-jobs\/[^/]+\/(?:choose|close|layerdoc|candidates\/[^/]+\/image)$/.test(p)
     || /^\/api\/(?:campaign-assets|campaign-templates(?:\/[^/]+\/start)?|campaign-authoring(?:\/(?:audience|email-size))?|campaign-starters|campaign-revisions\/[^/]+)$/.test(p)) return 'draft.write';
@@ -115,6 +127,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/imported-history(?:\/|$)/.test(p)) return 'audience.import';
   if (/^\/api\/flows\/[^/]+\/(?:activate|pause|resume|stop)$/.test(p) && !read) return 'flow.activate';
   if (/^\/api\/flow-drafts\/templates(?:\/[^/]+)?$/.test(p)) return read ? 'draft.write' : 'unclassified';
+  if (read && p === '/api/flow-drafts/starters') return 'flow.read';
   if (p === '/api/sending-alert') return read ? 'session.self' : 'unclassified';
   if (p === '/api/flow-drafts') return read ? 'flow.read' : verb === 'POST' ? 'draft.write' : 'unclassified';
   if (read && /^\/api\/flows(?:\/[^/]+)?$/.test(p)) return 'flow.read';

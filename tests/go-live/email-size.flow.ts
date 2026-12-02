@@ -7,6 +7,7 @@ import {providerEdge} from './edge';
 import {eventSigner} from './sendgrid-events';
 import {installation,json,sender,confirmedContact,draftCampaign,approve,dispatch} from './harness';
 import {openPage,reloadPage} from '../support/navigation';
+import {saveFullDraft} from '../support/save-full-draft';
 
 
 
@@ -74,7 +75,7 @@ export const walk0 = async({page},info)=>{
       await page.locator('.editor-panel').screenshot({path:info.outputPath(`email-refused-${width}.png`)});
     }
     await page.getByRole('textbox',{name:'Email body',exact:true}).fill(body);
-    await page.getByRole('button',{name:'Save full draft',exact:true}).click();
+    await saveFullDraft(page,campaign.revisionId);
     await expect(page.getByText('Draft saved. Preview and checks are up to date.',{exact:true})).toBeVisible();
     await approve(site,cookie,campaign);
     await site.control('/_golive/clock',{advanceMs:3600001});

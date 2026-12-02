@@ -1,3 +1,4 @@
+import type { SubjectTest } from '@/core/features/campaigns/subject-test';
 import type { InclusionRule, ExclusionRule } from './rules';
 import type { Hono } from 'hono';
 
@@ -64,7 +65,9 @@ export type EligibilityResult =
 
 export interface LifecycleAudience {
   resolveFrozenCandidates(input: {
+    campaignId?: string;
     dormancyPolicyJson?:string;
+    preferenceCampaign?: { messageCategory: string; senderName: string };
     inclusionRule: unknown;
     exclusionRules: unknown[];
     sourceTypes: string[];
@@ -83,7 +86,9 @@ export interface LifecycleAudience {
     | { status: 'stale' | 'unavailable'; sourceTypes: string[]; detail: string; sourceIssues?: Array<{sourceType: string; reason: string}>; observedExclusions?: Array<{reason:string;count:number}> }
   >;
   recheckHandoffEligibility(input: {
+    campaignId?: string;
     dormancyPolicyJson?:string;
+    preferenceCampaign?: { messageCategory: string; senderName: string };
     contactId: string;
     channel: Channel;
     sourceTypes: string[];
@@ -102,6 +107,7 @@ export interface LifecycleAudience {
     occurredAt: Date;
     providerEventId?: string;
   }): Promise<void>;
+  issuePreferenceLink(input: { contactId: string; recipientStepId: string; expiresAt: Date }, now: Date): Promise<string>;
   issueMarketingUnsubscribe(input: {
     contactId: string;
     channel: Channel;
@@ -162,6 +168,7 @@ export type CampaignRevisionSnapshot = {
     exclusionRulesJson: string;
     sourceTypesJson: string;
     emailSubject: string;
+    subjectTest?: SubjectTest;
     emailBody: string;
     emailText: string;
     preheader: string;
@@ -173,6 +180,8 @@ export type CampaignRevisionSnapshot = {
     physicalAddress: string;
     messageCategory: string;
     trackingEnabled: boolean;
+    preferenceLinkEnabled: boolean;
+    lastEditorOperatorId: string | null;
     updatedAt: Date;
   };
   campaign: {
@@ -186,6 +195,7 @@ export type CampaignRevisionSnapshot = {
     channel: Channel;
     sequence: number;
     timezone: string;
+    scheduleMode: 'fixed' | 'recipient-local';
     scheduledAt: Date;
     sendByAt: Date;
     whyThisTime: string;

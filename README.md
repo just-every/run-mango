@@ -34,7 +34,7 @@
 Give `rer setup --answers` a `company` object with its name, postal address and contact email to open `/subscribe` with its first newsletter list.
 Optional `listName`, `senderName` and `replyToEmail` customize those details. Sender settings keep the existing From address and mail connection.
 
-Mango is an approval-first newsletter desk. Public source: [just-every/run-mango](https://github.com/just-every/run-mango), version 0.2.0. CONTRACT.md preserves the complete product target; ACCEPTANCE.md separates the current local milestone from release obligations. The default newsletter profile supports operator-authored email with optional commerce, SMS and AI. Wider contract obligations and unverified release gates remain documented in ACCEPTANCE.md.
+Mango is an approval-first newsletter desk. Public source: [just-every/run-mango](https://github.com/just-every/run-mango); the checkout's version is declared in `package.json`. CONTRACT.md preserves the complete product target, and ACCEPTANCE.md separates the current local milestone from release obligations. The default newsletter profile supports operator-authored email with optional commerce, SMS and AI. Wider contract obligations and unverified release gates remain documented in ACCEPTANCE.md.
 
 ## Run it on your computer
 
@@ -44,17 +44,27 @@ curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-mango
 
 git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-mango` does the same.
 
-That one line installs `rer`, clones Mango and starts it. Run the same line from the same folder to start it again. The [getting-started guide](https://run-mango.com/docs/getting-started) covers local setup; the [hosting guide](https://run-mango.com/docs/hosting) explains putting it online. For future terminals, adding `$HOME/.local/bin` to your PATH is optional.
+That one line installs `rer`, clones Mango and starts it. Run the same line from the same folder to start it again. The [getting-started guide](https://run-mango.com/docs/getting-started) covers local setup; the [hosting guide](https://run-mango.com/docs/hosting) explains putting it online. Add `$HOME/.local/bin` to your PATH if you installed rer there and want to run `rer` directly in a new terminal.
 
-To choose the owner yourself, work from the checkout with the commands below. In this checkout rer **0.2.85** selects Node **22.20.0**, pnpm **10.12.4** and the locked dependencies.
+Already in a checkout? Follow [Install from a checkout](RUN-LOCALLY.md#install-from-a-checkout) to install rer and use the pinned Node and pnpm versions. Run the following from the checkout root to choose the local owner.
 
 ```sh
 rer install
 rer setup --owner-email owner@example.test
-rer dev
+rer dev --detach
 ```
 
-Wait for `RER_READY`. `rer dev` starts Mango in the background and prints `RER_SIGNED_IN` (the owner) and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. Its fragment carries the checkout's dev key; never share it. `--as teammate` or `--as signed-out` selects another local persona. The product name reads **Mango Dev**, with no bar or outbox, and sign-in is one click. `reset` removes the key so earlier browser sessions stop working. Scripts use `rer dev --json` or the key header. The first sign-in opens `/setup`, where you save your business sender identity; a configured installation opens the app. Setup exits with no server running. Use the free port in `RER_OPEN` and stop dev with `rer dev --stop` before verification or data operations. Local authentication mail is silently suppressed.
+If automatic tool downloads fail in a managed shell, use the [exact-tool fallback](#when-tool-downloads-fail), then retry the commands above.
+
+Wait for `RER_READY`. `rer dev --detach` starts Mango in the background and prints `RER_SIGNED_IN` (the owner) and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. Its fragment carries the checkout's dev key; never share it. `--as teammate` or `--as signed-out` selects another local persona. The product name reads **Mango Dev**, with no bar or outbox, and sign-in is one click. `reset` removes the key so earlier browser sessions stop working. Scripts can use `rer dev --detach --json` or the key header. The first sign-in opens `/setup`, where you save your business sender identity; a configured installation opens the app. Setup exits with no server running. Use the free port in `RER_OPEN` and stop dev with `rer dev --stop` before verification or data operations. Local authentication mail is silently suppressed.
+
+If setup reports **First owner claimed** and then fails while opening the
+application in a headless environment, run `rer dev --detach` from the same checkout.
+Wait for `RER_READY`, then finish the sender form from the private `RER_OPEN`
+link. Keep the existing local state.
+
+If setup or a test reports zombie processes during teardown, see [process
+cleanup in Linux containers](RUN-LOCALLY.md#process-cleanup-in-linux-containers).
 
 Node may print `ExperimentalWarning: SQLite is an experimental feature and might change at any time` when rer loads Node’s built-in SQLite API for local tooling. This warning alone is not a command failure; check the command result and, for dev, wait for `RER_READY`.
 
@@ -67,7 +77,7 @@ rer deploy --environment production --dry-run
 rer describe
 ```
 
-Reset deletes local data and credentials. Export before resetting if you need that data; import requires an empty destination and the matching private settings backup. The commands above are separate operations, not a reset-and-backup sequence. Real deployment requires authorized owner-account credentials. Set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`, then commit that file locally before deploying (`git add src/ext/config.ts` and `git commit -m "Configure Mango installation"`). No push is needed; deploy requires tracked changes to be committed. Follow the complete [deployment recipe](OPERATIONS.md#deployment): `rer deploy --environment production`. `rer deploy --environment production --remove --yes` removes the deployment and everything rer created for it. Pinned rer 0.2.85 deploys the Worker, automatically claims the first owner through native bootstrap and removes the one-time setup token from the Worker. Repeat deployment preserves the existing owner. For updates, preserve private inputs and the deploy receipt, run `git pull --ff-only`, `rer install` and `rer build`, then `rer deploy --environment production` with the same environment and loaded private inputs. rer handles the pinned tools and dependency install. If hosted sign-in mail does not arrive, correct the mail connection in Configure and request fresh delivered mail. Pinned rer 0.2.85’s `signin` command prints a one-use grant; it is not used under this installation’s no-printed-sign-in-link rule, pending a Base change. The recipe also supplies optional receiver and QA inputs. See [OPERATIONS.md](OPERATIONS.md) for recovery and configuration; `describe --json` lists the actual flags, and `check --profile first-party` checks the command contract.
+Reset deletes local data and credentials. Export before resetting if you need that data; import requires an empty destination and the matching private settings backup. The commands above are separate operations, not a reset-and-backup sequence. Real deployment requires authorized owner-account credentials. Set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`, then commit that file locally before deploying (`git add src/ext/config.ts` and `git commit -m "Configure Mango installation"`). No push is needed; deploy requires tracked changes to be committed. Follow the complete [deployment recipe](OPERATIONS.md#deployment): `rer deploy --environment production`. `rer deploy --environment production --remove --yes` removes the deployment and everything rer created for it. The checkout's pinned rer deploys the Worker, automatically claims the first owner through native bootstrap and removes the one-time setup token from the Worker. Repeat deployment preserves the existing owner. For updates, preserve private inputs and the deploy receipt, run `git pull --ff-only`, `rer install` and `rer build`, then `rer deploy --environment production` with the same environment and loaded private inputs. rer handles the pinned tools and dependency install. If hosted sign-in mail does not arrive, correct the mail connection in Configure and request fresh delivered mail. The checkout's pinned rer’s `signin` command prints a one-use grant; it is not used under this installation’s no-printed-sign-in-link rule, pending a Base change. The recipe also supplies optional receiver and QA inputs. See [OPERATIONS.md](OPERATIONS.md) for recovery and configuration; `describe --json` lists the actual flags, and `check --profile first-party` checks the command contract.
 
 Managed hosting includes transactional sign-in and subscription-confirmation mail. Run Edit Run supplies `MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and a private `MAIL_API_KEY`. Newsletters require a separate owner-supplied SendGrid or Resend marketing connection (`MARKETING_MAIL_PROVIDER`, `MARKETING_MAIL_API_KEY`, and provider-specific webhook inputs) and your verified business sender. Without that connection newsletter approval is blocked. Free and Assisted hosting retain their own-provider setup. See [Mail and sender authority](OPERATIONS.md#mail-and-sender-authority).
 
@@ -76,6 +86,33 @@ When upgrading from 0.1.0, back up matching source, D1/R2 and private settings, 
 Setup builds and migrates local D1, creates one real first owner, and preserves existing owner/data/private bytes on repeat runs. `--port PORT` and `--host HOST` select a loopback origin; dev overrides do not rewrite saved settings. For browser verification install Chromium with `pnpm exec playwright install chromium`. Production configuration may remain absent during local work. [RUN-LOCALLY.md](RUN-LOCALLY.md) provides the short command guide.
 
 For a signed-in throwaway Mango with realistic sample data, run `rer demo`. The nav and title say **Mango Demo**. Public reads run for real; sends and third-party account effects complete with demo-only mocked success. `rer demo --stop` deletes its state; the next run is fresh and ordinary `.wrangler/state` is untouched. See [DEMO.md](DEMO.md). The separate `pnpm run review:synthetic` workspace remains test-only.
+
+### When tool downloads fail
+
+From the checkout root, use npm's registry to install the versions this
+checkout declares into a private tool directory. Keep the same shell for the
+remaining commands, or export the path again in a new shell.
+
+```sh
+npm install --prefix "$HOME/.local/share/mango-tools" --no-save \
+  "node@$(node -p 'require("./package.json").engines.node')" \
+  "$(node -p 'require("./package.json").packageManager')"
+export PATH="$HOME/.local/share/mango-tools/node_modules/.bin:$PATH"
+node --version
+pnpm --version
+rer install
+rer setup --owner-email owner@example.test
+rer dev --detach
+```
+
+For local experiments, a synthetic owner address such as
+`owner@example.test` works. In an automated shell, keep dev output private
+because it contains `RER_OPEN`. Parse or open that URL in the same environment
+and log only the readiness result.
+
+## Adapt Mango to your business
+
+Use the [adaptation guide](ADAPTING.md) to brand reader pages, add a searchable and exportable contact property, and set the scheduling default. The [Fernleaf Field Services example](examples/fernleaf-field-services/README.md) walks through all three with a Portland landscaping company.
 
 ## Source synchronization
 
@@ -148,9 +185,9 @@ Focused local authoring proof: `pnpm exec playwright test --config tests/campaig
 
 ## Newsletter audience imports
 
-Generic CSV imports let the operator map columns and choose the source status. The supplied synthetic fixtures exercise subscribed, unsubscribed and cleaned statuses and consent metadata; they do not establish compatibility with a real vendor export. No named vendor importer is offered. Imported capture provenance identifies the CSV filename and does not claim an original signup method. A subscribed filename alone never establishes consent or marketing eligibility.
+Use **Audience → Import contacts** to move in from a Klaviyo list or segment CSV or a Mailchimp account ZIP. Generic CSV presets let the operator map columns and choose the source status. A subscribed filename alone never establishes consent or marketing eligibility. The [move-in guide](docs/moving-in.md) covers each export, consent review and reconciliation.
 
-Hosted newsletter signup and embeddable capture require recorded explicit consent and an explicit confirmation POST. Signup preserves existing subscription, opt-out and suppression states through guarded database writes and rechecks them at confirmation-mail handoff; atomic database reservations enforce five network reservations per UTC hour after parsed-body and challenge validation, three confirmation reservations per destination per UTC day and fifty confirmation reservations globally per UTC hour. Signup embeds use a persisted exact-origin allowlist that starts empty. Optional Turnstile requires paired site and secret keys and validated hostname/action; its script loads after a trusted keyboard or pointer interaction and verification sends Cloudflare the challenge token and visitor IP. CSV exports retain the twelve logical contact fields and add a thirteenth physical column, the versioned `__mango_csv_encoding` marker for lossless spreadsheet-safe apostrophe escaping; foreign imports without that marker retain their literal values. Named saved segments, restrictive contact merge controls and operator invitation management are included in the local newsletter surface. Segments copy rules into drafts without changing later saved/approved revisions; merge retains evidence and excludes removed identities from dispatch; operator removal revokes sessions and preserves attribution. Erasure controls remain outside the certified surface, and all privacy, consent and session guarantees remain binding.
+Hosted newsletter signup and embeddable capture require recorded explicit consent and an explicit confirmation POST. Signup preserves existing subscription, opt-out and suppression states through guarded database writes and rechecks them at confirmation-mail handoff; atomic database reservations enforce five network reservations per UTC hour after parsed-body and challenge validation, three confirmation reservations per destination per UTC day and fifty confirmation reservations globally per UTC hour. Signup embeds use a persisted exact-origin allowlist that starts empty. Optional Turnstile requires paired site and secret keys and validated hostname/action; its script loads after a trusted keyboard or pointer interaction and verification sends Cloudflare the challenge token and visitor IP. CSV exports retain the twelve base contact fields, any configured property columns and the versioned `__mango_csv_encoding` marker for lossless spreadsheet-safe apostrophe escaping; foreign imports without that marker retain their literal values. Named saved segments, restrictive contact merge controls and operator invitation management are included in the local newsletter surface. Segments copy rules into drafts without changing later saved/approved revisions; merge retains evidence and excludes removed identities from dispatch; operator removal revokes sessions and preserves attribution. Erasure controls remain outside the certified surface, and all privacy, consent and session guarantees remain binding.
 
 Sender authentication works out of the box: in Settings, Mango emails a one-time check from your From address to your own sign-in address, and you press **Yes, it reached my inbox** in it; provider and DNS evidence (SPF, DKIM, DMARC and alignment) is re-checked at every approval and handoff. Optionally, an installation-owned receipt connector reports the receiving mailbox's own results instead. For it, set secrets
 `MAILBOX_RECEIPT_URL` and `MAILBOX_RECEIPT_RECIPIENT` together, and allow

@@ -2,6 +2,7 @@ import {propertyDefinitions} from './properties/read';
 import {readSourceExport} from '../move-in/source-api';
 import {sourceExtrasSchema} from '../move-in/source-extras';
 import {sourcePresets} from '../move-in/csv-sources';
+import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import {attestationsSchema} from '../move-in/incumbent-policy';
 import {readSignupRefusals} from './signup-refusals';
 import { loadSignupSettings, saveSignupSettings, signupSettingsSchema } from './signup-settings';
@@ -13,10 +14,12 @@ import type { Platform } from '@/core/shared/platform';
 import { createAudienceImportService, audienceImportContext } from './import-service';
 import { defaultMapping, presetStatuses } from './import-types';
 import { loadSignupDescription } from './signup-routes';
+import { activeSignupGuide } from './signup-guides';
+import { relaySubscribeSiteKey } from './signup-security';
 import { AudienceCsvUnavailable } from './import-opt-out-lines';
 import { importConflict } from './import-conflict';
 import { recordActivity } from '@/core/features/auth/activity-record';
-const inputSchema=z.object({files:z.array(z.object({name:z.string().min(1).max(200),csv:z.string().min(1),preset:z.enum(['csv-subscribed','csv-unsubscribed','csv-cleaned','csv-non-subscribed','mango','beehiiv','omnisend','customerio','activecampaign','klaviyo']),mapping:z.record(z.string(),z.string()).optional()})).min(1).max(10),consent:z.record(z.string(),z.string()).optional(),attestations:attestationsSchema.optional(),sourceExtras:sourceExtrasSchema.optional()});
+const inputSchema=z.object({files:z.array(z.object({name:z.string().min(1).max(200),csv:z.string().min(1),preset:z.enum(Object.keys(presetStatuses)),mapping:z.record(z.string(),z.string()).optional()})).min(1).max(10),consent:z.record(z.string(),z.string()).optional(),attestations:attestationsSchema.optional(),sourceExtras:sourceExtrasSchema.optional()});
 export function createAudienceImportRoutes(platform: Platform) {
   const routes=new Hono<{Variables:AuthVariables}>(); const service=createAudienceImportService(platform);
   routes.post('/audience/import-source',async context=>{
@@ -30,16 +33,43 @@ export function createAudienceImportRoutes(platform: Platform) {
       UNION SELECT message_category FROM campaign_revisions WHERE TRIM(message_category) <> ''
       UNION SELECT message_category FROM consent_evidence WHERE TRIM(message_category) <> ''
       ORDER BY category`).all<{category:string}>();
-    return context.json({messageCategories:categories.results.map(row=>row.category),presets:Object.entries(presetStatuses).map(([id,status])=>({id,status,label:sourcePresets[id]?`${sourcePresets[id]} CSV export`:id==='mango'?'Mango audience export':id.replace('csv-','CSV: '),description:sourcePresets[id]?'Original source statuses and attributes are retained. Active rows need your source attestation; every opt-out and suppression stays restricted.':id==='mango'?'Lossless Mango consent ledger':'Choose the status this CSV represents. Preview import then shows how its columns map, and you can change them. Restrictive row statuses always take precedence.'})),
+    return context.json({messageCategories:categories.results.map(row=>row.category),presets:Object.entries(presetStatuses).map(([id,status])=>{
+      if (id === klaviyoListPreset) return {
+        id, status, label: 'Klaviyo list or segment CSV',
+        description: 'Include Email Marketing Consent, Email Marketing Consent Timestamp and Email Suppressions. Eligible subscribed rows require your source attestation.',
+      };
+      return {id,status,label:id==='klaviyo'?'Klaviyo API export':sourcePresets[id]?`${sourcePresets[id]} CSV export`:id==='mango'?'Mango audience export':id.replace('csv-','CSV: '),description:sourcePresets[id]?'Original source statuses and attributes are retained. Active rows need your source attestation; every opt-out and suppression stays restricted.':id==='mango'?'Lossless Mango consent ledger':'Choose the status this CSV represents. Preview import then shows how its columns map, and you can change them. Restrictive row statuses always take precedence.'};
+    }),
     // SMS columns are offered only where text messages are enabled.
-    fields:Object.keys(defaultMapping).filter(id=>platform.sms||!id.startsWith('sms_')).map(id=>({id,label:id.replaceAll('_',' ')})).concat((await propertyDefinitions(platform.database.$client)).map(d=>({id:'property:'+d.key,label:`${d.label} (${d.type==='money'?'USD money':d.type})` })))});
+    fields:[...Object.keys(defaultMapping),'display_name'].filter(id=>platform.sms||!id.startsWith('sms_')).map(id=>({id,label:id.replaceAll('_',' ')})).concat((await propertyDefinitions(platform.database.$client)).map(d=>({id:'property:'+d.key,label:`${d.label} (${d.type==='money'?'USD money':d.type})` })))});
   });
-  routes.get('/audience/signup/refusals',async context=>context.json({...await readSignupRefusals(platform.database.$client),challengeConfigured:Boolean(platform.config.signupTurnstile)}));
+  routes.get('/audience/signup/refusals',async context=>{
+    const [report, settings] = await Promise.all([readSignupRefusals(platform.database.$client), loadSignupSettings(platform)]);
+    const challengeConfigured = Boolean(platform.config.signupTurnstile);
+    return context.json({...report,challengeConfigured,popupVerificationUnavailable:
+      settings.popupDismissDays != null && settings.popupChallengeEnabled && !challengeConfigured});
+  });
   routes.get('/audience/signup',async context=>{
     const origin=platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl;
     const url=new URL('/subscribe',origin).toString();
-    const settings=await loadSignupSettings(platform);
-    return context.json({...await loadSignupDescription(platform),embedOrigins:settings.embedOrigins,url,embed:`<iframe src="${url}" title="Subscribe to the newsletter" width="100%" height="560" style="border:0"></iframe>`});
+    const settings = await loadSignupSettings(platform);
+    const description = await loadSignupDescription(platform, {includeGuide: true, settings});
+    const guideUnavailable = Boolean(relaySubscribeSiteKey(platform));
+    const guide = settings.kioskEnabled || guideUnavailable ? await activeSignupGuide(platform.database.$client) : description.guide;
+    return context.json({
+      ...description,
+      guide,
+      guideUnavailable,
+      embedOrigins:settings.embedOrigins,
+      url,
+      embed:`<iframe src="${url}" title="Subscribe to the newsletter" width="100%" height="560" style="border:0"></iframe>`,
+      popupDismissDays:settings.popupDismissDays ?? null,
+      popupChallengeEnabled:settings.popupChallengeEnabled,
+      challengeConfigured:Boolean(platform.config.signupTurnstile),
+      popupEmbed:settings.popupDismissDays != null && settings.embedOrigins.length
+        ? `<script async src="${new URL('/subscribe/popup.js', origin)}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
+        : null,
+    });
   });
   routes.put('/audience/signup',async context=>{
     context.header('Cache-Control','no-store');

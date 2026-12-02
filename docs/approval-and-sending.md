@@ -8,10 +8,22 @@ In the draft editor, **Selected channel steps** holds the schedule. Choose **Add
 
 - **IANA time zone**, which starts as your store time zone (`storeTimezone` in `src/ext/config.ts`, Australia/Brisbane by default);
 - **Local send date and time**, with a read-only **Resolved UTC send instant**;
-- **Local send-by date and time**, which defaults to 23:59 on the chosen day, with its own resolved UTC instant;
+- **Local send-by date and time**, with its own resolved UTC instant. The default is 23:59 on the chosen day unless the installation sets `defaultSendByLocalTime`. If the default falls at or before the send time, enter a later deadline;
 - **Why this time**, a short required note.
 
-A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "send window closed". Once Cloudflare activates the schedule, Mango looks for due steps every five minutes, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.
+For email, set **Delivery time basis** to **Each recipient's time zone** to use the same local send time and deadline in each recipient's zone. On a contact's page, **Email time zone** records the zone, how it was established and when. Review shows how many eligible email recipients will use the newsletter time zone because their location evidence is missing or older than 365 days. Approval locks the resolved send times and deadlines, so later contact edits do not move a queued message.
+
+Review names any zones with less than 26 hours' notice. If the fallback count or cutoff warning changes while the confirmation is open, Mango asks you to review the updated checks and confirm again. If the selected local time has passed in any of the eligible zones, choose a later time before approval. A daylight saving conflict in any eligible zone also requires a new time.
+
+A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "send window closed". Once Cloudflare activates the schedule, Mango looks for due steps every minute, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.
+
+## Prepare recurring drafts
+
+Open **Recurring drafts** on a saved newsletter with one email step or no delivery steps. Choose a daily, weekly or monthly cadence, the newsletter’s time zone and the first planned send.
+
+Mango prepares a separate draft 24 hours before each send, or on the next scheduler tick if the preparation time has already passed. If the planned send time has passed, Mango advances to the next future occurrence. It copies the source campaign’s active saved revision, including its audience and inactivity rule, and gives the draft a two-hour send window. Open **Review latest recurring draft** from the source campaign, or find the draft in Campaigns. Each draft needs its own approval.
+
+The cadence follows the local clock. Choose an unambiguous local time for the first send. A monthly cadence uses the last day of a shorter month, then returns to the original day when possible. If the clock skips a later occurrence’s chosen time, Mango moves it forward by the length of the gap. If the time occurs twice, Mango uses the earlier instant. **Stop recurring drafts** ends future preparation. Review or cancel any already-approved sends from their own campaign pages.
 
 ## Read the approval checks
 
@@ -47,6 +59,10 @@ Under **Settings → Audience inactivity default**, an Owner or Admin can change
 ## Approve
 
 With passing checks and no unsaved edits, press **Approve & schedule**. The page confirms "The exact saved revision is approved and scheduled." If checks fail you see "Campaign unchanged" and the blockers. Approval applies to that saved revision only, freezes the recipient list at that moment (a contact who starts matching later is not added), and is repeat-safe: approving twice creates one schedule. Before each message goes out, Mango rechecks that the contact is still subscribed, not suppressed and outside the 24-hour frequency window.
+
+## Ask another operator to approve
+
+The owner can turn on **Require two-person campaign approval** under **Settings → Operators**. It starts off. Once enabled, the operator who last saved a draft chooses **Request approval** on the campaign review. Other active operators who can approve receive a link on their Decision Desk and by email through the owner’s connected SendGrid or Resend account. The request shows when Mango cannot confirm the email handoff. Both links open the same saved version, including after sign-in. If someone saves again, request approval for the new version. A legacy draft whose editor cannot be identified needs a new save before it can be approved.
 
 ## Edits require re-approval
 

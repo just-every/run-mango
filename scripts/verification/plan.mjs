@@ -11,6 +11,11 @@ export const configs = {
   'move-in': 'tests/move-in/playwright.config.js',
 };
 export const stageNames = ['static', ...Object.keys(configs)];
+const slowLocalFiles = ['local.journey.ts'];
+export const mainFixtureFiles = ['docs.spec.ts', 'rendering.spec.ts'];
+export function playwrightSelection(stage, files) {
+  return ['--config', configs[stage], ...(files ?? (stage === 'local-start-slow' ? slowLocalFiles : [])).map(filePattern)];
+}
 const member = (stage, files) => ({name: stage, stage, files});
 // Whole journeys stay together. Two workers use separate installations;
 // migrations and commands inside each installation remain ordered.
@@ -19,14 +24,14 @@ export const packs = [
   {name:'retained-authoring',members:[member('main',['campaign-authoring/canonical-save.spec.ts','campaign-authoring/local-images.spec.ts','campaign-assets.spec.ts'])]},
   {name:'retained-data',members:[member('main',['audience-import/erasure.spec.ts','audience-import/privacy-portability.spec.ts','audience-import/signup-security.spec.ts','audience-import/signup-reservation-clock.spec.ts','portability/privacy.spec.ts']),member('local-start',['retained-archive.journey.ts'])]},
   {name:'phone',members:[member('newsletter-ui')]},
-  {name:'authoring',members:[member('main',['campaign-authoring/browser.spec.ts','campaign-authoring/step-deadline.spec.ts','campaign-authoring/design-import.spec.ts','campaign-authoring/design-generation.spec.ts']),member('go-live',['content-checks.journeys.ts','woocommerce.journeys.ts','resend-delivery.journeys.ts','scheduler.journeys.ts'])]},
-  {name:'identity-data',members:[member('main',['audience-controls/segments.spec.ts','audience-import/signup.spec.ts','docs.spec.ts','rendering.spec.ts','portability.spec.ts','production-entry.spec.ts','shopify/connection.spec.ts','proposals-decision/decision-routes.spec.ts','proposals-decision/content-editing.spec.ts','proposals-decision/owner-control.spec.ts','proposals-decision/forecast-provenance.spec.ts','proposals-decision/grounding-citations.spec.ts']),member('local-start',['editor.journey.ts'])]},
-  {name:'native',members:[member('local-start',['authority.journey.ts','command-data.journey.ts']),member('go-live',['mailbox-provider.journeys.ts','embed-origin.journeys.ts'])]},
-  {name:'reports',members:[member('campaign-results'),member('go-live',['managed-mail.journeys.ts','shared-kiosk.journeys.ts','opt-out-reasons.journeys.ts'])]},
+  {name:'authoring',members:[member('main',['campaign-authoring/browser.spec.ts','campaign-authoring/step-deadline.spec.ts','campaign-authoring/design-import.spec.ts','campaign-authoring/design-generation.spec.ts']),member('go-live',['brand-kit.journeys.ts','content-checks.journeys.ts','woocommerce.journeys.ts','resend-delivery.journeys.ts','scheduler.journeys.ts','flow-starters.journeys.ts','recipient-local.journeys.ts'])]},
+  {name:'identity-data',members:[member('main',['audience-controls/segments.spec.ts','audience-import/signup.spec.ts','docs.spec.ts','rendering.spec.ts','portability.spec.ts','production-entry.spec.ts','shopify/connection.spec.ts','proposals-decision/decision-routes.spec.ts','proposals-decision/content-editing.spec.ts','proposals-decision/owner-control.spec.ts','proposals-decision/forecast-provenance.spec.ts','proposals-decision/grounding-citations.spec.ts','audience-import/referrals.spec.ts','audience-controls/selection-csv.spec.ts']),member('local-start',['editor.journey.ts'])]},
+  {name:'native',members:[member('local-start',['authority.journey.ts','command-data.journey.ts']),member('go-live',['mailbox-provider.journeys.ts','embed-origin.journeys.ts','signup-popup.journeys.ts','landing-signup.journeys.ts','referral-link.journeys.ts','signup-guide.journeys.ts'])]},
+  {name:'reports',members:[member('campaign-results'),member('go-live',['managed-mail.journeys.ts','signup-forms.journeys.ts','shared-kiosk.journeys.ts','opt-out-reasons.journeys.ts','global-holdout.journeys.ts','sponsorships.journeys.ts'])]},
   {name:'move-in',members:[member('move-in'),member('go-live',['personalisation.journeys.ts','open-estimates.journeys.ts','ordinary-images.journeys.ts'])]},
-  {name:'campaigns',members:[member('go-live',['go-live.journeys.ts','contact-links.journeys.ts','presend-checks.journeys.ts','typed-tests.journeys.ts'])]},
-  {name:'delivery',members:[member('go-live',['delivery.journeys.ts','delivery-recovery.journeys.ts','multistep.journeys.ts'])]},
-  {name:'connections',members:[member('go-live',['source-freshness.journeys.ts','roles.journeys.ts','sync-integrations.journeys.ts'])]},
+  {name:'campaigns',members:[member('go-live',['go-live.journeys.ts','contact-links.journeys.ts','subscriber-preferences.journeys.ts','presend-checks.journeys.ts','typed-tests.journeys.ts','campaign-calendar.journeys.ts','recurrence.journeys.ts'])]},
+  {name:'delivery',members:[member('go-live',['delivery.journeys.ts','delivery-recovery.journeys.ts','multistep.journeys.ts','subject-test.journeys.ts'])]},
+  {name:'connections',members:[member('go-live',['source-freshness.journeys.ts','roles.journeys.ts','campaign-approval-policy.journeys.ts','sync-integrations.journeys.ts'])]},
 ];
 
 export function options(args, env = {}) {
@@ -45,19 +50,26 @@ export function options(args, env = {}) {
 }
 export function verificationGroups({stage,shard,files,testsOnly}, cpuBudget) {
   const browser=(stage,files,shard)=>({
-    ...pnpm(stage,['exec','playwright','test','--config',configs[stage],...(files??[]).map(filePattern),`--workers=${['main','go-live','campaign-results','move-in','local-start'].includes(stage)?Math.min(2,cpuBudget):1}`,'--reporter=list,./scripts/verification/reporter.mjs',...(shard?[`--shard=${shard}`]:[])]),timingRequired:true,
+    ...pnpm(stage,['exec','playwright','test',...playwrightSelection(stage,files),`--workers=${['main','go-live','campaign-results','move-in','local-start'].includes(stage)?Math.min(2,cpuBudget):1}`,'--reporter=list,./scripts/verification/reporter.mjs',...(shard?[`--shard=${shard}`]:[])]),timingRequired:true,
   });
   const staticGroups=[
     [{name:'command-contract',command:process.execPath,args:['node_modules/@runeditrun/rer/bin/rer.mjs','check','--profile','first-party']},pnpm('source',['run','source:check'])],
     [pnpm('typecheck',['run','typecheck']),pnpm('build',['run','build'])],
-    [pnpm('integration',['run','integration:check']),{name:'deploy-optional-secrets',command:process.execPath,args:['--test','operations/deploy-optional-secrets.test.mjs','operations/mail-off.test.mjs']}],
+    [pnpm('integration',['run','integration:check']),{name:'test-budget',command:process.execPath,args:['scripts/verification/test-budget.mjs']}],
   ];
   if(stage==='static')return staticGroups;
-  if(stage)return [[browser(stage,files??(stage==='local-start-slow'?['local.journey.ts']:undefined),shard)]];
-  return [...(testsOnly?[]:staticGroups),...Object.keys(configs).filter(name=>name!=='local-start-slow').map(name=>[browser(name)])];
+  if(stage)return [[browser(stage,files,shard)]];
+  const routine = [
+    // The other main files own their native runtimes. Starting the shared
+    // Worker before them adds memory pressure across the whole main suite.
+    [{ ...browser('main'), env: { MANGO_MAIN_STANDALONE: '1' } }],
+    [{ ...browser('main', mainFixtureFiles), name: 'main-documents', env: { MANGO_MAIN_STANDALONE: '0', MANGO_NO_FIXTURE_SERVER: '0' } }],
+    ...Object.keys(configs).filter(name => name !== 'main' && name !== 'local-start-slow').map(name => [browser(name)]),
+  ];
+  return [...(testsOnly ? [] : staticGroups), ...routine];
 }
 export function matrix(tier) {
   if(!['push','slow','all'].includes(tier))throw new Error('Matrix tier must be push, slow or all.');
-  const slow={name:'local-start-slow',members:[member('local-start-slow',['local.journey.ts'])]};
+  const slow={name:'local-start-slow',members:[member('local-start-slow',slowLocalFiles)]};
   return {include:(tier==='push'?packs:tier==='slow'?[slow]:packs.map(row=>row.name==='native'?{...row,members:[...row.members,...slow.members]}:row)).map(row=>({...row,browser:true,timeout:tier==='all'&&row.name==='native'?30:15}))};
 }

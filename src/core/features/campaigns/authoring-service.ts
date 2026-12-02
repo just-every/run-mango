@@ -28,13 +28,13 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
   };
   const starters = signalStarters(platform.database,store,Boolean(platform.commerce));
   return {
-    reuse:createCampaignReuseService(platform.database,defaults,timezone,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true}),
+    reuse:createCampaignReuseService(platform),
     starters:starters.list,
     async emailSize(draft: DraftComposition, campaignId?:string) {
       const saved=campaignId?(await composition.editable(campaignId))?.revision:undefined;
       if(campaignId&&!saved)return undefined;
       const value=normalizeAuthoredContent({...defaults(),...saved,...draft});
-      return savedEmailSize(platform.database,{emailSubject:value.emailSubject??'',emailBody:value.emailBody??'',emailText:value.emailText??'',preheader:value.preheader??'',physicalAddress:value.physicalAddress??'',smsBody:'',trackingEnabled:value.trackingEnabled,inclusionRuleJson:value.inclusionRuleJson,exclusionRulesJson:value.exclusionRulesJson,utmPolicyJson:value.utmPolicyJson===undefined?JSON.stringify(await loadAnalyticsPolicy(platform.database.$client)):value.utmPolicyJson,name:value.name,id:saved?.id??'x'.repeat(26)},{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true},false);
+      return savedEmailSize(platform.database,{campaignId,emailSubject:value.emailSubject??'',emailBody:value.emailBody??'',emailText:value.emailText??'',preheader:value.preheader??'',physicalAddress:value.physicalAddress??'',smsBody:'',trackingEnabled:value.trackingEnabled,inclusionRuleJson:value.inclusionRuleJson,exclusionRulesJson:value.exclusionRulesJson,utmPolicyJson:value.utmPolicyJson===undefined?JSON.stringify(await loadAnalyticsPolicy(platform.database.$client)):value.utmPolicyJson,name:value.name,id:saved?.id??'x'.repeat(26)},{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true},false);
     },
     async fromSignal(id:string,operatorId:string) {
       const source=await starters.read(id);
@@ -50,7 +50,7 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       return repository.transition(id,'dismissed',operatorId,reason,new Date());
     },
     adopt: (id: string, operatorId: string) => adoptProposal(platform.database, id, operatorId, defaults(),{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true}),
-    async audience(draft: {inclusionRuleJson:string; exclusionRulesJson:string; channels:('email'|'sms')[]; stepCounts?:{email:number;sms:number}}) {
+    async audience(draft: {campaignId?:string;messageCategory?:string; senderName?:string; inclusionRuleJson:string; exclusionRulesJson:string; channels:('email'|'sms')[]; stepCounts?:{email:number;sms:number}}) {
       const unavailableCounts = {candidateCount:null, excludedCount:null, eligibleCount:null, channelCounts:null};
       const channels = [...new Set(draft.channels)];
       // Existing channel-only API clients request one step for each selected channel.

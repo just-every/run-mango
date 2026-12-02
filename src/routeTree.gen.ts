@@ -26,6 +26,7 @@ import { Route as ArchiveIndexRouteImport } from './routes/archive.index'
 import { Route as ArchiveIdRouteImport } from './routes/archive.$id'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
 import { Route as DocsSlugRouteImport } from './routes/docs.$slug'
+import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as AppAudienceIdRouteImport } from './routes/app.audience_.$id'
 import { Route as AppAudienceImportRouteImport } from './routes/app.audience_.import'
 import { Route as AppCampaignsIdRouteImport } from './routes/app.campaigns_.$id'
@@ -118,6 +119,11 @@ const DocsSlugRoute = DocsSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => DocsRoute,
 } as any)
+const JoinSlugRoute = JoinSlugRouteImport.update({
+  id: '/join/$slug',
+  path: '/join/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAudienceIdRoute = AppAudienceIdRouteImport.update({
   id: '/audience_/$id',
   path: '/audience/$id',
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/app/store': typeof AppStoreRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/docs/$slug': typeof DocsSlugRoute
+  '/join/$slug': typeof JoinSlugRoute
   '/app/': typeof AppIndexRoute
   '/archive/': typeof ArchiveIndexRoute
   '/docs/': typeof DocsIndexRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByTo {
   '/app/store': typeof AppStoreRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/docs/$slug': typeof DocsSlugRoute
+  '/join/$slug': typeof JoinSlugRoute
   '/app': typeof AppIndexRoute
   '/archive': typeof ArchiveIndexRoute
   '/docs': typeof DocsIndexRoute
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/app/store': typeof AppStoreRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/docs/$slug': typeof DocsSlugRoute
+  '/join/$slug': typeof JoinSlugRoute
   '/app/': typeof AppIndexRoute
   '/archive/': typeof ArchiveIndexRoute
   '/docs/': typeof DocsIndexRoute
@@ -239,6 +248,7 @@ export interface FileRouteTypes {
     | '/app/store'
     | '/archive/$id'
     | '/docs/$slug'
+    | '/join/$slug'
     | '/app/'
     | '/archive/'
     | '/docs/'
@@ -261,6 +271,7 @@ export interface FileRouteTypes {
     | '/app/store'
     | '/archive/$id'
     | '/docs/$slug'
+    | '/join/$slug'
     | '/app'
     | '/archive'
     | '/docs'
@@ -286,6 +297,7 @@ export interface FileRouteTypes {
     | '/app/store'
     | '/archive/$id'
     | '/docs/$slug'
+    | '/join/$slug'
     | '/app/'
     | '/archive/'
     | '/docs/'
@@ -304,6 +316,7 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   SigninRoute: typeof SigninRoute
   SubscribeRoute: typeof SubscribeRoute
+  JoinSlugRoute: typeof JoinSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -427,6 +440,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsSlugRouteImport
       parentRoute: typeof DocsRoute
     }
+    '/join/$slug': {
+      id: '/join/$slug'
+      path: '/join/$slug'
+      fullPath: '/join/$slug'
+      preLoaderRoute: typeof JoinSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/audience_/$id': {
       id: '/app/audience_/$id'
       path: '/audience/$id'
@@ -538,6 +558,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   SigninRoute: SigninRoute,
   SubscribeRoute: SubscribeRoute,
+  JoinSlugRoute: JoinSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -148,15 +148,17 @@ export const walk2 = async({page})=>{
     await page.clock.fastForward(20000);
     await expect.poll(async()=>Number((await page.locator('[data-disposition=accepted] dd').allTextContents())[0]??0),{timeout:30000}).toBeGreaterThan(acceptedBeforeRestart);
     await observe('b-acceptance-visible-without-navigation');
+    expect(marketing().length).toBeLessThan(emails.length);
+    const [liveProgress]=await site.rows(`SELECT updated_at FROM step_dispatches WHERE revision_id='${b.revisionId}'`);
+    expect(liveProgress.updated_at).toBeGreaterThan(initialProgress.started_at);
+    // The open screen has refreshed while later handoffs remain pending; release
+    // the provider gate before the full-page screenshots so held requests stay well
+    // inside the 15-second hand-off bound (page.clock holds the screen steady).
+    releaseMarketing();
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-1440.png'),fullPage:true});
     await page.setViewportSize({width:390,height:1000});
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-390.png'),fullPage:true});
     await page.setViewportSize({width:1440,height:1000});
-    expect(marketing().length).toBeLessThan(emails.length);
-    const [liveProgress]=await site.rows(`SELECT updated_at FROM step_dispatches WHERE revision_id='${b.revisionId}'`);
-    expect(liveProgress.updated_at).toBeGreaterThan(initialProgress.started_at);
-    // The open screen has refreshed while later handoffs remain pending.
-    releaseMarketing();
     await expect.poll(()=>Promise.resolve(marketing().length),{timeout:60000}).toBe(emails.length);
     await expect.poll(async()=> (await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${b.revisionId}' AND transport_disposition='accepted'`))[0].n,{timeout:60000}).toBe(emails.length/2);
     await page.clock.fastForward(20000);

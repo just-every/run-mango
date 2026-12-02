@@ -683,9 +683,123 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_brand_kit.sql",
+      "sha256": "e20701098b2189cefc09c71e222c3a00457f41e37b9746e2f0082b2877d892cf",
+      "sql": "CREATE TABLE brand_kit (\n  id INTEGER PRIMARY KEY CHECK (id = 1),\n  kit_json TEXT NOT NULL CHECK (json_valid(kit_json)),\n  updated_by TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_campaign_activity_segments.sql",
+      "sha256": "339e4426e5733884099e9727bbd1d4ff7842189c71568748298e10ec386369f8",
+      "sql": "CREATE INDEX recipient_steps_segment_activity_idx ON recipient_steps (contact_id, campaign_id);\n--> statement-breakpoint\nCREATE INDEX recipient_steps_segment_sent_idx ON recipient_steps (campaign_id, COALESCE(handed_off_at, provider_accepted_at, delivered_at));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_campaign_approval_policy.sql",
+      "sha256": "2121d6d95fc4a6a4f944098532deff346fca1ebcb6bb6533f79a63b0e94346f8",
+      "sql": "-- Existing user-authored revisions already carry attribution in their save and\n-- creation history. Leave an unproven editor unknown until the next draft save.\n-- A single assignment to the new column also lets Base replay it after restore.\nALTER TABLE campaign_revisions ADD COLUMN last_editor_operator_id TEXT;\n\nUPDATE campaign_revisions SET last_editor_operator_id = CASE WHEN state = 'draft' THEN COALESCE(\n  (SELECT a.actor_id FROM lifecycle_audit_entries a\n    WHERE a.entity_type = 'campaign-revision' AND a.entity_id = campaign_revisions.id\n      AND a.actor_type = 'operator'\n      AND a.action IN ('draft.saved', 'audience.dormancy-changed', 'reusable-block.draft-created')\n      AND a.occurred_at = campaign_revisions.updated_at\n    ORDER BY a.occurred_at DESC, a.id DESC LIMIT 1),\n  (SELECT t.actor_id FROM campaign_state_transitions t\n    WHERE t.campaign_id = campaign_revisions.campaign_id AND t.actor_type = 'operator'\n      AND t.reason IN ('draft-created', 'scheduled-edit-created', 'proposal-adopted')\n      AND t.occurred_at = campaign_revisions.created_at\n      AND campaign_revisions.created_at = campaign_revisions.updated_at\n    ORDER BY t.id DESC LIMIT 1),\n  (SELECT t.actor_id FROM campaigns c JOIN proposal_transitions t ON t.proposal_id = c.proposal_id\n    WHERE c.id = campaign_revisions.campaign_id AND t.reason = 'grounded-generation'\n      AND t.occurred_at = campaign_revisions.created_at AND t.actor_id <> 'system:proposal-generation'\n      AND campaign_revisions.created_at = campaign_revisions.updated_at\n    ORDER BY t.id DESC LIMIT 1)\n) END;\n\nCREATE TABLE campaign_approval_policy (\n  id INTEGER PRIMARY KEY CHECK (id = 1),\n  enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),\n  updated_at INTEGER NOT NULL,\n  operator_id TEXT NOT NULL\n);\n\nCREATE TABLE campaign_approval_notices (\n  request_id TEXT NOT NULL REFERENCES lifecycle_audit_entries(id),\n  operator_id TEXT NOT NULL,\n  delivery_id TEXT NOT NULL UNIQUE,\n  status TEXT NOT NULL DEFAULT 'pending',\n  retry_at INTEGER NOT NULL DEFAULT 0,\n  PRIMARY KEY (request_id, operator_id)\n);\nCREATE INDEX campaign_approval_notices_pending ON campaign_approval_notices(status, retry_at);\nCREATE INDEX campaign_approval_notices_operator ON campaign_approval_notices(operator_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_campaign_calendar_occurrences.sql",
+      "sha256": "2c51db2d0cd47d3832ce417c2354f94bef08060c8c31a06588e8d2b437276e68",
+      "sql": "CREATE INDEX recipient_steps_calendar_occurrence_idx ON recipient_steps (\n  revision_id, step_id, COALESCE(handed_off_at, provider_accepted_at, delivered_at)\n) WHERE COALESCE(handed_off_at, provider_accepted_at, delivered_at) IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_campaign_recurrence.sql",
+      "sha256": "b42ea1c1356a8995d1d31970d060141f46554a3bed905d708a3057affcb57d93",
+      "sql": "CREATE TABLE campaign_recurrences (\n  source_campaign_id TEXT NOT NULL PRIMARY KEY REFERENCES campaigns(id),\n  cadence TEXT NOT NULL CHECK (cadence IN ('daily', 'weekly', 'monthly')),\n  timezone TEXT NOT NULL,\n  anchor_day INTEGER NOT NULL,\n  next_local_send TEXT NOT NULL,\n  next_send_at INTEGER NOT NULL,\n  prepare_at INTEGER NOT NULL,\n  enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),\n  paused_reason TEXT CHECK (paused_reason IN ('source-unavailable', 'email-too-large')),\n  generation INTEGER NOT NULL,\n  updated_by TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n\nCREATE INDEX campaign_recurrences_due_idx ON campaign_recurrences (enabled, prepare_at, source_campaign_id);\n\nCREATE TABLE campaign_recurrence_drafts (\n  source_campaign_id TEXT NOT NULL REFERENCES campaign_recurrences(source_campaign_id),\n  send_at INTEGER NOT NULL,\n  campaign_id TEXT NOT NULL UNIQUE REFERENCES campaigns(id),\n  PRIMARY KEY (source_campaign_id, send_at)\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_campaign_subject_tests.sql",
+      "sha256": "c857e72d76da0aa5870cf854c31309fc5442c8cfed0ad50d4b5a4f97bd189daf",
+      "sql": "ALTER TABLE campaign_revisions ADD COLUMN subject_test_json TEXT;\nALTER TABLE campaign_revisions ADD COLUMN subject_test_ends_at INTEGER;\nALTER TABLE recipient_steps ADD COLUMN subject_test_variant INTEGER CHECK (subject_test_variant BETWEEN 0 AND 7);\nALTER TABLE step_dispatches ADD COLUMN subject_test_result_json TEXT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_global_holdout.sql",
+      "sha256": "59dfc5546e3b41dc50ed97c05c7da58fc19f487e384c32deddd37042a141473e",
+      "sql": "CREATE TABLE global_holdouts (\n  id INTEGER PRIMARY KEY,\n  seed TEXT NOT NULL UNIQUE,\n  percentage INTEGER NOT NULL CHECK (percentage BETWEEN 1 AND 100),\n  started_at INTEGER NOT NULL,\n  ends_at INTEGER NOT NULL CHECK (ends_at >= started_at)\n);\n\nCREATE TABLE global_holdout_contacts (\n  holdout_id INTEGER NOT NULL REFERENCES global_holdouts(id) ON DELETE CASCADE,\n  contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  PRIMARY KEY (holdout_id, contact_id)\n);\n\nCREATE INDEX global_holdout_contacts_contact ON global_holdout_contacts (contact_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_live_segment_membership.sql",
+      "sha256": "5a21505b088c5da3060a6e893c8efb35bb714ee79f2edfa88c34bfe5c68a147c",
+      "sql": "ALTER TABLE audience_segments ADD COLUMN membership_checked_at INTEGER;\n\n-- Membership transitions live in the contact ledger and follow contact merges, erasure and backup.\nCREATE INDEX contact_history_segment_membership ON contact_history(\n  json_extract(CASE WHEN json_valid(detail) THEN detail END, '$.segmentId'), contact_id, occurred_at DESC, id DESC\n) WHERE kind IN ('segment-joined', 'segment-left');\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_newsletter_first_content.sql",
       "sha256": "121be8e6bf6ad97f43f7f42a13afaf21767f0c6fec53cb59d169ec7c119e58ec",
       "sql": "CREATE TABLE newsletter_first_content (\n  id TEXT PRIMARY KEY CHECK (id = 'newsletter'),\n  list_name TEXT NOT NULL,\n  sender_name TEXT,\n  reply_to_email TEXT,\n  physical_address TEXT,\n  created_by TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_newsletter_sponsorships.sql",
+      "sha256": "5dabcf091146138c63cc7078a9a2a301cbad3951bfc03055388a3b54ecb5199e",
+      "sql": "CREATE TABLE newsletter_sponsorships (\n  id TEXT PRIMARY KEY,\n  campaign_id TEXT NOT NULL UNIQUE REFERENCES campaigns(id),\n  revision_id TEXT NOT NULL REFERENCES campaign_revisions(id),\n  sponsor_name TEXT NOT NULL,\n  booked_by TEXT NOT NULL,\n  booked_at INTEGER NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_recipient_local_email.sql",
+      "sha256": "ba3dd260c25bedda67fbf62950afd464e3a0760b5336fac233d2062a4851b832",
+      "sql": "ALTER TABLE contacts ADD COLUMN email_time_zone TEXT;\nALTER TABLE contacts ADD COLUMN email_time_zone_source TEXT;\nALTER TABLE contacts ADD COLUMN email_time_zone_recorded_at INTEGER;\n\nCREATE TRIGGER email_time_zone_audience_generation\nAFTER UPDATE OF email_time_zone, email_time_zone_source, email_time_zone_recorded_at ON contacts\nWHEN NEW.email_time_zone IS NOT OLD.email_time_zone\n  OR NEW.email_time_zone_source IS NOT OLD.email_time_zone_source\n  OR NEW.email_time_zone_recorded_at IS NOT OLD.email_time_zone_recorded_at\nBEGIN\n  UPDATE audience_source_authority SET generation=generation+1 WHERE id=1;\nEND;\n\nALTER TABLE campaign_steps ADD COLUMN schedule_mode TEXT NOT NULL DEFAULT 'fixed'\n  CHECK (schedule_mode IN ('fixed', 'recipient-local'));\nALTER TABLE campaign_steps ADD COLUMN dispatch_at INTEGER;\nALTER TABLE campaign_steps ADD COLUMN dispatch_until INTEGER;\n\nALTER TABLE recipient_steps ADD COLUMN scheduled_at INTEGER;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_signup_form_analytics.sql",
+      "sha256": "011829ec75b4adebc01369bb20ef936d86f0f68519a265fb2cf96776e83381b7",
+      "sql": "-- Hosted email form impressions contain only coarse acquisition dimensions and\n-- a one-form receipt. The consent link is severed on erasure; counts survive.\nCREATE TABLE signup_form_views (\n  id INTEGER PRIMARY KEY,\n  receipt TEXT NOT NULL UNIQUE,\n  experiment TEXT NOT NULL,\n  ordinal INTEGER NOT NULL,\n  variant TEXT NOT NULL CHECK (variant IN ('a','b')),\n  device TEXT NOT NULL,\n  page TEXT NOT NULL,\n  source TEXT NOT NULL,\n  viewed_at INTEGER NOT NULL,\n  UNIQUE (experiment, ordinal)\n);\nCREATE INDEX signup_form_views_cohort ON signup_form_views(experiment,variant,id);\n\nCREATE TABLE signup_form_events (\n  hour INTEGER NOT NULL,\n  device TEXT NOT NULL,\n  page TEXT NOT NULL,\n  source TEXT NOT NULL,\n  experiment TEXT NOT NULL,\n  variant TEXT NOT NULL,\n  kind TEXT NOT NULL,\n  count INTEGER NOT NULL CHECK (count > 0),\n  PRIMARY KEY (hour,device,page,source,experiment,variant,kind)\n);\n\nCREATE TABLE signup_form_captures (\n  id TEXT PRIMARY KEY NOT NULL,\n  evidence_id TEXT UNIQUE REFERENCES consent_evidence(id) ON DELETE SET NULL,\n  view_id INTEGER REFERENCES signup_form_views(id),\n  device TEXT NOT NULL,\n  page TEXT NOT NULL,\n  source TEXT NOT NULL,\n  confirmed_at INTEGER,\n  confirmation_required INTEGER NOT NULL,\n  resubscribe INTEGER NOT NULL CHECK (resubscribe IN (0,1))\n);\nCREATE INDEX signup_form_captures_view ON signup_form_captures(view_id,confirmed_at);\n\nCREATE TRIGGER signup_form_capture_confirmation\nAFTER UPDATE OF confirmed_at ON consent_evidence\nWHEN OLD.confirmed_at IS NULL AND NEW.confirmed_at IS NOT NULL\nBEGIN\n  UPDATE signup_form_captures SET confirmed_at=NEW.confirmed_at WHERE evidence_id=NEW.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_signup_guides.sql",
+      "sha256": "94630c58f5ce5ed9f5f91979ab2467619e6ce391de1b705d488a4a1888f8ebc7",
+      "sql": "CREATE TABLE signup_guides (\n  id TEXT PRIMARY KEY NOT NULL,\n  filename TEXT NOT NULL,\n  active INTEGER NOT NULL CHECK (active IN (0, 1)),\n  created_at INTEGER NOT NULL\n);\n\nCREATE UNIQUE INDEX signup_guides_active_idx ON signup_guides(active) WHERE active = 1;\n\n-- Keep guide authority outside the audience CSV ledger. Native account backups\n-- carry these tables and the private R2 objects together.\nCREATE TABLE signup_guide_requests (\n  consent_evidence_id TEXT PRIMARY KEY NOT NULL REFERENCES consent_evidence(id) ON DELETE CASCADE,\n  guide_id TEXT NOT NULL REFERENCES signup_guides(id)\n);\n\nCREATE TABLE signup_guide_entitlements (\n  contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  guide_id TEXT NOT NULL REFERENCES signup_guides(id),\n  created_at INTEGER NOT NULL,\n  PRIMARY KEY (contact_id, guide_id)\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_signup_landing_pages.sql",
+      "sha256": "08bbc56597c25de3387d56fc31f29719f9eb78df4137ae3577fae92c2738c059",
+      "sql": "CREATE TABLE signup_landing_pages (\n  id TEXT PRIMARY KEY NOT NULL,\n  slug TEXT NOT NULL UNIQUE,\n  template TEXT NOT NULL CHECK (template IN ('lead-magnet','waitlist','giveaway','event','launch')),\n  title TEXT NOT NULL,\n  description TEXT NOT NULL,\n  privacy_url TEXT NOT NULL,\n  image_sha256 TEXT NOT NULL,\n  has_download INTEGER NOT NULL CHECK (has_download IN (0,1)),\n  challenge_enabled INTEGER NOT NULL CHECK (challenge_enabled IN (0,1)),\n  published_at INTEGER NOT NULL,\n  unpublished_at INTEGER\n);\n\nCREATE TABLE signup_landing_captures (\n  consent_id TEXT PRIMARY KEY NOT NULL REFERENCES consent_evidence(id) ON DELETE CASCADE,\n  page_id TEXT NOT NULL REFERENCES signup_landing_pages(id)\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_signup_popup.sql",
+      "sha256": "cad5f640adb84851bd9558e860b2bd8812a76f4553edf617b6cc3056c870573e",
+      "sql": "ALTER TABLE signup_settings ADD COLUMN popup_dismiss_days INTEGER\n  CHECK (popup_dismiss_days IS NULL OR (typeof(popup_dismiss_days) = 'integer' AND popup_dismiss_days BETWEEN 1 AND 365));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_subscriber_preferences.sql",
+      "sha256": "c43622b439617c60e4f30a51ea050db65e8bc892ba129ecd3bcc190da92aa35d",
+      "sql": "CREATE TABLE subscriber_preference_settings (\n  id INTEGER PRIMARY KEY CHECK (id = 1),\n  options_json TEXT NOT NULL CHECK (json_valid(options_json)),\n  revision TEXT NOT NULL,\n  updated_by TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n\nCREATE TABLE subscriber_preferences (\n  contact_id TEXT PRIMARY KEY NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  email_interval_days INTEGER NOT NULL DEFAULT 0 CHECK (email_interval_days IN (0, 7, 30)),\n  paused_until INTEGER NOT NULL DEFAULT 0,\n  revision TEXT NOT NULL,\n  updated_at INTEGER NOT NULL\n);\n\nCREATE TABLE subscriber_topic_opt_outs (\n  contact_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  sender TEXT NOT NULL,\n  topic TEXT NOT NULL,\n  occurred_at INTEGER NOT NULL,\n  PRIMARY KEY (contact_id, sender, topic)\n);\n\n-- Keep a preference change between the final read and handoff/approval from\n-- slipping past the existing transaction-time audience authority fence.\nCREATE TRIGGER subscriber_preferences_insert AFTER INSERT ON subscriber_preferences\nBEGIN UPDATE audience_source_authority SET generation=generation+1 WHERE id=1; END;\nCREATE TRIGGER subscriber_preferences_update AFTER UPDATE ON subscriber_preferences\nBEGIN UPDATE audience_source_authority SET generation=generation+1 WHERE id=1; END;\n\nCREATE TRIGGER subscriber_preferences_contact_erased BEFORE DELETE ON contacts BEGIN\n  DELETE FROM subscriber_topic_opt_outs WHERE contact_id=OLD.id;\n  DELETE FROM subscriber_preferences WHERE contact_id=OLD.id;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_subscriber_referrals.sql",
+      "sha256": "f1299f971d33f89e5153aac5eb2ebba13dc2cdcb15f04d701b90ef264c57cf0d",
+      "sql": "CREATE TABLE subscriber_referral_links (\n  contact_id TEXT PRIMARY KEY REFERENCES contacts(id) ON DELETE CASCADE,\n  code TEXT NOT NULL UNIQUE,\n  created_at INTEGER NOT NULL\n);\n\nCREATE TABLE subscriber_referrals (\n  evidence_id TEXT PRIMARY KEY REFERENCES consent_evidence(id) ON DELETE CASCADE,\n  referrer_id TEXT NOT NULL REFERENCES subscriber_referral_links(contact_id) ON DELETE CASCADE,\n  referred_id TEXT NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  confirmed_at INTEGER,\n  CHECK (referrer_id <> referred_id)\n);\nCREATE UNIQUE INDEX subscriber_referrals_confirmed_reader ON subscriber_referrals(referred_id) WHERE confirmed_at IS NOT NULL;\nCREATE INDEX subscriber_referrals_referrer ON subscriber_referrals(referrer_id, confirmed_at);\nCREATE INDEX subscriber_referrals_referred ON subscriber_referrals(referred_id);\n\nCREATE TABLE subscriber_referral_milestones (\n  id TEXT PRIMARY KEY,\n  threshold INTEGER NOT NULL UNIQUE CHECK (threshold > 0),\n  title TEXT NOT NULL,\n  kind TEXT NOT NULL CHECK (kind IN ('code','file','manual')),\n  reward TEXT NOT NULL,\n  file_type TEXT,\n  created_by TEXT NOT NULL,\n  created_at INTEGER NOT NULL,\n  CHECK ((kind = 'file') = (file_type IS NOT NULL))\n);\n\nCREATE TABLE subscriber_referral_awards (\n  id TEXT PRIMARY KEY,\n  milestone_id TEXT NOT NULL REFERENCES subscriber_referral_milestones(id),\n  referrer_id TEXT NOT NULL REFERENCES subscriber_referral_links(contact_id) ON DELETE CASCADE,\n  state TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued','sending','sent','failed','uncertain','withheld')),\n  awarded_at INTEGER NOT NULL,\n  available_at INTEGER NOT NULL DEFAULT 0,\n  attempted_at INTEGER,\n  fulfilled_at INTEGER,\n  fulfilled_by TEXT,\n  UNIQUE (referrer_id, milestone_id)\n);\nCREATE INDEX subscriber_referral_awards_delivery ON subscriber_referral_awards(state, awarded_at);\n\n-- This runs inside the same D1 transaction as the successful one-time confirmation.\nCREATE TRIGGER subscriber_referral_confirmation AFTER UPDATE OF confirmed_at ON consent_confirmations\nWHEN OLD.confirmed_at IS NULL AND NEW.confirmed_at IS NOT NULL AND NEW.channel = 'email'\nBEGIN\n  UPDATE subscriber_referrals SET confirmed_at = NEW.confirmed_at\n    WHERE evidence_id = NEW.consent_evidence_id AND referred_id = NEW.contact_id AND confirmed_at IS NULL\n      AND NOT EXISTS (\n        SELECT 1 FROM subscriber_referrals prior WHERE prior.referred_id = NEW.contact_id AND prior.confirmed_at IS NOT NULL\n      )\n      AND NOT EXISTS (\n        SELECT 1 FROM consent_evidence prior WHERE prior.contact_id = NEW.contact_id AND prior.channel = 'email'\n          AND prior.confirmed_at IS NOT NULL AND prior.id <> NEW.consent_evidence_id\n      );\n  INSERT INTO subscriber_referral_awards (id, milestone_id, referrer_id, awarded_at)\n    SELECT lower(hex(randomblob(16))), m.id, r.referrer_id, NEW.confirmed_at\n    FROM subscriber_referrals r CROSS JOIN subscriber_referral_milestones m\n    WHERE r.evidence_id = NEW.consent_evidence_id AND r.confirmed_at = NEW.confirmed_at\n      AND m.threshold <= (SELECT COUNT(*) FROM subscriber_referrals credited\n        WHERE credited.referrer_id = r.referrer_id AND credited.confirmed_at IS NOT NULL)\n    ON CONFLICT(referrer_id, milestone_id) DO NOTHING;\nEND;\n\n-- Delivery outcomes remain in Activity if a reader's referral records are erased.\nCREATE TRIGGER subscriber_referral_award_outcome AFTER UPDATE OF state ON subscriber_referral_awards\nWHEN OLD.state <> NEW.state AND NEW.state IN ('sent','failed','uncertain','withheld')\nBEGIN\n  INSERT INTO lifecycle_audit_entries (id, operation_key, entity_type, entity_id, action, actor_type, actor_id, detail_json, occurred_at, created_at)\n    VALUES (lower(hex(randomblob(16))), 'referral-reward:' || NEW.id || ':' || NEW.state, 'referral-award', NEW.id,\n      'referral.reward-' || NEW.state, 'system', 'subscriber-referrals', '{}',\n      CAST(unixepoch('subsec') * 1000 AS INTEGER), CAST(unixepoch('subsec') * 1000 AS INTEGER))\n    ON CONFLICT(operation_key) DO NOTHING;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0113_approved_preference_links.sql",
+      "sha256": "7f4eb0cf75fcc7bbc5c030df65665099847078bd4c2cf0f3a667f91f24739495",
+      "sql": "-- Existing approvals retain the footer they were reviewed with.\nALTER TABLE campaign_revisions ADD COLUMN preference_link_enabled INTEGER NOT NULL DEFAULT 0 CHECK (preference_link_enabled IN (0, 1));\n\n-- Unsubscribe-all from a preference link is a visible-link opt-out.\nCREATE TRIGGER recipient_preference_link_unsubscribe AFTER UPDATE OF used_at ON public_action_tokens\nWHEN NEW.purpose='subscriber-preferences' AND OLD.used_at IS NULL AND NEW.used_at IS NOT NULL BEGIN\n  UPDATE recipient_steps SET message_unsubscribed_at=NEW.used_at, unsubscribe_method=NEW.used_method\n  WHERE id=NEW.recipient_step_id AND (message_unsubscribed_at IS NULL OR NEW.used_at<message_unsubscribed_at\n    OR (NEW.used_at=message_unsubscribed_at AND unsubscribe_method IS NULL));\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0113_global_holdout_merges.sql",
+      "sha256": "0a9fc708907460f796ef7f26dd84f3a9af9c5091cd06a2a592a0f31d3f81f013",
+      "sql": "CREATE INDEX contact_merges_survivor_time ON contact_merges (survivor_contact_id, occurred_at);\nCREATE INDEX contact_merges_time ON contact_merges (occurred_at);\n\nCREATE TRIGGER contact_merges_audience_generation AFTER INSERT ON contact_merges BEGIN\n  UPDATE audience_source_authority SET generation = generation + 1 WHERE id = 1;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0113_signup_popup_challenge.sql",
+      "sha256": "8d09781b0900fa769661cedbdeb630a5ca449ce175370ed36c91df7644153f1c",
+      "sql": "ALTER TABLE signup_settings ADD COLUMN popup_challenge_enabled INTEGER NOT NULL DEFAULT 1\n  CHECK (popup_challenge_enabled IN (0, 1));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

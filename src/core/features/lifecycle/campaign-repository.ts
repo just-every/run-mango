@@ -1,8 +1,12 @@
+import {approvalPolicyEnabled, campaignDraftForReview, separateCampaignApprover} from '../auth/campaign-approval-policy';
+import {subjectTestEnd, subjectTestSchema} from '@/core/features/campaigns/subject-test';
+import {assignSubjectTestVariants} from './subject-test-dispatch';
 import {reputationGuard} from './reputation-guard';
 import {providerHoldGuard} from './provider-holds';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
 import { createApprovalAuthorityRepository, senderEvidenceDetail, senderFromGuard } from '@/core/features/sender-verification/approval-authority';
 import type { SenderLease } from '@/core/features/sender-verification/types';
+import type { planRecipientLocalSteps } from './schedule';
 import type { Database } from '@/core/platform/db/client';
 import { ulid } from '@/core/shared/ids';
 
@@ -31,6 +35,7 @@ function revisionFromRow(row: Row) {
     exclusionRulesJson: String(row.exclusion_rules_json),
     sourceTypesJson: String(row.source_types_json),
     emailSubject: String(row.email_subject),
+    ...(row.subject_test_json == null || row.state === 'erasure-invalidated' ? {} : {subjectTest: subjectTestSchema.parse(JSON.parse(String(row.subject_test_json)))}),
     emailBody: String(row.email_body),
     emailText: String(row.email_text),
     preheader: String(row.preheader),
@@ -43,6 +48,8 @@ function revisionFromRow(row: Row) {
     messageCategory: String(row.message_category),
     ...(row.utm_policy_json==null?{}:{utmPolicyJson:String(row.utm_policy_json)}),
     trackingEnabled: bool(row.tracking_enabled),
+    preferenceLinkEnabled: bool(row.preference_link_enabled),
+    lastEditorOperatorId: row.last_editor_operator_id == null ? null : String(row.last_editor_operator_id),
     updatedAt: timestamp(row.updated_at),
   };
 }
@@ -83,12 +90,14 @@ export function createCampaignLifecycleRepository(database: Database) {
   const client = database.$client;
 
   async function readRevisionSnapshot(campaignId: string, revisionId: string): Promise<CampaignRevisionSnapshot | undefined> {
-    const [campaign, revision, steps, links] = await Promise.all([
-      client.prepare('SELECT * FROM campaigns WHERE id = ?').bind(campaignId).first<Row>(),
-      client.prepare('SELECT * FROM campaign_revisions WHERE id = ? AND campaign_id = ?').bind(revisionId, campaignId).first<Row>(),
-      client.prepare('SELECT * FROM campaign_steps WHERE revision_id = ? ORDER BY sequence').bind(revisionId).all<Row>(),
-      client.prepare('SELECT * FROM campaign_revision_links WHERE revision_id = ? ORDER BY sequence').bind(revisionId).all<Row>(),
+    const [campaignRows, revisionRows, steps, links] = await client.batch<Row>([
+      client.prepare('SELECT * FROM campaigns WHERE id = ?').bind(campaignId),
+      client.prepare('SELECT * FROM campaign_revisions WHERE id = ? AND campaign_id = ?').bind(revisionId, campaignId),
+      client.prepare('SELECT * FROM campaign_steps WHERE revision_id = ? ORDER BY sequence').bind(revisionId),
+      client.prepare('SELECT * FROM campaign_revision_links WHERE revision_id = ? ORDER BY sequence').bind(revisionId),
     ]);
+    const [campaign] = campaignRows.results;
+    const [revision] = revisionRows.results;
     if (!campaign || !revision) return undefined;
     return {
       campaign: {
@@ -103,6 +112,7 @@ export function createCampaignLifecycleRepository(database: Database) {
         channel: String(row.channel) as Channel,
         sequence: Number(row.sequence),
         timezone: String(row.timezone),
+        scheduleMode: row.schedule_mode === 'recipient-local' ? 'recipient-local' : 'fixed',
         scheduledAt: timestamp(row.scheduled_at),
         sendByAt: timestamp(row.send_by_at),
         whyThisTime: String(row.why_this_time),
@@ -222,8 +232,10 @@ export function createCampaignLifecycleRepository(database: Database) {
       smsPolicy?:{digest:string;sender:string;json:string};
       openTracking: {enabled:boolean;generation:number};
       operatorId: string;
+      reviewedAt?: number;
       idempotencyKey: string;
       candidates: FrozenCandidate[];
+      schedule: ReturnType<typeof planRecipientLocalSteps>['schedule'];
       audienceSummary?: {incumbentHeldCount?:number;noHistoryCount?:number;dormancyIncludedCount?:number;openOnlyCount?:number;candidateCount: number; exclusions: Record<string, number>; personalisationUsage?: PersonalisationUsage[]};
       now: Date;
       reconciliationWindowMs: Partial<Record<Channel, number>>;
@@ -235,6 +247,9 @@ export function createCampaignLifecycleRepository(database: Database) {
       const nowMs = now.getTime();
       const writeToken = crypto.randomUUID();
       const previousRevision = snapshot.campaign.activeRevisionId;
+      const subjectTest = snapshot.revision.subjectTest;
+      const testEndsAt = subjectTest ? subjectTestEnd(subjectTest, snapshot.steps[0].scheduledAt, now) : null;
+      const testVariants = subjectTest ? assignSubjectTestVariants(subjectTest, candidates) : undefined;
       const needsSender = snapshot.steps.some(step => step.channel === 'email');
       const needsSms = snapshot.steps.some(step => step.channel === 'sms');
       if (needsSender && !input.senderLease) return { kind: 'conflict' as const };
@@ -270,6 +285,8 @@ export function createCampaignLifecycleRepository(database: Database) {
              SELECT 1 FROM campaign_revisions r JOIN campaigns c ON c.id = r.campaign_id
              WHERE r.id = ? AND r.campaign_id = ? AND r.state = 'draft' AND r.updated_at = ?
                AND c.updated_at = ? AND ${replaceGuard} AND ${senderGuard}
+               AND ${separateCampaignApprover}
+               AND (NOT ${approvalPolicyEnabled} OR (r.updated_at=? AND r.id=${campaignDraftForReview}))
                AND EXISTS(SELECT 1 FROM audience_source_authority WHERE id=1 AND generation=?)
                AND COALESCE((SELECT enabled FROM open_tracking_settings WHERE id=1),0)=?
                AND COALESCE((SELECT generation FROM open_tracking_settings WHERE id=1),0)=?
@@ -293,6 +310,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           snapshot.revision.updatedAt.getTime(),
           snapshot.campaign.updatedAt.getTime(),
           ...senderValues,
+          operatorId, operatorId, input.reviewedAt ?? null,
           input.sourceGeneration??null,
           Number(input.openTracking.enabled),
           input.openTracking.generation,
@@ -308,7 +326,7 @@ export function createCampaignLifecycleRepository(database: Database) {
       statements.push(
         client.prepare(
           `UPDATE campaign_revisions SET state = 'approved', content_digest = ?, approved_at = ?,
-             approved_by_operator_id = ?, source_types_json = ?, updated_at = ?
+             approved_by_operator_id = ?, source_types_json = ?, preference_link_enabled = ?, subject_test_ends_at = ?, updated_at = ?
            WHERE id = ? AND state = 'draft' AND updated_at = ?
              AND ${approvalGuard}`,
         ).bind(
@@ -316,6 +334,8 @@ export function createCampaignLifecycleRepository(database: Database) {
           nowMs,
           operatorId,
           snapshot.revision.sourceTypesJson,
+          Number(needsSender),
+          testEndsAt,
           nowMs,
           snapshot.revision.id,
           snapshot.revision.updatedAt.getTime(),
@@ -392,6 +412,10 @@ export function createCampaignLifecycleRepository(database: Database) {
       );
 
       if(input.audienceSummary)statements.push(client.prepare(`UPDATE campaign_audiences SET dormancy_included_count=?,no_history_count=?,open_only_count=?,incumbent_held_count=? WHERE revision_id=? AND ${approvalGuard}`).bind(input.audienceSummary.dormancyIncludedCount??0,input.audienceSummary.noHistoryCount??0,input.audienceSummary.openOnlyCount??0,input.audienceSummary.incumbentHeldCount??0,snapshot.revision.id,...approvalGuardValues()));
+      for (const [stepId, step] of input.schedule) {
+        statements.push(client.prepare(`UPDATE campaign_steps SET dispatch_at = ?, dispatch_until = ?
+          WHERE id = ? AND ${approvalGuard}`).bind(step.scheduledAt, step.sendByAt, stepId, ...approvalGuardValues()));
+      }
       for (const candidate of candidates) {
         const candidateId = ulid(nowMs);
         statements.push(
@@ -411,15 +435,19 @@ export function createCampaignLifecycleRepository(database: Database) {
           const channel = candidate.channels[step.channel];
           if (!channel) continue;
           const recipientId = ulid(nowMs);
+          const testVariant = testVariants?.get(candidate.contactIdentityKey) ?? null;
           const deliveryKey = `${snapshot.campaign.id}:${snapshot.revision.id}:${step.id}:${candidate.contactIdentityKey}`;
-          const reconcileUntil = step.sendByAt.getTime() + (input.reconciliationWindowMs[step.channel] ?? 0);
+          const local = input.schedule.get(step.id)?.recipients.get(candidate.contactId);
+          const due = local?.scheduledAt ?? step.scheduledAt.getTime();
+          const deadline = local?.sendByAt ?? step.sendByAt.getTime();
+          const reconcileUntil = deadline + (input.reconciliationWindowMs[step.channel] ?? 0);
           statements.push(
             client.prepare(
               `INSERT INTO recipient_steps
                (id, campaign_id, revision_id, step_id, contact_id, contact_identity_key, channel,
                 destination, idempotency_key, transport_disposition, attempt_count, next_attempt_at,
-                reconcile_until, send_by_at, created_at, updated_at)
-               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?, ?
+                reconcile_until, send_by_at, scheduled_at, created_at, updated_at, subject_test_variant)
+               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?, ?, ?, ?
                WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND active_revision_id = ?)
                  AND ${approvalGuard}
                ON CONFLICT(revision_id, step_id, contact_identity_key) DO NOTHING`,
@@ -433,11 +461,13 @@ export function createCampaignLifecycleRepository(database: Database) {
               step.channel,
               channel.destination,
               deliveryKey,
-              step.scheduledAt.getTime(),
+              testVariant === null && testEndsAt !== null ? testEndsAt : due,
               reconcileUntil,
-              step.sendByAt.getTime(),
+              testVariant === null ? deadline : testEndsAt,
+              local?.scheduledAt ?? null,
               nowMs,
               nowMs,
+              testVariant,
               snapshot.campaign.id,
               snapshot.revision.id,
               ...approvalGuardValues(),

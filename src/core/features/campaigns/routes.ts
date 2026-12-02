@@ -1,7 +1,9 @@
+import {campaignApprovalPolicy, campaignApprovalRestriction} from '@/core/features/auth/campaign-approval-policy';
 import {CatalogUnavailable} from './catalog-blocks';
 import {ReusableBlockError} from './reusable-block-model';
 import {MobileEmailError} from './email-mobile';
 import { CampaignExportLimitError } from './export';
+import type { CampaignResults } from './result-model';
 import { hasPermission } from '@/core/features/auth/permissions';
 import { campaignReportCsvResponse } from '@/core/features/insights/campaign-recipient-csv';
 import { EmailTooLargeError } from './email-size';
@@ -19,8 +21,19 @@ import { UnsettledEmailBodyError } from './authoring-content';
 import { campaignStates } from './result-model';
 import { draftCompositionSchema } from './draft-composition';
 import type { createCampaignService } from './service';
+import { isCalendarDate } from './calendar';
+import { sponsorshipBookingSchema } from './sponsorships';
 
 const identifier = z.object({ id: z.string().min(1) });
+const calendarQuery = z.object({
+  view: z.enum(['week', 'month']),
+  date: z.string().refine(isCalendarDate).optional(),
+});
+const scheduleEdit = z.union([z.object({
+  revisionId: z.string().min(1).max(200),
+  stepId: z.string().min(1).max(200),
+  localScheduledAt: z.string().length(16),
+}).strict(), z.object({}).strict().transform(() => undefined)]);
 /** A body that exceeds the settling limit is refused by name (CAMP-022). */
 const settled = async <T,>(save: Promise<T>) => {
   try { return { saved: await save }; } catch (error) {
@@ -35,12 +48,45 @@ const settled = async <T,>(save: Promise<T>) => {
 
 /** `mediaOrigin` is the deployment's own origin: campaign pages use it to recognise the draft's own images (CAMP-023). */
 export function createCampaignRoutes(service: ReturnType<typeof createCampaignService>, authoring: ReturnType<typeof createAuthoringService>, mediaOrigin: string,
-  refreshChecks: (campaignId: string, revisionId: string) => Promise<{kind: string}>) {
+  db: D1Database, refreshChecks: (campaignId: string, revisionId: string) => Promise<{kind: string}>) {
   const routes = new Hono<{Variables:AuthVariables}>();
+  function subjectTestReport<T extends {campaign: unknown; results?: CampaignResults}>(detail: T, canReadReports: boolean) {
+    if (canReadReports || !detail.results?.steps.some(step => step.subjectTestResult)) return detail;
+    return {...detail, results: {...detail.results,
+      steps: detail.results.steps.map(({subjectTestResult: _, ...step}) => step),
+    }};
+  }
   routes.route('/',createCampaignReuseRoutes(authoring.reuse));
+  async function reviewForOperator(campaignId: string, operatorId: string) {
+    const [review,policy] = await Promise.all([service.review(campaignId),campaignApprovalPolicy(db)]);
+    if (!review) return;
+    const approvalRestriction = policy.enabled && review.revision?.state==='draft'
+      ? campaignApprovalRestriction(review.revision.lastEditorOperatorId, operatorId) : undefined;
+    return {...review, mediaOrigin, secondPersonApproval:policy.enabled, approvalRestriction};
+  }
 
   routes.get('/campaign-starters', async context => context.json(await authoring.starters()));
   routes.get('/campaign-authoring', context => context.json(authoring.defaults()));
+  routes.get('/sponsorship-slots', async context => context.json({ slots: await service.sponsorshipSlots() }));
+  routes.post('/sponsorship-slots', async context => {
+    const body = await readJson(context, sponsorshipBookingSchema);
+    if ('error' in body) return body.error;
+    const outcome = await settled(service.bookSponsorship(body.data, context.get('operator').id));
+    if ('refused' in outcome) return context.json(outcome.refused, 400);
+    const result = outcome.saved;
+    if (result.kind === 'written') return context.json(result.revision, 201);
+    if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
+    if (result.kind === 'sponsor_link_conflict') {
+      return context.json({ error: result.kind, detail: 'Choose a sponsor link that is trackable in plain text and appears only in the sponsor block.' }, 409);
+    }
+    if (result.kind === 'sponsor_link_limit') {
+      return context.json({ error: result.kind, detail: 'This draft has reached its link limit. Remove a link before booking a sponsor.' }, 409);
+    }
+    if (result.kind === 'slot_booked') {
+      return context.json({ error: result.kind, detail: 'This issue already has a sponsor booked.' }, 409);
+    }
+    return context.json({ error: 'slot_unavailable', detail: 'This draft changed or is no longer available. Refresh the slots and try again.' }, 409);
+  });
   routes.post('/campaign-authoring/audience', async context => {
     const body = await readJson(context, authoringAudienceSchema);
     if ('error' in body) return body.error;
@@ -103,23 +149,42 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
       throw error;
     }
   });
+  routes.get('/campaigns/calendar', async context => {
+    const query = calendarQuery.safeParse(context.req.query());
+    if (!query.success) return context.json({error:'invalid_calendar_period'},400);
+    return context.json(await service.calendar(query.data.view, query.data.date));
+  });
   routes.get('/campaigns/:id', async (context) => {
     const parsed = readParams(context, identifier);
     if ('error' in parsed) return parsed.error;
     const detail = await service.campaignDetail(parsed.data.id);
-    return detail ? context.json({ ...detail, mediaOrigin }) : context.json({ error: 'not_found' }, 404);
+    return detail ? context.json({ ...subjectTestReport(detail, hasPermission(context.get('operator').role, 'report.read')), mediaOrigin }) : context.json({ error: 'not_found' }, 404);
   });
   routes.post('/campaigns/:id/edit-schedule',async context=>{
-    const outcome=await settled(service.editSchedule(context.req.param('id'),context.get('operator').id));
+    const params = readParams(context, identifier);
+    if ('error' in params) return params.error;
+    const raw = await context.req.text();
+    let move: z.infer<typeof scheduleEdit>;
+    if (raw.trim()) {
+      let jsonBody: unknown;
+      try { jsonBody = JSON.parse(raw); } catch { jsonBody = undefined; }
+      const parsed = scheduleEdit.safeParse(jsonBody);
+      if (!parsed.success) return context.json({ error: 'invalid_request', issues: z.treeifyError(parsed.error) }, 400);
+      move = parsed.data;
+    }
+    const outcome=await settled(service.editSchedule(params.data.id,context.get('operator').id,move));
     if ('refused' in outcome) return context.json(outcome.refused,400);
     const result=outcome.saved;
+    if (result?.kind === 'existing-draft') return context.json({error:'replacement_draft_exists',detail:'A replacement draft already exists.'},409);
+    if (result?.kind === 'stale') return context.json({error:'schedule_changed',detail:'The step could not be moved. Check the current approved schedule and choose a new time.'},409);
+    if (result?.kind === 'invalid-time') return context.json({error:'invalid_schedule_time',detail:result.detail},400);
     return result?context.json(result,201):context.json({error:'not_found'},404);
   });
   routes.get('/campaigns/:id/review', async (context) => {
     const parsed = readParams(context, identifier);
     if ('error' in parsed) return parsed.error;
-    const review = await service.review(parsed.data.id);
-    return review ? context.json({ ...review, mediaOrigin }) : context.json({ error: 'not_found' }, 404);
+    const review = await reviewForOperator(parsed.data.id,context.get('operator').id);
+    return review ? context.json({ ...subjectTestReport(review, hasPermission(context.get('operator').role, 'report.read')), mediaOrigin }) : context.json({ error: 'not_found' }, 404);
   });
   routes.patch('/campaign-revisions/:id', async (context) => {
     const params = readParams(context, identifier);
@@ -135,18 +200,22 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
     if (result.kind === 'not_draft') return context.json({ error: 'revision_not_draft' }, 409);
     if (result.kind === 'stale_revision') return context.json({error:'stale_revision',detail:'This draft changed while saving. Reload it and review your changes before saving again.'},409);
+    if (result.kind === 'sponsor_link_conflict') return context.json({error:result.kind,detail:'Keep the visible sponsor label and use its link only in the sponsor block.'},409);
+    if (result.kind === 'sponsorship_tracking_required') return context.json({error:result.kind,detail:'Keep click tracking enabled for this booked sponsorship.'},409);
+    if (result.kind === 'sponsorship_email_required') return context.json({error:result.kind,detail:'Keep an email step for this booked sponsorship.'},409);
     if (result.kind === 'written') {
       const revision = result.revision;
       // Checks must follow the guarded write; the canonical read must follow
       // checks. Keep that order in one request instead of three network trips.
       const checks = await refreshChecks(revision.campaignId, revision.id);
       const checked = performance.now();
-      const review = await service.review(revision.campaignId);
+      const review = await reviewForOperator(revision.campaignId,context.get('operator').id);
       context.header('Server-Timing', `draft_write;dur=${(written-started).toFixed(1)}, draft_checks;dur=${(checked-written).toFixed(1)}, draft_read;dur=${(performance.now()-checked).toFixed(1)}`);
       return context.json({revision,
-        checksRefreshed: checks.kind === 'preview', review: review ? {...review, mediaOrigin} : undefined});
+        checksRefreshed: checks.kind === 'preview', review});
     }
-    return context.json({ revision: result.composition.revision, composition: result.composition });
+    if (result.kind === 'updated') return context.json({ revision: result.composition.revision, composition: result.composition });
+    return context.json({ error: result.kind }, 409);
   });
   routes.post('/campaigns/:id/approve', async (context) => {
     const parsed = readParams(context, identifier);

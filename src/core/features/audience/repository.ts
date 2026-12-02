@@ -1,8 +1,11 @@
+import { brevoAttestationVersion, brevoCompletionKey } from '../move-in/brevo-completion';
+import { mergePreferenceStatements } from './preference-eligibility';
 import {preparePropertyMerge} from './properties/merge';
 import {settleMergeStatus} from './merge-status';
 import {recordManualSmsCapture} from './manual-sms-capture';
 import {manualEmailEligibility} from './manual-email-policy';
 import {createSegmentFacts} from './segment-facts';
+import {activeHoldout, mergedIntoContact, mergeSourcesBySurvivor} from './global-holdout';
 import {listGrowthEvents} from '@/core/features/insights/schema';
 import {recipientOptOutSql, recipientSuppressionSql} from './public-resubscribe-policy';
 import { followupMember } from './followup-membership';
@@ -31,6 +34,7 @@ import {
   publicActionTokens,
   publicTokenRateLimits,
   smsComplianceReplies,
+  signupGuideEntitlements,
   survivingOptOuts,
 } from './schema';
 
@@ -73,6 +77,9 @@ export function createAudienceRepository(database: Database) {
 
   return {
     ...createSegmentFacts(database.$client),
+    activeHoldout: (now: Date) => activeHoldout(database.$client, now),
+    mergedIntoContact: (contactId: string, since: number) => mergedIntoContact(database.$client, contactId, since),
+    mergeSourcesBySurvivor: (since: number) => mergeSourcesBySurvivor(database.$client, since),
     capturePublicSignupAtomic: createPublicCaptureWriter(database),
     async canCaptureManualEmail(destination:string,destinationHash:string){
       const guard=manualEmailEligibility(destination,destinationHash);
@@ -83,7 +90,7 @@ export function createAudienceRepository(database: Database) {
     async followupExists(cohort:string){return Boolean(await database.$client.prepare('SELECT id FROM campaign_followups WHERE id=?').bind(cohort).first());},
     followupMember:(cohort:string,contactId:string)=>followupMember(database.$client,cohort,contactId),
     listContacts() {
-      return database.select().from(contacts).orderBy(asc(contacts.displayName));
+      return database.select().from(contacts).orderBy(asc(contacts.displayName), asc(contacts.id));
     },
 
     /** `exact` matches only a complete normalized address, so a fragment reveals nothing about hidden destinations. */
@@ -101,6 +108,7 @@ export function createAudienceRepository(database: Database) {
     findMerge(id: string) {
       return database.select().from(contactMerges).where(eq(contactMerges.mergedContactId,id)).then(rows=>rows[0]);
     },
+    preferenceDatabase: database.$client,
     findContactByEmail: contactForEmail,
     findContactByPhone: contactForPhone,
 
@@ -223,8 +231,17 @@ export function createAudienceRepository(database: Database) {
     },
 
     async importedHistoryWindow(contactId:string,now:Date,cutoff:number) {
-      const coverage=await database.$client.prepare(`SELECT min(a.applied_at) started, max(h.has_history) hasHistory FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id WHERE h.contact_id=? AND a.state='applied' AND a.applied_at<=?`)
-        .bind(contactId,now.getTime()).first<{started:number|null;hasHistory:number|null}>();
+      // A Brevo export carries no engagement history. Completion starts the
+      // grace window without treating the export timestamp as contact activity.
+      const coverage=await database.$client.prepare(`SELECT min(started) started, max(has_history) hasHistory FROM (
+        SELECT a.applied_at AS started, h.has_history FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id
+        WHERE h.contact_id=?1 AND a.state='applied' AND a.applied_at<=?2
+        UNION ALL
+        SELECT completion.occurred_at, 0 FROM consent_evidence e
+        JOIN incumbent_consent_links l ON l.id=e.id JOIN consent_attestations a ON a.id=l.attestation_id
+        JOIN lifecycle_audit_entries completion ON completion.operation_key=?3 || substr(a.archive_id,5)
+        WHERE e.contact_id=?1 AND a.wording_version=?4 AND completion.occurred_at<=?2
+      )`).bind(contactId,now.getTime(),brevoCompletionKey,brevoAttestationVersion).first<{started:number|null;hasHistory:number|null}>();
       const opens=await database.$client.prepare(`SELECT 1 FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=? AND a.state='applied' AND f.kind='open' AND f.occurred_at>=? AND f.occurred_at<=? LIMIT 1`)
         .bind(contactId,cutoff,now.getTime()).first();
       return {noHistory:coverage?.started!=null&&!coverage.hasHistory&&coverage.started>cutoff,importedOpens:Boolean(opens)};
@@ -258,6 +275,19 @@ export function createAudienceRepository(database: Database) {
         .then((rows) => rows[0]);
     },
 
+    async findConfirmedSignupGuide(confirmationId: string, digest: string, now: Date) {
+      return database.$client.prepare(`SELECT guide.id, guide.filename FROM consent_confirmations c
+        JOIN consent_evidence e ON e.id=c.consent_evidence_id AND e.contact_id=c.contact_id
+        JOIN signup_guide_requests r ON r.consent_evidence_id=e.id
+        JOIN signup_guide_entitlements g ON g.guide_id=r.guide_id AND g.contact_id=c.contact_id
+        JOIN signup_guides guide ON guide.id=g.guide_id
+        JOIN contact_email_addresses a ON a.email=e.destination AND a.contact_id=c.contact_id
+        JOIN contacts owner ON owner.id=c.contact_id AND owner.merge_lock IS NULL
+        WHERE c.id=? AND c.token_digest=? AND c.channel='email' AND c.confirmed_at IS NOT NULL AND c.expires_at>?
+          AND e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at=c.confirmed_at`)
+        .bind(confirmationId, digest, now.getTime()).first<{id: string; filename: string}>();
+    },
+
     async confirmConsentAtomic(confirmation: typeof consentConfirmations.$inferSelect, evidence: typeof consentEvidence.$inferSelect, destinationHash: string, now: Date, confirmationIp?: string) {
       const email = confirmation.channel === 'email';
       const status = email ? contacts.emailStatus : contacts.smsStatus;
@@ -289,6 +319,9 @@ export function createAudienceRepository(database: Database) {
           sql`${listGrowthEvents.id} IN (SELECT event_id FROM list_growth_attribution WHERE contact_id=${confirmation.contactId} AND evidence_id=${evidence.id})`)),
         database.insert(contactHistory).select(sql`SELECT ${`${evidence.id}_confirmed`},${confirmation.contactId},'consent-confirmed',${`${confirmation.channel} confirmation completed.`},${now.getTime()},${now.getTime()},${now.getTime()} WHERE ${eligible}`).onConflictDoNothing(),
         database.insert(contactHistory).select(sql`SELECT ${`${evidence.id}_resubscribed`},${confirmation.contactId},'resubscribed',${`${confirmation.channel} subscription restored by the recipient's confirmation.`},${now.getTime()},${now.getTime()},${now.getTime()} WHERE ${eligible} AND ${publicResubscribe}`).onConflictDoNothing(),
+        ...(email ? [database.insert(signupGuideEntitlements)
+          .select(sql`SELECT ${confirmation.contactId},guide_id,${now.getTime()} FROM signup_guide_requests WHERE consent_evidence_id=${evidence.id} AND ${eligible}`)
+          .onConflictDoNothing()] : []),
         database.update(consentConfirmations).set({confirmedAt:now,updatedAt:now}).where(and(eq(consentConfirmations.id,confirmation.id),eligible)),
         database.delete(contactSuppressions).where(and(eq(contactSuppressions.destinationHash,destinationHash),eq(contactSuppressions.channel,confirmation.channel),sql.raw(recipientSuppressionSql),publicResubscribe,sql`EXISTS(SELECT 1 FROM consent_confirmations WHERE id=${confirmation.id} AND confirmed_at=${now.getTime()})`)),
       ]);
@@ -516,6 +549,10 @@ export function createAudienceRepository(database: Database) {
         await database.update(contactPhones).set({ contactId: survivorContactId, updatedAt: occurredAt }).where(eq(contactPhones.id, phone.id));
       }
       await database.$client.batch([
+        database.$client.prepare(`INSERT INTO signup_guide_entitlements(contact_id,guide_id,created_at)
+          SELECT ?,guide_id,created_at FROM signup_guide_entitlements WHERE contact_id=?
+          ON CONFLICT(contact_id,guide_id) DO UPDATE SET created_at=min(created_at,excluded.created_at)`).bind(survivorContactId,mergedContactId),
+        database.$client.prepare('DELETE FROM signup_guide_entitlements WHERE contact_id=?').bind(mergedContactId),
         database.$client.prepare(`UPDATE move_in_contact_history SET has_history=max(has_history,COALESCE((SELECT has_history FROM move_in_contact_history other WHERE other.archive_id=move_in_contact_history.archive_id AND other.contact_id=?),0)) WHERE contact_id=?`).bind(mergedContactId,survivorContactId),
         database.$client.prepare('DELETE FROM move_in_contact_history WHERE contact_id=? AND archive_id IN (SELECT archive_id FROM move_in_contact_history WHERE contact_id=?)').bind(mergedContactId,survivorContactId),
         database.$client.prepare('UPDATE move_in_contact_history SET contact_id=? WHERE contact_id=?').bind(survivorContactId,mergedContactId),
@@ -546,7 +583,8 @@ export function createAudienceRepository(database: Database) {
         createdAt: occurredAt,
         updatedAt: occurredAt,
       });
-      await database.$client.batch([...settleMergeStatus(database.$client,survivorContactId,mergedContactId,occurredAt.getTime()),
+      await database.$client.batch([...mergePreferenceStatements(database.$client, survivorContactId, mergedContactId, occurredAt.getTime()),
+        ...settleMergeStatus(database.$client,survivorContactId,mergedContactId,occurredAt.getTime()),
         database.$client.prepare('DELETE FROM contacts WHERE id=?').bind(mergedContactId)]);
     },
 

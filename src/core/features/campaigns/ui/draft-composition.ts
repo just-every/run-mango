@@ -1,7 +1,9 @@
 import type { Revision, RevisionLink, Step } from '@/core/app/client/lib/types';
 
 export type DraftLink = Pick<RevisionLink, 'label' | 'destinationUrl'>;
-export type DraftStep = Pick<Step, 'channel' | 'timezone' | 'scheduledAt' | 'sendByAt' | 'whyThisTime'> & {localScheduledAt?:string; localSendByAt?:string};
+export type DraftStep = Pick<Step, 'channel' | 'timezone' | 'scheduleMode' | 'scheduledAt' | 'sendByAt' | 'whyThisTime'> & {
+  localScheduledAt?: string; localSendByAt?: string; usesDefaultDeadline?: boolean;
+};
 export type DraftComposition = Pick<
   Revision,
   | 'inclusionRuleJson'
@@ -9,6 +11,7 @@ export type DraftComposition = Pick<
   | 'messageCategory'
   | 'name'
   | 'emailSubject'
+  | 'subjectTest'
   | 'emailBody'
   | 'emailText'
   | 'preheader'
@@ -25,7 +28,7 @@ export type DraftComposition = Pick<
   steps: DraftStep[];
 };
 
-export type DraftScalarField = Exclude<keyof DraftComposition, 'links' | 'steps' | 'trackingEnabled' | 'designTemplateKey'>;
+export type DraftScalarField = Exclude<keyof DraftComposition, 'links' | 'steps' | 'trackingEnabled' | 'designTemplateKey' | 'subjectTest'>;
 
 export function toDraftComposition(
   revision: Revision,
@@ -39,6 +42,7 @@ export function toDraftComposition(
     name: revision.name,
     trackingEnabled: revision.trackingEnabled ?? false,
     emailSubject: revision.emailSubject,
+    subjectTest: revision.subjectTest ?? null,
     emailBody: revision.emailBody,
     emailText: revision.emailText,
     preheader: revision.preheader ?? '',
@@ -49,9 +53,10 @@ export function toDraftComposition(
     replyToEmail: revision.replyToEmail,
     smsSender: revision.smsSender,
     links: links.map(({ label, destinationUrl }) => ({ label, destinationUrl })),
-    steps: steps.length ? steps.map(({ channel, timezone, scheduledAt, sendByAt, whyThisTime }) => ({
+    steps: steps.length ? steps.map(({ channel, timezone, scheduleMode, scheduledAt, sendByAt, whyThisTime }) => ({
       channel,
       timezone,
+      scheduleMode,
       scheduledAt,
       sendByAt,
       whyThisTime,

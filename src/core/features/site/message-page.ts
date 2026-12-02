@@ -2,6 +2,7 @@ import { productConfig } from '@/ext/config';
 import { markShapes, markViewBox } from './brand/markArt';
 import { pencilPath } from './paper/pencilPath';
 import { messageStyles } from './message-styles';
+import { renderMessageForm, type MessageForm } from './message-forms';
 import { fontHead } from './font-head';
 
 /**
@@ -19,9 +20,12 @@ export type MessagePage = {
   title: string;
   heading: string;
   text?: string;
-  form?: { action: string; button: string };
+  form?: MessageForm;
+  extraForm?: MessageForm;
   links?: { href: string; label: string }[];
+  shareLink?: { label: string; url: string };
   mark?: 'stamp' | 'posted';
+  readerSignup?: boolean;
 };
 
 const escapes: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -47,28 +51,32 @@ const posted = (() => {
 const pencil = (w: number, h: number, seed: number) => `<svg class="paper-pencil" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true" focusable="false">`
   + `<path d="${pencilPath(w, h, seed)}"/><path class="paper-pencil-ghost" d="${pencilPath(w, h, seed + 17)}"/></svg>`;
 
-function body({ heading, text, form, links, mark: drawn }: Omit<MessagePage, 'title'>) {
+function body({ heading, text, form, extraForm, links, shareLink, mark: drawn }: Omit<MessagePage, 'title'>) {
   const face = (drawn ? stamp : '') + (drawn === 'posted' ? posted : '')
     + `<h1>${escape(heading)}</h1>`
     + (text ? `<p>${escape(text)}</p>` : '')
     + (links?.length ? `<p class="links">${links.map(({ href, label }) => `<a href="${escape(href)}">${escape(label)}</a>`).join('')}</p>` : '')
-    + (form ? `<form method="post" action="${escape(form.action)}"><button type="submit" name="confirm" value="true">${escape(form.button)}</button></form>` : '');
+    + (shareLink ? `<p><label>${escape(shareLink.label)}<input class="share-link" type="url" readonly value="${escape(shareLink.url)}"></label></p>` : '')
+    + (form ? renderMessageForm(form, escape) : '')
+    + (extraForm ? renderMessageForm(extraForm, escape) : '');
   return `<header class="head"><span class="brand">${mark('brand-mark')}${escape(productConfig.productName)}</span></header>`
     + `<main><div class="paper"><div class="paper-face">${face}</div>${pencil(480, 300, 59)}</div></main>`;
 }
 
+const accent = productConfig.accentColor;
+const styles = messageStyles + (accent ? `:root{--sun:${accent};--sun-hover:color-mix(in srgb,${accent} 90%,#000);--mango:${accent}}` : '');
 let styleHash: Promise<string> | undefined;
 /** The stylesheet's CSP hash, computed once, on the first page served. */
 function hashStyles() {
-  styleHash ??= crypto.subtle.digest('SHA-256', new TextEncoder().encode(messageStyles))
+  styleHash ??= crypto.subtle.digest('SHA-256', new TextEncoder().encode(styles))
     .then((digest) => btoa(String.fromCharCode(...new Uint8Array(digest))));
   return styleHash;
 }
 
 /** The page's HTML and the headers that go with it: its one inline stylesheet is allowed by hash, and the only other
  * loads are the site's own font stylesheet and files (same origin), declared in the head as the root route does. */
-export async function renderMessagePage({ title, ...card }: MessagePage) {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${fontHead}<style>${messageStyles}</style></head><body>${body(card)}</body></html>`;
+export async function renderMessagePage({ title, readerSignup, ...card }: MessagePage) {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${fontHead}<style>${styles}</style></head><body${readerSignup ? ' class="reader-signup"' : ''}>${body(card)}</body></html>`;
   const policy = `default-src 'none'; style-src 'self' 'sha256-${await hashStyles()}'; font-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
   return { html, headers: { 'Content-Security-Policy': policy } };
 }

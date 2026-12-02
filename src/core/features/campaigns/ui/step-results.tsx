@@ -1,3 +1,4 @@
+import { localDateTime } from '@/core/app/client/lib/time-zone';
 import { timeRemaining } from '@/core/app/client/lib/format';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import type { Step } from '@/core/app/client/lib/types';
@@ -12,7 +13,8 @@ export function StepResults({steps,results,now,awaitingFirstTick=false}:{steps:S
       {results.steps.map(outcome => {
         const step = steps.find(step => step.id === outcome.stepId);
         if (!step) return null;
-        const closed = Date.parse(step.sendByAt) <= now;
+        const first = step.dispatchAt ?? step.scheduledAt, deadline = step.dispatchUntil ?? step.sendByAt;
+        const closed = Date.parse(deadline) <= now;
         return <li key={step.id} data-step-id={step.id}>
           <div className="step-result__head">
             <h3>Step {step.sequence} · {step.channel === 'sms' ? 'SMS' : 'Email'}</h3>
@@ -20,11 +22,12 @@ export function StepResults({steps,results,now,awaitingFirstTick=false}:{steps:S
           </div>
           <div className="step-result__timing">
             <div>
-              <p><time dateTime={step.scheduledAt}>{formatDate(step.scheduledAt)}</time></p>
-              {outcome.state === 'Scheduled' && !(awaitingFirstTick && Date.parse(step.scheduledAt)<=now) ? <p className="step-result__countdown">{timeRemaining(step.scheduledAt,now)}</p> : null}
+              <p>{step.scheduleMode === 'recipient-local' ? 'First time zone sends at ' : null}<time dateTime={first}>{formatDate(first)}</time></p>
+              {step.scheduleMode === 'recipient-local' ? <p>{localDateTime(step.scheduledAt,step.timezone).replace('T',' at ')} in each recipient's time zone.</p> : null}
+              {outcome.state === 'Scheduled' && !(awaitingFirstTick && Date.parse(first)<=now) ? <p className="step-result__countdown">{timeRemaining(first,now)}</p> : null}
             </div>
             <div>
-              <p>{closed ? 'Send window closed at ' : 'Send window closes at '}<time dateTime={step.sendByAt}>{formatDate(step.sendByAt)}</time></p>
+              <p>{step.scheduleMode === 'recipient-local' ? 'Final send window' : 'Send window'}{closed ? ' closed at ' : ' closes at '}<time dateTime={deadline}>{formatDate(deadline)}</time></p>
             </div>
           </div>
           <div className="step-result__notes">

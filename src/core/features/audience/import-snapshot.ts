@@ -60,7 +60,9 @@ export async function importSnapshot(state: ImportState, row: NormalizedImportRo
     const confirmed = row.status==='subscribed'&&!row.incumbent ? timestamp(row.values.confirmed_at) : null;
     if (row.email && occurred && input.consent && row.status === 'subscribed') {
       const scope = input.consent; const evidenceId=ulid(now);
-      snapshot.tables.contacts[0].last_activity_at=Math.max(Number(snapshot.tables.contacts[0].last_activity_at ?? 0),occurred);
+      if(row.incumbent?.timeQuality!=='time-unknown'){
+        snapshot.tables.contacts[0].last_activity_at=Math.max(Number(snapshot.tables.contacts[0].last_activity_at ?? 0),occurred);
+      }
       snapshot.tables.consent_evidence.push({id:evidenceId,contact_id:id,channel:'email',destination:row.email,brand_or_legal_sender:scope.brandOrLegalSender,sms_program:null,message_category:scope.messageCategory,frequency_disclosure:scope.frequencyDisclosure,destination_jurisdiction:scope.destinationJurisdiction,capture_method:row.incumbent?'incumbent-held':row.values.capture_method || 'csv-import',capture_source:row.incumbent?.source||row.values.capture_source || `CSV import: ${row.file}`,consent_text:scope.consentText||(row.incumbent?'Original wording held by the named source; unavailable.':''),consent_version:scope.consentVersion||(row.incumbent?'incumbent-held.v1':''),occurred_at:occurred,confirmation_required:row.incumbent?0:1,confirmed_at:confirmed,created_at:now,updated_at:now});
       if(row.incumbent)snapshot.tables.incumbent_consent_links.push({id:evidenceId,contact_id:id,attestation_id:row.incumbent.id,evidence_at:row.incumbent.evidenceAt,time_quality:row.incumbent.timeQuality,source_facts_json:JSON.stringify(row.incumbent.facts)});
       snapshot.tables.consent_capture_metadata.push({id:evidenceId,contact_id:id,capture_ip:row.values.capture_ip || null,confirmation_ip:row.values.confirmation_ip || null,created_at:now,updated_at:now});

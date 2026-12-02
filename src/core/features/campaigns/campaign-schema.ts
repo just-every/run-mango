@@ -1,3 +1,4 @@
+import type { SubjectTest } from './subject-test';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const campaigns = sqliteTable(
@@ -23,6 +24,8 @@ export const campaignRevisions = sqliteTable(
     state: text('state').notNull(),
     name: text('name').notNull(),
     emailSubject: text('email_subject').notNull(),
+    subjectTest: text('subject_test_json', { mode: 'json' }).$type<SubjectTest>(),
+    subjectTestEndsAt: integer('subject_test_ends_at', { mode: 'timestamp_ms' }),
     emailBody: text('email_body').notNull(),
     emailText: text('email_text').notNull(),
     preheader: text('preheader').notNull(),
@@ -40,9 +43,11 @@ export const campaignRevisions = sqliteTable(
     authoredExclusionReasonsJson: text('authored_exclusion_reasons_json').notNull().default('[]'),
     sourceTypesJson: text('source_types_json').notNull(),
     trackingEnabled: integer('tracking_enabled', { mode: 'boolean' }).notNull(),
+    preferenceLinkEnabled: integer('preference_link_enabled', { mode: 'boolean' }).notNull().default(false),
     utmPolicyJson: text('utm_policy_json'),
     contentDigest: text('content_digest'),
     approvedAt: integer('approved_at', { mode: 'timestamp_ms' }),
+    lastEditorOperatorId: text('last_editor_operator_id'),
     approvedByOperatorId: text('approved_by_operator_id'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
@@ -107,6 +112,9 @@ export const campaignSteps = sqliteTable(
     sequence: integer('sequence').notNull(),
     channel: text('channel').notNull(),
     timezone: text('timezone').notNull(),
+    scheduleMode: text('schedule_mode', { enum: ['fixed', 'recipient-local'] }).notNull().default('fixed'),
+    dispatchAt: integer('dispatch_at', { mode: 'timestamp_ms' }),
+    dispatchUntil: integer('dispatch_until', { mode: 'timestamp_ms' }),
     scheduledAt: integer('scheduled_at', { mode: 'timestamp_ms' }).notNull(),
     sendByAt: integer('send_by_at', { mode: 'timestamp_ms' }).notNull(),
     whyThisTime: text('why_this_time').notNull(),

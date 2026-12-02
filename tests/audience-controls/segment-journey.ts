@@ -5,6 +5,7 @@ import {json,draftCampaign,approve} from '../go-live/harness';
 import {openPage,reloadPage} from '../support/navigation';
 import {catalogSegmentJourney} from './segment-catalog';
 import {channelSnapshotJourney} from './channel-snapshot-journey';
+import {waitForAudienceEstimate} from './live-estimate';
 
 export async function segmentJourney(page:Page,info:TestInfo) {
   page.setDefaultTimeout(30000);page.setDefaultNavigationTimeout(30000);
@@ -35,7 +36,8 @@ export async function segmentJourney(page:Page,info:TestInfo) {
     await field('Include group 1 1 value').fill('vegetables');
     await page.getByRole('button',{name:'Add Include group 1 condition',exact:true}).click();
     await field('Include group 1 2 field').selectOption('contact:zip');
-    await field('Include group 1 2 value').fill('94103');
+    await waitForAudienceEstimate(page,()=>field('Include group 1 2 value').fill('94103'),
+      inclusion=>inclusion.groups?.[0]?.predicates[1]?.value==='94103');
     const estimate=page.getByLabel('Live audience estimate',{exact:true});
     await expect(estimate).toContainText('2 candidates · 2 eligible contacts · 0 excluded contacts');
     const summary=page.getByLabel('Audience conditions summary',{exact:true});

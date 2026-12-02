@@ -1,0 +1,15 @@
+EMAIL,FIRSTNAME,LASTNAME,LAST CHANGED,CREATION DATE,LANGUAGE,BIRTHDAY,ORGANIZATION,SMS,EMAIL CAMPAIGNS SUBSCRIPTION,OPT_IN,__mango_csv_encoding,__parse_error,COUNTRY
+Clara@example.test,Clara,"Díaz, Jr.",2026-09-11 13:20:45,2025-07-18 09:01:12,es,1988-05-04,"Plants, ""Actually""",+61491570002,Subscribed,yes,mango-apostrophe-v1,'original note,Australia
+arjun@example.test,Arjun,Patel,2026-08-10 12:05:07,2025-11-01 10:16:43,en,,Sydney Community Garden,,Blocklisted,yes,,,
+blank-name@example.test,,,2026-10-04 18:33:11,2026-10-04 18:33:11,en,,,,,,,,
+,Phone,Only,2026-11-08 16:04:31,2026-09-10 11:00:18,en,,, +61491570001,,,,,
+broken-at-example.test,Lee,Reyes,2026-10-14 11:11:07,2026-07-13 10:00:01,en,,,,,,,,
+dup@example.test,M.,,2026-09-30 18:05:01,2026-08-05 06:15:33,en,,,,,,,,
+DUP@EXAMPLE.TEST,Marina,Chen,2026-10-02 19:42:57,2026-08-05 06:15:33,en,,,,,,,,
+both@example.test,Andrés,Silva,2026-10-20 09:31:42,2026-08-02 11:00:10,es,,,,,,,,
+timezone@example.test,Noor,Khan,2026-11-19T10:32:22+10:00,2025-12-01T09:12:10+10:00,en,,,,Subscribed,false,,,
+no-change@example.test,Renée,O'Connor,,2026-09-13 08:00:00,fr,,,,,,,,
+mika@example.test,Mika,佐藤,2026-11-13 08:00:41,2026-09-04 03:30:00,ja,,,,,,,,
+sam@example.test,Sam,Rivera,2026-11-16 20:07:01,2026-11-09 10:34:12,en,,,,Unsubscribed,yes,,,
+wren@example.test,Wren
+dara@example.test,Dara,Obi,2026-11-23 17:14:20,2026-10-18 08:25:03,en,,,,,,,,

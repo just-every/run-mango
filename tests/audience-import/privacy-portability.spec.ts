@@ -4,7 +4,6 @@ import { invitationRuntime } from '../../operations/fixtures/invitation-runtime.
 import { eraseHttp } from './erase';
 import { consent } from './native';
 import { archiveRecords, durableRows as dump } from '../portability/flows';
-import { contactErasureTables } from '../../src/core/features/audience/erasure/declaration';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 async function importCsv(f: any, cookie: string, csv: string, preset = 'mango') {
@@ -21,15 +20,19 @@ async function importCsv(f: any, cookie: string, csv: string, preset = 'mango') 
   expect(job.state).toBe('completed'); return { job, preview };
 }
 for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 different-salt imported subscribed erasure removes every mapping alias and source custody${passedMappingStage ? ' after a pre-upgrade mapping cursor' : ''}`, async () => {
+  test.setTimeout(60_000);
   const sourceSalt = 'source-installation-private-contact-salt-123456';
   const destinationSalt = 'destination-installation-private-contact-salt-123456';
   const email = 'subscribed-erasure@example.test', survivor = 'independent-survivor@example.test';
   const when = new Date(Date.now() - 60_000).toISOString();
+  const evidence = { timeZone: 'America/Chicago', source: 'Private location survey reference', recordedAt: when };
   const source = await invitationRuntime({ contactHashSalt: sourceSalt });
   let exported = '';
   try {
     const cookie = await source.bootstrap();
     await importCsv(source, cookie, `Email Address,OPTIN_TIME,CONFIRM_TIME\n${email},${when},${when}\n${survivor},${when},${when}`, 'csv-subscribed');
+    const contact = await source.db.prepare('SELECT id FROM contacts WHERE email=?').bind(email).first<{id:string}>();
+    expect((await source.call(`/api/contacts/${contact!.id}/email-time-zone`, { cookie, method: 'PATCH', body: { evidence } })).status).toBe(200);
     const response = await source.call('/api/audience/export', { cookie }); expect(response.status).toBe(200); exported = await response.text();
   } finally { await source.close(); }
   const f = await invitationRuntime({ contactHashSalt: destinationSalt });
@@ -38,6 +41,15 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
     const { job, preview } = await importCsv(f, cookie, exported);
     const contact = await f.db.prepare('SELECT id,email_status FROM contacts WHERE email=?').bind(email).first<any>();
     expect(contact.email_status).toBe('subscribed');
+    if (!passedMappingStage) {
+      const endDate = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      const holdout = await f.call('/api/settings/global-holdout', {cookie, method: 'PUT', body: {percentage: 25, endDate}});
+      expect(holdout.status).toBe(200);
+    }
+    const storedEvidence = (address: string) => f.db.prepare(`SELECT email_time_zone AS timeZone,
+      email_time_zone_source AS source, email_time_zone_recorded_at AS recordedAt FROM contacts WHERE email=?`).bind(address).first();
+    expect(await storedEvidence(email)).toEqual({ ...evidence, recordedAt: Date.parse(when) });
+    expect(await storedEvidence(survivor)).toEqual({ timeZone: null, source: null, recordedAt: null });
     const portable = hash(`mango-audience-export-v1:${email}`), local = hash(`${destinationSalt}:${email}`), prior = hash(`${sourceSalt}:${email}`);
     // Populated prior-data aliases: the schema permits older mappings keyed by
     // the exported identity or an earlier installation authority. No application
@@ -70,7 +82,9 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
         pending = await f.db.prepare('SELECT stage,cursor,scope_json FROM audience_erasures WHERE reference=?').bind(reference).first<any>();
         return receipt;
       };
-      const mappingStage = contactErasureTables.findIndex(table => table.table === 'audience_portable_hashes');
+      // These stage numbers were persisted by the pre-integration Worker.
+      const mappingStage = 100;
+      const reconciliationStage = 133;
       while (pending.stage < mappingStage) await advance();
       expect(pending.stage).toBe(mappingStage);
       // Before this upgrade, this exact stage removed the local key and advanced
@@ -81,7 +95,7 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
         f.db.prepare("UPDATE audience_erasures SET stage=?,cursor=0,counts_json=json_set(counts_json,'$.audience_portable_hashes',1) WHERE reference=?").bind(mappingStage + 1, reference),
       ]);
       pending.stage = mappingStage + 1;
-      while (pending.stage < contactErasureTables.length) await advance();
+      while (pending.stage < reconciliationStage) await advance();
       const remaining = async () => (await f.db.prepare('SELECT count(*) AS n FROM audience_portable_hashes WHERE portable_hash=?').bind(portable).first<any>()).n;
       expect(await remaining()).toBe(aliases.length);
       expect((await f.call('/api/audience/export', { cookie })).status).toBe(503);
@@ -90,14 +104,15 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
       // its durable cursor and eventually cover aliases beyond that page.
       expect(await remaining()).toBeGreaterThan(0);
       expect(await remaining()).toBeLessThan(aliases.length);
-      expect(pending.stage).toBe(contactErasureTables.length);
+      expect(pending.stage).toBe(reconciliationStage);
       expect(pending.cursor).toBeGreaterThan(0);
     }
     const erased = await eraseHttp(f, cookie, contact.id);
     expect(erased.retainedChannels).toEqual([]);
     expect(erased.removed.audience_portable_hashes).toBe(aliases.length + 1);
+    if (!passedMappingStage) expect(erased.removed.global_holdout_contacts).toBe(1);
     const after = await dump(f.db);
-    for (const value of [email, contact.id, local, prior, portable, Buffer.from(exported).toString('base64')]) expect(after).not.toContain(value);
+    for (const value of [email, contact.id, local, prior, portable, evidence.source, Buffer.from(exported).toString('base64')]) expect(after).not.toContain(value);
     const authority = await f.db.prepare('SELECT source_identity FROM rer_portability_state WHERE id=1').first<any>();
     for (const alias of [local, ...aliases]) expect(after).not.toContain(hash(JSON.stringify([authority.source_identity, 'audience_portable_hashes', { destination_hash: alias }])));
     expect((await f.db.prepare('SELECT * FROM rer_portability_journal').all()).results).toEqual([]);

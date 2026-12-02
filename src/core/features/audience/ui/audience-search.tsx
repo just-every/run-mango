@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import type { Contact } from '@/core/app/client/lib/types';
+import type { AudiencePropertyColumns } from '../properties/columns';
 
 export type AudienceQuery = {
   field: 'email' | 'phone' | 'name' | 'property' | 'tag' | 'segment' | 'consent';
@@ -14,7 +15,7 @@ export type BulkOptions = {
   topics: { id: string; name: string; channel: 'email' | 'sms' }[];
   properties: { key: string; label: string }[];
 };
-export type AudienceSearchResult = { contacts: Contact[]; total: number; search: AudienceQuery; label: string };
+export type AudienceSearchResult = AudiencePropertyColumns & { contacts: Contact[]; total: number; search: AudienceQuery; label: string };
 const fields: { value: AudienceQuery['field']; label: string }[] = [
   { value: 'email', label: 'Email' }, { value: 'phone', label: 'Phone' },
   { value: 'name', label: 'Name' }, { value: 'property', label: 'Property value' },
@@ -56,10 +57,10 @@ export function AudienceSearch({ onResult, onBusy, onOptions, applied }: {
         : field === 'consent' ? `${channel === 'email' ? 'Email' : 'SMS'} consent` : fields.find(item => item.value === field)?.label}: ${visibleValue.trim()}`;
     setBusy(true); onBusy(true); setError('');
     try {
-      const result = await requestJson<{ contacts: Contact[]; total: number; detail?: string }>(`/api/audience/search?${params}`, { signal: controller.signal });
+      const result = await requestJson<AudiencePropertyColumns & { contacts: Contact[]; total: number; detail?: string }>(`/api/audience/search?${params}`, { signal: controller.signal });
       if (result.status >= 400) throw new Error(result.data.detail ?? 'The contact search could not be completed.');
       if (controller.signal.aborted) return;
-      onResult({ contacts: result.data.contacts, total: result.data.total, search: query, label });
+      onResult({ ...result.data, search: query, label });
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'The contact search could not be completed.');
     } finally {
@@ -79,9 +80,10 @@ export function AudienceSearch({ onResult, onBusy, onOptions, applied }: {
         <label>Search by<select value={field} onChange={event => { setField(event.target.value as AudienceQuery['field']); setValue(''); }}>
           {fields.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select></label>
-        {field === 'property' ? <label>Property key<input required list={propertiesId} value={property} maxLength={100} onChange={event => setProperty(event.target.value)} />
+        {field === 'property' ? <>
+          <label>Property key<input required list={propertiesId} value={property} maxLength={100} onChange={event => setProperty(event.target.value)} /></label>
           <datalist id={propertiesId}>{options?.properties.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</datalist>
-        </label> : null}
+        </> : null}
         {field === 'consent' ? <label>Channel<select value={channel} onChange={event => setChannel(event.target.value as 'email' | 'sms')}><option value="email">Email</option><option value="sms">SMS</option></select></label> : null}
         <label>{field === 'consent' ? 'Consent state' : field === 'segment' ? 'Saved segment' : 'Search value'}
           {field === 'segment' ? <select required value={value} onChange={event => setValue(event.target.value)}>

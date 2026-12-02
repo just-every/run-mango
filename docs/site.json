@@ -37,7 +37,7 @@
           "slug": "signup-and-consent",
           "source": "docs/signup-and-consent.md",
           "label": "Signup and consent",
-          "description": "How the hosted signup page works, what consent evidence Mango records, and how unsubscribing works."
+          "description": "How to publish signup landing pages, what consent evidence Mango records, and how unsubscribing works."
         },
         {
           "slug": "importing-contacts",
@@ -101,6 +101,19 @@
     }
   ],
   "githubOnly": [
+    {
+      "source": "ADAPTING.md",
+      "reason": "Source configuration reference for installation owners and their coding agents"
+    },
+    {
+      "source": "examples/fernleaf-field-services/README.md",
+      "reason": "Local example for source adopters"
+
+    },
+    {
+      "source": "examples/juniper-legal/README.md",
+      "reason": "Synthetic business adaptation for developers working from the source checkout"
+    },
     {
       "source": "ACCEPTANCE.md",
       "reason": "Release evidence gates for the contract clauses, for maintainers"

@@ -1,5 +1,5 @@
 import { convertTemplateTokens } from './template-tokens';
-import { parseCsv } from '@/core/features/audience/csv';
+import { csvRowError, parseCsv } from '@/core/features/audience/csv';
 import { htmlToText } from '@/core/features/campaigns/authoring-content';
 import { foreignMergeTags } from '@/core/features/campaigns/message-content';
 import { csvHeaders, findHeader, historyHeaders, type ArchivePart } from './archive-parts';
@@ -37,7 +37,7 @@ export function reviewContent(parts: Array<{ entry: ArchiveEntry; part: ArchiveP
   for (const { entry } of parts.filter(item => item.part.kind === 'emails')) {
     const summary: ContentFileSummary = { path: entry.path, kind: 'emails', rows: 0, created: 0, duplicates: 0, skipped: 0, rejected: 0, rejectedRows: [] };
     files.push(summary);
-    let rows: Array<Record<string, string>>;
+    let rows: ReturnType<typeof parseCsv>;
     try { rows = parseCsv(entry.text!); }
     catch (error) {
       summary.rows = summary.rejected = Math.max(0, nonEmptyLines(entry.text!) - 1);
@@ -51,7 +51,7 @@ export function reviewContent(parts: Array<{ entry: ArchiveEntry; part: ArchiveP
     summary.rows = rows.length;
     for (const [index, row] of rows.entries()) {
       const line = index + 2;
-      if (row.__parse_error) { summary.rejected++; summary.rejectedRows.push({ row: line, reason: row.__parse_error }); continue; }
+      if (row[csvRowError]) { summary.rejected++; summary.rejectedRows.push({ row: line, reason: row[csvRowError] }); continue; }
       const cells = new Set(Object.values(row).map(value => value.trim().toLowerCase()).filter(Boolean));
       const key = [...content.keys()].sort().find(name => cells.has(name));
       const title = (titleKey ? row[titleKey] : '')?.trim() ?? '', subject = (subjectKey ? row[subjectKey] : '')?.trim() ?? '', sentAt = (sentKey ? row[sentKey] : '')?.trim() ?? '';

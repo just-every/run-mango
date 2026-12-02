@@ -8,10 +8,10 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 35 | 183 | 89 | 307 |
+| Core | 39 | 198 | 70 | 307 |
 | Agent surface | 0 | 0 | 9 | 9 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 35 | 183 | 98 | 316 |
+| Full target | 39 | 198 | 79 | 316 |
 
 Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542bc` (25 October 2026). STORE-006, AUD-002, CAMP-005, CONT-030 and PUB-001 were restored to done, and the AUD-006, CONT-013, DATA-001, DESIGN-004, INT-007 and PUB-006 rows rechecked, from the code and tests at commit `5562157b3f0d16fa007d9853ef957262ffe6d19f` (2 November 2026) by ct judge ct-judge-mango-restore-20261102-0845 against push Verify 41350719203. The CONT-013 row was rechecked from the code and tests at commit `041c8774846492d19701f319d5ba0d1ccfbc8020` (2 November 2026) by ct judge ct-judge-mango-cont013-fix2-20261102-1710 against push Verify 41483647383. BUILD-008 was rechecked from the code and tests at commit `188b2fc8ccc0e6d889873cd34432dd25241e86ff` (4 November 2026), with all five acceptance outcomes exercised by its focused native journey; the status candidate retains those source and test bytes. The INT-007 row was judged done from the code and tests at commit `8d0dd13a2484cc2d4d1fbbfba9a94c11772657fd` (4 November 2026) by ct judge ct-judge-mango-int007-20261104-1930, accepted on landing behind the guarded lander's exact-SHA push Verify. REPORT-004 was exercised through its registered native results journey from the code and tests at commit `797f9ba04919493fb2c5418609243400882f96f8` (4 November 2026); this status candidate retains those source and test bytes. CONT-011 was exercised through its registered segments journey and authenticated merge routes from the code and tests at commit `004a433fa788698e3fb07d64af1a69f78a521a97` (5 November 2026); this status candidate retains those source and test bytes. Recorded SMS states establish merge ordering without claiming SMS transport or carrier registration. AUD-010 was exercised through its native registered segments journey on this cloud candidate, including the audience derivation code saved in commit `9df269d34f008ad08bc4d4d59ae51bbb1cbbb057` (6 November 2026) and the completed condition and display-door proof. The fleet receipt identifies the exact final candidate and its local run; acceptance text and earlier judgments are unchanged. Field proof register: 13 rows; 0 passed, 0 failed, 13 not run.
 
@@ -839,7 +839,7 @@ Core · published · **partial** · Rules D-1, D-3
 1. Each step stores its IANA time zone and resolved UTC instant.
 2. A nonexistent or ambiguous daylight-saving local time is rejected until an unambiguous instant is chosen.
 3. The default resolves the operator-selected local time in the store time zone.
-4. Local dates use the configured IANA store zone independently of the browser zone, and resolved UTC fields are read-only; the deadline defaults to 23:59 on the chosen local day.
+4. Local dates use the configured IANA store zone independently of the browser zone, and resolved UTC fields are read-only. The deadline defaults to 23:59 on the chosen local day unless the installation configures another local time.
 5. UI and API refuse nonexistent and ambiguous times, including non-hour daylight-saving transitions.
 6. Existing clients may still supply an explicit instant with its IANA zone; supplied local and UTC values must agree.
 
@@ -895,7 +895,7 @@ Core · published · **done** · Rules D-1, D-3
 **Requirement.** Steps never begin sending after their send-by deadline.
 
 **Acceptance.**
-1. Each step has a send-by instant defaulting to the end of its scheduled local day.
+1. Each step has a send-by instant. When omitted, the editor and API use the installation's send-by time on the scheduled local day, or 23:59 if no time is configured. An explicit deadline must be later than the send instant.
 2. A recipient-step not handed off by that instant is skipped with a deadline-passed reason.
 3. A step whose deadline passed before dispatch begins sends nothing.
 
@@ -1732,7 +1732,7 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-ACCESS-004, BASE-AUDI
 
 #### OPER-005 — Separation of approval
 
-Core · target · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007
+Core · target · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007
 
 **Requirement.** The optional separation-of-approval policy requires another eligible operator to approve a campaign or activate a flow or form last edited by the requester. A binding agent approval or activation carries commitment; company policy decides its disposition.
 
@@ -1741,8 +1741,8 @@ Core · target · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007
 2. A different operator with approval rights can approve or activate that revision.
 3. Approval requests notify approvers by email and in the app, linking to the exact revision.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/campaign-approval-policy.journeys.ts`
+**Gap.** The owner can opt in to campaign separation. A local journey checks the last editor’s refusal, the exact revision from the Decision Desk and owner-provider email through sign-in, and approval by a different operator. Backup and restore retain the setting, last editor and request audit. Installation-specific notification jobs are listed as excluded from the archive. Flow and form separation and agent approval policy remain unimplemented. Real-provider delivery remains unverified.
 
 #### OPER-006 — Single sign-on and deprovisioning
 
@@ -1803,12 +1803,12 @@ Core · target · **partial** · Rules D-2
 3. Campaigns and flows name their sending topic; eligibility checks both that topic and its channel, and unsubscribe-all remains available.
 4. After a preference-center topic withdrawal, the next campaign excludes that topic while another permitted topic still reaches the contact.
 
-**Evidence.** `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/integrations/contacts.ts` · `src/core/features/lifecycle/email-consent-scope.ts`
-**Gap.** Scoped subscriber sync stores deduplicated tags without granting consent, and maintains saved integration lists. Topic preference-center acceptance and general tag-driven segmentation remain unmet.
+**Evidence.** `tests/go-live/sync-integrations.journeys.ts` · `src/core/features/integrations/contacts.ts` · `src/core/features/lifecycle/email-consent-scope.ts` · `tests/go-live/subscriber-preferences.journeys.ts`
+**Gap.** Scoped subscriber sync stores deduplicated tags without granting consent, and maintains saved integration lists. The sent-message preference journey proves email campaign topic withdrawal and continued eligibility for a separately consented topic. Flow topic permissions and general tag-driven segmentation remain unproved.
 
 #### CONT-016 — Preference center
 
-Core · target · **missing** · Cites BASE-PUBLIC-001 · Rules D-2
+Core · target · **done** · Cites BASE-PUBLIC-001 · Rules D-2
 
 **Requirement.** A recipient uses the preference link in a marketing message without signing in to control only their own preferences.
 
@@ -1818,8 +1818,8 @@ Core · target · **missing** · Cites BASE-PUBLIC-001 · Rules D-2
 3. The page reveals no other contact.
 4. After a topic change and 30-day pause confirmed from a sent-message link, following campaigns record topic-unsubscribed and paused-by-recipient exclusions.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/subscriber-preferences.journeys.ts` exercises a sent email’s private link, read-only scanner fetch, explicit per-recipient confirmation, installation isolation, attributed unsubscribe-all, and later review and dispatch exclusions. `tests/portability.spec.ts` compares all preference fields across native export and restore.
+**Gap.** None.
 
 #### CONT-017 — Contact profile and event timeline
 
@@ -2262,7 +2262,7 @@ Core · target · **missing** · From AUD-009 · Rules D-2
 
 #### CAMP-013 — Recipient-local send time
 
-Core · target · **missing** · Rules D-1, D-3
+Core · target · **done** · Rules D-1, D-3
 
 **Requirement.** Campaigns can schedule in each recipient’s evidenced local time.
 
@@ -2271,8 +2271,8 @@ Core · target · **missing** · Rules D-1, D-3
 2. Recipients without a known zone use the store zone and review counts them.
 3. Approval is at least 26 hours before the earliest recipient-local instant, or review names the zones that will be missed; dispatch starts with the earliest zone.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/recipient-local.journeys.ts` — “[CAMP-013] email hands off at the approved local time in each recipient zone”
+**Gap.** Local email journey records evidence on the contact page, counts missing and stale evidence, requires renewed confirmation when the 26-hour warning changes, and verifies staggered provider handoffs after a post-approval contact edit. No hosted provider run.
 
 #### CAMP-014 — Pause and resume
 
@@ -2290,7 +2290,7 @@ Core · target · **partial** · Cites BASE-OPS-005 · Rules D-1, D-3
 
 #### CAMP-015 — Marketing calendar
 
-Core · target · **missing** · Rules D-1, D-3
+Core · target · **partial** · Rules D-1, D-3
 
 **Requirement.** A calendar exposes planned marketing pressure and preserves scheduled-revision control.
 
@@ -2300,8 +2300,8 @@ Core · target · **missing** · Rules D-1, D-3
 3. Each day shows contact pressure and prospective AUD-004 exclusions.
 4. Dragging a scheduled campaign opens a new CAMP-007 draft revision while its approved revision remains active.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/campaign-calendar.journeys.ts`
+**Gap.** The Campaigns week and month views place approved scheduled steps and recorded sends on newsletter-local dates. Moving a step opens an unapproved replacement draft, retains its saved content and linked blocks, and leaves the approved revision and schedule active. Live-flow volume estimates, configured US retail dates, daily contact pressure and prospective AUD-004 exclusions remain open.
 
 #### CAMP-016 — Follow-up to non-engaged recipients
 
@@ -2319,7 +2319,7 @@ Core · target · **partial** · Rules D-1, D-3
 
 #### CAMP-017 — Recurring and RSS-to-email campaigns
 
-Core · target · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007 · Rules D-1, D-3
+Core · target · **partial** · Cites BASE-AGENT-006, BASE-AGENT-007 · Rules D-1, D-3
 
 **Requirement.** Campaigns can recur or derive new editions from feeds while preserving authorized revision scope. An agent’s recurrence or activation call carries standard for draft preparation and external for sending, with money for provider spend; the company’s policy decides the call.
 
@@ -2328,8 +2328,8 @@ Core · target · **missing** · Cites BASE-AGENT-006, BASE-AGENT-007 · Rules D
 2. A person can require approval of each instance or authorize recurrence from one exact audience rule and template; any changed audience or template needs a new authorization and all CAMP-004 checks still pass.
 3. In an RSS fixture two new items produce a draft containing both; under a company policy that permits the authorized recurrence the next unchanged instance sends, while a changed template is held under that policy.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/recurrence.journeys.ts`
+**Gap.** Local operator UI and scheduled Worker coverage for daily, weekly and monthly drafts, daylight-saving transitions, replay, missed sends, individual approval and restoration. Feed intake, pre-authorized recurrence and the agent action are outstanding.
 
 #### CAMP-018 — Duplicate a campaign
 
@@ -2412,8 +2412,8 @@ Core · target · **partial**
 7. Allowed hosts still pass every MSG-006 inspection: redirects are followed, and private-network or unreachable destinations block.
 8. A fresh connected-store fixture sends catalog, social, email-contact and phone-contact links without a settings change; an unlisted subdomain blocks until explicitly allowed, and deceptive suffixes remain blocked.
 
-**Evidence.** `tests/go-live/content-checks.journeys.ts` · `tests/go-live/content-hosts.ts` · `tests/portability.spec.ts`
-**Gap.** Fresh installations list deployment, conservative social defaults and genuine configured connection hosts with sources. Exact and explicit wildcard matching stays shared; durable operator removals survive catalog sync, review allowances retain source/operator/campaign, and source changes are audited. Existing explicit policies remain explicit. Acceptance remains unmet: Shopify does not store primary/additional storefront or catalog image domains; product/social blocks (BUILD-001), brand kit (BUILD-003), Shopify disconnect and flow activation are absent. The existing store-owned editor help incorrectly describes implicit subdomain matching and is not changed in this writer. Social vocabulary approval is pending.
+**Evidence.** `tests/go-live/content-checks.journeys.ts` · `tests/go-live/content-hosts.ts` · `tests/go-live/brand-kit.journeys.ts` · `tests/portability.spec.ts`
+**Gap.** Fresh installations list deployment, conservative social defaults and genuine configured connection hosts with sources. Exact and explicit wildcard matching stays shared; durable operator removals survive catalog sync, review allowances retain source/operator/campaign, and source changes are audited. Existing explicit policies remain explicit. Saved brand website, logo and social hosts appear with their source and respect durable exclusions. Brand host source changes are audited with the operator who saved the kit. Acceptance remains unmet: Shopify does not store primary/additional storefront or catalog image domains; product/social blocks (BUILD-001), Shopify disconnect and flow activation are absent. Social vocabulary approval is pending.
 
 #### MSG-015 — Allow a blocked host from review
 
@@ -2506,7 +2506,7 @@ Core · target · **partial** · Cites BASE-PUBLIC-002 · Rules D-2
 
 #### FORM-002 — Popups, flyouts and full-page forms
 
-Core · target · **missing** · Cites BASE-ACCESSIBILITY-001, BASE-PUBLIC-002 · Rules D-2
+Core · target · **partial** · Cites BASE-ACCESSIBILITY-001, BASE-PUBLIC-002 · Rules D-2
 
 **Requirement.** Operators build and display branded growth forms through the storefront carrier appropriate to their site.
 
@@ -2518,12 +2518,12 @@ Core · target · **missing** · Cites BASE-ACCESSIBILITY-001, BASE-PUBLIC-002 �
 5. Forms load asynchronously without layout shift, contain focus while open and close on Escape under the shared accessibility bar.
 6. An exit-intent journey displays once, submits, shows success and remains hidden after reload.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/signup-popup.journeys.ts`
+**Gap.** Operators can publish a desktop exit-intent newsletter popup using an asynchronous script for exact allowed origins, with a configurable dismissal period and browser-local signup suppression. The Chromium storefront journey covers focus containment, Escape, double opt-in and reload suppression at a test mail edge. Remaining: visual builder and brand kit, other form types, other targeting rules and storefront carriers, and suppression of identified subscribers.
 
 #### FORM-003 — Multi-step capture and incentives
 
-Core · target · **missing** · Rules D-2
+Core · target · **partial** · Rules D-2
 
 **Requirement.** Multi-step forms collect permission and release a promised incentive only after recipient confirmation.
 
@@ -2533,12 +2533,12 @@ Core · target · **missing** · Rules D-2
 3. A fake or unconfirmed address receives no incentive; a repeat recipient receives the same code rather than another.
 4. A two-step journey leaves both channels pending, shows/emails the code only after confirmation and issues no second code on repeat.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/signup-guide.journeys.ts`
+**Gap.** The hosted email form collects consent before optional name fields. Local browser proof covers pending refusal, the private PDF download after explicit confirmation, and one entitlement across repeat signup and confirmed resubscription. SMS and typed properties or interests in the second step, discount codes, and the combined two-channel journey remain open.
 
 #### FORM-004 — Landing pages
 
-Core · target · **missing** · Cites BASE-PUBLIC-001 · Rules D-2
+Core · target · **partial** · Cites BASE-PUBLIC-001 · Rules D-2
 
 **Requirement.** Branded hosted growth pages support a campaign’s capture task, without becoming a general website builder.
 
@@ -2548,12 +2548,12 @@ Core · target · **missing** · Cites BASE-PUBLIC-001 · Rules D-2
 3. Each page carries its form, privacy-policy link and sender identity; a lead-magnet file becomes available only after confirmation.
 4. A waitlist journey on a custom subdomain confirms a visitor and reads the file; the same file is not found before confirmation.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/landing-signup.journeys.ts` exercises operator publishing, public signup on a locally configured subdomain, landing-page consent attribution, and PDF access only after affirmative email confirmation. `tests/portability.spec.ts` covers local export and restore of pages, capture links, and PDF bytes.
+**Gap.** The deployed origin or configured custom hostname serves the page. Live custom-subdomain DNS and automatic TLS remain unverified.
 
 #### FORM-005 — Form performance and tests
 
-Core · target · **missing** · Rules D-2
+Core · target · **partial** · Rules D-2
 
 **Requirement.** A form reports its own acquisition funnel and compares deliberate variants without premature winner claims.
 
@@ -2562,12 +2562,12 @@ Core · target · **missing** · Rules D-2
 2. Copy, incentive and timing variants use a predeclared winner metric under EXP-005.
 3. An equal-session two-variant journey reads separate views, submissions and confirmations, and names no winner before the evidence threshold.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/signup-forms.journeys.ts` · `tests/go-live/embed-origin.journeys.ts` · `tests/portability.spec.ts` · `src/core/features/insights/signup-forms-report.ts`
+**Gap.** Hosted email funnel, confirmed returns, hourly refusal reasons and later qualifying purchasers are grouped by device, page and source. The local browser journeys check equal headline views, separate counts, the evidence threshold and exclusion of blocked embeds. Backup restoration retains late signup attribution beyond the experiment window. Incentive and timing variants and additional form carriers remain open.
 
 #### FORM-006 — Referral program
 
-Core · target · **missing** · Rules D-2
+Core · target · **done** · Rules D-2
 
 **Requirement.** Confirmed referrals can unlock the operator’s chosen milestone reward.
 
@@ -2577,8 +2577,8 @@ Core · target · **missing** · Rules D-2
 3. Self-referrals, disposable domains and unconfirmed referrals do not count.
 4. Three qualifying referrals unlock the fixture milestone and send one reward email; an unconfirmed fourth and self-referral add nothing.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/audience-import/referrals.spec.ts` · `tests/go-live/referral-link.journeys.ts` · `tests/portability.spec.ts`
+**Gap.** The local browser follows a reader's share link through hosted signup and confirmation. Operator and public routes exercise reward delivery at the test transport boundary, installation isolation and archival restoration. Hosted provider delivery remains unverified.
 
 #### FORM-007 — Abuse resistance
 
@@ -2661,8 +2661,8 @@ Core · target · **partial** · From FORM-008 · Cites BASE-ROLE-001, BASE-AUDI
 4. Key configuration is all-or-nothing; the documented challenge protocol bounds token length and verification time and checks action and hostname.
 5. The carrier journey reads new-form defaults, allowed/denied toggles, activity and failed token replay.
 
-**Evidence.** `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-capacity-journey.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/portability.spec.ts`
-**Gap.** Hosted/kiosk challenge defaults, toggles, token replay and missing-key warning are exercised. Popup/flyout/full-page/landing carriers and their provisioning proof remain open; RL-103 preserves all those obligations.
+**Evidence.** `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-capacity-journey.ts` · `tests/go-live/signup-popup.journeys.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/portability.spec.ts`
+**Gap.** Hosted and kiosk challenges retain their defaults. The desktop popup defaults to verification even when hosted verification is off, blocks intake and surfaces a Home warning when keys are missing, and restricts changes to Owners and Admins with audit. The server proof covers expired, missing and replayed tokens at a test network boundary. Flyout, full-page and landing carriers and hosted provisioning proof remain open under RL-103.
 
 #### FORM-009 — Kiosk and event forms
 
@@ -2695,8 +2695,8 @@ Core · target · **partial** · Cites BASE-OPS-004, BASE-AUDIT-001 · Rules D-2
 5. Each hour with refusals has one activity summary with counts by form and reason and no addresses.
 6. The over-limit and fourth-destination journeys read the appropriate response and report, Home and activity counts for both cases.
 
-**Evidence.** `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-refusal-screens.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/sync-integrations.journeys.ts` · `tests/go-live/activity-log.ts`
-**Gap.** Hosted/kiosk errors, retained entries, generic destination acknowledgment, Home and activity are exercised. FORM-005’s per-form report remains required and unbuilt under RL-104; Settings counts do not replace it. Other growth carriers remain open.
+**Evidence.** `tests/go-live/shared-kiosk.journeys.ts` · `tests/go-live/signup-refusal-screens.ts` · `tests/audience-import/signup-security.spec.ts` · `tests/audience-import/signup-reservation-clock.spec.ts` · `tests/go-live/sync-integrations.journeys.ts` · `tests/go-live/activity-log.ts` · `tests/go-live/signup-forms.journeys.ts`
+**Gap.** Hosted/kiosk errors, retained entries, generic destination acknowledgment, Home and activity are exercised. Insights now reports hosted email allowance refusals by UTC hour and reason. The per-form Insights report for kiosk and other growth carriers remains open.
 
 ### Segments and predictions
 
@@ -2720,7 +2720,7 @@ Core · target · **partial**
 
 #### SEG-002 — Live membership
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Live segment changes can drive flows and preserve unavailable-source truth.
 
@@ -2730,8 +2730,8 @@ Core · target · **missing**
 3. A stale or unavailable source makes its rule unavailable rather than an empty audience.
 4. A qualifying order enters a repeat-buyer segment once, emits one entry event and enrolls its listening flow once.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/audience-controls/segments.spec.ts` and `tests/audience-controls/live-membership.ts` exercise the saved-member list, segment search, native scheduled entry and exit, replay and contact activity.
+**Gap.** FLOW-002 enrollment from segment entry remains unimplemented. The five-minute window is exercised locally with seeded orders. Hosted scheduling and SCALE-001 capacity remain unverified.
 
 #### SEG-003 — RFM and lifecycle stages
 
@@ -2780,7 +2780,7 @@ Core · target · **missing**
 
 #### SEG-006 — Campaign and flow activity conditions
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Campaign and flow activity conditions retain named message identities and original engagement times.
 
@@ -2792,8 +2792,8 @@ Core · target · **missing**
 5. A seeded campaign’s received-but-not-clicked cohort and link-2 cohort are exact, and no-clicks across five campaigns selects exactly those contacts.
 6. Imported named campaigns and links behave identically at original click times; the Mailchimp granular history fixture matches named clickers and imported opens satisfy no engagement condition.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/audience-controls/segments.spec.ts` and `tests/audience-controls/campaign-activity-journey.ts` exercise saved segments, draft estimates, campaign review and dispatch. Approval freezes the exact delivered-without-click, second-link and no-clicks-across-five recipients. The journey also verifies installation isolation, saved identity labels and click history after contact merge. `tests/portability.spec.ts` verifies a saved link segment still matches its clicker after upgrade and restore.
+**Gap.** Native sent, delivered, human click, no recorded human click after a send, and specific revision-link selection are implemented. Open estimates, flow and flow-message conditions, explained engagement levels and named imported campaign/link matching remain open.
 
 ### Email builder and content
 
@@ -2827,15 +2827,15 @@ Core · target · **partial** · Cites BASE-DATA-001 · Rules D-1
 
 #### BUILD-003 — Brand kit
 
-Core · target · **missing** · Cites BASE-DATA-004 · Rules D-1
+Core · target · **partial** · Cites BASE-DATA-004 · Rules D-1
 
 **Requirement.** The brand kit holds logo, colors, fonts (with email-safe fallback stacks), button style, link color, footer and social links. Given the store's website address, Mango can propose a brand kit by fetching that page once on the operator's request and extracting logo, colors and fonts for the operator to accept or edit. New templates, forms and landing pages start from the kit; changing the kit never alters saved or approved revisions. The kit's website and social link hosts join the allowed link hosts (MSG-014).
 
 **Acceptance.**
 1. proposing a kit from a test storefront page at the network edge yields its logo and two colors for review, and accepting it styles a new template.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/brand-kit.journeys.ts` · `tests/portability.spec.ts`
+**Gap.** Owner/Admin Settings saves manual defaults or suggestions from one public HTTPS HTML page. The local Worker journey verifies storefront extraction, operator review and application to new campaign drafts and draft flow emails started from built-in templates. Saved templates, flow email copies and approved campaign HTML/text retain their original content. Native export and restore preserve all kit fields. Forms and landing pages do not yet start from the kit. Hosted storefront behavior is unverified.
 
 #### BUILD-004 — Reusable blocks
 
@@ -2863,7 +2863,7 @@ Core · target · **missing** · Rules D-1
 
 #### BUILD-006 — Dynamic product content
 
-Core · target · **missing** · Rules D-1
+Core · target · **partial** · Rules D-1
 
 **Requirement.** At hand-off, product blocks render the trigger’s cart or checkout items with image, title, variant, quantity and current price, the viewed product, or connected-catalog recommendations: bestsellers, new arrivals, recently viewed, frequently bought together and purchase-history personalization. Unpublished or out-of-stock items are omitted. An empty result hides the block or skips the message as chosen. MSG-006 and MSG-014 govern links and images, including connected storefront and asset hosts; a disallowed item is omitted and counted with its reason. Operators can also select products under BUILD-011.
 
@@ -2873,8 +2873,8 @@ Core · target · **missing** · Rules D-1
 3. Each recommendation mode reads the connected catalog at hand-off; unpublished items and disallowed image or link hosts are omitted and counted.
 4. With no remaining item, the chosen hide-or-skip behavior applies.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/bestseller-grid-journey.ts`
+**Gap.** The newsletter builder ranks up to six Shopify products by recorded units from qualifying orders in the preceding 90 days. The local provider fixture exercises live price refresh, stock, publication and host exclusions, HTML and plain text, and both empty-grid outcomes after approval. It also exercises catalog outage refusal for email test sends while SMS test sends remain available. A product sync records storefront and image hosts for the verified Shopify shop, including after a restore. Cart and checkout items, viewed products, new arrivals, recently viewed, frequently bought together, purchase-history personalization and live provider acceptance remain unproved.
 
 #### BUILD-007 — Coupons
 
@@ -3169,7 +3169,7 @@ Core · target · **missing** · Rules D-2, D-3
 
 #### FLOW-012 — Flow library
 
-Core · target · **missing** · Rules D-2, D-3
+Core · target · **partial** · Rules D-2, D-3
 
 **Requirement.** The flow library installs explained editable lifecycle journeys as drafts.
 
@@ -3179,8 +3179,8 @@ Core · target · **missing** · Rules D-2, D-3
 3. Cart, browse, restock and price-drop flows are not blocked by campaign sends.
 4. The abandoned-checkout draft contains three messages, an order goal and seven-day relevance, with volume calculated from seeded checkout events.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/flow-starters.journeys.ts` — “[FLOW-012] lifecycle starters estimate recent volume and save editable drafts without delivery authority.” The Flows page loads editable welcome and abandoned-checkout starters with explained timings. Trailing seven-day estimates use this installation’s email confirmations and recorded checkout abandonments. Signed WooCommerce replays leave the estimate unchanged, and a separate installation has its own counts and drafts. The checkout draft reloads with three emails, an edited preheader, an order goal and seven-day relevance. Saving creates no enrollments, dispatches or mail handoffs. `tests/portability.spec.ts` compares the complete checkout draft graph through native export and restore.
+**Gap.** The remaining starters, frequency settings and 30-day skip counts, frequency behavior during execution, and activation remain open.
 
 #### FLOW-013 — Flow analytics and path inspection
 
@@ -3243,15 +3243,15 @@ Core · target · **missing** · Cites BASE-DATA-001 · Rules D-2, D-3
 
 #### EXP-001 — Campaign A/B tests
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** A campaign can test two to eight variants of subject, preheader, sender name, content or send time on a test portion (for example 20 per cent) for a set duration, then send the winner to the rest. Every variant is part of the approved revision. The winner metric is click rate, placed-order rate or revenue per recipient (open rate only as a labeled estimate, RESULT-002), declared before sending with its evidence threshold (EXP-005); if no variant clears it by the deadline, the pre-chosen default variant sends.
 
 **Acceptance.**
 1. a three-variant subject test sends to the test portion, picks the winner by the declared rule, and sends it to the remainder before the step deadline; a test with no clear winner sends the default and says why.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/subject-test.journeys.ts` exercises saved subject previews, a default-subject test email, a three-subject approval, frozen recipients, provider retry, timed Queue rollout of the observed leader or declared default, and archive restoration of the variant configuration, assignments and result.
+**Gap.** Single-email campaigns support subject variants and an observed click-rate threshold. Preheader, sender name, content, send-time variants, additional metrics and EXP-005 statistical evidence remain open.
 
 #### EXP-002 — Multivariate tests
 
@@ -3279,27 +3279,27 @@ Core · target · **missing**
 
 #### EXP-004 — Global holdout
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** An owner can set an installation-wide holdout (for example 5 per cent of subscribers for 90 days) excluded from all marketing campaigns and flows, to measure the overall incremental revenue of marketing. Holdout members keep their consent and are never shown as unsubscribed.
 
 **Acceptance.**
 1. a review excludes the holdout members with the global-holdout cause, and the overview report shows revenue per contact for holdout and messaged groups.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/global-holdout.journeys.ts` · `tests/portability.spec.ts`
+**Gap.** Owners set a percentage and UTC end date. Campaign review names the exclusion and dispatch rechecks queued recipients. The exclusion survives contact merges during the holdout. Insights reports observed net USD revenue per contact in the original held-out and marketing-eligible cohorts, excluding merged and erased identities. Local proof uses a captured mail transport and seeded orders. Remaining: marketing flow delivery and its acceptance.
 
 #### EXP-005 — Honest test statistics
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Every experiment states its method (two-proportion test or Bayesian probability to beat control), sample size, observed difference, interval, and the minimum detectable effect it was powered for; a sample-size calculator runs before sending. No variant is labeled a winner below the declared threshold, and stopping early is allowed only by a rule declared before sending.
 
 **Acceptance.**
 1. an experiment with too few conversions reports "no reliable difference" with its interval rather than a winner.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `src/core/features/insights/signup-copy-results.ts` · `tests/go-live/signup-forms.journeys.ts`
+**Gap.** The hosted headline comparison declares its effect size, sample, outcome window and interval, and the local browser journey verifies its under-threshold result. Campaign and other experiment types remain open.
 
 #### EXP-006 — Send-time optimization
 
@@ -3609,8 +3609,8 @@ Core · target · **partial**
 2. Attributed USD revenue is split between campaigns and flows, and incremental revenue measured by a holdout is labelled separately.
 3. The page also compares list growth by source, clicks, conversions, deliverability health, provider cost and top campaigns and flows; PROP-008 forecasts are never results.
 
-**Evidence.** `tests/campaign-results/results.journeys.ts` · `tests/campaign-results/overview-journey.ts`
-**Gap.** The overview separates forecasts from recorded results and shows campaign engagement, attribution, growth, provider facts and costs. Flow and holdout figures are visibly unavailable. Remaining: flow and holdout acceptance, including measured incremental revenue and top-flow comparisons.
+**Evidence.** `tests/campaign-results/results.journeys.ts` · `tests/campaign-results/overview-journey.ts` · `tests/go-live/global-holdout.journeys.ts`
+**Gap.** The overview separates forecasts from recorded results and shows campaign engagement, attribution, growth, provider facts and costs. It reports observed net USD order revenue per contact for global holdout cohorts separately from attribution. Remaining: flow acceptance, measured incremental revenue and top-flow comparisons.
 
 #### REPORT-002 — Campaign and flow performance tables
 
@@ -4457,7 +4457,7 @@ Core · target · **missing** · Rules D-2
 
 #### PUB-004 — Direct sponsorships
 
-Core · target · **missing** · Rules D-2
+Core · target · **done** · Rules D-2
 
 **Requirement.** Creators book and report direct sponsorships in their newsletters.
 
@@ -4465,8 +4465,8 @@ Core · target · **missing** · Rules D-2
 1. A booking calendar shows available campaign/issue slots; booking a slot inserts that sponsor block into the chosen draft.
 2. Sponsor clicks are tracked and the shareable sponsor report lists the issue’s recorded clicks.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/go-live/sponsorships.journeys.ts` books a dated slot in Campaigns, rejects duplicates and edits that remove the disclosure, tracking or email step, then approves and sends via the local mail edge. The Insights CSV counts the issue's human sponsor clicks, including when a catalog link uses the same destination. An independent installation has no report until private export and restoration reproduce it.
+**Gap.** Hosted mail delivery is outside this local evidence.
 
 #### PUB-005 — Paid signup page and payer consent
 

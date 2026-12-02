@@ -1,4 +1,5 @@
 import {propertyDefinitions} from './properties/read';
+import { audiencePropertyColumns } from './properties/columns';
 import {validatePropertyFields,editContactProperties} from './properties/write';
 import {PropertyError} from './properties/types';
 import {programme} from '@/core/features/sms/policy';
@@ -18,6 +19,7 @@ import { readJson } from '@/core/api/input';
 
 import type { createAudienceService } from './service';
 import { readContactTimeline } from './contact-timeline';
+import { isIanaTimeZone } from '@/core/features/lifecycle/schedule';
 import { recordActivity } from '@/core/features/auth/activity-record';
 import { hasPermission } from '@/core/features/auth/permissions';
 import { contactPrivacyRole } from '@/core/features/auth/response-privacy';
@@ -30,8 +32,24 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
   const erasure=createContactErasure(database,platform.config.contactHashSalt,{ASSETS_BUCKET:environment.ASSETS_BUCKET});
   const routes = new Hono<{Variables:AuthVariables}>();
 
-  routes.get('/audience', async (context) => context.json({ contacts: await service.list() }));
-  routes.get('/contacts/consent',async c=>{const description=await loadSignupDescription(platform);return c.json({...description,mode:await loadOptInMode(database,'manual'),sms:description.sms?{...description.sms,available:true,category:programme(platform).category}:{available:false,detail:platform.config.modules.sms.enabled?'SMS transport is unavailable.':platform.config.modules.sms.detail}});});
+  routes.get('/audience', async context => {
+    const contacts = await service.list();
+    const unmasked = hasPermission(contactPrivacyRole(context.get('operator')), 'contact.unmasked');
+    const columns = unmasked ? await audiencePropertyColumns(database, contacts.map(contact => contact.id)) : {};
+    return context.json({ contacts, ...columns });
+  });
+  routes.get('/contacts/consent', async context => {
+    const description = await loadSignupDescription(platform);
+    const canEnterContact = hasPermission(contactPrivacyRole(context.get('operator')), 'contact.subscribe');
+    return context.json({
+      ...description,
+      ...(canEnterContact ? {propertyColumns: (await audiencePropertyColumns(database)).propertyColumns} : {}),
+      mode: await loadOptInMode(database, 'manual'),
+      sms: description.sms
+        ? {...description.sms, available: true, category: programme(platform).category}
+        : {available: false, detail: platform.config.modules.sms.enabled ? 'SMS transport is unavailable.' : platform.config.modules.sms.detail},
+    });
+  });
   routes.get('/contacts/search', async context => {
     const query=z.object({address:z.string().trim().min(2).max(320)}).safeParse(context.req.query());
     if(!query.success)return context.json({error:'invalid_search'},400);
@@ -82,6 +100,28 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
       if(error instanceof PropertyError)return context.json({error:error.code,property:error.key},error.status);
       return context.json({ error: 'consent_capture_failed', detail: error instanceof Error ? error.message : 'Consent capture failed.' }, 409);
     }
+  });
+  routes.patch('/contacts/:id/email-time-zone', async context => {
+    const params = readParams(context, contactParams);
+    if ('error' in params) return params.error;
+    const parsed = await readJson(context, z.object({
+      evidence: z.object({
+        timeZone: z.string().trim().min(1).max(100).refine(isIanaTimeZone, 'Choose a valid IANA time zone.'),
+        source: z.string().trim().min(1).max(200),
+        recordedAt: z.string().datetime().refine(value => {
+          const recordedAt = Date.parse(value);
+          return recordedAt >= 0 && recordedAt <= Date.now();
+        }, 'Choose an evidence date between 1970 and now.'),
+      }).strict().nullable(),
+    }).strict());
+    if ('error' in parsed) return parsed.error;
+    const {evidence} = parsed.data;
+    const result = await database.prepare(`UPDATE contacts SET email_time_zone=?,email_time_zone_source=?,
+      email_time_zone_recorded_at=?,updated_at=? WHERE id=? AND merge_lock IS NULL`)
+      .bind(evidence?.timeZone ?? null, evidence?.source ?? null, evidence ? Date.parse(evidence.recordedAt) : null,
+        Date.now(), params.data.id).run();
+    if (!result.meta.changes) return context.json({error:'contact_unavailable'},404);
+    return context.json({evidence});
   });
   routes.post('/contacts/merge', async (context) => {
     const parsed = await readJson(context, merge);

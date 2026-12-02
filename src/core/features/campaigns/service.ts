@@ -11,6 +11,9 @@ import { proposalReviewSnapshot } from './review-snapshot';
 import { authoringSourceCheck, authoringSourceStatus } from './authoring-source-status';
 import { persistedProposalClaims, projectExclusionClaims, unavailableProposalClaims } from './persisted-proposal-claims';
 import type { LinkCheckInput, blockedLinkHosts } from '@/core/features/lifecycle/link-checks';
+import type { CalendarMove } from './edit-schedule';
+import type { CalendarView } from './calendar';
+import type { SponsorshipBooking } from './sponsorships';
 
 export function createCampaignService(
   repository: ReturnType<typeof createCampaignRepository>,
@@ -93,6 +96,9 @@ export function createCampaignService(
 
     exportCsv: (actorId: string) => repository.exportCsv(actorId),
 
+    calendar: (view: CalendarView, day?: string) =>
+      repository.calendar(view, day, productConfig.storeTimezone, options.now?.() ?? new Date()),
+
     async listCampaigns(filters: CampaignFilters = {}) {
       const collection = await repository.listCampaigns(filters, options.now?.() ?? new Date());
       return { ...collection, smsEnabled:options.smsEnabled, commerceEnabled:options.commerceEnabled === true, aiEnabled:options.aiEnabled === true,
@@ -104,15 +110,20 @@ export function createCampaignService(
     },
 
     campaignDetail,
-    async editSchedule(id:string,operatorId:string) {
+    sponsorshipSlots: compositionRepository.sponsorshipSlots,
+    bookSponsorship(booking: SponsorshipBooking, actorId: string) {
+      return compositionRepository.saveDraft(booking.revisionId, {}, new Date(), true, actorId, { booking, actorId });
+    },
+    async editSchedule(id:string,operatorId:string,move?:CalendarMove) {
+      if (move) return repository.moveScheduledStep(id, move, operatorId, productConfig.storeTimezone, options.now?.() ?? new Date());
       const detail=await campaignDetail(id);if(!detail?.revision)return undefined;
       const {revision,steps,links}=detail;
-      const composition:DraftComposition={name:revision.name,emailSubject:revision.emailSubject,emailBody:revision.emailBody,emailText:revision.emailText,
+      const composition:DraftComposition={name:revision.name,emailSubject:revision.emailSubject,subjectTest:revision.subjectTest,emailBody:revision.emailBody,emailText:revision.emailText,
         preheader:revision.preheader,smsBody:revision.smsBody,senderName:revision.senderName,fromEmail:revision.fromEmail,replyToEmail:revision.replyToEmail,
         smsSender:revision.smsSender,physicalAddress:revision.physicalAddress,messageCategory:revision.messageCategory,inclusionRuleJson:revision.inclusionRuleJson,
         exclusionRulesJson:revision.exclusionRulesJson,sourceTypesJson:revision.sourceTypesJson,trackingEnabled:revision.trackingEnabled,utmPolicyJson:revision.utmPolicyJson,
         links:links.map(({label,destinationUrl})=>({label,destinationUrl})),
-        steps:steps.map(step=>({channel:step.channel as 'email'|'sms',timezone:step.timezone,scheduledAt:step.scheduledAt.toISOString(),sendByAt:step.sendByAt.toISOString(),whyThisTime:step.whyThisTime}))};
+        steps:steps.map(step=>({channel:step.channel as 'email'|'sms',timezone:step.timezone,scheduleMode:step.scheduleMode,scheduledAt:step.scheduledAt.toISOString(),sendByAt:step.sendByAt.toISOString(),whyThisTime:step.whyThisTime}))};
       return compositionRepository.editSchedule(id,composition,operatorId);
     },
 

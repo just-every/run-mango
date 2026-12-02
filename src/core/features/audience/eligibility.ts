@@ -1,13 +1,16 @@
+import { preferenceExclusions, readPreferenceRestriction, readPreferenceRestrictions, type PreferenceCampaign } from './preference-eligibility';
 import {propertyRuleIssue} from './properties/rule-validation';
-import {flattenPredicates,predicateSourceTypes} from '@/core/features/lifecycle/rules';
+import {flattenPredicates,predicateSourceTypes,productIdsFromRules} from '@/core/features/lifecycle/rules';
 import {createRuleMatcher} from './rule-matcher';
 import {segmentAvailability} from './segment-availability';
+import { audienceRuleFreshness, readAudienceRules, storeSourceType } from './audience-rule-sources';
 import {readDormancyPolicy} from './dormancy-policy';
+import {globalHoldoutReason, isContactHeldOut} from './global-holdout';
 import { contactPersonalisation } from './contact-personalisation';
 import {productCoverage,ruleCoverage,type CoverageStore} from './source-coverage';
 import {commerceExclusions} from './commerce-exclusions';
-import { productIdsFromRules, parseStructuredRules, type ExclusionRule, type FrozenCandidate, type InclusionRule } from '@/core/features/lifecycle';
-import type { CommerceSourceType, createStoreService } from '@/core/features/store/service';
+import type { ExclusionRule, FrozenCandidate, InclusionRule } from '@/core/features/lifecycle';
+import type { createStoreService } from '@/core/features/store/service';
 
 import type { Channel } from './service';
 import type { createAudienceRepository } from './repository';
@@ -17,10 +20,6 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 type AudienceRepository = ReturnType<typeof createAudienceRepository>;
 type Store = Pick<ReturnType<typeof createStoreService>, 'freshness' | 'sourceActivities' | 'sourceRecords'> & CoverageStore;
-
-function storeSourceType(sourceType: string): CommerceSourceType {
-  return (sourceType === 'browsing' ? 'browsing-event' : sourceType) as CommerceSourceType;
-}
 
 export async function selectedChannel(
   repository: AudienceRepository,
@@ -93,8 +92,10 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     return {dormant,noHistory:history.noHistory,openOnly,excluded:policy.enabled&&dormant&&!(policy.includeOpenOnly&&openOnly)};
   }
   async function recheckHandoffEligibility(input: {
+    campaignId?: string;
     contactId: string;
     dormancyPolicyJson?: string;
+    preferenceCampaign?: PreferenceCampaign;
     channel: Channel;
     sourceTypes: string[];
     productId?: string;
@@ -106,9 +107,13 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     now?: Date;
   }) {
     const now = input.now ?? new Date();
-    const matcher=createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed));
+    const matcher=createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed),input.campaignId);
     const sourceGeneration=await repository.sourceGeneration();
     if(input.inclusionRule){const issue=propertyRuleIssue(await repository.segmentPropertyDefinitions(),input.inclusionRule,input.exclusionRules??[]);if(issue)return {eligible:false as const,reason:issue.error,detail:issue.error+': '+issue.property};}
+    if (input.inclusionRule) {
+      const detail = await matcher.campaignRuleIssue(input.inclusionRule, input.exclusionRules ?? [], false);
+      if (detail) return { eligible: false as const, reason: 'campaign-activity-unavailable', detail };
+    }
     const products = input.productIds ?? (input.productId ? [input.productId] : []);
     const ruleSources=input.inclusionRule?[...flattenPredicates(input.inclusionRule),...(input.exclusionRules??[]).map(rule=>rule.predicate)].flatMap(predicateSourceTypes):[];
     const sourceTypes = [...new Set([...[...input.sourceTypes,...ruleSources].map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
@@ -120,6 +125,13 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     if (contact.mergeLock) return {eligible:false as const,reason:'contact-merging',detail:'The contact is being merged.'};
     const channelData = await selectedChannel(repository, contact.id, input.channel, now, isSuppressed);
     if (!channelData) return { eligible: false as const, reason: 'channel-not-subscribed', detail: 'Only a subscribed destination with confirmed consent is eligible for marketing.' };
+    const restriction = await readPreferenceRestriction(repository.preferenceDatabase, contact.id, input.preferenceCampaign);
+    const [preferenceReason] = preferenceExclusions(restriction, input.channel, now, input.lastMarketingAt);
+    if (preferenceReason) return { eligible: false as const, reason: preferenceReason, detail: 'A recipient marketing preference excludes this message.' };
+    const holdout = await repository.activeHoldout(now);
+    if (holdout && await isContactHeldOut(holdout, contact.id, () => repository.mergedIntoContact(contact.id, holdout.startedAt))) {
+      return { eligible: false as const, reason: globalHoldoutReason, detail: 'This contact is in the installation-wide marketing holdout.' };
+    }
     if ((await dormancy(contact.id,now,input.dormancyPolicyJson)).excluded) {
       return { eligible: false as const, reason: 'dormant', detail: 'No click, order, or consent change was recorded in the dormancy window.' };
     }
@@ -146,7 +158,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     if(sourceGeneration!==await repository.sourceGeneration()) return {eligible:false as const,reason:'source-authority-changed',detail:'Store authority changed while eligibility was being checked.',retryAt:new Date(now.getTime()+60_000)};
     if (!included) return {
       eligible: false as const,
-      reason: input.inclusionRule&&flattenPredicates(input.inclusionRule).some(predicate => predicate.sourceType === 'campaign') ? 'followup-not-eligible' : 'audience-no-longer-matches',
+      reason: input.inclusionRule&&flattenPredicates(input.inclusionRule).some(predicate => predicate.sourceType === 'campaign' && predicate.field === 'followup') ? 'followup-not-eligible' : 'audience-no-longer-matches',
       detail: 'This person is outside the saved audience conditions.',
     };
     if (exclusions.length) return {eligible: false as const, reason: exclusions[0], detail: 'This person now matches a saved audience exclusion.'};
@@ -157,33 +169,37 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         contactId: contact.id,
         destination: channelData.destination,
         country: channelData.country,
-        timeZone: channelData.timeZone,
-        timeZoneEvidenceAt: channelData.timeZoneEvidenceAt,
-        timeZoneEvidenceSource: channelData.timeZoneEvidenceSource,
+        timeZone: input.channel === 'email' ? contact.emailTimeZone ?? undefined : channelData.timeZone,
+        timeZoneEvidenceAt: input.channel === 'email' ? contact.emailTimeZoneRecordedAt ?? undefined : channelData.timeZoneEvidenceAt,
+        timeZoneEvidenceSource: input.channel === 'email' ? contact.emailTimeZoneSource ?? undefined : channelData.timeZoneEvidenceSource,
         personalisation,
       },
     };
   }
 
   async function resolveFrozenCandidates(input: {
+    campaignId?: string;
     dormancyPolicyJson?: string;
+    preferenceCampaign?: PreferenceCampaign;
     inclusionRule: unknown;
     exclusionRules: unknown[];
     sourceTypes: string[];
     channels: Channel[];
     now: Date;
   }) {
-    const parsed = parseStructuredRules(JSON.stringify(input.inclusionRule), JSON.stringify(input.exclusionRules));
+    const parsed = await readAudienceRules(repository, JSON.stringify(input.inclusionRule), JSON.stringify(input.exclusionRules));
     if (!parsed.ok) return { status: 'unavailable' as const, sourceTypes: [], detail: parsed.detail };
-    const propertyIssue=propertyRuleIssue(await repository.segmentPropertyDefinitions(),parsed.inclusion,parsed.exclusions);if(propertyIssue)return {status:'unavailable' as const,sourceTypes:[],detail:propertyIssue.error+': '+propertyIssue.property};
-    for(const predicate of [...flattenPredicates(parsed.inclusion),...parsed.exclusions.map(rule=>rule.predicate)].filter(p=>p.sourceType==='campaign')) {
-      if(!await repository.followupExists(String(predicate.value)))return {status:'unavailable' as const,sourceTypes:[],detail:'The saved follow-up audience is unavailable. Choose an existing source before review.'};
-    }
-    const products = productIdsFromRules(parsed.inclusion, parsed.exclusions);
-    const requiredSources = [...new Set([...parsed.sourceTypes.map(storeSourceType), ...(products.length ? ['order','refund'] as const : [])])];
-    const freshnessIssues = [...await store.freshness(requiredSources, input.now), ...await productCoverage(store,products,input.now), ...await ruleCoverage(store,parsed.inclusion,parsed.exclusions,input.now),...await segmentAvailability(repository,parsed.inclusion,parsed.exclusions)];
-    const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed));
-    const contacts = await repository.listContacts();
+    const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed),input.campaignId);
+    const campaignIssue = await matcher.campaignRuleIssue(parsed.inclusion, parsed.exclusions);
+    if (campaignIssue) return {status:'unavailable' as const,sourceTypes:[],detail:campaignIssue};
+    const products = parsed.products;
+    const freshnessIssues = await audienceRuleFreshness(repository, store, parsed, input.now);
+    const [contacts, preferences, holdout] = await Promise.all([
+      repository.listContacts(),
+      readPreferenceRestrictions(repository.preferenceDatabase, input.preferenceCampaign),
+      repository.activeHoldout(input.now),
+    ]);
+    const mergeSources = holdout ? await repository.mergeSourcesBySurvivor(holdout.startedAt) : undefined;
     const counts = new Map<string, number>();
     const candidates: FrozenCandidate[] = [];
     let candidateCount = 0, openOnlyCount=0;
@@ -209,7 +225,16 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
         const reason=status==='subscribed'?`${channel}-consent-or-suppression`:`${channel}-${status}`;
         counts.set(reason,(counts.get(reason)??0)+1);
       }
-      for(const reason of reasons) counts.set(reason,(counts.get(reason)??0)+1);
+      if (Object.keys(channels).length && holdout && mergeSources && await isContactHeldOut(holdout, contact.id, () => mergeSources(contact.id))) reasons.add(globalHoldoutReason);
+      const restriction = preferences.get(contact.id);
+      const preferenceReasons = new Set<string>();
+      for (const channel of input.channels) {
+        if (!channels[channel]) continue;
+        const excluded = preferenceExclusions(restriction, channel, input.now);
+        for (const reason of excluded) preferenceReasons.add(reason);
+        if (excluded.length) delete channels[channel];
+      }
+      for (const reason of new Set([...reasons, ...preferenceReasons])) counts.set(reason, (counts.get(reason) ?? 0) + 1);
       if(reasons.size || !Object.keys(channels).length) continue;
       if(inactivity.noHistory)noHistoryContactIds.push(contact.id);
       if(inactivity.dormant)dormancyIncludedContactIds.push(contact.id);

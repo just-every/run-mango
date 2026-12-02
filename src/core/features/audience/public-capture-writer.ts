@@ -6,12 +6,13 @@ import {recipientOptOutSql,recipientSuppressionSql} from './public-resubscribe-p
 import type {Database} from '@/core/platform/db/client';
 import type {consentEvidence} from './schema';
 import {manualEmailEligibility} from './manual-email-policy';
+import {signupFormCapture, type SignupFormAttribution} from './signup-form-analytics';
 
 /** Public capture records confirmed-only reconsent. All identity/profile/evidence
  * writes share the D1 transaction that checks the destination's current state. */
 export function createPublicCaptureWriter(database: Database) {
   const db = database.$client;
-  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority}) => {
+  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPageId?:string}, form?:SignupFormAttribution, referral?:string, signupGuideId?: string) => {
     const {id, contactId, destination} = evidence, now = evidence.createdAt.getTime(), occurred = evidence.occurredAt.getTime();
     const single=evidence.confirmationRequired===false;
     const manual=policy?.mode?.point==='manual' && Boolean(policy.operator) && policy.allowResubscribe===false;
@@ -47,6 +48,10 @@ export function createPublicCaptureWriter(database: Database) {
       const actor=policy.operator;
       eligible+=` AND ${senderWriteGuard} AND EXISTS(SELECT 1 FROM oa_operators n JOIN operators p ON p.id=n.id LEFT JOIN operator_product_roles r ON r.operator_id=n.id WHERE n.id=? AND n.status='active' AND ${effectiveRole} IN ('owner','admin','manager','author'))`;
       guard.push(actor.sessionId,actor.operatorId,actor.version,Date.now(),actor.operatorId);
+    }
+    if (policy?.landingPageId) {
+      eligible += ' AND EXISTS(SELECT 1 FROM signup_landing_pages WHERE id=? AND unpublished_at IS NULL)';
+      guard.push(policy.landingPageId);
     }
     const isResubscribe = manual ? '0' : `EXISTS(SELECT 1 FROM surviving_opt_outs WHERE destination_hash=? AND channel='email')
       OR EXISTS(SELECT 1 FROM contact_suppressions WHERE destination_hash=? AND channel='email')
@@ -86,12 +91,33 @@ export function createPublicCaptureWriter(database: Database) {
           occurred, evidence.confirmationRequired?1:0, evidence.confirmedAt?.getTime()??null, now, now, ...guard),
     );
     const evidenceIndex=statements.length-1;
+    if (form && !single) statements.push(signupFormCapture(db, form, id, now));
+    // Bind the offered guide only when this transaction captured new evidence.
+    if (signupGuideId) statements.push(db.prepare(`INSERT INTO signup_guide_requests(consent_evidence_id,guide_id)
+      SELECT id,? FROM consent_evidence WHERE id=? AND confirmation_required=1 AND changes()=1`).bind(signupGuideId,id));
+    if (policy?.landingPageId) statements.push(
+      db.prepare('INSERT INTO signup_landing_captures(consent_id,page_id) SELECT id,? FROM consent_evidence WHERE id=? AND changes()=1')
+        .bind(policy.landingPageId,id),
+    );
+    else if (referral && !single) statements.push(
+      db.prepare(`INSERT INTO subscriber_referrals (evidence_id, referrer_id, referred_id)
+        SELECT e.id, l.contact_id, e.contact_id FROM consent_evidence e
+        JOIN subscriber_referral_links l ON l.code = ?
+        JOIN contacts c ON c.id = l.contact_id
+        WHERE changes() = 1 AND e.id = ? AND e.contact_id <> l.contact_id
+          AND c.email_status = 'subscribed' AND c.merge_lock IS NULL
+          AND NOT EXISTS (SELECT 1 FROM consent_evidence prior WHERE prior.contact_id = e.contact_id
+            AND prior.channel = 'email' AND prior.confirmed_at IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM contact_history WHERE id = ?)
+        ON CONFLICT(evidence_id) DO NOTHING`).bind(referral, id, `${id}_resubscribe`),
+    );
     if(single)statements.push(
       db.prepare(`UPDATE contacts SET email_status='subscribed',email_status_at=CASE WHEN email_status='subscribed' THEN email_status_at ELSE ? END,last_activity_at=MAX(COALESCE(last_activity_at,0),?),updated_at=?
         WHERE changes()=1 AND id=(SELECT contact_id FROM consent_evidence WHERE id=? AND confirmation_required=0) AND email_status NOT IN ('unsubscribed','suppressed')`).bind(occurred,occurred,now,id),
       db.prepare(`UPDATE contact_email_addresses SET channel_status='subscribed',channel_status_at=CASE WHEN channel_status='subscribed' THEN channel_status_at ELSE ? END,updated_at=?
         WHERE changes()=1 AND email=? AND contact_id=(SELECT contact_id FROM consent_evidence WHERE id=? AND confirmation_required=0) AND channel_status NOT IN ('unsubscribed','suppressed')`).bind(occurred,now,destination,id)
     );
+    if (form && single) statements.push(signupFormCapture(db, form, id, now));
     const result = await db.batch(statements);
     // D1's change count includes reporting triggers; only the evidence row
     // returned by this guarded insert authorizes confirmation delivery.

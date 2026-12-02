@@ -106,7 +106,7 @@
     },
     {
       "id": "campaign-review-and-scheduling",
-      "description": "Operator-authored blank and recorded-signal drafts without AI, shared proposal Review, rich/HTML content with managed footer and plain text, structured live audience counts, store-zone scheduling, exact-revision approval and pause/resume, cancellation and test-send controls.",
+      "description": "Operator-authored blank and recorded-signal drafts without AI, shared proposal Review, rich/HTML content with managed footer and plain text, structured live audience counts, fixed-zone and recipient-local email scheduling with a newsletter-zone fallback, exact-revision approval and pause/resume, cancellation and test-send controls.",
       "clauses": [
         "CAMP-001",
         "CAMP-002",
@@ -123,6 +123,7 @@
         "CAMP-009",
         "CAMP-010",
         "CAMP-011",
+        "CAMP-013",
         "CAMP-014",
         "CAMP-019",
         "CAMP-024",
@@ -216,7 +217,7 @@
     },
     {
       "id": "portable-data",
-      "description": "Exports every contact, source record, consent record, campaign, and audit entry as JSON alongside uploaded campaign assets. Private export/restore data includes signup_settings (frequency disclosure, exact embed origins, kiosk and challenge defaults), signup_allowance_levels (non-personal capacity revisions and operator attribution), analytics_settings (static UTM defaults), opt_in_modes (future capture modes and operator attribution), campaign_revisions.utm_policy_json (frozen defaults) and tracked_links.original_destination_url (authored click identity), open_tracking_settings (operator preference/audit, disabled by default, generation), open_tracking_tokens (signed token digest, recipient-step, generation and expiry) and open_estimate_facts (recipient-step and first occurrence only). Contact erasure removes linked open tokens/facts; no IP, user agent or cookie is stored for open estimates.",
+      "description": "Exports every contact, source record, consent record, campaign, and audit entry as JSON alongside uploaded campaign assets. Private export/restore data includes signup_settings (frequency disclosure, exact embed origins, kiosk and challenge defaults, desktop popup dismissal and verification), signup_allowance_levels (non-personal capacity revisions and operator attribution), analytics_settings (static UTM defaults), opt_in_modes (future capture modes and operator attribution), campaign_revisions.utm_policy_json (frozen defaults) and tracked_links.original_destination_url (authored click identity), open_tracking_settings (operator preference/audit, disabled by default, generation), open_tracking_tokens (signed token digest, recipient-step, generation and expiry) and open_estimate_facts (recipient-step and first occurrence only). Contact erasure removes linked open tokens/facts; no IP, user agent or cookie is stored for open estimates.",
       "clauses": [
         "DATA-001",
         "DATA-002",
@@ -231,10 +232,24 @@
       ]
     },
     {
+      "id": "newsletter-sponsorships",
+      "description": "Campaigns lists available newsletter issues by send date. Booking one slot adds a labeled sponsor block to the saved draft and enables link tracking. Insights offers an aggregate CSV of recorded human clicks for that issue's sponsor link.",
+      "clauses": [
+        "PUB-004"
+      ]
+    },
+    {
       "id": "mailbox-provider-reporting",
       "description": "Correlated signed email outcomes and non-automated clicks by exact recipient mailbox domain, with a diagnostic bounce taxonomy.",
       "clauses": [
         "DELIV-005"
+      ]
+    },
+    {
+      "id": "signup-landing-pages",
+      "description": "Operators publish branded signup landing pages on their deployment from five templates. Pages carry the newsletter disclosure and a privacy-policy link, record the page URL as the consent source, and release an attached PDF after email confirmation.",
+      "clauses": [
+        "FORM-004"
       ]
     },
     {
@@ -243,17 +258,24 @@
       "clauses": [
         "FORM-009"
       ]
+    },
+    {
+      "id": "hosted-signup-guide",
+      "description": "Operators can offer a private PDF on the hosted email form. Readers review and consent first, then may add their name. Explicit email confirmation unlocks the private attachment and records one entitlement per contact and guide.",
+      "clauses": [
+        "FORM-003"
+      ]
     }
   ],
   "nonGoals": [
     "Multiple stores or workspaces",
     "A general CRM",
-    "Signup-form, landing-page, and website builders",
+    "Free-form signup and website builders",
     "Social and advertising campaigns",
     "Store transactional messaging (order, shipping, and account notifications)",
     "Autonomous sends",
     "Visual journey automation",
-    "A/B and multivariate testing",
+    "Multivariate testing and A/B tests beyond single-email subject lines",
     "Predictive send-time models",
     "Multi-touch attribution",
     "Purchased-list prospecting",
@@ -335,7 +357,7 @@
       "required": true,
       "why": "A public DNS-over-HTTPS resolver verifies that each approved external link, image and redirect target resolves outside private networks before dispatch. Images this deployment stores itself at /media/ are verified in its own storage and never resolved or fetched. Explicit move-in application also inspects missing incumbent-image host names before reading an image.",
       "data": [
-        "Approved link host names and incumbent-image host names during explicit move-in application only"
+        "Approved link host names, incumbent-image host names during explicit move-in application, and the storefront hostname when a Brand kit suggestion is requested"
       ],
       "adapters": [
         "platform.link-inspector.v1"
@@ -344,7 +366,7 @@
     {
       "id": "signup-turnstile",
       "required": false,
-      "why": "Optional abuse prevention on hosted and embedded signup. Only a trusted pointer or keyboard interaction with the form loads the browser challenge. The server verifies the token before accepting consent.",
+      "why": "Optional abuse prevention on hosted and embedded signup and signup landing pages. Only a trusted pointer or keyboard interaction with the form loads the browser challenge. The server verifies the token before accepting consent.",
       "data": [
         "After interaction, browser requests https://challenges.cloudflare.com/turnstile/v0/api.js and its challenge frames, disclosing the public site key, visitor IP and browser challenge signals to Cloudflare.",
         "Server POST to https://challenges.cloudflare.com/turnstile/v0/siteverify sends the challenge token, visitor IP and TURNSTILE_SECRET_KEY; acceptance requires newsletter-signup action and the configured public hostname. No email address or consent evidence is sent to Cloudflare."
@@ -372,6 +394,17 @@
       "data": [
         "Full approved destination URLs including paths and query parameters sent as HEAD requests to configured allowed hosts. No operator cookie or provider credential is attached. Deployment-hosted /media/ images use local storage instead.",
         "Original incumbent image URLs, including source paths and query parameters, are sent in that import-time GET. No operator cookie, provider credential or Mango recipient data is attached; preview, review and hand-off do not fetch these images."
+      ],
+      "adapters": [
+        "platform.link-inspector.v1"
+      ]
+    },
+    {
+      "id": "brand-storefront",
+      "required": false,
+      "why": "An Owner or Admin can request branding suggestions from a single public HTTPS storefront page. The Worker reads a bounded HTML response, follows no redirects and loads no linked assets.",
+      "data": [
+        "The operator-entered storefront address, including the page path but no query or fragment, is sent by GET without operator cookies, provider credentials, contact data or message content."
       ],
       "adapters": [
         "platform.link-inspector.v1"
@@ -711,6 +744,7 @@
       "/assets/",
       "/fonts/",
       "/unsubscribe/",
+      "/preferences/",
       "/consent/",
       "/sender-check/",
       "/l/",
@@ -727,6 +761,8 @@
       "/auth/session",
       "/subscribe",
       "/subscribe/info",
+      "/subscribe/popup.js",
+      "/join/",
       "/favicon.svg",
       "/rer-theme.css",
       "/favicon-32.png",
@@ -810,6 +846,8 @@
     "maxContactImportRows": 50000,
     "maxCampaignSteps": 10,
     "maxEligibleContactsPerCampaign": 100000,
+    "maxLandingDownloadBytes": 10485760,
+    "allowedLandingDownloadContentTypes": ["application/pdf"],
     "maxCampaignAssetBytes": 10485760,
     "allowedCampaignAssetContentTypes": [
       "image/jpeg",
@@ -818,9 +856,14 @@
       "image/webp"
     ],
     "maxCampaignAssetPixelsPerSide": 4096,
+    "maxSignupGuideBytes": 5242880,
+    "allowedSignupGuideContentTypes": ["application/pdf"],
     "maxEmailHtmlBytes": 102400,
     "maxSmsSegmentsPerRecipientStep": 3,
     "emailHandoffsPerMinute": 3000,
+    "maxReferralRewardFileBytes": 1048576,
+    "allowedReferralRewardFileContentTypes": ["application/pdf", "text/plain"],
+    "referralRewardDownloadsPerMinute": 10,
     "signupGlobalPerHour": 1000,
     "signupGlobalPerMinute": 100,
     "smsHandoffsPerMinute": 600,
@@ -828,6 +871,7 @@
     "operatorRequestsPerMinute": 300,
     "publicRequestsPerMinutePerIp": 60,
     "unsubscribeRequestsPerMinutePerToken": 10,
+    "preferenceRequestsPerMinutePerToken": 10,
     "mediaRequestsPerMinutePerAsset": 6000,
     "providerWebhooksPerMinute": 5000,
     "providerReconciliationIntervalMinutes": 15,

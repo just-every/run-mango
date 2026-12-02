@@ -64,6 +64,13 @@
 .mango-app .composition-fieldset > legend { float: left; width: 100%; margin: 0; padding: 0; color: var(--ms-ink); font-size: 16px; font-weight: 600; }
 .composition-fieldset > button.text-link { justify-self: start; }
 .composition-fieldset > .muted-copy { margin: 0; }
+.subject-test-fields { min-width: 0; }
+.editor-panel .subject-test-toggle { display: flex; align-items: center; }
+.subject-test-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: end; }
+.subject-test-line label { min-width: 0; }
+.subject-test-fields > button { justify-self: start; }
+.subject-test-summary { overflow-wrap: anywhere; }
+.subject-test-summary ol { padding-inline-start: 1.5rem; list-style: decimal; }
 .editor-panel__actions { display: flex; justify-content: flex-end; margin-top: var(--sp-6); padding-top: var(--sp-5); border-top: 1px solid var(--ms-hairline); }
 
 /* Email body: the mode toggle beside the legend, the formatting bar joined to the writing box. */

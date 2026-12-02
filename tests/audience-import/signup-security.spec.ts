@@ -1,7 +1,9 @@
 import {eraseFixture} from './erase';
 import { test, expect } from '@playwright/test';
 import { native } from './native';
-import { createSignupRoutes, signupDescription } from '../../src/core/features/audience/signup-routes';
+import { requests } from '../audience-controls/runtime';
+import { createApp } from '../../src/core/app/app';
+import { createSignupRoutes, signupDescription, loadSignupDescription } from '../../src/core/features/audience/signup-routes';
 import { createAudiencePublicRoutes } from '../../src/core/features/audience/public-routes';
 
 // Each case boots a native Worker and exercises the complete admission path.
@@ -27,9 +29,9 @@ test('security: confirmation scanner GET and HEAD write nothing; affirmative POS
   expect((await app.request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"confirm":true}'})).status).toBe(410);
  }finally{await h.close();}
 });
-test('security: public capture preserves subscribed, suppressed, erased suppression, complaint and owner blocks and a pre-fix erasure without mail or evidence; an erased unsubscriber returns only through their own confirmation',async()=>{
- test.setTimeout(180000);
- for(const state of ['subscribed','suppressed','erased-suppressed','erased-complaint','erased-owner-block','pre-fix-erasure','erased-optout'])await test.step(`public capture after ${state}`,async()=>{
+test.describe('security: public capture preserves subscribed, suppressed, erased suppression, complaint and owner blocks and a pre-fix erasure without mail or evidence; an erased unsubscriber returns only through their own confirmation',()=>{
+ // Each state uses a fresh migrated installation and has its own test deadline.
+ for(const state of ['subscribed','suppressed','erased-suppressed','erased-complaint','erased-owner-block','pre-fix-erasure','erased-optout'])test(`public capture after ${state}`,async()=>{
  const h=await native();try{
   const audience=h.f.services.audienceService,call=client(h.f);await call('existing@example.test');const token=confirmationUrl(h.f).split('/').at(-1)!;await audience.confirmConsent(token);
   const contact=await h.f.db.prepare('SELECT id FROM contacts').first<{id:string}>();
@@ -76,12 +78,63 @@ test('security: public capture preserves subscribed, suppressed, erased suppress
  }finally{await h.close();}
  });
 });
-test('security: IPv6 equivalent addresses and interface rotation share a /64 budget; invalid IP fails closed',async()=>{
- const h=await native();try{
-  const call=client(h.f);for(let i=0;i<30;i++)expect((await call(`v6-${i}@example.test`,`2001:db8:1:2::${i+1}`)).status).toBe(202);
-  expect((await call('v6-block@example.test','2001:0db8:0001:0002:ffff:0:0:1')).status).toBe(429);
-  for(const ip of ['invalid','999.1.2.3','2001:db8::1%eth0','192.0.2.1, 192.0.2.2'])expect((await call('invalid@example.test',ip)).status).toBe(400);
- }finally{await h.close();}
+test('security: equivalent IP addresses share a signup budget and invalid IPs fail closed', async () => {
+ const h = await native();
+ try {
+  const { f } = h;
+  const operator = await requests(f);
+  const { levels }: { levels: { networkUnchallenged: number } } = await operator.json('/api/audience/signup-allowance');
+  const app = createApp(f.bindings, f.platform);
+  const url = new URL('/subscribe', f.platform.config.publicBaseUrl);
+  const info = await app.request(new URL('/subscribe/info', url).href, undefined, f.bindings);
+  expect(info.status).toBe(200);
+  const { disclosure } = await info.json() as { disclosure: string };
+  const signup = (email: string, ip?: string) => app.request(url.href, {
+   method: 'POST',
+   headers: { 'Content-Type': 'application/json', ...(ip === undefined ? {} : { 'CF-Connecting-IP': ip }) },
+   body: JSON.stringify({ email, consent: true, disclosure }),
+  }, f.bindings);
+
+  const networks = [
+   { name: 'IPv6 prefix', first: '2001:db8:1:2::1', last: '2001:db8:1:2::2', equivalent: ['2001:0db8:0001:0002:ffff:0:0:1'], other: '2001:db8:1:3::1' },
+   { name: 'IPv4 and mapped IPv6', first: '192.0.2.44', last: '192.0.2.44', equivalent: ['::ffff:c000:22c', '::ffff:192.0.2.44'], other: '192.0.2.45' },
+  ];
+  const expectSignup = async (email: string, ip: string) => {
+   expect((await signup(email, ip)).status).toBe(202);
+   expect(f.outbound.at(-1)?.to).toEqual([email]);
+  };
+
+  for (const [networkIndex, network] of networks.entries()) {
+   await test.step(network.name, async () => {
+    await expectSignup(`first-${networkIndex}@example.test`, network.first);
+    // Model earlier admissions in the real D1 counter, leaving one slot to spend through the form.
+    const seeded = await f.db.prepare("UPDATE oa_limits SET count=? WHERE key LIKE 'signup:%' AND count=1")
+     .bind(levels.networkUnchallenged - 1).run();
+    expect(seeded.meta.changes).toBe(1);
+    await expectSignup(`last-${networkIndex}@example.test`, network.last);
+
+    const handoffs = f.outbound.length;
+    for (const [index, ip] of network.equivalent.entries()) {
+     const refused = await signup(`blocked-${networkIndex}-${index}@example.test`, ip);
+     expect(refused.status).toBe(429);
+     expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(0);
+    }
+    expect(f.outbound).toHaveLength(handoffs);
+   });
+  }
+  const handoffs = f.outbound.length;
+  for (const ip of [undefined, 'invalid', '999.1.2.3', '2001:db8::1%eth0', '192.0.2.1, 192.0.2.2']) {
+   const refused = await signup('invalid@example.test', ip);
+   expect(refused.status).toBe(400);
+   expect(await refused.json()).toMatchObject({ error: 'client_ip_required' });
+  }
+  expect(f.outbound).toHaveLength(handoffs);
+  for (const [index, network] of networks.entries()) {
+   await expectSignup(`other-${index}@example.test`, network.other);
+  }
+ } finally {
+  await h.close();
+ }
 });
 test('security: durable global allowance advances monotonically, reserves its last slot atomically and survives restart',async()=>{
  const h=await native();try{
@@ -111,16 +164,41 @@ test('security: sender and Turnstile preflight fail closed before contact storag
    globalThis.fetch=async (input,init)=>new URL(input instanceof Request ? input.url : String(input)).hostname === 'challenges.cloudflare.com' ? reply===null ? Promise.reject(new Error('unavailable')) : Response.json(reply) : original(input,init);
    expect((await call('bad@example.test','192.0.2.45',{'cf-turnstile-response':crypto.randomUUID()})).status).toBe(400);expect(await snapshot(h.f.db)).toEqual(before);
   }
-  globalThis.fetch=async(input,init)=>{if(new URL(input instanceof Request ? input.url : String(input)).hostname !== 'challenges.cloudflare.com')return original(input,init);const form=new URLSearchParams(await new Request(input,init).text());expect(form.get('secret')).toBe('test-secret');expect(['good-token','expired-token']).toContain(form.get('response'));return Response.json({success:true,challenge_ts:new Date(Date.now()-(form.get('response')==='expired-token'?301000:0)).toISOString(),action:'newsletter-signup',hostname:'mango.example.test'});};
+  globalThis.fetch=async(input,init)=>{if(new URL(input instanceof Request ? input.url : String(input)).hostname !== 'challenges.cloudflare.com')return original(input,init);const form=new URLSearchParams(await new Request(input,init).text());expect(form.get('secret')).toBe('test-secret');expect(['good-token','expired-token','popup-token']).toContain(form.get('response'));return Response.json({success:true,challenge_ts:new Date(Date.now()-(form.get('response')==='expired-token'?301000:0)).toISOString(),action:'newsletter-signup',hostname:'mango.example.test'});};
   expect((await call('valid@example.test','192.0.2.46',{'cf-turnstile-response':'good-token'})).status).toBe(202);expect(h.f.outbound).toHaveLength(1);
   expect((await call('expired@example.test','192.0.2.46',{'cf-turnstile-response':'expired-token'})).status).toBe(400);
   expect((await call('reused@example.test','192.0.2.46',{'cf-turnstile-response':'good-token'})).status).toBe(400);expect(h.f.outbound).toHaveLength(1);
+  await test.step('a new popup requires a fresh challenge even with hosted verification disabled', async () => {
+    const storefront = 'https://storefront.example.test';
+    await h.f.db.prepare(`INSERT INTO signup_settings(id,frequency_disclosure,updated_by,updated_at,embed_origins,challenge_enabled,popup_dismiss_days)
+      VALUES('newsletter','Monthly','fixture-owner',1,?,0,7)`).bind(JSON.stringify([storefront])).run();
+    const app = createSignupRoutes(h.f.services.audienceService, h.f.platform, h.f.db);
+    const info = await loadSignupDescription(h.f.platform, {popup: true});
+    expect(info.turnstileSiteKey).toBe(h.f.platform.config.signupTurnstile?.siteKey);
+    const submitPopup = (email: string, token?: string) => app.request('/subscribe?' + new URLSearchParams({popup:storefront}), {
+      method:'POST', headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.47'},
+      body:JSON.stringify({email,consent:true,disclosure:info.disclosure,'cf-turnstile-response':token}),
+    });
+    expect((await submitPopup('popup-missing@example.test')).status).toBe(400);
+    expect((await submitPopup('popup-accepted@example.test','popup-token')).status).toBe(202);
+    expect((await submitPopup('popup-replayed@example.test','popup-token')).status).toBe(400);
+    expect(h.f.outbound).toHaveLength(2);
+    expect(await h.f.db.prepare("SELECT email,email_status FROM contacts WHERE email LIKE 'popup-%'").all().then(result=>result.results))
+      .toEqual([{email:'popup-accepted@example.test',email_status:'pending'}]);
+  });
+  await test.step('relay confirmations suppress active signup guides and landing downloads', async () => {
+    const priorAuthMail = h.f.platform.config.authMail;
+    try {
+      await h.f.db.prepare("INSERT INTO signup_guides(id,filename,active,created_at) VALUES('0000000000000000000000000000000000000000000000000000000000000001','relay-guide.pdf',1,1)").run();
+      expect((await loadSignupDescription(h.f.platform, {includeGuide: true})).guide?.filename).toBe('relay-guide.pdf');
+      Object.assign(h.f.platform.config, {authMail: {provider: 'rer', relayUrl: 'https://relay.example.test', apiKey: 'test-key', subscribeSiteKey: 'relay-site-key'}});
+      expect((await loadSignupDescription(h.f.platform, {includeGuide: true})).guide).toBeNull();
+    } finally {
+      Object.assign(h.f.platform.config, {authMail: priorAuthMail});
+    }
+  });
   }finally{globalThis.fetch=original;}
  }finally{await h.close();}
-});
-
-test('security: IPv4 mapped IPv6 shares the IPv4 budget',async()=>{
- const h=await native();try{const call=client(h.f);for(let i=0;i<30;i++)expect((await call(`mapped-${i}@example.test`,'192.0.2.44')).status).toBe(202);expect((await call('mapped-block@example.test','::ffff:c000:22c')).status).toBe(429);expect((await call('mapped-block2@example.test','::ffff:192.0.2.44')).status).toBe(429);}finally{await h.close();}
 });
 
 test('security: production rejects one-sided Turnstile and publishes only the public widget key and action',async()=>{

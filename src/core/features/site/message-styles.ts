@@ -4,6 +4,10 @@
 // follow site/styles/paper.css and mail.css; the frame, title, text and button sizes are pages/public.css's standalone
 // ones. Keep them in step. The faces are the site's own, linked from the head (public/fonts/fonts.css).
 
+import { productConfig } from '@/ext/config';
+import { readerSignupAccent } from '@/core/shared/product-config';
+
+const accent = readerSignupAccent(productConfig);
 const palette = ':root{--ground:#fbf7ee;--paper:#fffdf8;--ink:#1d1b17;--ink-soft:#37332d;--muted:#5c574f;--pencil:#a59c8a;--sun:#ffcf47;--sun-hover:#ffc21f;--mango:#f6b828;--amber:#8c5b0c;'
   + "--serif:Newsreader,'Newsreader Fallback','Newsreader Fallback Times',Georgia,serif;--sans:Outfit,'Outfit Fallback','Avenir Next','Segoe UI',sans-serif;color-scheme:light;"
   // The docs' sunny pencil stroke under a title (DocsTitleStroke), as a mask painted in the sun colour.
@@ -43,10 +47,15 @@ const postmark = '.postmark{position:absolute;top:22px;right:52px;width:104px;co
 const content = 'h1{margin:0;font:400 clamp(36px,4vw,48px)/1.04 var(--serif);letter-spacing:-.035em;text-wrap:balance}.stamp~h1{padding-right:56px}'
   + 'h1::after{display:block;width:min(196px,58%);height:15px;margin-top:12px;background:var(--sun);content:"";-webkit-mask:var(--stroke) left/100% 100% no-repeat;mask:var(--stroke) left/100% 100% no-repeat}'
   + 'p{max-width:34em;margin:16px 0 0;color:var(--ink-soft);text-wrap:pretty}'
+  + '.share-link{display:block;width:100%;min-height:2.5rem;margin-top:.4rem;padding:.5rem;font:inherit;color:var(--ink);border:1px solid currentColor;border-radius:4px}'
   + '.links{display:grid;justify-items:start;gap:8px}'
   + 'a{color:var(--ink);font-weight:500;text-decoration:underline 2px var(--mango);text-underline-offset:4px;transition:text-decoration-color .18s}'
   + 'a:hover{text-decoration-color:var(--ink)}a:is(:focus,:focus-visible){outline:3px solid var(--ink);outline-offset:3px}'
   + 'form{margin:32px 0 0}'
+  + 'form label{display:grid;gap:4px;margin:0 0 16px;font-weight:500}'
+  + 'form :is(select,input[type=text],textarea){width:100%;min-height:44px;padding:6px 8px;border:1px solid var(--muted);border-radius:4px;background:var(--paper);color:var(--ink);font:inherit}'
+  + 'form :is(select,input[type=text],textarea):focus-visible{outline:3px solid var(--ink);outline-offset:3px}'
+  + 'form+form{border-top:1px solid var(--pencil);padding-top:20px}form h2{margin:0;font:400 28px/1.15 var(--serif)}form p+button{margin-top:16px}'
   + 'button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border:1.5px solid var(--sun);border-radius:4px;background:var(--sun);color:var(--ink);font:500 17px/1.1 var(--sans);cursor:pointer;transition:background-color .18s,border-color .18s}'
   + 'button:hover{border-color:var(--sun-hover);background:var(--sun-hover)}'
   + 'button:is(:focus,:focus-visible){outline:3px solid var(--ink);outline-offset:3px}'
@@ -55,4 +64,5 @@ const content = 'h1{margin:0;font:400 clamp(36px,4vw,48px)/1.04 var(--serif);let
   + '@media(max-width:480px){button{width:100%}}'
   + '@media(prefers-reduced-motion:reduce){button,a{transition:none}}';
 
-export const messageStyles = palette + frame + paper + stamp + postmark + content;
+export const messageStyles = palette + frame + paper + stamp + postmark + content
+  + (accent ? `body.reader-signup{--sun:${accent};--sun-hover:color-mix(in srgb,${accent},black 8%)}` : '');

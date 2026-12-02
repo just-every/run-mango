@@ -13,9 +13,14 @@ test("[SEND-001] a Business tool's relay key confirms a visitor through the rela
   test.setTimeout(600000);
   const edge = await providerEdge(), site = await installation(edge, eventSigner(), {managed:'tool'});
   try {
-    await json(await site.call('/api/settings/sender', {method:'PUT', cookie:await site.open(), body:sender}), 200);
+    const cookie = await site.open();
+    await json(await site.call('/api/settings/sender', {method:'PUT', cookie, body:sender}), 200);
+    // Relay confirmations do not deliver Mango's consent token, so guides and landing PDFs are refused and not promised.
+    expect((await site.call('/api/audience/signup/guide', {method:'PUT', cookie})).status).toBe(409);
+    expect((await json(await site.call('/api/audience/signup', {cookie}), 200)).guideUnavailable).toBe(true);
+    expect((await json(await site.call('/api/audience/landing-pages', {cookie}), 200)).downloadsAvailable).toBe(false);
     const info = await json(await site.call('/subscribe/info'), 200);
-    expect(info).toMatchObject({turnstileSiteKey:'go-live-subscribe-site-key', turnstileAction:'subscribe'});
+    expect(info).toMatchObject({turnstileSiteKey:'go-live-subscribe-site-key', turnstileAction:'subscribe', guide:null});
     const subscribe = (email: string, token?: string) => site.call('/subscribe', {method:'POST', headers:{'CF-Connecting-IP':'198.51.100.31'},
       body:{email, consent:true, disclosure:info.disclosure, ...(token ? {'cf-turnstile-response':token} : {})}});
     // The relay verifies its own widget's token, so a form without one is refused before anything is recorded.

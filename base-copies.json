@@ -2380,6 +2380,15 @@
       },
       "modes": {
         "src/base/lobby.ts": "100644"
+      },
+      "adapted": {
+        "src/base/lobby.ts": "25d370982f5bd8afbe650b82cb58adc2137d10e9"
+      },
+      "acknowledged": {
+        "src/base/lobby.ts": {
+          "sha256": "21809b4332c3884d972c69cdbec6fccc8d6c764e7b8e23f8567b52f6fc31c68a",
+          "mode": "100644"
+        }
       }
     },
     {

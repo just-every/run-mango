@@ -8,9 +8,27 @@ Your signup page lives at `/subscribe` on your deployment. In the app, open **Au
 
 Two things must be in place first. Your sender identity must be fully saved in Settings; until it is, signup answers with an error and stores nothing. And the page shows how often you will write, taken from **Newsletter frequency** under **Signup-form settings** on the same Audience page (default "Occasional newsletters"). Changing it affects new requests only; people who already consented keep the exact wording they accepted.
 
+## Desktop exit-intent popup
+
+In **Audience → Hosted form and embed**, add the storefront under **Allowed embed origins**, enable the desktop exit-intent popup, and set how many days it should stay hidden after dismissal. Save signup settings, then use **Copy popup script** to install the script on the storefront pages where you want it to run.
+
+The popup opens when a desktop mouse pointer leaves through the top of the page. Visitors can close it with **Close** or **Escape**. The browser remembers a dismissal for the chosen number of days. After an accepted submission it keeps the popup hidden on that storefront while its site data is retained. Clearing site data resets that preference.
+
+The popup uses the hosted form's newsletter disclosure and always requires email confirmation. Visitor verification is on by default. Configure both Turnstile keys to accept popup signups, or have an Owner or Admin turn off verification for the popup in signup settings. Mango records that change in Activity. Removing an allowed origin or disabling the popup blocks new loads and submissions there.
+
+Mango records the capture as an exit-intent popup and keeps the storefront origin with the consent evidence. Existing installations start with the popup disabled and keep their saved hosted-form settings and allowed origins.
+
+## Signup landing pages
+
+In **Audience → Signup landing pages**, choose a lead magnet, waitlist, giveaway, event signup, or product launch. Give your page a title, a URL slug, a description, a privacy-policy URL, and an image for the page and social shares. Attach a PDF up to 10 MB for a lead magnet. The other templates can also include a PDF.
+
+Publish and open the link shown in Audience. The page uses your saved sender identity and newsletter frequency. It opens at `/join/<slug>` on your deployment's public origin. If Cloudflare serves your Worker on a custom domain, configure that HTTPS origin as Mango's `MANGO_PUBLIC_BASE_URL`. Set up the verification widget for the same hostname. Verification is enabled by default. An Owner or Admin can explicitly turn it off while publishing.
+
+The visitor accepts the newsletter disclosure and confirms by email. Mango records the landing-page URL as the consent source. If you attached a PDF, the confirmation result links to it during the confirmation link's validity period. **Unpublish** closes both the signup page and access to its download. To publish revised content, choose a new slug.
+
 ## What a visitor sees
 
-The page is titled "Get the newsletter". It asks for an email address, an optional name, and a required checkbox reading "I agree to receive email newsletters from" your sender name, "I can unsubscribe at any time." The button is **Request confirmation**.
+The hosted email form shows one of two headlines. It asks for an email address, an optional name, and a required checkbox reading "I agree to receive email newsletters from" your sender name, "I can unsubscribe at any time." The button is **Request confirmation**.
 
 Under the default double opt-in mode, Mango then sends one confirmation email. Opening the link only shows a page with a **Confirm subscription** button; the person is not subscribed until they press it, so mailbox scanners and link previewers cannot subscribe anyone. A link works once and expires after 30 days. Until confirmed, a new contact is "pending" and receives no marketing. A returning unsubscriber keeps their restricted state until confirmation, even when this form uses single opt-in. An Owner or Admin can choose single opt-in for future hosted or kiosk captures in Settings → Opt-in. A new eligible person then subscribes with the saved affirmative evidence and receives no confirmation email; repeating a subscribed address changes nothing. The acknowledgment stays generic in every mode.
 
@@ -21,7 +39,7 @@ When Mango sends through a Business tool's Run Edit Run relay sender (`MAIL_SUBS
 Each consent record on a contact (Audience, then the contact) shows:
 
 - the sender name, message category (`newsletter`) and frequency wording shown at signup;
-- the capture method (`hosted-signup-form`), the capture source (your signup page URL) and the consent version;
+- the capture method (`hosted-signup-form` or `landing-page`), the capture source (your signup page URL) and the consent version;
 - the exact consent text and the time it was given;
 - the capture IP address, and the confirmation time and confirmation IP address;
 - whether it is confirmed, awaiting confirmation or single opt-in. The destination jurisdiction is stored as "Not provided" for hosted signups.
@@ -30,9 +48,23 @@ Each consent record on a contact (Audience, then the contact) shows:
 
 Every marketing email carries a visible **Unsubscribe** link. It opens a "Confirm unsubscribe" page, and pressing **Unsubscribe** opts the person out. Opening the page changes nothing. Links stay valid for a year. An opt-out is applied before the request is acknowledged, and Mango checks it again right before each message is handed to your provider. Imports never reverse it. Signing up again changes it only after a fresh confirmation.
 
+## Managing marketing preferences
+
+The **Manage marketing preferences** link in a marketing email opens the reader's page without a sign-in. A reader can skip individual email topics, choose an offered frequency limit, edit the profile fields you make available, pause marketing for 30, 60 or 90 days, or unsubscribe from all marketing email and SMS. Changes take effect when the reader confirms them. The original consent remains on record, and a topic choice cannot create new consent. Use the campaign's **Consent message category** to select its topic.
+
+In **Settings → Subscriber preference center**, an Owner or Admin can offer weekly or 30-day email limits and expose the display name or selected text properties. Removing a frequency choice keeps any limit a reader already set. A pause applies to marketing on both channels, and the reader can end it early. Campaign reviews and dispatch use current preferences. After two contacts merge, links sent before the merge expire and the surviving contact keeps the more restrictive preferences.
+
 ## Resubscribing
 
-A person who unsubscribed can use the hosted form, an embedded copy or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
+A person who unsubscribed can use the hosted form, an embedded copy, a popup, a landing page, or a shared kiosk to request a new confirmation email. The address stays unsubscribed until they press **Confirm subscription** in that email. Only that confirmation email can reach them in the meantime. Mango records the request, confirmation attempt and confirmed return in contact history, and Insights counts the return as a resubscription.
+
+## Offer a downloadable guide
+
+In **Audience → Hosted form and embed → Signup guide**, choose a PDF up to 5 MB and select **Publish guide**. The hosted email form shows the guide and asks readers to give email consent first. They can add their given and family names on the next screen or leave both blank.
+
+The guide offer always requires explicit email confirmation, even when ordinary hosted email signup uses single opt-in. After the reader presses **Confirm subscription**, the same page offers the private PDF. The download is available until the confirmation link expires 30 days after it was issued. A confirmed resubscription can unlock the same guide again using the existing entitlement.
+
+Replacing or withdrawing the offer changes what new visitors see. Confirmation requests already sent keep the guide they offered. If a contact erasure removes the PDF itself, Mango withdraws that offer and its download links stop working. The guide appears on the hosted email form when kiosk mode is off.
 
 ## What signup will not do
 
@@ -57,9 +89,25 @@ Sender, body, challenge, honeypot, field, disclosure and destination checks prec
 
 Every existing form defaults to requiring verification. An Owner or Admin may turn it off under Signup-form settings; Authors and Managers cannot, and kiosks always require it. Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` together for the hostname in `MANGO_PUBLIC_BASE_URL`. The script loads only after a trusted interaction. Mango sends the token and visitor IP to Cloudflare once, verifies action, hostname and challenge time within five minutes, and fails closed for missing, reused, expired or unverifiable tokens. One-sided configuration fails startup. Without keys, ordinary forms use their unchallenged partition and Home shows a warning; kiosks remain blocked.
 
-An address-independent allowance refusal returns 429 with `Retry-After` in seconds to that window's end. Hosted and kiosk forms retain the visitor's entries and show “Too many signups right now. Please try again in a few minutes.” They show no success or incentive. Destination-dependent confirmation refusals retain the same generic acknowledgment, without mail or subscription authority. Settings lists refusals by UTC hour, form and reason; Home shows the rolling-hour allowance count with links, and Activity records one address-free summary per closed hour. A wider form report is not built yet.
+An address-independent allowance refusal returns 429 with `Retry-After` in seconds to that window's end. Hosted and kiosk forms retain the visitor's entries and show “Too many signups right now. Please try again in a few minutes.” They show no success or incentive. Destination-dependent confirmation refusals retain the same generic acknowledgment, without mail or subscription authority. Settings lists refusals by UTC hour, form and reason; Home shows the rolling-hour allowance count with links, and Activity records one address-free summary per closed hour.
 
 > **Tip:** Open your own signup page before you share it, check that the consent text names the right sender, and sign yourself up once to see the confirmation email.
+
+## Signup form performance
+
+Open **Insights → Signup form performance** to see views, submissions, confirmations, resubscriptions and allowance refusals for the hosted email form. Rows group the hosted page and approved embeds by device class and source. Use a recognised `utm_medium` such as `email`, `social`, `search`, `referral` or `paid` to categorise campaign links. Mango stores the category. Hourly refusals break down by reason for the last seven days. The later-purchaser count uses qualifying orders after a contact's signup and counts the contact once within each row.
+
+The built-in headline test assigns each pair of form views one of each headline in random order. Insights shows separate funnels and the observed difference with a confidence interval. The winner metric is completed email signups within seven days per form view. A decision requires the predeclared sample size for both headlines, the full outcome window and an interval that excludes zero. Changes to the headline wording or winner metric in a customised seed require a new experiment identifier.
+
+The report starts recording when the feature is installed. A form view is recorded when the browser loads the email form. A fresh receipt credits its submission without a tracking cookie, including submissions after the test's outcome window. Mango admits up to 1,000 measured views per minute per installation. Additional visitors can still sign up. The form report stores coarse categories and connects successful submissions to the existing consent evidence for purchase attribution. Erasing a contact removes that link and leaves anonymous funnel counts.
+
+## Referral rewards
+
+After confirming an email subscription, a reader can copy their personal signup link from the confirmation page. Eligible operators can also find it on that reader's contact record. The link opens the hosted signup form. A new reader who uses a valid referral link must confirm by email, even when ordinary signup uses single opt-in. Pending signups, disposable email addresses, self-referrals, and repeat confirmations do not earn credit.
+
+In **Audience → Referral rewards**, an Owner or Admin can add a milestone for a number of confirmed referrals. Choose a code, upload a PDF or UTF-8 text file up to 1 MB, or write instructions for a manual gift. Each reader can earn a milestone once. Codes arrive in the reward email, and file downloads use a private link that expires after 30 days. After delivering a manual gift, select **Mark gift fulfilled** to record it.
+
+Reward email uses your company's SendGrid or Resend connection. Local development suppresses reward email. **Earned rewards** shows each handoff outcome and the fulfillment date. Mango can retry a temporary refusal for up to one hour when the provider confirms it did not accept the email. If provider acceptance cannot be established, Mango shows the uncertainty and does not send the reward a second time.
 
 ## Saved segments
 
@@ -194,7 +242,7 @@ After a successful request, the form clears within two seconds. It does not reme
 
 Settings → Opt-in records `contact.opt-in.v1` separately for hosted signup, kiosk forms and manual entry. Owner and Admin changes affect later captures, appear once in Activity and never downgrade an existing subscription. Single opt-in never overrules an unsubscribe or suppression. Public resubscription still requires the recipient’s confirmation; hand entry and API capture cannot reverse an existing restriction. SMS keeps its express-written-consent and carrier-confirmation requirements.
 
-API keys are shown at fixed double mode: a consent-bearing subscriber write creates a pending capture, sends one confirmation, and subscribes only after the recipient confirms. Identical replay sends no second message. Connected stores and move-in sources remain read-only here and are set by their connection or move-in. Popup/landing, Zapier/Crank and editable SMS modes are not built.
+API keys are shown at fixed double mode: a consent-bearing subscriber write creates a pending capture, sends one confirmation, and subscribes only after the recipient confirms. Identical replay sends no second message. Connected stores and move-in sources remain read-only here and are set by their connection or move-in. Landing pages use fixed double opt-in. Popup, Zapier/Crank and editable SMS modes are not built.
 
 ### Contact added by hand
 

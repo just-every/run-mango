@@ -8,7 +8,9 @@ export function portabilityPolicy(config: Pick<Platform['config'], 'contactHashS
   ])));
   return {
     product: 'just-every/mango',
-    excludeTables: ['rer_first_run','incumbent_restriction_connections','incumbent_restriction_receipts','sending_connection','sending_proposals','review_loyalty_connections','link_host_sources','link_host_source_versions','woocommerce_connection','stripe_connection','operator_product_roles','operator_role_settings','audience_source_authority','scheduler_observation','audience_erasures','audience_erasure_blobs','audience_erasure_guard','oc_owner_claims', 'operator_sessions', 'operator_magic_links', 'operator_bootstraps', 'auth_rate_limits'],
+    // Approval requests remain in Activity. Their outbound jobs are addressed
+    // to native accounts at this installation and cannot transfer that authority.
+    excludeTables: ['rer_first_run','campaign_approval_notices','incumbent_restriction_connections','incumbent_restriction_receipts','sending_connection','sending_proposals','review_loyalty_connections','link_host_sources','link_host_source_versions','woocommerce_connection','stripe_connection','operator_product_roles','operator_role_settings','audience_source_authority','scheduler_observation','audience_erasures','audience_erasure_blobs','audience_erasure_guard','oc_owner_claims', 'operator_sessions', 'operator_magic_links', 'operator_bootstraps', 'auth_rate_limits'],
     // Fresh authentication projects its owner here. Historical profiles carry no login authority.
     // Migration 0073 also initializes an empty installation's growth baseline;
     // validateStaged distinguishes those bootstrap rows from real opening counts.

@@ -6,6 +6,7 @@ import {sha256} from '@/core/shared/ids';
 import {recordPortableHash} from '../portable-hashes';
 import type {D1ImportContext,D1Sql} from '@/vendor/base/import-kit/src/d1/index';
 import {retainingErasureId} from '../public-resubscribe-policy';
+import {signupGuideIdFromKey} from '../signup-guides';
 import {contactErasureTables,importJobCascadeChildren,ownerBlock,restrictionCodeSql} from './declaration';
 import {discoverPlan} from './discovery';
 import {readScope} from './scope';
@@ -158,11 +159,7 @@ export function createContactErasure(db:D1Database,salt:string,buckets:Record<st
       }
       const scope=JSON.parse(job.scope_json) as ErasureScope,counts=JSON.parse(job.counts_json) as Record<string,number>;
       const transfer=await loadPortability();
-      // Stage numbers are durable: append a reconciliation pass for older jobs
-      // whose cursor already passed the original portable-mapping predicate.
-      // It uses the same bounded, PK-fenced transaction as every declared table.
-      const table=contactErasureTables[job.stage]??(job.stage===contactErasureTables.length
-        ?contactErasureTables.find(table=>table.table==='audience_portable_hashes'):undefined);
+      const table=contactErasureTables[job.stage];
       if(table){
         const columns=(await db.prepare(`PRAGMA table_info(${quote(table.table)})`).all<{name:string;pk:number}>()).results;
         if(!columns.length)throw new Error(`Erasure declaration table missing: ${table.table}`);
@@ -204,7 +201,20 @@ export function createContactErasure(db:D1Database,salt:string,buckets:Record<st
       }
       const blobs=(await db.prepare('SELECT bucket,key FROM audience_erasure_blobs WHERE reference=? LIMIT 25').bind(reference).all<{bucket:string;key:string}>()).results;
       if(blobs.length){
-        for(const blob of blobs){const bucket=buckets[blob.bucket];if(!bucket)throw new Error(`Erasure bucket unavailable: ${blob.bucket}`);await bucket.delete(blob.key);if(await bucket.get(blob.key))throw new Error('Erasure blob remains');counts.stored_objects=(counts.stored_objects??0)+1;await progress([db.prepare('DELETE FROM audience_erasure_blobs WHERE reference=? AND bucket=? AND key=?').bind(reference,blob.bucket,blob.key),db.prepare('UPDATE audience_erasures SET counts_json=? WHERE reference=?').bind(JSON.stringify(counts),reference)]);}
+        for(const blob of blobs){
+          const bucket=buckets[blob.bucket];
+          if(!bucket)throw new Error(`Erasure bucket unavailable: ${blob.bucket}`);
+          await bucket.delete(blob.key);
+          if(await bucket.get(blob.key))throw new Error('Erasure blob remains');
+          counts.stored_objects=(counts.stored_objects??0)+1;
+          const statements=[
+            db.prepare('DELETE FROM audience_erasure_blobs WHERE reference=? AND bucket=? AND key=?').bind(reference,blob.bucket,blob.key),
+            db.prepare('UPDATE audience_erasures SET counts_json=? WHERE reference=?').bind(JSON.stringify(counts),reference),
+          ];
+          const guideId = blob.bucket === 'ASSETS_BUCKET' ? signupGuideIdFromKey(blob.key) : undefined;
+          if (guideId) statements.push(db.prepare('UPDATE signup_guides SET active=0 WHERE id=?').bind(guideId));
+          await progress(statements);
+        }
         return receipt((await read(reference))!);
       }
       const cleanup=await invalidateTransfers(db,transfer,reference);

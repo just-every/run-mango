@@ -12,9 +12,13 @@ import { CampaignStatusPill } from './campaign-status-pill';
 import { campaignStates, campaignStateLabel } from '../result-model';
 import { useCampaignCollection } from './data';
 import { dispositionLabel } from './result-copy';
+import { CampaignCalendarView } from './campaign-calendar';
+import type { CalendarView } from '../calendar';
+import { SponsorshipSlots } from './sponsorship-slots';
 
 export function CampaignsPage() {
-  const filters = useSearch({from:'/app/campaigns'});
+  const {view,date,state,channel} = useSearch({from:'/app/campaigns'});
+  const filters = {state,channel};
   const navigate = useNavigate({from:'/app/campaigns'});
   const { data, error, loading } = useCampaignCollection(filters);
   const [starting, setStarting] = useState(false);
@@ -22,6 +26,7 @@ export function CampaignsPage() {
   if (loading) return <LoadState />;
   if (!data) return <LoadState error={error} />;
   const change = (key:'state'|'channel',value:string) => void navigate({search:previous => ({...previous,[key]:value || undefined})});
+  const show = (view?: CalendarView) => void navigate({search:previous => ({...previous,view})});
   return <div className="page-flow campaigns-page">
     <header className="page-head page-head--actions">
       <div className="page-head__text"><h1>Campaigns</h1><p className="page-head__lead">Review drafts and follow approved campaigns.</p></div>
@@ -29,7 +34,13 @@ export function CampaignsPage() {
     </header>
     {data.marketingConnectionRequired ? <aside className="panel" role="status"><h2>Connect a newsletter provider</h2><p>Newsletters need your own SendGrid or Resend connection. Add the optional marketing connection in RER Configure, then verify your business sender in Settings. Managed mail handles sign-in and subscription confirmations.</p></aside> : null}
     <Can permission="draft.write"><NewCampaign open={starting} commerceEnabled={data.commerceEnabled} aiEnabled={data.aiEnabled} /></Can>
-    <section className="campaigns-history" aria-label="Campaign history">
+    <Can permission="draft.write"><SponsorshipSlots /></Can>
+    <div className="campaign-view-controls" role="group" aria-label="Campaign view">
+      <button type="button" className="secondary-action" aria-pressed={!view} onClick={() => show()}>List</button>
+      <button type="button" className="secondary-action" aria-pressed={view === 'week'} onClick={() => show('week')}>Week</button>
+      <button type="button" className="secondary-action" aria-pressed={view === 'month'} onClick={() => show('month')}>Month</button>
+    </div>
+    {view ? <CampaignCalendarView view={view} date={date} /> : <section className="campaigns-history" aria-label="Campaign history">
       {!data.total ? <EmptyState id="campaigns-empty-title" title="Nothing drafted yet" art={<CampaignsEmptyArt />}><p>No campaigns yet. Start with New campaign.</p></EmptyState> : <div className="panel campaign-list">
         <div className="campaign-filters">
           <div className="campaign-filter"><label htmlFor="campaign-state-filter">State</label><select id="campaign-state-filter" value={filters.state ?? ''} onChange={event => change('state',event.target.value)}>
@@ -55,6 +66,6 @@ export function CampaignsPage() {
           </Link>;
         })}</div>
       </div>}
-    </section>
+    </section>}
   </div>;
 }

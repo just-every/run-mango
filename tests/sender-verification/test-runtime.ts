@@ -23,6 +23,7 @@ export function composeFixture(db: D1Database, commerce = true) {
   const customers: unknown[] = [];
   let nowOffset = 0, result = 'pass', outage = false, domainStatus = 'verified', reconcilePages = false, mutateReceipt: ((r: ReceiverMaterial) => ReceiverMaterial) | undefined;
   const outbound: Array<Record<string, any>> = [];
+  let replyToSend: ((mail: Record<string, unknown>) => Response | undefined) | undefined;
   const calls: string[] = [];
   const records = [
     { record: 'SPF', name: 'send', type: 'TXT', value: 'v=spf1 include:amazonses.com ~all', status: 'verified' },
@@ -58,7 +59,10 @@ export function composeFixture(db: D1Database, commerce = true) {
       }
       if (u.pathname === '/domains/domain-1') return Response.json({ ...domain, records });
       if (u.pathname === '/emails' && init?.method === 'POST') {
-        outbound.push(JSON.parse(String(init.body)));
+        const mail = JSON.parse(String(init.body));
+        const reply = replyToSend?.(mail);
+        if (reply) return reply;
+        outbound.push(mail);
         return Response.json({ id: `sent-${outbound.length}` });
       }
       if (u.pathname === '/emails') return Response.json(reconcilePages
@@ -110,6 +114,7 @@ export function composeFixture(db: D1Database, commerce = true) {
     status: (value: string) => { domainStatus = value; },
     authResult: (value: string) => { result = value; },
     reconciliationPages: () => { reconcilePages = true; },
+    respondToSend: (fn?: typeof replyToSend) => { replyToSend = fn; },
     changeReceipt: (fn?: typeof mutateReceipt) => { mutateReceipt = fn; },
     async prove() { const challenge = await verifier.prepareChallenge({ recipient: receiver.recipient, subject: 'Approved local test', text: 'Approved diagnostic content.' });
       await verifier.sendChallenge(challenge.id, platform.mailer); await verifier.acquireObservation(challenge.id); return challenge; },

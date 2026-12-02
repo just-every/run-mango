@@ -1,38 +1,43 @@
 import { savedEmailSize } from './saved-email-size';
-import type { EmailSizeOptions } from './email-size';
 import { createFollowupService } from './followup-service';
 import { eq } from 'drizzle-orm';
-import type { Database } from '@/core/platform/db/client';
+import type { Platform } from '@/core/shared/platform';
+import { productConfig } from '@/ext/config';
 import { ulid } from '@/core/shared/ids';
 import { createDraft } from './create-draft';
 import { campaignRevisions } from './campaign-schema';
 import { draftCompositionSchema, type DraftComposition } from './draft-composition';
 import { draftStepSettings } from './reuse-schema';
-import { starterTemplates } from './starter-templates';
+import { loadBrandKit } from '../settings/brand-kit-store';
+import { starterComposition, starterTemplates } from './starter-templates';
+import { createRecurrenceService } from './recurrence-service';
 
-export type UnscheduledStep = { channel: 'email' | 'sms'; timezone: string; whyThisTime: string };
+export type UnscheduledStep = { channel: 'email' | 'sms'; timezone: string; scheduleMode?: 'fixed' | 'recipient-local'; whyThisTime: string };
 type Snapshot = { composition: DraftComposition; stepSettings: UnscheduledStep[] };
 type Template = { id: string; name: string; composition_json: string; updated_at: number };
-const contentFields = ['emailSubject','emailBody','emailText','preheader','smsBody','senderName','fromEmail','replyToEmail','smsSender','physicalAddress','messageCategory','inclusionRuleJson','exclusionRulesJson','trackingEnabled','utmPolicyJson'] as const;
+const contentFields = ['emailSubject','subjectTest','emailBody','emailText','preheader','smsBody','senderName','fromEmail','replyToEmail','smsSender','physicalAddress','messageCategory','inclusionRuleJson','exclusionRulesJson','trackingEnabled','utmPolicyJson'] as const;
 
-export function createCampaignReuseService(database: Database, defaults: () => DraftComposition, timezone: string, sizeOptions: EmailSizeOptions = {}) {
+export function createCampaignReuseService({ database, config }: Pick<Platform, 'database' | 'config'>) {
   const db = database.$client;
-  async function snapshot(revisionId: string): Promise<Snapshot | undefined> {
+  const sizeOptions = { publicBaseUrl: config.publicBaseUrl.toString(), openTrackingEnabled: true };
+  async function snapshot(revisionId: string): Promise<(Snapshot & { updatedAt: Date; dormancyPolicyJson: string }) | undefined> {
     const revision = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,revisionId)});
     if (!revision || revision.state === 'erasure-invalidated') return undefined;
     const [steps, pending] = await Promise.all([
-      db.prepare('SELECT channel, timezone, why_this_time FROM campaign_steps WHERE revision_id=? ORDER BY sequence').bind(revisionId).all<{channel:'email'|'sms';timezone:string;why_this_time:string}>(),
+      db.prepare('SELECT channel, timezone, schedule_mode, why_this_time FROM campaign_steps WHERE revision_id=? ORDER BY sequence').bind(revisionId).all<{channel:'email'|'sms';timezone:string;schedule_mode:UnscheduledStep['scheduleMode'];why_this_time:string}>(),
       db.prepare('SELECT settings_json FROM campaign_draft_step_settings WHERE revision_id=?').bind(revisionId).first<{settings_json:string}>(),
     ]);
     const composition: DraftComposition = {name:revision.name};
     for (const key of contentFields) Object.assign(composition,{[key]:revision[key]});
-    return {composition, stepSettings:steps.results.length ? steps.results.map(step=>({channel:step.channel,timezone:step.timezone,whyThisTime:step.why_this_time})) : pending ? JSON.parse(pending.settings_json) : []};
+    return {composition, updatedAt:revision.updatedAt, dormancyPolicyJson:revision.dormancyPolicyJson,
+      stepSettings:steps.results.length ? steps.results.map(step=>({channel:step.channel,timezone:step.timezone,scheduleMode:step.schedule_mode,whyThisTime:step.why_this_time})) : pending ? JSON.parse(pending.settings_json) : []};
   }
   async function start(value: Snapshot, operatorId: string, name: string) {
     const composition = draftCompositionSchema.parse({...value.composition,name,steps:[]});
     return createDraft(database,composition,operatorId,({revisionId})=>value.stepSettings.length ? [database.insert(draftStepSettings).values({revisionId,settingsJson:JSON.stringify(value.stepSettings)})] : [],sizeOptions);
   }
   return {
+    recurrence:createRecurrenceService(database,snapshot,sizeOptions),
     followup:createFollowupService(database,snapshot,sizeOptions),
     async list() {
       const saved = await db.prepare('SELECT id,name,updated_at FROM campaign_templates ORDER BY updated_at DESC,id').all<{id:string;name:string;updated_at:number}>();
@@ -44,8 +49,9 @@ export function createCampaignReuseService(database: Database, defaults: () => D
       return value ? start(value,operatorId,`Copy of ${value.composition.name}`.slice(0,160)) : undefined;
     },
     async save(input:{revisionId:string;name:string;templateId?:string;updatedAt?:number}, operatorId:string) {
-      const value = await snapshot(input.revisionId);
-      if (!value) return {kind:'not_found' as const};
+      const saved = await snapshot(input.revisionId);
+      if (!saved) return {kind:'not_found' as const};
+      const value = {composition:saved.composition,stepSettings:saved.stepSettings};
       await savedEmailSize(database,{emailSubject:'',emailBody:'',emailText:'',preheader:'',physicalAddress:'',smsBody:'',...value.composition},sizeOptions);
       const now = Date.now();
       if (input.templateId) {
@@ -65,7 +71,11 @@ export function createCampaignReuseService(database: Database, defaults: () => D
     },
     async fromTemplate(id:string,operatorId:string) {
       const starter=starterTemplates.find(item=>item.id===id);
-      if (starter) return start({composition:{...defaults(),...starter.composition},stepSettings:[{channel:'email',timezone,whyThisTime:'Selected by the operator.'}]},operatorId,starter.name);
+      if (starter) {
+        const {kit}=await loadBrandKit(db);
+        const {displayName:senderName, fromEmail, replyToEmail, physicalAddress} = config.mailSender;
+        return start({composition:{senderName,fromEmail,replyToEmail,physicalAddress,...starterComposition(starter,kit)},stepSettings:[{channel:'email',timezone:productConfig.storeTimezone,whyThisTime:'Selected by the operator.'}]},operatorId,starter.name);
+      }
       const row=await db.prepare('SELECT id,name,composition_json,updated_at FROM campaign_templates WHERE id=?').bind(id).first<Template>();
       return row ? start(JSON.parse(row.composition_json),operatorId,row.name) : undefined;
     },

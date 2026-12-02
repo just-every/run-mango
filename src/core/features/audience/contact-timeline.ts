@@ -124,6 +124,17 @@ export async function readContactTimeline(db:D1Database, contactId:string, detai
     // Imported profile objects belong in the profile view, never as raw JSON in
     // the activity feed. History shows source facts without provider payloads.
     if(row.kind==='incumbent-profile')continue;
+    if (row.kind === 'subscriber-preferences' || row.kind === 'preference-unsubscribe') {
+      add({id:`history:${row.id}`,kind:row.kind,
+        detail:row.kind === 'subscriber-preferences' ? 'Confirmed marketing preferences' : 'Unsubscribed from all marketing',
+        source:'Subscriber preference center'},row.occurredAt);
+      continue;
+    }
+    if (row.kind === 'segment-joined' || row.kind === 'segment-left') {
+      const { segmentName } = JSON.parse(row.detail) as { segmentName: string };
+      add({ id: `history:${row.id}`, kind: row.kind, detail: segmentName, source: 'Saved segment' }, row.occurredAt);
+      continue;
+    }
     if(row.kind==='property-change'){
       const change=JSON.parse(row.detail) as import('./properties/types').PropertyChange;
       const job=change.source.kind==='import'&&change.source.reference?await db.prepare("SELECT job_id FROM ik_provenance WHERE json_extract(record_json,'$.sourceId')=? LIMIT 1").bind(change.source.reference).first<{job_id:string}>():null;
@@ -144,7 +155,7 @@ export async function readContactTimeline(db:D1Database, contactId:string, detai
   }
   for(const row of detail.consent) {
     const source=`${row.captureMethod} · ${captureSource(row.captureSource)}`;
-    if(['hosted-signup-form','kiosk','embedded-signup-form'].includes(row.captureMethod))add({id:`form:${row.id}`,kind:'form-submitted',detail:`${row.channel} · ${row.messageCategory}`,source},row.occurredAt);
+    if(['hosted-signup-form','kiosk','embedded-signup-form','exit-intent-popup'].includes(row.captureMethod))add({id:`form:${row.id}`,kind:'form-submitted',detail:`${row.channel} · ${row.messageCategory}`,source},row.occurredAt);
     add({id:`consent:${row.id}`,kind:'consent-captured',detail:`${row.channel} · ${row.messageCategory}`,source},row.occurredAt);
     if(row.confirmedAt)add({id:`confirmation:${row.id}`,kind:'consent-confirmed',detail:`${row.channel} · ${row.messageCategory}`,source},row.confirmedAt);
   }

@@ -1,5 +1,7 @@
+import type { SubjectTestResult } from '@/core/features/campaigns/subject-test';
 import {sql} from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { marketingOccurrenceSql } from './marketing-history';
 
 export const stepDispatches = sqliteTable('step_dispatches', {
   stepId: text('step_id').primaryKey(),
@@ -10,6 +12,7 @@ export const stepDispatches = sqliteTable('step_dispatches', {
   startedAt: integer('started_at', { mode: 'timestamp_ms' }),
   completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
   estimatedCompletionAt: integer('estimated_completion_at', { mode: 'timestamp_ms' }),
+  subjectTestResult: text('subject_test_result_json', { mode: 'json' }).$type<SubjectTestResult>(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
@@ -44,6 +47,7 @@ export const recipientSteps = sqliteTable(
     attemptCount: integer('attempt_count').notNull(),
     firstAttemptAt: integer('first_attempt_at',{mode:'timestamp_ms'}),
     actualSender: text('actual_sender'),
+    scheduledAt: integer('scheduled_at', { mode: 'timestamp_ms' }),
     nextAttemptAt: integer('next_attempt_at', { mode: 'timestamp_ms' }),
     handoffStartedAt: integer('handoff_started_at', { mode: 'timestamp_ms' }),
     reconcileUntil: integer('reconcile_until', { mode: 'timestamp_ms' }),
@@ -53,6 +57,7 @@ export const recipientSteps = sqliteTable(
     lastErrorCode: text('last_error_code'),
     lastErrorDetail: text('last_error_detail'),
     outboundRequestJson: text('outbound_request_json'),
+    subjectTestVariant: integer('subject_test_variant'),
     sendByAt: integer('send_by_at', { mode: 'timestamp_ms' }).notNull(),
     terminalAt: integer('terminal_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
@@ -63,6 +68,11 @@ export const recipientSteps = sqliteTable(
     uniqueIndex('recipient_steps_once_idx').on(table.revisionId, table.stepId, table.contactIdentityKey),
     index('recipient_steps_dispatch_idx').on(table.stepId, table.transportDisposition, table.nextAttemptAt),
     index('recipient_steps_reconcile_idx').on(table.transportDisposition, table.reconcileUntil),
+    index('recipient_steps_segment_activity_idx').on(table.contactId, table.campaignId),
+    index('recipient_steps_segment_sent_idx').on(table.campaignId, sql`COALESCE(${table.handedOffAt}, ${table.providerAcceptedAt}, ${table.deliveredAt})`),
+    index('recipient_steps_calendar_occurrence_idx')
+      .on(table.revisionId, table.stepId, sql.raw(marketingOccurrenceSql))
+      .where(sql`${sql.raw(marketingOccurrenceSql)} IS NOT NULL`),
   ],
 );
 

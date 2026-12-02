@@ -8,5 +8,5 @@ export const manualEntrySchema=z.object({
  occurredAt:z.string().datetime().transform(value=>new Date(value)),
  expressWrittenConsent:z.literal(true).optional(),
  permissionMethod:z.enum(['in-person','event','phone','written']).optional(),affirmed:z.literal(true).optional(),
- properties:z.record(z.string().min(1).max(100),z.union([z.string().max(2000),z.number().finite(),z.boolean(),z.null()])).refine(value=>Object.keys(value).length<=50).optional(),
+ properties:z.record(z.string().min(1).max(100),z.union([z.string().max(2000),z.number().finite(),z.boolean(),z.array(z.string().max(160)).max(100),z.null()])).refine(value=>Object.keys(value).length<=50).optional(),
 }).superRefine((value,context)=>{if(value.channel==='sms'&&(!value.expressWrittenConsent||!value.affirmed||!value.permissionMethod))context.addIssue({code:'custom',message:'SMS hand entry requires recorded express written permission.'});if((value.permissionMethod!==undefined||value.affirmed!==undefined||value.properties!==undefined)&&(!value.permissionMethod||!value.affirmed))context.addIssue({code:'custom',message:'Record the permission method and affirm that the person gave permission.'});if(value.occurredAt.getTime()>Date.now())context.addIssue({code:'custom',message:'Consent time cannot be in the future.'});});

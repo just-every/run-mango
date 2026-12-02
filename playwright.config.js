@@ -3,11 +3,15 @@ import { evidenceDirectory } from './tests/support/artifacts.mjs';
 import { defineConfig } from '@playwright/test';
 
 import { fixtureServer } from './tests/support/fixture-server.mjs';
-const { baseURL, webServer } = await fixtureServer();
+import { mainFixtureFiles } from './scripts/verification/plan.mjs';
+const standalone = process.env.MANGO_MAIN_STANDALONE === '1';
+const { baseURL, webServer } = standalone || process.env.MANGO_NO_FIXTURE_SERVER === '1'
+  ? {} : await fixtureServer();
 
 export default defineConfig({
   testDir: './tests',
-  outputDir: evidenceDirectory('main'),
+  testIgnore: standalone ? mainFixtureFiles.map(file => `**/${file}`) : undefined,
+  outputDir: evidenceDirectory(standalone ? 'main-standalone' : 'main'),
   fullyParallel: true,
   workers: process.env.PLAYWRIGHT_WORKERS ? Number(process.env.PLAYWRIGHT_WORKERS) : 2,
   forbidOnly: Boolean(process.env.CI),
@@ -19,5 +23,5 @@ export default defineConfig({
     baseURL,
     trace: 'off',
   },
-  webServer: process.env.MANGO_NO_FIXTURE_SERVER === '1' ? undefined : webServer,
+  webServer,
 });
