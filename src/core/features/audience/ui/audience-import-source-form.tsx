@@ -163,6 +163,7 @@ export function AudienceImportSourceForm({
           <div className="audience-import-mappings">
             {mappingColumns.map((column) => {
               const preset = files.find((file) => file.name === column.name)?.preset;
+              const nativeKlaviyo = preset === 'klaviyo-profiles' || preset === 'klaviyo-suppressions';
               const mapping = {...column.mapping, ...mappings[column.name]};
               const destinationError = () => mapping.email || mapping.phone ? undefined : 'Map an email or E.164 phone column.';
               return (
@@ -172,14 +173,14 @@ export function AudienceImportSourceForm({
                     <p className="quiet-caption">Mango exports use their lossless consent-ledger mapping.</p>
                   ) : (
                     <div className="audience-import-mapping-grid">
-                      {fields.map((field) => (
+                      {fields.filter(field => !nativeKlaviyo || field.id in column.mapping || field.id.startsWith('property:')).map((field) => (
                         <label key={field.id}>
                           <span>{fieldLabel(field)}</span>
                           <Field name={`mapping.${column.name}.${field.id}`} label={`${fieldLabel(field)} in ${column.name}`} validate={field.id === 'email' || field.id === 'phone' ? destinationError : undefined}><select
                             aria-label={`${fieldLabel(field)} in ${column.name}`}
                             value={mappings[column.name]?.[field.id] ?? column.mapping[field.id] ?? ''}
                             onChange={(event) => onMappingChange(column.name, field.id, event.currentTarget.value)}
-                            disabled={busy || !column.headers.length}
+                            disabled={busy || !column.headers.length || (nativeKlaviyo && field.id!=='first_name' && field.id!=='last_name' && !field.id.startsWith('property:'))}
                           >
                             <option value="">Do not map</option>
                             {column.headers.map((header) => <option value={header} key={header}>{header}</option>)}

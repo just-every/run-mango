@@ -1,11 +1,13 @@
+import { canonicalEmail, canonicalPhone } from '../audience/identity';
+import { calendarDate } from '../audience/properties/validation';
 import type { NormalizedImportRow } from '../audience/import-normalize';
 import type { ImportFile } from '../audience/import-types';
 
 export const klaviyoProfiles = 'klaviyo-profiles';
 export const klaviyoSuppressions = 'klaviyo-suppressions';
 
-const column = (name: string) => name.trim().toLowerCase().replace(/[\s_-]+/g, '');
-const consent = 'emailmarketingconsent';
+const column = (name: string) => name.trim().toLowerCase();
+const consent = 'email marketing consent';
 
 export function checkKlaviyoHeaders(file: ImportFile, headers: string[], files: ImportFile[]) {
   if (![klaviyoProfiles,klaviyoSuppressions,'klaviyo'].includes(file.preset)) return;
@@ -14,7 +16,7 @@ export function checkKlaviyoHeaders(file: ImportFile, headers: string[], files: 
     if (fields.has(consent)) throw new Error('Use the Klaviyo profiles preset for a CSV with Email Marketing Consent.');
     return;
   }
-  if (!fields.has('email') && !fields.has('emailaddress')) throw new Error('A Klaviyo export requires an Email column.');
+  if (!fields.has('email') && !fields.has('email address')) throw new Error('A Klaviyo export requires an Email column.');
   if (file.preset === klaviyoProfiles) {
     if (!fields.has(consent)) throw new Error('Include Email Marketing Consent in the Klaviyo profiles export.');
     if (!files.some(input => input.preset === klaviyoSuppressions)) {
@@ -38,26 +40,69 @@ function consentStatus(value: string) {
   }
 }
 
+/** A custom profile column can have the same name as a generic CSV mapping.
+ * Bind channel identities and geography to Klaviyo's own export columns. */
+export function klaviyoMapping(headers:string[], preset:string, requested:Record<string,string> = {}) {
+  const find = (name:string) => headers.find(header => column(header) === name) ?? '';
+  const profile = preset === klaviyoProfiles;
+  const native:Record<string,string> = {
+    email:find('email') || find('email address'),
+    phone:profile ? find('phone number') : '',
+    country:profile ? find('country') : '',
+    status:profile ? find(consent) : '',
+    occurred_at:profile ? find('email marketing consent timestamp') : '',
+    sms_status:profile ? find('sms marketing consent') : '',
+    first_name:profile ? find('first name') : '',
+    last_name:profile ? find('last name') : '',
+  };
+  // Keep explicit name and typed-property mappings. A cleared or changed
+  // identity cannot redirect a source opt-out to a different destination.
+  for (const [field,header] of Object.entries(requested)) {
+    if (field.startsWith('property:') || field==='first_name' || field==='last_name') {
+      if (header && !headers.includes(header)) throw new Error(`The selected Klaviyo column for ${field} is missing.`);
+      native[field] = header;
+    } else if (header !== (native[field] ?? '')) {
+      throw new Error(`Klaviyo does not map ${field} from a different column. Use the original export field.`);
+    }
+  }
+  return native;
+}
+
+/** Klaviyo exports timezone offsets or a timezone-less UTC date and time.
+ * Reject calendar rollover and locale guesses before granting consent. */
+export function klaviyoTimestamp(value:string) {
+  const match = /^(\d{4}-\d{2}-\d{2})[T ]([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/i.exec(value.trim());
+  if (!match || !calendarDate(match[1])) return null;
+  const [,date,hour,minute,second,fraction='',zone='Z'] = match;
+  const time = Date.parse(`${date}T${hour}:${minute}:${second}${fraction}${zone}`);
+  return Number.isFinite(time) ? time : null;
+}
+
+function klaviyoIdentity(value:string, normalize:typeof canonicalEmail, label:string, warnings:string[]) {
+  try { return normalize(value) ?? ''; }
+  catch {
+    warnings.push(`Invalid Klaviyo ${label}. The original value is retained as a source field.`);
+    return '';
+  }
+}
+
 export function klaviyoCsvRow(preset: string, raw: Record<string, string>, mapped: Record<string, string>) {
-  const fields = Object.fromEntries(Object.entries(raw).map(([name, value]) => [column(name), value]));
   const suppression = preset === klaviyoSuppressions;
-  const emailConsent = fields[consent] ?? '';
+  const emailConsent = mapped.status;
   const status = suppression ? 'suppressed' : consentStatus(emailConsent);
-  const smsConsent = fields.smsmarketingconsent ?? '';
-  const sms = consentStatus(smsConsent);
+  const sms = consentStatus(mapped.sms_status);
   const warnings: string[] = [];
   if (!status) warnings.push('Unknown Klaviyo email consent. Kept non-subscribed.');
   if (!suppression && !emailConsent.trim()) warnings.push('Klaviyo email consent is blank. Kept non-subscribed.');
   if (sms === 'subscribed') warnings.push('Klaviyo SMS subscription held. The export lacks independent original SMS confirmation and scope.');
   if (!sms) warnings.push('Unknown Klaviyo SMS consent. Kept non-subscribed.');
-  if (!suppression && fields.phonenumber?.trim() && !mapped.phone) warnings.push('Klaviyo phone is retained as a source field. It was not mapped as a phone identity.');
+  const email = klaviyoIdentity(mapped.email, canonicalEmail, 'email address', warnings);
+  const phone = klaviyoIdentity(mapped.phone, canonicalPhone, 'phone number', warnings);
+  if (!phone && sms === 'unsubscribed') warnings.push('Klaviyo SMS opt-out could not be applied without a valid phone number.');
   return {status: status ?? 'non-subscribed', warnings, values: {
     ...mapped,
-    email: fields.email ?? fields.emailaddress ?? '',
-    occurred_at: suppression ? '' : fields.emailmarketingconsenttimestamp ?? '',
-    confirmed_at: '',
-    last_changed: '',
-    sms_status: sms === 'unsubscribed' ? sms : 'non-subscribed',
+    email, phone,
+    sms_status: phone && sms === 'unsubscribed' ? sms : 'non-subscribed',
     source_status: suppression ? 'suppressed' : emailConsent || 'source-status-missing',
     source_properties_json: JSON.stringify(raw),
   }};

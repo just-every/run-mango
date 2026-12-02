@@ -54,7 +54,9 @@ export async function importSnapshot(state: ImportState, row: NormalizedImportRo
     if(row.email && !snapshot.tables.contact_email_addresses.some(item=>item.email===row.email))throw new Error('This phone belongs to a contact with a different email. Resolve the identity explicitly.');
     const address = snapshot.tables.contact_email_addresses.find(item=>item.email === row.email)!;
     if(address) snapshot.tables.mango_audience_hashes = [...snapshot.tables.mango_audience_hashes.filter(item=>item.id !== `${address.id}_hash`),{id:`${address.id}_hash`,contact_id:id,channel:'email',destination_hash:hash,owned_opt_out_id:null,owned_suppression_ids:'[]'}];
-    if(row.values.source_properties_json){const detail=JSON.stringify({fields:JSON.parse(row.values.source_properties_json),tags:JSON.parse(row.values.source_tags_json||'[]'),topics:JSON.parse(row.values.source_topics_json||'[]')});snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'incumbent-profile',detail,occurred_at:now,created_at:now,updated_at:now});}
+    // A suppression concerning an existing profile adds a history fact. Its
+    // reason and timestamp must not replace same-named profile properties.
+    if(row.values.source_properties_json && !(before && row.klaviyo==='suppression')){const detail=JSON.stringify({fields:JSON.parse(row.values.source_properties_json),tags:JSON.parse(row.values.source_tags_json||'[]'),topics:JSON.parse(row.values.source_topics_json||'[]')});snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'incumbent-profile',detail,occurred_at:now,created_at:now,updated_at:now});}
     const suppressions=row.klaviyo==='suppression'?[{file:row.file,row:row.row,fields:JSON.parse(row.values.source_properties_json)}]:row.klaviyoSuppressionFacts??[];
     for (const fact of suppressions) {
       snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'klaviyo-suppression',detail:JSON.stringify(fact),occurred_at:now,created_at:now,updated_at:now});

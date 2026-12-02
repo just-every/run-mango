@@ -13,7 +13,6 @@ import { AudienceArchiveImports } from './audience-archive-imports';
 import { AudienceArchivePreview } from './audience-archive-preview';
 import { AudienceImportJobs, abandonNotice } from './audience-import-jobs';
 import { AudienceImportPreview } from './audience-import-preview';
-import { resolveImportMappings } from './audience-import-mapping';
 import { AudienceImportSourceForm, type SelectedImportFile } from './audience-import-source-form';
 import type { ImportApiError, ImportConsent, ImportJob, ImportPreview, ImportPresetsResponse } from './audience-import-types';
 import { useArchiveImport } from './use-archive-import';
@@ -180,7 +179,7 @@ export function AudienceImportPage() {
         return;
       }
       setPreview(response.data);
-      setMappings(resolveImportMappings(response.data.columns));
+      setMappings(Object.fromEntries(response.data.columns.map(column => [column.name,column.mapping])));
       setPreviewIsCurrent(true);
       setStartedFingerprint(undefined);
       setNotice('Preview ready. No contacts have been imported yet.');

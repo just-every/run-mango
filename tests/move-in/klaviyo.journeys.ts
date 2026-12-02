@@ -75,27 +75,27 @@ test('[MOVE-002][CONT-024] Klaviyo profile and suppression downloads move withou
     try {
       const publicPage=await publicContext.newPage();
       await openPage(publicPage,origin+'/subscribe');
-      const sample=parseCsv(profiles.csv).slice(0,5);
+      const sample=parseCsv(profiles.csv,{sourceColumns:true}).slice(0,5);
       const sampleIds:string[]=[];
       for (const [index, source] of sample.entries()) {
         const status=['subscribed','suppressed','non-subscribed','unsubscribed','subscribed'][index];
         const sms=index===3?'unsubscribed':'non-subscribed';
-        const [contact]=await site.rows(`SELECT id FROM contacts WHERE email='${source.email}'`);
+        const [contact]=await site.rows(`SELECT id FROM contacts WHERE email='${source.Email}'`);
         sampleIds.push(contact.id);
         const endpoint='/api/contacts/'+contact.id;
         const view=await json(await site.call(endpoint,{cookie}),200);
-        expect(view.contact).toMatchObject({email:source.email,displayName:source['first name']+' '+source['last name'],emailStatus:status,smsStatus:sms});
+        expect(view.contact).toMatchObject({email:source.Email,displayName:source['First Name']+' '+source['Last Name'],emailStatus:status,smsStatus:sms});
         expect(view.profile.properties).toMatchObject(source);
-        expect(view.phones[0]).toMatchObject({phoneE164:source['phone number'],channelStatus:sms});
+        expect(view.phones[0]).toMatchObject({phoneE164:source['Phone Number'],channelStatus:sms});
         expect(view.consent.map((row:{captureMethod:string;occurredAt:string})=>[row.captureMethod,row.occurredAt])).toEqual(
-          status==='subscribed'?[['incumbent-held',new Date(source['email marketing consent timestamp']).toISOString()]]:[],
+          status==='subscribed'?[['incumbent-held',new Date(source['Email Marketing Consent Timestamp']).toISOString()]]:[],
         );
         if(index===1) expect(view.timeline).toContainEqual(expect.objectContaining({kind:'klaviyo-suppression',detail:expect.stringContaining('Hard Bounced'),occurredAt:'2026-10-15T04:33:00.000Z'}));
         await openPage(page,origin+'/app/audience/'+contact.id);
         await expect(page.getByRole('heading',{name:view.contact.displayName,exact:true})).toBeVisible();
-        await expect(page.getByRole('region',{name:'Contact properties'})).toContainText(source['preferred language']);
+        await expect(page.getByRole('region',{name:'Contact properties'})).toContainText(source['Preferred language']);
         if(index===0) {
-          const link=source['membership card url'];
+          const link=source['Membership card URL'];
           await expect(page.getByRole('region',{name:'Contact properties'})).toContainText(link);
           await expect(page.locator(`a[href="${link}"]`)).toHaveCount(0);
         }
@@ -110,7 +110,7 @@ test('[MOVE-002][CONT-024] Klaviyo profile and suppression downloads move withou
       expect(await tableCounts(site)).toEqual(after);
       expect(await site.rows('SELECT id,updated_at,email_status,sms_status FROM contacts ORDER BY id')).toEqual(contacts);
       expect(edge.sends).toHaveLength(sends);
-      const draft=await draftCampaign(site,cookie,'Rivière review only',sample.map(row=>row.email),new Date(Date.now()+3600_000));
+      const draft=await draftCampaign(site,cookie,'Rivière review only',sample.map(row=>row.Email),new Date(Date.now()+3600_000));
       const review=await json(await site.call('/api/campaigns/'+draft.campaignId+'/checks',{method:'POST',cookie,body:{revisionId:draft.revisionId}}),200);
       expect(review.eligibleCount).toBe(2);
       expect(review.incumbentHeldCount).toBe(2);

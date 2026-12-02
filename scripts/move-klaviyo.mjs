@@ -34,21 +34,18 @@ export async function moveKlaviyo({origin, cookie, profiles, suppressions, campa
   if (url.href!==url.origin+'/' || (url.protocol!=='https:' && !(url.protocol==='http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)))) {
     throw new Error('Use a Mango HTTPS origin or a local loopback HTTP origin.');
   }
-  if (typeof cookie!=='string' || !cookie.trim()) throw new Error('Supply a native Mango session cookie in the private connection file.');
+  if (typeof cookie!=='string' || !cookie.trim() || /[^\x20-\x7e]/.test(cookie)) throw new Error('Supply a native Mango session cookie in the private connection file.');
   const signal=AbortSignal.timeout(300_000);
   const request=async (path, body)=>{
     const response=await fetch(url.origin+'/api/audience/'+path,{
       method:'POST', headers:{Cookie:cookie,Origin:url.origin,Accept:'application/json','Content-Type':'application/json'},
       body:JSON.stringify(body),signal,redirect:'error',
-    });
-    if(!response.ok) {
-      const error=await response.json().catch(()=>null);
-      throw new Error(`${path}: HTTP ${response.status} (${error?.error ?? 'request failed'})`);
-    }
+    }).catch(() => { throw new Error(`Mango request failed at ${path}. Check the connection before retrying.`); });
+    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
     return response.json();
   };
-  const profileRows=parseCsv(profiles.csv,{keepEmptyRecords:true});
-  const suppressionRows=parseCsv(suppressions.csv,{allowHeaderOnly:true,keepEmptyRecords:true});
+  const profileRows=parseCsv(profiles.csv,{allowHeaderOnly:true,keepEmptyRecords:true,sourceColumns:true});
+  const suppressionRows=parseCsv(suppressions.csv,{allowHeaderOnly:true,keepEmptyRecords:true,sourceColumns:true});
   const reports=campaignReceipt(campaigns), references=referenceReceipt(profiles,profileRows);
   const started=performance.now();
   const preview=await request('import-preview',{
@@ -56,9 +53,11 @@ export async function moveKlaviyo({origin, cookie, profiles, suppressions, campa
     consent:evidence.consent,attestations:evidence.attestations,
   });
   const previewMs=Math.round(performance.now()-started);
+  const blocked = apply && preview.rows.some(row=>row.file===suppressions.name && row.outcome==='rejected');
+  const blockedReason = 'Resolve the rejected global suppressions before applying.';
   const carried=new Set(['created','updated','combined-suppression']);
   const summary=(file, rows)=>{
-    const count=rows.filter(row=>carried.has(row.outcome)).length;
+    const count=blocked ? 0 : rows.filter(row=>carried.has(row.outcome)).length;
     return {file,in:rows.length,carried:count,reportedNotCarried:rows.length-count};
   };
   const counts=[
@@ -68,14 +67,15 @@ export async function moveKlaviyo({origin, cookie, profiles, suppressions, campa
   if (counts[0].in!==profileRows.length || counts[1].in!==suppressionRows.length) {
     throw new Error('The reviewed counts differ from the source CSV row counts. The import was not started.');
   }
-  const exceptions=preview.rows.filter(row=>!carried.has(row.outcome)||row.warnings.some(warning=>row.outcome!=='combined-suppression'||!warning.startsWith('Applied to the matching')))
-    .map(({file,row,outcome,reason,warnings})=>({file,row,outcome,reasons:reason?[reason,...warnings]:warnings}));
+  const exceptions=preview.rows.flatMap(({file,row,outcome,reason,warnings}) => {
+    if (blocked && carried.has(outcome)) return [{file,row,outcome:'not-carried',reasons:[blockedReason,...warnings]}];
+    const reasons=[...(reason?[reason]:[]),...warnings.filter(warning=>outcome!=='combined-suppression'||!warning.startsWith('Applied to the matching'))];
+    return !carried.has(outcome)||reasons.length ? [{file,row,outcome,reasons}] : [];
+  });
   const receipt={counts,references:{in:references.length,carried:0,reportedNotCarried:references.length},
     exceptions:[...exceptions,...reports,...references],previewMs,attestations:preview.attestationSources};
   if(!apply) return {...receipt,mode:'preview'};
-  if (preview.rows.some(row=>row.file===suppressions.name && row.outcome==='rejected')) {
-    return {...receipt,mode:'blocked',reason:'Resolve the rejected global suppressions before applying.'};
-  }
+  if (blocked) return {...receipt,mode:'blocked',reason:blockedReason};
   const applyStarted=performance.now();
   let {job}=await request('imports',{fingerprint:preview.fingerprint});
   const continuation='imports/'+encodeURIComponent(job.id)+'/resume';

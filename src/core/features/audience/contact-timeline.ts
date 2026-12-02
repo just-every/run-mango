@@ -126,8 +126,9 @@ export async function readContactTimeline(db:D1Database, contactId:string, detai
     if(row.kind==='incumbent-profile')continue;
     if(row.kind==='klaviyo-suppression'){
       const fact=JSON.parse(row.detail) as {file:string;row:number;fields:Record<string,string>};
-      const reason=fact.fields['suppression reason']??fact.fields.reason;
-      const timestamp=fact.fields['suppression timestamp']??fact.fields['suppressed at']??fact.fields.timestamp;
+      const fields=Object.fromEntries(Object.entries(fact.fields).map(([name,value])=>[name.trim().toLowerCase(),value]));
+      const reason=fields['suppression reason']??fields.reason;
+      const timestamp=fields['suppression timestamp']??fields['suppressed at']??fields.timestamp;
       const recordedTime=timestamp&&Number.isFinite(Date.parse(timestamp))?Date.parse(timestamp):row.occurredAt;
       add({id:`history:${row.id}`,kind:row.kind,detail:['Global email suppression',reason,timestamp].filter(Boolean).join(' · '),source:`${fact.file} row ${fact.row}`},recordedTime);
       continue;

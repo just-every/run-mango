@@ -1,9 +1,9 @@
-import {checkKlaviyoHeaders,klaviyoCountryInScope,klaviyoCsvRow,klaviyoProfiles,klaviyoSuppressions,pairKlaviyoSuppressions} from '../move-in/klaviyo-csv';
+import {checkKlaviyoHeaders,klaviyoCountryInScope,klaviyoCsvRow,klaviyoMapping,klaviyoTimestamp,klaviyoProfiles,klaviyoSuppressions,pairKlaviyoSuppressions} from '../move-in/klaviyo-csv';
 import type {SourceExtras} from '../move-in/source-api';
 import {csvSourceRow,sourcePresets} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
-import { csvRows, parseCsv } from './csv';
+import { readCsv } from './csv';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
 import { resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
@@ -43,20 +43,25 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
   if (input.files.reduce((sum, file) => sum + new TextEncoder().encode(file.csv).length, 0) > 10_000_000) throw new Error('Audience import is limited to 10 MB.');
   for (const file of input.files) {
     if (!(file.preset in presetStatuses)) throw new Error(`Unknown CSV preset: ${file.preset}`);
-    const headers = csvRows(file.csv)[0] ?? [];
+    const nativeKlaviyo = file.preset === klaviyoProfiles || file.preset === klaviyoSuppressions;
+    const {headers,records} = readCsv(file.csv,{allowHeaderOnly:nativeKlaviyo,keepEmptyRecords:nativeKlaviyo,sourceColumns:nativeKlaviyo});
     checkKlaviyoHeaders(file,headers,input.files);
-    const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping);
+    const mapping = nativeKlaviyo ? klaviyoMapping(headers,file.preset,file.mapping)
+      : file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping);
     columns.push({name:file.name,headers,mapping});
-    for (const [index, original] of parseCsv(file.csv,{allowHeaderOnly:file.preset===klaviyoSuppressions,keepEmptyRecords:file.preset===klaviyoProfiles||file.preset===klaviyoSuppressions}).entries()) {
-      const values = { ...original };
-      for (const [field, header] of Object.entries(mapping)) if(!field.startsWith('property:')||header)values[field] = original[header.trim().toLowerCase()] ?? '';
+    for (const [index, {fields:original,error}] of records.entries()) {
+      const values:Record<string,string> = nativeKlaviyo ? {} : {...original};
+      for (const [field,header] of Object.entries(mapping)) {
+        if (!field.startsWith('property:') || header) values[field] = original[nativeKlaviyo ? header : header.trim().toLowerCase()] ?? '';
+      }
       const namedSource=Object.hasOwn(sourcePresets,file.preset)||file.preset===klaviyoSuppressions;
       const propertyColumns=Object.fromEntries(Object.entries(mapping).filter(([key,header])=>key.startsWith('property:')&&header).map(([key,header])=>[key.slice(9),header]));
       const row: NormalizedImportRow = {file:file.name,row:index+2,email:'',phone:'',smsStatus:'non-subscribed',displayName:'',status:file.preset==='mango'?(values.email_status || 'non-subscribed'):presetStatuses[file.preset],warnings:[],values,...(Object.keys(propertyColumns).length?{propertyColumns}:{})};
       if (file.preset===klaviyoProfiles) row.klaviyo='profile';
       if (file.preset===klaviyoSuppressions) row.klaviyo='suppression';
       try {
-        if (original.__parse_error) throw new Error(original.__parse_error);
+        if (error) throw new Error(error);
+        if (!nativeKlaviyo && original.__parse_error) throw new Error(original.__parse_error);
         // An opt-out whose address no contact holds carries only its portable identity (import-opt-out-lines).
         if (row.klaviyo) {
           const source=klaviyoCsvRow(file.preset,original,values);
@@ -68,15 +73,13 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
         if (optOuts) { row.optOuts = optOuts; row.status = optOutStatus(optOuts); values.source_status = row.status; }
         else {
           if(file.preset==='mango' && values.ledger_json)row.ledger=JSON.parse(values.ledger_json);
-          row.email = canonicalEmail(values.email) ?? '';
-          row.phone = canonicalPhone(values.phone) ?? '';
-          if (row.klaviyo && values.email.trim() && !row.email) throw new Error('Invalid Klaviyo email address.');
+          row.email = nativeKlaviyo ? values.email : canonicalEmail(values.email) ?? '';
+          row.phone = nativeKlaviyo ? values.phone : canonicalPhone(values.phone) ?? '';
           if (row.klaviyo === 'suppression' && !row.email) throw new Error('A Klaviyo suppression requires a valid email address.');
           if (row.klaviyo === 'profile' && !row.email && row.status!=='non-subscribed') {
             row.warnings.push('Klaviyo email consent could not be carried without an email address.');
             row.status='non-subscribed';
           }
-          if (row.klaviyo === 'profile' && values.phone?.trim() && !row.phone) row.warnings.push('Invalid phone identity. The original phone remains in the source fields.');
           if (!row.email && !row.phone && !row.ledger?.tables.contact_phones?.length) throw new Error('An email address or E.164 phone number is required.');
           const smsStatus = (values.sms_status || 'non-subscribed').trim().toLowerCase().replace(/[_\s]+/g, '-');
           row.smsStatus = statusAliases[smsStatus] ?? smsStatus;
@@ -124,16 +127,13 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
               if(country&&!(row.klaviyo==='profile'?klaviyoCountryInScope(country,jurisdictions):jurisdictions.includes(country)))reason='outside-attested-jurisdiction';
               const choices=[['CONFIRM_TIME',values.confirmed_at],['OPTIN_TIME',values.occurred_at],['LAST_CHANGED',values.last_changed]] as const;
               const selected=choices.find(([,value])=>Boolean(value?.trim()));
-              let at=selected?null:row.klaviyo==='profile'?null:source.exportCreatedAt;
-              if (selected) {
-                try { at=timestamp(selected[1]); }
-                catch (error) {
-                  if (row.klaviyo!=='profile') throw error;
-                  reason='invalid-klaviyo-email-consent-timestamp';
-                }
+              const at = row.klaviyo==='profile'
+                ? (selected ? klaviyoTimestamp(selected[1]) : null)
+                : (selected ? timestamp(selected[1]) : source.exportCreatedAt);
+              if (row.klaviyo==='profile' && at===null) {
+                reason ??= selected ? 'invalid-klaviyo-email-consent-timestamp' : 'klaviyo-email-consent-timestamp-missing';
               }
-              if (!selected&&row.klaviyo==='profile') reason??='klaviyo-email-consent-timestamp-missing';
-              if(!at)reason??='source-export-creation-time-missing';
+              if(at==null)reason??='source-export-creation-time-missing';
               if(at&&at>Date.now())reason='source-evidence-time-in-future';
               if(reason){row.status='non-subscribed';row.warnings.push(reason);}
               else row.incumbent={id:source.id,evidenceAt:at!,timeQuality:selected?selected[0]:'time-unknown',source:`${source.sourceName}; attestation ${source.id}`,facts:{...Object.fromEntries(choices.map(([name,value])=>[name,value??''])),SOURCE_METHOD:values.capture_method??''}};

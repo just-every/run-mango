@@ -25,22 +25,30 @@ export function csvRows(csv: string, { keepEmptyRecords = false } = {}): string[
   row.push(field); if (row.some(Boolean) || (keepEmptyRecords && (row.length > 1 || closed))) rows.push(row);
   return rows;
 }
-export function parseCsv(csv: string, { allowHeaderOnly = false, keepEmptyRecords = false } = {}): CsvRecord[] {
+type CsvOptions = { allowHeaderOnly?: boolean; keepEmptyRecords?: boolean; sourceColumns?: boolean };
+export function readCsv(csv: string, {allowHeaderOnly=false, keepEmptyRecords=false, sourceColumns=false}: CsvOptions = {}) {
   const rows = csvRows(csv,{keepEmptyRecords});
   if (rows.length < (allowHeaderOnly ? 1 : 2)) throw new Error('CSV must include a header and at least one row.');
-  const headers = rows[0].map(header => header.trim().toLowerCase());
-  if (headers.some(header => !header)) throw new Error('CSV has an empty header.');
-  if (new Set(headers).size !== headers.length) throw new Error('CSV has duplicate headers.');
-  const encodingIndex=headers.indexOf('__mango_csv_encoding');
-  return rows.slice(1).map(fields => fields.length !== headers.length
-    ? { __parse_error: 'CSV row does not have the same number of fields as the header.' }
-    : Object.fromEntries(headers.flatMap((header, index) => {
-      const encoded=encodingIndex>=0&&fields[encodingIndex]==='mango-apostrophe-v1';
-      if(index===encodingIndex&&encoded)return [];
-      const value=fields[index];
-      return [[header,encoded&&value.startsWith("'")?value.slice(1):value]];
-    })));
+  const headers = rows[0];
+  const normalized = headers.map(header => header.trim().toLowerCase());
+  if (normalized.some(header => !header)) throw new Error('CSV has an empty header.');
+  if (new Set(normalized).size !== normalized.length) throw new Error('CSV has duplicate headers.');
+  const keys = sourceColumns ? headers : normalized;
+  const encodingIndex = sourceColumns ? -1 : normalized.indexOf('__mango_csv_encoding');
+  const records = rows.slice(1).map((fields): {fields:CsvRecord; error?:string} => {
+    if (fields.length !== headers.length) return {fields:{}, error:'CSV row does not have the same number of fields as the header.'};
+    const encoded = encodingIndex >= 0 && fields[encodingIndex] === 'mango-apostrophe-v1';
+    return {fields:Object.fromEntries(keys.flatMap((key, index) => {
+      if (encoded && index === encodingIndex) return [];
+      const value = fields[index];
+      return [[key, encoded && value.startsWith("'") ? value.slice(1) : value]];
+    }))};
+  });
+  return {headers, records};
+}
 
+export function parseCsv(csv: string, options?: CsvOptions): CsvRecord[] {
+  return readCsv(csv, options).records.map(({fields,error}) => error ? {__parse_error:error} : fields);
 }
 /** Versioned transport marker makes apostrophe escaping reversible without
  * interpreting an original apostrophe in a foreign CSV as our own escape.
