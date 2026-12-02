@@ -24,6 +24,7 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   const sms=smsProviderEdge();
   const keys = [dkimKey(), dkimKey()];
   const resend=resendProviderEdge(keys[0]);
+  const relaySubscribers = {calls: [] as {route: string; body: Record<string, any>; authorization: string}[], states: new Map<string, string>()};
   const sends: EdgeSend[] = [], relaySends: {body: Record<string, any>; authorization: string}[] = [], unexpected: string[] = [], lost = new Set<string>();
   const domainSetup = {exists: true, creates: 0, dnsPass: true, trackingCname: true, trackingHttps: true};
   // Stripe test-mode shapes for the paid tier: prices, Checkout sessions, subscriptions and customers.
@@ -71,6 +72,16 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
     if (original.hostname === 'relay.example.test' && original.pathname === '/mail' && request.method === 'POST') {
       relaySends.push({body: JSON.parse(await body(request)), authorization: String(request.headers.authorization)});
       response.writeHead(202); response.end(); return;
+    }
+    // A Business tool key's subscriber calls (platform business.md): the relay mails its own confirmation and keeps the state.
+    const subscriberCall = /^\/api\/managed-mail\/subscribers\/(confirm|status)$/.exec(original.pathname);
+    if (original.hostname === 'relay.example.test' && subscriberCall && request.method === 'POST') {
+      const call = JSON.parse(await body(request)), key = `${call.list}:${call.email}`;
+      relaySubscribers.calls.push({route: subscriberCall[1], body: call, authorization: String(request.headers.authorization)});
+      if (subscriberCall[1] === 'status') return json(response, 200, {list: call.list, state: relaySubscribers.states.get(key) ?? 'none'});
+      if (call.turnstileToken === 'spent-token') return json(response, 403, {code: 'subscriber_check_failed'});
+      if (relaySubscribers.states.get(key) !== 'confirmed') relaySubscribers.states.set(key, 'pending');
+      return json(response, 202, {accepted: true});
     }
     behavior.requests.push({method:request.method??'',path:original.pathname,at:Date.now()});
     if(await options.incumbent?.(original,request,response))return;
@@ -141,7 +152,7 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Edge server has no port.');
-  return { origin: `http://127.0.0.1:${address.port}`, dkimKey: keys[0], sends, relaySends, unexpected,behavior,sms,resend,domainSetup,stripe,
+  return { origin: `http://127.0.0.1:${address.port}`, dkimKey: keys[0], sends, relaySends, relaySubscribers, unexpected,behavior,sms,resend,domainSetup,stripe,
     marketingGate:admission.create,
     loseResponseFor: (address: string) => lost.add(address),
     close: () => new Promise<void>(resolve => { admission.release(); server.closeAllConnections(); server.close(() => resolve()); }) };

@@ -71,3 +71,57 @@ test('[MGMT-002] native owner editor mounts at 1440, refuses visitors and loses 
     expect((await (await page.request.get(runtime.url+'/auth/environment')).json()).editorEligible).toBe(false);
   } finally {await context.close();await runtime?.close();server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
+
+test('company setup opens the subscriber list and keeps the installation brand in the owner workspace', async ({browser}) => {
+  test.setTimeout(600000);
+  const name = 'Ashgrove Dispatch & News Studio';
+  let runtime: Awaited<ReturnType<typeof authorityRuntime>> | undefined;
+  const context = await browser.newContext({viewport: {width: 1440, height: 900}}), page = await context.newPage();
+  try {
+    runtime = await authorityRuntime();
+    const brandPath = join(runtime.checkout, 'src/branding.json');
+    const current = JSON.parse(await readFile(brandPath, 'utf8'));
+    await writeFile(brandPath, JSON.stringify({...current, name}, null, 2) + '\n');
+    const answers = join(runtime.directory, 'company.json');
+    const listName = 'Ashgrove Weekly Dispatch';
+    await writeFile(answers, JSON.stringify({company:{
+      name, listName, senderName: 'Ashgrove Dispatch', replyToEmail: 'letters@ashgrove.example',
+      email: 'hello@ashgrove.example', address: '12 Press Lane, Portland OR 97201', timeZone: 'America/Los_Angeles',
+    }}), {mode:0o600});
+    await runtime.setup(false, ['--answers', answers, '--non-interactive']); await runtime.variables();
+    await runtime.start();
+    await signIn(page, runtime.url);
+    const sender = await page.request.get(runtime.url + '/api/settings/sender');
+    expect(sender.ok()).toBe(true);
+    expect((await sender.json()).identity).toMatchObject({
+      displayName: 'Ashgrove Dispatch', replyToEmail:'letters@ashgrove.example', fromEmail:'owner@example.test',
+    });
+    await page.setExtraHTTPHeaders({'CF-Connecting-IP':'192.0.2.70'});
+    await page.goto(runtime.url + '/subscribe');
+    await expect(page.getByRole('heading',{name:listName})).toBeVisible();
+    await expect(page.getByRole('checkbox',{name:/newsletters from Ashgrove Dispatch/})).toBeVisible();
+    await page.getByLabel('Email address').fill('reader@ashgrove.example');
+    await page.getByRole('checkbox',{name:/newsletters from Ashgrove Dispatch/}).check();
+    await page.getByRole('button',{name:'Request confirmation'}).click();
+    await expect(page.getByRole('status')).toContainText('Request received');
+    await page.goto(runtime.url + '/app');
+    await page.waitForFunction(() => document.documentElement.dataset.mangoHydrated === 'true');
+    const brandText = (await page.locator('.app-brand__name[data-rer-name]').innerText()).trim();
+    const brandLabel = await page.locator('.operator-header__brand').getAttribute('aria-label');
+    const title = await page.title();
+    expect(brandText).toContain(name);
+    expect(brandText).not.toContain('Mango');
+    expect(brandLabel).toBe(name);
+    expect(title).toContain(name);
+    expect(title).not.toContain('Mango');
+    const agents = await page.request.get(runtime.url + '/agents');
+    expect(agents.status()).toBe(200);
+    const agentsHtml = await agents.text();
+    expect(agentsHtml).toContain(`<a href="/app">${name.replaceAll('&', '&amp;')}</a>`);
+    expect(agentsHtml).not.toContain('>Mango<');
+    if (process.env.MANGO_BRAND_SHOTS) await page.screenshot({path: join(process.env.MANGO_BRAND_SHOTS, 'mango-1440.png')});
+    await page.setViewportSize({width: 390, height: 844});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.MANGO_BRAND_SHOTS) await page.screenshot({path: join(process.env.MANGO_BRAND_SHOTS, 'mango-390.png')});
+  } finally {await context.close(); await runtime?.close();}
+});

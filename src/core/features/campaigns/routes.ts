@@ -163,9 +163,16 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
   routes.post('/campaigns/:id/edit-schedule',async context=>{
     const params = readParams(context, identifier);
     if ('error' in params) return params.error;
-    const body = context.req.raw.body ? await readJson(context, scheduleEdit) : {data:undefined};
-    if ('error' in body) return body.error;
-    const outcome=await settled(service.editSchedule(params.data.id,context.get('operator').id,body.data));
+    const raw = await context.req.text();
+    let move: z.infer<typeof scheduleEdit>;
+    if (raw.trim()) {
+      let jsonBody: unknown;
+      try { jsonBody = JSON.parse(raw); } catch { jsonBody = undefined; }
+      const parsed = scheduleEdit.safeParse(jsonBody);
+      if (!parsed.success) return context.json({ error: 'invalid_request', issues: z.treeifyError(parsed.error) }, 400);
+      move = parsed.data;
+    }
+    const outcome=await settled(service.editSchedule(params.data.id,context.get('operator').id,move));
     if ('refused' in outcome) return context.json(outcome.refused,400);
     const result=outcome.saved;
     if (result?.kind === 'existing-draft') return context.json({error:'replacement_draft_exists',detail:'A replacement draft already exists.'},409);

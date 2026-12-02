@@ -32,6 +32,8 @@ The hosted email form shows one of two headlines. It asks for an email address, 
 
 Under the default double opt-in mode, Mango then sends one confirmation email. Opening the link only shows a page with a **Confirm subscription** button; the person is not subscribed until they press it, so mailbox scanners and link previewers cannot subscribe anyone. A link works once and expires after 30 days. Until confirmed, a new contact is "pending" and receives no marketing. A returning unsubscriber keeps their restricted state until confirmation, even when this form uses single opt-in. An Owner or Admin can choose single opt-in for future hosted or kiosk captures in Settings → Opt-in. A new eligible person then subscribes with the saved affirmative evidence and receives no confirmation email; repeating a subscribed address changes nothing. The acknowledgment stays generic in every mode.
 
+When Mango sends through a Business tool's Run Edit Run relay sender (`MAIL_SUBSCRIBE_SITE_KEY` deployed), the relay sends that confirmation in its own words, with its own **Confirm** page, and only after the owner has proved the Business's domain. Mango marks the person confirmed within a few minutes of their pressing it. The relay sends no new confirmation to an address it already lists as confirmed, so a person who unsubscribed in Mango cannot resubscribe through that sender; the refusal is logged (`mango.relay_mail_refused`).
+
 ## What Mango records
 
 Each consent record on a contact (Audience, then the contact) shows:

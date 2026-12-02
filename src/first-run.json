@@ -1,0 +1,8 @@
+{
+  "opens": "the newsletter signup at /subscribe",
+  "takes": {
+    "listName": { "label": "newsletter list name", "optional": true },
+    "senderName": { "label": "sender display name", "optional": true },
+    "replyToEmail": { "label": "sender reply-to email", "optional": true }
+  }
+}

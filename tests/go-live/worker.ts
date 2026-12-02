@@ -90,7 +90,7 @@ async function compose(bindings: Bindings) {
   await loadSenderSettings(platform);
   await loadWooCommerce(platform);
   const verification = createSenderVerification({ database: platform.database, config: platform.config, receiver: receiver(bindings) });
-  if (bindings.GO_LIVE_MANAGED === 'none') return {platform, verification};
+  if (bindings.GO_LIVE_MANAGED === 'none' || bindings.GO_LIVE_MANAGED === 'tool') return {platform, verification};
   const mailer=platform.config.mailProvider==='resend'
     ? createResendAdapter({apiKey:platform.config.mailProviderApiKey,webhookSecret:platform.config.mailWebhookSecret,webhookId:platform.config.mailWebhookId,verification,retentionPolicy:platform.config.deliveryPolicies?.resend})
     : createSendgridAdapter({apiKey:platform.config.mailProviderApiKey,webhookPublicKey:platform.config.mailWebhookSecret,verification});

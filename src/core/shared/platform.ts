@@ -25,6 +25,8 @@ export type DeliveryRequest = {
     headers?: Record<string, string>;
   };
   callbackUrl: string;
+  /** A visitor's signup-form check, handed to RER's relay subscriber route, which verifies the token itself. */
+  subscriberCheck?: { turnstileToken: string; remoteIp?: string };
 };
 
 export type ProviderHealth = {reachable:boolean; code:string; observedAt:Date; evidence:string};
@@ -36,6 +38,8 @@ export type ProviderHandoff = {
   providerMessageId: string;
   disposition: 'accepted' | 'handoff-unknown';
   providerAcceptedAt?: Date;
+  /** Set when RER's relay took a confirmation request on its subscriber route: the relay mails its own link. */
+  route?: 'relay-subscriber';
 };
 
 export type ProviderFact = {
@@ -259,7 +263,9 @@ export type AppConfig = {
   /** MAIL_PROVIDER=none: nothing is sent and every send is refused as mail_off; the owner signs in with `rer signin`. */
   mailOff?: true;
   /** Managed transactional connection, independent of the owner's marketing credentials. */
-  authMail?: { provider: 'rer'; apiKey: string; relayUrl: string };
+  /** subscribeSiteKey is mail.sender's MAIL_SUBSCRIBE_SITE_KEY: set only for a Business tool's relay key, which mails visitors
+   * only through the relay's subscriber route. */
+  authMail?: { provider: 'rer'; apiKey: string; relayUrl: string; subscribeSiteKey?: string };
   mailRelayUrl?: string;
   initialOperatorEmails: string[];
   contactHashSalt: string;
@@ -300,6 +306,7 @@ export type AppConfig = {
   unresolvedProviderOutcomeHours: number;
   emailHandoffsPerMinute: number;
   deliverabilityReportingWindowDays: number;
+  mailSenderOverrides?: Partial<Pick<AppConfig['mailSender'], 'displayName' | 'replyToEmail' | 'physicalAddress'>>;
   mailSender: {
     displayName: string;
     fromEmail: string;
@@ -375,6 +382,7 @@ export interface AppBindings {
   MAIL_PROVIDER?: 'rer' | 'resend' | 'sendgrid' | 'none';
   MAIL_FROM?: string;
   MAIL_RELAY_URL?: string;
+  MAIL_SUBSCRIBE_SITE_KEY?: string;
   MAIL_API_KEY?: string;
   MARKETING_MAIL_PROVIDER?: 'sendgrid' | 'resend';
   MARKETING_MAIL_API_KEY?: string;

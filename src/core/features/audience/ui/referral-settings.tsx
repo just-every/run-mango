@@ -85,7 +85,7 @@ export function ReferralSettings() {
     }
   }
 
-  return <section className="panel audience-signup-tools" aria-labelledby="referral-settings-title">
+  return <section className="panel referral-settings" aria-labelledby="referral-settings-title">
     <h2 id="referral-settings-title">Referral rewards</h2>
     <p className="muted-copy">Readers get a shareable link after confirming. Each milestone counts new subscribers who confirm through that link. Reward email uses your SendGrid or Resend connection.</p>
     <form className="signup-settings-form" method="post" onSubmit={event => void save(event)}>

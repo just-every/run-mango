@@ -1,7 +1,44 @@
-import {test} from '@playwright/test';
+import {test, expect} from '@playwright/test';
+import {providerEdge} from './edge';
+import {eventSigner} from './sendgrid-events';
+import {installation, json, sender} from './harness';
 import {walk0 as section0} from "./managed-mail.flow";
 
 test("[SEND-001][SEND-008][OPER-001] managed access mail and owner marketing mail preserve handoff and reconciliation authority", async ({browser}, info) => {
   test.setTimeout(900000);
   await section0({browser} as any, info);
+});
+
+test("[SEND-001] a Business tool's relay key confirms a visitor through the relay's subscriber route", async () => {
+  test.setTimeout(600000);
+  const edge = await providerEdge(), site = await installation(edge, eventSigner(), {managed:'tool'});
+  try {
+    await json(await site.call('/api/settings/sender', {method:'PUT', cookie:await site.open(), body:sender}), 200);
+    const info = await json(await site.call('/subscribe/info'), 200);
+    expect(info).toMatchObject({turnstileSiteKey:'go-live-subscribe-site-key', turnstileAction:'subscribe'});
+    const subscribe = (email: string, token?: string) => site.call('/subscribe', {method:'POST', headers:{'CF-Connecting-IP':'198.51.100.31'},
+      body:{email, consent:true, disclosure:info.disclosure, ...(token ? {'cf-turnstile-response':token} : {})}});
+    // The relay verifies its own widget's token, so a form without one is refused before anything is recorded.
+    expect((await subscribe('visitor@example.test')).status).toBe(400);
+    // A token the relay refuses is answered as such and leaves nothing pending that would swallow the next signup.
+    expect((await subscribe('visitor@example.test', 'spent-token')).status).toBe(400);
+    // Mango spaces confirmations evenly; a visitor inside that spacing is told when to try again.
+    let real = await subscribe('visitor@example.test', 'visitor-turnstile-token');
+    if (real.status === 429) {
+      await new Promise(resolve => setTimeout(resolve, Number(real.headers.get('Retry-After')) * 1000));
+      real = await subscribe('visitor@example.test', 'visitor-turnstile-token');
+    }
+    expect(real.status).toBe(202);
+    const confirm = edge.relaySubscribers.calls.find(call => call.route === 'confirm' && call.body.turnstileToken === 'visitor-turnstile-token')!;
+    expect(confirm.body).toMatchObject({email:'visitor@example.test', turnstileToken:'visitor-turnstile-token', remoteIp:'198.51.100.31'});
+    expect(confirm.authorization).toBe('Bearer managed-relay-test-key');
+    expect(JSON.stringify(edge.relaySends)).not.toContain('visitor@example.test');
+    const state = async () => (await site.rows("SELECT email_status FROM contacts WHERE email='visitor@example.test'"))[0].email_status;
+    await site.control('/_golive/cron');
+    expect(await state()).toBe('pending');
+    // The visitor presses Confirm on the relay's page; the next Cron tick reads it back.
+    edge.relaySubscribers.states.set(`${confirm.body.list}:visitor@example.test`, 'confirmed');
+    await site.control('/_golive/cron');
+    expect(await state()).toBe('subscribed');
+  } finally { await site.runtime.close(); await edge.close(); }
 });

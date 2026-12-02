@@ -1,3 +1,4 @@
+import { productConfig } from '@/ext/config';
 import {sha256} from '@/core/shared/ids';
 import type {Platform,DeliveryRequest} from '@/core/shared/platform';
 import {ProviderTransportError} from '@/core/shared/platform';
@@ -37,7 +38,7 @@ export async function notifyProviderOutages(platform:Platform) {
   for(const row of rows.results) {
     const key=`outage:${row.id}:${row.operator_id}`;
     const request:DeliveryRequest={recipientStepId:key,idempotencyKey:key,handoffStartedAt:new Date(now),to:row.email,sender:platform.config.mailAuthFrom,
-      content:{subject:'Mango provider outage',text:`${row.channel} dispatch was paused. ${row.last_error} Open Mango to review recovery and independent source, sender and provider restrictions.`},callbackUrl:platform.config.publicBaseUrl.toString()};
+      content:{subject:`${productConfig.productName} provider outage`,text:`${row.channel} dispatch was paused. ${row.last_error} Open ${productConfig.productName} to review recovery and independent source, sender and provider restrictions.`},callbackUrl:platform.config.publicBaseUrl.toString()};
     await db.prepare("UPDATE provider_outage_notifications SET request_json=? WHERE outage_id=? AND operator_id=? AND request_json='null'")
       .bind(JSON.stringify(request),row.id,row.operator_id).run();
     const claim=await db.prepare(`UPDATE provider_outage_notifications SET state='handoff-unknown',provider=?,provider_credential_digest=?,attempt_count=attempt_count+1,

@@ -731,6 +731,12 @@
     },
     {
       "binding": "DB",
+      "name": "core-0112_newsletter_first_content.sql",
+      "sha256": "121be8e6bf6ad97f43f7f42a13afaf21767f0c6fec53cb59d169ec7c119e58ec",
+      "sql": "CREATE TABLE newsletter_first_content (\n  id TEXT PRIMARY KEY CHECK (id = 'newsletter'),\n  list_name TEXT NOT NULL,\n  sender_name TEXT,\n  reply_to_email TEXT,\n  physical_address TEXT,\n  created_by TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
       "name": "core-0112_newsletter_sponsorships.sql",
       "sha256": "5dabcf091146138c63cc7078a9a2a301cbad3951bfc03055388a3b54ecb5199e",
       "sql": "CREATE TABLE newsletter_sponsorships (\n  id TEXT PRIMARY KEY,\n  campaign_id TEXT NOT NULL UNIQUE REFERENCES campaigns(id),\n  revision_id TEXT NOT NULL REFERENCES campaign_revisions(id),\n  sponsor_name TEXT NOT NULL,\n  booked_by TEXT NOT NULL,\n  booked_at INTEGER NOT NULL\n);\n"

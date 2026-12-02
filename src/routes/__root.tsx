@@ -1,11 +1,11 @@
 import { lazy, useEffect, type CSSProperties } from 'react';
 import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router';
+import { productConfig } from '@/ext/config';
 import stylesheet from '../core/app/client/styles.css?url';
 import {MangoEditor, editorLeaf} from '@/core/features/editor/client';
 import { fontLinks } from '../core/features/site/font-head';
 import { trackPointerFocus } from '../core/app/client/lib/pointer-focus';
 import { TimeZoneProvider, useHydrated } from '../core/app/client/lib/time-zone';
-import { productConfig } from '@/ext/config';
 function DocumentHydration() {
  const hydrated = useHydrated();
  const app = useRouterState({select: state => state.location.pathname === '/app' || state.location.pathname.startsWith('/app/')});

@@ -37,7 +37,7 @@ export function PaidSubscribePage({info,returned=false}:{info:PaidSignupInfo;ret
         <label><span>Email address (required)</span><Field name="email" label="Email address" required><input type="email" name="email" autoComplete="email" required value={email} onChange={event=>setEmail(event.currentTarget.value)} disabled={!requestId||busy}/></Field></label>
         <label className="subscribe-consent"><Field name="consent" label="Consent" required validate={()=>consent?undefined:'Agree to receive the newsletter before continuing.'}><input type="checkbox" required aria-label={`${info.consentText} (required)`} checked={consent} onChange={event=>setConsent(event.currentTarget.checked)} disabled={!requestId||busy}/></Field><span>{info.consentText} (required)</span></label>
         <div className="subscribe-honeypot" aria-hidden="true"><label htmlFor="paid-website">Leave this field empty</label><input id="paid-website" tabIndex={-1} autoComplete="off" value={website} onChange={event=>setWebsite(event.currentTarget.value)}/></div>
-        {info.turnstileSiteKey?<SignupChallenge key={attempt} siteKey={info.turnstileSiteKey} onToken={setChallenge}/>:null}
+        {info.turnstileSiteKey?<SignupChallenge key={attempt} siteKey={info.turnstileSiteKey} action={info.turnstileAction} onToken={setChallenge}/>:null}
         <p>Paying does not confirm email consent. If it is missing, we send one confirmation email; no paid or free newsletter arrives until you confirm.</p>
         {error?<p className="inline-error" role="alert">{error}</p>:null}
         <button className="primary-action" type="submit" disabled={!requestId||busy||Boolean(info.turnstileSiteKey&&!challenge)}>{busy?'Opening checkout…':'Continue to Stripe Checkout'}</button>

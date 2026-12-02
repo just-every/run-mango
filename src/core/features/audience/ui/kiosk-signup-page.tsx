@@ -22,11 +22,11 @@ export function KioskSignupPage({info}:{info:SubscribeInfo}) {
   return <StandaloneFrame className="subscribe-page kiosk-page" card={{w:576,h:720,seed:67,children:
     <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
       <p className="eyebrow">{info.sender}</p>
-      <h1 id="subscribe-title" className="standalone-title">{productConfig.signupCopy?.heading ?? 'Get the newsletter'}</h1>
+      <h1 id="subscribe-title" className="standalone-title">{productConfig.signupCopy?.heading ?? info.listName ?? 'Get the newsletter'}</h1>
       {productConfig.signupCopy ? <p>{productConfig.signupCopy.introduction}</p> : null}
       <p>{info.frequencyDisclosure}</p>
       <p className="subscribe-privacy-note">{info.privacyNote}</p>
-      {success?<p role="status">Request received. If we send a confirmation email, press Confirm subscription in that email. The next visitor can sign up in a moment.</p>
+      {success?<p role="status">{info.turnstileAction==='subscribe'?'Request received. If this address can get updates, a confirmation email arrives within a few minutes: press Confirm in it.':'Request received. If we send a confirmation email, press Confirm subscription in that email.'} The next visitor can sign up in a moment.</p>
         :<KioskCapture key={generation} info={info} completed={()=>setSuccess(true)}/>}
     </section>
   }}/>;
@@ -58,7 +58,7 @@ function KioskCapture({info,completed}:{info:SubscribeInfo;completed:()=>void}) 
     <label>Name (optional)<Field name="displayName" label="Name"><input type="text" autoComplete="off" readOnly onFocus={event=>{event.currentTarget.readOnly=false;}} value={name} maxLength={200} onChange={event=>setName(event.target.value)} disabled={!ready||busy}/></Field></label>
     <label className="subscribe-consent"><Field name="consent" label="Consent" required><input type="checkbox" checked={consent} onChange={event=>setConsent(event.target.checked)} disabled={!ready||busy}/></Field><span>{info.consentText} (required)</span></label>
     <div className="subscribe-honeypot" aria-hidden="true"><label>Leave this field empty<input type="text" tabIndex={-1} autoComplete="off" value={website} onChange={event=>setWebsite(event.target.value)}/></label></div>
-    <SignupChallenge key={attempt} siteKey={info.turnstileSiteKey} onToken={setToken}/>
+    <SignupChallenge key={attempt} siteKey={info.turnstileSiteKey} action={info.turnstileAction} onToken={setToken}/>
     {error?<p role="alert" className="inline-error">{error}</p>:null}
     <button className="primary-action" type="submit" disabled={!ready||busy||!token}>{busy?'Submitting…':'Request confirmation'}</button>
   </ValidationForm>;

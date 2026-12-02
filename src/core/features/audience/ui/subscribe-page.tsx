@@ -18,6 +18,7 @@ export type SubscribeInfo = {
   kioskEnabled?:boolean;
   kioskDeviceLabel?:string;
   sender: string;
+  listName?: string;
   consentText: string;
   frequencyDisclosure: string;
   disclosure: string;
@@ -25,6 +26,7 @@ export type SubscribeInfo = {
   challengeEnabled?: boolean;
   turnstileSiteKey?: string;
   guide?: { filename: string } | null;
+  turnstileAction?: 'subscribe';
 };
 
 type FormView = {receipt:string; headline:string};
@@ -163,7 +165,8 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }
       if (response.status === 202 && response.data.status === 'confirmation-required') {
         setMessage(sms ? 'Request received. Open the confirmation text and reply as it asks. It arrives during the permitted local hours for your number.' :
           guide ? 'Request received. If we send a confirmation email, open it and press Confirm subscription to download your guide.' :
-            'Request received. If we send a confirmation email, press Confirm subscription in that email.');
+            info.turnstileAction === 'subscribe' ? 'Request received. If this address can get updates, a confirmation email arrives within a few minutes: press Confirm in it.' :
+              'Request received. If we send a confirmation email, press Confirm subscription in that email.');
         if (popupOrigin) window.parent.postMessage('mango:signup-popup:submitted', popupOrigin);
         return;
       }
@@ -197,7 +200,7 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }
       <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
         <p className="eyebrow">{info.sender}</p>
         <h1 id="subscribe-title" className="standalone-title">{landing?.title ?? (sms ? info.sms!.programme
-          : brand?.heading ?? productConfig.signupCopy?.heading ?? (!popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a))}</h1>
+          : brand?.heading ?? productConfig.signupCopy?.heading ?? info.listName ?? (!popupOrigin && formView === undefined ? 'Newsletter signup' : formView?.headline ?? signupCopyTest.headlines.a))}</h1>
         {landing ? <>
           <p>{landing.description}</p>
           {landing.imageUrl ? <img className="w-full max-h-56 object-contain" src={landing.imageUrl} alt="" /> : null}
@@ -238,7 +241,7 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }
             <label htmlFor="subscribe-website">Leave this field empty</label>
             <input id="subscribe-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.currentTarget.value)} />
           </div>
-          {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} onToken={setChallenge} /> : null}
+          {info.turnstileSiteKey ? <SignupChallenge key={challengeAttempt} siteKey={info.turnstileSiteKey} action={info.turnstileAction} onToken={setChallenge} /> : null}
           {error ? <p className="inline-error" role="alert">{error}</p> : null}
           {success}
           <button className="primary-action" type="submit" disabled={!ready || (!sms && !popupOrigin && !landing && formView === undefined) || busy || unavailable || Boolean(info.turnstileSiteKey && (!guide || profileStep) && !challenge)}>{busy ? 'Submitting…' : landing ? landingTemplates[landing.template].action : guide && !profileStep ? 'Continue' : 'Request confirmation'}</button>

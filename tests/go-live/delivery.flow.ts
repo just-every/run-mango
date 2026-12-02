@@ -129,6 +129,7 @@ export const walk2 = async({page})=>{
     expect((await site.rows('SELECT scope,next_at,updated_at FROM provider_pacing'))[0].next_at).toBeGreaterThanOrEqual(budget[0].next_at);
     await page.context().clearCookies();await page.context().addCookies([{name:cookie.split('=')[0],value:cookie.split('=')[1],url:site.runtime.url}]);
     await page.goto(`${site.runtime.url}/app/campaigns/${b.campaignId}/scheduled`);
+    await expect.poll(async()=>Number((await page.locator('[data-disposition=accepted] dd').allTextContents())[0]??0),{timeout:30000}).toBe(acceptedBeforeRestart);
     await site.control('/_golive/cron');
     const step=page.locator('[data-step-id]');
     const estimate=step.locator('.step-result__notes time');
@@ -137,17 +138,13 @@ export const walk2 = async({page})=>{
     const [initialProgress]=await site.rows(`SELECT started_at,updated_at,estimated_completion_at FROM step_dispatches WHERE revision_id='${b.revisionId}'`);
     expect(estimatedAt).toBeGreaterThan(initialProgress.started_at);
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-eta.png'),fullPage:true});
-    await observe('screen-open-with-shared-backlog');
-    await expect.poll(async()=>Number((await page.locator('[data-disposition=accepted] dd').allTextContents())[0]??0),{timeout:30000}).toBe(acceptedBeforeRestart);
     marketingGate.start();
     // Queue batches may process A before B.
     // Measure screen freshness from B's actual durable receipt, not its time
     // waiting behind another campaign in the same shared provider backlog.
     await expect.poll(async()=> (await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${b.revisionId}' AND transport_disposition='accepted'`))[0].n,{timeout:60000}).toBeGreaterThan(acceptedBeforeRestart);
-    await observe('b-acceptance-recorded');
     await page.clock.fastForward(20000);
     await expect.poll(async()=>Number((await page.locator('[data-disposition=accepted] dd').allTextContents())[0]??0),{timeout:30000}).toBeGreaterThan(acceptedBeforeRestart);
-    await observe('b-acceptance-visible-without-navigation');
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-1440.png'),fullPage:true});
     await page.setViewportSize({width:390,height:1000});
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-390.png'),fullPage:true});
@@ -157,6 +154,7 @@ export const walk2 = async({page})=>{
     expect(liveProgress.updated_at).toBeGreaterThan(initialProgress.started_at);
     // The open screen has refreshed while later handoffs remain pending.
     releaseMarketing();
+    await observe('b-acceptance-visible-without-navigation');
     await expect.poll(()=>Promise.resolve(marketing().length),{timeout:60000}).toBe(emails.length);
     await expect.poll(async()=> (await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${b.revisionId}' AND transport_disposition='accepted'`))[0].n,{timeout:60000}).toBe(emails.length/2);
     await page.clock.fastForward(20000);

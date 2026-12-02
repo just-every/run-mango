@@ -1,7 +1,7 @@
 /* The public sign-up panel: the form's address, the consent text it shows and the embed snippet side by side,
    divided by hairlines, then the sign-up form's own setting. */
-.audience-signup-tools .section-heading { margin-bottom: var(--sp-2); }
-.audience-signup-tools > .audience-signup-tools__note { max-width: 68ch; margin: 0 0 var(--sp-6); color: var(--ms-ink-soft); font-size: 14px; }
+:is(.audience-signup-tools, .referral-settings) .section-heading { margin-bottom: var(--sp-2); }
+:is(.audience-signup-tools, .referral-settings) > .audience-signup-tools__note { max-width: 68ch; margin: 0 0 var(--sp-6); color: var(--ms-ink-soft); font-size: 14px; }
 
 .audience-signup-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.3fr); gap: var(--sp-6); }
 .audience-signup-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-6); margin: 0; }

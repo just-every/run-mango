@@ -1,3 +1,4 @@
+import { loadNewsletterFirstContent } from '@/core/features/audience/first-content';
 import type { Platform } from '@/core/shared/platform';
 import { senderIdentitySchema, type SenderIdentity } from './sender-validation';
 import { SenderAuthorityChanged, senderWriteGuard, type SenderWriteAuthority } from './sender-authority';
@@ -8,7 +9,21 @@ type SenderPlatform = Pick<Platform, 'database' | 'config'>;
 export async function loadSenderSettings(platform: SenderPlatform): Promise<SenderIdentity> {
   const saved = await platform.database.$client.prepare(`SELECT display_name AS displayName, from_email AS fromEmail,
     reply_to_email AS replyToEmail, physical_address AS physicalAddress FROM sender_settings WHERE id = 'business'`).first<SenderIdentity>();
-  if (saved) Object.assign(platform.config.mailSender, senderIdentitySchema.parse(saved));
+  const {config} = platform;
+  if (saved) {
+    Object.assign(config.mailSender, senderIdentitySchema.parse(saved));
+  } else {
+    const first = await loadNewsletterFirstContent(platform.database.$client);
+    if (first) {
+      const explicit = config.mailSenderOverrides;
+      Object.assign(config.mailSender, {
+        displayName: explicit?.displayName || first.senderName || config.mailSender.displayName,
+        fromEmail: config.mailSender.fromEmail || config.initialOperatorEmails[0],
+        replyToEmail: explicit?.replyToEmail || first.replyToEmail || config.mailSender.replyToEmail || config.initialOperatorEmails[0],
+        physicalAddress: explicit?.physicalAddress || first.physicalAddress || config.mailSender.physicalAddress,
+      });
+    }
+  }
   return platform.config.mailSender;
 }
 

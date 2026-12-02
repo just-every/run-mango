@@ -1,12 +1,13 @@
 import type {Platform} from '@/core/shared/platform';
-import type {createAudienceService} from '@/core/features/audience/service';
+import type {createAudienceService, SubscriberCheck} from '@/core/features/audience/service';
 import {loadSignupDescription} from '@/core/features/audience/signup-routes';
-import {signupNetwork, reserveSignupAllowance, verifySignupChallenge} from '@/core/features/audience/signup-security';
+import {signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relaySubscriberCheck, relayPlainAddress} from '@/core/features/audience/signup-security';
 import {signupCapacity} from '@/core/features/audience/signup-capacity';
 import {admitSignup, refundSignup, signupCapacityRefusal} from '@/core/features/audience/signup-admission';
 import {countSignupRefusal, type SignupRefusalReason} from '@/core/features/audience/signup-refusals';
 import {senderIdentitySchema} from '@/core/features/settings/sender-validation';
 import {sha256} from '@/core/shared/ids';
+import {settleRelaySignupFailure} from '@/core/features/audience/relay-signup';
 import type {PaidTier} from './paid-tier';
 
 export class PaidSignupCapacityError extends Error {
@@ -16,7 +17,7 @@ export class PaidSignupCapacityError extends Error {
 }
 
 export type PaidSignupInput = {email: string; consent?: true; disclosure?: string; requestId?: string; website?: string; 'cf-turnstile-response'?: string};
-export type PaidSignupInfo = {sender: string; consentText: string; frequencyDisclosure: string; disclosure: string; privacyNote: string; turnstileSiteKey?: string; paidTopic: string; price: string};
+export type PaidSignupInfo = {sender: string; consentText: string; frequencyDisclosure: string; disclosure: string; privacyNote: string; turnstileSiteKey?: string; turnstileAction?: 'subscribe'; paidTopic: string; price: string};
 
 export async function paidSignupInfo(platform: Platform, tier: PaidTier, price: Record<string, any>): Promise<PaidSignupInfo> {
   if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) throw new Error('Paid signup needs a configured sender.');
@@ -30,7 +31,7 @@ export async function paidSignupInfo(platform: Platform, tier: PaidTier, price: 
   const amount=money.format(price.unit_amount/10**digits);
   const description=await loadSignupDescription(platform);
   return {sender:description.sender,consentText:description.consentText,frequencyDisclosure:description.frequencyDisclosure,disclosure:JSON.stringify({newsletter:description.disclosure,priceId:tier.priceId,paidTopic:tier.paidTopic}),
-    privacyNote:description.privacyNote,turnstileSiteKey:description.turnstileSiteKey,paidTopic:tier.paidTopic,
+    privacyNote:description.privacyNote,turnstileSiteKey:description.turnstileSiteKey,turnstileAction:description.turnstileAction,paidTopic:tier.paidTopic,
     price:`${amount} every ${count===1?'':count+' '}${price.recurring.interval}${count===1?'':'s'}`};
 }
 
@@ -47,7 +48,9 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
       const ip=request.headers.get('CF-Connecting-IP')??'', network=signupNetwork(ip);
       if (!network) throw new Error('Complete signup verification before continuing.');
       const networkKey=await sha256(`${platform.config.contactHashSalt}:signup:${network}`);
-      const capacity=await signupCapacity(db), challenged=Boolean(description.turnstileSiteKey);
+      // RER's relay verifies its own widget's token when it takes the confirmation (MAIL_SUBSCRIBE_SITE_KEY).
+      const subscriberCheck=relaySubscriberCheck(platform,input['cf-turnstile-response'],ip);
+      const capacity=await signupCapacity(db), challenged=Boolean(description.turnstileSiteKey)&&!relaySubscribeSiteKey(platform);
       const badAttempt=async()=>{await reserveSignupAllowance(db,`signup-refused:${networkKey}`,'hour',capacity.levels.networkRefused);};
       const refused=async(reason:SignupRefusalReason,retryAfter:number)=>{
         await badAttempt();await countSignupRefusal(db,'hosted',reason);
@@ -57,15 +60,16 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
         const failed=await db.prepare("SELECT count FROM oa_limits WHERE key=? AND window=CAST(strftime('%s','now') AS INTEGER)/3600").bind(`signup-refused:${networkKey}`).first<{count:number}>();
         if(failed&&failed.count>=capacity.levels.networkRefused)return refused('network-rate-limit',3600-Math.floor(capacity.now/1000)%3600);
       }
-      if (challenged&&!await verifySignupChallenge(platform,input['cf-turnstile-response'],ip,db)) {
+      if (subscriberCheck===null||(challenged&&!await verifySignupChallenge(platform,input['cf-turnstile-response'],ip,db))) {
         await badAttempt();throw new Error('Complete signup verification before continuing.');
       }
       if (input.website) {await badAttempt();throw new Error('Signup refused.');}
+      if (subscriberCheck&&!relayPlainAddress(input.email.trim().toLowerCase())) {await badAttempt();throw new Error('Use your plain email address, without a +tag or other alias.');}
       const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey,kiosk:false,challenged,confirmation:false,levels:capacity.levels});
       if(blocked)return refused(blocked.reason,blocked.retryAfter);
-      return {description,ip,networkKey,challenged};
+      return {description,ip,networkKey,challenged,...(subscriberCheck?{subscriberCheck}:{})};
     },
-    async capture(input: PaidSignupInput, sessionId: string, admitted: {description: Awaited<ReturnType<typeof loadSignupDescription>>; ip: string; networkKey: string; challenged: boolean} | undefined) {
+    async capture(input: PaidSignupInput, sessionId: string, admitted: {description: Awaited<ReturnType<typeof loadSignupDescription>>; ip: string; networkKey: string; challenged: boolean; subscriberCheck?: SubscriberCheck} | undefined) {
       if (!admitted) return;
       const email=input.email.trim().toLowerCase();
       if (await audience.publicSignupState(email)==='refused') return;
@@ -88,16 +92,17 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
       // event clock, as do recipient opt-outs and confirmation expiry.
       const capturedAt=new Date();
       try {
-        const {description,ip}=admitted;
+        const {description,ip,subscriberCheck}=admitted;
         const captured = await audience.capturePublicSignup({contact:{email},channel:'email',brandOrLegalSender:description.sender,messageCategory:'newsletter',
           frequencyDisclosure:description.frequencyDisclosure,destinationJurisdiction:'Not provided',captureMethod:'paid-checkout',
-          captureSource:new URL('/subscribe?paid=1',platform.config.publicBaseUrl).toString(),captureIp:ip,consentText:description.consentText,
+          captureSource:new URL('/subscribe?paid=1',platform.config.publicBaseUrl).toString(),captureIp:ip,...(subscriberCheck?{subscriberCheck}:{}),consentText:description.consentText,
           consentVersion:'newsletter-signup-v1',occurredAt:capturedAt,confirmationRequired:true,idempotencyKey:evidenceId},capturedAt);
         if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return;}
         await db.prepare("UPDATE audience_signup_requests SET status=? WHERE id=?").bind(captured?.confirmation?'sent':'failed',evidenceId).run();
-      } catch {
+      } catch (error) {
         // An uncertain confirmation is never retried automatically.
         await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
+        if(admitted.subscriberCheck)await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
         await audience.recordPublicSignupRefusal(email,'Paid checkout confirmation could not be established; no automatic retry.');
       }
     },
