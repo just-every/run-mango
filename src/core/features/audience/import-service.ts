@@ -84,6 +84,35 @@ export function createAudienceImportService(platform: Platform) {
         if(previous && restrictiveRank[previous.smsStatus]>restrictiveRank[row.smsStatus]){row.smsStatus=previous.smsStatus;row.values={...row.values,...Object.fromEntries(Object.entries(previous.values).filter(([key])=>key.startsWith('sms_')))};}
         if (!previous || restrictiveRank[row.status] > restrictiveRank[previous.status]) winners.set(key,row);
       }
+      // Only the winning row changes consent. Preserve profile data from every
+      // admitted Mailchimp row for that identity, including its other audiences.
+      if (options.archive) {
+        const profiles = new Map<string, typeof normalized.rows>();
+        for (const row of normalized.rows) {
+          if (row.reason || !row.values.source_properties_json) continue;
+          const key = row.email || row.phone;
+          const group = profiles.get(key);
+          if (group) group.push(row);
+          else profiles.set(key, [row]);
+        }
+        for (const [key, group] of profiles) {
+          const winner = winners.get(key);
+          if (group.length < 2 || !winner || winner.reason) continue;
+          const fields: Record<string, string> = Object.create(null);
+          const tags = new Set<string>(), topics = new Set<string>();
+          for (const row of [winner, ...group.filter(row => row !== winner)]) {
+            const original: Record<string, string> = JSON.parse(row.values.source_properties_json);
+            for (const [name, value] of Object.entries(original)) {
+              if (!fields[name]) fields[name] = value;
+            }
+            for (const tag of JSON.parse(row.values.source_tags_json)) tags.add(tag);
+            for (const topic of JSON.parse(row.values.source_topics_json)) topics.add(topic);
+          }
+          winner.values.source_properties_json = JSON.stringify(fields);
+          winner.values.source_tags_json = JSON.stringify([...tags]);
+          winner.values.source_topics_json = JSON.stringify([...topics]);
+        }
+      }
       const phoneRows=new Map<string,typeof normalized.rows[number]>();
       for(const row of winners.values())if(row.phone){const other=phoneRows.get(row.phone);if(other&&other.email!==row.email){other.reason=row.reason='Phone appears with different email identities. Resolve the identities explicitly.';}else phoneRows.set(row.phone,row);}
       normalized.rows.sort((a,b)=>restrictiveRank[b.status]-restrictiveRank[a.status]);

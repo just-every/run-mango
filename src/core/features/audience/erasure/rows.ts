@@ -12,7 +12,7 @@ export function rowChanges(table:ErasureTable,row:ErasureRow,scope:ErasureScope,
   if(table.mode==='invalidate-campaign')return {state:'erasure-invalidated'};
   if(table.mode==='invalidate-recipient')return {transport_disposition:'skipped',skip_reason:'erasure-review-required',terminal_at:Date.now()};
   if(direct&&(!table.mode||table.mode==='contact-data'))return 'delete';
-  const changes:Record<string,unknown>={},needles=scopedNeedles(scope);
+  const changes:Record<string,unknown>={},needles=scopedNeedles(scope,table.table);
   for(const [column,value]of Object.entries(row))if(column!=='_cursor' && typeof value==='string'){const next=redactLiteral(value,needles);if(next!==value)changes[column]=next;}
   if(direct&&table.mode==='audit'){
     changes.detail_json='{}';if(scope.ids.includes(String(row.entity_id)))changes.entity_id=reference;

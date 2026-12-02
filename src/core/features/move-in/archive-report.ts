@@ -25,6 +25,14 @@ export async function archiveReport(db: D1Database, archive: ArchiveRecord, cont
     const stored = await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(archive.audience_plan).first<{ fingerprint: string; plan_json: string }>();
     if (stored) plan = await readAudiencePlan(db, stored); else planNote = 'The reviewed audience plan was withdrawn by a contact deletion, so row-level audience outcomes are no longer available.';
   }
+  if (planNote && !await db.prepare('SELECT 1 FROM move_in_archive_chunks WHERE archive_id=? LIMIT 1').bind(archive.id).first()) {
+    // Older withdrawals predate filename redaction. Expose only the durable
+    // receipt and aggregate counts when the original is no longer held.
+    return [`# Move-in reconciliation: ${archive.id}`, '', planNote, '',
+      `Archive SHA-256: ${archive.sha256}`, `State: ${archive.state}`,
+      `Audience source rows: ${summary.audience.reduce((sum, file) => sum + file.rows, 0)}`,
+      `Content source rows: ${summary.content.reduce((sum, file) => sum + file.rows, 0)}`, ''].join('\n');
+  }
   const entries = (await db.prepare('SELECT ordinal,path,part,disposition FROM move_in_archive_entries WHERE archive_id=? ORDER BY ordinal')
     .bind(archive.id).all<{ ordinal: number; path: string; part: string; disposition: string }>()).results;
   const paths = new Map(entries.map(item => [item.ordinal, item.path]));

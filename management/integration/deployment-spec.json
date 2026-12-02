@@ -680,6 +680,12 @@
       "name": "core-0111_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0112_archive_entry_erasure.sql",
+      "sha256": "3103f3c102520dd827466444c5b4c580436a6974ff6b616a9d032841af6984b1",
+      "sql": "-- Preserve the original entry identity and byte receipt. Only the native,\n-- guarded contact-erasure transaction may redact personal data from its path.\nDROP TRIGGER move_in_archive_entries_immutable_update;\nCREATE TRIGGER move_in_archive_entries_immutable_update BEFORE UPDATE ON move_in_archive_entries\nWHEN NEW.archive_id IS NOT OLD.archive_id OR NEW.ordinal IS NOT OLD.ordinal\n  OR NEW.size IS NOT OLD.size OR NEW.compressed_size IS NOT OLD.compressed_size\n  OR NEW.sha256 IS NOT OLD.sha256 OR NEW.part IS NOT OLD.part OR NEW.disposition IS NOT OLD.disposition\n  OR NOT EXISTS (SELECT 1 FROM audience_erasure_guard WHERE value=1)\n  OR NOT EXISTS (SELECT 1 FROM audience_erasures WHERE state='pending')\nBEGIN SELECT RAISE(ABORT,'ARCHIVE_ENTRY_IMMUTABLE'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -115,4 +115,6 @@ export const contactErasureTables:ErasureTable[]=[
   {...contact('contact_tag_overrides'),literal:true,mode:'contact-data'},
   {...contact('contact_topic_memberships'),literal:true,mode:'contact-data'},
   {table:'contact_bulk_jobs',literal:true,mode:'redact'},
+  {table:'move_in_archive_entries',literal:true,mode:'redact'},
+  {table:'move_in_archives',literal:true,mode:'redact'},
 ];

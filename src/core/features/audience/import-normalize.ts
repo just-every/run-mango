@@ -100,7 +100,15 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             // carry no consent authority and are separate from the mapped ledger.
             if (!sourceRow) {
               values.source_properties_json = JSON.stringify(original);
-              values.source_tags_json = JSON.stringify((original.tags ?? '').split(',').map(tag => tag.trim()).filter(Boolean));
+              let tags: string[] = [];
+              try {
+                const lists = csvRows(original.tags ?? '');
+                if (lists.length > 1) throw new Error('Multiple tag lists');
+                tags = (lists[0] ?? []).map(tag => tag.trim()).filter(Boolean);
+              } catch {
+                row.warnings.push('Unreadable tag list; the original TAGS field was retained.');
+              }
+              values.source_tags_json = JSON.stringify(tags);
               values.source_topics_json = JSON.stringify([source.sourceName]);
             }
             if(!source.accepted&&row.smsStatus==='subscribed'){row.smsStatus='non-subscribed';row.warnings.push(source.reason??'attestation-not-affirmed');}

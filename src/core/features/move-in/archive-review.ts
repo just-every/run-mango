@@ -23,6 +23,7 @@ export type KeptRaw = { kind: RawKind; label: string; files: number; bytes: numb
 type RawCsvCount = { path: string; rows: number | null; error?: string };
 /** Everything Preview shows; it holds counts and row numbers, never addresses. */
 export type ArchiveSummary = {
+  csvRecordVersion?: 2;
   archive: { name: string; size: number; sha256: string; entries: number; folders: number };
   attestationSources?:Array<{id:string;sourceKey:string;sourceName:string;accepted:boolean;reason?:string}>;
   audience: AudienceFileSummary[]; content: ContentFileSummary[];
@@ -81,10 +82,7 @@ export async function reviewArchive(name: string, bytes: Uint8Array<ArrayBuffer>
     let rows: number;
     try { rows = csvRows(entry.text!).length - 1; }
     catch (error) {
-      const lines = entry.text!.split(/\r?\n/).filter(line => line.trim()).length - 1;
-      summaries.push({ path: entry.path, status: part.status, rows: lines, created: 0, updated: 0, duplicatesWithin: 0, duplicatesAcross: 0, rejected: lines, skipped: 0, unknownConsent: 0,
-        rejectedRows: [], outcomes: { subscribed: 0, pending: 0, 'non-subscribed': 0, unsubscribed: 0, suppressed: 0 }, error: `This file could not be read as CSV: ${error instanceof Error ? error.message : 'unreadable'}` });
-      continue;
+      throw new ArchiveRefused('corrupt-entry', `Audience CSV could not be read: ${error instanceof Error ? error.message : 'unreadable'}`, entry.path);
     }
     if (rows < 1) { summaries.push(audienceCounts(entry.path, part.status, { entries: [] } as unknown as ImportPlan)); continue; }
     files.push({ name: entry.path, csv: entry.text!, preset: presetFor[part.status] });
@@ -123,6 +121,7 @@ export async function reviewArchive(name: string, bytes: Uint8Array<ArrayBuffer>
   const consentDigest = await sha256(canonicalJson({consent,choices,wording:attestations.map(record=>record.wordingHash)}));
   const engagement = reviewEngagement(entries,content.records,engagementContacts(audiencePlan));
   const summary: ArchiveSummary = {
+    csvRecordVersion: 2,
     archive: { name, size: read.size, sha256: read.sha256, entries: read.entries.length, folders: read.folders },
     attestationSources:attestations.map(({id,sourceKey,sourceName,accepted,reason})=>({id,sourceKey,sourceName,accepted,reason})),
     audience: summaries, content: content.files,

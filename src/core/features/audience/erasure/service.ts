@@ -173,7 +173,7 @@ export function createContactErasure(db:D1Database,salt:string,buckets:Record<st
         if(table.literal){
           direct=new Set(selected?(await db.prepare(`SELECT rowid AS _cursor FROM ${quote(table.table)} WHERE rowid>? AND rowid<=? AND (${selected.sql})`).bind(job.cursor,rows.at(-1)?._cursor??job.cursor,...selected.params).all<{_cursor:number}>()).results.map(row=>row._cursor):[]);
           // Outside its own scope a row is selected only by an exact identifier.
-          matches=rows.filter(row=>direct.has(Number(row._cursor))||hasLiteral(row,identifierNeedles(scope)));
+          matches=rows.filter(row=>direct.has(Number(row._cursor))||hasLiteral(row,identifierNeedles(scope,table.table)));
         }else{matches=rows;direct=new Set(rows.map(row=>Number(row._cursor)));}
         const statements:D1PreparedStatement[]=[];
         // Public portability advances the source floor and commits the fence with

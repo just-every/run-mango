@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { readPrivateFile } from '@runeditrun/rer/private-files';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -55,16 +56,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       throw new Error('Usage: node scripts/move-mailchimp.mjs --connection SESSION.json --archive MAILCHIMP.zip --evidence CONSENT.json [--apply]');
     }
     const [connection, bytes, evidence] = await Promise.all([
-      readFile(values.connection, 'utf8').then(JSON.parse), readFile(values.archive), readFile(values.evidence, 'utf8').then(JSON.parse),
+      readPrivateFile(values.connection).then(JSON.parse), readFile(values.archive), readFile(values.evidence, 'utf8').then(JSON.parse),
     ]);
     const { preview, archive, ...timing } = await moveMailchimp({ origin: connection.origin, cookie: connection.cookie,
       archive: new File([bytes], basename(values.archive), { type: 'application/zip' }),
       consent: evidence.consent, attestations: evidence.attestations, apply: values.apply });
     const { audience, content, engagement, kept, rawCsvCounts, attestationSources } = (archive ?? preview).summary;
     console.log(JSON.stringify({ ...timing, archiveId: archive?.id ?? preview.alreadyImported?.id,
-      audience: audience.map(({ status, rows, created, updated, duplicatesWithin, duplicatesAcross, rejected, skipped, outcomes, reasons }) =>
-        ({ status, rows, created, updated, duplicatesWithin, duplicatesAcross, rejected, skipped, outcomes, reasons })),
-      content: content.map(({ kind, rows, created, duplicates, rejected, skipped }) => ({ kind, rows, created, duplicates, rejected, skipped })),
+      audience: audience.map(({ path, status, rows, created, updated, duplicatesWithin, duplicatesAcross, rejected, skipped, outcomes, reasons }) =>
+        ({ path, status, rows, created, updated, duplicatesWithin, duplicatesAcross, rejected, skipped, outcomes, reasons })),
+      content: content.map(({ path, kind, rows, created, duplicates, rejected, skipped }) => ({ path, kind, rows, created, duplicates, rejected, skipped })),
       attestationSources: attestationSources?.map(({ sourceKey, sourceName, accepted, reason }) => ({ sourceKey, sourceName, accepted, reason })),
       engagement, kept, rawCsvCounts }, null, 2));
   } catch (error) {

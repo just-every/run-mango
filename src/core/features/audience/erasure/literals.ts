@@ -16,6 +16,13 @@ function walk(value:unknown,scope:Needles):unknown {
   return value;
 }
 function redactText(value:string,scope:Needles):string {
+  // A known file extension ends an address in an archive entry name.
+  const extension = scope.archivePaths && /\.(?:csv|html?|txt|zip|png|jpe?g|gif|svg|pdf)$/i.exec(value);
+  if (extension) {
+    const stem = value.slice(0, extension.index);
+    const redacted = redactText(stem, {...scope, archivePaths:false});
+    if (stem !== redacted) return redacted + extension[0];
+  }
   try { if(scope.emails.includes(canonicalEmail(value)??''))return '[erased]'; } catch {}
   try { if(scope.phones.includes(canonicalPhone(value)??''))return '[erased]'; } catch {}
   // Authored HTML/prose may surround encoded payload tokens. Decode each whole

@@ -40,7 +40,19 @@ export function createArchiveService(platform: Platform) {
   const db = platform.database.$client;
   const audience = createAudienceImportService(platform);
   const record = (id: string) => db.prepare('SELECT * FROM move_in_archives WHERE id=?').bind(id).first<ArchiveRecord>();
-  const liveArchive = (sha: string) => db.prepare("SELECT * FROM move_in_archives WHERE sha256=? AND state IN ('applying','applied','undoing') ORDER BY created_at DESC,id DESC LIMIT 1").bind(sha).first<ArchiveRecord>();
+  async function liveArchive(sha: string) {
+    // Withdrawal also covers a previously undone copy. It takes precedence
+    // over a retry or an older live record with the same bytes.
+    const archive = await db.prepare(`SELECT a.*, EXISTS(
+      SELECT 1 FROM move_in_archive_chunks c WHERE c.archive_id=a.id
+    ) AS has_custody FROM move_in_archives a WHERE sha256=?
+      ORDER BY has_custody ASC, (state<>'undone') DESC, created_at DESC,id DESC LIMIT 1`)
+      .bind(sha).first<ArchiveRecord & { has_custody: number }>();
+    if (archive && !archive.has_custody) {
+      throw new ArchiveReviewStale('Contact erasure withdrew this archive. Supply a current export that excludes the erased contact.');
+    }
+    return archive?.state === 'undone' ? null : archive;
+  }
   const touch = (id: string, assignments: string, ...values: unknown[]) => db.prepare(`UPDATE move_in_archives SET ${assignments},updated_at=? WHERE id=?`).bind(...values, Date.now(), id).run();
 
   async function custody(archive: ArchiveRecord) {
@@ -111,7 +123,11 @@ export function createArchiveService(platform: Platform) {
       review.records = await Promise.all(review.records.map(record => describeConversion(platform, record)));
       review.summary.records = review.records.map(({html: _html, text: _text, contentPaths: _paths, ...record}) => record);
       if (!review.audienceInput && !review.records.length) throw new ArchiveRefused('nothing-to-import', 'This archive holds no audience file, email or template that Mango imports, so nothing was saved.');
-      if (review.fingerprint !== fingerprint) throw new ArchiveReviewStale('The archive, its consent evidence or the audience changed since Preview. Preview the archive again.');
+      if (review.fingerprint !== fingerprint) {
+        const winner = await liveArchive(sha);
+        if (winner) return { archive: winner, repeated: true };
+        throw new ArchiveReviewStale('The archive, its consent evidence or the audience changed since Preview. Preview the archive again.');
+      }
       const id = ulid(), now = Date.now(), base64 = Buffer.from(bytes).toString('base64'), step = Math.ceil(custodyChunkBytes / 3) * 4;
       try {
         for (let ordinal = 0, offset = 0; offset < base64.length; ordinal += 4) {
@@ -135,7 +151,9 @@ export function createArchiveService(platform: Platform) {
         await db.batch(statements);
       } catch (error) {
         await db.prepare('DELETE FROM move_in_archive_chunks WHERE archive_id=? AND NOT EXISTS(SELECT 1 FROM move_in_archives WHERE id=?)').bind(id, id).run();
-        if (error instanceof Error && error.message.includes('UNIQUE constraint failed: move_in_archives.id')) {
+        // Identical attestations can hit the legacy live (sha, consent)
+        // index before SQLite checks the competing archive's primary key.
+        if (error instanceof Error && /UNIQUE constraint failed: move_in_archives\.(?:id\b|sha256, move_in_archives\.consent_digest\b)/.test(error.message)) {
           const winner = await liveArchive(sha);
           if (winner) return { archive: winner, repeated: true };
         }
@@ -155,6 +173,8 @@ export function createArchiveService(platform: Platform) {
       if (!archive) return undefined;
       const context = await archiveContext(platform, operatorId, request, archive.principal_id);
       if (archive.state === 'applying') {
+        const summary = JSON.parse(archive.summary_json) as ArchiveSummary;
+        const legacyRows = summary.csvRecordVersion !== 2;
         if (audiencePending(archive)) { await startAudience(archive, audienceFiles((await readArchiveParts(await custody(archive))).entries), context); return record(id); }
         if (archive.audience_stream) {
           const job = await readD1ImportStream(archive.audience_stream, context);
@@ -162,7 +182,7 @@ export function createArchiveService(platform: Platform) {
         }
         if (archive.content_done < archive.content_total) {
           const { entries } = await readArchiveParts(await custody(archive));
-          const records = reviewContent(entries).records.slice(archive.content_done, archive.content_done + contentPage);
+          const records = reviewContent(entries, summary.records, legacyRows).records.slice(archive.content_done, archive.content_done + contentPage);
           const gallery = entries.filter(item => item.part.kind === 'raw' && item.part.raw === 'gallery').map(item => item.entry);
           for (const item of records) await writeContent(platform, archive.id, await bringImagesHome(platform, archive.id, item, operatorId, gallery), operatorId);
           await touch(id, 'content_done=?', archive.content_done + records.length);
@@ -171,9 +191,8 @@ export function createArchiveService(platform: Platform) {
         const {entries}=await readArchiveParts(await custody(archive));
         const stored=archive.audience_plan?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(archive.audience_plan).first<{fingerprint:string;plan_json:string}>():null;
         const addresses=engagementContacts(stored?await readAudiencePlan(db,stored):undefined);
-        const engagement=reviewEngagement(entries,reviewContent(entries).records,addresses);
+        const engagement=reviewEngagement(entries,reviewContent(entries, summary.records, legacyRows).records,addresses,legacyRows);
         if(!await writeEngagement(db,id,engagement,addresses,archive.engagement_done))return record(id);
-        const summary=JSON.parse(archive.summary_json) as ArchiveSummary;
         summary.engagement=engagement.summary;
         summary.engagementRejections=engagement.rejected;
         await touch(id, "state='applied',applied_at=?,summary_json=?", Date.now(),JSON.stringify(summary));

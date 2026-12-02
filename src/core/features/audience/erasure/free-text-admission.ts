@@ -24,7 +24,7 @@ export async function ambiguousFreeTextStore(db:D1Database,scope:ErasureScope):P
       if(!rows.length)break;
       for(const {_direct,...row} of rows){
         const direct=Boolean(_direct);
-        if(!direct&&!hasLiteral(row,identifierNeedles(scope)))continue;
+        if(!direct&&!hasLiteral(row,identifierNeedles(scope,table.table)))continue;
         const changes=rowChanges(table,row,scope,'admission-check',direct);
         if(changes!=='delete'&&hasLiteral({...row,...changes,_cursor:null},unsafeNeedles(scope)))return table.table;
       }

@@ -52,6 +52,14 @@ test('[MOVE-001][MOVE-006] a Mailchimp account ZIP moves through the agent door 
     expect(detail.content.filter(item => item.kind === 'history')).toHaveLength(50);
     expect(detail.content.filter(item => item.title === 'Trail notice')).toHaveLength(2);
     expect(detail.entries).toHaveLength(summary.archive.entries);
+    const bodies = detail.entries.filter(entry => ['campaign-html', 'campaign-text'].includes(entry.part));
+    expect(bodies).toHaveLength(97);
+    expect(bodies.filter(entry => entry.disposition === 'imported')).toHaveLength(96);
+    expect(bodies.filter(entry => entry.disposition !== 'imported').map(entry => entry.path)).toEqual(summary.unmatchedContent);
+    expect(await site.rows(`SELECT count(*) AS with_bodies FROM move_in_content
+      WHERE archive_id='${id}' AND kind='history' AND html<>'' AND text<>''`)).toEqual([{ with_bodies: 48 }]);
+    expect(await site.rows("SELECT count(*) AS invites FROM oa_tokens WHERE kind='invite'")).toEqual([{ invites: 0 }]);
+    expect(await site.count('oa_operators')).toBe(before.oa_operators);
     const retained = summary.rawCsvCounts.map(file => [file.path.split('/')[0], file.rows]).sort();
     expect(retained).toEqual([['events', 1], ['reports', 2], ['reports', 48], ['sms', 1]]);
     const report = await site.call(moved.reportPath, { cookie });
@@ -60,7 +68,7 @@ test('[MOVE-001][MOVE-006] a Mailchimp account ZIP moves through the agent door 
     for (const finding of ['address-not-in-move-in', 'campaign-not-in-move-in', 'Rivière route card.svg', 'cccc000001.html', 'No matching HTML or text file']) {
       expect(receipt).toContain(finding);
     }
-    expect(receipt).toContain('CSV row does not have the same number of fields as the header.');
+    expect(receipt).toContain('| audiences/Les lettres de Rivière/subscribed_members_export_a1b2c3.csv | 1028 | CSV row does not have the same number of fields as the header. |');
     expect(receipt).toContain('| reports/granular_activity/email_activity.csv | 26 | address-not-in-move-in |');
     expect(receipt).toContain('| emails/campaigns.csv | 52 | 2 |');
 

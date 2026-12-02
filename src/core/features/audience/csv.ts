@@ -11,17 +11,19 @@ export function csvRows(csv: string): string[][] {
       else if (char === '"') { quoted = false; closed = true; }
       else field += char;
     } else if (char === ',' || char === '\n' || char === '\r') {
+      const hasRecord = row.length > 0 || field.length > 0 || closed;
       row.push(field); field = ''; closed = false;
-      if (char !== ',') { if (row.some(Boolean)) rows.push(row); row = []; if (char === '\r' && input[index + 1] === '\n') index++; }
+      if (char !== ',') { if (hasRecord) rows.push(row); row = []; if (char === '\r' && input[index + 1] === '\n') index++; }
     } else if (char === '"' && !field) quoted = true;
     else { if (closed && char.trim()) throw new Error('CSV contains text after a quoted field.'); field += char; }
   }
   if (quoted) throw new Error('CSV contains an unclosed quoted field.');
-  row.push(field); if (row.some(Boolean)) rows.push(row);
+  row.push(field); if (row.length > 1 || field || closed) rows.push(row);
   return rows;
 }
-export function parseCsv(csv: string): CsvRecord[] {
-  const rows = csvRows(csv);
+export function parseCsv(csv: string, legacyRows = false): CsvRecord[] {
+  const parsed = csvRows(csv);
+  const rows = legacyRows ? parsed.filter(row => row.some(Boolean)) : parsed;
   if (rows.length < 2) throw new Error('CSV must include a header and at least one row.');
   const headers = rows[0].map(header => header.trim().toLowerCase());
   if (headers.some(header => !header)) throw new Error('CSV has an empty header.');

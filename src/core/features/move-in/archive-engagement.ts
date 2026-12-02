@@ -53,7 +53,7 @@ export function engagementContacts(plan?: ImportPlan) {
   return contacts;
 }
 
-export function reviewEngagement(parts: Array<{entry:ArchiveEntry;part:ArchivePart}>, records: ContentRecord[], addresses:Set<string>) {
+export function reviewEngagement(parts: Array<{entry:ArchiveEntry;part:ArchivePart}>, records: ContentRecord[], addresses:Set<string>, legacyRows = false) {
   const summary=empty(), accepted:EngagementRow[]=[], rejected:EngagementRejection[]=[];
   const campaigns = new Set(records.filter(record=>record.kind==='history').map(record=>record.sourceCampaignId).filter(Boolean));
   for (const [sourceOrdinal,{entry,part}] of parts.entries()) {
@@ -63,7 +63,7 @@ export function reviewEngagement(parts: Array<{entry:ArchiveEntry;part:ArchivePa
       const count=Math.max(0,csvRows(entry.text!).length-1);
       if (summary.rows+count>archiveLimits.engagementRows) throw new ArchiveRefused('too-many-entries',`This archive exceeds ${archiveLimits.engagementRows} engagement rows. Export a shorter time frame.`);
       if(!count)continue;
-      rows=parseCsv(entry.text!);
+      rows=parseCsv(entry.text!, legacyRows);
     } catch(error) {
       if(error instanceof ArchiveRefused)throw error;
       // Unparseable quoting cannot establish row boundaries, so refuse the file visibly.
