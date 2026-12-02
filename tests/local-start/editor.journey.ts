@@ -96,6 +96,7 @@ test('company setup opens the subscriber list and keeps the installation brand i
     expect((await sender.json()).identity).toMatchObject({
       displayName: 'Ashgrove Dispatch', replyToEmail:'letters@ashgrove.example', fromEmail:'owner@example.test',
     });
+    await page.setExtraHTTPHeaders({'CF-Connecting-IP':'192.0.2.70'});
     await page.goto(runtime.url + '/subscribe');
     await expect(page.getByRole('heading',{name:listName})).toBeVisible();
     await expect(page.getByRole('checkbox',{name:/newsletters from Ashgrove Dispatch/})).toBeVisible();

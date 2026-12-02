@@ -9903,7 +9903,7 @@
       "executable": false
     },
     "tests/local-start/editor.journey.ts": {
-      "sha256": "78356eac85fd0d8daff1f9bf67f4e08099f3c20568605ce892d28fa3a870ce17",
+      "sha256": "9064354c5291669f30414530119ebf1eb96676bdcde70b9f72414f835840ce75",
       "executable": false
     },
     "tests/local-start/finish-setup.mjs": {
