@@ -23,12 +23,13 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 
 Core · published · **partial** · Cites BASE-PUBLIC-001, BASE-ACCESS-003
 
-**Requirement.** The installation’s public Lobby identifies Mango and directs a stranger to sender setup before claim and sign-in afterwards.
+**Requirement.** The installation opens its newsletter signup after company setup, owner claim and valid sender identity. Other installations use the public Mango Lobby to direct visitors to setup or sign-in.
 
 **Acceptance.**
 1. Mango’s mark, name and one newsletter description identify the installation.
-2. Before sender setup, the only action finishes setup; after saved setup, it signs in.
+2. In the Lobby, the sole action finishes sender setup or signs in according to installation state.
 3. The setup-state reading agrees with the Lobby before and after claim.
+4. A company installation with a claimed owner and valid sender opens the hosted signup for signed-out visitors and the desk for authenticated operators. The signup provides staff sign-in. The hosted signup retains its consent and framing rules.
 
 **Evidence.** `tests/local-start/local.journey.ts` — “[OPER-001] fresh install completes sender setup after one-click owner sign-in at 1440 and 390” · `src/site/pages.tsx`
 **Gap.** Carried evidence asserts only the outcomes identified in DONE-AUDIT. Unasserted: Mango’s mark, name and one newsletter description identify the installation.; The Lobby has only one action. Missing public-door journey: “Installation Lobby — complete acceptance”, covering the unasserted outcomes above.
@@ -720,6 +721,7 @@ Core · published · **partial** · Rules D-1, D-3
 2. An email within BUILD-012’s sent-size limit saves; one above it is refused with its measured size and limit, without truncation.
 3. The composer shows the derived audience summary described by AUD-010 live instead of authoring audience prose; each new saved revision stores it and ignores caller-supplied audience text as authority.
 4. Earlier revisions display the derived summary without rewriting immutable approvals; readiness requires valid structured rules and approval binds the exact saved rules.
+5. Company setup starts a reviewable welcome draft on an empty desk using the company name, any supplied introduction and up to five named offers. It records installer activity in the same transaction as the draft. Existing campaigns and edits take precedence. The draft has no schedule or approval.
 
 **Evidence.** `tests/campaign-authoring/browser.spec.ts` — “[CAMP-002][CAMP-003][CAMP-004][CAMP-005][CAMP-006][CAMP-018][BUILD-002] fresh authoring through actual Worker and D1 at 1440px”
 **Gap.** Asserted: Persisted Campaign name; Persisted Message content; Persisted Links; Persisted Schedule. Unasserted: Persisted Channels; Persisted Audience rule; Persisted Sender identity; Body within sent-size limit saves; Oversized body refused with measured size; Refusal names limit; Oversized body not truncated. Missing public-door journey: the composer derives the live summary, new saved revisions store it and ignore caller prose, and earlier revisions display it without changing immutable approvals; readiness validates structured rules and approval binds the exact saved rules. Missing public-door journey: “Draft editing — complete acceptance”, covering the unasserted outcomes above.
@@ -2500,6 +2502,7 @@ Core · target · **partial** · Cites BASE-PUBLIC-002 · Rules D-2
 2. Before confirmation the public signup remains pending; one valid confirmation subscribes it, while replay and expiry cannot subscribe again.
 3. An embed accepts only configured allowed origins.
 4. No submission by itself authorizes a campaign or flow hand-off.
+5. Company setup may fill the public signup introduction from the supplied company description when signup settings are empty. The installer records the initialization and operators can edit or clear that introduction through signup settings.
 
 **Evidence.** `src/core/features/audience/signup-routes.ts` · `tests/audience-import/signup.spec.ts` — “CONT-003/009 public signup remains pending until single-use expiring confirmation and records source time method IP”; “CONT-007/009 signed SMS signup confirms once; linked STOP is durable and HELP/START cannot subscribe or duplicate replies”
 **Gap.** The cited signup journey asserts pending consent, one confirmation, replay and expiry. It does not assert an embedded-origin refusal or absence of campaign/flow authority after submission; the old evidence set has no embed-origin journey. Missing public-door journey: “Hosted and embedded signup — complete acceptance”, covering the unasserted outcomes above.

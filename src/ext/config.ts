@@ -4,7 +4,7 @@ import branding from '@/branding.json' with { type: 'json' };
 import type { ProductConfig } from '@/core/shared/product-config';
 
 export const productConfig = {
-  storeTimezone: 'Australia/Brisbane',
+  storeTimezone: (branding as {timeZone?: string}).timeZone ?? 'Australia/Brisbane',
   productName: branding.name,
   organizationName: 'Your store',
   landingSummary: 'Letters worth opening, sent only to readers who asked for them.',

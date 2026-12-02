@@ -3,7 +3,8 @@ import {signupCapacity} from './signup-capacity';
 import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
 import { smsSignupDescription } from '@/core/features/sms/signup';
-import { loadSignupSettings } from './signup-settings';
+import { defaultSignupFrequency, loadSignupSettings } from './signup-settings';
+import { firstRunContent } from '@/core/features/first-run/content';
 import { countSignupRefusal, type SignupRefusalReason } from './signup-refusals';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -14,7 +15,7 @@ import { senderIdentitySchema } from '@/core/features/settings/sender-validation
 import { signupNetwork, reserveSignupAllowance, verifySignupChallenge } from './signup-security';
 
 const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional() });
-export function signupDescription(platform: Platform, frequencyDisclosure = 'Occasional newsletters') {
+export function signupDescription(platform: Platform, frequencyDisclosure = defaultSignupFrequency) {
   const sender = platform.config.mailSender.displayName;
   const consentText=`I agree to receive email newsletters from ${sender}. I can unsubscribe at any time.`;
   const disclosure=JSON.stringify({sender,consentText,frequencyDisclosure,version:'newsletter-signup-v1'});
@@ -24,7 +25,8 @@ export async function loadSignupDescription(platform: Platform) {
   const settings=await loadSignupSettings(platform);
   const description=signupDescription(platform,settings.frequencyDisclosure);
   if(!settings.challengeEnabled)delete description.turnstileSiteKey;
-  return {...description,challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
+  return {...description,newsletterIntro:settings.newsletterIntro, staffSignIn:Boolean(firstRunContent),
+    challengeEnabled:settings.challengeEnabled,kioskEnabled:settings.kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,disclosure:settings.kioskEnabled?JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel}):description.disclosure};
 }
 export async function limitedBody(request: Request) {
   if (Number(request.headers.get('content-length') ?? 0)>8192) throw new Error('too_large');

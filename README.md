@@ -43,7 +43,7 @@ git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -
 
 That one line installs `rer`, clones Mango and starts it. Run the same line from the same folder to start it again. The [getting-started guide](https://run-mango.com/docs/getting-started) covers local setup; the [hosting guide](https://run-mango.com/docs/hosting) explains putting it online. For future terminals, adding `$HOME/.local/bin` to your PATH is optional.
 
-To choose the owner yourself, work from the checkout with the commands below. In this checkout rer **0.2.85** selects Node **22.20.0**, pnpm **10.12.4** and the locked dependencies.
+To choose the owner yourself, work from the checkout with the commands below. In this checkout rer **0.2.174** selects Node **22.20.0**, pnpm **10.12.4** and the locked dependencies.
 
 ```sh
 rer install
@@ -52,6 +52,8 @@ rer dev
 ```
 
 Wait for `RER_READY`. `rer dev` starts Mango in the background and prints `RER_SIGNED_IN` (the owner) and a private `RER_OPEN` link. Open that link on this computer to enter as the owner. Its fragment carries the checkout's dev key; never share it. `--as teammate` or `--as signed-out` selects another local persona. The product name reads **Mango Dev**, with no bar or outbox, and sign-in is one click. `reset` removes the key so earlier browser sessions stop working. Scripts use `rer dev --json` or the key header. The first sign-in opens `/setup`, where you save your business sender identity; a configured installation opens the app. Setup exits with no server running. Use the free port in `RER_OPEN` and stop dev with `rer dev --stop` before verification or data operations. Local authentication mail is silently suppressed.
+
+For a company installation, give `rer setup --answers FILE` an owner-only JSON file with `OWNER_EMAIL` and a `company` object. Supply the company name and public postal address to open the newsletter desk immediately. The optional company email is the newsletter reply-to, `about` becomes the public signup introduction, and up to five named `offers` appear in the welcome draft. Visitors at `/` can sign up through the normal consent form. Staff can edit the introduction in **Audience → Signup-form settings** and review the welcome draft on the desk. Approving and sending still require the usual checks and a configured newsletter provider.
 
 Node may print `ExperimentalWarning: SQLite is an experimental feature and might change at any time` when rer loads Node’s built-in SQLite API for local tooling. This warning alone is not a command failure; check the command result and, for dev, wait for `RER_READY`.
 

@@ -8,6 +8,8 @@
 
 The installed root is Base’s shared Lobby: Finish setup until the sender identity is saved, then Sign in. The newsletter landing belongs to the run site. The original clause records this as “owner decision, 12 October 2026”.
 
+The 2 December 2026 company setup direction adds an entry for installations provisioned with company answers. Once the owner is claimed and the sender identity is valid, signed-out visitors go to the hosted signup and signed-in staff go to the desk. Signup keeps its existing consent rules. The welcome campaign remains a draft pending the usual approval.
+
 ### RL-2 — Recipient-confirmed public resubscription
 
 **Date:** 2026-10-19  

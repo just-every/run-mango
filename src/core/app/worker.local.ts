@@ -10,6 +10,7 @@ import { consumeLifecycleQueue, type LifecycleQueueBatch } from '@/core/features
 import { runScheduled } from './scheduled';
 import { designCommandKinds } from '@/core/features/design-generation/advance';
 import { acknowledgeHealthProbe } from '@/core/features/health/queue-probe';
+import { withNewsletterFirstRun } from '@/core/features/first-run/newsletter';
 
 const worker = {
   async fetch(request, environment, executionContext) {
@@ -36,4 +37,4 @@ const worker = {
   },
 } satisfies ExportedHandler<LocalAppBindings>;
 
-export default withDemo(worker, { seed: seedDemo });
+export default withDemo(withNewsletterFirstRun(worker, env => createLocalPlatform(env, env.SESSION_SIGNING_KEY)), { seed: seedDemo });

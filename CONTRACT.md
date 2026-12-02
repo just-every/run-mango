@@ -194,12 +194,13 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 #### HOME-001 — Installation Lobby
 
-**Requirement.** The installation’s public Lobby identifies Mango and directs a stranger to sender setup before claim and sign-in afterwards.
+**Requirement.** The installation opens its newsletter signup after company setup, owner claim and valid sender identity. Other installations use the public Mango Lobby to direct visitors to setup or sign-in.
 
 **Acceptance.**
 1. Mango’s mark, name and one newsletter description identify the installation.
-2. Before sender setup, the only action finishes setup; after saved setup, it signs in.
+2. In the Lobby, the sole action finishes sender setup or signs in according to installation state.
 3. The setup-state reading agrees with the Lobby before and after claim.
+4. A company installation with a claimed owner and valid sender opens the hosted signup for signed-out visitors and the desk for authenticated operators. The signup provides staff sign-in. The hosted signup retains its consent and framing rules.
 
 #### HOME-002 — Newsletter landing
 
@@ -661,6 +662,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 2. An email within BUILD-012’s sent-size limit saves; one above it is refused with its measured size and limit, without truncation.
 3. The composer shows the derived audience summary described by AUD-010 live instead of authoring audience prose; each new saved revision stores it and ignores caller-supplied audience text as authority.
 4. Earlier revisions display the derived summary without rewriting immutable approvals; readiness requires valid structured rules and approval binds the exact saved rules.
+5. Company setup starts a reviewable welcome draft on an empty desk using the company name, any supplied introduction and up to five named offers. It records installer activity in the same transaction as the draft. Existing campaigns and edits take precedence. The draft has no schedule or approval.
 
 ### Audiences — Derived audience rule summaries
 
@@ -1981,6 +1983,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 2. Before confirmation the public signup remains pending; one valid confirmation subscribes it, while replay and expiry cannot subscribe again.
 3. An embed accepts only configured allowed origins.
 4. No submission by itself authorizes a campaign or flow hand-off.
+5. Company setup may fill the public signup introduction from the supplied company description when signup settings are empty. The installer records the initialization and operators can edit or clear that introduction through signup settings.
 
 #### FORM-002 — Popups, flyouts and full-page forms
 

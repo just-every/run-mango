@@ -10,6 +10,7 @@ import {configuredEditor} from '@/core/features/editor/config';
 import { lobbyResponse } from '@/base/lobby';
 import { claimedWhen, setupStateResponse } from '@/base/setup-state';
 import { identity } from '@/identity';
+import { firstRunContent } from '@/core/features/first-run/content';
 
 const honoPrefixes = ['/api', '/auth', '/unsubscribe', '/consent', '/sender-check', '/l', '/o', '/links', '/media', '/webhooks', '/signin/verify', '/__dev'];
 export async function dispatchDocuments(
@@ -50,6 +51,12 @@ export async function dispatchDocuments(
     : claimedWhen('SELECT singleton FROM oa_bootstrap WHERE singleton = 1');
   const state = await setupStateResponse(request, claim, claimed);
   if (state) return state;
+  if (firstRunContent && url.pathname === '/' && ['GET','HEAD'].includes(request.method)
+    && await environment.DB.prepare('SELECT 1 FROM oa_bootstrap WHERE singleton=1').first()
+    && senderIdentitySchema.safeParse(await loadSenderSettings(platform)).success) {
+    const operator = request.headers.has('cookie') && await createAppServices(platform).authService.authenticate(request);
+    return new Response(null,{status:303,headers:{Location:operator?'/app':'/subscribe','Cache-Control':'no-store','Vary':'Cookie'}});
+  }
   const lobby = await lobbyResponse(request, claim, identity, claimed);
   if (lobby) return lobby;
   const path = url.pathname;

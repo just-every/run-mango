@@ -7,6 +7,7 @@ type SignupToolsData = {
   url: string;
   embed: string;
   consentText: string;
+  newsletterIntro?: string;
   frequencyDisclosure: string;
   embedOrigins: string[];
   challengeEnabled:boolean;
@@ -73,7 +74,7 @@ export function AudienceSignupTools() {
           </div>
         </div>
       </div>
-      <SignupSettingsForm challengeEnabled={data.challengeEnabled} kioskEnabled={data.kioskEnabled} kioskDeviceLabel={data.kioskDeviceLabel} frequencyDisclosure={data.frequencyDisclosure} embedOrigins={data.embedOrigins} saved={reload} />
+      <SignupSettingsForm newsletterIntro={data.newsletterIntro ?? ''} challengeEnabled={data.challengeEnabled} kioskEnabled={data.kioskEnabled} kioskDeviceLabel={data.kioskDeviceLabel} frequencyDisclosure={data.frequencyDisclosure} embedOrigins={data.embedOrigins} saved={reload} />
     </section>
   );
 }

@@ -3,6 +3,7 @@ import type { AppBindings, AppConfig, OptionalModuleConfig } from '@/core/shared
 import { authBindings } from './auth-bindings.ts';
 import { configuredLinkHosts } from '@/core/features/settings/link-hosts-validation';
 import branding from '@/branding.json' with { type: 'json' };
+import { firstRunContent } from '@/core/features/first-run/content';
 
 export const optionalModuleInputs = {
   commerce: ['COMMERCE_STORE_URL', 'COMMERCE_API_TOKEN', 'COMMERCE_WEBHOOK_SECRET', 'COMMERCE_EXCLUSIVE_SHOP'],
@@ -204,8 +205,8 @@ export function readProductionConfig(environment: AppBindings): AppConfig {
     mailSender: {
       displayName: environment.MAIL_SENDER_NAME?.trim() || branding.name,
       fromEmail: mailAuthFrom || initialOperatorEmails[0],
-      replyToEmail: environment.MAIL_REPLY_TO?.trim() || initialOperatorEmails[0],
-      physicalAddress: environment.MAIL_PHYSICAL_ADDRESS?.trim() ?? '',
+      replyToEmail: environment.MAIL_REPLY_TO?.trim() || (typeof firstRunContent?.email === 'string' ? firstRunContent.email : initialOperatorEmails[0]),
+      physicalAddress: environment.MAIL_PHYSICAL_ADDRESS?.trim() || (typeof firstRunContent?.address === 'string' ? firstRunContent.address : ''),
     },
   };
 }

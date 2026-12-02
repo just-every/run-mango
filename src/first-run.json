@@ -1,0 +1,11 @@
+{
+  "opens": "the company newsletter signup at / and the welcome draft on the staff desk at /app (once the sender has a postal address)",
+  "takes": {
+    "about": {
+      "label": "newsletter introduction"
+    },
+    "offers": {
+      "label": "topics for the welcome draft"
+    }
+  }
+}

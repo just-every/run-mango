@@ -23,6 +23,13 @@
   ],
   "fields": [
     {
+      "name": "APP_NAME",
+      "label": "Company name",
+      "kind": "text",
+      "required": false,
+      "group": "configuration"
+    },
+    {
       "name": "OWNER_EMAIL",
       "label": "Owner email",
       "help": "The first owner of this hosted Mango installation.",

@@ -22,6 +22,7 @@ export function KioskSignupPage({info}:{info:SubscribeInfo}) {
     <section className="message-card subscribe-card" aria-labelledby="subscribe-title">
       <p className="eyebrow">{info.sender}</p>
       <h1 id="subscribe-title" className="standalone-title">Get the newsletter</h1>
+      {info.newsletterIntro ? <p>{info.newsletterIntro}</p> : null}
       <p>{info.frequencyDisclosure}</p>
       <p className="subscribe-privacy-note">{info.privacyNote}</p>
       {success?<p role="status">Request received. If we send a confirmation email, press Confirm subscription in that email. The next visitor can sign up in a moment.</p>

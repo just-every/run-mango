@@ -7,7 +7,7 @@ import {requestJson} from '@/core/app/client/lib/api';
 type Level={name:string;label:string;floor:number;ceiling:number;value:number;scheduled:{value:number;effective_at:number}|null};
 export function SignupCapacitySettings() {
   const {data,error,reload}=useResource<{allowances:Level[];destinationPerDay:number;challengeConfigured:boolean}>('/api/audience/signup-allowance');
-  const signup=useResource<{frequencyDisclosure:string;embedOrigins:string[];kioskEnabled:boolean;kioskDeviceLabel:string;challengeEnabled:boolean}>('/api/audience/signup');
+  const signup=useResource<{newsletterIntro:string;frequencyDisclosure:string;embedOrigins:string[];kioskEnabled:boolean;kioskDeviceLabel:string;challengeEnabled:boolean}>('/api/audience/signup');
   const [notice,setNotice]=useState('');
   async function save(name:string,value:number){const result=await requestJson<{error?:string}>('/api/audience/signup-allowance',{method:'PUT',body:JSON.stringify({name,value})});setNotice(result.status<400?'Allowance saved for the next UTC window.':result.data.error?.replaceAll('_',' ')??'Allowance could not be saved.');await reload();}
   return <section className="panel" id="signup-allowances" aria-labelledby="signup-capacity-title">

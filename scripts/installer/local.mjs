@@ -6,6 +6,7 @@ import { commandAdapter as commands } from '@runeditrun/rer/adapter';
 import { ownerDeploy } from '@runeditrun/rer/deploy';
 import { refuse } from '@runeditrun/rer/errors';
 import {lstatSync} from 'node:fs';
+import {readFile,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {selectLocalState} from '@runeditrun/rer/local/state';
 import { join } from 'node:path';
@@ -36,6 +37,15 @@ export const hooks = {
    try{localContactHashSalt(current.values);}catch{store.report('Restore matching contact authority before setup.');throw fail('setup');}
    if(current.values.OWNER_EMAIL?.trim().toLowerCase()!==input.OWNER_EMAIL.trim().toLowerCase())throw refuse('Owner conflicts with the saved installation. Restore matching settings or use confirmed reset.');
   }
+  const brandingPath = join(root,'src/branding.json');
+  const branding = JSON.parse(await readFile(brandingPath,'utf8'));
+  if (input.APP_NAME && input.APP_NAME !== branding.name) {
+    await writeFile(brandingPath,JSON.stringify({...branding,name:input.APP_NAME},null,2)+'\n');
+  }
+  if (!input.MAIL_PHYSICAL_ADDRESS && !current.values.MAIL_PHYSICAL_ADDRESS) {
+    const {content} = JSON.parse(await readFile(join(root,'src/first-run.json'),'utf8'));
+    if (typeof content?.address === 'string') input.MAIL_PHYSICAL_ADDRESS = content.address.replace(/\s+/g,' ').trim();
+  }
  },
  secrets:{keepExisting:true,originKey:'AUTH_ORIGIN',values:({origin})=>({AUTH_LOCAL:'true',AUTH_ORIGIN:origin,MAIL_PROVIDER:'development',MANGO_LOCAL_CONFIG_VERSION:'2',MANGO_LOCAL_HASH_AUTHORITY:localContactAuthorityVersion})},
  // Build production with its own config; ensure the independent local config
@@ -64,7 +74,11 @@ export const commandAdapter=commands(lifecycle,{dev:development,preview:previewT
  devIdentity:{entry:'src/core/app/worker.dev.ts',output:['dist'],emailLinkTest:'tests/go-live/roles.journeys.ts'},localOnlyKeys:['RER_DEV_ORIGIN','RER_DEV_IDENTITY'],
  generatedOutputs:['wrangler.toml','wrangler.production.toml'],product:'Mango',
  // The run site (run-mango.com): the approved landing, the Run page and the docs, built by rer build --site.
- site:{entry:'src/site/pages.tsx',output:'dist/site',declaration:'deploy-site.json',config:'vite.site.config.ts'},input:{names:{email:'OWNER_EMAIL'}}});
+ site:{entry:'src/site/pages.tsx',output:'dist/site',declaration:'deploy-site.json',config:'vite.site.config.ts'},
+ input:{names:{email:'OWNER_EMAIL'},async defaults(root) {
+   const branding = JSON.parse(await readFile(join(root,'src/branding.json'),'utf8'));
+   return {APP_NAME:branding.name};
+ }}});
 
 // rer verify serves the build as deploy hosts it, from deploy.json without its optional secrets (deploy-declaration.mjs).
 // Not enumerable: the setup seed loader spreads the adapter for every verb, and only verify's hosted check may read

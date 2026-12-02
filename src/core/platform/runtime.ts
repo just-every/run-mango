@@ -26,6 +26,8 @@ import { createLinkInspector } from './link-inspector';
 import { createPublicTokenSigner } from './public-tokens';
 import { localContactHashSalt } from './local-contact-authority';
 import { configuredLinkHosts } from '@/core/features/settings/link-hosts-validation';
+import { firstRunContent } from '@/core/features/first-run/content';
+import { productConfig } from '@/ext/config';
 
 /** Local mail is silently suppressed, including consent confirmations. */
 function localSender(): SenderAdapter {
@@ -129,6 +131,9 @@ export function createLocalPlatform(environment: AppBindings, localSigningKey: s
   if (environment.MANGO_LOCAL_CONFIG_VERSION === '2') localSigningKey = environment.SESSION_SIGNING_KEY;
   // A copy running on a computer may try design generation with the owner's own key in .dev.vars (decision D8a).
   const design = readDesignModule(environment, { local: true });
+  const ownerEmail = (environment.INITIAL_OPERATOR_EMAILS ?? '').split(',')[0].trim();
+  const companyEmail = typeof firstRunContent?.email === 'string' ? firstRunContent.email : ownerEmail;
+  const companyAddress = typeof firstRunContent?.address === 'string' ? firstRunContent.address : '';
   return compose(environment, {
     sessionSigningKey: localSigningKey,
     initialOperatorEmails: (environment.INITIAL_OPERATOR_EMAILS ?? "").split(",").filter(Boolean),
@@ -153,8 +158,13 @@ export function createLocalPlatform(environment: AppBindings, localSigningKey: s
     unresolvedProviderOutcomeHours: 1,
     emailHandoffsPerMinute: 1,
     deliverabilityReportingWindowDays: 30,
-    mailSender: {
-      // Local installations start with no sender identity; /setup collects the real one.
+    mailSender: firstRunContent ? {
+      displayName: environment.MAIL_SENDER_NAME?.trim() || productConfig.productName,
+      fromEmail: companyEmail,
+      replyToEmail: environment.MAIL_REPLY_TO?.trim() || companyEmail,
+      physicalAddress: environment.MAIL_PHYSICAL_ADDRESS?.trim() || companyAddress,
+    } : {
+      // Local installations without company answers collect sender identity at /setup.
       displayName: '',
       fromEmail: '',
       replyToEmail: '',
