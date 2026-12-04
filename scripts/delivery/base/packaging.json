@@ -123,7 +123,8 @@
       "mail": {
         "providers": [
           "sendgrid",
-          "resend"
+          "resend",
+          "rer"
         ]
       }
     }

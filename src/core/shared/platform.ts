@@ -373,6 +373,8 @@ export interface AppBindings {
   RER_DEPLOY_FINGERPRINT?: string;
   RER_DEPLOY_VERSION?: string;
   RER_VERSION?: { id: string };
+  RER_RELEASE_DIGEST?: string;
+  RER_VERSION_METADATA?: { id: string };
   ASSETS: Fetcher;
   DB: D1Database;
   ASSETS_BUCKET: R2Bucket;

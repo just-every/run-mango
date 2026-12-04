@@ -1059,7 +1059,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "dc31b7da3c6ffb587a4adbc11c4afffda11f9277d63d018212cdc355a488648f",
+      "sha256": "41542c809e1159a476259edacbf39d3a4dd86b272129816f85f99293682ad5f9",
       "executable": false
     },
     "deploy/wrangler.local.template.toml": {
@@ -1243,7 +1243,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "975473bc005dc5541f3592171b48b830d981022f9b1a795bb56bcc61430ea143",
+      "sha256": "abd7d2d692393d4bb83e960b34bc2c3e223fe2849566e680b59ded9908fc98a4",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -2027,7 +2027,7 @@
       "executable": false
     },
     "scripts/delivery/base/packaging.json": {
-      "sha256": "d9a166d5bd633657e3d96b594ea532f1982a133a76cca841ece85447ce19379a",
+      "sha256": "e2e80824ad79c931bf077d15b29c0522010732ae163b963361609c87391b7105",
       "executable": false
     },
     "scripts/delivery/base/paths.mjs": {
@@ -4139,7 +4139,7 @@
       "executable": false
     },
     "src/core/features/auth/service.ts": {
-      "sha256": "616e78de1cc8a0870caced5e43095e0ee6970859b187b91bced373c49cb9c663",
+      "sha256": "86d9dc08b06aa5edeb9d523f44147c4214d398176d54f32f93e70f522ead29aa",
       "executable": false
     },
     "src/core/features/auth/setup-complete.ts": {
@@ -6759,7 +6759,7 @@
       "executable": false
     },
     "src/core/shared/platform.ts": {
-      "sha256": "fc0f0e198675a8230edbec6130224ff90e75c8e686a8277d1260bb064df5688e",
+      "sha256": "e32eba6b19b3dacc4d002c4f563255bf0da060ad1429c34b87d152cbefcc5abd",
       "executable": false
     },
     "src/core/shared/product-config.ts": {
@@ -10667,11 +10667,11 @@
       "executable": false
     },
     "tests/production-entry.flow.ts": {
-      "sha256": "9509b8d207210ac2fc2211b53a964596553a5eff8a99f11ee1043ee52135ca55",
+      "sha256": "80c06aa4eae809038fafb7d1bce28269aaf2c7647cf57f63b8a98a7b565e32c8",
       "executable": false
     },
     "tests/production-entry.spec.ts": {
-      "sha256": "1d6eb7699aa2a5135b652fd50ef1da6d51cc62652f6a420df4dc3f61d4ee8412",
+      "sha256": "018d10c1b745d3ba8f5812ab9b4848e6557750209879ca24cfb23c84bdbb73d5",
       "executable": false
     },
     "tests/proposals-decision/content-editing.spec.ts": {

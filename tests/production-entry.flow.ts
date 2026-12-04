@@ -5,6 +5,8 @@ import { randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 import productionWorker from '../src/core/app/worker';
+import { createAppServices } from '../src/core/app/app';
+import { createProductionPlatform } from '../src/core/platform/runtime';
 import type { AppBindings } from '../src/core/shared/platform';
 
 function productionBindings(overrides: Partial<AppBindings> = {}): AppBindings {
@@ -85,6 +87,23 @@ export const walk2 = async () => {
   expect(response.status).toBe(404);
   expect(await response.text()).not.toContain('Development outbox');
 };
+
+export async function checkMailOffProof() {
+  const direct = { RER_DEPLOY_FINGERPRINT: '1'.repeat(64), RER_DEPLOY_VERSION: '0.5.7', RER_VERSION: { id: crypto.randomUUID() } };
+  const managed = { RER_RELEASE_DIGEST: '2'.repeat(64), RER_VERSION_METADATA: { id: crypto.randomUUID() } };
+  for (const identity of [direct, managed]) {
+    const env = productionBindings({ ...identity, MAIL_PROVIDER: 'none', MAIL_PROVIDER_API_KEY: undefined });
+    const { authService } = createAppServices(createProductionPlatform(env));
+    const request = new Request('https://operator.example.test/auth/rer-mail-proof', {
+      method: 'HEAD', headers: { 'rer-mail-proof': 'rer-mail-proof/1' },
+    });
+    const response = await authService.handle(request, env);
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get('rer-mail-proof')).toBe('rer-mail-proof/1');
+    expect(response?.headers.get('rer-mail-proof-availability')).toBe('none');
+  }
+}
+
 export const walk3 = async () => {
    // Several sequential real deadlines live inside this one contract case.
   const delay = (ms:number) => new Promise(resolve => setTimeout(resolve,ms));

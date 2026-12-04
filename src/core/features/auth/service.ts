@@ -21,6 +21,16 @@ import { hasPermission, type ProductRole } from './permissions';
 
 export type AuthenticatedOperator = InferSelectModel<typeof operators> & {role: ProductRole; unmaskedContacts: boolean};
 
+function mailProofBindings(env: AppBindings) {
+  const { MAIL_PROVIDER, MAIL_RELAY_URL, RER_DEMO } = env;
+  const mail = { MAIL_PROVIDER, MAIL_RELAY_URL, RER_DEMO };
+  if (env.RER_DEPLOY_FINGERPRINT && env.RER_VERSION?.id) {
+    return { ...mail, RER_DEPLOY_FINGERPRINT: env.RER_DEPLOY_FINGERPRINT, RER_DEPLOY_VERSION: env.RER_DEPLOY_VERSION, RER_VERSION: env.RER_VERSION };
+  }
+  // Managed supplies a release digest and Worker version identity as a pair.
+  return { ...mail, RER_DEPLOY_FINGERPRINT: env.RER_RELEASE_DIGEST, RER_VERSION: env.RER_VERSION_METADATA };
+}
+
 async function requestNativeMagicLink(auth: ReturnType<typeof createOperatorAuth>, request: Request) {
   try {
     // Mango returns a message document instead of Base's form-notice redirect.
@@ -70,7 +80,7 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     ? { async send() { return { status: 'accepted' as const, provider: 'development', providerMessageId: null }; } }
     : createBaseMailSender(config, repository.database);
   const ownerMailProof = createOwnerMailProofHandler(({ request, deployment }: { request: Request; deployment: AppBindings }) => ({
-    db, config: authConfig(request), mailSender: mailSender(), mailProofDeployment: deployment,
+    db, config: authConfig(request), mailSender: mailSender(), mailProofDeployment: mailProofBindings(deployment),
   }));
   function authOptions(request: Request, deployment?: AppBindings): AuthOptions {
     return { db, config: authConfig(request, deployment), mailSender: mailSender(),
