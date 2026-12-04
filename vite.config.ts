@@ -20,6 +20,11 @@ export default defineConfig(async ({command, isPreview}): Promise<UserConfig> =>
  const cacheDir = authoringConfig ? join(dirname(authoringConfig),'vite-cache') : fileURLToPath(new URL('./.cache/vite',import.meta.url));
  const runtime = authoringConfig !== undefined ? 'authoring' : process.env.MANGO_SYNTHETIC_REVIEW === '1' ? 'review' : 'app';
  const appDev = runtime === 'app' && command === 'serve' && !isPreview;
+ // rer verify resolves the development config on a clean checkout before setup.
+ if (appDev && !existsSync('wrangler.toml')) {
+  // @ts-expect-error The generator is a Node-only ESM build script.
+  await import('./scripts/generate-local-wrangler-config.mjs');
+ }
  // The installer preview builds the local Worker into its own output folder.
  // Ordinary production builds use a separate config, keeping local dev and
  // migration settings untouched throughout the build.
@@ -30,10 +35,8 @@ export default defineConfig(async ({command, isPreview}): Promise<UserConfig> =>
   // @ts-expect-error The generator is a Node-only ESM build script.
   await import('./scripts/generate-production-wrangler-config.mjs');
  }
- // Explicit fixtures load tests/support or tests/campaign-authoring; synthetic
- // review selects tests/review/worker.ts. Their bootstrap imports the sample
- // JSON; normal app serving keeps both fixture sources closed.
- const fixtureSources = runtime === 'app' ? (process.env.RER_DEMO === '1' ? ['sample-data/initial.json'] : []) : ['tests', 'sample-data/initial.json'];
+ // Only explicit fixture and review workers load files under tests/.
+ const fixtureSources = runtime === 'app' ? [] : ['tests'];
  return {
  cacheDir,
  plugins: [demoSockets(), cloudflare({
@@ -50,7 +53,8 @@ export default defineConfig(async ({command, isPreview}): Promise<UserConfig> =>
   // isolated Vite process competes with the other fixtures for startup time.
   ...(runtime === 'authoring' ? {watch: null} : {}),
   fs: {
-  allow: ['src', 'public', 'node_modules', 'seed.json', ...fixtureSources, ...(authoringConfig ? [cacheDir] : [])],
+  // The Worker imports the public synthetic demo data from its guarded demo path.
+  allow: ['src', 'public', 'node_modules', 'seed.json', 'sample-data/initial.json', ...fixtureSources, ...(authoringConfig ? [cacheDir] : [])],
   // An explicit deny list replaces Vite's defaults; retain its sensitive-file
   // patterns as well as the checkout's private state and exports.
   deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer'],
