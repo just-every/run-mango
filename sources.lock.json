@@ -1023,7 +1023,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "cd773ff76eb972a22696cc55dd92836355a239d9df4c6ff1d014580390748ce2",
+      "sha256": "e515ad8674c6d1bdc3a1cdfdb71b1d9e56e4998123269198e560b99653313e9e",
       "executable": false
     },
     "BASELINE.md": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0c0e3f375eba9cb8513e7008542372b0249d27c2904c2de4b7ac425da2aba70f",
+      "sha256": "8d21e7dd77ea2b19c69c358b7f1cb04d537351a8a7bddc64aaf101b34410ad78",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1819,7 +1819,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "6a60ca8e26f02f66f85a88e0113d3b5c4aec34edd6cf16a91de892294df20461",
+      "sha256": "b1f119099e50490ba611752201961c2e58f590da05e1f8cbc3387f024676bf4d",
       "executable": false
     },
     "playwright.config.js": {
@@ -1827,7 +1827,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "81e90423fc99c9115e09eaa7f949aa251e6b4a406d73136785417f71c08f241e",
+      "sha256": "eac1de35db2a70c7dd79c2cb783e1fc8eab9633056d37ef327197322f310285e",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1911,7 +1911,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "61b9b630065d576f55e09ff774d79f6aabac5552c5abdeb787bfaec1e6aa4f15",
+      "sha256": "20075c8c7ec9b342f34468d1684241cf2f9642aa38bfb988dec9fbd4690961a1",
       "executable": false
     },
     "RENDERING.md": {

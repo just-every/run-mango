@@ -2,7 +2,7 @@
 
 ## 0.5.7 — 2026-12-04
 
-Pins `@runeditrun/rer` 0.2.191 and refreshes the Base agent door. Deployed
+Pins `@runeditrun/rer` 0.2.192 and refreshes the Base agent door. Deployed
 smoke verifies the owner mail sender after the owner confirms an ordinary
 sign-in message. Optional identity-provider setup uses the native link route
 and seals its keys with the installation key. Setup with
