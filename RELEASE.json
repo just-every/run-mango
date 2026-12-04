@@ -1,9 +1,9 @@
 {
   "version": "0.5.7",
-  "publicReleaseNotes": "Mango runs on rer 0.2.190 with the matching Base agent door. Company setup opens a branded newsletter desk and a named signup page. This release also brings the campaign, signup and audience changes integrated since v0.5.6 and their forward migrations.",
+  "publicReleaseNotes": "Mango runs on rer 0.2.191 with the matching Base agent door and deployment-signed owner-mail proof. Company setup opens a branded newsletter desk and a named signup page. This release also brings the campaign, signup and audience changes integrated since v0.5.6 and their forward migrations.",
   "previousVersion": "0.5.6",
   "breaking": false,
-  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.190, rehearse the listed migrations on restored data, then use rer setup locally or rer deploy with the existing production environment and private settings. Review the newsletter signup, native sign-in and agent grants after the update.",
+  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.191, rehearse the listed migrations on restored data, then use rer setup locally or rer deploy with the existing production environment and private settings. Review the newsletter signup, native sign-in and agent grants after the update.",
   "migrations": [
     "0112_brand_kit.sql",
     "0112_campaign_activity_segments.sql",

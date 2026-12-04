@@ -333,7 +333,7 @@ export function createApp(
     return context.json({local: platform.config.local === true, demoOrigin: demoLinkOrigin(platform.config),
       editorEligible: editorConfigured && await authService.isNativeOwner(context.req.raw)});
   });
-  app.route('/', createPublicAuthRoutes(authService, { secureCookie }));
+  app.route('/', createPublicAuthRoutes(authService, environment));
   app.route('/', createAudiencePublicRoutes(audienceService,platform.database.$client,platform));
   app.route('/', createSenderCheckRoutes(platform));
   app.route('/', createSignupRoutes(audienceService, platform, environment.DB));

@@ -1,11 +1,12 @@
 import branding from '@/branding.json' with { type: 'json' };
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth';
 import type { InferSelectModel } from 'drizzle-orm';
 import { createOperatorAuth, createAuthHandler, AuthError, securityHeaders, type Operator } from '@/vendor/base/operator-auth/index.mjs';
 // @ts-expect-error Base's shared wire parser is portable ESM without declarations.
 import { readInput, readParameters } from '@/vendor/base/operator-auth/input.mjs';
 import { createBaseMailSender } from '@/core/platform/adapters/base-mail';
 import { renderMessagePage } from '@/core/features/site/message-page';
-import type { Platform } from '@/core/shared/platform';
+import type { AppBindings, Platform } from '@/core/shared/platform';
 import type { createAuthRepository } from './repository';
 import type { operators } from './schema';
 import { completeLocalSetup } from './setup-complete';
@@ -58,8 +59,14 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     MAIL_FROM: config.mailAuthFrom || undefined, local,
     branding: { productName: branding.name, accentColor: '#ffcf47', signInPath: '/signin', theme: '/rer-theme.css' },
   });
+  const mailSender = () => local || config.demo
+    ? { async send() { return { status: 'accepted' as const, provider: 'development', providerMessageId: null }; } }
+    : createBaseMailSender(config, repository.database);
+  const ownerMailProof = createOwnerMailProofHandler(({ request, deployment }: { request: Request; deployment: AppBindings }) => ({
+    db, config: authConfig(request), mailSender: mailSender(), mailProofDeployment: deployment,
+  }));
   function core(request: Request) {
-    return createOperatorAuth({ db, config: authConfig(request), mailSender: local || config.demo ? { async send() { return { status: 'accepted' as const, provider: 'development', providerMessageId: null }; } } : createBaseMailSender(config, repository.database),
+    return createOperatorAuth({ db, config: authConfig(request), mailSender: mailSender(),
       clientIp: req => local ? new URL(req.url).hostname : req.headers.get('CF-Connecting-IP') ?? '',
       rolePolicy: async ({ actor, action, target, role }) => {
         const profile = await project(actor);
@@ -78,11 +85,13 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     });
   }
   return {
-    async handle(request: Request) {
+    async handle(request: Request, deployment: AppBindings) {
       if (new URL(request.url).pathname === '/auth/environment') return Response.json({ local });
       // Administrative APIs are mediated by Mango's operator policy.
       if (['/auth/review-session', '/auth/invite', '/auth/invite/cancel', '/auth/operators', '/auth/operator/status', '/auth/operator/role', '/auth/sessions', '/auth/session/revoke'].includes(new URL(request.url).pathname)) return new Response(null, { status: 404 });
       const normalized = normalize(request, true);
+      const proof = await ownerMailProof(normalized, { request: normalized, deployment });
+      if (proof) return proof;
       if (new URL(request.url).pathname === '/auth/setup-complete') return completeLocalSetup(normalized, db, config);
       if (new URL(request.url).pathname === '/auth/owner-signin') return ownerSignin(normalized, db, authConfig(normalized));
       const auth = core(normalized);

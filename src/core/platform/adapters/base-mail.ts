@@ -32,7 +32,7 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
   });
   const provider = config.mailProvider;
   if (!provider) throw new Error('Mail provider is not configured.');
-  const deliver = async (message: Parameters<MailSender['send']>[0]): ReturnType<MailSender['send']> => {
+  const deliver = async (message: Parameters<MailSender['send']>[0] & { messageKey?: string }): ReturnType<MailSender['send']> => {
     // Base owns the token, authorization and envelope. Accounting never changes or retries its transport.
     const policy=await boundPolicy(config.deliveryPolicies?.[provider],config.mailProviderApiKey);
     if(config.deliveryPolicies?.[provider]&&!policy)throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-policy-unavailable');
@@ -43,9 +43,9 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
     const settle = await prepareAuthMailCost(database, provider, message.deliveryId);
     let result: Awaited<ReturnType<MailSender['send']>>;
     // The Managed relay owns the envelope; Base auth's Auto-Submitted header is not a relay feature.
-    const { deliveryId, from, to, subject, text, html } = message;
+    const { deliveryId, from, to, subject, text, html, messageKey } = message;
     try { result = await sender.send(provider === 'rer'
-      ? { deliveryId, from, to, subject, text, ...(html ? { html } : {}) } : message); }
+      ? { deliveryId, from, to, subject, text, ...(html ? { html } : {}), ...(messageKey === undefined ? {} : { messageKey }) } : message); }
     catch (error) { await settle('unknown').catch(() => {}); throw error; }
     // Keep the provider receipt unchanged if enrichment fails: the durable prepared fact remains visible.
     await settle(result.status === 'accepted' ? 'accepted'

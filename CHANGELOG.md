@@ -2,7 +2,9 @@
 
 ## 0.5.7 — 2026-12-04
 
-Pins `@runeditrun/rer` 0.2.190 and refreshes the Base agent door. Setup with
+Pins `@runeditrun/rer` 0.2.191 and refreshes the Base agent door. Deployed
+smoke can verify the owner mail sender through the native mail transport.
+Setup with
 company answers opens the branded workspace and the named signup page.
 Existing sender settings and the configured From address retain authority.
 The update steps and forward migrations from v0.5.6 are in RELEASE.json.

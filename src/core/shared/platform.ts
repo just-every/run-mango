@@ -368,6 +368,7 @@ export interface AppBindings {
   MANGO_RESTORE_MODE?: string;
   RER_DEPLOY_SOURCE?: string;
   RER_DEPLOY_FINGERPRINT?: string;
+  RER_DEPLOY_VERSION?: string;
   RER_VERSION?: { id: string };
   ASSETS: Fetcher;
   DB: D1Database;

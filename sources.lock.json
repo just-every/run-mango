@@ -1023,7 +1023,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "20088b5ca3c31de1bc3f337c291a41372670062c9fcbdfeae9deac505d827b17",
+      "sha256": "47c1ac8a1dc1dccf5bc2497db3186c56e6fe2dfd5fbb3186adb189898e748689",
       "executable": false
     },
     "BASELINE.md": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "1c910214cf3fd0262a62cb0f96b85231f2db0f951911e9df1b479f85b16ead88",
+      "sha256": "2f40ec3f9d8ac3d12de2b9e56dbba5fe99481707730f77455e2da21812b8317d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1807,7 +1807,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "c799bd62e990f9d0b26878805ac6d594e02a2e8c1f26aca0b95368c5d6bea8b2",
+      "sha256": "6a60ca8e26f02f66f85a88e0113d3b5c4aec34edd6cf16a91de892294df20461",
       "executable": false
     },
     "playwright.config.js": {
@@ -1815,7 +1815,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "a98e5189258352f713f600ad3b86961bb28454644323f1ecc0ba82e95c95cfdc",
+      "sha256": "81e90423fc99c9115e09eaa7f949aa251e6b4a406d73136785417f71c08f241e",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1899,7 +1899,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2bbf2397dc74421411e1717d26ee8c1a16c169432b04592dddcb6236bcc89904",
+      "sha256": "8775a777bf3a37831fc45a30322129eacef80c4f08b188f826870e51b2ad4e1d",
       "executable": false
     },
     "RENDERING.md": {
@@ -2987,7 +2987,7 @@
       "executable": false
     },
     "src/core/app/app.ts": {
-      "sha256": "d40daf37cfb077308dfe5f6344bd7f9864715a11276065cfa9313bfe0544b2a5",
+      "sha256": "3d363628ca84119893521bf9e6526da804f9c4a8ce4760df8e994e4d69bf4a18",
       "executable": false
     },
     "src/core/app/client/lib/api.ts": {
@@ -4115,7 +4115,7 @@
       "executable": false
     },
     "src/core/features/auth/routes.ts": {
-      "sha256": "d7337f686ca18fdc76aafa0ca1c7fa7d57bdc9da3686ae7bfb3f0a56e41746de",
+      "sha256": "339813326d580571767757a0a561a97ce6ee39838b998f8cd8ceab426365cdfc",
       "executable": false
     },
     "src/core/features/auth/schema.ts": {
@@ -4123,7 +4123,7 @@
       "executable": false
     },
     "src/core/features/auth/service.ts": {
-      "sha256": "de8b77f0b772a9ecee6d54283a0559fa4817f3c7fc9ce545906b7ea895d61fe1",
+      "sha256": "c5b40a301591c6cb1e970ec1884cc2a7e01d66bee153233a532dcee45180029f",
       "executable": false
     },
     "src/core/features/auth/setup-complete.ts": {
@@ -6559,7 +6559,7 @@
       "executable": false
     },
     "src/core/platform/adapters/base-mail.ts": {
-      "sha256": "f6b46b7032020ee170145a6edc8878c2e949f56cc34385b0c5d23b3af9223489",
+      "sha256": "95ace7ecc3d0e1962a8df161df95462a283724ac6616179ae336e39a7d479484",
       "executable": false
     },
     "src/core/platform/adapters/bounded-read.ts": {
@@ -6743,7 +6743,7 @@
       "executable": false
     },
     "src/core/shared/platform.ts": {
-      "sha256": "55b0ff5b4810c123fa6cec63af71057a25de9fc067f3715cc7a21eff781419e1",
+      "sha256": "0dc0e870bcbc48f79236d733313d958deb55f9743d264436ffb457a17b37d349",
       "executable": false
     },
     "src/core/shared/product-config.ts": {

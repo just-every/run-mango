@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
+import type { AppBindings } from '@/core/shared/platform';
 import { productRoles } from './permissions';
 import { AuthError } from '@/vendor/base/operator-auth/index.mjs';
 import type { AuthenticatedOperator, createAuthService } from './service';
@@ -8,14 +9,14 @@ import type { AuthenticatedOperator, createAuthService } from './service';
 type AuthService = ReturnType<typeof createAuthService>;
 export type AuthVariables = { operator: AuthenticatedOperator };
 
-export function createPublicAuthRoutes(service: AuthService, _options: { secureCookie: boolean }) {
+export function createPublicAuthRoutes(service: AuthService, deployment: AppBindings) {
   const routes = new Hono();
-  routes.all('/auth/*', async context => await service.handle(context.req.raw) ?? context.notFound());
+  routes.all('/auth/*', async context => await service.handle(context.req.raw, deployment) ?? context.notFound());
   // Legacy page links never consume credentials on GET. Base owns new links.
   routes.get('/signin/verify/:token', context => context.redirect('/signin?reason=invalid-or-expired-link', 303));
   routes.post('/api/auth/magic-link', async context => {
     const url = new URL(context.req.url); url.pathname = '/auth/magic-link';
-    return await service.handle(new Request(url, context.req.raw)) ?? context.notFound();
+    return await service.handle(new Request(url, context.req.raw), deployment) ?? context.notFound();
   });
   return routes;
 }
