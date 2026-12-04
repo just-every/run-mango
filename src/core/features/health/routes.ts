@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 
-import { deploymentHealth } from '@/base/deployment-health';
+import { runtimeDeploymentHealth } from '@/core/platform/deployment-identity';
 import type { AppBindings } from '@/core/shared/platform';
 import type { HealthService } from './service';
 
@@ -10,7 +10,7 @@ export function createHealthRoutes(service: HealthService, environment: AppBindi
   routes.get('/health', async (context) => {
     const health = await service.check(task => context.executionCtx.waitUntil(task));
     context.header('Cache-Control', 'no-store');
-    return context.json({ ...deploymentHealth(environment), ...health }, health.ok ? 200 : 503);
+    return context.json({ ...runtimeDeploymentHealth(environment), ...health }, health.ok ? 200 : 503);
   });
 
   return routes;

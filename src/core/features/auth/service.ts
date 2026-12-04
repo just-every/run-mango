@@ -9,6 +9,7 @@ import { createOperatorAuth, createAuthHandler, AuthError, securityHeaders, type
 // @ts-expect-error Base's shared wire parser is portable ESM without declarations.
 import { readInput, readParameters } from '@/vendor/base/operator-auth/input.mjs';
 import { createBaseMailSender } from '@/core/platform/adapters/base-mail';
+import { runtimeDeploymentHealth } from '@/core/platform/deployment-identity';
 import { renderMessagePage } from '@/core/features/site/message-page';
 import type { AppBindings, Platform } from '@/core/shared/platform';
 import type { createAuthRepository } from './repository';
@@ -23,12 +24,13 @@ export type AuthenticatedOperator = InferSelectModel<typeof operators> & {role: 
 
 function mailProofBindings(env: AppBindings) {
   const { MAIL_PROVIDER, MAIL_RELAY_URL, RER_DEMO } = env;
-  const mail = { MAIL_PROVIDER, MAIL_RELAY_URL, RER_DEMO };
-  if (env.RER_DEPLOY_FINGERPRINT && env.RER_VERSION?.id) {
-    return { ...mail, RER_DEPLOY_FINGERPRINT: env.RER_DEPLOY_FINGERPRINT, RER_DEPLOY_VERSION: env.RER_DEPLOY_VERSION, RER_VERSION: env.RER_VERSION };
-  }
-  // Managed supplies a release digest and Worker version identity as a pair.
-  return { ...mail, RER_DEPLOY_FINGERPRINT: env.RER_RELEASE_DIGEST, RER_VERSION: env.RER_VERSION_METADATA };
+  const { version, deployment: { fingerprint, versionId } } = runtimeDeploymentHealth(env);
+  return {
+    MAIL_PROVIDER, MAIL_RELAY_URL, RER_DEMO,
+    RER_DEPLOY_FINGERPRINT: fingerprint ?? undefined,
+    RER_DEPLOY_VERSION: version ?? undefined,
+    RER_VERSION: versionId ? { id: versionId } : undefined,
+  };
 }
 
 async function requestNativeMagicLink(auth: ReturnType<typeof createOperatorAuth>, request: Request) {

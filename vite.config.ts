@@ -53,8 +53,8 @@ export default defineConfig(async ({command, isPreview}): Promise<UserConfig> =>
   // isolated Vite process competes with the other fixtures for startup time.
   ...(runtime === 'authoring' ? {watch: null} : {}),
   fs: {
-  // The Worker imports the public synthetic demo data from its guarded demo path.
-  allow: ['src', 'public', 'node_modules', 'seed.json', 'sample-data/initial.json', ...fixtureSources, ...(authoringConfig ? [cacheDir] : [])],
+  // The Worker reads the public release version and guarded synthetic demo data.
+  allow: ['src', 'public', 'node_modules', 'package.json', 'seed.json', 'sample-data/initial.json', ...fixtureSources, ...(authoringConfig ? [cacheDir] : [])],
   // An explicit deny list replaces Vite's defaults; retain its sensitive-file
   // patterns as well as the checkout's private state and exports.
   deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/.rer/**', '**/.seed/**', '**/exports/**', '**/*.rer'],

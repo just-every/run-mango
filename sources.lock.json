@@ -4139,7 +4139,7 @@
       "executable": false
     },
     "src/core/features/auth/service.ts": {
-      "sha256": "86d9dc08b06aa5edeb9d523f44147c4214d398176d54f32f93e70f522ead29aa",
+      "sha256": "27235d43d1a282f55f5df0ab7be75b3805d3e09ee0f1d28a3c2f9b0d0816a82a",
       "executable": false
     },
     "src/core/features/auth/setup-complete.ts": {
@@ -5087,7 +5087,7 @@
       "executable": false
     },
     "src/core/features/health/routes.ts": {
-      "sha256": "b4f279a71265c24a0bd55c5fd4b3a7ceaa6b96bc13721d52ea4821cacb0bfa4f",
+      "sha256": "bc054f1d36ab4d27a888284604e2f777c21ebab28066713c120df42e878b897e",
       "executable": false
     },
     "src/core/features/health/service.ts": {
@@ -6724,6 +6724,10 @@
     },
     "src/core/platform/demo/verification.ts": {
       "sha256": "4b5f8462faa67cab18620e30086898f8d2b27c1da657cb14bdc3e1c88436f45d",
+      "executable": false
+    },
+    "src/core/platform/deployment-identity.ts": {
+      "sha256": "c552359d52f9a7949903c764916419f08b219391b5560212922cdee79792b86c",
       "executable": false
     },
     "src/core/platform/jobs.ts": {
@@ -10667,11 +10671,11 @@
       "executable": false
     },
     "tests/production-entry.flow.ts": {
-      "sha256": "80c06aa4eae809038fafb7d1bce28269aaf2c7647cf57f63b8a98a7b565e32c8",
+      "sha256": "cfe15b1c4c9971856f1b9b1a1c57d736b03c860d521dbb5d274f6e9e9bdbf7ac",
       "executable": false
     },
     "tests/production-entry.spec.ts": {
-      "sha256": "018d10c1b745d3ba8f5812ab9b4848e6557750209879ca24cfb23c84bdbb73d5",
+      "sha256": "da91f763917389335618a323436f4074bef75411835f2e633db4dbb325278ae2",
       "executable": false
     },
     "tests/proposals-decision/content-editing.spec.ts": {
@@ -10891,7 +10895,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "32f44b37cb239ffd30aabaa361ae961a6eefe99ae9d17a6d06bfecda3ec19032",
+      "sha256": "9e9e2d53eabe2d4377e0b6ae5b2885229bf0b53495b562ca22489e54e66412b2",
       "executable": false
     },
     "vite.site.config.ts": {

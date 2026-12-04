@@ -7,6 +7,8 @@ import { expect, test } from '@playwright/test';
 import productionWorker from '../src/core/app/worker';
 import { createAppServices } from '../src/core/app/app';
 import { createProductionPlatform } from '../src/core/platform/runtime';
+import { runtimeDeploymentHealth } from '../src/core/platform/deployment-identity';
+import manifest from '../package.json' with { type: 'json' };
 import type { AppBindings } from '../src/core/shared/platform';
 
 function productionBindings(overrides: Partial<AppBindings> = {}): AppBindings {
@@ -89,10 +91,11 @@ export const walk2 = async () => {
 };
 
 export async function checkMailOffProof() {
-  const direct = { RER_DEPLOY_FINGERPRINT: '1'.repeat(64), RER_DEPLOY_VERSION: '0.5.7', RER_VERSION: { id: crypto.randomUUID() } };
+  const direct = { RER_DEPLOY_FINGERPRINT: '1'.repeat(64), RER_DEPLOY_VERSION: '1.2.3', RER_VERSION: { id: crypto.randomUUID() } };
   const managed = { RER_RELEASE_DIGEST: '2'.repeat(64), RER_VERSION_METADATA: { id: crypto.randomUUID() } };
+  const source = 'f'.repeat(40);
   for (const identity of [direct, managed]) {
-    const env = productionBindings({ ...identity, MAIL_PROVIDER: 'none', MAIL_PROVIDER_API_KEY: undefined });
+    const env = productionBindings({ ...identity, RER_DEPLOY_SOURCE: source, MAIL_PROVIDER: 'none', MAIL_PROVIDER_API_KEY: undefined });
     const { authService } = createAppServices(createProductionPlatform(env));
     const request = new Request('https://operator.example.test/auth/rer-mail-proof', {
       method: 'HEAD', headers: { 'rer-mail-proof': 'rer-mail-proof/1' },
@@ -102,6 +105,18 @@ export async function checkMailOffProof() {
     expect(response?.headers.get('rer-mail-proof')).toBe('rer-mail-proof/1');
     expect(response?.headers.get('rer-mail-proof-availability')).toBe('none');
   }
+  expect(runtimeDeploymentHealth(productionBindings({ ...direct, RER_DEPLOY_SOURCE: source }))).toEqual({
+    ok: true, version: direct.RER_DEPLOY_VERSION,
+    deployment: { sourceSha: source, fingerprint: direct.RER_DEPLOY_FINGERPRINT, versionId: direct.RER_VERSION.id },
+  });
+  expect(runtimeDeploymentHealth(productionBindings({ ...managed, RER_DEPLOY_SOURCE: source }))).toEqual({
+    ok: true, version: manifest.version,
+    deployment: { sourceSha: source, fingerprint: managed.RER_RELEASE_DIGEST, versionId: managed.RER_VERSION_METADATA.id },
+  });
+  expect(runtimeDeploymentHealth(productionBindings(managed)).deployment).toEqual({
+    sourceSha: null, fingerprint: managed.RER_RELEASE_DIGEST, versionId: managed.RER_VERSION_METADATA.id,
+    missing: ['RER_DEPLOY_SOURCE'],
+  });
 }
 
 export const walk3 = async () => {

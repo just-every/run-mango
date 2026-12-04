@@ -11,4 +11,4 @@ test("[BASE-OPS-001][OPER-001] production entry keeps local authority private an
   await section2({} as any, info);
 });
 
-test('[OPER-001] mail proof reports explicit none with Direct or Managed deployment metadata', checkMailOffProof);
+test('[BASE-OPS-001][OPER-001] Direct and Managed metadata identify health and mail-off proof', checkMailOffProof);
