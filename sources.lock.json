@@ -1015,15 +1015,15 @@
       "executable": false
     },
     "AGENTS.consumer.md": {
-      "sha256": "1b97c220cc2517ccb907af214854f03fd84a2a2a9a7ac6a031921291886e5e57",
+      "sha256": "049ec5cfdf7fa40aa3870a06c9f65a6fb8d9a6257a62d0386fe40e353928c4d1",
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "682a81fea71fe1d8857c652fc8abe47005849cca0c4a4264ead410a4be174ad2",
+      "sha256": "97f3924cb1a08b8e10dd0fa1a0b6bfcdf1396df2d987a81c67758e1cb128dd7e",
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6654ec4d8b600aa4a4c728198145a27df88718f2f436e86e67c39829b1f6e445",
+      "sha256": "20088b5ca3c31de1bc3f337c291a41372670062c9fcbdfeae9deac505d827b17",
       "executable": false
     },
     "BASELINE.md": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "63adfd0391435f2cb502d25d12d84a780f72975e1d4a314aaaa7c444e506f8b4",
+      "sha256": "1c910214cf3fd0262a62cb0f96b85231f2db0f951911e9df1b479f85b16ead88",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1074,6 +1074,10 @@
       "sha256": "90df46706e3f0f876dc73a1418e835ba16d1d1d83549e7f921f56e26b0b29032",
       "executable": false
     },
+    "docs/agents.md": {
+      "sha256": "1dcece4f05381bfa4b348bfae033bca15f81e6ed979cb735247ae7ec03579066",
+      "executable": false
+    },
     "docs/approval-and-sending.md": {
       "sha256": "f5563929294a6f7138bff4cbb131be015a9994bb452739e33a53c4d20c38876d",
       "executable": false
@@ -1087,7 +1091,7 @@
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
-      "sha256": "7f8eb43de4d1f6d9ad29fee7ef022e84da41f5d93f3c2f748ff5be6f09cd9b83",
+      "sha256": "46c0a17dadf13535d419468329a3ceb9bd5bea202e1d13a488c39c78d859288a",
       "executable": false
     },
     "docs/contract/DONE-AUDIT.md": {
@@ -1151,7 +1155,7 @@
       "executable": false
     },
     "docs/site.json": {
-      "sha256": "72efe14678dff9d72914c3b4058365dd6c191ac3febac2ac9b74e1a561b0e554",
+      "sha256": "1f5d9983a457e44f244443086591cbde13cee3f2270c7d8881702a2062a0ff85",
       "executable": false
     },
     "docs/team-and-settings.md": {
@@ -1232,10 +1236,6 @@
     },
     "extensions/mango-woocommerce/settings.php": {
       "sha256": "6f5329e25e6c8f912ee74b8e49b640e80bf229747dd5063bb9c3abd0ce831ca4",
-      "executable": false
-    },
-    "HANDOVER.md": {
-      "sha256": "87653bf22293dd65527562509e8e6a5078ae69904511d03fe3ea7f2fa379c74d",
       "executable": false
     },
     "LICENSE": {
@@ -1807,7 +1807,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "f3285b492a290aaa302608a4e54c07d7cbb50c6b2b39ea5b2c79856ce4a46ee3",
+      "sha256": "c799bd62e990f9d0b26878805ac6d594e02a2e8c1f26aca0b95368c5d6bea8b2",
       "executable": false
     },
     "playwright.config.js": {
@@ -1899,7 +1899,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "96177954780b32f3e0a42514d7449e73c2b756bfc634b8442b1885f041a75ce7",
+      "sha256": "2bbf2397dc74421411e1717d26ee8c1a16c169432b04592dddcb6236bcc89904",
       "executable": false
     },
     "RENDERING.md": {
@@ -1912,10 +1912,6 @@
     },
     "rer-setup.json": {
       "sha256": "512a07fd5b46be7290b7b0e2627c2259d73cacb6fcad8ec3131fb820be1c9197",
-      "executable": false
-    },
-    "RULINGS.md": {
-      "sha256": "7b68313eee96caa54c25aa2a6d27e88078cc7be97bf3cf07a4759914f5b367a2",
       "executable": false
     },
     "RUN-LOCALLY.md": {
@@ -2839,11 +2835,11 @@
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
-      "sha256": "6a2f0904612eacdb7cd82f987e20a3f06be2a2e43357db6e8a678fc9948dada4",
+      "sha256": "ad7a634d0f4aa51fb2fa0b74c373911b9ba89fcc0e5dad1e3f3d7a357d5b3e70",
       "executable": false
     },
     "seed.json": {
-      "sha256": "9a2a202e694fbb7bb35581997b5c16a3032724289a8b94be6350a36831140f48",
+      "sha256": "7c7b5bb6087211b9e97f26fa822a7fe40364f179015009204a41a86cdca16f1d",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -10419,7 +10415,7 @@
       "executable": false
     },
     "tests/local-start/editor.journey.ts": {
-      "sha256": "9064354c5291669f30414530119ebf1eb96676bdcde70b9f72414f835840ce75",
+      "sha256": "b2326cea6da604fdec7ae9fd866767f15b12096d7d5a0ce71d77d8a785a9d4bd",
       "executable": false
     },
     "tests/local-start/finish-setup.mjs": {

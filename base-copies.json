@@ -2168,6 +2168,15 @@
       },
       "modes": {
         "SEED-COMMAND-CONTRACT.md": "100644"
+      },
+      "adapted": {
+        "SEED-COMMAND-CONTRACT.md": "25d370982f5bd8afbe650b82cb58adc2137d10e9"
+      },
+      "acknowledged": {
+        "SEED-COMMAND-CONTRACT.md": {
+          "sha256": "ad7a634d0f4aa51fb2fa0b74c373911b9ba89fcc0e5dad1e3f3d7a357d5b3e70",
+          "mode": "100644"
+        }
       }
     },
     {

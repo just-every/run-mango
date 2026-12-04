@@ -79,9 +79,6 @@ test('company setup opens the subscriber list and keeps the installation brand i
   const context = await browser.newContext({viewport: {width: 1440, height: 900}}), page = await context.newPage();
   try {
     runtime = await authorityRuntime();
-    const brandPath = join(runtime.checkout, 'src/branding.json');
-    const current = JSON.parse(await readFile(brandPath, 'utf8'));
-    await writeFile(brandPath, JSON.stringify({...current, name}, null, 2) + '\n');
     const answers = join(runtime.directory, 'company.json');
     const listName = 'Ashgrove Weekly Dispatch';
     await writeFile(answers, JSON.stringify({company:{

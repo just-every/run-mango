@@ -96,6 +96,12 @@
           "source": "docs/integrations.md",
           "label": "Connect another application",
           "description": "Scoped credentials, subscriber sync and the unsubscribe change feed, with curl examples."
+        },
+        {
+          "slug": "agents",
+          "source": "docs/agents.md",
+          "label": "Connect a company agent",
+          "description": "Pair Mango with a Business and read setup readiness through its agent door."
         }
       ]
     }
@@ -147,10 +153,6 @@
       "reason": "Design decisions record for maintainers"
     },
     {
-      "source": "HANDOVER.md",
-      "reason": "Maintainer orientation and current verification scope"
-    },
-    {
       "source": "OPERATIONS.md",
       "reason": "Maintainer operating description that also covers optional modules; the operator steps are in Install and deploy"
     },
@@ -189,10 +191,6 @@
     {
       "source": "docs/CLAIMS.md",
       "reason": "Maintainer claim inventory supplied by the sibling integration brief; product instructions are in Connect another application."
-    },
-    {
-      "source": "RULINGS.md",
-      "reason": "Contract rulings, mechanisms and acceptance proof for maintainers."
     },
     {
       "source": "docs/contract/DONE-AUDIT.md",

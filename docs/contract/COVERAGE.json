@@ -310,12 +310,6 @@
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
-        },
-        {
-          "to": "rulings",
-          "ids": [
-            "RL-1"
-          ]
         }
       ]
     },
@@ -6846,19 +6840,13 @@
       "file": "CONTRACT.md",
       "line": 844,
       "text": "**MSG-009 and MSG-012 policy (13 October 2026; tightened the same day by owner decision):** Besides the unstyled tags and attributes listed under \"Email authoring and preview\" in README.md, operator HTML may carry a `style` attribute on any allowed tag and these presentational attributes: `table` `role=\"presentation\"`, `width`, `cellpadding`, `cellspacing`, `border=\"0\"`, `align` (`left` or `center`); `td`/`th` `align`, `valign`, `bgcolor`, `width`, `dir` (`ltr` or `rtl`); `div` `lang` and `dir`; `img` `border=\"0\"`. A `style` value is at most 600 characters of `property: value` declarations drawn only from letters, digits, spaces, `#`, `%`, `.`, `,`, `:`, `;`, `-` and quotes, so no comment, escape, entity, function (`url()`, `calc()`, `expression()`), at-rule, block, custom property or `!important` can be written, and a property may appear once. Values are judged decoded, as mail clients read them, and a style or presentational attribute written with a character reference (other than the `&quot;` the canonical form writes for a quote) is refused as written. Property names are written in lower case; values are compared in lower case, as CSS keywords and hex colors are. Allowed properties (`email-style-declarations.ts`): `color` and `background-color` as hex colors (background also `transparent`); `font-family` as a stack of ordinary text faces from a fixed list (Arial, Helvetica, Verdana, Georgia, Times New Roman, Courier New and similar; no symbol or redaction fonts) ending in `serif`, `sans-serif` or `monospace`; `font-size` 10–72px; `font-weight`; `font-style`; `line-height` `normal`, unitless from 1 to 3 or 10–120px, and a pixel line height never below the text size; `letter-spacing` `normal`, `0` or −2px to 10px; `text-align`; `text-decoration`; `text-transform`; `vertical-align`; `width`, `min-width`, `max-width` and `height` in px, % or `auto`; `padding` and `margin` 0–80px (margin also `auto`); `border` as 0–8px solid, dashed or dotted with a hex color; `border-radius` 0–40px; `border-collapse`; `table-layout` `auto` only; `white-space` (normal or nowrap); `word-break`; `overflow-wrap`. Every other property and value is rejected, including `display`, `table-layout: fixed`, `position`, offsets, `z-index`, `float`, `opacity`, `visibility`, `overflow`, `max-height`, `clip`, `transform`, `filter`, `direction`, `unicode-bidi`, `text-indent`, `background`, `background-image` and `mso-hide`. *Where presentation may stand* (`email-placement.ts`; each rule is a step of the argument under *Security consequences*): (1) only a table cell (`td`, `th`) paints a background, by `background-color` or `bgcolor` (a declared `background-color: transparent` paints nothing whatever `bgcolor` says), and the email's outer wrapper, the first `div` at the top level of the body that sets a `background-color`; no other `div`, no table, row, inline element or other element may set either. A cell's background fills its box and the cell grows to hold everything in it; any other element's background covers only part of what it holds (an inline's line boxes, not the blocks inside it), which is how the last bypass hid its text. The wrapper is a block, which does not hold a line too long for the screen or a table floated out of its bottom, so text on the wrapper is judged on the white page around it too (readability below). Mango's design compiler instead writes the page color on the one cell of a full-width table around its 600px column, which needs no second color, and an author can do the same; (2) no element declares `display`, so every element keeps its native display, every cell is a table cell; (3) `width` and `min-width` only on tables, cells and images, and `max-width` only on tables and images: in automatic table layout (fixed layout is not in the grammar) a table never narrows below its content and a cell's width is only its least width, so both grow to hold what they contain, and images hold no text, while a width on any other box, or a maximum width on a cell (a real limit in browsers), could make it narrower than its text; (4) `height` only on tables, rows, cells, images and empty boxes: a table part with its own display treats a height as its least height, images hold no text and an empty box (a rule drawn as a border) holds nothing, while any other box with a height lets what it holds run out below it (text onto whatever follows its cell, an image over the text below); (5) a table or image whose width or minimum width is a percentage (style or `width` attribute) sets no left or right margin, padding or border, which would come on top of its share of the room and push it out of its cell; (6) inline elements (`span`, `strong`, `b`, `em`, `i`, `u`, `s`, `a`) set no border: an inline box's top and bottom borders take no room in its line, so a top border paints over the line above, drawn earlier (an inline element's padding paints nothing, since it has no background); (7) a cell that paints a background rounds its corners by at most its padding on the left and right, or on the top and bottom (its own style padding, else its table's `cellpadding`, else the browser's 1px), so nothing it holds sits in a corner the rounding leaves unpainted; (8) `dir=\"rtl\"` only on a table cell or inside one: right-to-left content wider than its box runs out on the left, past the left edge of the email, where no reader can scroll, while a cell grows to hold it; for the same reason a table is not aligned `right` (a right float wider than its room runs out on the left); (9) in styled markup the cells of one table may not cover the same slot where a row span meets a column span (`email-table-slots.ts`, the HTML table processing model): browsers draw both, and the later paints its background over the other's text; (10) a pixel line height is never below the text size it sets (unitless ones are at least 1), so no line is shorter than its text and no glyph spills out of its cell; fixed table layout, where a cell keeps its width and its text runs out of it, is refused, so every table is laid out automatically. Other spacing (`padding`, `margin`, block borders, `cellpadding`, `cellspacing`) and `white-space: nowrap` stay: they take room in layout, which the cell around them grows to give. *Readability* (`email-presentation.ts`): every text run must reach 3:1 contrast against the background of its nearest ancestor table cell that paints one; outside any painted cell, against the outer wrapper's color and the page's white `#ffffff`, or the page's white alone outside the wrapper; in every color it may take: its own declared or inherited `color`, default `#000000`, or the browser's `#0000ee` for a link with an address (visited links are darker and read wherever it does; an anchor without an address inherits its parent's color, as browsers show it). Many mail clients render a body without a doctype in quirks mode, where a table does not inherit `color`, so text in a table that sets no color between the table and the text must also reach 3:1 in default black. No text renders below 10px, headings included (they scale with the text around them, and a quirks-mode table starts again from 16px; the smaller size counts); an image's styled width or height must be at least 2px; and the direction override characters U+202D and U+202E in text are refused, since they reverse the letters readers see as `unicode-bidi:bidi-override` would while screen readers, search and the plain-text part read them in written order (embeddings and isolates, U+202A to U+202C and U+2066 to U+2069, only set direction, as `dir` does, and pasted right-to-left names carry them). The unsubscribe link and the postal address are text runs under the same rule, so they are visible on their own background. Mango's design compiler aims for 4.5:1. When a body uses any of this presentation, it must be written the way HTML parsers build it: every element closed in order where parsers keep it (no implicit closing, table foster parenting, misnesting, or a tag parsers ignore or rename; a `tbody` parsers add around table rows is the one allowance), so the cell each text run is judged in is the one recipients see in quirks and standards rendering alike. The canonical form saving stores always meets this (CAMP-003 policy); the earlier unstyled grammar keeps its looser nesting. Anything outside this set is rejected, never repaired. BUILD-010's generated responsive block is the one named exception, and it is never authored text. *Replaced behavior (13 October 2026, owner decision \"Tighten the style rules\"):* the grammar first let any element paint a background and admitted `display` (block, inline, inline-block, table, table-cell, table-row), fixed table layout, widths and heights on any element, borders on inline elements, a table `bgcolor` and a table aligned `right`, and judged text against its nearest declared background. Keeping that sound took modeling which elements paint behind which descendants (`email-ink.ts`) and laying every body out across a 600px column with measured glyph widths to follow text that could leave its box (`email-geometry.ts`, `email-geometry-boxes.ts`, `email-glyph-widths.ts`, the generated glyph table and `scripts/measure-email-glyphs.mjs`). Each modeling round leaked a new hiding family; the last was an element set `display:inline` with a background, which paints none behind the block inside it, so white text inherited into that block was judged against a black background no browser paints and reached recipients white on white, with approval, test send, delivery and the styled preview passing. Now the grammar removes what the modeling followed, the modeling is removed with it, and readability is the one contrast check above. A rule kept from before still needs its own small model: a pixel line height is compared with the text size inherited through the tree. The narrower set refuses a background on anything but `td`/`th` and the outer wrapper (whose text must now also read on white), every `display`, `table-layout: fixed`, `width` and `min-width` outside tables, cells and images, `max-width` outside tables and images, `height` outside table parts, images and empty boxes, any border on an inline element, a table `bgcolor`, `align=\"right\"` on a table, `dir=\"rtl\"` outside a cell, a percentage-wide table or image with side spacing, a rounded painted cell padded less than its radius and overlapping styled cells; `dir` is newly allowed on cells. The structure rule that kept blocks out of phrasing elements and table parts in their tables for styled markup went with inline backgrounds: the parser places table parts, and the written-as-parsed rule stays. Text is no longer judged against every background it could land on, since it can land on none but its own. *Security consequences:* hiding by color has one place to happen and one check. The only painted boxes are table cells and the wrapper; a cell's background fills its whole box (rounded corners are padded clear); a cell and its table grow to hold everything inside them, and what the wrapper cannot hold lands on the page, against which its text is judged too; and nothing inside can be sized, displayed, positioned or bordered so as to leave its cell or be painted over (inline borders, overlapping cells), so the background behind every text run is read from the tree alone, in standards and quirks rendering: sound by construction rather than by modeling. This was compared with Chromium's rendering pixel by pixel (every glyph made transparent, in quirks and standards mode at 800px and 375px) on every earlier bypass family, the adversarial suite and the new grammar's edge cases: no approvable body hid a word. There is still no remote load other than `img src` and link `href`, both inspected under MSG-006; no style can express an at-rule, so no CSS tracking channel exists. *Residuals:* text that runs past the right edge of the email (a long word or a table wider than a phone) lands on the page, where it is read like any other text, but a reader must scroll to it; a large unitless `line-height: 1` can let a few pixels of tall glyphs overlap the line above, which stays readable; list markers (not authored text) can hang outside a cell when a list's padding is removed; padding on a link or cell makes a large tap target, but its visible label is still required and its destination is still inspected under MSG-006; clients render differently (classic Outlook ignores `border-radius` and `max-width`; dark mode recolors), so approval binds the exact bytes, not every client's look; a personalization value can be longer than its fallback, and its cell grows to hold it; the checker is security-critical code with adversarial tests in an executed spec that consumes `tests/support/adversarial-email.mjs` (see Evidence) (shared cases in `tests/support/adversarial-email.mjs`, which `scripts/prove-email-preview.mjs` also saves and previews in a browser). The renderer and `messageRendererVersion` are unchanged, and every revision that was valid under the earlier unstyled grammar remains valid, so no approved plain revision needs re-approval, except markup the earlier checker read differently from mail clients (parsing policy below). A revision approved under the styled grammar before it was tightened (unreleased, so in practice only on review copies) that uses what is now refused is refused at test send and delivery with the reason named and needs a new approval; a design imported before is imported again, since it was built with inline blocks, block images and a table background. Move-in import keeps its stricter unstyled output.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-41"
+        "MSG-009",
+        "MSG-012",
+        "MSG-016"
       ],
       "also": [
-        {
-          "to": "clause",
-          "ids": [
-            "MSG-009",
-            "MSG-012",
-            "MSG-016"
-          ]
-        },
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
@@ -6869,19 +6857,13 @@
       "file": "CONTRACT.md",
       "line": 845,
       "text": "**MSG-009, MSG-012 and CAMP-003 parsing policy (13 October 2026):** One parser reads every email body: parse5, an implementation of the WHATWG HTML parsing algorithm that runs in the Worker and the browser, reading the body as the content of `<body>` with scripting off, as mail clients do, and keeping personalization tokens whole as written (`src/core/features/campaigns/email-html-parse.ts`). The approval checker (`inspectEmailHtml`, used by approval, test send and delivery), the preview sanitizer, the plain-text part and the editor's switch to HTML mode all walk that tree. *Replaced behavior:* the checker walked tags with its own tokenizer, which read `< /span>` and `</ span>` as closing tags while HTML parsers read text and a comment and keep the element open, so text styled to be hidden passed approval while recipients saw it hidden; the plain-text part was derived with regular expressions and dropped text such as `1 < 2 and 3 > 2` that the HTML part shows. Refused as written, with the place named: tag-level parse errors (malformed tags, comments and doctypes), unquoted attribute values, attributes parsers drop, any tag outside the grammar wherever parsers place, rename or ignore it (the attributes of a `<body>` tag, which a document parser applies to the whole email, included), comments, and for styled markup any difference between the markup as written and as parsed. Character-level parse errors (a missing semicolon after a character reference, a control character) are read as parsers read them, as before, and so is a `<` that starts no tag (`< p>`, `< /span>`), which every parser shows as text. Text below 10px is now refused in unstyled markup too, because the tree shows a heading nested inside a heading. Saving stores the canonical form (CAMP-003 policy), so every revision saved from now on reads the same in every HTML parser, in quirks and standards mode; markup that differed only in how it was written (an element left open, a reference in a style) is approvable once saved, because its saved form states the structure recipients see. Normalization never changes a declaration: a style that hides text is stored as written and refused. Delivery transmits the stored bytes unchanged (managed tokens substituted, tracked hrefs rewritten, as before) and never re-serializes them, so the exact approved revision is what is sent; delivery checks those bytes again with the same parser. *Revisions approved before this change* stay deliverable byte for byte and are not normalized, since that would change approved bytes: the earlier checker admitted only quoted attributes, no comments and, for styled markup, explicit in-order nesting, which the parser reads as written (the 12ui design compiled before this change, with implied table bodies and HTML-escaped quotes, is delivered unchanged under test). Refused at delivery, needing a new approval, are only revisions that used a close tag written `</ tag>`, which every parser reads as a comment, that wrote an attribute on a table cell or row outside any table, which parsers ignore together with its attributes, that set unstyled text below 10px with nested headings, or that wrote a direction override character (U+202D, U+202E). A `< tag>` or `< /tag>` the earlier reader took for a tag is text to mail clients and is delivered as approved, with the element it meant to close left open, as recipients always saw it; unstyled text has no presentation for the placement rules to refuse and no background to hide against, so the tightened MSG-012 rules refuse no earlier plain approval. Link and image addresses are judged decoded; besides the earlier rules they may not contain a literal `\"`, `<`, `>` or no-break space. Drafts saved before this change are stored in canonical form on their next save, whichever fields that save changes; no draft is refused for how its body is written. *Security consequences:* the checker, preview and plain text no longer disagree with HTML parsers about structure, and saved bodies give clients that do not implement the HTML parser (classic Outlook's Word engine) explicit structure. *Residuals:* the renderer still substitutes tokens and rewrites tracked `href` values in the stored string; values are HTML-escaped and attributes in the canonical form are double-quoted, so a substitution stays inside its text or attribute value. The move-in importer keeps its own tag reader to reduce foreign HTML; its output is stored in canonical form and judged by this parser before approval. parse5 and its `entities` dependency are security-critical third-party code, pinned by the lockfile. *Dependency:* `parse5` ^8.0.1 (MIT; maintained; the parser jsdom, Angular and rehype use; passes the html5lib tree-construction tests; pure ECMAScript modules with no Node API, so it runs in workerd and browsers) adds about 154 KB minified (43 KB gzip) to the Worker and to the campaign editor's client code. The browser's own parser is unavailable in the Worker, Cloudflare's HTMLRewriter tokenizes without building the tree, and htmlparser2 does not follow the parsing algorithm.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-42"
+        "MSG-009",
+        "MSG-012",
+        "MSG-016"
       ],
       "also": [
-        {
-          "to": "clause",
-          "ids": [
-            "MSG-009",
-            "MSG-012",
-            "MSG-016"
-          ]
-        },
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
@@ -6984,12 +6966,6 @@
         "CONT-005"
       ],
       "also": [
-        {
-          "to": "rulings",
-          "ids": [
-            "RL-2"
-          ]
-        },
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
@@ -7645,12 +7621,6 @@
           "path": "docs/contract/mechanism.md"
         },
         {
-          "to": "rulings",
-          "ids": [
-            "RL-5"
-          ]
-        },
-        {
           "to": "changelog"
         }
       ]
@@ -7725,7 +7695,7 @@
       "line": 1048,
       "cell": "gap",
       "text": "not implemented",
-      "to": "gap",
+      "to": "clause",
       "ids": [
         "CONT-016"
       ]
@@ -7792,7 +7762,7 @@
       "line": 1054,
       "cell": "gap",
       "text": "acceptance not yet met: A search for a property value returns the matching contacts; a bulk tag of 5,000 contacts completes as a job with a receipt; a bulk \"add to topic\" refuses contacts without covering evidence and names them.",
-      "to": "gap",
+      "to": "clause",
       "ids": [
         "CONT-022"
       ]
@@ -8258,12 +8228,6 @@
           "path": "docs/contract/mechanism.md"
         },
         {
-          "to": "rulings",
-          "ids": [
-            "RL-81"
-          ]
-        },
-        {
           "to": "changelog"
         }
       ]
@@ -8682,12 +8646,6 @@
           "path": "docs/contract/mechanism.md"
         },
         {
-          "to": "rulings",
-          "ids": [
-            "RL-6"
-          ]
-        },
-        {
           "to": "changelog"
         }
       ]
@@ -8709,12 +8667,6 @@
           "path": "docs/contract/mechanism.md"
         },
         {
-          "to": "rulings",
-          "ids": [
-            "RL-82"
-          ]
-        },
-        {
           "to": "changelog"
         }
       ]
@@ -8732,12 +8684,6 @@
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
-        },
-        {
-          "to": "rulings",
-          "ids": [
-            "RL-7"
-          ]
         }
       ]
     },
@@ -8782,12 +8728,6 @@
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
-        },
-        {
-          "to": "rulings",
-          "ids": [
-            "RL-8"
-          ]
         }
       ]
     },
@@ -8804,12 +8744,6 @@
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
-        },
-        {
-          "to": "rulings",
-          "ids": [
-            "RL-9"
-          ]
         }
       ]
     },
@@ -8946,12 +8880,6 @@
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
-        },
-        {
-          "to": "rulings",
-          "ids": [
-            "RL-10"
-          ]
         },
         {
           "to": "changelog"
@@ -9155,13 +9083,6 @@
         {
           "to": "docs",
           "path": "docs/contract/mechanism.md"
-        },
-        {
-          "to": "rulings",
-          "ids": [
-            "RL-11",
-            "RL-12"
-          ]
         },
         {
           "to": "changelog"

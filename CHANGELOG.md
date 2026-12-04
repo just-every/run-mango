@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.5.7 — 2026-12-04
+
+Pins `@runeditrun/rer` 0.2.190 and refreshes the Base agent door. Setup with
+company answers opens the branded workspace and the named signup page.
+Existing sender settings and the configured From address retain authority.
+The update steps and forward migrations from v0.5.6 are in RELEASE.json.
 
 Insights shows the hosted signup funnel by device, page and source, with a two-headline test and hourly allowance refusals. Apply additive migration `0112_signup_form_analytics.sql` before running the updated Worker. Existing consent and refusal history stays available on its original surfaces. The new funnel begins at installation.
 
