@@ -3,7 +3,7 @@ import {seedCampaignActivity} from '../audience-controls/campaign-activity-fixtu
 import {loadSendingConnection} from '../../src/core/features/sending/load-connection';
 import {loadWooCommerce} from '../../src/core/features/store/woocommerce/connection';
 import { withDevIdentity } from '../../src/vendor/base/operator-auth/dev/index.mjs';
-import {advanceClock} from './clock';
+import {advanceClock, initializeHeldClock} from './clock';
 import {pacedAdapter} from '../../src/core/features/lifecycle/transport-pacing';
 import {controlledDatabase,controlledQueue,arm,release,status,capturedEmissions,replay} from './delivery-controls';
 import {createProductionPlatform} from '../../src/core/platform/runtime';
@@ -30,7 +30,7 @@ import type { Challenge } from '../../src/core/features/sender-verification/type
 import { loadSenderSettings } from '../../src/core/features/settings/sender-persistence';
 
 type Bindings = LocalAppBindings & { GO_LIVE_EXTRA_HOSTS?: string; GO_LIVE_EDGE_ORIGIN: string; GO_LIVE_WEBHOOK_KEY: string; GO_LIVE_PUBLIC_ORIGIN: string;
-  GO_LIVE_PROVIDER_KEY: string; GO_LIVE_DKIM_KEY: string; GO_LIVE_MANAGED?: string; MANGO_RESTORE_MODE?: string; GO_LIVE_COMMERCE?: string; GO_LIVE_AI?: string; GO_LIVE_SMS?: string; GO_LIVE_SMS_POLICY_AT?: string; GO_LIVE_MAIL_PROVIDER?: string; GO_LIVE_RESEND_COVERAGE?: string; GO_LIVE_PARALLEL_JOBS?: LocalAppBindings['MANGO_JOBS'] };
+  GO_LIVE_PROVIDER_KEY: string; GO_LIVE_DKIM_KEY: string; GO_LIVE_MANAGED?: string; MANGO_RESTORE_MODE?: string; GO_LIVE_COMMERCE?: string; GO_LIVE_AI?: string; GO_LIVE_SMS?: string; GO_LIVE_SMS_POLICY_AT?: string; GO_LIVE_MAIL_PROVIDER?: string; GO_LIVE_RESEND_COVERAGE?: string; GO_LIVE_INITIAL_HELD_CLOCK?: string; GO_LIVE_PARALLEL_JOBS?: LocalAppBindings['MANGO_JOBS'] };
 
 // Observations only: each count is recorded after the actual production consumer returns.
 const completedQueues=new Map<string,string[]>();
@@ -164,6 +164,7 @@ async function control(request: Request, bindings: Bindings) {
 
 const worker = {
   async fetch(request: Request, bindings: Bindings, context: ExecutionContext) {
+    initializeHeldClock(bindings.GO_LIVE_INITIAL_HELD_CLOCK);
     bindings={...bindings,DB:controlledDatabase(bindings.DB),MANGO_JOBS:controlledQueue(bindings.MANGO_JOBS)};
     if (new URL(request.url).pathname.startsWith('/_golive/')) return control(request, bindings);
     if (new URL(request.url).pathname === '/auth/local/cli-session' && !bindings.GO_LIVE_MANAGED) {
@@ -196,11 +197,13 @@ const worker = {
     return dispatchDocuments(request, bindings, context, platform, createApp(bindings, platform, undefined, true));
   },
   scheduled(controller:ScheduledController,bindings:Bindings,context:ExecutionContext) {
+    initializeHeldClock(bindings.GO_LIVE_INITIAL_HELD_CLOCK);
     edge=bindings.GO_LIVE_EDGE_ORIGIN;
     bindings={...bindings,DB:controlledDatabase(bindings.DB),MANGO_JOBS:controlledQueue(bindings.MANGO_JOBS)};
     return productionWorker.scheduled(controller,productionBindings(bindings),context);
   },
   async queue(batch: MessageBatch, bindings: Bindings) {
+    initializeHeldClock(bindings.GO_LIVE_INITIAL_HELD_CLOCK);
     edge=bindings.GO_LIVE_EDGE_ORIGIN;
     bindings={...bindings,DB:controlledDatabase(bindings.DB),MANGO_JOBS:controlledQueue(bindings.MANGO_JOBS)};
     await productionWorker.queue(batch,productionBindings(bindings));

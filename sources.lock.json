@@ -9907,7 +9907,7 @@
       "executable": false
     },
     "tests/go-live/clock.ts": {
-      "sha256": "aa09dfc4c365ba765d84b6ac5d624946529d6032b2f06d44af5ac348d743b938",
+      "sha256": "bde032c835cf96467c04b15de66510d598435c022b27228021dd8714d5dd458a",
       "executable": false
     },
     "tests/go-live/compliance-journey.ts": {
@@ -9975,7 +9975,7 @@
       "executable": false
     },
     "tests/go-live/delivery.flow.ts": {
-      "sha256": "6d77ad72efbaba0d9469024884f33daf5c447b1e1f9c18d2d68b17748672a098",
+      "sha256": "a4b955c235d0a9c6fdf8e1ca00f702694181e478dcbb2cf3cff88207839e42e2",
       "executable": false
     },
     "tests/go-live/delivery.journeys.ts": {
@@ -9991,7 +9991,7 @@
       "executable": false
     },
     "tests/go-live/edge.ts": {
-      "sha256": "45296b204b0795b939072228184d58012907af8055ee198b37af0d5f77503c57",
+      "sha256": "c6c39d11ca1aecb36f1ba24c84b9bebedf6901b1063b5091efbc8a83a309e606",
       "executable": false
     },
     "tests/go-live/email-size-imports.ts": {
@@ -10031,7 +10031,7 @@
       "executable": false
     },
     "tests/go-live/harness.ts": {
-      "sha256": "eb4ff2161988d525f5c5b8953c276981a640b2fe3f928ecb697fc1a89544baec",
+      "sha256": "c49e26246da966586416c0a26b9744c8484def56a20e8d1b3baa5ac92a1f1486",
       "executable": false
     },
     "tests/go-live/incumbent-image-journey.ts": {
@@ -10080,10 +10080,6 @@
     },
     "tests/go-live/manual-entry-journey.ts": {
       "sha256": "563a125674e830c80681ee9ad795c591ead48f596f6d208f5f8f660b33c18f08",
-      "executable": false
-    },
-    "tests/go-live/marketing-admission.ts": {
-      "sha256": "e882e1bef4fa03f9d03a77751012562a64e6dfbc3761cdc984652948b3fad704",
       "executable": false
     },
     "tests/go-live/multistep-commerce-edge.ts": {
@@ -10399,7 +10395,7 @@
       "executable": false
     },
     "tests/go-live/worker.ts": {
-      "sha256": "e19d208296ca1f79026a733dcb160bff4d1f5b7ed9987884699445f0085df886",
+      "sha256": "3f7b8954c2379bf89c4c98bbb92d0feb070d3ebb2e410d49fbb273fbab62cff4",
       "executable": false
     },
     "tests/health-lifetime.ts": {

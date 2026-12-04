@@ -84,7 +84,6 @@ export const walk2 = async({page})=>{
   const edge=await providerEdge(),signer=eventSigner(),directory=await mkdtemp(join(tmpdir(),'mango-pacing-'));
   const options={token:crypto.randomUUID(),stateDirectory:join(directory,'state')};
   let site=await installation(edge,signer,options);
-  let releaseMarketing=()=>{};
   const observations:Array<Record<string,unknown>>=[];
   const observe=async(label:string)=>{console.log('Shared pacing step:',label,'marketing=',edge.sends.filter(s=>s.body.headers?.['List-Unsubscribe']).length);observations.push({label,at:Date.now(),
     recipients:await site.rows('SELECT id,revision_id,destination,transport_disposition,attempt_count,first_attempt_at,handoff_started_at,updated_at FROM recipient_steps'),
@@ -102,9 +101,7 @@ export const walk2 = async({page})=>{
     const a=await draftCampaign(site,cookie,'Shared A',emails.slice(0,5),time),b=await draftCampaign(site,cookie,'Shared B',emails.slice(5),time);
     await Promise.all([approve(site,cookie,a),approve(site,cookie,b)]);
     await page.context().addCookies([{name:cookie.split('=')[0],value:cookie.split('=')[1],url:site.runtime.url}]);
-    // The open screen reloads on its own 20-second timer. Let that timer be
-    // advanced on demand: a provider request held until the next real tick would
-    // outlive the 15-second hand-off bound and correctly become uncertain.
+    // Drive the screen's own 20-second reload timer without waiting for wall time.
     await page.clock.install();
     await page.goto(`${site.runtime.url}/app/campaigns/${b.campaignId}/scheduled`);
     await due(time);await site.control('/_golive/clock',{advanceMs:time.getTime()-clock.now+1});await site.control('/_golive/cron');
@@ -119,13 +116,11 @@ export const walk2 = async({page})=>{
     const deferred=await site.rows("SELECT attempt_count,first_attempt_at FROM recipient_steps WHERE transport_disposition='queued'");
     expect(deferred.length).toBeGreaterThan(0);for(const row of deferred)expect(row).toEqual({attempt_count:0,first_attempt_at:null});
     const budget=await site.rows('SELECT scope,next_at,updated_at FROM provider_pacing');expect(budget).toHaveLength(1);
+    const spacing=budget[0].next_at-budget[0].updated_at;
     await site.runtime.close();
-    // Admit a new B receipt, then hold later marketing requests at the provider
-    // edge until the open screen has shown it. A fixed response delay could
-    // expire before the screen's next refresh and drain all ten sends.
-    const marketingGate=edge.marketingGate(to=>emails.slice(5).includes(to));
-    releaseMarketing=marketingGate.release;
-    site=await installation(edge,signer,options);cookie=await site.open();
+    // Boot before the next persisted slot. Hold the clock between real paced
+    // handoffs while the browser reads receipts. Provider responses are immediate.
+    site=await installation(edge,signer,{...options,initialHeldClock:budget[0].next_at-1});cookie=await site.open();
     expect((await site.rows('SELECT scope,next_at,updated_at FROM provider_pacing'))[0].next_at).toBeGreaterThanOrEqual(budget[0].next_at);
     await page.context().clearCookies();await page.context().addCookies([{name:cookie.split('=')[0],value:cookie.split('=')[1],url:site.runtime.url}]);
     await page.goto(`${site.runtime.url}/app/campaigns/${b.campaignId}/scheduled`);
@@ -139,11 +134,21 @@ export const walk2 = async({page})=>{
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-eta.png'),fullPage:true});
     await observe('screen-open-with-shared-backlog');
     await expect.poll(async()=>Number((await page.locator('[data-disposition=accepted] dd').allTextContents())[0]??0),{timeout:30000}).toBe(acceptedBeforeRestart);
-    marketingGate.start();
     // Queue batches may process A before B.
     // Measure screen freshness from B's actual durable receipt, not its time
     // waiting behind another campaign in the same shared provider backlog.
-    await expect.poll(async()=> (await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${b.revisionId}' AND transport_disposition='accepted'`))[0].n,{timeout:60000}).toBeGreaterThan(acceptedBeforeRestart);
+    const acceptedByB = async () => (await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${b.revisionId}' AND transport_disposition='accepted'`))[0].n;
+    const acceptedTotal = async () => (await site.rows("SELECT count(*) AS n FROM recipient_steps WHERE transport_disposition='accepted'"))[0].n;
+    for (let slot = 0; slot < emails.length && await acceptedByB() === acceptedBeforeRestart; slot++) {
+      const before = await acceptedTotal();
+      const [pacing] = await site.rows('SELECT MAX(next_at) AS due FROM provider_pacing');
+      await due(new Date(Math.max(pacing.due, marketing().at(-1)!.at + spacing)));
+      const current = await site.control('/_golive/clock');
+      await site.control('/_golive/clock',{advanceMs: Math.max(1, Date.now() - current.now)});
+      await site.control('/_golive/cron');
+      await expect.poll(acceptedTotal,{timeout:60000}).toBe(before + 1);
+    }
+    await expect.poll(acceptedByB,{timeout:60000}).toBeGreaterThan(acceptedBeforeRestart);
     await observe('b-acceptance-recorded');
     await page.clock.fastForward(20000);
     await expect.poll(async()=>Number((await page.locator('[data-disposition=accepted] dd').allTextContents())[0]??0),{timeout:30000}).toBeGreaterThan(acceptedBeforeRestart);
@@ -151,21 +156,21 @@ export const walk2 = async({page})=>{
     expect(marketing().length).toBeLessThan(emails.length);
     const [liveProgress]=await site.rows(`SELECT updated_at FROM step_dispatches WHERE revision_id='${b.revisionId}'`);
     expect(liveProgress.updated_at).toBeGreaterThan(initialProgress.started_at);
-    // The open screen has refreshed while later handoffs remain pending; release
-    // the provider gate before the full-page screenshots so held requests stay well
-    // inside the 15-second hand-off bound (page.clock holds the screen steady).
-    releaseMarketing();
+    // The actual open screen has shown the receipt while other recipients are
+    // still queued. Resume the Worker clock so normal dispatch drains the backlog.
+    const held=await site.control('/_golive/clock');
+    await site.control('/_golive/clock',{advanceMs:Math.max(0,Date.now()-held.now),hold:false});
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-1440.png'),fullPage:true});
     await page.setViewportSize({width:390,height:1000});
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-390.png'),fullPage:true});
     await page.setViewportSize({width:1440,height:1000});
     await expect.poll(()=>Promise.resolve(marketing().length),{timeout:60000}).toBe(emails.length);
-    await expect.poll(async()=> (await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${b.revisionId}' AND transport_disposition='accepted'`))[0].n,{timeout:60000}).toBe(emails.length/2);
+    await expect.poll(acceptedByB,{timeout:60000}).toBe(emails.length/2);
+    await expect.poll(acceptedTotal,{timeout:60000}).toBe(emails.length);
     await page.clock.fastForward(20000);
     const sends=edge.sends.slice().sort((a,b)=>a.at-b.at);
     // Compare measured handoffs to the installation's actual configured spacing,
     // not a literal rate or a per-campaign allowance.
-    const spacing=budget[0].next_at-budget[0].updated_at;
     for(let i=1;i<sends.length;i++)expect(sends[i].at-sends[i-1].at).toBeGreaterThanOrEqual(spacing-100);
     await expect(page.locator('[data-disposition=accepted] dd')).toHaveText('5',{timeout:30000});
     await expect(page.locator('[data-disposition=queued]')).toHaveCount(0);
@@ -177,7 +182,6 @@ export const walk2 = async({page})=>{
     await observe('terminal').catch(()=>{});
     await writeFile(test.info().outputPath('shared-budget-native-observations.json'),JSON.stringify(observations,null,2));
     await test.info().attach('shared-budget-native-observations',{body:Buffer.from(JSON.stringify(observations,null,2)),contentType:'application/json'});
-    releaseMarketing();
     await page.close();await site.runtime.close();await edge.close();await rm(directory,{recursive:true,force:true});
   }
 };
