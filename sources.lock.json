@@ -1023,7 +1023,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "ae59518e2b2e62d8b3256a0671ad9d69c6262646915a6548c1abc938b359bc17",
+      "sha256": "6654ec4d8b600aa4a4c728198145a27df88718f2f436e86e67c39829b1f6e445",
       "executable": false
     },
     "BASELINE.md": {
@@ -1807,7 +1807,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "2819b93605c36f61c61282f70491e69f50d9af7514443e326731dccf4545f5ad",
+      "sha256": "f3285b492a290aaa302608a4e54c07d7cbb50c6b2b39ea5b2c79856ce4a46ee3",
       "executable": false
     },
     "playwright.config.js": {
@@ -1815,7 +1815,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "ba24ea2ae7d48930d351e9917f41c2082e70467b24726122995016d0559f8508",
+      "sha256": "a98e5189258352f713f600ad3b86961bb28454644323f1ecc0ba82e95c95cfdc",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -6939,7 +6939,7 @@
       "executable": false
     },
     "src/vendor/base/agent-door/CLAUSES.md": {
-      "sha256": "62281acddb1dccf99acc264b1415ea83d2d9716bbffbd3f2c5fd9868764be4e6",
+      "sha256": "403180752aaf21591740d2e484e3ccc998914de0207d7e29a5ca3e8685a5b323",
       "executable": false
     },
     "src/vendor/base/agent-door/company-policy.ts": {
@@ -7091,7 +7091,7 @@
       "executable": false
     },
     "src/vendor/base/agent-door/counting.ts": {
-      "sha256": "5e16fcc366488fd14d90363bfed618d682c6974f8810734cb03780772c77317a",
+      "sha256": "cf6d83d0530afe97aca7cb0b8de3e916d8ff75fa02379f1070edcd7572890b79",
       "executable": false
     },
     "src/vendor/base/agent-door/credentials.ts": {
@@ -7143,7 +7143,7 @@
       "executable": false
     },
     "src/vendor/base/agent-door/pages.ts": {
-      "sha256": "1969f324c7471c01bdcf0d2ce8878a7b92b168bc3367af679e33101a2d42a9e9",
+      "sha256": "3dea8b2dbd2e7bdc239f87ebfe77d53cf3db1ef29eba939a714353fb6d363741",
       "executable": false
     },
     "src/vendor/base/agent-door/people.ts": {
@@ -7163,7 +7163,7 @@
       "executable": false
     },
     "src/vendor/base/agent-door/policy-store.ts": {
-      "sha256": "11446ee7bbbb5ce0fd47c2435c9062a405087ff891c1b3199dfe9566259b36cb",
+      "sha256": "1dd504dc18e8eec463d5193c97f0c4bc2ce043396ad264c802817f18a1930246",
       "executable": false
     },
     "src/vendor/base/agent-door/policy/catalogue.ts": {
@@ -7195,7 +7195,7 @@
       "executable": false
     },
     "src/vendor/base/agent-door/README.md": {
-      "sha256": "dd854afd1e1de7cf1201c9450295fbe1745616129ede066454d9bfe9d6da3478",
+      "sha256": "dd69771e93b19508693f4aa79e217bbd9209354172084d60e26a102866f75faa",
       "executable": false
     },
     "src/vendor/base/agent-door/registry.ts": {
