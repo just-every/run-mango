@@ -800,6 +800,24 @@
       "name": "core-0113_signup_popup_challenge.sql",
       "sha256": "8d09781b0900fa769661cedbdeb630a5ca449ce175370ed36c91df7644153f1c",
       "sql": "ALTER TABLE signup_settings ADD COLUMN popup_challenge_enabled INTEGER NOT NULL DEFAULT 1\n  CHECK (popup_challenge_enabled IN (0, 1));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0114_owner_mailboxes.sql",
+      "sha256": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
+      "sql": "-- A verified mailbox belongs to this installation's original active owner.\n-- Existing installations record proof on the next verified sign-in.\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL\n);\nCREATE TRIGGER oa_owner_mailbox_address_changed AFTER UPDATE OF email ON oa_operators\n WHEN NEW.email<>OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW oa_mail_proof_owner AS\n SELECT o.id,o.version,o.email FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id\n WHERE o.role='owner' AND o.status='active';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0115_dependency_keys_sealed.sql",
+      "sha256": "9c8fa5f94c48a230f326cd4d666cbc2bd1e7d5a18327b89e65b339ac6a533d9a",
+      "sql": "ALTER TABLE rer_dependency_installation ADD COLUMN keys_sealed INTEGER NOT NULL DEFAULT 0 CHECK(keys_sealed IN (0,1));\n-- Nonsecret version history lets restored rows name an unavailable retired key\n-- without confusing ciphertext tampering or a wrong current secret with restore.\nALTER TABLE rer_dependency_installation ADD COLUMN key_ids TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(key_ids) AND json_type(key_ids)='array');\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0116_identity_providers.sql",
+      "sha256": "f879fb86b079e591dfe4a8513752a8e0394e252b940aa35d3f7430f27b7382c6",
+      "sql": "-- Identity providers (OpenID Connect). Apply as a NEW numbered migration after\n-- the accounts schema. Every statement is IF NOT EXISTS, so a store that applied\n-- an earlier version of this file applies the current one again as its next\n-- migration and gains only what it lacks.\nCREATE TABLE IF NOT EXISTS oa_oidc_transactions (\n  state_hash TEXT PRIMARY KEY,\n  binding_hash TEXT NOT NULL,\n  config_hash TEXT NOT NULL,\n  payload TEXT NOT NULL,\n  expires_at INTEGER NOT NULL\n);\nCREATE INDEX IF NOT EXISTS oa_oidc_transactions_expiry ON oa_oidc_transactions(expires_at);\nCREATE TABLE IF NOT EXISTS oa_oidc_limits (\n  bucket TEXT PRIMARY KEY,\n  count INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL\n);\n-- One pinned link per configured provider. Linking stores the issuer, JWKS URI,\n-- client id, endpoints and allowed algorithms; a changed configuration only\n-- records a pending re-link, which the owner completes with a step-up proof.\nCREATE TABLE IF NOT EXISTS oa_identity_providers (\n  provider_id TEXT PRIMARY KEY,\n  preset TEXT NOT NULL,\n  status TEXT NOT NULL CHECK(status IN ('linked','unlinked')),\n  issuer TEXT NOT NULL,\n  client_id TEXT NOT NULL,\n  jwks_uri TEXT NOT NULL,\n  authorization_endpoint TEXT NOT NULL,\n  token_endpoint TEXT NOT NULL,\n  algorithms TEXT NOT NULL,\n  token_auth_method TEXT NOT NULL,\n  response_iss INTEGER NOT NULL,\n  interface_version TEXT,\n  linked_at INTEGER NOT NULL,\n  pending_issuer TEXT,\n  pending_client_id TEXT,\n  pending_preset TEXT,\n  pending_at INTEGER,\n  jwks TEXT,\n  jwks_fetched_at INTEGER\n);\n-- Reachability per configured provider, linked or not. A provider that has\n-- failed discovery or JWKS for 5 minutes, or answered 404 or a DNS failure, is\n-- hidden from the sign-in page until a later check succeeds.\nCREATE TABLE IF NOT EXISTS oa_identity_provider_health (\n  provider_id TEXT PRIMARY KEY,\n  failing_since INTEGER,\n  hard_failure_at INTEGER,\n  checked_at INTEGER NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -822,10 +840,12 @@
   },
   "secretNames": [
     "SESSION_SECRET",
+    "INSTALLATION_KEY",
     "SETUP_TOKEN",
     "CONTACT_HASH_SALT"
   ],
   "optionalSecretNames": [
+    "INSTALLATION_KEY_PREVIOUS",
     "MAIL_WEBHOOK_SECRET",
     "SESSION_SIGNING_KEY",
     "AUTH_SETUP_TOKEN",

@@ -12,6 +12,8 @@ export type AuthVariables = { operator: AuthenticatedOperator };
 export function createPublicAuthRoutes(service: AuthService, deployment: AppBindings) {
   const routes = new Hono();
   routes.all('/auth/*', async context => await service.handle(context.req.raw, deployment) ?? context.notFound());
+  routes.all('/.well-known/rer-dependencies', async context => await service.handle(context.req.raw, deployment) ?? context.notFound());
+  routes.all('/.well-known/rer-link/*', async context => await service.handle(context.req.raw, deployment) ?? context.notFound());
   // Legacy page links never consume credentials on GET. Base owns new links.
   routes.get('/signin/verify/:token', context => context.redirect('/signin?reason=invalid-or-expired-link', 303));
   routes.post('/api/auth/magic-link', async context => {

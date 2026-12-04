@@ -1,7 +1,11 @@
 import branding from '@/branding.json' with { type: 'json' };
-import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth';
+import {
+  createAuthHandler as createVerifiedAuthHandler,
+  createOperatorAuth as createVerifiedOperatorAuth,
+  createOwnerMailProofHandler,
+} from '@runeditrun/rer/modules/operator-auth';
 import type { InferSelectModel } from 'drizzle-orm';
-import { createOperatorAuth, createAuthHandler, AuthError, securityHeaders, type Operator } from '@/vendor/base/operator-auth/index.mjs';
+import { createOperatorAuth, createAuthHandler, AuthError, securityHeaders, type AuthOptions, type Operator } from '@/vendor/base/operator-auth/index.mjs';
 // @ts-expect-error Base's shared wire parser is portable ESM without declarations.
 import { readInput, readParameters } from '@/vendor/base/operator-auth/input.mjs';
 import { createBaseMailSender } from '@/core/platform/adapters/base-mail';
@@ -11,6 +15,7 @@ import type { createAuthRepository } from './repository';
 import type { operators } from './schema';
 import { completeLocalSetup } from './setup-complete';
 import { ownerSignin } from './owner-signin';
+import { dependencyRequest, linkedIdentityResponse } from './dependencies';
 import { productAuthority, assignProductRole } from './product-roles';
 import { hasPermission, type ProductRole } from './permissions';
 
@@ -52,7 +57,9 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     return includeBody ? new Request(request.clone() as Request, { headers })
       : new Request(request.url, { method: request.method, headers });
   }
-  const authConfig = (request: Request) => ({
+  const authConfig = (request: Request, deployment?: AppBindings) => ({
+    dependencies: Boolean(deployment?.INSTALLATION_KEY),
+    INSTALLATION_KEY: deployment?.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: deployment?.INSTALLATION_KEY_PREVIOUS,
     origin: local ? new URL(request.url).origin : config.publicBaseUrl.origin,
     OWNER_EMAIL: config.initialOperatorEmails[0] ?? 'local@example.test',
     SESSION_SECRET: config.sessionSigningKey, SETUP_TOKEN: config.authSetupToken,
@@ -65,8 +72,8 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
   const ownerMailProof = createOwnerMailProofHandler(({ request, deployment }: { request: Request; deployment: AppBindings }) => ({
     db, config: authConfig(request), mailSender: mailSender(), mailProofDeployment: deployment,
   }));
-  function core(request: Request) {
-    return createOperatorAuth({ db, config: authConfig(request), mailSender: mailSender(),
+  function authOptions(request: Request, deployment?: AppBindings): AuthOptions {
+    return { db, config: authConfig(request, deployment), mailSender: mailSender(),
       clientIp: req => local ? new URL(req.url).hostname : req.headers.get('CF-Connecting-IP') ?? '',
       rolePolicy: async ({ actor, action, target, role }) => {
         const profile = await project(actor);
@@ -82,25 +89,41 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
         if(!action.startsWith('operators:')&&!action.startsWith('sessions:'))return profile.role==='owner';
         return true;
       },
-    });
+    };
   }
+  const core = (request: Request) => createOperatorAuth(authOptions(request));
   return {
     async handle(request: Request, deployment: AppBindings) {
-      if (new URL(request.url).pathname === '/auth/environment') return Response.json({ local });
+      const { pathname } = new URL(request.url);
+      if (pathname === '/auth/environment') return Response.json({ local });
       // Administrative APIs are mediated by Mango's operator policy.
-      if (['/auth/review-session', '/auth/invite', '/auth/invite/cancel', '/auth/operators', '/auth/operator/status', '/auth/operator/role', '/auth/sessions', '/auth/session/revoke'].includes(new URL(request.url).pathname)) return new Response(null, { status: 404 });
+      if (['/auth/review-session', '/auth/invite', '/auth/invite/cancel', '/auth/operators', '/auth/operator/status', '/auth/operator/role', '/auth/sessions', '/auth/session/revoke'].includes(pathname)) return new Response(null, { status: 404 });
       const normalized = normalize(request, true);
+      if (pathname === '/auth/signin/providers' && request.method === 'GET') {
+        const auth = deployment.INSTALLATION_KEY && deployment.MANGO_RESTORE_MODE !== '1'
+          ? createVerifiedOperatorAuth(authOptions(normalized, deployment)) : null;
+        const providers = await auth?.providers?.list() ?? [];
+        return Response.json(providers.filter(provider => provider.visible).map(({ label, startPath }) => ({ label, startPath })), {
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
       const proof = await ownerMailProof(normalized, { request: normalized, deployment });
       if (proof) return proof;
-      if (new URL(request.url).pathname === '/auth/setup-complete') return completeLocalSetup(normalized, db, config);
-      if (new URL(request.url).pathname === '/auth/owner-signin') return ownerSignin(normalized, db, authConfig(normalized));
+      if (dependencyRequest(pathname)) return linkedIdentityResponse(normalized, deployment, authOptions(normalized, deployment));
+      if (pathname.startsWith('/auth/oidc/')) {
+        return createVerifiedAuthHandler(createVerifiedOperatorAuth(authOptions(normalized, deployment)))(normalized);
+      }
+      if (pathname === '/auth/setup-complete') return completeLocalSetup(normalized, db, config);
+      if (pathname === '/auth/owner-signin') return ownerSignin(normalized, db, authConfig(normalized));
       const auth = core(normalized);
-      const nativeMagicLink = new URL(request.url).pathname === '/auth/magic-link'
+      const nativeMagicLink = pathname === '/auth/magic-link'
         && request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/x-www-form-urlencoded';
       const response = nativeMagicLink && request.method === 'POST'
         ? await requestNativeMagicLink(auth, normalized)
-        : await createAuthHandler(auth)(normalized);
-      if (new URL(request.url).pathname === '/auth/signout' && request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded') && response?.status === 204) {
+        : pathname === '/auth/confirm' && !local && !config.demo
+          ? await createVerifiedAuthHandler(createVerifiedOperatorAuth(authOptions(normalized, deployment)))(normalized)
+          : await createAuthHandler(auth)(normalized);
+      if (pathname === '/auth/signout' && request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded') && response?.status === 204) {
         return new Response(null, {status: 303, headers: {...Object.fromEntries(response.headers), Location: '/signin'}});
       }
       if (nativeMagicLink && response) {

@@ -362,6 +362,9 @@ export interface AppBindings {
   RER_DEV_IDENTITY?: string;
   RER_MANAGEMENT_ORIGIN?: string;
   RER_INSTALLATION_ID?: string;
+  IDENTITY_PROVIDER?: string;
+  INSTALLATION_KEY?: string;
+  INSTALLATION_KEY_PREVIOUS?: string;
   RER_OWNER_CLAIM_ISSUER?: string;
   RER_OWNER_CLAIM_PUBLIC_KEYS?: string;
   /** Owner-controlled maintenance mode: restart all writers before restoring. */

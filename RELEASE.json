@@ -1,6 +1,6 @@
 {
   "version": "0.5.7",
-  "publicReleaseNotes": "Mango runs on rer 0.2.191 with the matching Base agent door and deployment-signed owner-mail proof. Company setup opens a branded newsletter desk and a named signup page. This release also brings the campaign, signup and audience changes integrated since v0.5.6 and their forward migrations.",
+  "publicReleaseNotes": "Mango runs on rer 0.2.191 with the matching Base agent door and deployment-signed owner-mail proof after verified owner sign-in. Company setup opens a branded newsletter desk and a named signup page. This release also brings the campaign, signup and audience changes integrated since v0.5.6 and their forward migrations.",
   "previousVersion": "0.5.6",
   "breaking": false,
   "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.191, rehearse the listed migrations on restored data, then use rer setup locally or rer deploy with the existing production environment and private settings. Review the newsletter signup, native sign-in and agent grants after the update.",
@@ -23,6 +23,9 @@
     "0112_subscriber_referrals.sql",
     "0113_approved_preference_links.sql",
     "0113_global_holdout_merges.sql",
-    "0113_signup_popup_challenge.sql"
+    "0113_signup_popup_challenge.sql",
+    "0114_owner_mailboxes.sql",
+    "0115_dependency_keys_sealed.sql",
+    "0116_identity_providers.sql"
   ]
 }

@@ -38,6 +38,7 @@
     "specInputs": {
       "publicVariableNames": [
         "OWNER_EMAIL",
+        "IDENTITY_PROVIDER",
         "RER_MANAGEMENT_ORIGIN",
         "RER_INSTALLATION_ID",
         "RER_OWNER_CLAIM_ISSUER",
@@ -73,10 +74,12 @@
       ],
       "secretNames": [
         "SESSION_SECRET",
+        "INSTALLATION_KEY",
         "SETUP_TOKEN",
         "CONTACT_HASH_SALT"
       ],
       "optionalSecretNames": [
+        "INSTALLATION_KEY_PREVIOUS",
         "MAIL_WEBHOOK_SECRET",
         "SESSION_SIGNING_KEY",
         "AUTH_SETUP_TOKEN",

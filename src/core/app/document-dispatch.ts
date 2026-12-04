@@ -12,7 +12,7 @@ import { lobbyResponse } from '@/base/lobby';
 import { claimedWhen, setupStateResponse } from '@/base/setup-state';
 import { identity } from '@/identity';
 
-const honoPrefixes = ['/api', '/auth', '/unsubscribe', '/preferences', '/consent', '/sender-check', '/l', '/o', '/links', '/media', '/webhooks', '/signin/verify', '/__dev'];
+const honoPrefixes = ['/api', '/auth', '/.well-known/rer-dependencies', '/.well-known/rer-link', '/unsubscribe', '/preferences', '/consent', '/sender-check', '/l', '/o', '/links', '/media', '/webhooks', '/signin/verify', '/__dev'];
 export async function dispatchDocuments(
   request: Request, environment: AppBindings, executionContext: ExecutionContext,
   platform: Platform, hono: {fetch: (request: Request, environment: AppBindings, executionContext: ExecutionContext) => Response | Promise<Response>},
@@ -105,7 +105,7 @@ export async function dispatchDocuments(
     () => admission ? documentAdmission.run(admission, () => start.fetch(request)) : start.fetch(request),
   ));
   const headers = new Headers(response.headers);
-  if (path === '/setup' || path === '/app' || path.startsWith('/app/') || path.startsWith('/_serverFn/')) headers.set('Cache-Control', 'no-store');
+  if (path === '/signin' || path === '/setup' || path === '/app' || path.startsWith('/app/') || path.startsWith('/_serverFn/')) headers.set('Cache-Control', 'no-store');
   let frameOrigin = '';
   try { frameOrigin = configuredEditor(environment)?.managementOrigin ?? ''; } catch { /* A broken editor configuration grants no frame origin. */ }
   // CSP checks every ancestor, including a hostile host around an allowed embed.

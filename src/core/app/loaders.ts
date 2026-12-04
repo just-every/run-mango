@@ -46,3 +46,10 @@ export const loadSetup = createServerFn({method: 'GET'}).handler(async () => {
   // The owner's own address is the natural sender and reply-to until they say otherwise.
   return {identity: state.identity, ownerEmail: state.email};
 });
+
+export const loadSignInProviders = createServerFn({method: 'GET'}).handler(async () => {
+  const {requestApi} = await import('./request-platform');
+  const response = await requestApi.getStore()?.('/auth/signin/providers');
+  if (!response?.ok) return [];
+  return response.json() as Promise<Array<{label: string; startPath: string}>>;
+});

@@ -95,6 +95,17 @@
       }
     },
     {
+      "path": "migrations/core/0116_identity_providers.sql",
+      "originPath": "modules/operator-auth/identity/oidc/schema/oidc.sql",
+      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
+      "files": {
+        "migrations/core/0116_identity_providers.sql": "f879fb86b079e591dfe4a8513752a8e0394e252b940aa35d3f7430f27b7382c6"
+      },
+      "modes": {
+        "migrations/core/0116_identity_providers.sql": "100644"
+      }
+    },
+    {
       "path": "migrations/core/0016_invitation_cancellation.sql",
       "originPath": "modules/operator-auth/accounts/schema/invitation-cancellation.sql",
       "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
@@ -235,6 +246,28 @@
       },
       "modes": {
         "migrations/core/0064_base_idp_claim.sql": "100644"
+      }
+    },
+    {
+      "path": "migrations/core/0114_owner_mailboxes.sql",
+      "originPath": "modules/operator-auth/accounts/schema/owner-mailboxes.sql",
+      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
+      "files": {
+        "migrations/core/0114_owner_mailboxes.sql": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9"
+      },
+      "modes": {
+        "migrations/core/0114_owner_mailboxes.sql": "100644"
+      }
+    },
+    {
+      "path": "migrations/core/0115_dependency_keys_sealed.sql",
+      "originPath": "modules/dependencies/schema/keys-sealed.sql",
+      "revision": "9adaa7ddd1b59e660a05511798ed5ade659ce205",
+      "files": {
+        "migrations/core/0115_dependency_keys_sealed.sql": "9c8fa5f94c48a230f326cd4d666cbc2bd1e7d5a18327b89e65b339ac6a533d9a"
+      },
+      "modes": {
+        "migrations/core/0115_dependency_keys_sealed.sql": "100644"
       }
     },
     {

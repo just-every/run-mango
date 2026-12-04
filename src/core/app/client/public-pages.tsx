@@ -9,7 +9,7 @@ function emailHint(value: string | null) {
   if (value === null) return '';
   try { return normalizeEmail(value); } catch { return ''; }
 }
-export function SignInPage() {
+export function SignInPage({providers}: {providers: Array<{label: string; startPath: string}>}) {
   const search = new URLSearchParams(useLocation().searchStr);
   const returnTo = safeReturnTo(search.get('returnTo'), '/setup');
   const hint = emailHint(search.get('login_hint'));
@@ -60,6 +60,12 @@ export function SignInPage() {
             <input id="operator-email" type="email" name="email" autoComplete="email" defaultValue={hint} required disabled={busy} />
             <button className="primary-action" type="submit" disabled={busy}>{busy ? 'Requesting link…' : 'Email sign-in link'}</button>
           </form>
+          {providers.map(({label, startPath}) => (
+            <form key={startPath} className="signin-form standalone-form" method="post" action={startPath}>
+              <input type="hidden" name="returnTo" value={returnTo} />
+              <button className="primary-action" type="submit">Sign in with {label}</button>
+            </form>
+          ))}
           {notice && <p className={failed ? 'signin-notice signin-error inline-error' : 'signin-notice action-notice'} role={failed ? 'alert' : 'status'}><BodyText text={failed ? `${notice} ${guidance}` : notice} /></p>}
         </section>
       ) }}
