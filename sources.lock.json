@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "58e1543a7ab42bd7cdee227f7da89a1f3767fdaa3a0aac17c2dc9210c464a5aa",
+      "sha256": "8bd44d2534f20bdcbbabf3597de0406907de919e160e862e4397e6be585c3811",
       "executable": false
     },
     "base-copies.json": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7d43181d8c1db4fb538a2a71a4b639f35518e7e652026dd7307b3cfbe4ff1bc8",
+      "sha256": "cfd936f4ca9e14bbdedb88321e47c99cd813b84ea7b10131a9abf546d606a1f9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1911,7 +1911,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f5197829d66c182048107ddd2e1425d25d8284a5f43f93ea98714d68861796f4",
+      "sha256": "5dc3717e87ebc019e82ebf7a1b36b247a0c8e2a87404cd826cc67895912608fd",
       "executable": false
     },
     "RENDERING.md": {
@@ -1927,7 +1927,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "50957aae3f33bd172ded19ff7191bbec8bc8f79e976e49d914f108eb3a5b532f",
+      "sha256": "6b2e1bbd5e4328e993756d37fa97fc84588284049f82de5e08db491404bd0513",
       "executable": false
     },
     "sample-data/initial.json": {
@@ -2851,7 +2851,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "7c7b5bb6087211b9e97f26fa822a7fe40364f179015009204a41a86cdca16f1d",
+      "sha256": "de8af4ede4141a8098f276d104d6aedb34c19719d78297228e183725bd9eef99",
       "executable": false
     },
     "src/base/actor.ts": {

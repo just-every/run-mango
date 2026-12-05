@@ -158,8 +158,8 @@ contact email and postal address. Optional `listName`, `senderName` and
 `replyToEmail` start the newsletter signup page at `/subscribe`. Preserve
 `src/branding.json` and `src/first-run.json` across updates. Saved sender
 settings and the configured From address retain authority. For hosted deploy,
-supply the approved postal address as the top-level `MAIL_PHYSICAL_ADDRESS`
-setup answer or in the private deploy environment file. Read
+pass the approved `company.address` in `rer deploy --answers FILE` or set
+`MAIL_PHYSICAL_ADDRESS` in the private deploy environment file. Read
 [Adapt Mango to a business](ADAPTING.md) for source customizations.
 
 Keep native sessions and role checks inside private server functions.

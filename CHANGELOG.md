@@ -3,9 +3,11 @@
 ## 0.5.8 — 2026-12-05
 
 Pins `@runeditrun/rer` 0.2.195. Mango's deploy command accepts company setup
-answers and uses `company.address` for the newsletter postal address when
-the deployment has no address selected. Mail settings retain their own
-deployment inputs. There are no new migrations from v0.5.7.
+answers and can use `company.address` for the newsletter postal address.
+Both setup manifests declare that prefill. Mail uses its own deployment
+inputs. There are no extension-point changes or new migrations from v0.5.7.
+See [Put back v0.5.7](RUN-LOCALLY.md#put-back-v057) to return to the signed
+release while keeping the existing D1 and R2 data.
 
 ## 0.5.7 — 2026-12-04
 

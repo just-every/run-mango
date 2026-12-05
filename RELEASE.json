@@ -1,8 +1,37 @@
 {
   "version": "0.5.8",
-  "publicReleaseNotes": "Mango runs on rer 0.2.195. Its custom deploy command accepts company setup answers and can use company.address for the newsletter postal address. There are no new migrations from v0.5.7.",
+  "publicReleaseNotes": "Mango runs on rer 0.2.195. Setup and deploy can use company.address for the newsletter postal address. Mail settings keep their own deployment inputs. There are no extension-point changes or new migrations from v0.5.7. To put back the signed v0.5.7 release, deploy its verified source to the same environment with the existing D1 database and R2 bucket.",
   "previousVersion": "0.5.7",
+  "date": "2026-12-05",
+  "contractChanges": {
+    "OPER-001": {
+      "change": "changed",
+      "summary": "The company setup address can supply the postal component of the sender identity.",
+      "was": "A valid sender identity was required to enter the workspace. The hosted postal address had to come from an explicit deployment input or saved setup.",
+      "now": "The workspace still requires a valid sender identity. Both setup manifests declare the company-address prefill, and the Mango deploy wrapper can take the postal address from company.address. An existing saved sender identity retains authority, and deploy refuses conflicting address inputs."
+    }
+  },
+  "proseChanges": [
+    {
+      "document": "AGENTS.md",
+      "section": "Work on Mango",
+      "change": "changed",
+      "date": "2026-12-05",
+      "summary": "An agent can pass the company setup answers to Mango's deploy command.",
+      "was": "The guide told the agent to supply an explicit postal setup answer or private deployment input.",
+      "now": "The agent can pass company.address through rer deploy --answers FILE, or supply the postal address privately in the deployment environment."
+    },
+    {
+      "document": "RUN-LOCALLY.md",
+      "section": "Put back v0.5.7",
+      "change": "added",
+      "date": "2026-12-05",
+      "summary": "The guide documents how to put the signed v0.5.7 release back into service using the existing resources.",
+      "now": "Verify the signed release and exact source, then use its pinned deploy command, environment, receipt and private settings against the existing D1 database and R2 bucket."
+    }
+  ],
+  "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.195. Use rer setup locally or rer deploy with the existing production environment and private settings. For a new deployment, rer deploy --answers FILE accepts company.address for the newsletter postal address. Review sign-in and sender settings after the update.",
+  "agentUpdateInstructions": "Preserve installation source customizations, branding, first-run content, private settings, the deployment receipt and D1/R2 backups. Check sign-in and sender settings after taking the release. For a new deployment, rer deploy --answers FILE can supply the newsletter postal address from company.address. For put-back, verify the signed v0.5.7 release and source commit 22b446258d4eff6f722e4dfba57aefced8eeac33, then use that source's pinned rer 0.2.192 and the same owned environment, receipt and private settings. Keep the current D1 and R2 data in place. See RUN-LOCALLY.md, Put back v0.5.7.",
   "migrations": []
 }

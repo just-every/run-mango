@@ -249,12 +249,43 @@ inputs loaded. rer installs locked dependencies; no separate owner claim or
 manual dependency installation is required. Local validation does not establish provider acceptance,
 hosted health or mail delivery.
 
+For a new deployment, run `rer deploy --dry-run --answers FILE` with the
+same private company answers format used by setup. Mango can take
+`MAIL_PHYSICAL_ADDRESS` from `company.address`. Keep mail settings in their
+own private deployment inputs. The command refuses conflicting addresses.
+
+### Put back v0.5.7
+
+Verify the published v0.5.7 release signature and check that its source is
+`22b446258d4eff6f722e4dfba57aefced8eeac33`. Use a separate checkout at that
+commit and install its locked dependencies with the release's pinned rer
+`0.2.192`. Preserve any installation customizations from your backed-up
+v0.5.7 source.
+
+Use the existing deployment receipt, private environment file, Cloudflare
+account and environment name. From the v0.5.7 checkout, run:
+
+```sh
+pnpm run deploy --environment NAME --env-file FILE
+```
+
+Supply the postal address through the saved setup or the private environment
+file. v0.5.7 reads the postal address from those inputs.
+
+These releases have the same D1 migrations and R2 binding. Keep the existing
+D1 database, R2 bucket and their current contents in place. The earlier
+release can serve those same resources. Keep the backups for a separate data
+recovery, and verify the serving source in `/health`, native sign-in, and
+the sender settings after put-back.
+
+### Command reference
+
 `rer describe` reads the current checkout's actual verbs,
 flags, aliases, pins, effects and local state without installing or running
 project commands. New verbs accept `--help`, `--cwd PATH`, `--non-interactive`
 and `--json`. Setup also accepts `--owner-name`, `--port`, `--host`, a
 private JSON `--answers FILE` and `--door`. Dev and preview accept `--port`,
-`--host`, `--idle-timeout`, and `--stop`; dev also `--door` and `--direct`. Deploy accepts `--environment` and `--dry-run`;
+`--host`, `--idle-timeout`, and `--stop`; dev also `--door` and `--direct`. Deploy accepts `--environment`, `--dry-run` and `--answers FILE`.
 export/import accept their target, file and restore options. `check` accepts
 `--profile first-party`. Heavy commands accept `--no-queue` only when the
 original caller has `CI=true`. Release retains its own compatibility flags.
