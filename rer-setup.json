@@ -38,6 +38,7 @@
       "required": false,
       "help": "The street address or registered PO box printed in the footer of every newsletter, as anti-spam law requires. Mango's newsletter desk opens once it has one; change it later in Settings → Sender identity.",
       "placeholder": "12 Kiln Lane, Hobart TAS 7000, Australia",
+      "prefill": "company-address",
       "group": "owner"
     },
     {

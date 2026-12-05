@@ -534,24 +534,30 @@
     {
       "path": "scripts/delivery/base/schema/setup-validation.mjs",
       "originPath": "schema/setup-validation.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "dc05df4fcac803be5dcbe6fc5a74e9dcf1253a2c",
       "files": {
-        "scripts/delivery/base/schema/setup-validation.mjs": "89327f524f2e7cfcaf9c750e9a5aa7249c91199a9afd0c14afe9efcf444ad14a"
+        "scripts/delivery/base/schema/setup-validation.mjs": "7de343acee4efe4b4cb99db3f5b0b0cb3049636cff24b525533a11d97fc79db8"
       },
       "modes": {
         "scripts/delivery/base/schema/setup-validation.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "schema/setup-validation.mjs"
+      ]
     },
     {
       "path": "scripts/delivery/base/schema/SETUP.schema.json",
       "originPath": "schema/SETUP.schema.json",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "dc05df4fcac803be5dcbe6fc5a74e9dcf1253a2c",
       "files": {
-        "scripts/delivery/base/schema/SETUP.schema.json": "ac52bac39e7e7e4dace1c22dce370f76df52e7f5bb167730ecfd96b0b7961c86"
+        "scripts/delivery/base/schema/SETUP.schema.json": "3e7904b22b093bc2360eb6b649cc86440c9e604dd7c0559e729cd854eeafb951"
       },
       "modes": {
         "scripts/delivery/base/schema/SETUP.schema.json": "100644"
-      }
+      },
+      "originFiles": [
+        "schema/SETUP.schema.json"
+      ]
     },
     {
       "path": "scripts/delivery/base/sign-in.mjs",

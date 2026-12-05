@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.8 — 2026-12-05
+
+Pins `@runeditrun/rer` 0.2.195. Mango's deploy command accepts company setup
+answers and uses `company.address` for the newsletter postal address when
+the deployment has no address selected. Mail settings retain their own
+deployment inputs. There are no new migrations from v0.5.7.
+
 ## 0.5.7 — 2026-12-04
 
 Pins `@runeditrun/rer` 0.2.192 and refreshes the Base agent door. Deployed

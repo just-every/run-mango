@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { copyFile, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveDeclaration } from '../scripts/installer/deploy-declaration.mjs';
+import { resolveProject } from '../node_modules/@runeditrun/rer/cli/project.mjs';
+import { readDeployAnswers } from '../node_modules/@runeditrun/rer/cli/deploy-answers.mjs';
+import { deployEnvironment } from '../node_modules/@runeditrun/rer/cli/deploy-inputs.mjs';
 import { productionMail } from '../node_modules/@runeditrun/rer/cli/production-mail.mjs';
+import { loadInstallerSeed } from '@runeditrun/rer/setup-manifest';
 import { ownerPlan } from '@runeditrun/rer/modules/deploy-kit/owner';
 // Exercise the pinned kit's actual upload boundary; no account is contacted.
 import { secretBindings, uploadWorker } from '../node_modules/@runeditrun/rer/modules/deploy-kit/worker.mjs';
@@ -14,6 +18,38 @@ const receiver = { MAILBOX_RECEIPT_URL: 'https://receiver.example.test/receipts?
 const challenge = { TURNSTILE_SITE_KEY: 'test-turnstile-site', TURNSTILE_SECRET_KEY: 'test-turnstile-secret' };
 const optionalInputs = { ...design, ...receiver, ...challenge };
 const directMail = { MAIL_FROM: 'synthetic-mango-150@synthetic-mango-150.com', MAIL_API_KEY: 'synthetic-mango-150' };
+
+test('company answers supply the postal address for a mail-off deploy without putting it in the declaration', async () => {
+  const project = await resolveProject(process.cwd());
+  const { adapter } = project;
+  assert.equal(adapter.deploy.acceptsDeployAnswers, true);
+  const root = await mkdtemp(join(tmpdir(), 'mango-deploy-answers-'));
+  const address = '41 Paper Lantern Lane, Port Example, OR 97000';
+  try {
+    const answers = join(root, 'answers.json');
+    await writeFile(answers, JSON.stringify({
+      OWNER_EMAIL: 'owner@alderquay.example',
+      company: { name: 'Alder Quay Press', address: '41 Paper Lantern Lane\nPort Example, OR 97000' },
+    }), { mode: 0o600 });
+    await copyFile('deploy.json', join(root, 'deploy.json'));
+    const declarationPath = resolveDeclaration(root, 'deploy', { MAIL_PROVIDER: 'none' });
+    const bytes = await readFile(join(root, declarationPath), 'utf8');
+    const declaration = JSON.parse(bytes);
+    assert.equal(declaration.vars.MAIL_PROVIDER, 'none');
+    assert.ok(!declaration.secrets.some(({ binding }) => ['MAIL_API_KEY', 'MAIL_PROVIDER_API_KEY', 'MAIL_RELAY_URL'].includes(binding)));
+    assert.ok(!bytes.includes(address));
+    for (const setup of [adapter.setup, { manifestFile: 'rer-setup.json' }]) {
+      const setupSeed = await loadInstallerSeed(project.root, { ...adapter, setup });
+      const options = { dryRun: true, answers };
+      const answerInput = await readDeployAnswers({ ...project, setupSeed }, options, {});
+      const { env, supplied } = await deployEnvironment({ root, options, declaration, setupManifest: setupSeed.manifest, adapter, answerInput });
+      assert.ok(supplied.includes('MAIL_PHYSICAL_ADDRESS'));
+      assert.equal(env.MAIL_PHYSICAL_ADDRESS, address);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test('optional design, receiver and signup challenge inputs reach deploy, partial pairs fail, and later deploys preserve configured secrets', async () => {
   const declaration=JSON.parse(await readFile('deploy.json','utf8'));

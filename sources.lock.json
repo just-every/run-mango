@@ -1023,7 +1023,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "e515ad8674c6d1bdc3a1cdfdb71b1d9e56e4998123269198e560b99653313e9e",
+      "sha256": "6d3f6c7e4c4f6bc953ec2ae0fe08a0e578a805507810b6b133377bc0c0f5c8b0",
       "executable": false
     },
     "BASELINE.md": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8d21e7dd77ea2b19c69c358b7f1cb04d537351a8a7bddc64aaf101b34410ad78",
+      "sha256": "7d43181d8c1db4fb538a2a71a4b639f35518e7e652026dd7307b3cfbe4ff1bc8",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1795,7 +1795,7 @@
       "executable": false
     },
     "operations/deploy-optional-secrets.test.mjs": {
-      "sha256": "536fbe13bbb45a088de7d627cd3aafede7f4042e413cc067deb42cd3077c6e6b",
+      "sha256": "861ead6ed4409a738b50d759dd7cf26e6825fc494860a8e3512791d8cdeeb881",
       "executable": false
     },
     "operations/fixtures/invitation-runtime.mjs": {
@@ -1819,7 +1819,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "b1f119099e50490ba611752201961c2e58f590da05e1f8cbc3387f024676bf4d",
+      "sha256": "d847d20fe6a17d24f2d7418daac06febd1bf84ca6007f722fe7c9543f7649352",
       "executable": false
     },
     "playwright.config.js": {
@@ -1827,7 +1827,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "eac1de35db2a70c7dd79c2cb783e1fc8eab9633056d37ef327197322f310285e",
+      "sha256": "b71ca01382d10e27e5ee47182b9d81f243ced5571166aed3aa2985df7d6e2ced",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1911,7 +1911,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "20075c8c7ec9b342f34468d1684241cf2f9642aa38bfb988dec9fbd4690961a1",
+      "sha256": "f5197829d66c182048107ddd2e1425d25d8284a5f43f93ea98714d68861796f4",
       "executable": false
     },
     "RENDERING.md": {
@@ -1919,11 +1919,11 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "5984546513556e77482f12b44735c18d4d18c4f0810781851dd51aec3254c04b",
+      "sha256": "ad87617e60493e07a00add8594a3c5ec3d616f211de0b40bb4050978ceb5b605",
       "executable": false
     },
     "rer-setup.json": {
-      "sha256": "427c32c13a283ad0ca9ef873c152f8ebb02a454629734fcc7e53b5c8edb55b91",
+      "sha256": "3fcb633baee8553399e2ae31ae71880c21eeaad560ccb5582545da5a9d077bd7",
       "executable": false
     },
     "RUN-LOCALLY.md": {
@@ -2051,11 +2051,11 @@
       "executable": false
     },
     "scripts/delivery/base/schema/setup-validation.mjs": {
-      "sha256": "89327f524f2e7cfcaf9c750e9a5aa7249c91199a9afd0c14afe9efcf444ad14a",
+      "sha256": "7de343acee4efe4b4cb99db3f5b0b0cb3049636cff24b525533a11d97fc79db8",
       "executable": false
     },
     "scripts/delivery/base/schema/SETUP.schema.json": {
-      "sha256": "ac52bac39e7e7e4dace1c22dce370f76df52e7f5bb167730ecfd96b0b7961c86",
+      "sha256": "3e7904b22b093bc2360eb6b649cc86440c9e604dd7c0559e729cd854eeafb951",
       "executable": false
     },
     "scripts/delivery/base/setup-manifest.mjs": {
@@ -2695,11 +2695,11 @@
       "executable": false
     },
     "scripts/installer/local-setup.json": {
-      "sha256": "882757d4934c68a57f6f839143be301c230d1d9fc028060f3eb4dbb1faa30cc1",
+      "sha256": "fd9552a9e2847ea038a851839af54c6077d27df9057055feec40df50e1264e04",
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "908b1b785211898535bcb6947e22ebd115b9b3d537a4a78cfbf3a81576ec1107",
+      "sha256": "0499c868f4d7bc7b62bdd33b1b234374e0709502a3eb760c88d7da60514e71cf",
       "executable": false
     },
     "scripts/installer/migration-replay.mjs": {
