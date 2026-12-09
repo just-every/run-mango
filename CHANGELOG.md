@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.8 — 2026-12-09
+
+A hosted Mango no longer waits on the business postal address for anything but sending. `MAIL_PHYSICAL_ADDRESS` is optional at deploy, the sender profile saves without it, and the newsletter desk opens once a profile is saved. A marketer can write and preview the week's letter, read its approval checks and build the list while the owner's address is pending. Sending still requires it: approval blocks any campaign without a postal address, and the review, Settings, setup and landing-page publishing now say plainly that sending waits for it. The configured-identity check no longer reports a mismatch when the only gap is the address. A draft written before the address was saved takes it from Settings on its next save.
+
+Hand entry in double opt-in mode needs a confirmation email. When Mango cannot send one (mail off, or no postal address), it showed a raw validation error and left a contact without consent behind; it now refuses before saving anything and names single opt-in for hand entry (Settings → Opt-in) or an import with the original consent evidence. The public signup form tells a visitor it is not taking signups yet, instead of "sender not configured". The sign-in page greets with the business's sender name, not "Mango".
+
+No migrations; put-back is v0.5.7 on the same D1.
+
 ## 0.5.7 — 2026-12-04
 
 Pins `@runeditrun/rer` 0.2.192 and refreshes the Base agent door. Deployed

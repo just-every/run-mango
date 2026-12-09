@@ -1,31 +1,8 @@
 {
-  "version": "0.5.7",
-  "publicReleaseNotes": "Mango runs on rer 0.2.192 with the matching Base agent door and deployment-signed owner-mail proof after verified owner sign-in. Company setup opens a branded newsletter desk and a named signup page. This release also brings the campaign, signup and audience changes integrated since v0.5.6 and their forward migrations.",
-  "previousVersion": "0.5.6",
+  "version": "0.5.8",
+  "publicReleaseNotes": "A hosted Mango deploys and opens its newsletter desk before the business postal address is known: you can write, preview and review this week's letter and build your list, and sending, hosted signup and landing-page publishing say plainly that they wait for the address instead of failing. Hand entry that would need a confirmation email Mango cannot send refuses plainly and points to single opt-in or an import. The sign-in page greets with the business's name. No migrations.",
+  "previousVersion": "0.5.7",
   "breaking": false,
-  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.192, rehearse the listed migrations on restored data, then use rer setup locally or rer deploy with the existing production environment and private settings. Review the newsletter signup, native sign-in and agent grants after the update.",
-  "migrations": [
-    "0112_brand_kit.sql",
-    "0112_campaign_activity_segments.sql",
-    "0112_campaign_approval_policy.sql",
-    "0112_campaign_calendar_occurrences.sql",
-    "0112_campaign_recurrence.sql",
-    "0112_campaign_subject_tests.sql",
-    "0112_global_holdout.sql",
-    "0112_live_segment_membership.sql",
-    "0112_newsletter_sponsorships.sql",
-    "0112_recipient_local_email.sql",
-    "0112_signup_form_analytics.sql",
-    "0112_signup_guides.sql",
-    "0112_signup_landing_pages.sql",
-    "0112_signup_popup.sql",
-    "0112_subscriber_preferences.sql",
-    "0112_subscriber_referrals.sql",
-    "0113_approved_preference_links.sql",
-    "0113_global_holdout_merges.sql",
-    "0113_signup_popup_challenge.sql",
-    "0114_owner_mailboxes.sql",
-    "0115_dependency_keys_sealed.sql",
-    "0116_identity_providers.sql"
-  ]
+  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.192 and rer deploy with the existing environment and private settings; there are no migrations. MAIL_PHYSICAL_ADDRESS is now optional at deploy: supply it when the owner gives it, or save it later in Settings → Sender identity. Put-back is v0.5.7 on the same D1.",
+  "migrations": []
 }
