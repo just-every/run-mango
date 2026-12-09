@@ -19,6 +19,8 @@ import { settleRelaySignupFailure, relayVisitorAnswer } from './relay-signup';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
+// What a visitor reads while the business has not finished its sender details (its postal address, usually).
+const signupsNotOpen = 'This newsletter is not taking signups yet. Please try again soon.';
 import { campaignAssetKey, mediaPath } from '@/core/features/campaign-assets/limits';
 import { landingPath, landingSlug, type LandingPage } from './landing-pages/model';
 import { findPublishedLandingPage } from './landing-pages/repository';
@@ -103,7 +105,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const body = await limitedBody(context.req.raw).then(text => JSON.parse(text) as unknown).catch(() => null);
     const view = signupViewSchema.safeParse(body);
     if (!view.success) return context.json({error:'invalid_signup_view'},400);
-    if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
+    if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured',detail:signupsNotOpen},503);
     const settings = await loadSignupSettings(platform);
     if (settings.kioskEnabled) return context.body(null,204);
     if (view.data.embedded && (!settings.embedOrigins.length
@@ -171,7 +173,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const success = () => isJson ? context.json({ status: 'confirmation-required' }, 202) : context.redirect(`${path}?submitted=1`, 303);
     const settings = await loadSignupSettings(platform);
     if (popup && !popupAllowed(settings, site!)) return context.json({error:'popup_unavailable',detail:'This signup popup is no longer available.'},404);
-    if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured'},503);
+    if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) return context.json({error:'sender_not_configured',detail:signupsNotOpen},503);
     const description = page
       ? { ...await landingSignupDescription(platform, page), guide: null }
       : await loadSignupDescription(platform, {settings, popup, includeGuide: true});
