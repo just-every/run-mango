@@ -15,14 +15,17 @@ export function issueReview(desk: () => NewsletterDesk) {
     clauses: ['CAMP-004'],
     inputSchema: {
       type: 'object',
-      properties: { campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'The draft, from mango.issues.draft or mango.newsletter.report.' } },
-      required: ['campaign_id'],
+      properties: { campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'The draft, from mango.issues.draft or mango.newsletter.report; the most recently changed draft when left out.' } },
       additionalProperties: false,
     },
     outputSchema: { type: 'object' },
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
-    async run(args) {
-      const review = await desk().review(String(args.campaign_id))
+    async run(args, ctx) {
+      const work = desk()
+      const id = typeof args.campaign_id === 'string' ? args.campaign_id
+        : (await ctx.db.prepare("SELECT id FROM campaigns WHERE state='draft' ORDER BY updated_at DESC, id DESC LIMIT 1").first<{ id: string }>())?.id
+      if (!id) throw new ToolRefusal('invalid_arguments', 'No draft is waiting; draft one with mango.issues.draft.', { field: 'campaign_id', reason: 'missing' })
+      const review = await work.review(id)
       if (!review) throw new ToolRefusal('invalid_arguments', 'No campaign has this campaign_id.', { field: 'campaign_id', reason: 'No campaign has this campaign_id.' })
       return { result: review }
     },

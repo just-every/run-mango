@@ -41,7 +41,8 @@ in as the owner.
      approval**, marked "Drafted by" your agent. Its review page and Activity
      name your agent too.
 3. **See what still stops a send.** The draft's result, and
-   `mango.issues.review` with its `campaign_id` at any later time, run the
+   `mango.issues.review` at any later time (its `campaign_id`, or the most
+   recently changed draft when left out), run the
    review page's approval checks. They return:
    - each blocker in plain words, with its next step;
    - the advisories;

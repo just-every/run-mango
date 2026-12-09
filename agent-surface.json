@@ -119,6 +119,19 @@
           }
         }
       ]
+    },
+    {
+      "id": "review-issue",
+      "tool": "mango.issues.review",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     }
   ],
   "verification": {
