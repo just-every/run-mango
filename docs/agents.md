@@ -1,19 +1,64 @@
 # Connect a company agent
 
 Pair Mango through your Business as the installation owner. Connect your agent
-to `/mcp` on your Mango installation using its Business-issued credential.
-The endpoint returns HTTP 401 and a protected-resource metadata challenge
-until the client presents a valid credential. Review grants, policy and the
-audit trail at `/agents` while signed in as the owner.
+to `/mcp` on your Mango installation using its Business-issued credential, with
+the scopes of the tools it needs: `reports:read`, `campaigns:write`,
+`campaigns:read` and `setup:read`. The endpoint returns HTTP 401 and a
+protected-resource metadata challenge until the client presents a valid
+credential. Review grants, policy and the audit trail at `/agents` while signed
+in as the owner.
 
 ## Available tools
 
 | Tool | Scope | Effect | Policy class | Contract |
 | --- | --- | --- | --- | --- |
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
-
-Call `mango.setup.status` with an empty object to see whether the owner has
-been claimed and a sender profile has been saved.
-Configure the mail connection through the installation settings.
+| `mango.newsletter.report` | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
+| `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
+| `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
 
 <!-- Tool table generated from agent-surface.json. -->
+
+## The weekly issue
+
+1. **Read how the newsletter stands.** `mango.newsletter.report` returns email
+   contacts by status, the last 30 days' subscribers in and out by source, and
+   the newest issues with their state. Each sent issue includes its
+   recipients, deliveries, clicks, unsubscribes and complaints. Open rates
+   appear only as an estimate, and only when the owner turned open tracking
+   on. Results are counts: no subscriber address or name leaves Mango through
+   this door.
+2. **Draft this week's issue.** Call `mango.issues.draft` with a `subject` and
+   an HTML `body_html` written from what the company shipped. You can add a
+   `preheader`. Mango adds the postal address and unsubscribe footer, and
+   writes the plain-text part. `{{displayName | fallback: there}}` greets a
+   subscriber by name.
+   - To propose a send time, give `send_at` as `YYYY-MM-DDTHH:MM` in the
+     newsletter's time zone and `why_this_time`. It sends only once the owner
+     approves.
+   - To change a draft that is still a draft, pass its `campaign_id`.
+   - The draft waits on the owner's **Decision Desk** under **Waiting for
+     approval**, marked "Drafted by" your agent. Its review page and Activity
+     name your agent too.
+3. **See what still stops a send.** The draft's result, and
+   `mango.issues.review` with its `campaign_id` at any later time, run the
+   review page's approval checks. They return:
+   - each blocker in plain words, with its next step;
+   - the advisories;
+   - how many checks passed;
+   - how many subscribers the issue would reach.
+
+   Pass the blockers on to the owner.
+
+## What stays with the owner
+
+Approving, scheduling and sending an issue are the owner's, on the review page.
+So are the things that commonly block a first send:
+
+- a mail provider;
+- the business postal address and sender identity in Settings;
+- the sender inbox check;
+- allowing a link host that is not on the allowed list.
+
+A refused call names the argument to fix, for example
+`{"code":"invalid_arguments","field":"send_at","reason":"invalid"}`.

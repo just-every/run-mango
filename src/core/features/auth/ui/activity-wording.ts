@@ -26,6 +26,7 @@ const known: Record<string, string> = {
   'brand-kit.saved': 'Saved the brand kit',
   'newsletter.published': 'Published a letter to the archive',
   'newsletter.unpublished': 'Took a letter off the archive',
+  'agent.draft-prepared': 'Drafted a newsletter issue for the owner',
 };
 
 export function activityWords(action: string) {

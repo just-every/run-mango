@@ -1,0 +1,29 @@
+import { plainServiceText } from '@/core/app/client/ui/product-copy';
+
+/** The words the review page and the agent door use for one approval finding. */
+export function readableKind(kind:string) {
+  if(kind==='schedule.recipient-local-fallback')return 'Newsletter time zone fallback';
+  if(kind==='schedule.recipient-local-cutoff')return 'Recipient-local approval cutoff';
+  if(kind.startsWith('schedule.recipient-local-'))return 'Recipient-local send time';
+  if(kind==='audience.source-freshness')return 'Refresh store data';
+  if(kind==='message.email-consent-scope')return 'Match email consent category and sender';
+  if(kind.startsWith('mail.sender'))return 'Email delivery connection';
+  if(kind.startsWith('sms.sender'))return 'SMS delivery connection';
+  if(kind === 'experiment.subject-lines') return 'Subject-line test';
+  if(kind.startsWith('message.email-subject-length.variant.')) return 'Subject line length';
+  const labels:Record<string,string>={'message.email-image-alt':'Image descriptions','message.email-heading-order':'Heading order','message.email-link-text':'Descriptive link text','message.email-spam-wording':'Promotional wording','message.email-size-advisory':'Email size advisory','message.email-size':'Email size','campaign.name':'Campaign name','message.email-subject-length':'Email subject length','message.email-identity':'Complete the email','message.email-sender':'Verify your sender','message.email-configured-identity':'Use your configured sender identity','message.email-authentication':'Verify email authentication','message.email-unsubscribe':'Unsubscribe link','message.email-address':'Postal address','message.multipart-equivalence':'Match message links','message.links':'Allowed destinations','message.links.resolved':'Check destination links','message.content':'Email formatting','message.personalisation':'Personalisation fallback text','schedule.steps':'Choose a send time and deadline','schedule.timezone':'Choose a valid time zone','audience.structured-rule':'Audience conditions','audience.resolution':'Audience data','audience.eligible':'Eligible contacts','audience.recheck':'Current eligibility','commerce.store.v1':'Store connection'};
+  return labels[kind] ?? (kind.startsWith('ai.') ? 'AI writing' : kind.startsWith('audience.') ? 'Audience eligibility' : kind.startsWith('schedule.') ? 'Send schedule' : 'Campaign readiness');
+}
+export function readableDetail(detail:string) {
+  const labels:Record<string,string>={'authentication-unobserved':'Verify this sender in Settings before approval.','verification-not-configured':'Configure sender verification in Settings before approval.','provider-domain-unverified':'Verify the sending domain with your email provider.'};
+  return plainServiceText(labels[detail]??detail);
+}
+
+export function approvalFindingDescription(finding: {kind: string; detail: string}) {
+  return `${readableKind(finding.kind)}: ${readableDetail(finding.detail)}`;
+}
+
+/** What the owner does next about a blocking finding. */
+export function findingNextStep(kind: string) {
+  return kind === 'message.email-consent-scope' ? 'Review the recorded consent on the audience’s contact pages, then save the corrected draft and check again.' : kind === 'mail.sender.v1.configured' ? 'Deploy Mango with a mail provider to send. Drafts, previews and imports work here.' : kind === 'message.email-sender' ? 'Open Settings and send the inbox check, then press “Yes, it reached my inbox” in that email.' : kind === 'message.links' || kind === 'message.links.resolved' ? 'Link only to allowed hosts, or allow the host under its link on this review page (owners, admins and managers), then check again.' : kind === 'message.email-identity' || kind === 'message.email-configured-identity' ? 'Open Settings and complete the sender identity, then save this draft and check again.' : kind.startsWith('mail.') || kind.includes('sender') || kind.includes('authentication') ? 'Open Settings and complete sender setup, then save this draft and check again.' : kind === 'audience.source-freshness' ? 'Complete the named source sync, then recheck sources above.' : kind.startsWith('audience.') ? 'Review the audience conditions and contact consent, then save the draft and check again.' : kind.startsWith('schedule.') ? 'Choose a valid send time, time zone and later deadline, then save the draft.' : 'Correct the indicated campaign content or connection, then save the draft and check again.';
+}

@@ -1,8 +1,8 @@
 {
-  "version": "0.5.9",
-  "publicReleaseNotes": "The owner signs in without email and without anyone else: make an owner key once in Settings, then sign in from the sign-in page with it on any later day. Sign-ins last 30 days. No migrations.",
-  "previousVersion": "0.5.8",
+  "version": "0.5.10",
+  "publicReleaseNotes": "A company's agent can do the weekly newsletter work through Mango's door. It can read how the list stands and how past issues did, in counts only. It can draft this week's issue for the owner, and see what still stops a send. The draft waits on the Decision Desk marked with the agent that drafted it. Approving, scheduling and sending stay with the owner. A refused call names the argument to fix. No migrations.",
+  "previousVersion": "0.5.9",
   "breaking": false,
-  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.192 and rer deploy with the existing environment and private settings; there are no migrations. The owner makes an owner key under Settings → Owner key. Put-back is v0.5.8 on the same D1.",
+  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.192 and rer deploy with the existing environment and private settings; there are no migrations. A paired agent asks for the new scopes reports:read, campaigns:write and campaigns:read (docs/agents.md). Put-back is v0.5.9 on the same D1.",
   "migrations": []
 }

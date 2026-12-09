@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.10 — 2026-12-10
+
+A company's agent can do the weekly newsletter work through Mango's door. Before this, the door had one tool, `mango.setup.status`.
+- **`initialize` says what Mango is for.** It names the routine week and the tool for each step, says where drafts wait, says that approving and sending are the owner's, and gives the guide's address. This adopts Base 9092ae5c's door. A refused argument is now named as missing or invalid; before, the answer was a bare `invalid_arguments`.
+- **`mango.newsletter.report`** (`reports:read`) reads, in counts only, email contacts by status, the last 30 days' subscribers in and out by source, and the newest issues. Each sent issue comes with its recipients, deliveries, clicks, unsubscribes and complaints.
+- **`mango.issues.draft`** (`campaigns:write`, standard) saves an issue as a draft from a subject and HTML body, with an optional proposed send time, or replaces a draft's content. The result is the draft's review: checks passed, and each blocker in plain words with its next step.
+- **`mango.issues.review`** (`campaigns:read`) runs those approval checks again for any draft.
+- **The owner's side.** An agent's draft says "Drafted by" the agent on the Decision Desk, on its review page and in Activity. The review's next step for a blocked link names "allow the host", and the next step for a missing sender identity names Settings.
+
+No migrations; put-back is v0.5.9 on the same D1.
+
 ## 0.5.9 — 2026-12-10
 
 The owner signs in without email and without anyone else. In Settings the owner chooses **Owner key** and makes a key once (shown once, kept in a password manager); on any later day the sign-in page's **Sign in with your owner key** takes it. A key works only while its holder is an active owner, and a new key ends the old one. It uses Base's owner key (rer 0.2.217) through the same one-time grant `rer signin` writes, so there is no migration. A sign-in now lasts 30 days. The mail-off sign-in message points to the owner key.

@@ -20,6 +20,44 @@
       "clauses": [
         "MGMT-001"
       ]
+    },
+    {
+      "name": "mango.newsletter.report",
+      "scope": "reports:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONT-002",
+        "RESULT-001",
+        "REPORT-002",
+        "SURFACE-007"
+      ]
+    },
+    {
+      "name": "mango.issues.draft",
+      "scope": "campaigns:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CAMP-002",
+        "AGENT-007",
+        "SURFACE-002"
+      ]
+    },
+    {
+      "name": "mango.issues.review",
+      "scope": "campaigns:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CAMP-004"
+      ]
     }
   ],
   "notTools": [
@@ -40,6 +78,39 @@
       "id": "setup-status",
       "tool": "mango.setup.status",
       "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "newsletter-report",
+      "tool": "mango.newsletter.report",
+      "args": {
+        "limit": 5
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "draft-issue",
+      "tool": "mango.issues.draft",
+      "args": {
+        "subject": "What shipped this week",
+        "body_html": "<h1>What shipped this week</h1><p>Hi {{displayName | fallback: there}},</p><ul><li>Agents can draft the weekly issue.</li></ul>",
+        "send_at": "2030-01-10T09:00",
+        "why_this_time": "Thursday morning, after the week's releases."
+      },
       "expect": [
         {
           "class": "standard",

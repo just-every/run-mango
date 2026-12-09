@@ -19,7 +19,8 @@ function query(filters: Filters, extra: Record<string, string> = {}) {
 function actor(entry: Entry) {
   if (entry.actorType === 'operator') return entry.operatorName ?? 'Removed operator';
   if (entry.actorType === 'integration') return entry.operatorName ? `${entry.operatorName} (integration)` : 'An integration';
-  return entry.actorType === 'system' ? 'Mango' : 'An agent';
+  const agent = (entry.detail as {agent?: unknown} | null)?.agent;
+  return entry.actorType === 'system' ? 'Mango' : typeof agent === 'string' && agent ? `${agent} (agent)` : 'An agent';
 }
 
 /** OPER-007: Owner and Admin read, filter and export every recorded action. */

@@ -43,7 +43,8 @@ export function metaParts(key: DeskGroupKey, campaign: CampaignListEntry, passed
   const outcome = outcomeWords(campaign);
   if (key === 'waiting') {
     if (campaign.state === 'erasure-invalidated') return [channels];
-    return [campaign.plannedAt ? { before: 'Planned ', time: campaign.plannedAt, after: passed ? ', passed' : '' } : { text: 'No send time yet' }, channels];
+    const drafted: MetaPart[] = campaign.draftedBy ? [{ text: `Drafted by ${campaign.draftedBy}` }] : [];
+    return [...drafted, campaign.plannedAt ? { before: 'Planned ', time: campaign.plannedAt, after: passed ? ', passed' : '' } : { text: 'No send time yet' }, channels];
   }
   if (key === 'scheduled') {
     if (campaign.state === 'scheduled') return [campaign.nextScheduledAt ? { before: 'Next send ', time: campaign.nextScheduledAt } : { text: 'No upcoming send' }, channels];

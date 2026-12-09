@@ -171,10 +171,13 @@ owner-authorized sending connection. Use delivered mail for hosted owner
 sign-in and keep credentials and private contact data out of source and logs.
 
 Keep `agent-surface.json` aligned with the scope and effect of the native
-operation. The setup-status tool reads only readiness. The owner reviews
-the Business policy and audit trail at `/agents`. Request scoped access
+operation. The door's newsletter tools call the desk's own services: the
+report reads counts only, a drafted issue is a standard draft that waits on
+the owner's Decision Desk, and the review runs the review page's approval
+checks. Approving, scheduling and sending stay native owner actions. The owner
+reviews the Business policy and audit trail at `/agents`. Request scoped access
 through `rer business call app.access` with the paired installation and needed
-scopes, such as `setup:read`. Hold the short-lived credential in memory and
+scopes, such as `reports:read`, `campaigns:write` and `campaigns:read`. Hold the short-lived credential in memory and
 use the returned MCP resource. Follow the [paired Business door](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/operate/SKILL.md#the-door)
 and [scheduled work guidance](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md#scheduled-authority).
 

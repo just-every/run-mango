@@ -1,0 +1,34 @@
+import { createAppServices } from '@/core/app/app'
+import type { Platform } from '@/core/shared/platform'
+import { createAuthoringService } from '@/core/features/campaigns/authoring-service'
+import { approvalFindingDescription, findingNextStep } from '@/core/features/campaigns/approval-finding-words'
+import { createLifecycleServices } from '@/core/features/lifecycle'
+
+/** The desk actions the agent door's newsletter tools share: the same services the owner's pages call. */
+export function newsletterDesk(platform: Platform) {
+  const services = createAppServices(platform)
+  const approval = createLifecycleServices(services.lifecycleRuntime).approval
+  const origin = platform.config.publicBaseUrl.origin
+  return {
+    services,
+    authoring: createAuthoringService(platform, services.lifecycleRuntime, services.storeService),
+    reviewUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/review`,
+    /** Runs the draft's approval checks, as saving it on the review page does, and says what stops a send. */
+    async review(campaignId: string) {
+      const editable = await services.campaignService.campaignDetail(campaignId, true)
+      if (!editable?.revision) return null
+      const base = { campaign_id: campaignId, name: editable.revision.name, state: editable.campaign.state, review_url: `${origin}/app/campaigns/${campaignId}/review` }
+      if (editable.revision.state !== 'draft') return { ...base, ready_to_approve: false, checks_passed: 0, blockers: [], advisories: [], note: 'Only a draft is reviewed; this campaign is no longer a draft.' }
+      const preview = await approval.preview({ campaignId, revisionId: editable.revision.id })
+      if (preview.kind !== 'preview') return { ...base, ready_to_approve: false, checks_passed: 0, blockers: [], advisories: [], note: 'The draft changed while it was checked; review it again.' }
+      const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)
+        .map(check => ({ check: check.kind, says: approvalFindingDescription(check), ...(check.blocking ? { next_step: findingNextStep(check.kind) } : {}) }))
+      const blockers = findings(check => check.blocking)
+      return { ...base, ready_to_approve: blockers.length === 0,
+        checks_passed: preview.checks.filter(check => check.status === 'passed' && !check.blocking).length,
+        eligible_recipients: preview.eligibleCount, blockers, advisories: findings(check => !check.blocking && check.status !== 'passed'),
+        note: blockers.length ? 'Each blocker is cleared by the owner or in Settings; approving and sending are the owner’s.' : 'Nothing blocks approval. Approving it, and so scheduling the send, is the owner’s.' }
+    },
+  }
+}
+export type NewsletterDesk = ReturnType<typeof newsletterDesk>

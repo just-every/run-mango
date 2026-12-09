@@ -1,6 +1,6 @@
 export type ActivityRecord = {
   key: string; action: string; entityType: string; entityId: string; actorId: string;
-  actorType?: 'operator' | 'system'; detail?: Record<string, unknown>; at?: number;
+  actorType?: 'operator' | 'system' | 'agent'; detail?: Record<string, unknown>; at?: number;
 };
 
 /** One append-only OPER-007 row. The key makes a replay a no-op, so an action is recorded once. */
