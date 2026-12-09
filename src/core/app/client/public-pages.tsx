@@ -65,6 +65,7 @@ export function SignInPage({providers, name}: {providers: Array<{label: string; 
               <button className="primary-action" type="submit">Sign in with {label}</button>
             </form>
           ))}
+          <p className="secondary-link"><a href="/auth/owner-key/signin">Sign in with your owner key</a></p>
           {notice && <p className={failed ? 'signin-notice signin-error inline-error' : 'signin-notice action-notice'} role={failed ? 'alert' : 'status'}><BodyText text={failed ? `${notice} ${guidance}` : notice} /></p>}
         </section>
       ) }}

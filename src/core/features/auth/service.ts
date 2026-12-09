@@ -16,6 +16,8 @@ import type { createAuthRepository } from './repository';
 import type { operators } from './schema';
 import { completeLocalSetup } from './setup-complete';
 import { ownerSignin } from './owner-signin';
+// @ts-expect-error Base's owner key (rer 0.2.217) is portable ESM; its declarations sit beside it.
+import { createOwnerKeyHandler, OWNER_KEY_PATH, OWNER_KEY_SIGNIN_PATH } from './owner-key.mjs';
 import { dependencyRequest, linkedIdentityResponse } from './dependencies';
 import { productAuthority, assignProductRole } from './product-roles';
 import { hasPermission, type ProductRole } from './permissions';
@@ -75,6 +77,7 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     origin: local ? new URL(request.url).origin : config.publicBaseUrl.origin,
     OWNER_EMAIL: config.initialOperatorEmails[0] ?? 'local@example.test',
     SESSION_SECRET: config.sessionSigningKey, SETUP_TOKEN: config.authSetupToken,
+    sessionSeconds: 30 * 86400, // an owner key is for daily use: a sign-in lasts 30 days
     MAIL_FROM: config.mailAuthFrom || undefined, local,
     branding: { productName: branding.name, accentColor: '#ffcf47', signInPath: '/signin', theme: '/rer-theme.css' },
   });
@@ -104,6 +107,26 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     };
   }
   const core = (request: Request) => createOperatorAuth(authOptions(request));
+  // The owner key (Base): the signed-in owner makes it at /auth/owner-key and signs in with it at /auth/owner-key/signin,
+  // with mail off and no rer signin link. It completes through the same one-time grant /auth/owner-signin consumes.
+  async function ownerKeyResponse(request: Request) {
+    const handler = createOwnerKeyHandler({ db, config: authConfig(request),
+      async owner(req: Request) {
+        const session = await core(req).getSession(req);
+        if (!session || session.operator.role !== 'owner' || session.operator.status !== 'active') return null;
+        return (await project(session.operator).catch(() => null))?.role === 'owner' ? session.operator.id : null;
+      },
+      signIn(req: Request, token: string) {
+        const headers = new Headers(req.headers);
+        headers.delete('content-type'); headers.delete('content-length');
+        return ownerSignin(new Request(new URL(`/auth/owner-signin?token=${token}`, req.url), { method: 'POST', headers }), db, authConfig(req));
+      } });
+    try { return await handler(request) as Response | null; }
+    catch (error) {
+      if (error instanceof AuthError) return Response.json({ error: error.code }, { status: error.status, headers: securityHeaders() });
+      throw error;
+    }
+  }
   return {
     async handle(request: Request, deployment: AppBindings) {
       const { pathname } = new URL(request.url);
@@ -127,6 +150,7 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
       }
       if (pathname === '/auth/setup-complete') return completeLocalSetup(normalized, db, config);
       if (pathname === '/auth/owner-signin') return ownerSignin(normalized, db, authConfig(normalized));
+      if (pathname === OWNER_KEY_PATH || pathname === OWNER_KEY_SIGNIN_PATH) return (await ownerKeyResponse(normalized))!;
       const auth = core(normalized);
       const nativeMagicLink = pathname === '/auth/magic-link'
         && request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/x-www-form-urlencoded';
@@ -146,7 +170,7 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
           ? { title: 'Mango sign-in', heading: 'Check your sign-in message', text: 'If this address has access, open your message and press Confirm.', mark: 'stamp',
               links: [{ href: '/signin', label: 'Return to sign-in' }] }
           : { title: 'Mango sign-in', heading: 'Sign-in unavailable', text: mailProblem
-              ? local ? 'Local email is unavailable. Open the private RER_OPEN link from rer dev to sign in on this computer.' : config.mailOff ? 'Email is off for this installation. The owner signs in by running rer signin from the checkout that deployed it.' : 'Email could not be sent. Check the mail connection in RER or the operations guide, then request a new sign-in link.'
+              ? local ? 'Local email is unavailable. Open the private RER_OPEN link from rer dev to sign in on this computer.' : config.mailOff ? 'Email is off for this installation. The owner signs in with their owner key; without one, by running rer signin from the checkout that deployed it.' : 'Email could not be sent. Check the mail connection in RER or the operations guide, then request a new sign-in link.'
               : 'Return to sign-in and try again, or check the operations guide.', links: [{ href: '/signin', label: 'Return to sign-in' }] });
         const answer = new Headers(response.headers);
         for (const [name, value] of Object.entries(headers)) answer.set(name, value); // the page's own policy replaces the JSON answer's

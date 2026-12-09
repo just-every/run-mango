@@ -50,6 +50,7 @@ export function SettingsPage() {
           <p className="eyebrow">Current operator</p>
           <h2 id="current-operator-title"><KeepTogether text={operator.data.operator.displayName} /></h2>
           <p>{operator.data.operator.email}</p><p>Role: {operator.data.operator.role}</p>
+          {operator.data.operator.role === 'owner' ? <p className="muted-copy">Sign in without email and without anyone else: make an owner key, keep it in your password manager, and use <strong>Sign in with your owner key</strong> on the sign-in page. <a href="/auth/owner-key">Owner key</a></p> : null}
         </section>
         <Can permission="operators.manage"><SettingsOperators current={operator.data.operator} /></Can>
       </div>

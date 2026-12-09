@@ -8,7 +8,7 @@ import { ownerSigninDigest } from '../node_modules/@runeditrun/rer/modules/opera
 // with the link `rer signin` writes into Base's oa_owner_signins. Only the network edge is fake: any mail request throws.
 const mailOff = { MAIL_PROVIDER: 'none', MAIL_PROVIDER_API_KEY: undefined, MAIL_AUTH_FROM: undefined, MAIL_WEBHOOK_SECRET: undefined, MAIL_WEBHOOK_ID: undefined };
 
-test('with mail off the sign-in email is refused and the owner signs in with the rer signin link', async () => {
+test('with mail off the sign-in email is refused and the owner signs in with the rer signin link or their owner key', async () => {
   const app = await runtime('unused', false, mailOff);
   try {
     const refused = await app.call('/auth/magic-link', { method: 'POST', form: true, body: { email: 'owner@example.test', returnTo: '/app' } });
@@ -26,5 +26,20 @@ test('with mail off the sign-in email is refused and the owner signs in with the
     const signedIn = await app.call(`/auth/owner-signin?token=${token}`, { method: 'POST' });
     assert.match(signedIn.headers.get('set-cookie') ?? '', /operator_session=/);
     assert.equal((await app.call(`/auth/owner-signin?token=${token}`)).status, 404, 'the link works once');
+
+    // The owner's own way back with no one minting a link: make an owner key signed in, then sign in with it alone.
+    const cookie = signedIn.headers.get('set-cookie').split(';')[0];
+    assert.equal((await app.call('/auth/owner-key', { method: 'POST', body: {} })).status, 403, 'a stranger cannot make a key');
+    const made = await app.call('/auth/owner-key', { method: 'POST', cookie, body: {} });
+    assert.equal(made.status, 201);
+    const { key } = await made.json();
+    const withKey = value => app.call('/auth/owner-key/signin', { method: 'POST', body: { key: value } });
+    const keyed = await withKey(key);
+    assert.equal(keyed.status, 303);
+    const keyedCookie = keyed.headers.get('set-cookie');
+    assert.match(keyedCookie, /operator_session=/);
+    assert.match(keyedCookie, /Max-Age=2592000/, 'a sign-in lasts 30 days');
+    assert.equal((await withKey('0000-0000-0000-0000-0000-0000-0000-0000')).status, 400);
+    assert.equal((await app.call('/auth/owner-key/signin', { method: 'POST', body: { key: 'not a key' } })).status, 400);
   } finally { await app.close(); }
 });
