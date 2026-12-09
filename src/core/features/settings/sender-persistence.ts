@@ -1,6 +1,6 @@
 import { loadNewsletterFirstContent } from '@/core/features/audience/first-content';
 import type { Platform } from '@/core/shared/platform';
-import { senderIdentitySchema, senderProfileSchema, type SenderProfile } from './sender-validation';
+import { postalAddressWait, senderIdentitySchema, senderProfileSchema, type SenderProfile } from './sender-validation';
 import { SenderAuthorityChanged, senderWriteGuard, type SenderWriteAuthority } from './sender-authority';
 
 type SenderPlatform = Pick<Platform, 'database' | 'config'>;
@@ -33,6 +33,14 @@ export async function senderSetupComplete(platform: SenderPlatform): Promise<boo
   const identity = await loadSenderSettings(platform);
   if (senderIdentitySchema.safeParse(identity).success) return true;
   return Boolean(await platform.database.$client.prepare(`SELECT 1 AS saved FROM sender_settings WHERE id = 'business'`).first());
+}
+
+/** Why this installation cannot send email yet, in the owner's words, or undefined when it can try. */
+export async function sendingWait(platform: SenderPlatform): Promise<string | undefined> {
+  if (platform.config.mailOff) return 'Email is off for this copy of Mango until it is deployed with a mail provider.';
+  const identity = await loadSenderSettings(platform);
+  if (senderIdentitySchema.safeParse(identity).success) return undefined;
+  return senderProfileSchema.safeParse(identity).success ? postalAddressWait : 'Save your sender details in Settings first.';
 }
 
 export async function saveSenderSettings(platform: SenderPlatform, value: unknown, authority: SenderWriteAuthority) {

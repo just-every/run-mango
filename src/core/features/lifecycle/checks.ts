@@ -16,7 +16,7 @@ import { smsProgrammeSchema, smsWindow } from '@/core/features/sms/policy';
 import { smsSegments } from '@/core/features/sms/segments';
 import { emailSubjectAdvisory } from './advisory-policy';
 import { emailConsentScope } from './email-consent-scope';
-import { revisionMatchesSender } from '@/core/features/settings/sender-validation';
+import { postalAddressWait, revisionMatchesSender } from '@/core/features/settings/sender-validation';
 import { authoredBody, htmlToText } from '@/core/features/campaigns/authoring-content';
 import { senderReasonText } from '@/core/features/sender-verification/reason-text';
 import { invalidMessagePersonalisation } from '@/core/features/campaigns/message-content';
@@ -193,7 +193,7 @@ export async function runApprovalChecks(input: {
     }
     checks.push(check('message.email-configured-identity',
       revisionMatchesSender(snapshot.revision, configured),
-      'The saved sender identity must exactly match the configured business identity.'));
+      configured.physicalAddress.trim() ? 'The saved sender identity must exactly match the configured business identity.' : postalAddressWait));
     const consentScope = emailConsentScope(input.candidates, snapshot.revision);
     checks.push(check('message.email-consent-scope', consentScope.passed, consentScope.detail));
     const reputation = await input.repository.reputation(snapshot.revision.fromEmail, 'email',

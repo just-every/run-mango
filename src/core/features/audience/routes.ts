@@ -6,6 +6,7 @@ import {programme} from '@/core/features/sms/policy';
 import {manualEntrySchema as consentCapture} from './manual-entry-schema';
 import {loadSignupDescription} from './signup-routes';
 import {senderWriteAuthority} from '@/core/features/settings/sender-authority';
+import {sendingWait} from '@/core/features/settings/sender-persistence';
 import {loadOptInMode} from './opt-in-modes';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import type {Platform,AppBindings} from '@/core/shared/platform';
@@ -87,6 +88,8 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
       const input={...parsed.data,captureMethod:'operator-recorded',captureSource:`Operator:${operator.displayName || operator.email} (${operator.id})|${parsed.data.permissionMethod ?? parsed.data.captureMethod}|${parsed.data.channel==='sms'?'express-written|':''}${parsed.data.captureSource}`};
       let result;
       if(input.channel==='email'){
+        const wait=mode.mode==='double'?await sendingWait(platform):undefined;
+        if(wait)return context.json({error:'manual_entry_confirmation_unavailable',detail:`Hand entry asks each person to confirm by email, and Mango cannot send email yet. ${wait} Meanwhile an Owner or Admin can set hand entry to single opt-in under Settings → Opt-in, or you can import your list with its original consent evidence. Nothing was saved.`},409);
         if(!input.contact.email||!await service.canCaptureManualEmail(input.contact.email))return context.json({error:'manual_entry_existing_restriction',detail:'This address is already subscribed, unsubscribed or suppressed. Hand entry cannot change that state.'},409);
         await service.ensureContact(input.contact,new Date());
         result=await service.capturePublicSignup({...input,confirmationRequired:mode.mode==='double',optInPolicy:{mode,allowResubscribe:false,operator:authority}});
