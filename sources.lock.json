@@ -1011,7 +1011,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "a400219dca9e3244d55f75f96ba54752fea17cb4aaa85ebf9fc4eff30214ef83",
+      "sha256": "73de71da2fef9acf99052bf513c58d408eff1cd69136d86b0798ca33886cd843",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -1075,7 +1075,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "26c87ee8b1a07491756689dfee59e5cdefc91b9faf341379ee794b1a8ba5e9a5",
+      "sha256": "d7e8da8904726ed275e74d45805333e1e352a286120502ee7e896b38625a19e9",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -3247,7 +3247,7 @@
       "executable": false
     },
     "src/core/features/agent-door/issue-review.ts": {
-      "sha256": "e3dbcc98c32af03fc41e33dcaf5c0d80becc83f08d0f0d032762bedb610a4467",
+      "sha256": "b8ebde402d33593ef418e8b149ff19de6fb35346a38fc00f3dbbf872a9453bab",
       "executable": false
     },
     "src/core/features/agent-door/newsletter-desk.ts": {
