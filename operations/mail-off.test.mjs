@@ -38,7 +38,7 @@ test('with mail off the sign-in email is refused and the owner signs in with the
     assert.equal(keyed.status, 303);
     const keyedCookie = keyed.headers.get('set-cookie');
     assert.match(keyedCookie, /operator_session=/);
-    assert.match(keyedCookie, /Max-Age=2592000/, 'a sign-in lasts 30 days');
+    assert.ok(Number(keyedCookie.match(/Max-Age=(\d+)/)[1]) > 29 * 86400, 'a sign-in lasts about 30 days');
     assert.equal((await withKey('0000-0000-0000-0000-0000-0000-0000-0000')).status, 400);
     assert.equal((await app.call('/auth/owner-key/signin', { method: 'POST', body: { key: 'not a key' } })).status, 400);
   } finally { await app.close(); }

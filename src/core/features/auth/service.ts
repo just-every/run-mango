@@ -16,7 +16,6 @@ import type { createAuthRepository } from './repository';
 import type { operators } from './schema';
 import { completeLocalSetup } from './setup-complete';
 import { ownerSignin } from './owner-signin';
-// @ts-expect-error Base's owner key (rer 0.2.217) is portable ESM; its declarations sit beside it.
 import { createOwnerKeyHandler, OWNER_KEY_PATH, OWNER_KEY_SIGNIN_PATH } from './owner-key.mjs';
 import { dependencyRequest, linkedIdentityResponse } from './dependencies';
 import { productAuthority, assignProductRole } from './product-roles';
