@@ -1,8 +1,8 @@
 {
-  "version": "0.5.8",
-  "publicReleaseNotes": "A hosted Mango deploys and opens its newsletter desk before the business postal address is known: you can write, preview and review this week's letter and build your list, and sending, hosted signup and landing-page publishing say plainly that they wait for the address instead of failing. Hand entry that would need a confirmation email Mango cannot send refuses plainly and points to single opt-in or an import. The sign-in page greets with the business's name. No migrations.",
-  "previousVersion": "0.5.7",
+  "version": "0.5.9",
+  "publicReleaseNotes": "The owner signs in without email and without anyone else: make an owner key once in Settings, then sign in from the sign-in page with it on any later day. Sign-ins last 30 days. No migrations.",
+  "previousVersion": "0.5.8",
   "breaking": false,
-  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.192 and rer deploy with the existing environment and private settings; there are no migrations. MAIL_PHYSICAL_ADDRESS is now optional at deploy: supply it when the owner gives it, or save it later in Settings → Sender identity. Put-back is v0.5.7 on the same D1.",
+  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.192 and rer deploy with the existing environment and private settings; there are no migrations. The owner makes an owner key under Settings → Owner key. Put-back is v0.5.8 on the same D1.",
   "migrations": []
 }

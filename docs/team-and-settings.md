@@ -44,6 +44,8 @@ Removing an operator revokes their open sessions and unused invitation and sign-
 
 There are no passwords. Go to `/signin`, enter your address and press **Email sign-in link**. If the address has access, a link is on its way; the page says the same thing either way, so it does not reveal who has access. Open the link and press **Confirm**. Opening the link alone signs nobody in, which stops mail scanners from using it up.
 
+An owner can also sign in without email. When signed in, open **Settings** and choose **Owner key**, then press **Make an owner key**. The page shows a 32-character key once, so keep it in your password manager. On any day after, on any device, open `/signin`, choose **Sign in with your owner key** and paste it; case, spaces and dashes do not matter. A new key ends the old one, and a key works only while its holder is an active owner. A sign-in lasts 30 days.
+
 By default a link works once and expires after 15 minutes, and a session lasts 7 days. Requests for links are rate limited, and the page shows "Too many requests. Try again later." when you hit the limit. **Sign out** is in the main menu.
 
 On a deployment, if sign-in mail never arrives, correct the mail connection in Configure and check the provider’s sender verification (see [Getting started](./getting-started.md#if-sign-in-email-does-not-arrive)), then request a fresh email. Managed sign-in uses the RER relay separately from newsletter mail. Locally, `rer dev` and its private `RER_OPEN` development entry open a native owner session without email. Local development exposes no captured-mail page; the development key is not an emailed one-use sign-in link.

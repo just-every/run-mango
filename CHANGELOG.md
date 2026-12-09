@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.9 — 2026-12-10
+
+The owner signs in without email and without anyone else. In Settings the owner chooses **Owner key** and makes a key once (shown once, kept in a password manager); on any later day the sign-in page's **Sign in with your owner key** takes it. A key works only while its holder is an active owner, and a new key ends the old one. It uses Base's owner key (rer 0.2.217) through the same one-time grant `rer signin` writes, so there is no migration. A sign-in now lasts 30 days. The mail-off sign-in message points to the owner key.
+
+No migrations; put-back is v0.5.8 on the same D1.
+
 ## 0.5.8 — 2026-12-09
 
 A hosted Mango no longer waits on the business postal address for anything but sending. `MAIL_PHYSICAL_ADDRESS` is optional at deploy, the sender profile saves without it, and the newsletter desk opens once a profile is saved. A marketer can write and preview the week's letter, read its approval checks and build the list while the owner's address is pending. Sending still requires it: approval blocks any campaign without a postal address, and the review, Settings, setup and landing-page publishing now say plainly that sending waits for it. The configured-identity check no longer reports a mismatch when the only gap is the address. A draft written before the address was saved takes it from Settings on its next save.

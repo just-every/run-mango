@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2fcf8ab4da03d34e7d7612c5181c9ab148c8b65a1d97bd17ca6edd536104e83f",
+      "sha256": "f7920ad7b9b4d9fdb85ac67cb3adf969f28bff1e5d5868b683df3d22a8c82eb2",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1159,7 +1159,7 @@
       "executable": false
     },
     "docs/team-and-settings.md": {
-      "sha256": "27b5a3bf2e304bd01f1fa4605dafccd4bd2b5ca42b77eeb91bb3935aa51bd89f",
+      "sha256": "febaf55fbfcddd992c3d8f0bf14d02439f104a800e76141b7ac69390e54b3287",
       "executable": false
     },
     "drizzle.config.ts": {
@@ -1811,7 +1811,7 @@
       "executable": false
     },
     "operations/mail-off.test.mjs": {
-      "sha256": "778473b38b73d8b27c646d4f081df367de8b7f40824a5ba125e5e3ede579f052",
+      "sha256": "7791333e6a7a0d0a8fe71f3a0398a480cb376a72a8412d1fa33f9aa279c68850",
       "executable": false
     },
     "operations/sql-statements.mjs": {
@@ -1819,7 +1819,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "63de4278968635a95aa6840bbf09aae712b3cceefbb778e2b1e9fe0a0e618155",
+      "sha256": "548791b09a58ec98427c45af7b1f5fc01dcab0dd5298d3c60e434ee9d2600954",
       "executable": false
     },
     "playwright.config.js": {
@@ -1911,7 +1911,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "712f55207ad736bed62f8ea14609ab4a12a7ceb4071b3efd997fdbd989441bd3",
+      "sha256": "9db9048a2a990d365e6616fed515683a9daa39b41bd9947134b31c5b06a1de88",
       "executable": false
     },
     "RENDERING.md": {
@@ -2851,7 +2851,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "de8af4ede4141a8098f276d104d6aedb34c19719d78297228e183725bd9eef99",
+      "sha256": "a540485a7101567ff01b5f88faf072c359e1bbafe1c68053f55b4a813b179c6a",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -3047,7 +3047,7 @@
       "executable": false
     },
     "src/core/app/client/public-pages.tsx": {
-      "sha256": "62cb5100cfa3e157e0963684a1951cd3444e7ae95c4f65eb322140166a113a9c",
+      "sha256": "5204d277b4362476e0b961f08e50a47e0efa6fd3105b21c3221caf8e087d5082",
       "executable": false
     },
     "src/core/app/client/setup-page.tsx": {
@@ -4110,6 +4110,14 @@
       "sha256": "c7b703b9de91c4f86aa365178167a066bfcfa90672342d50419f0accc96563d1",
       "executable": false
     },
+    "src/core/features/auth/owner-key.d.mts": {
+      "sha256": "e085df8373740c795d5b9cb3d85332f7ddec1d5450cb5227b0c653806ddbc66a",
+      "executable": false
+    },
+    "src/core/features/auth/owner-key.mjs": {
+      "sha256": "8df49a9caa5acebaed2ce790621abd04d4d11778c0b4073ccebee7e122243009",
+      "executable": false
+    },
     "src/core/features/auth/owner-signin.ts": {
       "sha256": "282c742281315188968b2fe4b0cc05f46f1b133559450a9b075251a5f379a92f",
       "executable": false
@@ -4139,7 +4147,7 @@
       "executable": false
     },
     "src/core/features/auth/service.ts": {
-      "sha256": "27235d43d1a282f55f5df0ab7be75b3805d3e09ee0f1d28a3c2f9b0d0816a82a",
+      "sha256": "718ea7808137d29121a997568e125a721c15796e16d5fab3b9712ea9e5485e7c",
       "executable": false
     },
     "src/core/features/auth/setup-complete.ts": {
@@ -6495,7 +6503,7 @@
       "executable": false
     },
     "src/core/features/store/ui/settings-page.tsx": {
-      "sha256": "388999e07f88472831ed6af2aac6dc4d9751d05fde30a21e8a06e4d4aa48f5af",
+      "sha256": "a8c1afe391bed1c45a4d1a445e2fb35bc635cc6f1ac285e8de1a51d2a278841a",
       "executable": false
     },
     "src/core/features/store/ui/settings-paid-tier.tsx": {
