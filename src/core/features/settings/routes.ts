@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 
 import type { createSettingsService } from './service';
 import type { AuthVariables } from '@/core/features/auth/routes';
-import { senderIdentitySchema } from './sender-validation';
+import { senderProfileSchema } from './sender-validation';
 import { SenderAuthorityChanged } from './sender-authority';
 import { VerificationError } from '@/core/features/sender-verification/types';
 import { senderReasonText } from '@/core/features/sender-verification/reason-text';
@@ -22,7 +22,7 @@ export function createSettingsRoutes(service: ReturnType<typeof createSettingsSe
     context.header('Cache-Control', 'no-store');
     const operator = context.get('operator');
     if (!operator) return context.json({error: 'unauthenticated'}, 401);
-    const parsed = senderIdentitySchema.safeParse(await context.req.json().catch(() => null));
+    const parsed = senderProfileSchema.safeParse(await context.req.json().catch(() => null));
     if (!parsed.success) return context.json({error: 'invalid_sender', fields: parsed.error.flatten().fieldErrors}, 400);
     try {
       await service.saveSender(parsed.data, operator.id, context.req.raw);

@@ -5,7 +5,7 @@ import { findCampaignAsset } from '@/core/features/campaign-assets/repository';
 import { readCapped } from '@/core/api/read-capped';
 import { ulid } from '@/core/shared/ids';
 import type { Platform } from '@/core/shared/platform';
-import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
+import { postalAddressWait, senderIdentitySchema, senderProfileSchema } from '@/core/features/settings/sender-validation';
 import { relaySubscribeSiteKey } from '../signup-security';
 import { landingDownloadKey, landingDownloadMaxBytes, landingInput, landingPath, landingSlug } from './model';
 import { listLandingPages } from './repository';
@@ -27,7 +27,7 @@ export function landingOperatorRoutes(platform: Platform) {
 
   routes.post('/audience/landing-pages', async context => {
     if (!senderIdentitySchema.safeParse(platform.config.mailSender).success) {
-      return context.json({ error: 'sender_not_configured', detail: 'Complete your sender profile before publishing.' }, 409);
+      return context.json({ error: 'sender_not_configured', detail: senderProfileSchema.safeParse(platform.config.mailSender).success ? postalAddressWait.replace('Sending waits', 'Publishing a signup page waits') : 'Complete your sender profile before publishing.' }, 409);
     }
     const request = context.req.raw;
     const contentType = request.headers.get('Content-Type') ?? '';

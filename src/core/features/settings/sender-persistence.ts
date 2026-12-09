@@ -1,17 +1,17 @@
 import { loadNewsletterFirstContent } from '@/core/features/audience/first-content';
 import type { Platform } from '@/core/shared/platform';
-import { senderIdentitySchema, type SenderIdentity } from './sender-validation';
+import { senderIdentitySchema, senderProfileSchema, type SenderProfile } from './sender-validation';
 import { SenderAuthorityChanged, senderWriteGuard, type SenderWriteAuthority } from './sender-authority';
 
 type SenderPlatform = Pick<Platform, 'database' | 'config'>;
 
 /** Environment identity initializes installations; a saved identity is authoritative. */
-export async function loadSenderSettings(platform: SenderPlatform): Promise<SenderIdentity> {
+export async function loadSenderSettings(platform: SenderPlatform): Promise<SenderProfile> {
   const saved = await platform.database.$client.prepare(`SELECT display_name AS displayName, from_email AS fromEmail,
-    reply_to_email AS replyToEmail, physical_address AS physicalAddress FROM sender_settings WHERE id = 'business'`).first<SenderIdentity>();
+    reply_to_email AS replyToEmail, physical_address AS physicalAddress FROM sender_settings WHERE id = 'business'`).first<SenderProfile>();
   const {config} = platform;
   if (saved) {
-    Object.assign(config.mailSender, senderIdentitySchema.parse(saved));
+    Object.assign(config.mailSender, senderProfileSchema.parse(saved));
   } else {
     const first = await loadNewsletterFirstContent(platform.database.$client);
     if (first) {
@@ -27,8 +27,16 @@ export async function loadSenderSettings(platform: SenderPlatform): Promise<Send
   return platform.config.mailSender;
 }
 
+/** The desk opens once the owner has saved a sender profile, or the installation came with a complete identity.
+ * A saved profile may still lack the postal address: sending waits for it, nothing else does. */
+export async function senderSetupComplete(platform: SenderPlatform): Promise<boolean> {
+  const identity = await loadSenderSettings(platform);
+  if (senderIdentitySchema.safeParse(identity).success) return true;
+  return Boolean(await platform.database.$client.prepare(`SELECT 1 AS saved FROM sender_settings WHERE id = 'business'`).first());
+}
+
 export async function saveSenderSettings(platform: SenderPlatform, value: unknown, authority: SenderWriteAuthority) {
-  const identity = senderIdentitySchema.parse(value);
+  const identity = senderProfileSchema.parse(value);
   const now = Date.now(), db = platform.database.$client;
   const guardValues = [authority.sessionId, authority.operatorId, authority.version, now];
   // D1 batches are atomic: no reader can observe new identity with old evidence.

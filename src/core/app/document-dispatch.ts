@@ -5,8 +5,7 @@ import { approvalReviewReturnTo } from '@/core/features/auth/approval-review-lin
 import { requestPlatform, requestApi, documentAdmission } from './request-platform';
 import { createAppServices } from './app';
 import type { AppBindings, Platform } from '@/core/shared/platform';
-import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
-import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
+import { senderSetupComplete } from '@/core/features/settings/sender-persistence';
 import {configuredEditor} from '@/core/features/editor/config';
 import { lobbyResponse } from '@/base/lobby';
 import { claimedWhen, setupStateResponse } from '@/base/setup-state';
@@ -47,7 +46,7 @@ export async function dispatchDocuments(
   // The signed-in /setup and /app gates below check sender completeness separately.
   const claim = {DB: environment.DB, AUTH_ORIGIN: ''};
   const claimed = platform.config.local === true
-    ? async () => senderIdentitySchema.safeParse(await loadSenderSettings(platform)).success
+    ? async () => senderSetupComplete(platform)
     : claimedWhen('SELECT singleton FROM oa_bootstrap WHERE singleton = 1');
   const state = await setupStateResponse(request, claim, claimed);
   if (state) return state;
@@ -95,7 +94,7 @@ export async function dispatchDocuments(
       return new Response(null, {status: 303, headers: {Location: `/signin?${signIn}`, 'Cache-Control': 'no-store'}});
     }
     admission = {operator};
-    const complete = senderIdentitySchema.safeParse(await loadSenderSettings(platform)).success;
+    const complete = await senderSetupComplete(platform);
     if (path === '/setup' ? complete : !complete) return new Response(null, {status: 303, headers: {Location: complete ? '/app' : '/setup', 'Cache-Control': 'no-store'}});
   }
   const {default: start} = path === '/setup' || path === '/app' || path.startsWith('/app/')

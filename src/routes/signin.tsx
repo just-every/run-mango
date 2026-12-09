@@ -9,5 +9,6 @@ export const Route = createFileRoute('/signin')({
 });
 
 function SignInRoute() {
-  return <SignInPage providers={Route.useLoaderData()} />;
+  const {providers, name} = Route.useLoaderData();
+  return <SignInPage providers={providers} name={name} />;
 }

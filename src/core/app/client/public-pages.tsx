@@ -1,7 +1,6 @@
 import { normalizeEmail, safeReturnTo } from '@/vendor/base/operator-auth/policy.mjs';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import { productConfig } from '@/ext/config';
 import { BodyText } from '@/core/features/site/BodyText';
 import { StandaloneFrame } from './ui/standalone-frame';
 // `login_hint` prefills a complete email address only; the visitor still submits.
@@ -9,7 +8,7 @@ function emailHint(value: string | null) {
   if (value === null) return '';
   try { return normalizeEmail(value); } catch { return ''; }
 }
-export function SignInPage({providers}: {providers: Array<{label: string; startPath: string}>}) {
+export function SignInPage({providers, name}: {providers: Array<{label: string; startPath: string}>; name: string}) {
   const search = new URLSearchParams(useLocation().searchStr);
   const returnTo = safeReturnTo(search.get('returnTo'), '/setup');
   const hint = emailHint(search.get('login_hint'));
@@ -51,7 +50,7 @@ export function SignInPage({providers}: {providers: Array<{label: string; startP
         <section className="message-card signin-card" aria-labelledby="signin-title">
           <p className="eyebrow">Operator access</p>
           <h1 id="signin-title" className="standalone-title">
-            {sessionEnded ? 'Your session has ended.' : `Sign in to ${productConfig.productName}`}
+            {sessionEnded ? 'Your session has ended.' : `Sign in to ${name}`}
           </h1>
           <p><BodyText text={sessionEnded ? 'Sign in again to continue.' : 'Use your operator email address to receive a one-time sign-in link.'} /></p>
           <form className="signin-form standalone-form" method="post" action="/auth/magic-link" onSubmit={submit}>

@@ -57,6 +57,7 @@
     {
       "binding": "MAIL_PHYSICAL_ADDRESS",
       "environment": "MAIL_PHYSICAL_ADDRESS",
+      "optional": true,
       "verifyStandIn": "1 Example Street, Brisbane QLD 4000"
     },
     {

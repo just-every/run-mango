@@ -11,6 +11,11 @@ export const senderIdentitySchema = z.object({
   physicalAddress: senderPostalAddress,
 }).strict();
 export type SenderIdentity = z.infer<typeof senderIdentitySchema>;
+/** What the owner may save before the postal address is known: everything but the address, which sending waits for. */
+export const senderProfileSchema = senderIdentitySchema.extend({physicalAddress: senderPostalAddress.or(z.literal(''))});
+export type SenderProfile = z.infer<typeof senderProfileSchema>;
+/** The sentence every surface uses while the address is missing. */
+export const postalAddressWait = 'Sending waits for your business postal address, which every newsletter prints in its footer. Add it in Settings → Sender identity. Drafts, previews and your list work without it.';
 
 export function revisionMatchesSender(revision: {senderName: string; fromEmail: string; replyToEmail: string; physicalAddress: string}, identity: SenderIdentity) {
   return senderIdentitySchema.safeParse(identity).success && revision.senderName === identity.displayName

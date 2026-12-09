@@ -1,11 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { redirect } from '@tanstack/react-router';
-import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
 
 // Reuse admission only during the same authenticated document request. Every
 // standalone private server-function request authenticates through native auth.
 async function operatorState(setup = false) {
-  const [{getRequest}, {createAppServices}, {currentPlatform, documentAdmission}, {loadSenderSettings}] = await Promise.all([
+  const [{getRequest}, {createAppServices}, {currentPlatform, documentAdmission}, {loadSenderSettings, senderSetupComplete}] = await Promise.all([
     import('@tanstack/react-start/server'), import('./app'), import('./request-platform'),
     import('@/core/features/settings/sender-persistence'),
   ]);
@@ -20,7 +19,7 @@ async function operatorState(setup = false) {
   // Optional modules shown in navigation and on the desk only when this installation enables them.
   const modules = {store: Boolean(platform.commerce), ai: Boolean(platform.ai), sms: Boolean(platform.sms)};
   return {operator, displayName: operator.displayName, email: operator.email, identity, modules,
-    setupComplete: senderIdentitySchema.safeParse(identity).success};
+    setupComplete: await senderSetupComplete(platform)};
 }
 export const loadOperator = createServerFn({method: 'GET'}).validator((value: unknown) => {
   if (value === undefined) return undefined;
@@ -47,9 +46,10 @@ export const loadSetup = createServerFn({method: 'GET'}).handler(async () => {
   return {identity: state.identity, ownerEmail: state.email};
 });
 
+/** The sign-in page's providers and the name it greets with: the business's saved sender name, as its newsletters say. */
 export const loadSignInProviders = createServerFn({method: 'GET'}).handler(async () => {
-  const {requestApi} = await import('./request-platform');
-  const response = await requestApi.getStore()?.('/auth/signin/providers');
-  if (!response?.ok) return [];
-  return response.json() as Promise<Array<{label: string; startPath: string}>>;
+  const [{requestApi, currentPlatform}, {loadSenderSettings}] = await Promise.all([import('./request-platform'), import('@/core/features/settings/sender-persistence')]);
+  const [response, sender] = await Promise.all([requestApi.getStore()?.('/auth/signin/providers'), loadSenderSettings(currentPlatform())]);
+  const providers = response?.ok ? await response.json() as Array<{label: string; startPath: string}> : [];
+  return {providers, name: sender.displayName};
 });

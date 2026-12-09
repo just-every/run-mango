@@ -5,7 +5,7 @@ import { VerificationError, type EvidenceStatus } from '@/core/features/sender-v
 import { senderReasonText } from '@/core/features/sender-verification/reason-text';
 import type { SenderStatus } from './types';
 import { loadSenderSettings, saveSenderSettings } from './sender-persistence';
-import { senderIdentitySchema } from './sender-validation';
+import { postalAddressWait, senderIdentitySchema, senderProfileSchema } from './sender-validation';
 import { senderWriteAuthority } from './sender-authority';
 import { sendingReadiness } from './readiness';
 
@@ -49,7 +49,7 @@ export function createSettingsService(platform: Pick<Platform, 'config' | 'maile
       try {
         const capabilities = await platform.mailer.capabilities();
         if (!senderIdentitySchema.safeParse(identity).success) return {identity, readiness: sendingReadiness(undefined, identity.physicalAddress), validation: {state: capabilities.configured ? 'blocked' : 'unavailable', ready: false,
-          detail: 'Save a valid business name, From email, reply-to email and physical postal address before sending.', checkedAt: new Date().toISOString()}};
+          detail: senderProfileSchema.safeParse(identity).success ? postalAddressWait : 'Save a valid business name, From email, reply-to email and physical postal address before sending.', checkedAt: new Date().toISOString()}};
         const inspection = capabilities.configured && platform.mailer.inspectSender
           ? await platform.mailer.inspectSender(configuredFrom(platform.config))
           : unavailableInspection('verification-not-configured');

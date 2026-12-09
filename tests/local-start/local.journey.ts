@@ -50,19 +50,22 @@ test('[OPER-001] fresh install completes sender setup after one-click owner sign
     page.on('request',request=>{if(new URL(request.url()).pathname==='/api/settings/sender'&&request.method()==='PUT')senderWrites++;});
     await page.getByRole('button',{name:'Save sender details',exact:true}).click();
     await expect(page).toHaveURL(runtime.url+'/setup');
-    // Setup starts with the owner's own address as sender and reply-to; the business name and postal address are theirs to give.
+    // Setup starts with the owner's own address as sender and reply-to; the business name is theirs to give. The postal
+    // address may wait: sending waits for it, the desk does not.
     await expect(page.getByLabel('From email',{exact:true})).toHaveValue('owner@example.test');
     await expect(page.getByLabel('Business display name',{exact:true})).toHaveValue('');
-    for(const label of ['Business display name','Physical postal address']) {
-      const field=page.getByLabel(label,{exact:true});
-      await expect(field).toHaveAttribute('aria-invalid','true');
-      await expect(field).toHaveAccessibleDescription(/\S/);
-    }
+    const name=page.getByLabel('Business display name',{exact:true});
+    await expect(name).toHaveAttribute('aria-invalid','true');
+    await expect(name).toHaveAccessibleDescription(/\S/);
+    await expect(page.getByLabel('Physical postal address',{exact:true})).not.toHaveAttribute('aria-invalid','true');
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByLabel('Business display name',{exact:true})).toBeFocused();
     expect(senderWrites).toBe(0);
-    await finishSetup(page);
+    await finishSetup(page,{postalAddress:''});
     expect(senderWrites).toBe(1);
+    const sender=await (await page.request.get(runtime.url+'/api/settings/sender')).json();
+    expect(sender.identity.physicalAddress).toBe('');
+    expect(sender.validation.ready).toBe(false);
     // Once setup is saved the installation is claimed, and the Lobby's one action is Sign in.
     expect(await (await page.request.get(runtime.url+'/setup/state')).json()).toEqual({state:'claimed'});
     await page.goto(runtime.url+'/');
