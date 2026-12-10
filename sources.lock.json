@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "236b3683e75a88f2a425007c79d98756069336978c02547c93dcd697ae2eeb42",
+      "sha256": "728924cd4a198bc40efc11cd2f4fd0ef2b7132cf5780a84fedcec65cca455018",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1823,7 +1823,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "4c072171202741d1cfda48243f5bbccef256be53323f528911c3f70c0f8a7ceb",
+      "sha256": "5202482ce8f8e4a234cf0fd73790488414543f206a0e161ebb5affaaf1889b4c",
       "executable": false
     },
     "playwright.config.js": {
@@ -1915,7 +1915,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6a163fed03317f63264b7c3ccdc6a9ccb04fbf27cc14ee85788322c31f5f76d7",
+      "sha256": "2660caad304efb4416c9700658d29e92250845e33938a6fb596c7138e398861a",
       "executable": false
     },
     "RENDERING.md": {
@@ -2703,7 +2703,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "908b1b785211898535bcb6947e22ebd115b9b3d537a4a78cfbf3a81576ec1107",
+      "sha256": "c69ff696ede8a6c6b6e984ed2b8d092fcf9706d1222660d62bb83a4350305c4e",
       "executable": false
     },
     "scripts/installer/migration-replay.mjs": {
@@ -2855,7 +2855,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "411752e6ae54f579e72101f263bf946bb8d48e24482e277a900531dde2312022",
+      "sha256": "929f65123b174157d50f9c066d0a8b5333bc9fbc0719be558fe0647c7c30b662",
       "executable": false
     },
     "src/base/actor.ts": {

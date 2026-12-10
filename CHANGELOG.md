@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.12 — 2026-12-10
+
+- Mango 0.5.12: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with "This deploy hook does not accept --answers", so nothing was built or uploaded.
+- No migration, no data change and no new setting. Update: move the checkout to v0.5.12, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.5.11: nothing to undo; deploy v0.5.11 from its checkout, without `--answers`.
+
 ## 0.5.11 — 2026-12-10
 
 - `POST /api/rer/owner-claim-status` answers Run Edit Run's signed owner check (Base's door, rer 0.2.223). It was a 404 or a catch-all refusal, so `app.verify_owner` refused every install with `self_host_owner_unverified`.

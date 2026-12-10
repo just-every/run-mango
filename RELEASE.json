@@ -1,10 +1,8 @@
 {
-  "version": "0.5.11",
-  "publicReleaseNotes": "A company can now connect its own agent to Mango. Run Edit Run's owner check was missing, so connecting was refused with self_host_owner_unverified. When the company's setup answers named the newsletter, the owner now opens the desk straight away even with no postal address; sending still waits for it. One migration, 0117_agent_installer_grants.sql, adds an empty table.",
-  "previousVersion": "0.5.10",
+  "version": "0.5.12",
+  "publicReleaseNotes": "Mango 0.5.12: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with \"This deploy hook does not accept --answers\", so nothing was built or uploaded. No migration, no data change and no new setting. Update: move the checkout to v0.5.12, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.5.11: nothing to undo; deploy v0.5.11 from its checkout, without `--answers`.",
+  "previousVersion": "0.5.11",
   "breaking": false,
-  "agentUpdateInstructions": "Move the checkout to v0.5.11, run pnpm install --frozen-lockfile and redeploy with rer deploy for the same environment and private settings. It applies one migration, 0117_agent_installer_grants.sql (one new empty table); put-back is v0.5.10 on the same D1. Then connect the company's agent as usual: app.verify_owner needs the owner claimed with the OWNER_EMAIL and Business trust already in settings, and no new sign-in. An installation whose answers named the newsletter but had no postal address now opens on the desk; add the address in Settings > Sender identity before sending.",
-  "migrations": [
-    "0117_agent_installer_grants.sql"
-  ]
+  "agentUpdateInstructions": "Mango 0.5.12. No migration, no data change and no new setting. Update: move the checkout to v0.5.12, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.5.11: nothing to undo; deploy v0.5.11 from its checkout, without `--answers`.",
+  "migrations": []
 }
