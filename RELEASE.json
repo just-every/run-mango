@@ -1,8 +1,10 @@
 {
-  "version": "0.5.10",
-  "publicReleaseNotes": "A company's agent can do the weekly newsletter work through Mango's door. It can read how the list stands and how past issues did, in counts only. It can draft this week's issue for the owner, and see what still stops a send. The draft waits on the Decision Desk marked with the agent that drafted it. Approving, scheduling and sending stay with the owner. A refused call names the argument to fix. No migrations.",
-  "previousVersion": "0.5.9",
+  "version": "0.5.11",
+  "publicReleaseNotes": "A company can now connect its own agent to Mango. Run Edit Run's owner check was missing, so connecting was refused with self_host_owner_unverified. When the company's setup answers named the newsletter, the owner now opens the desk straight away even with no postal address; sending still waits for it. One migration, 0117_agent_installer_grants.sql, adds an empty table.",
+  "previousVersion": "0.5.10",
   "breaking": false,
-  "agentUpdateInstructions": "Back up D1, R2 and private settings. Merge the release tag while preserving your source changes, src/branding.json and any src/first-run.json content. Run rer install with 0.2.192 and rer deploy with the existing environment and private settings; there are no migrations. A paired agent asks for the new scopes reports:read, campaigns:write and campaigns:read (docs/agents.md). Put-back is v0.5.9 on the same D1.",
-  "migrations": []
+  "agentUpdateInstructions": "Move the checkout to v0.5.11, run pnpm install --frozen-lockfile and redeploy with rer deploy for the same environment and private settings. It applies one migration, 0117_agent_installer_grants.sql (one new empty table); put-back is v0.5.10 on the same D1. Then connect the company's agent as usual: app.verify_owner needs the owner claimed with the OWNER_EMAIL and Business trust already in settings, and no new sign-in. An installation whose answers named the newsletter but had no postal address now opens on the desk; add the address in Settings > Sender identity before sending.",
+  "migrations": [
+    "0117_agent_installer_grants.sql"
+  ]
 }
