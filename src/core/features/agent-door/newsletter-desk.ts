@@ -23,7 +23,7 @@ export function newsletterDesk(platform: Platform) {
       const base = { campaign_id: campaignId, name: revision.name, state: editable.campaign.state, review_url: `${origin}/app/campaigns/${campaignId}/review` }
       if (revision.state !== 'draft') return { ...base, ready_to_approve: false, checks_passed: 0, blockers: [], advisories: [], note: 'Only a draft is reviewed; this campaign is no longer a draft.' }
       const [identity, counts] = await Promise.all([
-        audienceIdentity(platform.database.$client, revision.draftAudienceId),
+        audienceIdentity(platform.database.$client, revision.draftAudienceId, revision),
         authoring.audience({ ...revision, campaignId, channels: ['email'] }),
       ])
       const preview = await approval.preview({ campaignId, revisionId: revision.id, savedAt: revision.updatedAt.getTime() })

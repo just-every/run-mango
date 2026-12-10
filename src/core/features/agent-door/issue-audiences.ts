@@ -14,8 +14,14 @@ export async function draftAudience(db: D1Database, id: string) {
   return db.prepare(`SELECT ${savedSegmentColumns} FROM audience_segments WHERE id=?`).bind(id).first<SavedSegment>()
 }
 
-export async function audienceIdentity(db: D1Database, id: string | null) {
-  if (id === null) return { id, name: null, kind: 'custom' as const }
+/** A draft with no recorded choice (written before 0118, or with no audience_id) is the newsletter list when its rules are. */
+const newsletterRules = (rules: { inclusionRuleJson: string; exclusionRulesJson: string }) => {
+  try { return JSON.stringify(JSON.parse(rules.inclusionRuleJson)) === newsletterInclusionRuleJson && JSON.parse(rules.exclusionRulesJson).length === 0 }
+  catch { return false }
+}
+
+export async function audienceIdentity(db: D1Database, id: string | null, rules: { inclusionRuleJson: string; exclusionRulesJson: string }) {
+  if (id === null) return newsletterRules(rules) ? newsletterAudience(db) : { id, name: null, kind: 'custom' as const }
   if (id === newsletterAudienceId) return newsletterAudience(db)
   const row = await db.prepare('SELECT name FROM audience_segments WHERE id=?').bind(id).first<{ name: string }>()
   return { id, name: row?.name ?? null, kind: 'saved_segment' as const }

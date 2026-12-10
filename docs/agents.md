@@ -55,7 +55,9 @@ in as the owner.
    review page's approval checks. They return:
    - the saved campaign and revision IDs, subject and draft state;
    - the selected audience ID and current name when available, plus counts of
-     candidates, exclusions and eligible email contacts. Counts work before
+     candidates, exclusions and eligible email contacts. A draft with no
+     recorded choice reads as the newsletter list when its conditions are that
+     list's, and otherwise as a `custom` audience with no ID. Counts work before
      a send time is proposed. Zero means the count was computed, while `null`
      means the audience could not be evaluated;
    - whether the draft has a postal address on file;

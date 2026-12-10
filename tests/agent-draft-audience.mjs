@@ -35,7 +35,8 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.equal(error?.field, 'audience_id')
   assert.deepEqual((await call('mango.newsletter.report', {})).issues, report.issues)
 
-  const draftArgs = { ...issueBody, audience_id: newsletter.id, idempotency_key: randomUUID() }
+  // No audience_id: the draft starts on the newsletter list and reads back as it.
+  const draftArgs = { ...issueBody, idempotency_key: randomUUID() }
   const draft = await call('mango.issues.draft', draftArgs)
   const zero = { status: 'ok', candidate_count: 0, excluded_count: 0, eligible_count: 0 }
   assert.equal(draft.saved, true)

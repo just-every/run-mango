@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.13 — 2026-12-10
+
+- A company's agent can choose a draft's audience before any send time is set (CAMP-002, CAMP-004, SEG-001). `mango.audiences.list` (`campaigns:read`) names the newsletter list and the saved segments. `mango.issues.draft` takes an `audience_id` from it; with `campaign_id` and `audience_id` alone it changes only an unsent draft's audience and keeps its content. A saved segment's conditions are copied into the draft, so deleting the segment later does not retarget it. An unknown `audience_id`, or a send time without content, is refused by name. Before, the door had no way to choose an audience and an `audience_id` was dropped without a word.
+- `mango.issues.review` reads back the saved issue: subject, revision, whether a postal address is present, the chosen audience and its candidate, excluded and eligible email counts, alongside the approval checks. A draft with no recorded choice reads back as the newsletter list when its rules are that list's; otherwise as a custom audience.
+- Migration `0118_draft_audience_selection.sql` adds a nullable `draft_audience_id` column to `campaign_revisions`; existing drafts keep their content and rules. Put-back is v0.5.12 on the same D1, which ignores the column.
+
 ## 0.5.12 — 2026-12-10
 
 - Mango 0.5.12: a company's set-up can give its answers to the deploy. `rer deploy --answers FILE` was refused with "This deploy hook does not accept --answers", so nothing was built or uploaded.
