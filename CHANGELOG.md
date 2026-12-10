@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.14 — 2026-12-10
+
+- Discard an unscheduled draft from Campaign Review or through the paired company's `mango.issues.discard` tool (`campaigns:write`). Mango checks the exact saved revision, removes it from Waiting for approval and keeps it in Campaigns history as cancelled (CAMP-001, CAMP-002, SURFACE-002).
+- No migration. Put back by redeploying v0.5.13 on the same D1. Discarded campaigns remain cancelled.
+
 ## 0.5.13 — 2026-12-10
 
 - A company's agent can choose a draft's audience before any send time is set (CAMP-002, CAMP-004, SEG-001). `mango.audiences.list` (`campaigns:read`) names the newsletter list and the saved segments. `mango.issues.draft` takes an `audience_id` from it; with `campaign_id` and `audience_id` alone it changes only an unsent draft's audience and keeps its content. A saved segment's conditions are copied into the draft, so deleting the segment later does not retarget it. An unknown `audience_id`, or a send time without content, is refused by name. Before, the door had no way to choose an audience and an `audience_id` was dropped without a word.

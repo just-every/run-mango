@@ -20,6 +20,7 @@ import { readJson, readParams } from '@/core/api/input';
 import { UnsettledEmailBodyError } from './authoring-content';
 import { campaignStates } from './result-model';
 import { draftCompositionSchema } from './draft-composition';
+import { discardDraft, draftDiscardConflict } from './discard-draft';
 import type { createCampaignService } from './service';
 import { isCalendarDate } from './calendar';
 import { sponsorshipBookingSchema } from './sponsorships';
@@ -185,6 +186,12 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     if ('error' in parsed) return parsed.error;
     const review = await reviewForOperator(parsed.data.id,context.get('operator').id);
     return review ? context.json({ ...subjectTestReport(review, hasPermission(context.get('operator').role, 'report.read')), mediaOrigin }) : context.json({ error: 'not_found' }, 404);
+  });
+  routes.post('/campaigns/:id/discard', async context => {
+    const body = await readJson(context, z.object({revisionId: z.string().min(1).max(200), savedAt: z.number().int().nonnegative()}).strict());
+    if ('error' in body) return body.error;
+    const discarded = await discardDraft(db, context.req.param('id'), body.data, {type: 'operator', id: context.get('operator').id});
+    return discarded ? context.json({status: 'discarded'}) : context.json({error: 'draft_not_discardable', detail: draftDiscardConflict}, 409);
   });
   routes.patch('/campaign-revisions/:id', async (context) => {
     const params = readParams(context, identifier);

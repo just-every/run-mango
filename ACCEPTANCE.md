@@ -720,6 +720,7 @@ Core · published · **partial** · Rules D-1, D-3
 2. An email within BUILD-012’s sent-size limit saves; one above it is refused with its measured size and limit, without truncation.
 3. The composer shows the derived audience summary described by AUD-010 live instead of authoring audience prose; each new saved revision stores it and ignores caller-supplied audience text as authority.
 4. Earlier revisions display the derived summary without rewriting immutable approvals; readiness requires valid structured rules and approval binds the exact saved rules.
+5. An operator with draft access can discard the current saved revision of an unscheduled campaign without a booked sponsor. The campaign leaves the approval queue and remains in history as cancelled, with its saved content and the discard actor and time retained.
 
 **Evidence.** `tests/campaign-authoring/browser.spec.ts` — “[CAMP-002][CAMP-003][CAMP-004][CAMP-005][CAMP-006][CAMP-018][BUILD-002] fresh authoring through actual Worker and D1 at 1440px”
 **Gap.** Asserted: Persisted Campaign name; Persisted Message content; Persisted Links; Persisted Schedule. Unasserted: Persisted Channels; Persisted Audience rule; Persisted Sender identity; Body within sent-size limit saves; Oversized body refused with measured size; Refusal names limit; Oversized body not truncated. Missing public-door journey: the composer derives the live summary, new saved revisions store it and ignore caller prose, and earlier revisions display it without changing immutable approvals; readiness validates structured rules and approval binds the exact saved rules. Missing public-door journey: “Draft editing — complete acceptance”, covering the unasserted outcomes above.
@@ -4725,7 +4726,7 @@ Agent surface · target · **missing** · From new · Cites BASE-AGENT-003, BASE
 **Requirement.** Mango classifies a reversible internal draft or segment change as standard. A call that exposes a message, form, archive issue, report, customer audience or model context outside the business carries external from the recipient or visibility change, including a flow action that will deliver outside.
 
 **Acceptance.**
-1. Saving an internal campaign draft or segment is standard with its changed-item count.
+1. Saving an internal campaign draft or segment, or discarding an unscheduled draft, is standard with its changed-item count.
 2. Sending an email, SMS, test message or push is external with the channel, recipient count and counterparty derived from the addressed records.
 3. Publishing a form, landing page or archive issue is external with public counterparty, while an internal preview of the same revision is standard.
 4. An ad-audience upload, scheduled report delivery or selected model request carries external for the actual receiving service or people.

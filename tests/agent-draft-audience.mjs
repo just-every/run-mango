@@ -83,5 +83,22 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.equal(issue.state, 'draft')
   assert.equal(issue.next_send_at, null)
   assert.equal(issue.results, undefined)
-  console.log('Mango draft audience: zero candidates, exclusions and eligible email contacts; saved segment rules persisted; no address, approval or send step.')
+
+  const discardArgs = { ...campaign, revision_id: review.revision_id, saved_at: review.saved_at, idempotency_key: randomUUID() }
+  const stale = await tool('mango.issues.discard', { ...discardArgs, saved_at: draft.saved_at, idempotency_key: randomUUID() })
+  assert.equal(stale.result?._meta?.['com.runeditrun/error']?.code, 'draft_not_discardable')
+  assert.equal((await native(reviewPath, 200)).revision.state, 'draft')
+  const discarded = await call('mango.issues.discard', discardArgs)
+  assert.deepEqual(discarded, { ...campaign, state: 'cancelled', discarded: true })
+  assert.deepEqual(await call('mango.issues.discard', discardArgs), discarded)
+  const history = await native(reviewPath, 200)
+  assert.equal(history.campaign.state, 'cancelled')
+  assert.equal(history.revision.state, 'discarded')
+  assert.equal(history.revision.emailBody, details.revision.emailBody)
+  assert.equal((await native('/api/campaigns?state=draft', 200)).campaigns.some(row => row.id === draft.campaign_id), false)
+  const receipt = (await call('mango.newsletter.report', {})).issues.find(item => item.campaign_id === draft.campaign_id)
+  assert.equal(receipt.state, 'cancelled')
+  assert.equal(receipt.next_send_at, null)
+  assert.equal(receipt.results, undefined)
+  console.log('Mango draft audience and discard: a stale revision was refused, the saved draft left approval and its content stayed in history.')
 }

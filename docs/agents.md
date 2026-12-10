@@ -17,6 +17,7 @@ in as the owner.
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
+| `mango.issues.discard` | `campaigns:write` | Discards an unscheduled draft | standard | CAMP-001, CAMP-002, SURFACE-002 |
 
 <!-- Tool table generated from agent-surface.json. -->
 
@@ -53,7 +54,7 @@ in as the owner.
    `mango.issues.review` at any later time (its `campaign_id`, or the most
    recently changed draft when left out), run the
    review page's approval checks. They return:
-   - the saved campaign and revision IDs, subject and draft state;
+   - the saved campaign and revision IDs, revision timestamp (`saved_at`), subject and draft state;
    - the selected audience ID and current name when available, plus counts of
      candidates, exclusions and eligible email contacts. A draft with no
      recorded choice reads as the newsletter list when its conditions are that
@@ -67,6 +68,13 @@ in as the owner.
    - how many recipients its configured send steps would reach.
 
    Pass the blockers on to the owner.
+
+5. **Discard a draft if it should never go out.** Pass `campaign_id`,
+   `revision_id` and `saved_at` from `mango.issues.review` to
+   `mango.issues.discard`, with a new `idempotency_key`. The draft leaves
+   **Waiting for approval** and appears as cancelled in campaign history.
+   A draft with a booked sponsor or a campaign with an approved schedule
+   is ineligible. If the draft changed since review, read it again first.
 
 ## What stays with the owner
 

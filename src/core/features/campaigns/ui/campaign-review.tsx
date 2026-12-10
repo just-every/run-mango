@@ -61,11 +61,12 @@ export function CampaignReviewPage() {
   const [validationRequest, setValidationRequest] = useState(0);
   const [testErrors, setTestErrors] = useState<FieldErrors>({});
   const [actionBlockers, setActionBlockers] = useState<ApprovalBlocker[]>();
-  const [busy, setBusy] = useState<'save' | 'approve' | 'test' | 'reload' | 'acknowledge' | undefined>();
+  const [busy, setBusy] = useState<'save' | 'approve' | 'test' | 'reload' | 'acknowledge' | 'discard' | undefined>();
   const [needsCanonicalRead, setNeedsCanonicalRead] = useState(false);
   const [testChannel, setTestChannel] = useState<'email' | 'sms'>('email');
   const [testDestination, setTestDestination] = useState('');
   const [confirmingApproval, setConfirmingApproval] = useState(false);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [recipientLocalReview, setRecipientLocalReview] = useState<RecipientLocalReview>();
   useEffect(()=>{
     if (!testAccess.data) return;
@@ -98,6 +99,8 @@ export function CampaignReviewPage() {
     </section>;
   }
   const editable = revision.state === 'draft' && ['draft','scheduled'].includes(data.campaign.state) && can('draft.write');
+  const discarded = revision.state === 'discarded';
+  const canDiscard = editable && data.campaign.state === 'draft' && !revision.hasSponsorship;
   const savedDraft = toDraftComposition(revision, data.links, data.steps);
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
   const findings = [...(actionBlockers ?? data.blockers), ...(data.checks ?? [])].filter((check, index, all) =>
@@ -268,6 +271,31 @@ export function CampaignReviewPage() {
     } finally {setBusy(undefined);}
   };
 
+  const discard = async () => {
+    if (busy || !canDiscard) return;
+    setBusy('discard');
+    setNotice(undefined);
+    setNoticeKind('error');
+    try {
+      const response = await requestJson<{status?: string; detail?: string}>(`/api/campaigns/${id}/discard`, {
+        method: 'POST', body: JSON.stringify({revisionId: revision.id, savedAt}),
+      });
+      if (response.data.status !== 'discarded') {
+        setNotice(response.data.detail ?? 'Mango could not discard this draft. Reload the campaign before trying again.');
+      } else {
+        setDraft(savedDraft);
+        replace({...data, campaign: {...data.campaign, state: 'cancelled'}, revision: {...revision, state: 'discarded'}});
+        setNeedsCanonicalRead(false);
+        void reload();
+      }
+    } catch {
+      setNotice('Mango could not confirm the discard. Reload the campaign before trying again.');
+    } finally {
+      setConfirmingDiscard(false);
+      setBusy(undefined);
+    }
+  };
+
   return (
     <div className="page-flow review-page">
       <FollowupParent campaignId={id} />
@@ -282,6 +310,13 @@ export function CampaignReviewPage() {
         {recipientLocal ? recipientLocalReview?.checks.map(check => <p key={check.detail}>{check.detail}</p>) : null}
         <div className="detail-actions"><button className="secondary-action" type="button" onClick={() => setConfirmingApproval(false)}>Keep reviewing</button><button className="primary-action" type="button" disabled={Boolean(busy) || dirty || approvalBlocked} onClick={() => {setConfirmingApproval(false); void action('approve');}}>Approve &amp; schedule</button></div>
       </Modal>
+      <Modal open={confirmingDiscard} onClose={() => {if (!busy) setConfirmingDiscard(false);}} title="Discard this draft?"
+        description={`Mango will remove “${revision.name}” from Waiting for approval and keep the saved draft in Campaigns history.${dirty ? ' Your unsaved changes will be lost.' : ''}`}>
+        <div className="detail-actions">
+          <button className="secondary-action" type="button" disabled={Boolean(busy)} onClick={() => setConfirmingDiscard(false)}>Keep draft</button>
+          <button className="danger-action--line" type="button" disabled={Boolean(busy)} onClick={() => void discard()}>{busy === 'discard' ? 'Discarding…' : 'Discard draft'}</button>
+        </div>
+      </Modal>
       <header className="page-head review-heading">
         <div className="page-head__text">
           <Link className="back-link" to="/app/campaigns">
@@ -293,6 +328,7 @@ export function CampaignReviewPage() {
         </div>
         {<div className="page-head__actions review-heading__actions">
           <DuplicateCampaign campaignId={id} disabled={dirty||Boolean(busy)}/>
+          {canDiscard ? <button className="danger-action--line" type="button" disabled={Boolean(busy) || needsCanonicalRead} onClick={() => setConfirmingDiscard(true)}>Discard draft</button> : null}
           {editable ? <button className="secondary-action" type="button" disabled={Boolean(busy) || dirty || needsCanonicalRead} onClick={() => void recheck()}>{busy === 'reload' ? 'Checking…' : sourceBlocked ? 'Recheck sources' : 'Refresh audience and checks'}</button> : null}
           {editable ? <button className="primary-action" type="button" aria-describedby={!dirty && blockingFindings.length ? 'approval-blocked-reason' : undefined} onClick={() => dirty ? (document.getElementById('campaign-composer') as HTMLFormElement | null)?.requestSubmit() : recipientLocal ? void recheck(true) : setConfirmingApproval(true)} disabled={Boolean(busy) || (!dirty && (approvalBlocked || !can('campaign.approve')))}>
             {busy === 'save' ? 'Saving…' : busy === 'approve' ? 'Checking…' : dirty ? 'Save changes' : can('campaign.approve') ? 'Approve & schedule' : 'Save changes'}
@@ -300,6 +336,7 @@ export function CampaignReviewPage() {
           {data.results ? <Link className="primary-action" to="/app/campaigns/$id/scheduled" params={{id}}>View schedule and results</Link> : null}
         </div>}
       </header>
+      {discarded ? <p className="action-notice" role="status">Draft discarded. The saved draft is in Campaigns history.</p> : null}
       <CampaignAttributionSummary attribution={data.attribution} version={revision.version}/>
       {editable && blockingFindings.length ? <p id="approval-blocked-reason" className="notice-note" role="status">Approval blocked: {approvalFindingDescription(blockingFindings[0])}{blockingFindings.length > 1 ? ` Review all ${blockingFindings.length} blocking checks below.` : ''}</p> : null}
       {dirty ? <div className="unsaved-notice" role="status"><span>Unsaved changes. Save before approving.</span><button type="button" className="text-link" disabled={Boolean(busy)} onClick={() => {setDraft(savedDraft); setNotice(undefined);}}>Discard changes</button></div> : null}
@@ -311,8 +348,8 @@ export function CampaignReviewPage() {
         <button className="secondary-action" type="button" onClick={() => void recover()} disabled={Boolean(busy) || dirty}>Reload saved revision</button>
       </section> : null}
       {editable && revision.subjectTest && <SubjectTestSummary test={revision.subjectTest} />}
-      <ApprovalCheckList checks={findings} onAcknowledge={can('campaign.approve') ? check => void acknowledge(check) : undefined} acknowledgementDisabled={Boolean(busy) || dirty || needsCanonicalRead} title="Approval checks" eyebrow="Saved revision" emptyMessage="Approval will check this saved revision and current consent." />
-      <BlockedLinkHosts campaignId={id} blockedHosts={data.blockedHosts} findings={findings} links={data.links} canAllow={can('campaign.approve')} disabled={Boolean(busy) || dirty || needsCanonicalRead} onAllowed={async () => {await reload(); setActionBlockers(undefined);}} />
+      {!discarded && <ApprovalCheckList checks={findings} onAcknowledge={can('campaign.approve') ? check => void acknowledge(check) : undefined} acknowledgementDisabled={Boolean(busy) || dirty || needsCanonicalRead} title="Approval checks" eyebrow="Saved revision" emptyMessage="Approval will check this saved revision and current consent." />}
+      {!discarded && <BlockedLinkHosts campaignId={id} blockedHosts={data.blockedHosts} findings={findings} links={data.links} canAllow={can('campaign.approve')} disabled={Boolean(busy) || dirty || needsCanonicalRead} onAllowed={async () => {await reload(); setActionBlockers(undefined);}} />}
       <p className="saved-audience-summary notice-note"><strong>Saved audience:</strong> {revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)}</p>
       <SaveCampaignTemplate key={revision.id} revisionId={revision.id} name={revision.name} disabled={dirty||needsCanonicalRead||Boolean(busy)}/>
       <CampaignRecurrence campaignId={id} revision={revision} steps={data.steps} disabled={dirty||needsCanonicalRead||Boolean(busy)} />

@@ -122,7 +122,7 @@ export function requiredPermission(method: string, path: string): Capability {
     || /^\/api\/campaigns\/[^/]+(?:\/(?:review|followup|followup-parent|publications))?$/.test(p)
     || /^\/api\/proposals\/[^/]+$/.test(p))) return 'campaign.read';
   if (verb === 'POST' && (p === '/api/campaigns' || p === '/api/proposals/generate'
-    || /^\/api\/campaigns\/[^/]+\/(?:edit-schedule|followup|duplicate)$/.test(p)
+    || /^\/api\/campaigns\/[^/]+\/(?:edit-schedule|followup|duplicate|discard)$/.test(p)
     || /^\/api\/proposals\/[^/]+\/(?:dismiss|adopt)$/.test(p))) return 'draft.write';
   if (/^\/api\/imported-history(?:\/|$)/.test(p)) return 'audience.import';
   if (/^\/api\/flows\/[^/]+\/(?:activate|pause|resume|stop)$/.test(p) && !read) return 'flow.activate';

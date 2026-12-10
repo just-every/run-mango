@@ -31,7 +31,7 @@ export function newsletterDesk(platform: Platform) {
       const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)
         .map(check => ({ check: check.kind, says: approvalFindingDescription(check), ...(check.blocking ? { next_step: findingNextStep(check.kind) } : {}) }))
       const blockers = findings(check => check.blocking)
-      return { ...base, revision_id: revision.id, subject: revision.emailSubject, postal_address_present: Boolean(revision.physicalAddress.trim()),
+      return { ...base, revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, postal_address_present: Boolean(revision.physicalAddress.trim()),
         audience: { ...identity, status: counts.status, candidate_count: counts.candidateCount, excluded_count: counts.excludedCount, eligible_count: counts.eligibleCount },
         ready_to_approve: blockers.length === 0,
         checks_passed: preview.checks.filter(check => check.status === 'passed' && !check.blocking).length,

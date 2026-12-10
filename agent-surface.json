@@ -70,6 +70,19 @@
       "clauses": [
         "CAMP-004"
       ]
+    },
+    {
+      "name": "mango.issues.discard",
+      "scope": "campaigns:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CAMP-001",
+        "CAMP-002",
+        "SURFACE-002"
+      ]
     }
   ],
   "notTools": [
@@ -148,6 +161,23 @@
       "id": "review-issue",
       "tool": "mango.issues.review",
       "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "discard-issue",
+      "tool": "mango.issues.discard",
+      "args": {
+        "campaign_id": { "$from": "draft-issue", "pointer": "/campaign_id" },
+        "revision_id": { "$from": "draft-issue", "pointer": "/revision_id" },
+        "saved_at": { "$from": "draft-issue", "pointer": "/saved_at" }
+      },
       "expect": [
         {
           "class": "standard",

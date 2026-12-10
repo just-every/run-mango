@@ -1,10 +1,8 @@
 {
-  "version": "0.5.13",
-  "publicReleaseNotes": "Mango 0.5.13: a company's agent can choose who a draft newsletter issue goes to, before any send time is set. `mango.audiences.list` names the newsletter list and the saved segments; `mango.issues.draft` takes an `audience_id` from it, and `campaign_id` with `audience_id` alone changes only an unsent draft's audience. `mango.issues.review` reads back the saved issue, the chosen audience and its candidate, excluded and eligible email counts. Before, the door had no way to choose an audience and an `audience_id` was dropped without a word. A draft with no recorded choice reads back as the newsletter list when its rules are that list's. Approving, scheduling and sending stay with the owner. One migration, 0118_draft_audience_selection.sql, adds an empty column.",
-  "previousVersion": "0.5.12",
+  "version": "0.5.14",
+  "publicReleaseNotes": "Discard an unscheduled draft from Campaign Review or with mango.issues.discard. It leaves Waiting for approval and appears as cancelled in Campaigns history, with its saved content and discard actor retained.",
+  "previousVersion": "0.5.13",
   "breaking": false,
-  "agentUpdateInstructions": "Mango 0.5.13. Move the checkout to v0.5.13, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. It applies one migration, 0118_draft_audience_selection.sql (a nullable draft_audience_id column on campaign_revisions; existing rows keep their data and read as no recorded choice). A paired agent needs no new scope: the audience list is campaigns:read and the selection is campaigns:write. Put-back is v0.5.12 on the same D1: deploy v0.5.12 from its checkout; it ignores the added column and nothing is undone.",
-  "migrations": [
-    "0118_draft_audience_selection.sql"
-  ]
+  "agentUpdateInstructions": "Move the checkout to v0.5.14, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. The manager’s existing campaigns:write scope covers mango.issues.discard. No migrations. Put back by deploying v0.5.13 from its checkout on the same D1. Discarded campaigns remain cancelled.",
+  "migrations": []
 }
