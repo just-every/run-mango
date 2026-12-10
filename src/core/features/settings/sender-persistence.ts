@@ -27,12 +27,15 @@ export async function loadSenderSettings(platform: SenderPlatform): Promise<Send
   return platform.config.mailSender;
 }
 
-/** The desk opens once the owner has saved a sender profile, or the installation came with a complete identity.
- * A saved profile may still lack the postal address: sending waits for it, nothing else does. */
+/** The desk opens once the owner has saved a sender profile, the installation came with a complete identity, or the
+ * company's setup answers named one. A saved or company profile may still lack the postal address: sending waits for
+ * it, nothing else does. */
 export async function senderSetupComplete(platform: SenderPlatform): Promise<boolean> {
   const identity = await loadSenderSettings(platform);
   if (senderIdentitySchema.safeParse(identity).success) return true;
-  return Boolean(await platform.database.$client.prepare(`SELECT 1 AS saved FROM sender_settings WHERE id = 'business'`).first());
+  const {$client: db} = platform.database;
+  if (await db.prepare(`SELECT 1 AS saved FROM sender_settings WHERE id = 'business'`).first()) return true;
+  return Boolean(await loadNewsletterFirstContent(db)) && senderProfileSchema.safeParse(identity).success;
 }
 
 /** Why this installation cannot send email yet, in the owner's words, or undefined when it can try. */

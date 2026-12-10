@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.11 — 2026-12-10
+
+- `POST /api/rer/owner-claim-status` answers Run Edit Run's signed owner check (Base's door, rer 0.2.223). It was a 404 or a catch-all refusal, so `app.verify_owner` refused every install with `self_host_owner_unverified`.
+- The desk opens on the sender profile the company's setup answers named, with or without the postal address; sending still waits for the address. Before, an owner whose answers had no address was sent to `/setup`. Without answers, `/setup` asks as before.
+- Takes rer 0.2.223 and Base's matching agent door. Migration `0117_agent_installer_grants.sql` adds the door's installer-grant table, which stays empty and out of exports; put-back is v0.5.10 on the same D1.
+
 ## 0.5.10 — 2026-12-10
 
 A company's agent can do the weekly newsletter work through Mango's door. Before this, the door had one tool, `mango.setup.status`.
