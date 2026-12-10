@@ -14,6 +14,7 @@ in as the owner.
 | --- | --- | --- | --- | --- |
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
 | `mango.newsletter.report` | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
+| `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
 
@@ -28,11 +29,19 @@ in as the owner.
    appear only as an estimate, and only when the owner turned open tracking
    on. Results are counts: no subscriber address or name leaves Mango through
    this door.
-2. **Draft this week's issue.** Call `mango.issues.draft` with a `subject` and
+2. **Choose an audience.** Call `mango.audiences.list` to get the IDs and names
+   of the newsletter list and saved segments. An audience can be empty.
+3. **Draft this week's issue.** Call `mango.issues.draft` with a `subject` and
    an HTML `body_html` written from what the company shipped. You can add a
    `preheader`. Mango adds the postal address and unsubscribe footer, and
    writes the plain-text part. `{{displayName | fallback: there}}` greets a
    subscriber by name.
+   - Pass the chosen `audience_id`. Mango copies a saved segment's conditions
+     into the draft. Changes to the saved segment do not change those conditions.
+     Without an `audience_id`, an existing draft keeps its audience and a
+     new one starts with newsletter subscribers.
+   - To select an audience for an existing issue without changing its content
+     or timing, pass just the `campaign_id` and `audience_id`.
    - To propose a send time, give `send_at` as `YYYY-MM-DDTHH:MM` in the
      newsletter's time zone and `why_this_time`. It sends only once the owner
      approves.
@@ -40,14 +49,20 @@ in as the owner.
    - The draft waits on the owner's **Decision Desk** under **Waiting for
      approval**, marked "Drafted by" your agent. Its review page and Activity
      name your agent too.
-3. **See what still stops a send.** The draft's result, and
+4. **Read back the draft and its audience.** The draft's result, and
    `mango.issues.review` at any later time (its `campaign_id`, or the most
    recently changed draft when left out), run the
    review page's approval checks. They return:
+   - the saved campaign and revision IDs, subject and draft state;
+   - the selected audience ID and current name when available, plus counts of
+     candidates, exclusions and eligible email contacts. Counts work before
+     a send time is proposed. Zero means the count was computed, while `null`
+     means the audience could not be evaluated;
+   - whether the draft has a postal address on file;
    - each blocker in plain words, with its next step;
    - the advisories;
    - how many checks passed;
-   - how many subscribers the issue would reach.
+   - how many recipients its configured send steps would reach.
 
    Pass the blockers on to the owner.
 

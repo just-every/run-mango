@@ -59,11 +59,12 @@ function draftGuard(revisionId: string, savedAt: Date) {
   )`;
 }
 
-function revisionUpdate(composition: DraftComposition, updatedAt: Date, revisionId: string, savedAt: Date, actorId?: string) {
+function revisionUpdate(composition: DraftComposition, updatedAt: Date, revisionId: string, savedAt: Date, actorId?: string, draftAudienceId?: string | null) {
   const fields = (Object.keys(revisionColumns) as MutableRevisionField[]).flatMap((field) =>
     composition[field] === undefined ? [] : [[revisionColumns[field],
       field === 'subjectTest' && composition.subjectTest !== null ? JSON.stringify(composition.subjectTest) : composition[field]] as const],
   );
+  if (draftAudienceId !== undefined) fields.push(['draft_audience_id', draftAudienceId]);
   const assignments = [...fields.map(([column]) => `${column} = ?`), 'updated_at = MAX(updated_at + 1, ?)', 'last_editor_operator_id = ?'];
   const values = [...fields.map(([, value]) => value), updatedAt.getTime(), actorId ?? null];
   return {
@@ -148,10 +149,10 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       return row?read(row.id):undefined;
     },
     editSchedule:(campaignId:string,composition:DraftComposition,operatorId:string)=>editSchedule(database,campaignId,composition,operatorId,sizeOptions),
-    createDraft: (composition: DraftComposition, operatorId: string) => createDraft(database, composition, operatorId, undefined, sizeOptions),
+    createDraft: (composition: DraftComposition, operatorId: string, draftAudienceId?: string) => createDraft(database, composition, operatorId, undefined, sizeOptions, undefined, draftAudienceId),
 
     async saveDraft(id: string, composition: DraftComposition, updatedAt: Date, deferRead = false, actorId?: string,
-      sponsorship?: { booking: SponsorshipBooking; actorId: string }) {
+      sponsorship?: { booking: SponsorshipBooking; actorId: string }, draftAudienceId?: string) {
       // Saving uses raw persisted authority, never the display-only claim projection.
       const storedRevision = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,id),
         extras:{
@@ -289,7 +290,10 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         prepare(`INSERT INTO campaign_templates(id,name,composition_json,created_by,updated_by,created_at,updated_at)
           SELECT ?,?,?,?,?,?,? WHERE ${guard} ON CONFLICT(id) DO NOTHING`,templateId,source.name,JSON.stringify(value),actorId,actorId,updatedAt.getTime(),updatedAt.getTime());
       }
-      const update = revisionUpdate(composition, updatedAt, id, storedRevision.updatedAt, actorId);
+      const audienceChanged = composition.inclusionRuleJson !== storedRevision.inclusionRuleJson
+        || composition.exclusionRulesJson !== storedRevision.exclusionRulesJson;
+      const update = revisionUpdate(composition, updatedAt, id, storedRevision.updatedAt, actorId,
+        draftAudienceId ?? (audienceChanged ? null : undefined));
       const updateIndex = statements.length;
       prepare(update.sql + bookingGuard, ...update.values);
       if (sponsorship) {

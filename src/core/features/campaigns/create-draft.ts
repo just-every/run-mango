@@ -38,12 +38,16 @@ export const createDraftSchema = z.union([
     .transform(value => ({ mode: 'composition' as const, ...value })),
 ]);
 
+export const newsletterInclusionRuleJson = JSON.stringify({
+  version: 1, operator: 'all', predicates: [{ sourceType: 'contact', field: 'emailStatus', comparator: 'eq', value: 'subscribed' }],
+});
+
 /** A single transaction creates authored content; it never approves or queues it. */
 /** `alongside` adds statements that must commit in the same batch as the new draft. */
 export async function createDraft(database: Database, composition: DraftComposition, actorId: string,
   alongside: (draft: {campaignId: string; revisionId: string; createdAt: Date}) => BatchItem<'sqlite'>[] = () => [],
-  sizeOptions: EmailSizeOptions = {}, origin?: { dormancyPolicyJson: string }) {
-  const parsed = normalizeAuthoredContent({name:'Untitled campaign', emailSubject:'', emailBody:'', emailText:'', senderName:'', fromEmail:'', replyToEmail:'', physicalAddress:'', messageCategory:'newsletter', inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType:'contact',field:'emailStatus',comparator:'eq',value:'subscribed'}]}), ...draftCompositionSchema.parse(composition)});
+  sizeOptions: EmailSizeOptions = {}, origin?: { dormancyPolicyJson: string }, draftAudienceId?: string) {
+  const parsed = normalizeAuthoredContent({name:'Untitled campaign', emailSubject:'', emailBody:'', emailText:'', senderName:'', fromEmail:'', replyToEmail:'', physicalAddress:'', messageCategory:'newsletter', inclusionRuleJson:newsletterInclusionRuleJson, ...draftCompositionSchema.parse(composition)});
   const now = new Date(), campaignId = ulid(), revisionId = ulid();
   const ruleJson = {inclusionRuleJson: parsed.inclusionRuleJson!, exclusionRulesJson: parsed.exclusionRulesJson ?? '[]'};
   const rules = parseStructuredRules(ruleJson.inclusionRuleJson, ruleJson.exclusionRulesJson);
@@ -55,7 +59,7 @@ export async function createDraft(database: Database, composition: DraftComposit
     subjectTest:parsed.subjectTest, emailBody:parsed.emailBody!,emailText:parsed.emailText!,preheader:parsed.preheader ?? '',smsBody:parsed.smsBody ?? '',
     senderName:parsed.senderName!,fromEmail:parsed.fromEmail!,replyToEmail:parsed.replyToEmail!,smsSender:parsed.smsSender ?? '',
     physicalAddress:parsed.physicalAddress!,messageCategory:parsed.messageCategory!,audienceRule:summarizeAudienceRules(activity.rules.inclusionRuleJson, activity.rules.exclusionRulesJson),
-    ...activity.rules,sourceTypesJson:JSON.stringify(rules.sourceTypes),
+    ...activity.rules,draftAudienceId,sourceTypesJson:JSON.stringify(rules.sourceTypes),
     authoredExclusionReasonsJson:JSON.stringify(rules.exclusions.map(rule=>rule.reason)),
     trackingEnabled:parsed.trackingEnabled ?? false,lastEditorOperatorId:origin ? null : actorId,createdAt:now,updatedAt:now };
   await savedEmailSize(database, revision, sizeOptions);

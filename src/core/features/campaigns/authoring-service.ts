@@ -42,7 +42,7 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       return {kind:'draft' as const,...await composition.createDraft({...defaults(),name:source.title,emailBody:source.emailBody,inclusionRuleJson:source.inclusionRuleJson},operatorId)};
     },
     defaults: () => ({timezone, sender:defaults()}),
-    create: (draft: DraftComposition, operatorId: string) => composition.createDraft({...defaults(), ...draft}, operatorId),
+    create: (draft: DraftComposition, operatorId: string, draftAudienceId?: string) => composition.createDraft({...defaults(), ...draft}, operatorId, draftAudienceId),
     dismiss: async (id:string, operatorId:string, reason:string) => {
       if(!reason.trim()) return false;
       const repository=createProposalRepository(platform.database);
@@ -50,7 +50,7 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       return repository.transition(id,'dismissed',operatorId,reason,new Date());
     },
     adopt: (id: string, operatorId: string) => adoptProposal(platform.database, id, operatorId, defaults(),{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true}),
-    async audience(draft: {campaignId?:string;messageCategory?:string; senderName?:string; inclusionRuleJson:string; exclusionRulesJson:string; channels:('email'|'sms')[]; stepCounts?:{email:number;sms:number}}) {
+    async audience(draft: {campaignId?:string;messageCategory?:string; senderName?:string; dormancyPolicyJson?:string; inclusionRuleJson:string; exclusionRulesJson:string; channels:('email'|'sms')[]; stepCounts?:{email:number;sms:number}}) {
       const unavailableCounts = {candidateCount:null, excludedCount:null, eligibleCount:null, channelCounts:null};
       const channels = [...new Set(draft.channels)];
       // Existing channel-only API clients request one step for each selected channel.

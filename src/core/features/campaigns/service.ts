@@ -145,8 +145,8 @@ export function createCampaignService(
       return { ...detail, checks, smsPreview, blockedHosts: blockedHosts ?? [], blockers: blockers.filter(blocker=>required.has(blocker.kind)) };
     },
 
-    updateDraft(id: string, composition: DraftComposition, deferRead: boolean, actorId: string) {
-      return compositionRepository.saveDraft(id, composition, new Date(), deferRead, actorId);
+    updateDraft(id: string, composition: DraftComposition, deferRead: boolean, actorId: string, draftAudienceId?: string) {
+      return compositionRepository.saveDraft(id, composition, new Date(), deferRead, actorId, undefined, draftAudienceId);
     },
 
     async approvalBlockers(id: string) {

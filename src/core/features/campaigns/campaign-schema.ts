@@ -40,6 +40,7 @@ export const campaignRevisions = sqliteTable(
     dormancyPolicyJson: text('dormancy_policy_json').notNull().default('{"enabled":true,"windowDays":365,"includeOpenOnly":false}'),
     inclusionRuleJson: text('inclusion_rule_json').notNull(),
     exclusionRulesJson: text('exclusion_rules_json').notNull(),
+    draftAudienceId: text('draft_audience_id'),
     authoredExclusionReasonsJson: text('authored_exclusion_reasons_json').notNull().default('[]'),
     sourceTypesJson: text('source_types_json').notNull(),
     trackingEnabled: integer('tracking_enabled', { mode: 'boolean' }).notNull(),

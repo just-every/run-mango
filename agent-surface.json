@@ -36,6 +36,18 @@
       ]
     },
     {
+      "name": "mango.audiences.list",
+      "scope": "campaigns:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CAMP-002",
+        "SEG-001"
+      ]
+    },
+    {
       "name": "mango.issues.draft",
       "scope": "campaigns:write",
       "readOnly": false,
@@ -103,13 +115,25 @@
       ]
     },
     {
+      "id": "list-audiences",
+      "tool": "mango.audiences.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "draft-issue",
       "tool": "mango.issues.draft",
       "args": {
         "subject": "What shipped this week",
         "body_html": "<h1>What shipped this week</h1><p>Hi {{displayName | fallback: there}},</p><ul><li>Agents can draft the weekly issue.</li></ul>",
-        "send_at": "2030-01-10T09:00",
-        "why_this_time": "Thursday morning, after the week's releases."
+        "audience_id": "newsletter"
       },
       "expect": [
         {
@@ -135,6 +159,7 @@
     }
   ],
   "verification": {
+    "journey": "tests/agent-draft-audience.mjs",
     "owner": {
       "bindings": {
         "RER_MANAGEMENT_ORIGIN": "issuer",

@@ -824,6 +824,12 @@
       "name": "core-0117_agent_installer_grants.sql",
       "sha256": "9fe617e3df02d7d9ac895376e509b206449c9ce0661529f2825b38c086c0a8a6",
       "sql": "-- Installer-issued agent grants: the installing agent's own scoped, revocable grant, minted under install\n-- authority (a key ring only the deployer can set). Installation authority: never archived, exported or restored.\nCREATE TABLE IF NOT EXISTS agent_door_installer_grants (\n  id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, request_jti TEXT NOT NULL UNIQUE, kid TEXT NOT NULL,\n  agent TEXT NOT NULL, agent_name TEXT NOT NULL, job TEXT NOT NULL, scopes TEXT NOT NULL, sponsor TEXT NOT NULL,\n  issued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT, revoked_person TEXT\n);\nCREATE INDEX IF NOT EXISTS agent_door_installer_grants_agent ON agent_door_installer_grants(agent,job);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0118_draft_audience_selection.sql",
+      "sha256": "cde6af28483baf0138fbaba9ce12f1b2447b2652ce9c3d0fa35361ac16cd03c5",
+      "sql": "ALTER TABLE campaign_revisions ADD COLUMN draft_audience_id TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

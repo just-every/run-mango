@@ -18,11 +18,11 @@ function recipientLocalReviewDigest(snapshot: CampaignRevisionSnapshot, checks: 
 
 export function createApprovalService(runtime: LifecycleRuntime, repository: LifecycleRepository) {
   return {
-    async preview(input: {campaignId: string; revisionId: string; now?: Date}) {
+    async preview(input: {campaignId: string; revisionId: string; now?: Date; savedAt?: number}) {
       const now = input.now ?? new Date();
       const snapshot = await repository.readRevisionSnapshot(input.campaignId, input.revisionId);
       if (!snapshot) return {kind: 'not_found' as const};
-      if (snapshot.revision.state !== 'draft') return {kind: 'conflict' as const};
+      if (snapshot.revision.state !== 'draft' || input.savedAt !== undefined && snapshot.revision.updatedAt.getTime() !== input.savedAt) return {kind: 'conflict' as const};
       const {candidates, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
       const incumbentHeldCount=await incumbentReliance(runtime.platform.database.$client,candidates,now);
       const channelCounts = personalisationUsage.map(usage => ({...usage, recipientStepCount: snapshot.steps.filter(step => step.channel === usage.channel).length * candidates.filter(candidate => candidate.channels[usage.channel]).length}));

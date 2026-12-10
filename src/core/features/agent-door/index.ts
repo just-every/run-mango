@@ -9,9 +9,10 @@ import { newsletterDesk, type NewsletterDesk } from './newsletter-desk.ts'
 import { issueDraft } from './issue-draft.ts'
 import { issueReview } from './issue-review.ts'
 import { newsletterReport } from './newsletter-report.ts'
+import { issueAudiences } from './issue-audiences.ts'
 
 /** What a company's agent reads first: what Mango is for, the routine work it does here, where that work waits, and the guide. */
-const instructions = (origin: string) => `the company's email newsletter: its subscriber list, the issues it writes, and how they did. Routine work: each week read how the list and past issues did (mango.newsletter.report), then draft this week's issue from what the company shipped (mango.issues.draft with a subject and HTML body, and a proposed send time if you have one), and read what still stops it from sending (mango.issues.review). Drafts wait for the owner on Mango's Decision Desk under "Waiting for approval"; approving, scheduling and sending are the owner's, and so are the mail provider, the postal address and sender checks. Results are counts; no subscriber address leaves Mango through this door. Guide: ${origin}/docs/agents. Its tools are for the marketing specialist.`
+const instructions = (origin: string) => `the company's email newsletter: its subscriber list, the issues it writes, and how they did. Routine work: read how the list and past issues did (mango.newsletter.report), find the audience (mango.audiences.list), then draft this week's issue from what the company shipped (mango.issues.draft with a subject, HTML body and audience_id). Read back the issue, audience counts and blockers (mango.issues.review). Drafts wait for the owner on Mango's Decision Desk under "Waiting for approval"; approving, scheduling and sending are the owner's, and so are the mail provider, the postal address and sender checks. Results include counts; no subscriber address leaves Mango through this door. Guide: ${origin}/docs/agents. Its tools are for the marketing specialist.`
 
 export async function agentResponse(request: Request, bindings: AppBindings, platform: Platform): Promise<Response | null> {
   const { pathname } = new URL(request.url)
@@ -50,7 +51,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
   const work = () => desk ??= newsletterDesk(platform)
   return createAgentDoor({
     seed: 'mango', name: branding.name, specialist: 'marketing', instructions: instructions(origin), db: env.DB, origin, trust,
-    capabilities: CORE_CAPABILITIES, tools: [setupStatus, newsletterReport(work), issueDraft(work), issueReview(work)],
+    capabilities: CORE_CAPABILITIES, tools: [setupStatus, newsletterReport(work), issueAudiences, issueDraft(work), issueReview(work)],
     notTools: [{ clauses: ['MAIL-001'], reason: 'installation' }],
     people: {
       ...native,

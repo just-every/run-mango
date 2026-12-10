@@ -6,8 +6,8 @@ export function issueReview(desk: () => NewsletterDesk) {
   return defineTool({
     name: 'mango.issues.review',
     title: 'Review what stops a send',
-    description: 'Run a draft\'s approval checks, as the owner\'s review page does, and read what still stops it from being approved and sent: '
-      + 'each blocker in plain words with its next step, the advisories, how many checks passed and how many subscribers it would reach. '
+    description: 'Read a draft’s saved issue and audience, even without a send time. Audience counts show the candidates, exclusions and eligible email contacts; counts are null if the audience cannot be evaluated. '
+      + 'Run the owner’s approval checks and read each blocker with its next step, advisories and how many checks passed. '
       + 'Blockers such as the mail provider, the postal address and sender verification are the owner\'s to clear. Changes nothing the owner wrote.',
     scope: 'campaigns:read',
     readOnly: true,

@@ -4,5 +4,8 @@
   "previousVersion": "0.5.11",
   "breaking": false,
   "agentUpdateInstructions": "Mango 0.5.12. No migration, no data change and no new setting. Update: move the checkout to v0.5.12, run `pnpm install --frozen-lockfile`, then the same `rer deploy` command the installation uses. Put-back to v0.5.11: nothing to undo; deploy v0.5.11 from its checkout, without `--answers`.",
-  "migrations": []
+  "migrations": [],
+  "pendingChanges": [
+    "CAMP-002, CAMP-004, SEG-001: a newsletter agent can select the newsletter list or a saved segment for a draft and read email audience counts before any send time is set. Migration 0118_draft_audience_selection records the selection alongside the copied conditions."
+  ]
 }
