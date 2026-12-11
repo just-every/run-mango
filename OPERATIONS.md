@@ -42,6 +42,18 @@ Settings normally emails a sender check to the signed-in operator, who confirms 
 
 ## Deployment
 
+### Hosted Worker recovery
+
+This supersedes earlier Mango rollback instructions, including those in signed releases. Redeploying v0.5.13 from an old checkout can reinstate stale secrets. Never redeploy an old checkout, switch versions manually or detach queue consumers by hand.
+
+- Before upgrading and before every hosted mutation, retry or restore, verify that the first `rer` on the actual job’s PATH is a released launcher qualified to check secret inheritance. A checkout pin alone is insufficient.
+- Use only a supported recovery path after a completed deployment. Match the receipt to this environment’s serving Worker and the recorded predecessor to the intended signed source and exact prior Worker version ID. Require the upload acknowledgement to prove all secrets were inherited without replacement across that exact pair. On every attempt, confirm the versions are adjacent in provider history, settings and bindings are unchanged, resources and queue consumers still match, and the prior Worker supports the current D1 schema.
+- Never restore a previous Worker using a pre-fix receipt with unreadable secrets, even if you believe nothing changed. Installing a newer launcher cannot supply missing proof. If any check fails or is uncertain, including on a partial retry, stop. Preserve the serving Worker, settings, D1, R2, queued jobs, receipt, journal and private backups. Refer privately to the deployment maintainer.
+
+Discarded campaigns stay cancelled. A Worker return must never rewind campaign history or replay sends. Local restore drills in an empty checkout are separate.
+
+### Deploy Mango
+
 `rer deploy --environment production --dry-run` validates/builds locally without provider requests. The pinned rer deploy command provisions the Worker, automatically claims the first owner through native bootstrap, then removes the one-time setup token from the Worker. Mango forwards the managed-owner contract to rer, so rer owns the first claim and token retirement. Repeat deployment keeps the existing owner. These are the deploy command responsibilities; local dry-run evidence does not certify hosted provisioning, owner claim, token retirement or provider delivery. The following recipe supplies the actual deploy inputs for Free and Assisted hosting with your own provider; Managed hosting supplies its relay mail configuration through Run Edit Run. No separate owner claim command is required.
 
 1. Create a private deployment input file once, from the repository root:
@@ -89,7 +101,7 @@ If hosted sign-in email fails, correct the mail connection in Configure and requ
 
 To remove a deployment and everything rer created for it (Worker, D1, R2, Queue), run `rer deploy --environment "$MANGO_DEPLOY_ENV" --remove --yes`; rer reads back that each is gone and touches nothing else. Export data first if you want to keep it.
 
-For an update, preserve private inputs, the deploy receipt and your data backups, then run:
+For a forward update, first check the launcher as described in [Hosted Worker recovery](#hosted-worker-recovery). Preserve private inputs, the deploy receipt and your data backups, then run:
 
 ```sh
 git pull --ff-only
@@ -198,7 +210,7 @@ The authenticated transfer API enforces maintenance: product reads/writes and sc
 
 Signed `/auth/owner-claim` admission binds trusted issuer/key, management origin, installation, configured app origin and owner email. Ordinary Base auth owns the one-time transaction and native session. Existing claimed installations cannot create another first owner. Only an active native owner receives an editor grant for the exact management origin/installation; anonymous visitors receive no widget. Logout, session loss or expiry revokes it. Route leaves apply compiled visual edits after hydration.
 
-Managed delivery uses the pinned trusted workflow's project build profile. Hosted admission and publication require separate authorization and verification; local verification is not hosted acceptance. Migrations 0028–0030 contain owner-claim and import staging/custody schemas. Apply in filename order with matching D1/R2/settings backups; preserve custody tables while imports are active. Rollback restores matching source/data together.
+Managed delivery uses the pinned trusted workflow's project build profile. Hosted admission and publication require separate authorization and verification; local verification is not hosted acceptance. Migrations 0028–0030 contain owner-claim and import staging/custody schemas. Apply in filename order with matching D1/R2/settings backups; preserve custody tables while imports are active. Keep matching source and data together for isolated restore drills. For a hosted Worker return, follow [Hosted Worker recovery](#hosted-worker-recovery).
 
 ## Verification cost and release evidence
 

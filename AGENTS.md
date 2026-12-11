@@ -149,6 +149,11 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Mango
 
+For hosted upgrades and every hosted mutation, retry or restore, follow
+[Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery) first.
+Use the qualified released `rer` launcher first on the actual job PATH.
+Do not invoke the checkout pin directly for these operations.
+
 Mango is one newsletter workspace with native owner and operator roles. Read
 `CONTRACT.md`, `BASELINE.md` and `OPERATIONS.md` before changing behavior.
 Keep stable clause IDs and record deliberate changes in `RELEASE.json`.

@@ -3,7 +3,13 @@
 ## 0.5.14 — 2026-12-10
 
 - Discard an unscheduled draft from Campaign Review or through the paired company's `mango.issues.discard` tool (`campaigns:write`). Mango checks the exact saved revision, removes it from Waiting for approval and keeps it in Campaigns history as cancelled (CAMP-001, CAMP-002, SURFACE-002).
-- No migration. Put back by redeploying v0.5.13 on the same D1. Discarded campaigns remain cancelled.
+- No migration. Discarded campaigns remain cancelled.
+
+**Hosted Worker recovery.** This supersedes earlier Mango rollback instructions, including those in signed releases. Redeploying v0.5.13 from an old checkout can reinstate stale secrets. Never redeploy an old checkout, switch versions manually or detach queue consumers by hand.
+
+- Before upgrading and before every hosted mutation, retry or restore, verify that the first `rer` on the actual job’s PATH is a released launcher qualified to check secret inheritance. A checkout pin alone is insufficient.
+- Use only a supported recovery path after a completed deployment. Match the receipt to this environment’s serving Worker and the recorded predecessor to the intended signed source and exact prior Worker version ID. Require the upload acknowledgement to prove all secrets were inherited without replacement across that exact pair. On every attempt, confirm the versions are adjacent in provider history, settings and bindings are unchanged, resources and queue consumers still match, and the prior Worker supports the current D1 schema.
+- Never restore a previous Worker using a pre-fix receipt with unreadable secrets, even if you believe nothing changed. Installing a newer launcher cannot supply missing proof. If any check fails or is uncertain, including on a partial retry, stop. Preserve the serving Worker, settings, D1, R2, queued jobs, receipt, journal and private backups. Refer privately to the deployment maintainer.
 
 ## 0.5.13 — 2026-12-10
 

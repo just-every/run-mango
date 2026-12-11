@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "49f054f687ebe7775a0f35aae411607b310ca05592c94b7b0cfbae4d39bca4d3",
+      "sha256": "60daadd2ceb2b22821862deaab5b2c2edbf20371760ab6664affb697051e29ea",
       "executable": false
     },
     "base-copies.json": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "db080fffc1733bb7c4652274eefdfdd80602a4b95c4b160ac2f2b0cdf6d628b4",
+      "sha256": "b5984dc6c7569e53fc751e8d2e3e8e9fd702b70c3c65f47e626f73a8163d4700",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1795,7 +1795,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "c3a0c5f890051d115bdedaeb953f2b296983edb5e48b5426f9d8ac7c028e2b32",
+      "sha256": "00b17ba89e2b8a265870aa5f952166b36dba0e597820756b5dc47f3e7fd09ab7",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -1919,7 +1919,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "43c527109cbc69ecd6ad1235332da784300f0275e04d7de054b5accd26c210a0",
+      "sha256": "e73916a0ca1e9b0a10ed20c22235c12a83c97e3d1b44deb529bf0a3a42f3db1f",
       "executable": false
     },
     "RENDERING.md": {
