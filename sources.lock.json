@@ -979,11 +979,11 @@
       "executable": false
     },
     ".github/workflows/verify-nightly.yml": {
-      "sha256": "a3d2a819f819cc485347c6fdde31a0f799ab21457875d6e5b2bb504ffcefc136",
+      "sha256": "53202b683d34b1dce4162d2342671bf7381a6e6e3629e7f420e5d072877cc70b",
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "081018c70e75ee8218b473baac076a57008c7e7e215d97ad049b7616b3dc3ceb",
+      "sha256": "d815fc1b4c310ac32be9e9154ae9fb77ad1f4571d93182ccad0ef0ee8422a2d7",
       "executable": false
     },
     ".gitignore": {
@@ -1023,7 +1023,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "fcfcb98e90bfe752843ca75749a01172225261cdf6dcba11e7adc54a44f515b3",
+      "sha256": "26107c7b2251232093586948ffab1cb9b738f6001c40d4304b1c5dfc8773aeaa",
       "executable": false
     },
     "BASELINE.md": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "b5984dc6c7569e53fc751e8d2e3e8e9fd702b70c3c65f47e626f73a8163d4700",
+      "sha256": "2ecaec4079fb803dc19d3ef82be47b330d387a0385525c7a9d659303ed0d2582",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1075,7 +1075,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "1ee8ea5d0b6e7c4221001b70f7eaf69e2637e2e7e5a5a41f5e6f40d607150838",
+      "sha256": "0188cfdf61966a08c6204f9658e1b9b121b93728e411666b43cf804e02bfffd2",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -1827,7 +1827,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "cd221bf4d5013d6c063d046f67e48c6e7f5a5d8f17e35a947938edc632a4feff",
+      "sha256": "8167ee63a11df2e7d75a19dd24f005e0f72c1a949a7076a2e0dd6d3b1891ab17",
       "executable": false
     },
     "playwright.config.js": {
@@ -1919,7 +1919,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e73916a0ca1e9b0a10ed20c22235c12a83c97e3d1b44deb529bf0a3a42f3db1f",
+      "sha256": "056829a9fa0f8a09e95c3bbe7e36c3e327af503159e9e64c0f786772b7938482",
       "executable": false
     },
     "RENDERING.md": {
@@ -2859,7 +2859,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "14703c9be8bab5bbdc9ef914ae36019dcd3b9a4250a728d06058614813e96f0b",
+      "sha256": "f61e5b978ffca6a600e4e02ebe8dbf6ef091a86624cda0a4abef550c5da8f96c",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -3263,11 +3263,11 @@
       "executable": false
     },
     "src/core/features/agent-door/issue-review.ts": {
-      "sha256": "861dde2c7309ab04c9c1c9b068678be3da6d680cc512c819d2e1a6fd778e5784",
+      "sha256": "e09f6073c3fbf998824f8c0cc8ec646bc79f22534bec9f48d3653a395716d168",
       "executable": false
     },
     "src/core/features/agent-door/newsletter-desk.ts": {
-      "sha256": "a1482142044829c4bfc1b835b7de3799ccc75200161a9c2b8817d891814a470f",
+      "sha256": "4e518b380dfd1284af7551a198698356acae0027c9940521572bb29756b91143",
       "executable": false
     },
     "src/core/features/agent-door/newsletter-report.ts": {
@@ -9411,7 +9411,7 @@
       "executable": false
     },
     "tests/agent-draft-audience.mjs": {
-      "sha256": "13ae3bf79b5f490bde226d78fc722a20233a2b2bfc936785996dfb24d6c8e259",
+      "sha256": "e4b5cd6eb8f047271a75f6b470142c7b161c2a3885f9d885df27e0e68bd49bb3",
       "executable": false
     },
     "tests/agent-owner.mjs": {

@@ -44,16 +44,34 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.match(draft.waiting_for, /Decision Desk/)
   assert.equal(draft.postal_address_present, false)
   assert.equal(draft.ready_to_approve, false)
-  assert.deepEqual(draft.audience, { ...newsletter, ...zero })
+  assert.deepEqual(draft.audience, { ...newsletter, selection_recorded: false, ...zero })
   assert.deepEqual(await call('mango.issues.draft', draftArgs), draft)
 
   const campaign = { campaign_id: draft.campaign_id }
   const reviewPath = `/api/campaigns/${draft.campaign_id}/review`
   const original = await native(reviewPath, 200)
+  // The same empty newsletter audience can be implicit or explicitly selected.
+  const before = await call('mango.issues.review', campaign)
+  assert.deepEqual(before.audience, draft.audience)
+  const selected = await call('mango.issues.draft', { ...campaign, audience_id: newsletter.id, idempotency_key: randomUUID() })
+  const confirmed = await call('mango.issues.review', campaign)
+  assert.deepEqual(selected.audience, { ...newsletter, selection_recorded: true, ...zero })
+  assert.deepEqual(confirmed.audience, selected.audience)
+  assert.equal(confirmed.revision_id, draft.revision_id)
+  assert.equal(confirmed.subject, issueBody.subject)
+  assert.equal(confirmed.state, 'draft')
+  assert.equal(confirmed.postal_address_present, false)
+  assert.equal(confirmed.ready_to_approve, false)
+  const newsletterDraft = await native(reviewPath, 200)
+  assert.equal(newsletterDraft.revision.emailBody, original.revision.emailBody)
+  assert.equal(newsletterDraft.revision.physicalAddress, '')
+  assert.equal(newsletterDraft.attribution.revisionApprover, null)
+  assert.deepEqual(newsletterDraft.steps, [])
+
   const updated = await call('mango.issues.draft', { ...campaign, audience_id: saved.id, idempotency_key: randomUUID() })
   assert.equal(updated.revision_id, draft.revision_id)
   assert.equal(updated.subject, draft.subject)
-  assert.deepEqual(updated.audience, { ...saved, ...zero })
+  assert.deepEqual(updated.audience, { ...saved, selection_recorded: true, ...zero })
   const targeted = await native(reviewPath, 200)
   assert.equal(targeted.revision.emailBody, original.revision.emailBody)
   assert.deepEqual(targeted.steps, original.steps)
@@ -69,7 +87,7 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.equal(review.state, 'draft')
   assert.equal(review.postal_address_present, false)
   assert.equal(review.ready_to_approve, false)
-  assert.deepEqual(review.audience, { ...saved, name: null, ...zero })
+  assert.deepEqual(review.audience, { ...saved, name: null, selection_recorded: true, ...zero })
 
   const details = await native(reviewPath, 200)
   assert.deepEqual(JSON.parse(details.revision.inclusionRuleJson), JSON.parse(inclusionRuleJson))
@@ -100,5 +118,5 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.equal(receipt.state, 'cancelled')
   assert.equal(receipt.next_send_at, null)
   assert.equal(receipt.results, undefined)
-  console.log('Mango draft audience and discard: a stale revision was refused, the saved draft left approval and its content stayed in history.')
+  console.log('Mango distinguished a saved newsletter choice from the default with zero eligible recipients and no postal address. A stale discard was refused and discarded content stayed in history.')
 }

@@ -56,9 +56,12 @@ in as the owner.
    review page's approval checks. They return:
    - the saved campaign and revision IDs, revision timestamp (`saved_at`), subject and draft state;
    - the selected audience ID and current name when available, plus counts of
-     candidates, exclusions and eligible email contacts. A draft with no
-     recorded choice reads as the newsletter list when its conditions are that
-     list's, and otherwise as a `custom` audience with no ID. Counts work before
+     candidates, exclusions and eligible email contacts. Check
+     `audience.selection_recorded` to see whether this revision has a saved
+     audience ID. When false, Mango shows the newsletter list if its rules
+     match, or a `custom` audience with no ID. Keep an existing choice.
+     If no audience was designated, leave the draft unchanged. A recorded
+     choice does not grant consent or approve a send. Counts work before
      a send time is proposed. Zero means the count was computed, while `null`
      means the audience could not be evaluated;
    - whether the draft has a postal address on file;

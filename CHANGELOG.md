@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.15 — 2026-12-12
+
+- When a draft targets newsletter subscribers, Mango now tells you whether someone selected that list or the draft inherited it by default. Read `audience.selection_recorded` in `mango.issues.review` or `mango.issues.draft`, even with zero recipients and no postal address.
+- No migration or new permission. Existing draft content, audience rules, consent and approval checks are unchanged. Follow [Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery) before any hosted update or recovery.
+
 ## 0.5.14 — 2026-12-10
 
 - Discard an unscheduled draft from Campaign Review or through the paired company's `mango.issues.discard` tool (`campaigns:write`). Mango checks the exact saved revision, removes it from Waiting for approval and keeps it in Campaigns history as cancelled (CAMP-001, CAMP-002, SURFACE-002).

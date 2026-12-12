@@ -36,7 +36,7 @@
       },
       "acknowledged": {
         ".github/workflows/verify-nightly.yml": {
-          "sha256": "a3d2a819f819cc485347c6fdde31a0f799ab21457875d6e5b2bb504ffcefc136",
+          "sha256": "53202b683d34b1dce4162d2342671bf7381a6e6e3629e7f420e5d072877cc70b",
           "mode": "100644"
         }
       }
@@ -56,7 +56,7 @@
       },
       "acknowledged": {
         ".github/workflows/verify.yml": {
-          "sha256": "081018c70e75ee8218b473baac076a57008c7e7e215d97ad049b7616b3dc3ceb",
+          "sha256": "d815fc1b4c310ac32be9e9154ae9fb77ad1f4571d93182ccad0ef0ee8422a2d7",
           "mode": "100644"
         }
       }
