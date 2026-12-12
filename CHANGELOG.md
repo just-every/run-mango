@@ -3,6 +3,7 @@
 ## 0.5.15 — 2026-12-12
 
 - When a draft targets newsletter subscribers, Mango now tells you whether someone selected that list or the draft inherited it by default. Read `audience.selection_recorded` in `mango.issues.review` or `mango.issues.draft`, even with zero recipients and no postal address.
+- Local `rer preview` can open the owner session using the one-time grant in rer's JSON request. Hosted confirmation and owner keys are unchanged.
 - No migration or new permission. Existing draft content, audience rules, consent and approval checks are unchanged. Follow [Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery) before any hosted update or recovery.
 
 ## 0.5.14 — 2026-12-10

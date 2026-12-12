@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2ecaec4079fb803dc19d3ef82be47b330d387a0385525c7a9d659303ed0d2582",
+      "sha256": "d75607870335349fd8dfd26e15eded3467ab4eb74523e02d0f1175a17c32e2aa",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1919,7 +1919,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "056829a9fa0f8a09e95c3bbe7e36c3e327af503159e9e64c0f786772b7938482",
+      "sha256": "f83a60ffdd8fc9f23592db6a843bbcced4ae6c76ff68e6f4e3638719c6dc7dd6",
       "executable": false
     },
     "RENDERING.md": {
@@ -4179,7 +4179,7 @@
       "executable": false
     },
     "src/core/features/auth/service.ts": {
-      "sha256": "718ea7808137d29121a997568e125a721c15796e16d5fab3b9712ea9e5485e7c",
+      "sha256": "8b379ddf88514cb8876fa507fd33a8187d54c665859461356f9403725cd853a5",
       "executable": false
     },
     "src/core/features/auth/setup-complete.ts": {
@@ -10483,7 +10483,7 @@
       "executable": false
     },
     "tests/local-start/authority.journey.ts": {
-      "sha256": "b996faf81c152dac6afe825795159d731598449da69e1bb6b02a1c3ea700328a",
+      "sha256": "5605e00168a9a79946043171af0d579576b233735230d2c9a2bca4ec45a4faea",
       "executable": false
     },
     "tests/local-start/command-data.journey.ts": {

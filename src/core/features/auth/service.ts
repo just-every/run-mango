@@ -148,7 +148,14 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
         return createVerifiedAuthHandler(createVerifiedOperatorAuth(authOptions(normalized, deployment)))(normalized);
       }
       if (pathname === '/auth/setup-complete') return completeLocalSetup(normalized, db, config);
-      if (pathname === '/auth/owner-signin') return ownerSignin(normalized, db, authConfig(normalized));
+      if (pathname === '/auth/owner-signin') {
+        // Local rer preview redeems a one-time grant in the JSON body. Base validates
+        // the origin, owner and grant and consumes it in the native session transaction.
+        if (local && normalized.method === 'POST' && normalized.headers.get('Content-Type')?.split(';')[0] === 'application/json') {
+          return createAuthHandler(core(normalized))(normalized);
+        }
+        return ownerSignin(normalized, db, authConfig(normalized));
+      }
       if (pathname === OWNER_KEY_PATH || pathname === OWNER_KEY_SIGNIN_PATH) return (await ownerKeyResponse(normalized))!;
       const auth = core(normalized);
       const nativeMagicLink = pathname === '/auth/magic-link'

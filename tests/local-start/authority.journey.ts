@@ -92,6 +92,15 @@ test('[CONT-006] forced setup retains suppression and opt-out authority while in
       expect(db.prepare("SELECT * FROM surviving_opt_outs WHERE id='prior-opt-out'").get()).toEqual(before.surviving_opt_outs[0]);
       expect(db.prepare('SELECT COUNT(*) AS n FROM campaigns').get().n).toBe(0);
     } finally { db.close(); }
+    // Preview reports ready only after rer opens a fresh native owner session
+    // through the browser. A foreign origin cannot redeem a grant.
+    await runtime.start('preview');
+    const refused = await page.request.post(runtime.url + '/auth/owner-signin', {
+      headers: { Origin: 'https://foreign.example.test' }, data: { token: '' }, maxRedirects: 0,
+    });
+    expect(refused.status()).toBe(403);
+    expect(refused.headers()['set-cookie']).toBeUndefined();
+    await runtime.stop();
     const good = await readFile(varsPath, 'utf8');
     const damaged = good.replace(/^CONTACT_HASH_SALT=.*$/m, 'CONTACT_HASH_SALT=');
     await writeFile(varsPath, damaged);
