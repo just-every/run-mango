@@ -17,7 +17,9 @@ import { compositionFieldErrors } from './composition-field-errors';
 import { approvalFieldErrors } from './approval-field-errors';
 import { summarizeAudienceRules } from '../audience-summary';
 import { Link, useParams, useBlocker, useLoaderData, useLocation, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { ResourceSnapshot } from '@/core/app/client/lib/resource-snapshot';
+import type { SavedSegment } from '@/core/features/audience/segments';
 
 import { requestJson } from '@/core/app/client/lib/api';
 import type { ApprovalBlocker, CampaignDetail, Check, Revision } from '@/core/app/client/lib/types';
@@ -42,6 +44,7 @@ export function CampaignReviewPage() {
   const navigate = useNavigate();
   const search = new URLSearchParams(useLocation({select:location => location.searchStr}));
   const { data, error, loading, reload, replace } = useResource<ReviewData>(`/api/campaigns/${id}/review`);
+  const audiences = useContext(ResourceSnapshot)['/api/audience/segments'] as { segments: SavedSegment[] } | undefined;
   const testAccess=useResource<TestSendAccess>(`/api/campaigns/${id}/test-sends`);
   const [draft, setDraft] = useState<DraftComposition | undefined>(() => data?.revision ? toDraftComposition(data.revision, data.links, data.steps) : undefined);
   const [notice, setNotice] = useState<string>();
@@ -99,6 +102,9 @@ export function CampaignReviewPage() {
     </section>;
   }
   const editable = revision.state === 'draft' && ['draft','scheduled'].includes(data.campaign.state) && can('draft.write');
+  const sourceSegment = editable && !revision.audienceMasked && revision.draftAudienceId
+    ? audiences?.segments.find(segment => segment.id === revision.draftAudienceId)
+    : undefined;
   const discarded = revision.state === 'discarded';
   const canDiscard = editable && data.campaign.state === 'draft' && !revision.hasSponsorship;
   const savedDraft = toDraftComposition(revision, data.links, data.steps);
@@ -350,7 +356,11 @@ export function CampaignReviewPage() {
       {editable && revision.subjectTest && <SubjectTestSummary test={revision.subjectTest} />}
       {!discarded && <ApprovalCheckList checks={findings} onAcknowledge={can('campaign.approve') ? check => void acknowledge(check) : undefined} acknowledgementDisabled={Boolean(busy) || dirty || needsCanonicalRead} title="Approval checks" eyebrow="Saved revision" emptyMessage="Approval will check this saved revision and current consent." />}
       {!discarded && <BlockedLinkHosts campaignId={id} blockedHosts={data.blockedHosts} findings={findings} links={data.links} canAllow={can('campaign.approve')} disabled={Boolean(busy) || dirty || needsCanonicalRead} onAllowed={async () => {await reload(); setActionBlockers(undefined);}} />}
-      <p className="saved-audience-summary notice-note"><strong>Saved audience:</strong> {revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)}</p>
+      <p className="saved-audience-summary notice-note">
+        <strong>Saved audience:</strong>{' '}
+        {sourceSegment && <>Copied from <strong><bdi>{sourceSegment.name}</bdi></strong>.<br /></>}
+        {revision.audienceMasked ? 'Audience conditions are restricted by your role.' : summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)}
+      </p>
       <SaveCampaignTemplate key={revision.id} revisionId={revision.id} name={revision.name} disabled={dirty||needsCanonicalRead||Boolean(busy)}/>
       <CampaignRecurrence campaignId={id} revision={revision} steps={data.steps} disabled={dirty||needsCanonicalRead||Boolean(busy)} />
       <CatalogCounts summary={data.catalogSummary}/>

@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d75607870335349fd8dfd26e15eded3467ab4eb74523e02d0f1175a17c32e2aa",
+      "sha256": "94bc6d0919b745307c66fbfb9c543c7d6a3ce7505b1f6ee0cb041d1466a97b3c",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1827,7 +1827,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "8167ee63a11df2e7d75a19dd24f005e0f72c1a949a7076a2e0dd6d3b1891ab17",
+      "sha256": "55952d0748304f6a437d50a43251fff66792ab228d212e9be18cccf39abae0e5",
       "executable": false
     },
     "playwright.config.js": {
@@ -1919,7 +1919,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f83a60ffdd8fc9f23592db6a843bbcced4ae6c76ff68e6f4e3638719c6dc7dd6",
+      "sha256": "f090baf579e9f3c6e3ab8c6129d4332f8741d4e56d7948b1572be7920241bc3e",
       "executable": false
     },
     "RENDERING.md": {
@@ -2859,7 +2859,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "f61e5b978ffca6a600e4e02ebe8dbf6ef091a86624cda0a4abef550c5da8f96c",
+      "sha256": "bd384420b0dbc2fbe4686ca4479a5082b4f6235ec3f93d799077f0110dd6fb3d",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -3035,7 +3035,7 @@
       "executable": false
     },
     "src/core/app/client/lib/types.ts": {
-      "sha256": "07558fffb27b1b87b58551ce8027785f5cf50501a5437ba5651c67db11ffbe73",
+      "sha256": "2c06f5c6a8db0fd9d4d208829a52663dbcf1db6e84994a70fd64495ee3329cca",
       "executable": false
     },
     "src/core/app/client/lib/use-date-formatter.ts": {
@@ -4639,7 +4639,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-review.tsx": {
-      "sha256": "1f390d92052e2f60a9864e3ede8d514ee9deb2890f00383c88eabe1a38db74bf",
+      "sha256": "1c0eee752e45a16c549ee3621d01cb4cf4ce721a5ad33e5562f27b339aabd802",
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-scheduled.tsx": {

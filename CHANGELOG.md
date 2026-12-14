@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.16 — 2026-12-14
+
+- Draft review now names the saved segment the audience was copied from, even when two segments have the same number of readers. The rules shown below the name still determine who qualifies.
+- No migration or permission change. Follow [Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery) before any hosted update or recovery.
+
 ## 0.5.15 — 2026-12-12
 
 - When a draft targets newsletter subscribers, Mango now tells you whether someone selected that list or the draft inherited it by default. Read `audience.selection_recorded` in `mango.issues.review` or `mango.issues.draft`, even with zero recipients and no postal address.

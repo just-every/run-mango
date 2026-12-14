@@ -54,6 +54,7 @@ export type Revision = {
   dormancyPolicyJson?:string;
   utmPolicyJson?:string|null;
   audienceMasked?: boolean;
+  draftAudienceId?: string | null;
   trackingEnabled?: boolean;
   preferenceLinkEnabled?: boolean;
   hasSponsorship?: boolean;
