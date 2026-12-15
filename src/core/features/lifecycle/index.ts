@@ -92,7 +92,14 @@ export async function runLifecycleCron(_event: unknown, runtime: LifecycleRuntim
   await expireAttestations(runtime.platform.database.$client,now.getTime());
   // Dispatch due steps before optional source synchronization and reconciliation.
   const due = await repository.listDueSteps(now);
+  const pendingProbes = new Set<Channel>(['email']);
+  if (runtime.platform.sms) pendingProbes.add('sms');
   for (const step of due) {
+    // Unpaused channels go first. A fast consumer can acknowledge paused work
+    // before recovery, so finish that channel's scheduled probe before enqueue.
+    if (step.providerPaused && pendingProbes.delete(step.channel)) {
+      await delivery.probeOutage(step.channel);
+    }
     await runtime.platform.jobs.enqueue({
       kind: 'campaign.dispatch',
       idempotencyKey: `dispatch:${step.id}:${step.scheduledAt.toISOString()}`,
@@ -114,8 +121,7 @@ export async function runLifecycleCron(_event: unknown, runtime: LifecycleRuntim
     }
   }
   await delivery.reconcileUnresolved();
-  await delivery.probeOutage('email');
-  if (runtime.platform.sms) await delivery.probeOutage('sms');
+  for (const channel of pendingProbes) await delivery.probeOutage(channel);
   await repository.completeCampaigns(new Date());
   await sweepDesignJobs(runtime.platform, now.getTime());
   return 'completed' as const;

@@ -24,10 +24,11 @@ export const walk0 = async({page})=>{
     const state=async()=>(await site.rows(`SELECT attempt_count,first_attempt_at,next_attempt_at,transport_disposition,last_error_detail FROM recipient_steps WHERE revision_id='${campaign.revisionId}'`))[0];
     const intervals:number[]=[];
     for(let attempt=1;attempt<=6;attempt++) {
-      await expect.poll(async()=> (await state()).attempt_count,{timeout:60000}).toBe(attempt);
-      const row=await state();
-      // Wait for the actual disposition write, after the handoff fence increments.
-      await expect.poll(async()=> (await state()).transport_disposition,{timeout:60000}).toBe(attempt===6?'failed':'queued');
+      // An outage notice can take the next pacing slot. Its deferral rolls
+      // back the provisional handoff count, so require both facts in one read.
+      await expect.poll(state,{timeout:60000}).toMatchObject({
+        attempt_count:attempt,transport_disposition:attempt===6?'failed':'queued',
+      });
       const settled=await state();expect(attempts()).toHaveLength(attempt);
       if(attempt<6) {
         const clock=await site.control('/_golive/clock');
@@ -37,11 +38,12 @@ export const walk0 = async({page})=>{
         expect(emissions.some((e:any)=>e.command.kind==='campaign.dispatch'&&e.command.payload.revisionId===campaign.revisionId&&e.delaySeconds>=Math.floor(delay/1000))).toBe(true);
         await site.control('/_golive/clock',{advanceMs:Math.max(0,Math.ceil(delay))+10});
         await site.control('/_golive/cron');
-      }else {expect(settled.last_error_detail).not.toContain('private detail');expect(row.first_attempt_at).not.toBeNull();}
+      }else {expect(settled.last_error_detail).not.toContain('private detail');expect(settled.first_attempt_at).not.toBeNull();}
     }
     expect(intervals[0]).toBeGreaterThan(70000);
     for(let i=1;i<intervals.length;i++)expect(intervals[i]).toBeGreaterThan(intervals[i-1]);
     await site.control('/_golive/cron');expect(attempts()).toHaveLength(6);
+    expect(edge.sends.filter(send=>send.to===email&&send.body.headers?.['List-Unsubscribe'])).toEqual([]);
     const detail=await json(await site.call(`/api/campaigns/${campaign.campaignId}`,{cookie}),200);
     expect(detail.results.steps[0].failures.some((f:any)=>f.count===1&&f.code)).toBe(true);
     await permanentRejectionJourney(site,edge,cookie,page);

@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "94bc6d0919b745307c66fbfb9c543c7d6a3ce7505b1f6ee0cb041d1466a97b3c",
+      "sha256": "1ca2b045f159e29c77706e4cb39d4e7422693fdab422cf2c64f2713332f980b2",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1827,7 +1827,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "55952d0748304f6a437d50a43251fff66792ab228d212e9be18cccf39abae0e5",
+      "sha256": "e1891ad0e7dc2298554db466305456e7046257bc6ab7ced8b357d14cda3245e1",
       "executable": false
     },
     "playwright.config.js": {
@@ -1919,7 +1919,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f090baf579e9f3c6e3ab8c6129d4332f8741d4e56d7948b1572be7920241bc3e",
+      "sha256": "7260527428be07e20971caf429348289bc299f1e79ab492249561b2eb32e9f92",
       "executable": false
     },
     "RENDERING.md": {
@@ -2859,7 +2859,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "bd384420b0dbc2fbe4686ca4479a5082b4f6235ec3f93d799077f0110dd6fb3d",
+      "sha256": "4f880e22a5069455fc8aa14f971148c815df911de04bf999c1f03ed16043dc43",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -5731,7 +5731,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/index.ts": {
-      "sha256": "763fbc4a3f25170405ed53ab207ee5bf3deb4d8d6f78677e47cdc82e73294e26",
+      "sha256": "c5ea96fe1fefaf69e2b93d76e2154893dccb9774cbff30c65035d2a3136d1662",
       "executable": false
     },
     "src/core/features/lifecycle/link-checks.ts": {
@@ -5783,7 +5783,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/recipient-repository.ts": {
-      "sha256": "dbcd95e854dec209334095b2875068fa8bef2cf2533c1689b18f3e226c2369a6",
+      "sha256": "89ea25dd78b4ed98cdf58b13c0374dbca6bf9faacb063ec71241a8c3897accb9",
       "executable": false
     },
     "src/core/features/lifecycle/repository.ts": {
@@ -10035,7 +10035,7 @@
       "executable": false
     },
     "tests/go-live/delivery-recovery.flow.ts": {
-      "sha256": "43276e37578292af0abba860d5b6434066e9a624f2eda3f874505d894e547a7c",
+      "sha256": "2bee719842510a1b4f5bb78073ed740e698d9260e56d0bc31c67a2dc85ba3be0",
       "executable": false
     },
     "tests/go-live/delivery-recovery.journeys.ts": {

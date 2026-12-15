@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.17 — 2026-12-15
+
+- When a mail or SMS provider recovers, Mango now checks the paused channel before queuing its due messages. This prevents a fast queue from missing the recovery and leaving recipients waiting for the next scheduler run. Accepted and uncertain handoffs still cannot be sent again automatically.
+- Updating from 0.5.15 also brings the saved segment name into draft review. The saved conditions still determine who qualifies.
+- No migration or permission change. Follow [Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery) before any hosted update or recovery.
+
 ## 0.5.16 — 2026-12-14
 
 - Draft review now names the saved segment the audience was copied from, even when two segments have the same number of readers. The rules shown below the name still determine who qualifies.

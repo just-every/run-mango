@@ -146,6 +146,7 @@ export function createRecipientLifecycleRepository(database: Database) {
     async listDueSteps(now: Date) {
       const rows = await client.prepare(
         `SELECT s.id, s.revision_id, s.channel, c.id campaign_id,
+           s.channel IN (SELECT channel FROM provider_outages WHERE state='paused') AS provider_paused,
            COALESCE(s.dispatch_at,s.scheduled_at) AS scheduled_at, COALESCE(s.dispatch_until,s.send_by_at) AS send_by_at
          FROM campaign_steps s
          JOIN campaigns c ON c.active_revision_id = s.revision_id
@@ -158,10 +159,11 @@ export function createRecipientLifecycleRepository(database: Database) {
                  AND MAX(COALESCE(r.next_attempt_at,0),COALESCE(r.scheduled_at,0)) <= ?
              )
            )
-         ORDER BY COALESCE(s.dispatch_at,s.scheduled_at), s.id`,
+         ORDER BY provider_paused, COALESCE(s.dispatch_at,s.scheduled_at), s.id`,
       ).bind(now.getTime(), now.getTime(), now.getTime()).all<Row>();
       return rows.results.map((row) => ({
         id: String(row.id), revisionId: String(row.revision_id), campaignId: String(row.campaign_id),
+        providerPaused: bool(row.provider_paused),
         channel: String(row.channel) as Channel, scheduledAt: timestamp(row.scheduled_at), sendByAt: timestamp(row.send_by_at),
       }));
     },
