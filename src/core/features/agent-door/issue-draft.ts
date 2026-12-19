@@ -16,13 +16,14 @@ const fields: Record<string, string> = { name: 'name', emailSubject: 'subject', 
 function composition(args: Record<string, unknown>, agentName: string, audience: Pick<DraftComposition, 'inclusionRuleJson' | 'exclusionRulesJson'>): DraftComposition {
   let content = {}
   if (audience.inclusionRuleJson && typeof args.campaign_id === 'string' && args.subject === undefined && args.body_html === undefined) {
-    const extra = ['name', 'preheader', 'send_at', 'why_this_time'].find(field => Object.hasOwn(args, field))
+    const extra = ['name', 'preheader', 'send_at', 'why_this_time', 'tracking_enabled'].find(field => Object.hasOwn(args, field))
     if (extra) throw refused(extra, 'Pass subject and body_html to edit the issue content or proposed time.')
   } else {
     if (typeof args.subject !== 'string') throw refused('subject', 'Pass a subject to create or edit issue content.')
     if (typeof args.body_html !== 'string') throw refused('body_html', 'Pass HTML to create or edit issue content.')
     content = {
       name: typeof args.name === 'string' && args.name.trim() ? args.name : args.subject,
+      ...(typeof args.tracking_enabled === 'boolean' ? { trackingEnabled: args.tracking_enabled } : {}),
       emailSubject: args.subject, emailBody: args.body_html,
       ...(typeof args.preheader === 'string' ? { preheader: args.preheader } : {}),
       ...(typeof args.send_at === 'string' ? { steps: [{ channel: 'email', scheduleMode: 'fixed', timezone: productConfig.storeTimezone,
@@ -62,6 +63,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
       type: 'object',
       properties: {
         subject: { type: 'string', minLength: 1, maxLength: 250, description: 'The email subject line, required along with body_html when writing content.' },
+        tracking_enabled: { type: 'boolean', description: 'Propose tracking link clicks with the issue content. Off for new drafts unless requested. Omit on edits to preserve the saved choice.' },
         body_html: { type: 'string', minLength: 1, maxLength: 200000, description: 'The email body as HTML, required along with subject when writing content. Mango adds the postal address and unsubscribe footer and writes the plain-text part from it. {{displayName | fallback: there}} greets a subscriber by name.' },
         name: { type: 'string', maxLength: 160, description: 'The name on the owner\'s desk; the subject when left out.' },
         preheader: { type: 'string', maxLength: 250, description: 'The preview line inboxes show after the subject.' },

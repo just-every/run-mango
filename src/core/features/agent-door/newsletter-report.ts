@@ -1,9 +1,14 @@
-import { defineTool } from '../../../vendor/base/agent-door/index.ts'
+import { issueResults } from './issue-results.ts'
+import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
 import { listGrowth } from '@/core/features/insights/list-growth'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 
 const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10)
+
+// Capture sources may contain operator details, filenames and free-form text.
+const methods = new Set(['operator-recorded','api-capture','landing-page','exit-intent-popup','kiosk',
+  'hosted-signup-form','paid-checkout','csv-import','incumbent-held','sample-import'])
 
 /** How the email list stands: counts by status and the last 30 days' joins and leaves by source. Never an address. */
 async function listStanding(work: NewsletterDesk) {
@@ -15,7 +20,8 @@ async function listStanding(work: NewsletterDesk) {
   const email = growth.channels.find(channel => channel.channel === 'email')
   const changes = new Map<string, { kind: string; source: string; count: number }>()
   for (const row of growth.rows.filter(row => row.channel === 'email')) {
-    const key = `${row.kind}\u0000${row.source}`, entry = changes.get(key) ?? { kind: row.kind, source: row.source, count: 0 }
+    const source = methods.has(row.method) ? row.method : 'other'
+    const key = `${row.kind}\u0000${source}`, entry = changes.get(key) ?? { kind: row.kind, source, count: 0 }
     entry.count += row.count; changes.set(key, entry)
   }
   return {
@@ -25,23 +31,28 @@ async function listStanding(work: NewsletterDesk) {
 }
 
 /** The newest issues with their state and, once sent, the provider's counts. */
-async function issues(work: NewsletterDesk, limit: number) {
+async function issues(work: NewsletterDesk, limit: number, campaignId?: string) {
   const [collection, performance] = await Promise.all([
     work.services.campaignService.listCampaigns(),
     campaignPerformance(work.services.database, { channel: 'email' }),
   ])
   const results = new Map(performance.rows.filter(row => row.activeRevision).map(row => [row.campaignId, row]))
-  return collection.campaigns.slice(0, limit).map(campaign => {
+  const selected = campaignId === undefined ? collection.campaigns.slice(0, limit) : collection.campaigns.filter(row => row.id === campaignId)
+  if (campaignId !== undefined && !selected.length) throw new ToolRefusal('invalid_arguments', 'No campaign has this campaign_id.', {
+    field: 'campaign_id', reason: 'Unknown campaign.', next: 'Omit campaign_id to list recent issues.' })
+  return Promise.all(selected.map(async campaign => {
     // A draft has no results yet; a scheduled or sent issue has the provider's counts so far.
     const result = campaign.state === 'draft' ? undefined : results.get(campaign.id)
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
       planned_at: campaign.plannedAt, next_send_at: campaign.nextScheduledAt, last_outcome_at: campaign.lastOutcomeAt,
       ...(campaign.state === 'draft' ? { review_url: work.reviewUrl(campaign.id) } : {}),
-      ...(result ? { results: { recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks, click_rate: result.clickRate,
+      ...(result ? { results: {
+        ...(campaignId ? await issueResults(work.services.database.$client, result, performance.attributionPolicy) : {}),
+        recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks, click_rate: result.clickRate,
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }) } } : {}),
     }
-  })
+  }))
 }
 
 /** The newsletter's standing for a weekly read: the list and how past issues did, in counts only. */
@@ -58,15 +69,17 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     clauses: ['CONT-002', 'RESULT-001', 'REPORT-002', 'SURFACE-007'],
     inputSchema: {
       type: 'object',
-      properties: { limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many of the newest issues to return; 10 when left out.' } },
+      properties: {
+        campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'Return just this issue with acceptance, outstanding outcomes, bounces, repeated clicks and goal coverage by authored link position.' },
+        limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many of the newest issues to return; 10 when left out.' } },
       additionalProperties: false,
     },
     outputSchema: { type: 'object' },
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
     async run(args) {
       const work = desk()
-      const [list, recent] = await Promise.all([listStanding(work), issues(work, typeof args.limit === 'number' ? args.limit : 10)])
-      return { result: { list, issues: recent, note: 'Delivered and clicks are the provider\'s signed events; sending acceptance is not delivery.' } }
+      const [list, recent] = await Promise.all([listStanding(work), issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.campaign_id === 'string' ? args.campaign_id : undefined)])
+      return { result: { list, issues: recent, note: 'Acceptance precedes delivery. Unsubscribes and complaints can overlap it. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions.' } }
     },
   })
 }

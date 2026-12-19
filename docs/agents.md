@@ -24,19 +24,32 @@ in as the owner.
 ## The weekly issue
 
 1. **Read how the newsletter stands.** `mango.newsletter.report` returns email
-   contacts by status, the last 30 days' subscribers in and out by source, and
+   contacts by status, the last 30 days' subscribers in and out by capture method (unrecognized methods grouped as `other`), and
    the newest issues with their state. Each sent issue includes its
    recipients, deliveries, clicks, unsubscribes and complaints. Open rates
    appear only as an estimate, and only when the owner turned open tracking
    on. Results are counts: no subscriber address or name leaves Mango through
    this door.
+   - Pass `campaign_id` for the active email revision's accepted, bounced,
+     failed, skipped and unresolved counts. Unsubscribes can overlap delivery.
+     `unique_clickers` counts people across steps. `human_clicks` includes
+     repeats and excludes automated requests.
+   - Match `links[].positions` to the one-based order of links in the saved
+     issue. Links sharing a destination share credit. The latest qualifying
+     human click across campaigns and channels wins. Check the metric, windows,
+     `attributed_goals` per link and `attributed_without_link`.
+   - `attribution.observed` covers recorded goals for this issue's recipients
+     since handoff. Credit can go to this issue, elsewhere, or remain unknown.
+     `unattributed_fraction` uses observed goals as its denominator. An empty
+     denominator returns null. Mango cannot count events it never received.
 2. **Choose an audience.** Call `mango.audiences.list` to get the IDs and names
    of the newsletter list and saved segments. An audience can be empty.
    Its `confirmed_opt_ins` answers how many addresses each list gained:
    - It counts distinct email addresses per list (the consent category, such
      as `newsletter`), each on the UTC date it was first confirmed in the
      window. Confirmation means the recipient pressed Confirm, or an import
-     carried the earlier platform's confirmation time.
+     carried the earlier platform's confirmation time. Company signup numbers
+     count only completed Mango confirmations. Imported history is excluded.
    - Pass `from` and `to` (a UTC date or an ISO instant ending in `Z`) for a
      `[from,to)` window. The default is the 30 whole UTC days before today.
      Pass `list` to count one list.
@@ -57,6 +70,9 @@ in as the owner.
    `preheader`. Mango adds the postal address and unsubscribe footer, and
    writes the plain-text part. `{{displayName | fallback: there}}` greets a
    subscriber by name.
+   - Include `tracking_enabled: true` with content to propose tracking link
+     clicks. New issues default to off. Omitting it preserves an edit's saved
+     choice. Check the returned value in the draft and review.
    - Pass the chosen `audience_id`. Mango copies a saved segment's conditions
      into the draft. Changes to the saved segment do not change those conditions.
      Without an `audience_id`, an existing draft keeps its audience and a

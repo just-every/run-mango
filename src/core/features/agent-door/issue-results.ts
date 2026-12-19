@@ -1,0 +1,78 @@
+import type { CampaignPerformanceRow } from '@/core/features/insights/campaign-performance-model'
+import type { AttributionPolicy } from '@/core/features/insights/attribution-policy'
+import { attributionProjection } from '@/core/features/insights/attribution-projection'
+import { recipientOutcomeCte } from '@/core/features/insights/campaign-recipient-query'
+
+const fraction = (part: number, total: number) => total ? part / total : null
+
+/** One revision, email only. Choose winners across all campaigns and channels first.
+ * A goal observed for a recipient is not necessarily a conversion for this issue. */
+export async function issueResults(db: D1Database, issue: CampaignPerformanceRow, policy: AttributionPolicy) {
+  const projection = attributionProjection(policy)
+  const scope = [issue.campaignId, issue.revisionId]
+  const [delivery, engagement, people, goals] = await db.batch([
+    db.prepare(`${recipientOutcomeCte}
+      SELECT count(provider_accepted_at) accepted,
+        count(*) FILTER (WHERE transport_disposition='bounced') bounced,
+        count(*) FILTER (WHERE transport_disposition='bounced' AND bounce_type='hard') hard_bounces,
+        count(*) FILTER (WHERE provider_accepted_at IS NOT NULL AND transport_disposition NOT IN ('delivered','bounced','failed')) unresolved,
+        count(*) FILTER (WHERE transport_disposition='handoff-unknown') handoff_unknown,
+        count(*) FILTER (WHERE transport_disposition='failed') failed,
+        count(*) FILTER (WHERE transport_disposition='skipped') skipped
+      FROM outcomes WHERE channel='email'`).bind(...scope),
+    db.prepare(`WITH clicks AS (
+        SELECT f.destination_url, f.automated, c.id person FROM link_click_facts f
+        JOIN recipient_steps r ON r.id=f.recipient_step_id LEFT JOIN contacts c ON c.id=r.contact_id
+        WHERE r.campaign_id=? AND r.revision_id=? AND r.channel='email'
+      ), positions AS (
+        SELECT destination_url,json_group_array(sequence) positions FROM campaign_revision_links WHERE revision_id=? GROUP BY destination_url
+      ), counts AS (
+        SELECT destination_url,count(*) FILTER (WHERE automated=0) human,
+          count(DISTINCT CASE WHEN automated=0 THEN person END) people, sum(automated) automated
+        FROM clicks GROUP BY destination_url
+      )
+      SELECT positions,counts.* FROM positions FULL JOIN counts USING(destination_url)`)
+      .bind(...scope, issue.revisionId),
+    db.prepare(`SELECT count(DISTINCT c.id) unique_clickers FROM recipient_steps r
+      JOIN contacts c ON c.id=r.contact_id JOIN link_click_facts f ON f.recipient_step_id=r.id
+      WHERE r.campaign_id=? AND r.revision_id=? AND r.channel='email' AND f.automated=0`).bind(...scope),
+    db.prepare(`WITH ${projection.sql}, recipients AS (
+        SELECT * FROM recipient_steps WHERE campaign_id=? AND revision_id=? AND channel='email'
+      )
+      SELECT CASE WHEN a.recipient_step_id IS NULL THEN 'unknown' WHEN r.id IS NULL THEN 'other' ELSE 'issue' END credit,
+        f.destination_url, count(*) goals
+      FROM report_conversions e
+      LEFT JOIN attribution_projection a ON a.order_source_record_id=e.order_source_record_id
+      LEFT JOIN recipients r ON r.id=a.recipient_step_id
+      LEFT JOIN link_click_facts f ON f.id=a.click_fact_id AND f.recipient_step_id=r.id
+      WHERE r.id IS NOT NULL OR EXISTS (SELECT 1 FROM recipients s
+        WHERE s.contact_id=e.contact_id AND s.handoff_started_at<=e.attributed_at)
+      GROUP BY credit,f.destination_url`).bind(...projection.bindings, ...scope),
+  ])
+  const counts = delivery.results[0] as Record<string, number>
+  const conversions = goals.results as {credit: string; destination_url: string | null; goals: number}[]
+  const total = (credit?: string) => conversions.reduce((sum, row) => sum + (!credit || credit === row.credit ? row.goals : 0), 0)
+  const observed = total(), unknown = total('unknown'), attributed = total('issue')
+  const clicks = engagement.results as {positions: string | null; destination_url: string | null; human: number | null; people: number; automated: number}[]
+  // A destination shared by multiple authored links has one token. Expose only
+  // positions, never URLs, tracking parameters, free-text labels or recipient IDs.
+  const links = clicks.filter(row => row.positions).map(row => ({
+    positions: (JSON.parse(row.positions!) as number[]).sort((a,b) => a-b),
+    human_clicks: row.human ?? 0, unique_clickers: row.people ?? 0, automated_requests: row.automated ?? 0,
+    attributed_goals: conversions.find(goal => goal.credit === 'issue' && goal.destination_url === row.destination_url)?.goals ?? 0,
+  })).sort((a,b) => a.positions[0] - b.positions[0])
+  return {
+    ...counts, unresolved_fraction_of_accepted: fraction(counts.unresolved, counts.accepted),
+    human_clicks: issue.totalClicks, unique_clickers: (people.results[0] as {unique_clickers: number}).unique_clickers,
+    automated_requests: clicks.reduce((n,r) => n + (r.automated ?? 0), 0),
+    unknown_link_clicks: clicks.reduce((n,r) => n + (r.positions ? 0 : r.human ?? 0), 0),
+    links,
+    attribution: {
+      metric: policy.metric, click_window_days: policy.clickWindowDays, method: 'latest non-automated click',
+      cohort: 'Recorded goals for email recipients since first handoff of this revision, including retained attribution. Other campaigns and channels compete for credit. Unrecorded goals are unknown.',
+      observed, attributed, credited_elsewhere: total('other'), unattributed: unknown, unattributed_fraction: fraction(unknown, observed),
+      attributed_without_link: attributed - links.reduce((n, link) => n + link.attributed_goals, 0),
+      revenue_by_currency: issue.revenueByCurrency,
+    },
+  }
+}

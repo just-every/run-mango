@@ -41,6 +41,7 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   const draft = await call('mango.issues.draft', draftArgs)
   const zero = { status: 'ok', candidate_count: 0, excluded_count: 0, eligible_count: 0 }
   assert.equal(draft.saved, true)
+  assert.equal(draft.tracking_enabled, false)
   assert.equal(draft.state, 'draft')
   assert.match(draft.waiting_for, /Decision Desk/)
   assert.equal(draft.postal_address_present, false)
@@ -79,12 +80,13 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
 
   // A saved segment supplies rules by value. Deleting it cannot retarget this draft.
   await native(`/api/audience/segments/${saved.id}`, 200, { method: 'DELETE' })
-  const editedIssue = { ...issueBody, subject: 'An edited unsent issue' }
+  const editedIssue = { ...issueBody, tracking_enabled: true, subject: 'An edited unsent issue' }
   await call('mango.issues.draft', { ...editedIssue, ...campaign, idempotency_key: randomUUID() })
   const review = await call('mango.issues.review', campaign)
   assert.equal(review.campaign_id, draft.campaign_id)
   assert.equal(review.revision_id, draft.revision_id)
   assert.equal(review.subject, editedIssue.subject)
+  assert.equal(review.tracking_enabled, true)
   assert.equal(review.state, 'draft')
   assert.equal(review.postal_address_present, false)
   assert.equal(review.ready_to_approve, false)
@@ -96,7 +98,9 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.deepEqual(details.steps, [])
   assert.ok(details.attribution.preparedBy.agentName)
   assert.equal(details.attribution.revisionApprover, null)
-  const finalReport = await call('mango.newsletter.report', {})
+  const missing = await tool('mango.newsletter.report', { campaign_id: 'missing' })
+  assert.equal(missing.result?._meta?.['com.runeditrun/error']?.field, 'campaign_id')
+  const finalReport = await call('mango.newsletter.report', campaign)
   assert.deepEqual(finalReport.list.contacts_by_status, {})
   const issue = finalReport.issues.find(item => item.campaign_id === draft.campaign_id)
   assert.equal(issue.state, 'draft')
