@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.19 — 2026-12-20
+
+- An agent running the company can read Mango's confirmed sign-ups as company numbers: with MAIL_PROVIDER=rer each newly confirmed email opt-in is reported to the Business once, kept and resent with the same key while the Business is paused or the relay fails.
+
 ## 0.5.18 — 2026-12-19
 
 - An agent can read confirmed email opt-ins by list and UTC confirmation date through mango.audiences.list with as-of, definition, coverage and rate numerator/denominator, pending, duplicate and single opt-in excluded, and complete, partial, no_source and read_failure told apart.
