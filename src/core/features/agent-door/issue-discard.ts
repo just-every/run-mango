@@ -1,5 +1,11 @@
 import { discardDraft, draftDiscardConflict } from '@/core/features/campaigns/discard-draft'
-import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
+import { defineTool, ToolRefusal, type AnswerEntry } from '../../../vendor/base/agent-door/index.ts'
+
+/** What a refused discard tells the agent to do next. */
+export const discardAnswers: Record<string, AnswerEntry> = {
+  draft_not_discardable: { message: draftDiscardConflict,
+    next: 'Read the issue again with mango.issues.review and resend with its current campaign_id, revision_id and saved_at. A scheduled or sent campaign, or one with a booked sponsor, is the owner\'s to change on the Decision Desk; leave it and carry on.' },
+}
 
 export const issueDiscard = defineTool({
   name: 'mango.issues.discard',

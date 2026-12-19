@@ -7,7 +7,7 @@ import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople, type Trust } fr
 import { setupStatus } from './setup-status.ts'
 import { newsletterDesk, type NewsletterDesk } from './newsletter-desk.ts'
 import { issueDraft } from './issue-draft.ts'
-import { issueDiscard } from './issue-discard.ts'
+import { discardAnswers, issueDiscard } from './issue-discard.ts'
 import { issueReview } from './issue-review.ts'
 import { newsletterReport } from './newsletter-report.ts'
 import { issueAudiences } from './issue-audiences.ts'
@@ -54,6 +54,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     seed: 'mango', name: branding.name, specialist: 'marketing', instructions: instructions(origin), db: env.DB, origin, trust,
     capabilities: CORE_CAPABILITIES, tools: [setupStatus, newsletterReport(work), issueAudiences, issueDraft(work), issueReview(work), issueDiscard],
     notTools: [{ clauses: ['MAIL-001'], reason: 'installation' }],
+    answers: discardAnswers,
     people: {
       ...native,
       async person(id) { return owner(await native.person(id)) },

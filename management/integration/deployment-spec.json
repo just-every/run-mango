@@ -842,6 +842,12 @@
       "name": "core-0120_signup_report_cursor.sql",
       "sha256": "893c387e9f8949f6b3f94c53034950f97a5792186e6adc146500f283869c84be",
       "sql": "-- With MAIL_PROVIDER=rer Mango reports each confirmed opt-in to its Business as a company number. One row: the last\n-- consent record reported, so the minute Cron reads only newer confirmations. Reporting starts when this migration runs.\nCREATE TABLE signup_report_cursor (\n  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),\n  confirmed_at INTEGER NOT NULL,\n  consent_evidence_id TEXT NOT NULL\n);\nINSERT INTO signup_report_cursor (id, confirmed_at, consent_evidence_id)\nVALUES (1, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), '');\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0121_agent_access_revocations.sql",
+      "sha256": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe",
+      "sql": "CREATE TABLE IF NOT EXISTS agent_door_access_revocations (\n  issuer TEXT NOT NULL,\n  origin TEXT NOT NULL,\n  business TEXT NOT NULL,\n  installation_id TEXT NOT NULL,\n  token_id TEXT NOT NULL,\n  token_exp INTEGER NOT NULL,\n  PRIMARY KEY (issuer, origin, business, installation_id, token_id)\n);\nCREATE INDEX IF NOT EXISTS agent_door_access_revocations_expiry ON agent_door_access_revocations(token_exp);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
