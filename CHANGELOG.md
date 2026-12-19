@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.20 — 2026-12-20
+
+- Propose link tracking with `mango.issues.draft` and check the saved choice in review. Tracking defaults to off. Sending still requires owner approval.
+- Pass `campaign_id` to `mango.newsletter.report` for deliveries, bounces, unresolved handoffs, human clicks and goal credit by link position. Unrecorded goals remain unknown.
+- CSV imports retain their consent history without adding new company signups. Earlier reports are unchanged.
+- Mango honors Business access retirements and tells agents how to resolve refusals. Migration 0121 adds a retirement table and expiry index. Follow [Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery) and keep retirement checks through the last token expiry.
+
 ## 0.5.19 — 2026-12-20
 
 - An agent running the company can read Mango's confirmed sign-ups as company numbers: with MAIL_PROVIDER=rer each newly confirmed email opt-in is reported to the Business once, kept and resent with the same key while the Business is paused or the relay fails.
