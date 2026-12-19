@@ -32,6 +32,26 @@ in as the owner.
    this door.
 2. **Choose an audience.** Call `mango.audiences.list` to get the IDs and names
    of the newsletter list and saved segments. An audience can be empty.
+   Its `confirmed_opt_ins` answers how many addresses each list gained:
+   - It counts distinct email addresses per list (the consent category, such
+     as `newsletter`), each on the UTC date it was first confirmed in the
+     window. Confirmation means the recipient pressed Confirm, or an import
+     carried the earlier platform's confirmation time.
+   - Pass `from` and `to` (a UTC date or an ISO instant ending in `Z`) for a
+     `[from,to)` window. The default is the 30 whole UTC days before today.
+     Pass `list` to count one list.
+   - Every answer has `as_of`, `source`, `definition` and `coverage`.
+     `confirmation_rate` is a numerator and denominator over the window's
+     confirmation-required submissions. `excluded` holds what was left out:
+     pending, lapsed or never-sent confirmations, duplicate submissions,
+     repeat confirmations and single opt-ins.
+   - `status` tells the answers apart. `complete` means a zero is a real zero.
+     `partial` means the window starts before Mango's coverage or is still
+     open. `no_source` means Mango holds no records for that list and gives no
+     count, and `needed` says what would make it countable. `read_failure`
+     also gives no count.
+   - A caller without `campaigns:read`, or without a policy, is refused before
+     any count is read.
 3. **Draft this week's issue.** Call `mango.issues.draft` with a `subject` and
    an HTML `body_html` written from what the company shipped. You can add a
    `preheader`. Mango adds the postal address and unsubscribe footer, and

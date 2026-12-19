@@ -830,6 +830,12 @@
       "name": "core-0118_draft_audience_selection.sql",
       "sha256": "cde6af28483baf0138fbaba9ce12f1b2447b2652ce9c3d0fa35361ac16cd03c5",
       "sql": "ALTER TABLE campaign_revisions ADD COLUMN draft_audience_id TEXT;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0119_consent_evidence_window_indexes.sql",
+      "sha256": "e56fed07156867c23c0cd24184a6d1b481e1eed185f04957c11745e8cb37ce6a",
+      "sql": "-- mango.audiences.list counts confirmed opt-ins by confirmation and submission time; read them without scanning every consent record.\nCREATE INDEX consent_evidence_channel_confirmed_idx ON consent_evidence(channel, confirmed_at);\nCREATE INDEX consent_evidence_channel_occurred_idx ON consent_evidence(channel, occurred_at);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
