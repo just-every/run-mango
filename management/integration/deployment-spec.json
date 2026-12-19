@@ -836,6 +836,12 @@
       "name": "core-0119_consent_evidence_window_indexes.sql",
       "sha256": "e56fed07156867c23c0cd24184a6d1b481e1eed185f04957c11745e8cb37ce6a",
       "sql": "-- mango.audiences.list counts confirmed opt-ins by confirmation and submission time; read them without scanning every consent record.\nCREATE INDEX consent_evidence_channel_confirmed_idx ON consent_evidence(channel, confirmed_at);\nCREATE INDEX consent_evidence_channel_occurred_idx ON consent_evidence(channel, occurred_at);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0120_signup_report_cursor.sql",
+      "sha256": "893c387e9f8949f6b3f94c53034950f97a5792186e6adc146500f283869c84be",
+      "sql": "-- With MAIL_PROVIDER=rer Mango reports each confirmed opt-in to its Business as a company number. One row: the last\n-- consent record reported, so the minute Cron reads only newer confirmations. Reporting starts when this migration runs.\nCREATE TABLE signup_report_cursor (\n  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),\n  confirmed_at INTEGER NOT NULL,\n  consent_evidence_id TEXT NOT NULL\n);\nINSERT INTO signup_report_cursor (id, confirmed_at, consent_evidence_id)\nVALUES (1, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), '');\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

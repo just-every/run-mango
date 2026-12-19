@@ -45,5 +45,17 @@ test("[SEND-001] a Business tool's relay key confirms a visitor through the rela
     edge.relaySubscribers.states.set(`${confirm.body.list}:visitor@example.test`, 'confirmed');
     await site.control('/_golive/cron');
     expect(await state()).toBe('subscribed');
+    // The confirmed sign-up is a company number: one event with an opaque key and nothing else, kept while the Business is
+    // paused and sent again with the same key; later ticks send nothing more.
+    edge.relayEvents.answers.push({status: 409, body: {code: 'business_paused'}});
+    for (let tick = 0; tick < 3; tick++) {
+      await site.control('/_golive/clock', {advanceMs: 61_000});
+      await site.control('/_golive/cron');
+    }
+    expect(edge.relayEvents.calls).toHaveLength(2);
+    const [paused, recorded] = edge.relayEvents.calls;
+    expect(recorded).toEqual(paused);
+    expect(recorded).toEqual({authorization: 'Bearer managed-relay-test-key',
+      body: {type: 'site.confirmed_signup', idempotency_key: expect.stringMatching(/^optin-[A-Za-z0-9_-]{43}$/)}});
   } finally { await site.runtime.close(); await edge.close(); }
 });

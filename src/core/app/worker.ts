@@ -5,6 +5,7 @@ import { runScheduled } from './scheduled';
 import { dispatchDocuments } from './document-dispatch';
 import { createApp, createAppServices } from './app';
 import { syncRelayConfirmations } from '@/core/features/audience/relay-confirmations';
+import { reportConfirmedSignups } from '@/core/features/audience/signup-reports';
 import type { AppBindings } from '@/core/shared/platform';
 import { createProductionPlatform } from '@/core/platform/runtime';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
@@ -30,6 +31,13 @@ async function runRelayConfirmations(environment: AppBindings) {
   if (!relay?.subscribeSiteKey) return;
   const {audienceService} = createAppServices(platform);
   await syncRelayConfirmations(environment.DB, {apiKey: relay.apiKey, relayUrl: relay.relayUrl}, (id, now) => audienceService.confirmRelayConsent(id, now));
+}
+
+/** Reports confirmed opt-ins to the Business as company numbers (MAIL_PROVIDER=rer only); restore mode reports nothing. */
+async function runSignupReports(environment: AppBindings, scheduledTime: number) {
+  if (environment.MANGO_RESTORE_MODE === '1') return;
+  const relay = platformFor(environment).config.authMail;
+  if (relay) await reportConfirmedSignups(environment.DB, {apiKey: relay.apiKey, relayUrl: relay.relayUrl}, scheduledTime);
 }
 
 return {
@@ -68,6 +76,7 @@ return {
       runScheduled(controller, environment, lifecycleRuntime),
       runScheduledReports(controller, environment, platformFor),
       runRelayConfirmations(environment),
+      runSignupReports(environment, controller.scheduledTime),
     ]).then(results => {
       const failure = results.find(result => result.status === 'rejected');
       if (failure?.status === 'rejected') throw failure.reason;

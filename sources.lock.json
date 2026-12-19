@@ -1243,7 +1243,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "4c0f66246c20bd597221d67b0b24fc6fdef70761d6eb2a4ad0efd915709185ff",
+      "sha256": "7fbe1a5503364f9203c81dd9f2a7d452afb3f45a554a88f81c1db344f99cea64",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -1792,6 +1792,10 @@
     },
     "migrations/core/0119_consent_evidence_window_indexes.sql": {
       "sha256": "e56fed07156867c23c0cd24184a6d1b481e1eed185f04957c11745e8cb37ce6a",
+      "executable": false
+    },
+    "migrations/core/0120_signup_report_cursor.sql": {
+      "sha256": "893c387e9f8949f6b3f94c53034950f97a5792186e6adc146500f283869c84be",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -3247,7 +3251,7 @@
       "executable": false
     },
     "src/core/app/worker.ts": {
-      "sha256": "fca6d469d7aaf2357ca6d5b725b1f89f1bd069f017159d2a4e02eb5648f66f92",
+      "sha256": "749d92de965a1cc6ed410afeecca93a9103fdc050d7ab33f3b02a7442617f43c",
       "executable": false
     },
     "src/core/features/agent-door/confirmed-opt-ins.ts": {
@@ -3884,6 +3888,10 @@
     },
     "src/core/features/audience/signup-refusals.ts": {
       "sha256": "d606c6c5f74de20ac12b92cbd05d22473d8d9854ebca1a2f20478d7d7d2593fc",
+      "executable": false
+    },
+    "src/core/features/audience/signup-reports.ts": {
+      "sha256": "38b4de7b49ca08151177287413cb503185482eb3c48c9d8ec575888ef0187d16",
       "executable": false
     },
     "src/core/features/audience/signup-routes.ts": {
@@ -5991,7 +5999,7 @@
       "executable": false
     },
     "src/core/features/portability/policy.ts": {
-      "sha256": "88ce6b4446c325a85b8e4d69cd3305e4b12cd91155c9323036815d6cf3ba8b00",
+      "sha256": "c71f29806ba1c5b39c682ccb127d40e1ad972ee8015f13c3671e7ff832bb00f9",
       "executable": false
     },
     "src/core/features/portability/retire-transfers.ts": {
@@ -10071,7 +10079,7 @@
       "executable": false
     },
     "tests/go-live/edge.ts": {
-      "sha256": "c6c39d11ca1aecb36f1ba24c84b9bebedf6901b1063b5091efbc8a83a309e606",
+      "sha256": "4f90d874dc7c8925a3b93bf5dd35fbe395ec910bcf653d8bf8d7fbf318268a9e",
       "executable": false
     },
     "tests/go-live/email-size-imports.ts": {
@@ -10155,7 +10163,7 @@
       "executable": false
     },
     "tests/go-live/managed-mail.journeys.ts": {
-      "sha256": "6e7a77cfdaadc0d68cc45b6ce290f03f321a6518e62c40231aa4152b1d892b0d",
+      "sha256": "e4ced9479e1af05f9c22cea9bec44c9a378ad7cc3cdf168ad3dd1827a205fd1a",
       "executable": false
     },
     "tests/go-live/manual-entry-journey.ts": {
