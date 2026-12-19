@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.18 — 2026-12-19
+
+- An agent can read confirmed email opt-ins by list and UTC confirmation date through mango.audiences.list with as-of, definition, coverage and rate numerator/denominator, pending, duplicate and single opt-in excluded, and complete, partial, no_source and read_failure told apart.
+
 ## 0.5.17 — 2026-12-15
 
 - When a mail or SMS provider recovers, Mango now checks the paused channel before queuing its due messages. This prevents a fast queue from missing the recovery and leaving recipients waiting for the next scheduler run. Accepted and uncertain handoffs still cannot be sent again automatically.
