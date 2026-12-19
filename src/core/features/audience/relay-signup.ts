@@ -27,7 +27,9 @@ export function relayVisitorAnswer(error: unknown) {
   const {code, retryAfterSeconds} = error.failure;
   if (code === 'subscriber_check_failed') return {status: 400 as const, body: {error: 'verification_failed', detail: 'Complete the verification and try again.'}};
   if (code === 'subscriber_email_invalid') return {status: 400 as const, body: {error: 'invalid_signup', detail: 'Use your plain email address, without a +tag or other alias.'}};
-  if (['subscriber_confirm_busy', 'managed_mail_limited', 'subscriber_check_unavailable', 'relay_unreachable'].includes(code) || /^relay_status_(429|5\d\d)$/.test(code))
-    return {status: 429 as const, retryAfter: retryAfterSeconds ?? 600, body: {error: 'rate_limited', detail: 'Too many signups right now. Please try again later.'}};
+  if (['subscriber_confirm_busy', 'managed_mail_limited', 'subscriber_check_unavailable', 'relay_unreachable'].includes(code) || /^relay_status_(429|5\d\d)$/.test(code)) {
+    const retryAfter = retryAfterSeconds ?? 600;
+    return {status: 429 as const, retryAfter, body: {error: 'rate_limited', detail: `Too many signups right now. Try again in ${retryAfter} seconds.`}};
+  }
   return undefined;
 }

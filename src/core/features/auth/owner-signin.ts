@@ -27,7 +27,7 @@ async function page(status: number, content: Parameters<typeof renderMessagePage
     'Referrer-Policy': 'same-origin', ...(cookie ? { 'Set-Cookie': cookie } : {}) } });
 }
 const invalid = () => page(404, { title: 'Link not valid', heading: 'This sign-in link is not valid',
-  text: 'It may have been used already or expired. Run rer signin again for a new link.', links: [{ href: '/signin', label: 'Sign in by email' }] });
+  text: 'This link was already used or has expired. Run rer signin again for a new link.', links: [{ href: '/signin', label: 'Sign in by email' }] });
 
 /**
  * The owner's way in without mail. GET shows a Confirm page and writes nothing (link

@@ -79,7 +79,7 @@ export function createLinkInspector(allowedHosts: string[], request: typeof fetc
  * with no redirects and a bounded body. No credentials or cookies are sent. */
 export async function readInspectedImage(value: string, allowedHosts: string[], limit: number, request: typeof fetch = fetch) {
   const url = new URL(value);
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowedLinkHost(url.hostname, allowedHosts)) throw new Error('Image host is not permitted.');
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !allowedLinkHost(url.hostname, allowedHosts)) throw new Error(`Image host ${url.hostname} is not permitted: images import only over HTTPS on the default port, without credentials, from ${allowedHosts.join(', ') || 'no allowed hosts'}.`);
   if (privateAddress(url.hostname)) throw new Error('Image host is a private-network address.');
   const addresses = await addressesFor(url.hostname, request);
   if (!addresses.length) throw new Error('Image host did not resolve.');

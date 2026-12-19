@@ -32,7 +32,7 @@ export function createShopifyCollector(options:{database:Database; shop:string; 
     const occurredAt=new Date(body.timestamp);
     if(occurredAt.getTime()>Date.now()+300000||occurredAt.getTime()<Date.now()-86400000)throw new Error('Observation occurrence outside accepted window.');
     const revoked = body.name==='privacy_revoked';
-    if (!revoked && (!body.privacy.analytics || !body.privacy.marketing || !body.privacy.saleOfData)) throw new Error('Observation purposes are not permitted.');
+    if (!revoked && (!body.privacy.analytics || !body.privacy.marketing || !body.privacy.saleOfData)) throw new Error(`Observation lacks consent for ${(['analytics', 'marketing', 'saleOfData'] as const).filter((purpose) => !body.privacy[purpose]).join(', ')}.`);
     if (revoked && body.lines.length) throw new Error('Privacy control cannot contain product facts.');
     if(!revoked&&body.name!=='cart_viewed'&&body.lines.length!==1)throw new Error('Product observation requires exactly one line.');
     await options.log.health();
