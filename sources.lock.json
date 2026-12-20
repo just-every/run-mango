@@ -1075,7 +1075,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "a55e2d146a3929271e35fad6c3a785098ec04a942f1e013b8c6af59fb708c503",
+      "sha256": "1fe002be2f4d0639a450772fb57a565ac37f6d11a25d805b42138183fdd57bc3",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -1931,7 +1931,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b626ca8ff443d4e6e7fb5a34e8da1fc920be83a014597c71bcd9f03591e97f11",
+      "sha256": "f55bb38e4216ee0025247e41ec495abf527cdd3cb0a5c3a2657d96690bfe40f8",
       "executable": false
     },
     "RENDERING.md": {
@@ -3291,11 +3291,15 @@
       "executable": false
     },
     "src/core/features/agent-door/newsletter-report.ts": {
-      "sha256": "76ddad243caf1e544ec299f8d245fba5dd914188ce2bcf5aeaa957a046ccabb4",
+      "sha256": "008128e09a27a64337fb0d39f202ec27b09792743ed1a0763f9b590a924ce165",
       "executable": false
     },
     "src/core/features/agent-door/setup-status.ts": {
       "sha256": "86049c961869262850ba86bb78c108f39ed568e4072e7ee61d1f123057d7d06e",
+      "executable": false
+    },
+    "src/core/features/agent-door/signup-cohorts.ts": {
+      "sha256": "d4d38fdc97f60e9148f5b4428be81783662b6deb80257cb936309d76326151d8",
       "executable": false
     },
     "src/core/features/archive/archive-page.tsx": {
@@ -9459,7 +9463,7 @@
       "executable": false
     },
     "tests/agent-confirmed-opt-ins.mjs": {
-      "sha256": "32e8c0d090193264c18fa6b8815ba39504d80a32cd487fd03eb6ff0b9d8693fa",
+      "sha256": "effffc3b98217354ac8a277bb1df3ce7eba3d9b380022f617f4a2bd11ab7d252",
       "executable": false
     },
     "tests/agent-draft-audience.mjs": {

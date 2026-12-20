@@ -98,6 +98,56 @@ export default async function verifyConfirmedOptIns({ tool, database }) {
   const backwards = await tool('mango.audiences.list', { from: window.to, to: window.from })
   assert.equal(backwards.result?._meta?.['com.runeditrun/error']?.code, 'invalid_arguments')
   assert.equal(backwards.result?._meta?.['com.runeditrun/error']?.field, 'from')
+  await verifySignupCohorts(await database('DB'), tool, window, start)
   console.log(`Mango counted ${counted.confirmed} confirmed opt-ins over ${counted.by_list.length} lists, `
     + `leaving out pending, lapsed, duplicate and single opt-in records, and told complete zero, partial and no source apart.`)
+}
+
+// Use the same two lists and consent records as the audience read. The first
+// reader returns through Search, but their first confirmation was Social.
+async function verifySignupCohorts(db, tool, window, start) {
+  const run = (sql, ...values) => db.prepare(sql).bind(...values).run()
+  await run(`INSERT INTO signup_form_captures(id,evidence_id,device,page,source,confirmed_at,confirmation_required,resubscribe)
+    SELECT id,id,'Desktop','/subscribe',CASE id WHEN 'optin-e1' THEN 'Social' WHEN 'optin-e4' THEN 'Paid'
+      WHEN 'optin-e5' THEN destination ELSE 'Search' END,confirmed_at,1,0
+    FROM consent_evidence WHERE id IN ('optin-e1','optin-e2','optin-e3','optin-e4','optin-e5')`)
+  await run(`INSERT INTO campaign_revisions(id,campaign_id,version,state,name,email_subject,email_body,email_text,sms_body,
+    sender_name,from_email,message_category,created_at,updated_at)
+    VALUES('weekly','issue',1,'sent','Weekly','News','News','News','','Synthetic sender','news@example.test','newsletter',?,?)`, start, start)
+  await run(`INSERT INTO recipient_steps(id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,destination,
+    idempotency_key,transport_disposition,send_by_at,created_at,updated_at)
+    SELECT id,'issue','weekly','step',contact_id,contact_id,'email',destination,id,'delivered',?,?,?
+    FROM consent_evidence WHERE id IN ('optin-e1','optin-e3')`, start + 6 * day, start, start)
+  // Two later human clicks, a scanner and a human click before confirmation.
+  for (const [id, recipient, offset, automated] of [['one','e1',4,0], ['two','e1',5,0], ['bot','e3',4,1], ['early','e3',1,0]]) {
+    await run(`INSERT INTO link_click_facts(id,recipient_step_id,request_digest,occurred_at,automated,created_at)
+      VALUES(?,?,?,?,?,?)`, id, 'optin-' + recipient, id, start + offset * day, automated, start + offset * day)
+  }
+  await run(`INSERT INTO contact_email_addresses(id,contact_id,email,channel_status,channel_status_at,created_at,updated_at)
+    SELECT id,contact_id,destination,'unsubscribed',?,?,? FROM consent_evidence WHERE id='optin-e1'`, start + 6 * day, start, start + 6 * day)
+  async function report(args = window) {
+    const answer = await tool('mango.newsletter.report', args)
+    assert.equal(answer.status, 200)
+    const cohorts = answer.result.structuredContent.signup_cohorts
+    assert.equal(cohorts.status, 'complete')
+    assert.ok(!/optin-|@|Synthetic sender/.test(JSON.stringify(cohorts)))
+    return cohorts.rows
+  }
+  const rows = await report()
+  const base = { list: 'newsletter', confirmed_by: 'confirmation_link', confirmed: 1, engaged: 0, automated_only: 0, opted_out: 0 }
+  assert.deepEqual(rows, [
+    { ...base, source: 'Search', automated_only: 1 },
+    { ...base, source: 'Social', engaged: 1, opted_out: 1 },
+    { ...base, source: 'unknown' },
+    { ...base, source: 'unknown', confirmed_by: 'imported_confirmation_time' },
+    { ...base, list: 'product-updates', source: 'unknown', opted_out: 1 },
+  ])
+  assert.deepEqual(await report(), rows)
+  assert.deepEqual(await report({ ...window, list: 'product-updates' }), rows.slice(-1))
+  // Two sources claim the same first confirmation instant. Neither wins.
+  for (const table of ['consent_confirmations', 'consent_evidence']) {
+    await run(`UPDATE ${table} SET confirmed_at=? WHERE id=?`, start + day + 3 * hour, table === 'consent_evidence' ? 'optin-e4' : 'optin-e4_confirmation')
+  }
+  assert.deepEqual(await report({ from: date(start + day), to: date(start + 2 * day), list: 'newsletter' }),
+    [{ ...base, source: 'unknown', automated_only: 1 }])
 }

@@ -1,3 +1,4 @@
+import { signupCohorts } from './signup-cohorts.ts'
 import { issueResults } from './issue-results.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
@@ -62,6 +63,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     title: 'Read the list and past issues',
     description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, '
       + 'and the newest issues (drafts waiting for the owner, scheduled and sent) with each sent issue\'s recipients, deliveries, clicks, unsubscribes and complaints. '
+      + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. '
       + 'Counts only: no subscriber address or name is returned. Opens are an estimate and only appear when the owner turned open tracking on.',
     scope: 'reports:read',
     readOnly: true,
@@ -70,6 +72,9 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     inputSchema: {
       type: 'object',
       properties: {
+        from: { type: 'string', description: 'Signup cohorts only. Inclusive UTC confirmation date or instant ending in Z. Defaults to 30 days before to.' },
+        to: { type: 'string', description: 'Signup cohorts only. Exclusive UTC confirmation date or instant ending in Z. Defaults to now. Later clicks count through as_of.' },
+        list: { type: 'string', minLength: 1, maxLength: 160, description: 'Limit signup cohorts to one consent category, such as newsletter.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'Return just this issue with acceptance, outstanding outcomes, bounces, repeated clicks and goal coverage by authored link position.' },
         limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many of the newest issues to return; 10 when left out.' } },
       additionalProperties: false,
@@ -78,8 +83,12 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
     async run(args) {
       const work = desk()
-      const [list, recent] = await Promise.all([listStanding(work), issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.campaign_id === 'string' ? args.campaign_id : undefined)])
-      return { result: { list, issues: recent, note: 'Acceptance precedes delivery. Unsubscribes and complaints can overlap it. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions.' } }
+      const [list, recent, cohorts] = await Promise.all([
+        listStanding(work),
+        issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.campaign_id === 'string' ? args.campaign_id : undefined),
+        signupCohorts(work.services.database.$client, args, Date.now()),
+      ])
+      return { result: { list, issues: recent, signup_cohorts: cohorts, note: 'Acceptance precedes delivery. Unsubscribes and complaints can overlap it. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions.' } }
     },
   })
 }

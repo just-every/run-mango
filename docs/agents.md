@@ -30,6 +30,22 @@ in as the owner.
    appear only as an estimate, and only when the owner turned open tracking
    on. Results are counts: no subscriber address or name leaves Mango through
    this door.
+   - Read `signup_cohorts.rows` to compare confirmed readers by list and signup
+     source. Pass `from` and `to` as UTC dates or instants ending in `Z` and
+     optionally `list`. These filters apply only to cohorts. The default window
+     is the 30 days ending now. Each address counts once per list on its first
+     required confirmation in `[from,to)`. A `partial` window extends beyond
+     recorded coverage. An unrecorded list returns `no_source`.
+   - Only a linked form capture supplies a source such as Social or Search.
+     Missing or conflicting sources stay `unknown`. Check `confirmed_by` to
+     distinguish CSV confirmation times from Mango confirmations. Categories
+     outside letters, digits, underscores and hyphens are grouped under null.
+   - `engaged` counts readers who later clicked a tracked email link for the
+     same sender and list through `as_of`, including clicks after `to`.
+     Repeated clicks count once. `automated_only` counts readers with scanner
+     activity alone. Current email or topic opt-outs (`opted_out`) can overlap
+     either count. Erasure removes the reader from these cohorts. The report
+     covers all issues even when `campaign_id` selects one issue below.
    - Pass `campaign_id` for the active email revision's accepted, bounced,
      failed, skipped and unresolved counts. Unsubscribes can overlap delivery.
      `unique_clickers` counts people across steps. `human_clicks` includes
