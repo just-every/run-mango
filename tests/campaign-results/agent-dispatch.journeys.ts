@@ -1,0 +1,201 @@
+import { test, expect } from '@playwright/test'
+import { commit, error, fresh, newsletter, schedule } from './agent-newsletter'
+
+test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, eligibility, acceptance and erasure', async () => {
+  const readers = ['outside', 'left', 'optout', 'accepted', 'refused'].map(name => name + '@example.test')
+  await newsletter(readers, async site => {
+    const { api, review, send, report, evidence } = site
+    await api('/api/settings/properties', 'POST', { key: 'market', label: 'Market', type: 'text', options: [] })
+    const ids = []
+    const member = (i: number, value: boolean) => api('/api/contacts/' + ids[i] + '/properties', 'PUT',
+      { fields: { market: value ? 'yes' : 'no' } })
+    for (const [i, email] of readers.entries()) {
+      const { contacts } = await api('/api/contacts/search?address=' + encodeURIComponent(email))
+      ids.push(contacts[0].id)
+      await member(i, i !== 4)
+    }
+    const { segment } = await api('/api/audience/segments', 'POST', {
+      name: 'Market readers', exclusionRulesJson: '[]',
+      inclusionRuleJson: JSON.stringify({ version: 1, operator: 'all', predicates: [
+        { sourceType: 'contact', field: 'property', property: 'market', comparator: 'eq', value: 'yes' },
+      ] }),
+    })
+    const original = await site.draft()
+    const { campaign_id, revision_id } = original
+    const initial = await review(campaign_id)
+    expect(initial.draft_receipts).toEqual([{ id: original.receipt_id, saved_at: original.saved_at, status: 'unchanged' }])
+    const edit = { campaign_id, subject: initial.subject, body_html: '<p>Peaches at the market today.</p>',
+      audience_id: segment.id, ...fresh() }
+    const save = () => site.tool('mango.issues.draft', edit, 'campaigns:write')
+    const edited = await save()
+    expect(edited.revision_id).toBe(revision_id)
+    expect(edited.receipt_id).not.toBe(original.receipt_id)
+    expect(error(await send(commit(initial)))).toBe('approval_evidence_changed')
+    const checked = await review(campaign_id)
+    const receipts = [
+      { id: edited.receipt_id, saved_at: edited.saved_at, status: 'unchanged' },
+      { id: original.receipt_id, saved_at: original.saved_at, status: 'superseded' },
+    ]
+    expect(checked).toMatchObject({ draft_receipts: receipts, eligible_recipients: 4, ready_to_schedule: true })
+    expect((await api('/api/campaigns/' + campaign_id + '/review')).draftReceipts).toEqual(receipts)
+    expect(await site.status(schedule, commit(checked), 'campaigns:read campaigns:write')).toBe(403)
+    const automatic = { id: 'all', class: '*', do: 'autonomous' }
+    await site.policy([automatic, { id: 'deny', class: 'external', do: 'blocked' }])
+    expect(error(await send(commit(checked)))).toBe('policy_blocked')
+    await site.policy([automatic])
+    await member(0, false)
+    await member(4, true)
+    expect(error(await send(commit(checked)))).toBe('approval_evidence_changed')
+    expect((await report(campaign_id)).results).toBeUndefined()
+    expect(site.marketing()).toHaveLength(0)
+
+    // The proposal is unchanged, while the reviewed population is different.
+    expect(await save()).toEqual(edited)
+    const current = await review(campaign_id)
+    expect(current).toMatchObject({ campaign_id, revision_id, draft_receipts: receipts, saved_at: edited.saved_at,
+      eligible_recipients: 4, audience: { id: segment.id } })
+    expect(current.review_digest).not.toBe(checked.review_digest)
+    site.queues.hold()
+    const args = commit(current)
+    const result = await send(args)
+    const receipt = result.result.structuredContent
+    expect(result.decision.disposition).toBe('autonomous')
+    expect(receipt).toMatchObject({ campaign_id, revision_id, audience_id: segment.id, scheduled: true, recipients: 4 })
+    expect((await send(args)).result.structuredContent).toEqual(receipt)
+    expect(await evidence(current)).toMatchObject({ atApproval: 4, steps: [
+      { pending: 4, unknown: 4, atDispatch: null, recordedAcceptances: 0 },
+    ] })
+    await member(0, true) // A new match cannot join the frozen audience.
+    await member(1, false)
+    await site.optOut(readers[2])
+    site.edge.behavior.refuse(readers[4], 400, 1)
+    const attempts = site.edge.behavior.attempts.length
+    site.queues.release()
+    await site.tick()
+    const totals = { revision_id, audience_id: segment.id, recipients: 4, skipped: 2, failed: 1,
+      accepted: 1, accepted_recipients: 1, delivered: 0, queued: 0, handoff_unknown: 0 }
+    await expect.poll(async () => (await report(campaign_id)).results, { timeout: 30000 }).toMatchObject(totals)
+    const counts = await evidence(current)
+    expect(counts).toMatchObject({ campaignId: campaign_id, revisionId: revision_id, atApproval: 4,
+      steps: [{ complete: true, atDispatch: 2, observed: { eligible: 2, membership: 1, permission: 1, other: 0 },
+        recordedAcceptances: 1, unknown: 0, pending: 0 }] })
+    expect(JSON.stringify(await report(campaign_id))).not.toMatch(/atDispatch|dispatch_eligibility|recordedAcceptances|membership|permission/)
+    const [accepted] = site.marketing()
+    expect(accepted.body.content.some(part => part.value.includes('Peaches at the market today.'))).toBe(true)
+    let { receipt: erasure } = await api('/api/contacts/' + ids[3], 'DELETE')
+    while (erasure.state === 'pending') erasure = (await api('/api/audience/erasures/' + erasure.reference + '/resume', 'POST')).receipt
+    expect(erasure.state).toBe('complete')
+    await site.reopen()
+    await site.tick()
+    expect(await evidence(current)).toEqual(counts)
+    expect((await report(campaign_id)).results).toMatchObject(totals)
+    expect((await send(args)).result.structuredContent).toEqual(receipt)
+    expect(site.edge.behavior.attempts.slice(attempts).map(row => row.to).sort()).toEqual(readers.slice(3))
+    expect(site.marketing().map(row => row.to)).toEqual([readers[3]])
+  })
+})
+
+for (const change of ['Business Stop', 'agent revocation', 'consent revocation']) {
+  test('[SEND-001][SURFACE-006] ' + change + ' in flight preserves one acceptance and fences every later attempt', async () => {
+    await newsletter(['first@example.test', 'second@example.test'], async site => {
+      const draft = await site.draft()
+      const { campaign_id } = draft
+      const args = commit(await site.review(campaign_id))
+      site.queues.hold()
+      expect((await site.send(args)).result.structuredContent.recipients).toBe(2)
+      const before = site.edge.behavior.attempts.length
+      const release = site.edge.behavior.holdMarketingResponse()
+      try {
+        site.queues.release()
+        await expect.poll(() => site.marketing().length, { intervals: [50, 100], timeout: 20000 }).toBe(1)
+        if (change === 'Business Stop') await site.stop()
+        else if (change === 'agent revocation') {
+          const { agents } = await site.person('/agents/api/agents')
+          await site.control('/agents/api/agents/' + agents[0].id + '/revoke')
+        } else await site.revokeConsent()
+        expect(await site.status(schedule, args, 'campaigns:send')).toBe(401)
+        expect((await site.evidence(draft)).steps[0]).toMatchObject({ checked: 1, recordedAcceptances: 0, pending: 2 })
+      } finally {
+        release()
+      }
+      await expect.poll(async () => (await site.owner(campaign_id)).results.steps[0].pauses, { timeout: 20000 })
+        .toContainEqual(expect.objectContaining({ reason: 'agent-authority', resumedAt: null }))
+      const partial = await site.evidence(draft)
+      expect(partial).toMatchObject({ atApproval: 2, steps: [{ checked: 1, pending: 1, atDispatch: null,
+        recordedAcceptances: 1, observed: { eligible: 1 }, unknown: 1 }] })
+      await site.reopen()
+      await site.tick()
+      expect(await site.evidence(draft)).toEqual(partial)
+      await site.api('/api/campaigns/' + campaign_id + '/cancel', 'POST', {})
+      await site.tick()
+      expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 0, recordedAcceptances: 1,
+        unknown: 1, atDispatch: null })
+      expect(site.edge.behavior.attempts.length - before).toBe(1)
+    })
+  })
+}
+
+test('[CAMP-005][OPER-005] pausing agents holds their schedule without changing native approval or attribution', async () => {
+  await newsletter(['reader@example.test'], async site => {
+    const agent = await site.draft()
+    const human = await site.draft({ subject: 'Owner approved' })
+    site.queues.hold()
+    expect((await site.send(commit(agent))).result.structuredContent.scheduled).toBe(true)
+    await site.control('/agents/api/pause', { paused: true })
+    const approve = () => site.api('/api/campaigns/' + human.campaign_id + '/approve', 'POST', {
+      revisionId: human.revision_id, savedAt: human.saved_at, idempotencyKey: crypto.randomUUID(),
+    })
+    const native = await approve()
+    expect(native).toMatchObject({ status: 'scheduled', idempotent: false })
+    expect(await approve()).toMatchObject({ status: 'scheduled', idempotent: true, revisionDigest: native.revisionDigest })
+    const byOwner = (await site.owner(human.campaign_id)).attribution
+    expect(byOwner.revisionApprover.operatorId).toBe(byOwner.campaignAuthor.operatorId)
+    expect(byOwner.scheduledBy).toBeUndefined()
+    const byAgent = (await site.owner(agent.campaign_id)).attribution
+    expect(byAgent.revisionApprover).toBeNull()
+    expect(byAgent.scheduledBy.agentName).toBe(byAgent.preparedBy.agentName)
+    site.queues.release()
+    await site.tick()
+    await expect.poll(async () => (await site.evidence(human)).steps[0], { timeout: 30000 })
+      .toMatchObject({ atDispatch: 1, recordedAcceptances: 1 })
+    expect((await site.evidence(agent)).steps[0]).toMatchObject({ checked: 0, pending: 1, recordedAcceptances: 0 })
+    await site.api('/api/campaigns/' + agent.campaign_id + '/cancel', 'POST', {})
+    await site.reopen()
+    await site.tick()
+    expect(site.marketing().map(send => send.body.subject)).toEqual(['Owner approved'])
+  })
+})
+
+test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and restart until signed provider facts arrive', async () => {
+  await newsletter(['lost@example.test'], async site => {
+    const draft = await site.draft()
+    const args = commit(draft)
+    site.edge.loseResponseFor('lost@example.test')
+    const before = site.edge.behavior.attempts.length
+    const receipt = (await site.send(args)).result.structuredContent
+    await site.tick()
+    const db = await site.database('DB')
+    await expect.poll(async () => (await db.prepare(`SELECT count(*) n FROM recipient_steps WHERE revision_id=?
+      AND transport_disposition='handoff-unknown' AND lease_token IS NULL`).bind(draft.revision_id).first()).n,
+      { timeout: 30000 }).toBe(1)
+    await site.api('/api/campaigns/' + draft.campaign_id + '/cancel', 'POST', {})
+    await site.reopen()
+    await site.tick()
+    expect((await site.send(args)).result.structuredContent).toEqual(receipt)
+    expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 1, atDispatch: 1, recordedAcceptances: 0 })
+    expect((await site.report(draft.campaign_id)).results).toMatchObject({
+      handoff_unknown: 1, skipped: 0, failed: 0, accepted: 0, delivered: 0,
+    })
+    const [attempt] = site.marketing()
+    await site.notify(attempt, ['processed'])
+    expect((await site.report(draft.campaign_id)).results).toMatchObject({ handoff_unknown: 0, accepted: 1, delivered: 0 })
+    await site.notify(attempt, ['processed', 'delivered'])
+    await site.notify(attempt, ['delivered'])
+    await site.tick()
+    expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 0, atDispatch: 1, recordedAcceptances: 1 })
+    expect(await site.report(draft.campaign_id)).toMatchObject({ state: 'cancelled', results: {
+      handoff_unknown: 0, skipped: 0, failed: 0, accepted: 1, delivered: 1,
+    } })
+    expect(site.edge.behavior.attempts.length - before).toBe(1)
+  })
+})

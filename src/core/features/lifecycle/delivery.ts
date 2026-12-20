@@ -1,4 +1,5 @@
 import { decideSubjectTest } from './subject-test-dispatch';
+import { scheduledAgent } from './schedule-authority';
 import {CatalogDeliverySkip} from '@/core/features/campaigns/catalog-outcomes';
 import { utf8Bytes, emailByteLimit } from '@/core/features/campaigns/email-size';
 import {aggregateMobileMessageParts,matchesMobileMessagePart} from './mobile-message-status';
@@ -46,6 +47,19 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
   };
 
   const recheck=(envelope:NonNullable<Awaited<ReturnType<typeof repository.getDeliveryEnvelope>>>,now:Date)=>recheckDeliveryEligibility(runtime,repository,envelope,now);
+
+  async function agentHold(revisionId: string, channel: Channel, now: Date) {
+    const agent = await scheduledAgent(runtime.platform, revisionId);
+    if (!agent) return false;
+    if (agent.allowed) {
+      await repository.resumeChannel(agent.campaignId, revisionId, channel, 'agent-authority', now);
+      return false;
+    }
+    await repository.pauseChannel({campaignId: agent.campaignId, revisionId, channel, reason:'agent-authority',
+      detail:'Agent review or current sending authority is missing. Check Agents or cancel the remaining schedule.',
+      resumeCheckAt:new Date(now.getTime()+60000), now});
+    return true;
+  }
 
   async function dispatchRecipient(recipientId: string, now: Date) {
     const beforeClaim = await repository.getDeliveryEnvelope(recipientId);
@@ -199,8 +213,23 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       campaignId: claimed.campaignId, recipientStepId: claimed.id, occurredAt: new Date(),
     };
     await prepareHandoffCost(runtime.platform.database, adapter, request, costContext);
-    if (!await repository.markHandoffUnknown(claimed.id, claimed.leaseToken, new Date(), inspection?.lease, claimed.outboundRequestJson ?? serializeDeliveryRequest(request), capabilities.provider,capabilities.reconciliationWindowMs,Date.now()-runtime.platform.config.deliverabilityReportingWindowDays*86400000,await sha256(`${runtime.platform.config.contactHashSalt}:${request.to}`),finalEligibility.sourceGeneration,await sha256(claimed.channel==='email'?runtime.platform.config.mailProviderApiKey:runtime.platform.config.modules.sms.enabled?runtime.platform.config.modules.sms.config.providerApiKey:''))) {
+    const config = runtime.platform.config;
+    const credential = claimed.channel === 'email' ? config.mailProviderApiKey
+      : config.modules.sms.enabled ? config.modules.sms.config.providerApiKey : '';
+    if (!await repository.markHandoffUnknown(
+      claimed.id, claimed.leaseToken, new Date(), inspection?.lease,
+      claimed.outboundRequestJson ?? serializeDeliveryRequest(request), capabilities.provider,
+      capabilities.reconciliationWindowMs, Date.now() - config.deliverabilityReportingWindowDays * 86400000,
+      await sha256(`${config.contactHashSalt}:${request.to}`), finalEligibility.sourceGeneration,
+      await sha256(credential), runtime.platform.agentInstallation,
+    )) {
       await cancelHandoffCost(runtime.platform.database, costContext.key);
+      // Authority can change while a batch is running. Surface that hold
+      // immediately and stop preparing recipients for this dispatch.
+      if (await agentHold(claimed.revisionId, claimed.channel, new Date())) {
+        await repository.deferRecipient(claimed.id, claimed.leaseToken, new Date(Date.now()+60000), 'agent-authority', new Date());
+        return 'agent-hold';
+      }
       await repository.deferRecipient(claimed.id, claimed.leaseToken,
         new Date(Date.now() + runtime.platform.config.providerReconciliationIntervalMinutes * 60_000),
         'approval-or-sender-authority-changed', new Date());
@@ -286,16 +315,21 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     await repository.expireDueRecipients(now);
     const began = await repository.beginStep(stepId, revisionId, now, now);
     if (!began) {await repository.completeCampaigns(now);return;}
+    if (await agentHold(revisionId, channel, now)) return;
     await decideSubjectTest(runtime.platform.database, stepId, revisionId, now);
     await refreshDeliveryProgress(runtime,channel);
     const recipientIds = await repository.listDueRecipientIds(stepId, now, Math.min(rate,100));
     for (const recipientId of recipientIds) {
-      const work=dispatchRecipient(recipientId,new Date()).then(()=>({ok:true as const}),error=>({ok:false as const,error}));
+      const work=dispatchRecipient(recipientId,new Date()).then(outcome=>({ok:true as const,outcome}),error=>({ok:false as const,error}));
       for(;;) {
         let timer:ReturnType<typeof setTimeout>|undefined;
         const result=await Promise.race([work,new Promise<null>(resolve=>{timer=setTimeout(()=>resolve(null),15000);})]);
         clearTimeout(timer);
-        if(result) {if(!result.ok)throw result.error;break;}
+        if(result) {
+          if(!result.ok)throw result.error;
+          if(result.outcome==='agent-hold')return;
+          break;
+        }
         await refreshDeliveryProgress(runtime,channel);
       }
       await refreshDeliveryProgress(runtime,channel);

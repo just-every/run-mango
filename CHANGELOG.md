@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.25 — 2026-12-20
+
+An agent with separate campaigns:send authority can use mango.issues.schedule for one ready, fixed-time email. Pass the exact revision, saved time, audience and review digest from mango.issues.review. Existing read and draft permissions stay unchanged. Company policy can block, require approval, hold delivery for review or allow autonomous scheduling. Use /agents to decide, review or undo untouched work. Follow the campaign in mango.newsletter.report and check who scheduled it in Mango. An uncertain handoff is distinct from provider acceptance, and acceptance does not prove delivery.
+
+Follow OPERATIONS.md for hosted recovery and returning to the reporting Worker. Keep one writer, quiesce jobs, settle calls and back up the installation with its settings. No new migration follows 0123. Before returning to v0.5.24, stop new decisions, reject pending agent schedule approvals, pause agents and settle calls. Cancel every remaining agent schedule, including future, partial, paused, review-held, revoked and retrying work. Preserve human approvals. Reconcile uncertain or started handoffs with original provider evidence. Defer return until outcomes are known and the residual check is empty. Keep current data, 0123, frozen audiences, consent, suppressions, erasures, revocations, Activity, approvals, accepted sends, handoff evidence, dated keys and bodies, cursors, queues and ledgers. Never reapprove agent work, replay sends, widen audiences or rewind state.
+
 ## 0.5.24 — 2026-12-20
 
 Open Agent draft receipts in campaign review or match receipt_id in mango.issues.review to see which saves still match the draft, even when the subject stayed the same. Older saves without evidence remain unknown. Owners can open Email eligibility on the schedule and results page to compare the approved count with each step’s dispatch checks, exclusions and recorded provider acceptances. Incomplete decisions leave the dispatch total unknown. Acceptance does not prove delivery.

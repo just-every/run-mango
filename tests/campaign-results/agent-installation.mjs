@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 
 // Use the pinned rer conformance host, owner claim and signed Business protocol
 // with the built Worker. Only outbound network requests go to the loopback edge.
-export async function agentInstallation(edge, webhook, { ownerOnly = false } = {}) {
+export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler } = {}) {
   const root = process.cwd()
   const rer = path => import(pathToFileURL(root + '/node_modules/@runeditrun/rer/' + path + '.mjs').href)
   const { serveHosted } = await rer('cli/hosted-output')
@@ -20,7 +20,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false } = {
   const keys = await ownerKeys(root, native, { email, sub })
   const { issuer, installationId, pair, kid, business } = keys
   const hosted = await serveHosted(root, {
-    fixturePreparation: true,
+    wrangler, fixturePreparation: true,
     bindings: {
       ...ownerBindings(keys, { claim, native, email }),
       MAIL_PROVIDER: 'sendgrid', MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID(),
@@ -40,10 +40,13 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false } = {
       ...await ownerClaim({ claim, hosted, keys, email }) })
     const { cookie } = await ownerSession(bootstrap)
     assert.ok(cookie)
-    const {scheduled} = await hosted.preparation()
+    const { scheduled, queues } = await hosted.preparation()
     const owner = {
       close: hosted.close, request, origin,
-      scheduled,
+      scheduled, queues,
+      async reopen() { await hosted.rebind([]) },
+      database: async binding => (await hosted.preparation()).database(binding),
+      read: path => request(origin + path, { headers: { Cookie: cookie } }),
       async api(path, method = 'GET', body) {
         const response = await request(origin + path, { method, body: JSON.stringify(body), headers: {
           Origin: origin, 'CF-Connecting-IP': '192.0.2.61', 'Content-Type': 'application/json',
@@ -53,26 +56,47 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false } = {
         return response.json()
       },
     }
-    if (ownerOnly) return {
-      ...owner,
-      reopen: () => hosted.rebind([]),
-      database: async binding => (await hosted.preparation()).database(binding),
-      read: path => request(origin + path, { headers: { Cookie: cookie } }),
+    if (ownerOnly) return owner
+    async function pairBusiness(rev, changes = {}) {
+      const iat = seconds()
+      const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
+        v: 1, iss: issuer, aud: origin, sub: installationId, business, email, owner_id: sub,
+        jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team: null, ...changes,
+      })
+      const paired = await request(origin + '/api/rer/business-settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }),
+      })
+      assert.equal((await paired.json()).rev, rev)
     }
-    const iat = seconds()
-    const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
-      v: 1, iss: issuer, aud: origin, sub: installationId, business, email, owner_id: sub,
-      jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null, team: null,
-    })
-    const paired = await request(origin + '/api/rer/business-settings', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }),
-    })
-    assert.equal((await paired.json()).rev, 1)
-    const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
+    await pairBusiness(1)
+    const protocol = createProtocol({ fetch(url, init) {
+      if (new URL(url).pathname === '/mcp') assert.equal(new Headers(init?.headers).has('Cookie'), false)
+      return request(url, init)
+    }, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
       person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() })
     await protocol.adopt(autonomousPolicy())
     return {
       ...owner,
+      stop: () => pairBusiness(2, { detached: true }),
+      async tools() { return (await protocol.mcp('tools/list')).result.tools },
+      async call(name, args, scope) {
+        const answer = await protocol.tool(name, args, { token: await accessToken(protocol, { scope }) })
+        assert.ok(!/@|\/consent\/confirm|shop\.example\.test|\/l\/|Synthetic provider rejection/.test(JSON.stringify(answer.result)))
+        return answer
+      },
+      decide: protocol.decideApproval,
+      person: protocol.personJson,
+      async control(path, body = {}, expected = 200) {
+        const response = await protocol.personRequest(path, { method: 'POST', body: JSON.stringify(body) })
+        assert.equal(response.status, expected, 'Control HTTP ' + response.status)
+        return response.json()
+      },
+      async policy(rules, fields = {}) {
+        await protocol.adopt({ ...autonomousPolicy(), reviewers: ['sponsor'], rules, ...fields })
+      },
+      revokeConsent: () => protocol.adopt(autonomousPolicy(), {
+        revision: protocol.revision, revoked: { agents: [], consents: [protocol.consent] },
+      }),
       async status(name, args, scope) {
         return (await protocol.tool(name, args, { token: await accessToken(protocol, { scope }) })).status
       },

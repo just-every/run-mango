@@ -51,10 +51,10 @@ export function issueDraft(desk: () => NewsletterDesk) {
   return defineTool({
     name: 'mango.issues.draft',
     title: 'Draft a newsletter issue',
-    description: 'Save a newsletter issue as a draft for the owner: subject, HTML body and, if you propose one, a send time in the newsletter\'s time zone. '
+    description: 'Save an unsent newsletter draft: subject, HTML body and, if you propose one, a send time in the newsletter\'s time zone. '
       + 'Use an audience_id from mango.audiences.list or mango.newsletter.report signup_cohorts.rows. A cohort sets the email consent category to its list and keeps its exact source, confirmation method and window. '
-      + 'Use campaign_id and audience_id by themselves to change only the audience of an existing draft. To write content, pass subject and body_html. The draft waits on the owner\'s Decision Desk under "Waiting for approval"; '
-      + 'the result gives its review address and the checks that still stop a send. Approving, scheduling and sending stay with the owner.',
+      + 'Use campaign_id and audience_id by themselves to change only the audience of an existing draft. To write content, pass subject and body_html. Keep receipt_id to compare this save in draft_receipts. '
+      + 'Review with mango.issues.review. Only a separate mango.issues.schedule call with campaigns:send or native approval can schedule delivery.',
     scope: 'campaigns:write',
     readOnly: false,
     classes: ['standard'],
@@ -67,7 +67,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
         body_html: { type: 'string', minLength: 1, maxLength: 200000, description: 'The email body as HTML, required along with subject when writing content. Mango adds the postal address and unsubscribe footer and writes the plain-text part from it. {{displayName | fallback: there}} greets a subscriber by name.' },
         name: { type: 'string', maxLength: 160, description: 'The name on the owner\'s desk; the subject when left out.' },
         preheader: { type: 'string', maxLength: 250, description: 'The preview line inboxes show after the subject.' },
-        send_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', description: `A proposed send time, YYYY-MM-DDTHH:MM in the newsletter's time zone (${productConfig.storeTimezone}). Nothing sends until the owner approves.` },
+        send_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', description: `A proposed send time, YYYY-MM-DDTHH:MM in the newsletter's time zone (${productConfig.storeTimezone}). Saving the time does not schedule a send.` },
         why_this_time: { type: 'string', minLength: 1, maxLength: 1000, description: 'Why this send time, shown to the owner beside it.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'A draft to replace the content of, from an earlier mango.issues.draft or mango.newsletter.report.' },
         signup_cohort: signupCohortInput,
@@ -101,7 +101,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
       } else campaignId = (await bodySaved(work.authoring.create(draft, ctx.person.id, save))).campaignId
       const review = await work.review(campaignId, save.id)
       return { result: { saved: true, campaign_id: campaignId, receipt_id: save.id,
-        waiting_for: 'the owner, on the Decision Desk under "Waiting for approval"', ...review } }
+        waiting_for: 'separate approval via mango.issues.schedule or the Decision Desk', ...review } }
     },
   })
 }

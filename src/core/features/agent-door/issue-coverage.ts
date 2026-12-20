@@ -46,7 +46,7 @@ export async function issueCoverage(db: D1Database, revisionIds: string[]) {
     return {
       revision_id: issue.revisionId,
       signup_cohort: cohort?.signup_cohort ?? null,
-      audience_id: cohort?.id ?? null,
+      audience_id: revision?.draftAudienceId?.startsWith('signup:') ? cohort?.id ?? null : revision?.draftAudienceId ?? null,
       accepted_recipients: revision?.accepted_recipients ?? null,
       click_coverage: coverage,
       click_rate: coverage === 'tracked' ? issue.clickRate : null,

@@ -246,6 +246,54 @@ previous Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Returning to the reporting Worker after agent scheduling
+
+The reporting Worker understands draft receipts and migration 0123. It
+cannot authorize agent schedules. Follow [Hosted Worker recovery](#hosted-worker-recovery)
+for every hosted change. Do this inventory on the scheduling Worker before
+any older reader or queue consumer starts.
+
+1. Stop new commitments and reviews. Reject or expire every outstanding
+   `mango.issues.schedule` approval at `/agents`. Pause agents and wait for
+   running calls to settle. Check the audit trail and campaign records even
+   if the caller never received a receipt.
+2. For each active agent approval, cancel all remaining work on the campaign,
+   including future, paused, review-held, revoked, retrying and partly sent
+   work. **Undo** can cancel an untouched revision. Once any handoff has
+   started, use **Cancel remaining sends**. A pause alone can be lifted.
+   Keep independently approved human schedules and their original authority.
+3. Let in-flight operations settle. Confirm all unsent rows have left the
+   queue. Reconcile every `handoff-unknown` and any started attempt without
+   a definite outcome using the original provider, message identity and
+   signed events. If an outcome remains uncertain, keep dispatch stopped
+   and defer the downgrade. A known acceptance needs no resend even if the
+   final delivery event has yet to arrive. Continue receiving late evidence.
+4. Stop writers and scheduled work. Recheck pending decisions and run this
+   read-only check for residual work. Expect no rows. Investigate any
+   missing or inconsistent history before proceeding.
+
+```sql
+SELECT a.campaign_id, a.revision_id, c.state,
+       count(*) FILTER (WHERE r.transport_disposition='queued') AS queued,
+       count(*) FILTER (WHERE r.transport_disposition='handoff-unknown') AS uncertain
+FROM campaign_approval_requests a
+JOIN campaign_revisions v ON v.id=a.revision_id AND v.campaign_id=a.campaign_id
+JOIN campaigns c ON c.id=a.campaign_id
+LEFT JOIN recipient_steps r ON r.revision_id=v.id AND r.campaign_id=c.id
+WHERE a.idempotency_key GLOB 'agent-schedule:*' AND v.approved_by_operator_id IS NULL
+GROUP BY a.campaign_id, a.revision_id
+HAVING queued>0 OR uncertain>0 OR
+  (c.active_revision_id=a.revision_id AND c.state IN ('scheduled','dispatching','paused'));
+```
+
+Keep 0123, current storage, frozen recipients, suppressions, erasures,
+approval and audit records, queue identities and handoff evidence together.
+Agent approvals deliberately have no human approver. If the reporting
+Worker encounters one, it may report `sender-approval-required`. Stop,
+preserve the record and cancel remaining work. Never populate an approver,
+reapprove, retry the handoff, reset idempotency or rewind the database.
+An old receipt is historical even after the scheduling Worker returns.
+
 ## Authored newsletter draft API
 
 An authenticated same-origin POST `/api/campaigns` accepts `{ "composition": <draft fields> }`. Required fields are name, email subject/body/text, sender name/from/reply-to/address, message category, audience description, structured inclusion rule and one or more timezone-resolved steps. Links and exclusions are optional. All content, steps and the operator attribution are inserted atomically in draft state; this request cannot approve, schedule or send.

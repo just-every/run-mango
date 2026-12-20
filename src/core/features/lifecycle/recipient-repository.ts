@@ -1,4 +1,6 @@
 import {recipientHandoffGuard} from './recipient-handoff-guard';
+import {installationValues} from './schedule-authority';
+import type {Platform} from '@/core/shared/platform';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
 import type { SenderLease } from '@/core/features/sender-verification/types';
 import type { Database } from '@/core/platform/db/client';
@@ -246,7 +248,11 @@ export function createRecipientLifecycleRepository(database: Database) {
         WHERE id = ? AND transport_disposition = 'queued'`).bind(id).run();
     },
 
-    async markHandoffUnknown(id: string, leaseToken: string, now: Date, senderLease?: SenderLease, requestJson?: string, provider?: string, lookupWindowMs?:number, reputationSince=now.getTime()-30*86400000,destinationHash='',sourceGeneration?:number,providerCredentialDigest?:string) {
+    async markHandoffUnknown(
+      id: string, leaseToken: string, now: Date, senderLease?: SenderLease, requestJson?: string, provider?: string,
+      lookupWindowMs?: number, reputationSince = now.getTime() - 30 * 86400000, destinationHash = '',
+      sourceGeneration?: number, providerCredentialDigest?: string, installation?: Platform['agentInstallation'],
+    ) {
       const senderGuard = senderLease ? leaseGuard : '0';
       const statements = [client.prepare(
         `UPDATE recipient_steps SET transport_disposition = 'handoff-unknown', provider = COALESCE(?, provider), provider_credential_digest=?,
@@ -255,7 +261,8 @@ export function createRecipientLifecycleRepository(database: Database) {
            reconcile_until=CASE WHEN ?>0 THEN MIN(COALESCE(reconcile_until,?),?) ELSE reconcile_until END,
            last_error_code = CASE WHEN ? = 'sendgrid' THEN 'uncertain' ELSE last_error_code END, updated_at = ?
          WHERE ${recipientHandoffGuard(senderGuard, provider ?? 'unreported', reputationSince)}`,
-      ).bind(provider ?? null, providerCredentialDigest??null, now.getTime(),now.getTime(),lookupWindowMs??0,now.getTime()+(lookupWindowMs??0),now.getTime()+(lookupWindowMs??0),provider ?? null, now.getTime(), id, leaseToken, now.getTime(), now.getTime(), requestJson ?? null, ...(senderLease ? leaseValues(senderLease, Date.now()) : []),sourceGeneration??null,destinationHash)];
+      ).bind(provider ?? null, providerCredentialDigest??null, now.getTime(),now.getTime(),lookupWindowMs??0,now.getTime()+(lookupWindowMs??0),now.getTime()+(lookupWindowMs??0),provider ?? null, now.getTime(), id, leaseToken, now.getTime(), now.getTime(), requestJson ?? null, ...(senderLease ? leaseValues(senderLease, Date.now()) : []),
+        ...installationValues(installation),sourceGeneration??null,destinationHash)];
       if (senderLease) statements.push(associationStatement(client, senderLease, 'handoff', id, leaseToken, now.getTime(),
         'changes() = 1', []));
       const results = await client.batch(statements);
