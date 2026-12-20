@@ -3,7 +3,7 @@ import { installationDormancyPolicy } from '../audience/dormancy-policy'
 import { savedSignupAudience, signupCohortInput, signupIdentity, signupRules, signupSelection } from './signup-audience.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { newsletterInclusionRuleJson } from '@/core/features/campaigns/create-draft'
-import { savedSegmentColumns, type SavedSegment } from '@/core/features/audience/segments'
+import { savedSegment } from '../audience/segment-store'
 import { confirmedOptIns, optInWindow } from './confirmed-opt-ins.ts'
 
 export const newsletterAudienceId = 'newsletter'
@@ -15,7 +15,7 @@ async function newsletterAudience(db: D1Database) {
 
 export async function draftAudience(db: D1Database, id: string) {
   if (id === newsletterAudienceId) return { inclusionRuleJson: newsletterInclusionRuleJson, exclusionRulesJson: '[]' }
-  const segment = await db.prepare(`SELECT ${savedSegmentColumns} FROM audience_segments WHERE id=?`).bind(id).first<SavedSegment>()
+  const segment = await savedSegment(db, id)
   return segment && { inclusionRuleJson: segment.inclusionRuleJson, exclusionRulesJson: segment.exclusionRulesJson }
 }
 
@@ -29,8 +29,10 @@ export async function audienceIdentity(db: D1Database, id: string | null, rules:
   if (id === null) return newsletterRules(rules) ? newsletterAudience(db) : { id, name: null, kind: 'custom' as const }
   if (id === newsletterAudienceId) return newsletterAudience(db)
   if (id.startsWith('signup:')) return savedSignupAudience(id, rules) ?? { id: null, name: null, kind: 'custom' as const }
-  const row = await db.prepare('SELECT name FROM audience_segments WHERE id=?').bind(id).first<{ name: string }>()
-  return { id, name: row?.name ?? null, kind: 'saved_segment' as const }
+  const row = await savedSegment(db, id)
+  const changed = row && (row.inclusionRuleJson !== rules.inclusionRuleJson || row.exclusionRulesJson !== rules.exclusionRulesJson)
+  return { id, name: changed ? null : row?.name ?? null, kind: 'saved_segment' as const,
+    ...(changed ? { rules_changed: true, note: 'These counts use the copied rules. Select the segment again to use its new rules.' } : {}) }
 }
 
 export const issueAudiences = (desk: () => NewsletterDesk) => defineTool({

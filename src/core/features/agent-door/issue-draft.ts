@@ -8,6 +8,7 @@ import { MobileEmailError } from '@/core/features/campaigns/email-mobile'
 import { UnsettledEmailBodyError } from '@/core/features/campaigns/authoring-content'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { signupAudienceId, signupCohortInput, signupRules, signupSelection } from './signup-audience.ts'
+import { managedSegment, segmentConflict } from './segment-changes'
 import { draftAudience } from './issue-audiences.ts'
 
 const refused = (field: string, reason: string) => new ToolRefusal('invalid_arguments', reason, { field, reason })
@@ -71,18 +72,27 @@ export function issueDraft(desk: () => NewsletterDesk) {
         why_this_time: { type: 'string', minLength: 1, maxLength: 1000, description: 'Why this send time, shown to the owner beside it.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'A draft to replace the content of, from an earlier mango.issues.draft or mango.newsletter.report.' },
         signup_cohort: signupCohortInput,
+        segment_revision: { type: 'string', format: 'uuid', description: 'For your managed segment, copy revision from mango.segments.preview with segment_id as audience_id. Refuses a changed or retired selection.' },
         audience_id: { type: 'string', minLength: 1, maxLength: 256, description: 'An id from mango.audiences.list or a signup_cohorts row in mango.newsletter.report. An empty audience can be selected. Leave this out to keep the draft’s audience or start with newsletter subscribers.' },
       },
       additionalProperties: false,
     },
     outputSchema: { type: 'object' },
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
-    summary: args => ({ items: [typeof args.subject === 'string' ? `Draft newsletter issue: ${args.subject}` : 'Select a newsletter audience for an existing draft'] }),
+    summary: args => ({ items: [typeof args.subject === 'string' ? `Draft newsletter issue: ${args.subject}` : 'Select a newsletter audience for an existing draft',
+      ...(args.segment_revision ? [`Segment ${args.audience_id} at revision ${args.segment_revision}`] : [])] }),
     async run(args, ctx) {
       const work = desk()
       const cohort = await signupSelection(ctx.db, args)
       const audienceId = cohort ? signupAudienceId(cohort) : typeof args.audience_id === 'string' ? args.audience_id : undefined
-      const audience = cohort ? signupRules(cohort) : audienceId === undefined ? undefined : await draftAudience(ctx.db, audienceId)
+      let audience
+      if (args.segment_revision !== undefined) {
+        if (cohort || !audienceId) throw refused('segment_revision', 'Pass a saved segment ID and its revision together.')
+        const saved = await managedSegment(work.services.lifecycleRuntime.platform, ctx, audienceId)
+        if (!saved.current || saved.revision !== args.segment_revision) throw segmentConflict()
+        const { inclusionRuleJson, exclusionRulesJson } = saved.current
+        audience = { inclusionRuleJson, exclusionRulesJson }
+      } else audience = cohort ? signupRules(cohort) : audienceId === undefined ? undefined : await draftAudience(ctx.db, audienceId)
       if (audience === null) throw refused('audience_id', 'No audience has this id. Choose an id from mango.audiences.list.')
       const draft = composition(args, ctx.agent.name, audience ?? {})
       await work.loadSender()

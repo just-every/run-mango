@@ -73,7 +73,10 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
                 ? null : preview.candidateCount - preview.eligibleCount,
             }
       const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)
-        .map(check => ({ check: check.kind, says: approvalFindingDescription(check), ...(check.blocking ? { next_step: findingNextStep(check.kind) } : {}) }))
+        // The staff finding can quote individual readers' recorded consent scopes.
+        .map(check => ({ check: check.kind, says: check.kind === 'message.email-consent-scope'
+          ? 'The selected audience lacks matching consent for this sender and category. Narrow the audience before approval.'
+          : approvalFindingDescription(check), ...(check.blocking ? { next_step: findingNextStep(check.kind) } : {}) }))
       const blockers = findings(check => check.blocking)
       if (restriction) blockers.push({ ...restriction, next_step: 'Leave this issue on the Decision Desk for an operator.' })
       if (step && step.sendByAt.getTime() <= Date.now()) blockers.push({ check: 'send_by_expired',

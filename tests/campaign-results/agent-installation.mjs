@@ -78,6 +78,10 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     return {
       ...owner,
       stop: () => pairBusiness(2, { detached: true }),
+      async delegate(scope) {
+        const grant = { token: await accessToken(protocol, { scope }) }
+        return (name, args) => protocol.tool(name, args, grant)
+      },
       async tools(scope) {
         const grant = scope ? { token: await accessToken(protocol, { scope }) } : {}
         return (await protocol.mcp('tools/list', {}, grant)).result.tools

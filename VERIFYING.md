@@ -246,3 +246,47 @@ two continuations and compare list and detail for 72 retained acceptances.
 Expect four readers across steps on .30 and unknown when .29 erased
 the original link. Check that the temporary salt leaves with the recipient
 stage. See [return precautions](OPERATIONS.md#pending-merged-deletions-and-return-to-v0529).
+
+## Delegated newsletter segments
+
+Candidate preparation, 2026-12-20 23:44:10 UTC (`date -u`). Save the unmodified
+production `dist` of `e9a98cb1542788b1c040fbf53e091df96c97a4ee` outside
+the checkout. Use Node 22.20.0, pnpm 10.12.4 and the frozen install for both
+builds. Run from the candidate root.
+
+```sh
+pnpm run build
+pnpm run typecheck
+pnpm run integration:check
+pnpm run source:check
+pnpm run check --profile first-party
+node src/base/contract-docs.mjs check
+node --test operations/agent-segments.test.mjs operations/agent-discovery.test.mjs operations/agent-queues.test.mjs
+pnpm run test:campaign-results agent-segments.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/original/dist node --test operations/segment-return.mjs
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+git diff --check
+```
+
+The HTTP journeys use the built Worker, private disposable D1 and signed
+synthetic Business access. The campaign case uses the test runner without
+a browser. Ten synthetic contact records and an existing sender observation
+supply the starting facts. Provider and DNS reads terminate at a loopback
+edge. The separate scheduling authority commits only a future revision.
+Check both the public approval evidence and the actual frozen recipient
+rows, then cancel with no handoff. The return drill switches Worker modules
+on the same storage and verifies the copied draft, replay, reversal and a
+staff edit across builds.
+
+In this drill eight readers matched the inclusion group and seven remained
+after the explicit exclusion. Three passed the email estimate. A consent
+category mismatch blocked approval. After that reader opted out, two
+qualified. Swapping one qualifying reader for another invalidated the
+previous review at the same count. After opt-out and erasure, one qualified.
+Editing the segment and restoring a match raised the preview to three.
+The approved population stayed at one across restart with zero attempts.
+
+These checks cannot prove production capacity, hosted recovery, the next
+integrated release, real permissions, Cron latency or provider delivery.
+The offline Base check covers recorded bytes. Keep the version and public
+notes for integration.

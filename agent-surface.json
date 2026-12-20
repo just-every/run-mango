@@ -48,6 +48,20 @@
       ]
     },
     {
+      "name": "mango.segments.preview",
+      "scope": "segments:read",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["SEG-001", "SEG-002", "AUD-002"]
+    },
+    {
+      "name": "mango.segments.manage",
+      "scope": "segments:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["SEG-001", "SEG-002", "SURFACE-002"]
+    },
+    {
       "name": "mango.issues.draft",
       "scope": "campaigns:write",
       "readOnly": false,
@@ -210,6 +224,28 @@
           }
         }
       ]
+    },
+    {
+      "id": "create-segment",
+      "tool": "mango.segments.manage",
+      "args": {
+        "action": "create",
+        "definition": {
+          "name": "Weekly readers",
+          "inclusion": { "version": 1, "operator": "all", "predicates": [
+            { "sourceType": "contact", "field": "tags", "comparator": "contains", "value": "weekly" }
+          ] },
+          "exclusions": []
+        }
+      },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "preview-segment",
+      "tool": "mango.segments.preview",
+      "args": { "segment_id": { "$from": "create-segment", "pointer": "/segment_id" } },
+      "target": { "kind": "audience-segment", "id": { "$from": "create-segment", "pointer": "/segment_id" } },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
       "id": "draft-issue",
