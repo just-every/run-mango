@@ -1,3 +1,4 @@
+import { issueCoverage } from './issue-coverage.ts'
 import { signupCohorts } from './signup-cohorts.ts'
 import { issueResults } from './issue-results.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
@@ -41,16 +42,18 @@ async function issues(work: NewsletterDesk, limit: number, campaignId?: string) 
   const selected = campaignId === undefined ? collection.campaigns.slice(0, limit) : collection.campaigns.filter(row => row.id === campaignId)
   if (campaignId !== undefined && !selected.length) throw new ToolRefusal('invalid_arguments', 'No campaign has this campaign_id.', {
     field: 'campaign_id', reason: 'Unknown campaign.', next: 'Omit campaign_id to list recent issues.' })
-  return Promise.all(selected.map(async campaign => {
-    // A draft has no results yet; a scheduled or sent issue has the provider's counts so far.
-    const result = campaign.state === 'draft' ? undefined : results.get(campaign.id)
+  const issues = selected.map(campaign => ({
+    campaign, result: campaign.state === 'draft' ? undefined : results.get(campaign.id),
+  }))
+  const coverage = await issueCoverage(work.services.database.$client, issues.flatMap(({ result }) => result ? [result.revisionId] : []))
+  return Promise.all(issues.map(async ({ campaign, result }) => {
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
       planned_at: campaign.plannedAt, next_send_at: campaign.nextScheduledAt, last_outcome_at: campaign.lastOutcomeAt,
       ...(campaign.state === 'draft' ? { review_url: work.reviewUrl(campaign.id) } : {}),
       ...(result ? { results: {
         ...(campaignId ? await issueResults(work.services.database.$client, result, performance.attributionPolicy) : {}),
-        recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks, click_rate: result.clickRate,
+        ...coverage(result), recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks,
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }) } } : {}),
     }
   }))
@@ -75,7 +78,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         from: { type: 'string', description: 'Signup cohorts only. Inclusive UTC confirmation date or instant ending in Z. Defaults to 30 days before to.' },
         to: { type: 'string', description: 'Signup cohorts only. Exclusive UTC confirmation date or instant ending in Z. Defaults to now. Later clicks count through as_of.' },
         list: { type: 'string', minLength: 1, maxLength: 160, description: 'Limit signup cohorts to one consent category, such as newsletter.' },
-        campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'Return just this issue with acceptance, outstanding outcomes, bounces, repeated clicks and goal coverage by authored link position.' },
+        campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'Return this issue’s revision_id, saved signup_cohort, distinct accepted_recipients, acceptance, outstanding outcomes, bounces, repeated clicks and goal coverage by authored link position. Use its audience_id with mango.audiences.list for current eligibility.' },
         limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many of the newest issues to return; 10 when left out.' } },
       additionalProperties: false,
     },
@@ -88,7 +91,11 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.campaign_id === 'string' ? args.campaign_id : undefined),
         signupCohorts(work.services.database.$client, args, Date.now()),
       ])
-      return { result: { list, issues: recent, signup_cohorts: cohorts, note: 'Acceptance precedes delivery. Unsubscribes and complaints can overlap it. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions.' } }
+      const note = 'Results describe the saved revision. recipients counts email steps. accepted_recipients counts distinct recipients accepted at send. '
+        + 'Preview current eligibility separately with mango.audiences.list. Acceptance precedes delivery. Unsubscribes and complaints can overlap it. '
+        + 'Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '
+        + 'click_rate divides unique clicked steps by recipient steps and is null unless click_coverage is tracked.'
+      return { result: { list, issues: recent, signup_cohorts: cohorts, note } }
     },
   })
 }

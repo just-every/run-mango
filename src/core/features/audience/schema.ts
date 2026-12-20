@@ -77,6 +77,11 @@ export const contactHistory = sqliteTable(
   (table) => [index('contact_history_contact_idx').on(table.contactId, table.occurredAt)],
 );
 
+export const signupReportDays = sqliteTable('signup_report_days', {
+  contactId: text('contact_id').primaryKey().references(() => contacts.id, { onDelete: 'cascade' }),
+  sourceDay: text('source_day').notNull(),
+});
+
 export const signupGuideEntitlements = sqliteTable('signup_guide_entitlements', {
   contactId: text('contact_id').notNull(),
   guideId: text('guide_id').notNull(),

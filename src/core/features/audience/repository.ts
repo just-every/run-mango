@@ -35,6 +35,7 @@ import {
   publicTokenRateLimits,
   smsComplianceReplies,
   signupGuideEntitlements,
+  signupReportDays,
   survivingOptOuts,
 } from './schema';
 
@@ -321,6 +322,16 @@ export function createAudienceRepository(database: Database) {
         database.insert(contactHistory).select(sql`SELECT ${`${evidence.id}_resubscribed`},${confirmation.contactId},'resubscribed',${`${confirmation.channel} subscription restored by the recipient's confirmation.`},${now.getTime()},${now.getTime()},${now.getTime()} WHERE ${eligible} AND ${publicResubscribe}`).onConflictDoNothing(),
         ...(email ? [database.insert(signupGuideEntitlements)
           .select(sql`SELECT ${confirmation.contactId},guide_id,${now.getTime()} FROM signup_guide_requests WHERE consent_evidence_id=${evidence.id} AND ${eligible}`)
+          .onConflictDoNothing()] : []),
+        // Before consuming the proof, bind the first actual email confirmation to its UTC day.
+        // A prior completed proof (even before the report cursor) may already own an undated key.
+        ...(email && evidence.confirmationRequired ? [database.insert(signupReportDays)
+          .select(sql`SELECT ${confirmation.contactId}, ${now.toISOString().slice(0, 10)}
+            WHERE ${eligible} AND NOT EXISTS (
+              SELECT 1 FROM consent_confirmations c JOIN consent_evidence e ON e.id=c.consent_evidence_id
+              WHERE c.contact_id=${confirmation.contactId} AND c.channel='email' AND c.confirmed_at IS NOT NULL
+                AND e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at IS NOT NULL
+            )`)
           .onConflictDoNothing()] : []),
         database.update(consentConfirmations).set({confirmedAt:now,updatedAt:now}).where(and(eq(consentConfirmations.id,confirmation.id),eligible)),
         database.delete(contactSuppressions).where(and(eq(contactSuppressions.destinationHash,destinationHash),eq(contactSuppressions.channel,confirmation.channel),sql.raw(recipientSuppressionSql),publicResubscribe,sql`EXISTS(SELECT 1 FROM consent_confirmations WHERE id=${confirmation.id} AND confirmed_at=${now.getTime()})`)),

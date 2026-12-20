@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.23 — 2026-12-20
+
+Use mango.newsletter.report to see the sent revision, saved signup cohort and distinct accepted recipients. Check current eligibility separately with mango.audiences.list. Missing click evidence after erasure leaves the rate unknown. New managed signup reports use the UTC day of the first completed email confirmation across lists. Imported dates alone never qualify.
+
+Follow OPERATIONS.md for hosted recovery, signup cohorts and managed signup reports. Stop writers and scheduled jobs, finish in-flight work and apply 0122_signup_report_days.sql once before starting the Worker. Use one writer and never backfill. Before supported recovery to v0.5.22, quiesce confirmations and read-backs. Drain dated retries or hold them unchanged. Keep older reporters stopped even after drain if reconfirmations or new lists are possible. Defer recovery if isolation is uncertain. Preserve the cursor, keys, original bodies, consent, campaign scope, cancellations, stores, queues, grants, retirement enforcement and all migrations and ledger entries. Never broaden an unavailable audience or replay sends.
+
 ## 0.5.22 — 2026-12-20
 
 Preview a signup cohort from mango.newsletter.report with mango.audiences.list, save it with mango.issues.draft and check it with mango.issues.review. Drafts retain the list, source, confirmation method and UTC window. Current consent and eligibility still apply. These actions neither approve nor send.

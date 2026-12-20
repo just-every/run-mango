@@ -2,6 +2,8 @@ import {test, expect} from '@playwright/test';
 import {providerEdge} from './edge';
 import {eventSigner} from './sendgrid-events';
 import {installation, json, sender} from './harness';
+import {signupReports} from './signup-reports';
+import {signupReportRestart} from './signup-report-restart.mjs';
 import {walk0 as section0} from "./managed-mail.flow";
 
 test("[SEND-001][SEND-008][OPER-001] managed access mail and owner marketing mail preserve handoff and reconciliation authority", async ({browser}, info) => {
@@ -41,12 +43,15 @@ test("[SEND-001] a Business tool's relay key confirms a visitor through the rela
     const state = async () => (await site.rows("SELECT email_status FROM contacts WHERE email='visitor@example.test'"))[0].email_status;
     await site.control('/_golive/cron');
     expect(await state()).toBe('pending');
+    expect(edge.relayEvents.calls).toHaveLength(0);
     // The visitor presses Confirm on the relay's page; the next Cron tick reads it back.
     edge.relaySubscribers.states.set(`${confirm.body.list}:visitor@example.test`, 'confirmed');
     await site.control('/_golive/cron');
     expect(await state()).toBe('subscribed');
-    // The confirmed sign-up is a company number: one event with an opaque key and nothing else, kept while the Business is
-    // paused and sent again with the same key; later ticks send nothing more.
+    // Retry on a later UTC day. The date belongs to the completed read-back.
+    const [{confirmed_at}] = await site.rows('SELECT confirmed_at FROM consent_confirmations WHERE confirmed_at IS NOT NULL');
+    const day = new Date(confirmed_at).toISOString().slice(0, 10);
+    await site.control('/_golive/clock', {advanceMs: 86_400_000});
     edge.relayEvents.answers.push({status: 409, body: {code: 'business_paused'}});
     for (let tick = 0; tick < 3; tick++) {
       await site.control('/_golive/clock', {advanceMs: 61_000});
@@ -55,7 +60,12 @@ test("[SEND-001] a Business tool's relay key confirms a visitor through the rela
     expect(edge.relayEvents.calls).toHaveLength(2);
     const [paused, recorded] = edge.relayEvents.calls;
     expect(recorded).toEqual(paused);
+    expect(edge.relayEvents.wire[0] === edge.relayEvents.wire[1]).toBe(true);
     expect(recorded).toEqual({authorization: 'Bearer managed-relay-test-key',
-      body: {type: 'site.confirmed_signup', idempotency_key: expect.stringMatching(/^optin-[A-Za-z0-9_-]{43}$/)}});
+      body: {type: 'site.confirmed_signup', source_day: day, idempotency_key: expect.stringMatching(/^optin-[A-Za-z0-9_-]{43}$/)}});
   } finally { await site.runtime.close(); await edge.close(); }
 });
+
+test('[CONT-009][CONT-010] managed signup reports keep the first UTC confirmation across retries and lists', signupReports);
+
+test('[CONT-009] the built Worker resumes legacy and dated signup reports after lost acknowledgements', signupReportRestart);
