@@ -8,12 +8,13 @@ import { setupStatus } from './setup-status.ts'
 import { newsletterDesk, type NewsletterDesk } from './newsletter-desk.ts'
 import { issueDraft } from './issue-draft.ts'
 import { discardAnswers, issueDiscard } from './issue-discard.ts'
+import { issueSchedule } from './issue-schedule.ts'
 import { issueReview } from './issue-review.ts'
 import { newsletterReport } from './newsletter-report.ts'
 import { issueAudiences } from './issue-audiences.ts'
 
 /** What a company's agent reads first: what Mango is for, the routine work it does here, where that work waits, and the guide. */
-const instructions = (origin: string) => `the company's email newsletter: its subscriber list, the issues it writes, and how they did. Routine work: read how the list and past issues did (mango.newsletter.report), find the audience and how many confirmed opt-ins each list gained over a UTC window (mango.audiences.list), or pass a signup_cohorts row’s audience_id from the report to mango.audiences.list to preview just that cohort, then draft this week's issue from what the company shipped (mango.issues.draft with a subject, HTML body and audience_id). Read back the issue, audience counts and blockers (mango.issues.review). Discard an unscheduled draft that should not go out with mango.issues.discard. Drafts wait for the owner on Mango's Decision Desk under "Waiting for approval"; approving, scheduling and sending are the owner's, and so are the mail provider, the postal address and sender checks. Results include counts; no subscriber address leaves Mango through this door. Guide: ${origin}/docs/agents. Its tools are for the marketing specialist.`
+const instructions = (origin: string) => `the company's email newsletter: its subscriber list, the issues it writes, and how they did. Routine work: read how the list and past issues did (mango.newsletter.report), find the audience and how many confirmed opt-ins each list gained over a UTC window (mango.audiences.list), or pass a signup_cohorts row’s audience_id from the report to mango.audiences.list to preview just that cohort, then draft this week's issue from what the company shipped (mango.issues.draft with a subject, HTML body and audience_id). Read back the issue, audience counts and blockers (mango.issues.review). Discard an unscheduled draft that should not go out with mango.issues.discard. A draft alone never sends. For one ready email with an explicit audience and send_at, use mango.issues.schedule with campaigns:send and the exact review fields. Company policy can require review or approval at /agents, or refuse. Follow delivery with mango.newsletter.report and campaign_id. The owner controls the Decision Desk, sender, postal address and mail provider. Results include counts; no subscriber address leaves Mango through this door. Guide: ${origin}/docs/agents. Its tools are for the marketing specialist.`
 
 export async function agentResponse(request: Request, bindings: AppBindings, platform: Platform): Promise<Response | null> {
   const { pathname } = new URL(request.url)
@@ -52,7 +53,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
   const work = () => desk ??= newsletterDesk(platform)
   return createAgentDoor({
     seed: 'mango', name: branding.name, specialist: 'marketing', instructions: instructions(origin), db: env.DB, origin, trust,
-    capabilities: CORE_CAPABILITIES, tools: [setupStatus, newsletterReport(work), issueAudiences(work), issueDraft(work), issueReview(work), issueDiscard],
+    capabilities: CORE_CAPABILITIES, tools: [setupStatus, newsletterReport(work), issueAudiences(work), issueDraft(work), issueReview(work), issueSchedule(work), issueDiscard],
     notTools: [{ clauses: ['MAIL-001'], reason: 'installation' }],
     answers: discardAnswers,
     people: {

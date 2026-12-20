@@ -52,7 +52,7 @@ async function issues(work: NewsletterDesk, limit: number, campaignId?: string) 
       planned_at: campaign.plannedAt, next_send_at: campaign.nextScheduledAt, last_outcome_at: campaign.lastOutcomeAt,
       ...(campaign.state === 'draft' ? { review_url: work.reviewUrl(campaign.id) } : {}),
       ...(result ? { results: {
-        ...(campaignId ? await issueResults(work.services.database.$client, result, performance.attributionPolicy) : {}),
+        ...(campaignId ? await issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy) : {}),
         ...coverage(result), recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks,
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }) } } : {}),
     }
@@ -65,7 +65,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     name: 'mango.newsletter.report',
     title: 'Read the list and past issues',
     description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, '
-      + 'and the newest issues (drafts waiting for the owner, scheduled and sent) with each sent issue\'s recipients, deliveries, clicks, unsubscribes and complaints. '
+      + 'and the newest issues. Pass campaign_id after mango.issues.schedule for the active revision and counts queued, held, skipped, accepted, failed and delivered. '
       + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. Pass a row’s non-null audience_id to mango.audiences.list for an eligibility preview or mango.issues.draft for just that cohort through the reported cutoff. '
       + 'Counts only: no subscriber address or name is returned. Opens are an estimate and only appear when the owner turned open tracking on.',
     scope: 'reports:read',
@@ -91,7 +91,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.campaign_id === 'string' ? args.campaign_id : undefined),
         signupCohorts(work.services.database.$client, args, Date.now()),
       ])
-      const note = 'Results describe the saved revision. recipients counts email steps. accepted_recipients counts distinct recipients accepted at send. '
+      const note = 'Results describe the saved revision. recipients counts email steps. held counts queued steps awaiting authority, paused or with a recorded problem. accepted_recipients counts distinct recipients accepted at send. '
         + 'Preview current eligibility separately with mango.audiences.list. Acceptance precedes delivery. Unsubscribes and complaints can overlap it. '
         + 'Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '
         + 'click_rate divides unique clicked steps by recipient steps and is null unless click_coverage is tracked.'
