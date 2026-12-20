@@ -52,6 +52,55 @@ This supersedes earlier Mango rollback instructions, including those in signed r
 
 Discarded campaigns stay cancelled. A Worker return must never rewind campaign history or replay sends. Local restore drills in an empty checkout are separate.
 
+#### Managed signup reports across Worker versions
+
+With `MAIL_PROVIDER=rer`, the minute job posts `site.confirmed_signup` to the
+relay's `events` route. Each contact has one opaque key across lists and
+reconfirmations. For new reports, `source_day` is the UTC calendar date
+(`YYYY-MM-DD`) of the first completed email confirmation in Mango, including
+a successful relay read-back. Midnight UTC begins a new day. Neither capture
+time nor a later retry determines that day. Business keeps its receipt time.
+The report contains only the type, key and optional day. CSV confirmation
+times, pending requests and signups without a confirmation do not qualify.
+
+Stop writes and scheduled work and let in-flight jobs finish before switching
+writers. Preserve the installation, private backup and existing cursor.
+Apply additive migration 0122 before starting the new Worker. It leaves
+`signup_report_days` empty. Only a new first confirmation adds a day, in the
+same transaction. Old consent records cannot tell whether the relay accepted
+an attempt whose acknowledgement was lost. All such contacts keep the original
+undated body, even on another list. Never backfill days or rewind the cursor.
+
+Before a downgrade, follow [Hosted Worker recovery](#hosted-worker-recovery).
+An older job would omit the day on a dated retry and conflict with a recorded
+key. Keep a single writer and choose one of these recovery paths.
+
+- **Drain** by quiescing new confirmations, including relay read-backs, and
+  letting the date-aware job finish the backlog. Allow the one-minute settling
+  delay and up to ten records per tick. Stop the job, wait for in-flight work
+  and verify the cursor row exists. Record the UTC time with `date -u` and
+  confirm the pending count below stays zero before switching.
+- **Hold** if the relay is paused, an acknowledgement is uncertain or the
+  count cannot reach zero. Keep the scheduled writer stopped and preserve D1
+  including both report tables and consent history. Resume with the date-aware
+  Worker on the same installation. Keep older reporting stopped even after a
+  drain if a dated contact can reconfirm or join another list. If reporting
+  cannot be isolated safely, defer the downgrade.
+
+```sql
+SELECT count(*) AS pending
+FROM consent_evidence e JOIN consent_confirmations c ON c.consent_evidence_id=e.id
+JOIN signup_report_cursor r ON r.id=1
+WHERE e.channel='email' AND e.confirmation_required=1 AND c.channel='email'
+  AND c.confirmed_at IS NOT NULL
+  AND (e.confirmed_at, e.id) > (r.confirmed_at, r.consent_evidence_id);
+```
+
+Only a 201 record or a 200 duplicate advances the cursor. After a refusal or
+lost response, retry the identical key and body. Never change a date, strip it
+or issue a replacement key to resolve a conflict. An older writer's own new
+confirmations remain undated when the date-aware Worker returns.
+
 #### Signup cohorts across Worker versions
 
 New drafts use a dedicated `signupCohort` contact field. Workers that predate it

@@ -848,6 +848,12 @@
       "name": "core-0121_agent_access_revocations.sql",
       "sha256": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe",
       "sql": "CREATE TABLE IF NOT EXISTS agent_door_access_revocations (\n  issuer TEXT NOT NULL,\n  origin TEXT NOT NULL,\n  business TEXT NOT NULL,\n  installation_id TEXT NOT NULL,\n  token_id TEXT NOT NULL,\n  token_exp INTEGER NOT NULL,\n  PRIMARY KEY (issuer, origin, business, installation_id, token_id)\n);\nCREATE INDEX IF NOT EXISTS agent_door_access_revocations_expiry ON agent_door_access_revocations(token_exp);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0122_signup_report_days.sql",
+      "sha256": "bd6d9ff8ea2a7da954015a7dd3cc181278cb8544f480d48bc9c3ec90c62f47f1",
+      "sql": "-- Only a date-aware confirmation writer can opt a contact into dated reports.\n-- Never backfill: the old cursor cannot distinguish unsent work from a lost acknowledgement.\nCREATE TABLE signup_report_days (\n  contact_id TEXT PRIMARY KEY NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,\n  source_day TEXT NOT NULL CHECK (date(source_day, '+0 days') IS source_day)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

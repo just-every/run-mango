@@ -24,7 +24,7 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   const resend=resendProviderEdge(keys[0]);
   const relaySubscribers = {calls: [] as {route: string; body: Record<string, any>; authorization: string}[], states: new Map<string, string>()};
   // The relay's company-numbers door (platform mail-relay.md "Numbers"): answers queued by a journey, else 201 recorded.
-  const relayEvents = {calls: [] as {body: Record<string, any>; authorization: string}[], answers: [] as {status: number; body: Record<string, unknown>}[]};
+  const relayEvents = {wire: [] as string[], calls: [] as {body: Record<string, any>; authorization: string}[], answers: [] as {status: number; body: Record<string, unknown>}[]};
   const sends: EdgeSend[] = [], relaySends: {body: Record<string, any>; authorization: string}[] = [], unexpected: string[] = [], lost = new Set<string>();
   const domainSetup = {exists: true, creates: 0, dnsPass: true, trackingCname: true, trackingHttps: true};
   // Stripe test-mode shapes for the paid tier: prices, Checkout sessions, subscriptions and customers.
@@ -74,7 +74,9 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
       response.writeHead(202); response.end(); return;
     }
     if (original.hostname === 'relay.example.test' && original.pathname === '/events' && request.method === 'POST') {
-      relayEvents.calls.push({body: JSON.parse(await body(request)), authorization: String(request.headers.authorization)});
+      const wire = await body(request);
+      relayEvents.wire.push(wire);
+      relayEvents.calls.push({body: JSON.parse(wire), authorization: String(request.headers.authorization)});
       const answer = relayEvents.answers.shift() ?? {status: 201, body: {status: 'recorded'}};
       return json(response, answer.status, answer.body);
     }
