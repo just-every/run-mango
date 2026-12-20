@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { commit, error, fresh, newsletter, schedule } from './agent-newsletter'
+import { commit, error, fresh, newsletter, schedule, sendTime } from './agent-newsletter'
 
 test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, eligibility, acceptance and erasure', async () => {
   const readers = ['outside', 'left', 'optout', 'accepted', 'refused'].map(name => name + '@example.test')
@@ -20,6 +20,8 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
         { sourceType: 'contact', field: 'property', property: 'market', comparator: 'eq', value: 'yes' },
       ] }),
     })
+    const { preview } = await site.tool('mango.audiences.list', { audience_id: segment.id }, 'campaigns:read')
+    expect(preview.eligible_count).toBe(4)
     const original = await site.draft()
     const { campaign_id, revision_id } = original
     const initial = await review(campaign_id)
@@ -80,6 +82,8 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
       steps: [{ complete: true, atDispatch: 2, observed: { eligible: 2, membership: 1, permission: 1, other: 0 },
         recordedAcceptances: 1, unknown: 0, pending: 0 }] })
     expect(JSON.stringify(await report(campaign_id))).not.toMatch(/atDispatch|dispatch_eligibility|recordedAcceptances|membership|permission/)
+    const comparison = async () => (await site.tool('mango.issues.eligibility', { campaign_id, revision_id }, 'reports:eligibility')).evidence
+    expect(await comparison()).toEqual(counts)
     const [accepted] = site.marketing()
     expect(accepted.body.content.some(part => part.value.includes('Peaches at the market today.'))).toBe(true)
     let { receipt: erasure } = await api('/api/contacts/' + ids[3], 'DELETE')
@@ -88,6 +92,7 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
     await site.reopen()
     await site.tick()
     expect(await evidence(current)).toEqual(counts)
+    expect(await comparison()).toEqual(counts)
     expect((await report(campaign_id)).results).toMatchObject(totals)
     expect((await send(args)).result.structuredContent).toEqual(receipt)
     expect(site.edge.behavior.attempts.slice(attempts).map(row => row.to).sort()).toEqual(readers.slice(3))
@@ -197,5 +202,87 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
       handoff_unknown: 0, skipped: 0, failed: 0, accepted: 1, delivered: 1,
     } })
     expect(site.edge.behavior.attempts.length - before).toBe(1)
+  })
+})
+
+test('[CAMP-009][SEND-008] a rate rejection after cancellation settles without a retry', async () => {
+  await newsletter(['paced@example.test'], async site => {
+    const other = await site.draft({ send_at: sendTime(Date.now() + 86400000).slice(0, 10) + 'T10:00' })
+    expect((await site.send(commit(other))).result.structuredContent.scheduled).toBe(true)
+    const draft = await site.draft()
+    const { campaign_id, revision_id } = draft
+    const args = commit(draft)
+    const stop = { campaign_id, revision_id, ...fresh() }
+    const cancel = () => site.tool('mango.issues.cancel', stop, 'campaigns:cancel')
+    const { behavior } = site.edge
+    const before = behavior.attempts.length
+    behavior.refuse('paced@example.test', 429, 1, 1)
+    const release = behavior.holdMarketingResponse()
+    let receipt, cancellation
+    try {
+      receipt = (await site.send(args)).result.structuredContent
+      await expect.poll(() => behavior.attempts.length, { timeout: 20000 }).toBe(before + 1)
+      cancellation = await cancel()
+      expect(cancellation.cancelled).toBe(true)
+      expect((await site.report(campaign_id)).results).toMatchObject({ handoff_unknown: 1, skipped: 0 })
+    } finally {
+      release()
+    }
+    const settled = { revision_id, handoff_unknown: 0, skipped: 1, cancellation_skips: 1, queued: 0, held: 0, accepted: 0, failed: 0 }
+    await expect.poll(async () => (await site.report(campaign_id)).results).toMatchObject(settled)
+    await site.reopen()
+    await site.tick()
+    expect(await cancel()).toEqual(cancellation)
+    expect((await site.send(args)).result.structuredContent).toEqual(receipt)
+    expect(await site.report(campaign_id)).toMatchObject({ state: 'cancelled', results: settled })
+    const { evidence } = await site.tool('mango.issues.eligibility', { campaign_id, revision_id }, 'reports:eligibility')
+    expect(evidence.steps[0]).toMatchObject({ atDispatch: 1, pending: 0, recordedAcceptances: 0 })
+    expect(await site.report(other.campaign_id)).toMatchObject({ state: 'scheduled',
+      results: { revision_id: other.revision_id, queued: 1, cancellation_skips: 0 } })
+    expect(behavior.attempts.slice(before).map(a => a.status)).toEqual([429])
+  })
+})
+
+test('[CAMP-009][SEND-006] cancellation after refusal separates opt-out, uncertain acceptance and late events', async () => {
+  const readers = ['left', 'paced', 'limited', 'accepted', 'missing', 'lost'].map(name => name + '@example.test')
+  await newsletter(readers, async site => {
+    const { edge, queues } = site
+    const draft = await site.draft()
+    const { campaign_id, revision_id } = draft
+    const ids = { campaign_id, revision_id }
+    const results = async () => (await site.report(campaign_id)).results
+    const step = async () => (await site.tool('mango.issues.eligibility', ids, 'reports:eligibility')).evidence.steps[0]
+    queues.hold()
+    expect((await site.send(commit(draft))).result.structuredContent.recipients).toBe(6)
+    await site.optOut(readers[0])
+    for (const address of readers.slice(1, 3)) edge.behavior.refuse(address, 429, 1, 1)
+    edge.omitMessageIdFor(readers[4])
+    edge.loseResponseFor(readers[5])
+    const before = edge.behavior.attempts.length
+    queues.release()
+    await expect.poll(() => edge.behavior.attempts.length - before, { timeout: 30000 }).toBe(5)
+    await expect.poll(results).toMatchObject({ queued: 2, held: 2, skipped: 1, cancellation_skips: 0, accepted: 2, handoff_unknown: 2 })
+    expect((await site.tool('mango.issues.cancel', { ...ids, ...fresh() }, 'campaigns:cancel')).cancelled).toBe(true)
+    await site.reopen()
+    await site.tick()
+    const stopped = { revision_id, recipients: 6, queued: 0, held: 0, skipped: 3, cancellation_skips: 2, failed: 0 }
+    expect(await results()).toMatchObject({ ...stopped, handoff_unknown: 2, accepted: 2, accepted_recipients: 2,
+      accepted_handoff_unknown: 1, unresolved: 2, delivered: 0 })
+    const checks = { checked: 6, atDispatch: 5, observed: { permission: 1, eligible: 5 } }
+    expect(await step()).toMatchObject({ ...checks, pending: 2, recordedAcceptances: 2 })
+    const lost = site.marketing().find(send => send.to === readers[5])
+    await site.notify(lost, ['delivered'])
+    await site.notify(lost, ['delivered'])
+    expect(await results()).toMatchObject({ ...stopped, handoff_unknown: 1, accepted: 2, accepted_recipients: 2,
+      delivered: 1, delivered_without_recorded_acceptance: 1 })
+    expect(await step()).toMatchObject({ ...checks, pending: 1, recordedAcceptances: 2 })
+    await site.notify(lost, ['processed'])
+    await site.notify(lost, ['processed'])
+    await site.notify(site.marketing().find(send => send.to === readers[4]), ['processed'])
+    await site.tick()
+    expect(await results()).toMatchObject({ ...stopped, handoff_unknown: 0, accepted: 3, accepted_recipients: 3,
+      accepted_handoff_unknown: 0, unresolved: 2, delivered: 1, delivered_without_recorded_acceptance: 0 })
+    expect(await step()).toMatchObject({ ...checks, pending: 0, recordedAcceptances: 3 })
+    expect(edge.behavior.attempts.slice(before).map(a => a.to).sort()).toEqual(readers.slice(1).sort())
   })
 })

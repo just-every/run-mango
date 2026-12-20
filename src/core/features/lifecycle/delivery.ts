@@ -252,7 +252,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
         const canRetry = !error.failure.permanent && retryAt !== undefined && retryAt < claimed.sendByAt && retryAt.getTime()<=firstAttempt.getTime()+3600000;
         // The shared production transport persists restrictive refusals before
         // returning them, including service, test and operator-notice sends.
-        await repository.recordTransportFailure({
+        const requeued = await repository.recordTransportFailure({
           id: claimed.id,
           leaseToken: claimed.leaseToken,
           code: error.failure.code,
@@ -261,7 +261,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
           retryAt: canRetry ? retryAt : undefined,
           now: new Date(),
         });
-        if (canRetry && retryAt) {
+        if (requeued && retryAt) {
           await runtime.platform.jobs.retry({
             kind: 'campaign.dispatch',
             idempotencyKey: `dispatch-retry:${claimed.id}:${claimed.attemptCount+1}`,
@@ -272,8 +272,8 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
               channel: claimed.channel,
             },
           }, delaySeconds!);
-          await repository.recordProviderFailure(adapterName(claimed.channel), claimed.channel, detail, new Date());
         }
+        if (canRetry) await repository.recordProviderFailure(adapterName(claimed.channel), claimed.channel, detail, new Date());
         await settleHandoffFailure(runtime.platform.database, adapter, request, costContext, error);
         return;
       }

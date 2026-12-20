@@ -82,7 +82,7 @@ Build the scheduling candidate in this checkout. From here, run the focused
 production Worker journeys and the two-build drill with the pinned pnpm.
 
 ```sh
-pnpm run test:campaign-results agent-schedule.journeys.ts agent-dispatch.journeys.ts cohort.journeys.ts eligibility.journeys.ts
+pnpm run test:campaign-results agent-control.journeys.ts agent-schedule.journeys.ts agent-dispatch.journeys.ts cohort.journeys.ts eligibility.journeys.ts
 MANGO_REPORTING_DIST=/absolute/path/to/reporting/dist pnpm exec playwright test --config tests/campaign-results/downgrade.config.js
 pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
 ```

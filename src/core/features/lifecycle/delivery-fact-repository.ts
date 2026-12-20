@@ -1,3 +1,5 @@
+import { settleCancelledRecipients } from './recipient-repository';
+import { cancellationGuard, installationValues, type AgentCancellation } from './schedule-authority';
 import {readReputationRates} from './reputation-report';
 import {outageRepository} from './provider-outages';
 import {marketingOccurrenceSql} from './marketing-history';
@@ -175,38 +177,39 @@ export function createDeliveryFactRepository(database: Database) {
       return true;
     },
 
-    async cancelCampaign(campaignId: string, actorId: string, now: Date, undoRevision?: string) {
+    async cancelCampaign(campaignId: string, actorId: string, now: Date, request?: string | AgentCancellation) {
+      const agent = typeof request === 'object' ? request : undefined;
+      const undoRevision = typeof request === 'string' ? request : undefined;
+      const revisionId = agent?.revisionId ?? undoRevision;
       const nowMs = now.getTime();
       // Review Undo can cancel only the original, untouched send. An operator
       // can still cancel remaining work on a partially dispatched campaign.
       const auditId = ulid(nowMs);
       const admitted = 'EXISTS (SELECT 1 FROM lifecycle_audit_entries WHERE id=?)';
-      const pending = undoRevision ? 'AND revision_id=?' : '';
-      const revision = undoRevision ? [undoRevision] : [];
+      const pending = revisionId ? 'AND revision_id=?' : '';
+      const revision = revisionId ? [revisionId] : [];
       const statements = [
         client.prepare(
           `INSERT INTO lifecycle_audit_entries
            (id, operation_key, entity_type, entity_id, action, actor_type, actor_id, detail_json, occurred_at, created_at)
-           SELECT ?, ?, 'campaign', id, 'cancelled', 'operator', ?, ?, ?, ?
+           SELECT ?, ?, 'campaign', id, 'cancelled', ?, ?, ?, ?, ?
            FROM campaigns WHERE id=? AND state IN ('scheduled', 'dispatching', 'paused')
-           ${undoRevision ? `AND active_revision_id=? AND NOT EXISTS (
+           ${revisionId ? 'AND active_revision_id=?' : ''}
+           ${agent ? cancellationGuard : ''}
+           ${undoRevision ? `AND NOT EXISTS (
              SELECT 1 FROM recipient_steps WHERE revision_id=campaigns.active_revision_id
              AND (attempt_count>0 OR handoff_started_at IS NOT NULL OR provider_accepted_at IS NOT NULL)
            )` : ''}
            ON CONFLICT(operation_key) DO NOTHING`,
-        ).bind(auditId, `cancel:${campaignId}:${nowMs}`, actorId, JSON.stringify({undoRevision}), nowMs, nowMs, campaignId, ...revision),
+        ).bind(auditId, `cancel:${campaignId}:${nowMs}`, agent ? 'agent' : 'operator', actorId,
+          JSON.stringify(agent ? {revisionId, operationId: agent.operationId} : {undoRevision}), nowMs, nowMs, campaignId, ...revision,
+          ...(agent ? [...installationValues(agent.installation), actorId, agent.sponsor, agent.operationId] : [])),
         client.prepare(
           `UPDATE campaigns SET state = 'cancelled', cancelled_at = ?, updated_at = ?
            WHERE id = ? AND ${admitted}`,
         ).bind(nowMs, nowMs, campaignId, auditId),
-        client.prepare(
-          `UPDATE recipient_steps SET transport_disposition = 'skipped', skip_reason = 'campaign-cancelled', terminal_at = ?, updated_at = ?
-           WHERE campaign_id = ? AND transport_disposition = 'queued' AND handoff_started_at IS NULL AND ${admitted} ${pending}`,
-        ).bind(nowMs, nowMs, campaignId, auditId, ...revision),
-        client.prepare(
-          `UPDATE recipient_steps SET transport_disposition = 'handoff-unknown', lease_token = NULL, lease_expires_at = NULL, updated_at = ?
-           WHERE campaign_id = ? AND transport_disposition = 'queued' AND handoff_started_at IS NOT NULL AND ${admitted} ${pending}`,
-        ).bind(nowMs, campaignId, auditId, ...revision),
+        client.prepare(`${settleCancelledRecipients} AND campaign_id=? AND ${admitted} ${pending}`)
+          .bind(nowMs, nowMs, campaignId, auditId, ...revision),
       ];
       const [, campaign] = await client.batch(statements);
       return campaign.meta.changes === 1;

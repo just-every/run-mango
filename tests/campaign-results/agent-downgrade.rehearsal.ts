@@ -43,7 +43,9 @@ test('[SEND-008] a reporting-only Worker cannot retry or take over a partly sent
       await expect.poll(async () => (await site.report(campaign_id)).results).toMatchObject({
         revision_id, queued: 1, held: 1, accepted: 1, handoff_unknown: 0,
       })
+      const comparison = async () => (await site.tool('mango.issues.eligibility', { campaign_id, revision_id }, 'reports:eligibility')).evidence
       const partial = await site.evidence(draft)
+      expect(await comparison()).toEqual(partial)
       expect(partial).toMatchObject({ atApproval: 2, steps: [{ recordedAcceptances: 1, pending: 1, unknown: 1 }] })
 
       // Negative drill only. In operation, cancel the remainder on the aware
@@ -51,6 +53,7 @@ test('[SEND-008] a reporting-only Worker cannot retry or take over a partly sent
       await install(reporting)
       await site.reopen()
       expect(await hasSchedule()).toBe(false)
+      expect((await site.tools()).map(tool => tool.name)).not.toContain('mango.issues.eligibility')
       expect(await site.evidence(draft)).toEqual(partial)
       await site.api(base + '/resume', 'POST', {})
       await site.tick()
@@ -78,6 +81,7 @@ test('[SEND-008] a reporting-only Worker cannot retry or take over a partly sent
       expect(await site.report(campaign_id)).toMatchObject({ state: 'cancelled',
         results: { revision_id, accepted: 1, skipped: 1, queued: 0, handoff_unknown: 0 } })
       expect(await site.evidence(draft)).toEqual(cancelled)
+      expect(await comparison()).toEqual(cancelled)
       expect(site.edge.behavior.attempts.length - before).toBe(1)
     }, { wrangler })
   } finally {

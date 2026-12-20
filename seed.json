@@ -1,7 +1,7 @@
 {
   "id": "mango",
   "name": "Mango",
-  "version": "0.5.25",
+  "version": "0.5.26",
   "maturity": "newsletter-release-candidate",
   "category": "marketing",
   "spine": {
@@ -841,11 +841,9 @@
   },
   "limits": {
     "status": "estimated-until-load-tested",
-    "maxContacts": 100000,
     "maxStoredCommerceEvents": 5000000,
     "maxContactImportRows": 50000,
     "maxCampaignSteps": 10,
-    "maxEligibleContactsPerCampaign": 100000,
     "maxLandingDownloadBytes": 10485760,
     "allowedLandingDownloadContentTypes": ["application/pdf"],
     "maxCampaignAssetBytes": 10485760,
