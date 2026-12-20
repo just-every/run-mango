@@ -92,3 +92,49 @@ installation to prove the older Worker refuses it. It switches the built
 modules on the same local D1 and queues, checks the owner’s evidence and
 returns to the candidate after cancellation. No hosted Worker is involved.
 For an actual return, first [cancel and reconcile agent work](OPERATIONS.md#returning-to-the-reporting-worker-after-agent-scheduling).
+
+## Older agent approvals and reviews
+
+Local Worker proof recorded 2026-12-20 10:19:02 UTC (`date -u`). The
+unreleased range since `v0.5.24` includes scheduling (`33f61af6`), scoped
+evidence and cancellation (`62765fcf`), and retry settlement (`bb0790d8`).
+This queue change starts at `bb0790d8faeb57147cacc04ff92538f5bfa01081`.
+It keeps those dispatch gates, cancellation counts and separate send scope.
+
+The recorded agent door moves from `95f0b7ac84f91a45dacc883f738802c5ac16696c`
+to `270c0a32603162ce6a0ac1c945230a0d3fe2e419`. Keep Base #965’s queue,
+approvals, reviews and pages together with #964’s transport, principal and
+pipeline. Mango retains its wire adaptation and native owner checks.
+The rer CLI stays at 0.2.223. The refresh flagged Wrangler’s existing
+`^4.129.1` range against Base’s exact 4.129.1 for network conformance.
+The frozen install resolves 4.129.1. No dependency, grant, policy or
+schema update is required.
+
+With the repository’s pinned tools, run `pnpm run build` then
+`node --test operations/agent-queues.test.mjs`. The test loads the built
+Worker on local Miniflare with mail off and checks for zero outbound calls.
+Signed synthetic owner and Business requests create unsent draft work.
+Only the 400 newer entries for other people in each queue are inserted
+directly. The journey interleaves both Older links, checks both resets,
+follows the API links across empty pages and checks the exact visible IDs
+through a restart and a new arrival. It also checks stale evidence,
+changed policy, Business Stop and separate discovery scopes.
+
+On one retained local D1 with one older item per queue, the previous
+dashboard offered neither Older link. Approvals stopped at an empty array.
+Reviews already returned 0, 0, 1 visible entries across three API requests.
+The refreshed Worker returned 0, 0, 1 for both lists, executed the exact
+approval once and recorded the review. A draft-only credential ceased to
+list scheduling. The owner could still read sponsored approvals after
+Stop, but could no longer act through the Business role.
+
+To undo this change, stop writers and return the built Worker, complete
+door copy, copy record and source lock together to `bb0790d8`. Retain D1
+and the matching installation settings. Start at `/agents` without cursors.
+The older discovery limits and broader tool listings return. In the local
+drill both decisions and all 802 queue rows survived the return and
+reapplication. Replaying the approval created no second draft. Returning
+code cannot reverse a decision or cancel a schedule. For a downgrade
+past scheduling, follow [the separate cancellation and reconciliation procedure](OPERATIONS.md#returning-to-the-reporting-worker-after-agent-scheduling).
+This drill covers local draft decisions only. It makes no hosted or
+delivery claim.

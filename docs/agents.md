@@ -16,6 +16,12 @@ your own grant, extend expiry or substitute an owner session.
 
 ## Available tools
 
+This table describes the installation. MCP `tools/list` shows the tools
+covered by the current credential and configured policy. Refresh discovery
+after access changes. A draft writer needs separate `campaigns:send` access
+to see and call the scheduling tool. A listed tool can still require a
+decision or be blocked for a particular request.
+
 | Tool | Scope | Effect | Policy class | Contract |
 | --- | --- | --- | --- | --- |
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
@@ -172,6 +178,29 @@ approval requirement on the Decision Desk.
   of the sponsor's authority, and an expired or changed policy prevent
   further handoffs. An unchanged policy can be renewed. An expired send
   window is never extended.
+
+## Find older approvals and reviews
+
+Sign in as the Mango owner and open `/agents`. Use **Older approvals** or
+**Older reviews** even when a page is empty. Each link moves just that
+queue. **Newest approvals** and **Newest reviews** return that queue to the
+top. New arrivals appear there. Open the exact pending approval to check
+the summary and approve or decline it. Mark an open or flagged review
+directly on the dashboard. Visibility alone does not authorize a decision.
+
+Each queue checks up to 200 stored entries at a time, newest first. Two
+empty pages can mean 400 entries for other people. Continue while an Older
+link is available. The dashboard keeps the two positions in `approvalsAfter`
+and `reviewsAfter`.
+
+For a signed-in client, start at `GET /agents/api/approvals` or
+`GET /agents/api/reviews`. The arrays include visible history. Follow
+each endpoint’s own relative `Link` with `rel="next"` on the same origin
+until that header is absent, even when the array is empty. The single
+`after` value excludes the last position scanned. Use the supplied link
+unchanged. Invalid or repeated cursors return HTTP 400. Each request
+checks current access. Approval still requires the exact saved `revision`
+and `summary_sha256`. A cursor cannot extend the approval deadline.
 
 ## Check a scheduled issue
 

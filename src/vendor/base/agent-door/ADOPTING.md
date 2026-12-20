@@ -6,7 +6,20 @@ Keep the edition's existing interface and authorization decisions authoritative.
 
 A review-disposition call that completes must retain its linked review; a native refusal must audit `refused` with the returned code, open no review, and preserve any bracketing native witness.
 
-Conformance reads the whole review history by following the review list's `Link: rel="next"` cursor. A seed with a vendored `reviews.ts` takes the paged list from this module's `reviews.ts`; an unpaged copy shows only its newest 200 stored reviews, so a journey that opens more than 200 reviews loses its earliest links.
+## Approval and review queues
+
+Refresh `queue.ts`, `approvals.ts`, `reviews.ts` and `pages.ts` together in a
+vendored door. No migration or adapter change is needed. Preserve query strings
+on `/agents` and pass through the list APIs' `Link` headers. Conformance already
+follows review links. Custom clients should [follow both lists](README.md#finding-older-work)
+through empty pages. A cursor grants no authority.
+
+To check a copy, put 400 newer items for other people ahead of a named person's
+work. Follow both Older links twice and confirm the original actions still use
+that person's session and the exact approval evidence. To undo, restore the
+previous runtime files together and drop the new dashboard query parameters.
+This restores the prior discovery limits without changing stored work or
+reversing any completed decision.
 
 ## Declare a native company-policy decision
 
@@ -341,6 +354,23 @@ strict subset after the action and refuses a smuggled grant-adding argument
 without an effect. Output point names identify every narrowing tool. No tool
 is exempted from execution, policy, audit, schema or journey coverage.
 
+## Refresh tool discovery
+
+For local and Business agents, MCP `tools/list` checks each tool's declared
+scope against the credential scopes that remain after `currentScopes`. The
+door still hides invoke-only tools and tools with unanswered policy classes.
+A listed tool can still require approval or fail a native check. A direct call
+to an exposed tool outside the grant returns HTTP 403 (`insufficient_scope`).
+
+Refresh the recorded agent-door copy, including `transport.ts`, `principal.ts`
+and `pipeline.ts` together. This change needs no schema or grant migration.
+If the seed filters discovery locally, compare the lists for disjoint grants
+and narrow one grant between requests. Remove only duplicate scope filtering
+after the lists agree. Keep stricter seed restrictions, resource filters and
+call authorization. To undo, restore the previous copy, its recorded pin and
+any removed local filter together. Older copies without that filter can
+advertise tools outside the grant.
+
 ## Keep worker tools behind invoke
 
 Set `exposure: 'invoke'` on a tool definition to admit it only through this
@@ -424,7 +454,7 @@ no separate client identity.
 
 If the seed has mutable client grants, declare `currentScopes(principal)` to
 read them from its native store. The door intersects this with the original
-credential scopes before calls and again at approval execution and subscription
+credential scopes for discovery, calls, approval execution and subscription
 delivery. It cannot widen the token or saved approval. Removing the tool's scope
 before approval execution returns `insufficient_scope`, runs no native action,
 and retains the execution audit linked to its original decision. Seeds without
