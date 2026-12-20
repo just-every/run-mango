@@ -109,7 +109,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         ready_to_approve: nativeReady, ready_to_schedule: ready,
         checks_passed: preview.checks.filter(check => check.status === 'passed' && !check.blocking).length,
         eligible_recipients: step?.channel === 'email' ? counts.eligible_count : preview.eligibleCount, blockers, advisories: findings(check => !check.blocking && check.status !== 'passed'),
-        note: pending.pending_approvals ? 'Check outstanding approvals at /agents before another request. Pending approval has scheduled nothing.'
+        note: pending.pending_approvals ? 'Check pending requests at /agents. Approval can start scheduling immediately. Do not submit another request.'
           : blockers.length ? 'Clear the blockers and review again before scheduling.'
           : canSchedule
             ? `Use ${policy.tool} with ${policy.required_scope} to request scheduling. This preview reserved nothing.`

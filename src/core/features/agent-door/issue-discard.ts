@@ -4,7 +4,7 @@ import { defineTool, ToolRefusal, type AnswerEntry } from '../../../vendor/base/
 /** What a refused discard tells the agent to do next. */
 export const discardAnswers: Record<string, AnswerEntry> = {
   draft_not_discardable: { message: draftDiscardConflict,
-    next: 'Read the issue again with mango.issues.review and resend with its current campaign_id, revision_id and saved_at. Use mango.issues.cancel with campaigns:cancel for your own schedule. Leave sponsored or other schedules with the owner. Sent mail cannot be recalled.' },
+    next: 'Check this revision with mango.issues.review or ask the owner to verify its history. Keep the original key and arguments. Do not repeat the discard or cancel a schedule to resolve uncertainty.' },
 }
 
 export const issueDiscard = defineTool({

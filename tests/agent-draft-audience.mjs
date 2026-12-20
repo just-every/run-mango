@@ -118,6 +118,9 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   const discardArgs = { ...campaign, revision_id: review.revision_id, saved_at: review.saved_at, idempotency_key: randomUUID() }
   const stale = await tool('mango.issues.discard', { ...discardArgs, saved_at: draft.saved_at, idempotency_key: randomUUID() })
   assert.equal(stale.result?._meta?.['com.runeditrun/error']?.code, 'draft_not_discardable')
+  const guidance = JSON.parse(stale.result.content[0].text)
+  assert.match(guidance.next, /mango\.issues\.review/)
+  assert.doesNotMatch(guidance.next, /resend|mango\.issues\.cancel/i)
   assert.equal((await native(reviewPath, 200)).revision.state, 'draft')
   const discarded = await call('mango.issues.discard', discardArgs)
   assert.deepEqual(discarded, { ...campaign, state: 'cancelled', discarded: true })

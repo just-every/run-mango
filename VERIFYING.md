@@ -188,3 +188,37 @@ cancelled sample on .28, returns to .27 for late delivery and checks .28
 again on the same D1 and queues. It compares both decision histories and
 original handoff identities, with only two attempts at the network fixture.
 This local drill cannot establish hosted recovery or provider delivery.
+
+## Lost schedule replies and return to v0.5.28
+
+Candidate preparation, 2026-12-20 19:07:05 UTC (`date -u`). Keep the
+unmodified build of `7396a01b6c757b42b183baee88780c2a41e19333` outside
+the checkout. Use the pinned frozen install and `pnpm build` for both.
+Run the revision history checks above with this drill in place of the
+.27 drill.
+
+```sh
+MANGO_PREVIOUS_DIST=/absolute/path/to/v028/dist pnpm exec playwright test --config tests/campaign-results/collection.config.js
+```
+
+On .28 one schedule used the four-reader daily allowance. Collection
+returned `policy_blocked` and “Nothing ran” despite four queued steps.
+Compare the candidate refusal with a first refusal on an unscheduled
+draft. Check history and owner evidence independently of the reply.
+The drill compares original usage, calls and step identities through
+replacement, cancellation and both switches. It carries a pending subject
+test through upgrade, checks the approved result under new rules and
+preserves Pause through return. Only the network edge is synthetic.
+See [return precautions](OPERATIONS.md#missing-replies-and-return-to-v0528).
+
+Base [#976](https://github.com/runeditrun/base/pull/976) at
+`7633a7a04a52444420e7dcc7b8c3ff957c2133d9` includes the guidance from
+`bb11a59e353667bcfdb0e5017078bc78ac840369`. Under `modules/agent-door`,
+use `ADOPTING.md` for context. The copy record tracks that revision for
+`answers.ts` (Mango reads, owner checks, no recovery writes or new access)
+and `page-words.ts` (status wording only, preserving Mango’s original
+measure formatting and approval summaries). The local `README.md` and
+`page-style.ts` guidance adapts `3964f76b29405d0099b0c2f28637044201cf0b04`.
+Keep that door’s execution, audit and policy code and the existing wire
+adaptation. Check seed refusal messages and explicit next steps as well
+as the table. An offline check verifies recorded local bytes only.

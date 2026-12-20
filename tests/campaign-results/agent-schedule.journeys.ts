@@ -139,10 +139,16 @@ test('[SURFACE-006][SEND-001] daily limits cover competing commitments and revie
       { id: 'one', class: 'external', seed: 'mango', max: 1, max_per_day: 1, do: 'review' },
     ])
     site.queues.hold()
-    const calls = await Promise.all([first, second].map(draft => site.send(commit(draft))))
+    const requests = [first, second].map(commit)
+    const calls = await Promise.all(requests.map(site.send))
     const winner = calls.findIndex(answer => answer.result?.structuredContent?.scheduled)
     expect(winner).toBeGreaterThanOrEqual(0)
     expect(error(calls[1 - winner])).toBe('policy_blocked')
+    const collection = await site.send(requests[winner])
+    expect(error(collection)).toBe('policy_blocked')
+    const guidance = answer => JSON.parse(answer.result.content[0].text)
+    expect(guidance(collection)).toEqual(guidance(calls[1 - winner]))
+    expect(guidance(collection).next).toContain('mango.newsletter.report')
     const { campaign_id } = [first, second][winner]
     const review = calls[winner].result._meta['com.runeditrun/review']
     expect(review.id).toBeTruthy()

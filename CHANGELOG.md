@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.29 — 2026-12-20
+
+A scheduling refusal describes this attempt only. After a lost reply, keep the original key and arguments. Check the exact revision in mango.newsletter.report with existing access or ask the owner to check /agents and the campaign. Never repeat the action to discover its outcome. A tool result, a schedule, provider acceptance and delivery are separate.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.28. No migration follows 0123. Preserve current data, queues, keys, approvals, usage and restrictions. Return the Worker, guide and locks together. On .28 ignore claims that nothing ran or that a reply arrived. Check native evidence without replay.
+
 ## 0.5.28 — 2026-12-20
 
 With reports:read, pass campaign_id to mango.newsletter.report for the retained email revisions of one issue. Set history_only to true for counts without list or audience details. Page back with before_version. Compare sample and remainder attempts, unknown handoffs, acceptances and recorded outcomes even after cancellation. Counts overlap. Acceptance does not prove delivery or permission to resend.

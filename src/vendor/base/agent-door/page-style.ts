@@ -36,9 +36,9 @@ if (zone) {
 const messages = {
   forbidden: 'You do not have permission to do this. Your role may have changed.',
   revision_conflict: 'The policy changed. Reload and review the request again.',
-  approval_evidence_changed: 'The facts or policy changed. Ask the agent to prepare a new request.',
+  approval_evidence_changed: 'The facts or policy changed. Check the original request and native record.',
   approval_summary_mismatch: 'The request changed. Reload and review it again.',
-  approval_expired: 'This request has expired. Ask the agent to prepare a new request.',
+  approval_expired: 'This request has expired. Check the original request and native record.',
   policy_managed_by_business: 'This policy is managed in Business.',
   policy_incomplete: 'Answer every kind of action.',
   policy_document_invalid: 'The policy document is invalid.',
@@ -95,7 +95,7 @@ document.addEventListener('submit', async event => {
     }
     const response = await fetch(form.action, {method: form.dataset.method || 'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify(body)});
     let result;
-    try { result = await response.json(); } catch { throw new Error('The server returned an unreadable response. Reload before trying again.'); }
+    try { result = await response.json(); } catch { throw new Error('The server returned an unreadable response. Check the decision and native record before acting.'); }
     if (!response.ok) {
       let message = messages[result.code] || ('Could not save (' + (result.code || response.status) + ').');
       if (result.path) message += ' Check ' + result.path + '.';

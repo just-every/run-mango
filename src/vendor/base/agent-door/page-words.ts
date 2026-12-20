@@ -70,24 +70,44 @@ export function policyAnswer(document: PolicyDocument, cls: ClassId): string {
   return rules.length > 1 ? `${answers[plain.do]}, with exceptions` : answers[plain.do]
 }
 
+// A completed call can return an unresolved outcome. Only the tool knows
+// what its result means for a payment, delivery or other external effect.
+const returned = 'Tool returned a result'
+const approved = 'Approved. Tool returned a result'
+const running = 'Approved. Tool call in progress'
+const uncertain = 'Approved. Tool outcome unknown. Check the native record. Do not repeat the action.'
+const failed = 'Tool call failed. Check the native record. Do not repeat the action.'
+
 /** Owner status for an approval: what happened, in a few words. */
 export function approvalStatus(state: string, code: string | null, waiting: boolean, eligible: boolean): string {
   if (state === 'pending') return waiting ? 'Waiting for your decision' : eligible ? 'Waiting for other approvers' : 'Waiting for an approver'
-  if (state === 'executed') return 'Approved and done'
+  if (state === 'executing') return running
+  if (state === 'uncertain') return uncertain
+  if (state === 'executed') return approved
   if (state === 'rejected') return 'Declined'
   if (state === 'expired') return 'Expired'
-  if (state === 'refused') return `Not done: ${code ? reason(code) : 'it was refused'}`
+  if (state === 'refused') return code === 'execution_failed' || code === 'output_invalid' ? failed : code ? `Refused: ${reason(code)}` : 'Refused'
   return words(state)
 }
 
 /** One quiet line for an audit row: decision and outcome, with the refusal reason. */
 export function activityOutcome(decision: string, outcome: string, code: string | null): string {
+  if (code === 'approval_executing') return running
+  if (code === 'approval_uncertain') return uncertain
   if (code === 'approval_rejected') return 'Declined'
-  if (outcome === 'refused' || outcome === 'replayed' && code) return `Refused: ${code ? reason(code) : 'no reason recorded'}`
-  if (outcome === 'replayed') return 'Result sent to the agent'
+  if (outcome === 'failed' || code === 'execution_failed' || code === 'output_invalid') return failed
+  if (outcome === 'refused' || outcome === 'replayed' && code) {
+    if (code === 'approval_required' || code === 'review_required' || code === 'policy_blocked' || code === 'company_policy_denied') {
+      const rule = code === 'approval_required' ? 'Approval rules' : code === 'review_required' ? 'Review rules' : 'Company policy'
+      return `${rule} blocked this call. Check any earlier request separately.`
+    }
+    return `Call refused (${code ? reason(code) : 'no reason recorded'})`
+  }
+  // A repeat can still be pending. The audit records no delivery acknowledgment.
+  if (outcome === 'replayed') return 'Repeated request'
   if (outcome === 'pending') return 'Waiting for approval'
-  if (outcome === 'done') return decision === 'approval' ? 'Approved and done' : decision === 'review' ? 'Done, to review' : 'Done'
-  return { running: 'Running', failed: 'Failed' }[outcome] ?? words(outcome)
+  if (outcome === 'done') return decision === 'approval' ? approved : decision === 'review' ? `${returned} for review` : returned
+  return words(outcome)
 }
 
 export const retirementNotice = 'The policy still names an erased person. Choose a replacement before their approvals can proceed.'

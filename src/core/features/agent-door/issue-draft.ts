@@ -90,13 +90,13 @@ export function issueDraft(desk: () => NewsletterDesk) {
       const save = { id: crypto.randomUUID(), agent: ctx.agent.name, agentId: ctx.agent.id, operationId: ctx.operationId, audienceId }
       if (typeof args.campaign_id === 'string') {
         const editable = await work.services.campaignService.campaignDetail(args.campaign_id, true)
-        if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No draft has this campaign_id. Leave it out to start a new draft.')
+        if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No editable draft matches this campaign_id. Check its history with the owner.')
         if (audience && !cohort && editable.revision.draftAudienceId?.startsWith('signup:')) draft.messageCategory = 'newsletter'
         // As on the review page: a draft written before the postal address was saved takes it from Settings.
         const address = work.authoring.defaults().sender.physicalAddress
         const saved = await bodySaved(work.services.campaignService.updateDraft(editable.revision.id,
           { ...draft, ...(draft.emailBody !== undefined && address && !editable.revision.physicalAddress.trim() ? { physicalAddress: address } : {}) }, true, ctx.person.id, { ...save, expectedAt: editable.revision.updatedAt.getTime() }))
-        if (saved.kind !== 'written') throw refused('campaign_id', saved.kind === 'stale_revision' ? 'The draft changed while saving; call again.' : 'This draft can no longer be changed here; the owner can open it.')
+        if (saved.kind !== 'written') throw refused('campaign_id', saved.kind === 'stale_revision' ? 'The draft changed while saving. Check the current draft and its receipts with mango.issues.review.' : 'This draft can no longer be changed here; the owner can open it.')
         campaignId = args.campaign_id
       } else campaignId = (await bodySaved(work.authoring.create(draft, ctx.person.id, save))).campaignId
       const review = await work.review(campaignId, ctx, save.id)

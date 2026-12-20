@@ -197,16 +197,51 @@ approval requirement on the Decision Desk.
 - An autonomous decision can schedule without an operator session. Check
   `scheduled` and `operation_id`. A result with `scheduled: false` and
   `state: "held"` leaves the draft unscheduled. Read `blockers` and `next`.
-- `input_required` means approval is pending at `/agents`. No schedule
-  exists yet. A person can approve or reject there. Approval runs the
-  checks again. Repeat the identical call with its original key to read
-  the receipt. Denial, rejection or expiry authorizes nothing.
+- `input_required` means this request awaits a person at `/agents`.
+  Wait. Approval can start scheduling immediately after fresh checks.
+  A decline or expiry closes the request. Leave it closed.
 - A review decision can schedule with `delivery: "awaiting_review"`. The
   queue waits for the reviewer to mark it reviewed at `/agents`. A flag
   keeps the hold. Pause, Business Stop, a revoked agent or consent, loss
   of the sponsor's authority, and an expired or changed policy prevent
   further handoffs. An unchanged policy can be renewed. An expired send
   window is never extended.
+
+## Resolve a missing schedule reply
+
+**First attempt refused before execution.** Report the block and stop.
+That attempt made no commitment. A refusal describes only this attempt.
+
+**Earlier reply missing.** Keep the original tool, key, exact arguments,
+campaign and revision IDs, and any decision or receipt. Current policy
+can deny collection even with the same identity. The first schedule may
+already count against the daily cap. A refusal, including `approval_required`
+without a pending link or `review_required`, settles no earlier outcome.
+Never repeat the write, change keys, switch tools, raise limits or seek
+more access to find out. Reserve fresh keys for separately authorized work.
+
+1. With existing `reports:read`, call `mango.newsletter.report` with
+   `{"campaign_id":"market","history_only":true,"revision_limit":1}`.
+   For `next_before_version: 2`, use
+   `{"campaign_id":"market","history_only":true,"revision_limit":1,"before_version":2}`.
+   Match the original `revision_id` through the last page. Read
+   `{"campaign_id":"market"}` for current state. Four queued and zero
+   accepted or delivered can mean one schedule used all four places.
+   A replacement can leave four `replacement_skips` on the old revision.
+   Cancellation of the active one cannot recall prior handoffs.
+2. For `mango.issues.delegate`, keep the original `delegation_id` too.
+   Two sample readers plus two in the remainder use four places together.
+   Check both groups. Scheduling establishes no acceptance or delivery.
+   Provider acceptance alone cannot establish delivery.
+3. Ask the owner to match the exact request, actor, time and revision in
+   Activity, the [decision queues](#find-older-approvals-and-reviews) and
+   the native campaign’s schedule and results. A repeated request records
+   another attempt. An executed approval means the tool returned a result,
+   which can include a hold. Neither proves receipt by the caller.
+   A first refusal with a confirmed draft and no approval or scheduled work
+   differs from a missing history row alone. Leave gaps unresolved.
+   If access is missing, withdrawn, paused or stopped, stop agent calls
+   and use owner evidence only. Keep all holds in place.
 
 ## Find older approvals and reviews
 
@@ -249,8 +284,8 @@ holds every review until marked. Changing a setting never releases an old hold.
 2. Check `ready_to_schedule` for draft and policy eligibility and
    `authority.scope_present` for the current credential. A preview
    reserves nothing. `can_request_now` combines scope and readiness.
-   Check `pending_approvals` for this agent and revision before creating
-   another request. `matching_digest` counts those with the same digest.
+   Check `pending_approvals` for this agent and revision and wait for any
+   outstanding decision. `matching_digest` counts those with the same digest.
    A delegated review must name a reviewer who can act at Mango’s owner
    door, such as the sponsor. Check `authority.disposition`, `review_mode` and
    `required_scope`. Business limits cover the sample and remainder together.
@@ -319,7 +354,7 @@ method and half-open UTC window. A null value means Mango could not verify
 a saved cohort selection. The report’s separate `signup_cohorts` section
 still spans campaigns. Its filters never change the issue’s scope.
 
-- Check the current campaign `state` after reopening or retrying. The
+- Check the current campaign `state` after reopening. The
   original receipt describes the commitment. Only the report gives
   current results. `queued` includes `held` steps awaiting authority,
   paused or with a recorded problem. Follow `authority_hold` at `/agents`
@@ -396,8 +431,8 @@ through this tool.
 
 To stop your own ordinary or delegated schedule, call `mango.issues.cancel` with
 `{"campaign_id":"<campaign ID>","revision_id":"<revision ID>","idempotency_key":"market-stop-1"}`
-and separate `campaigns:cancel` access. Reuse the key only for an identical
-retry. A company approval request waits at `/agents`. Under autonomous or
+and separate `campaigns:cancel` access. If the reply is lost, check the exact
+revision with the owner. A company approval request waits at `/agents`. Under autonomous or
 review policy cancellation takes effect immediately when `cancelled` is
 true. Review cannot restart it. A false result made no change. Check the
 current report before acting. Only the scheduling agent in the same
@@ -408,7 +443,7 @@ rate rejection that would otherwise retry becomes a cancellation skip
 in either order. A refusal with no retry left before the sample cutoff
 is a failure. After a Worker upgrade, allow a scheduled tick to settle
 previously queued retries and read the report again. Keep the original
-schedule and cancellation keys for identical calls.
+schedule and cancellation keys for reconciliation.
 
 Correct a draft with `mango.issues.draft` and its campaign ID. For scheduled
 work, confirm cancellation first. Aggregate counts cannot prove there
@@ -535,8 +570,8 @@ evidence. Never reapprove, replay or recreate that send.
    Correct content, audience or timing within the brief and review again.
    Route sender settings and required human decisions to the owner.
 
-   Keep the `receipt_id` returned by `mango.issues.draft`. Retry the same
-   request with the same idempotency key. For a fresh comparison, call
+   Keep the `receipt_id` returned by `mango.issues.draft`. Keep the original
+   key and arguments. For a fresh comparison, call
    `mango.issues.review` with `campaign_id` and `campaigns:read` access.
    Match the ID in `draft_receipts`. Owners can open **Agent draft receipts**
    on the review page. Both show up to 50 recent saves, newest first.
@@ -573,5 +608,5 @@ The owner also handles common first-send blockers.
 - the sender inbox check;
 - allowing a link host that is not on the allowed list.
 
-A refused call names the argument to fix, for example
+An argument refusal can name the field to fix, for example
 `{"code":"invalid_arguments","field":"send_at","reason":"invalid"}`.

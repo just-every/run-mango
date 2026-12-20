@@ -7,7 +7,7 @@ import { issueReviewDigest } from '../lifecycle/issue-commitment'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 
 const changed = () => new ToolRefusal('approval_evidence_changed',
-  'The draft, schedule, tracking, eligible readers or approval authority changed. Review the issue again before committing.')
+  'This request failed its revision, audience or authority check. Check any earlier schedule separately.')
 const unsupported = () => new ToolRefusal('invalid_arguments',
   'Choose an unscheduled draft with an explicit audience and one fixed email time. Subject tests need mango.issues.delegate. Leave sponsored issues with the owner.')
 
@@ -48,7 +48,9 @@ async function execution(ctx: ToolContext, tool: string) {
     AND json_extract(row,'$.tool')=?`).bind(ctx.agent.id, ctx.operationId, tool)
     .first<{id:string; decision:string; reviewers:string|null; caps:string|null}>()
   if (!row) throw changed()
-  if (row.caps) throw new ToolRefusal('spend_caps_not_enforced', 'This version of the agent door cannot enforce provider spend caps. No issue scheduled.')
+  if (row.caps) throw new ToolRefusal('spend_caps_not_enforced',
+    'This version of the agent door cannot enforce provider spend caps. This attempt was refused.',
+    { next: 'Keep the original key and arguments. Check any earlier schedule with the owner. Do not repeat it or change policy to collect a result.' })
   return row
 }
 
@@ -59,9 +61,9 @@ export function issueSchedule(desk: () => NewsletterDesk, delegated = false) {
   return defineTool({
     name,
     title: delegated ? 'Schedule a delegated email or subject test' : 'Approve and schedule a reviewed newsletter issue',
-    description: delegated ? 'With campaigns:delegate and explicit owner settings, schedule a saved fixed-time subject test or email with retrospective review enabled. Copy delegation_id and all five schedule fields from mango.issues.review. Policy covers the full audience. Approval waits. Follow review and delivery in mango.newsletter.report.'
+    description: delegated ? 'With campaigns:delegate and explicit owner settings, schedule a saved fixed-time subject test or email with retrospective review enabled. Copy delegation_id and all five schedule fields from mango.issues.review. Policy covers the full audience. Wait for approval at /agents. Do not repeat a request to check its outcome. Follow review and delivery in mango.newsletter.report.'
       : 'Commit one saved, fixed-time email to its explicitly selected audience. Copy campaign_id, revision_id, saved_at, audience.id as audience_id and review_digest from mango.issues.review. '
-      + 'Requires campaigns:send and the company policy decision. A pending approval has scheduled nothing. Check scheduled and blockers, then follow queued, held, accepted, failed and delivered counts with mango.newsletter.report using campaign_id.',
+      + 'Requires campaigns:send and the company policy decision. Wait for approval at /agents. Do not repeat a request to check its outcome. Check scheduled and blockers, then follow queued, held, accepted, failed and delivered counts with mango.newsletter.report using campaign_id.',
     scope: delegated ? 'campaigns:delegate' : 'campaigns:send',
     readOnly: false,
     classes: ['commitment', 'external', 'live'],

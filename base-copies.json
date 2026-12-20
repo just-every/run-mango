@@ -2650,7 +2650,7 @@
       "files": {
         "src/vendor/base/agent-door/admission.ts": "8b368c747dbc8e3b9a5aff2463b2958fc5aca72b3fab1f25362a6fd9357cdce4",
         "src/vendor/base/agent-door/ADOPTING.md": "bae6ee48e8a4e4c153b4b1e2aa7d9e8fce6147a8d8345c44d58f0b5bc8d4b449",
-        "src/vendor/base/agent-door/answers.ts": "21d7b1fed1351eb21df813d63f53be47b0344e9ca82e345351d1c156c313e998",
+        "src/vendor/base/agent-door/answers.ts": "7b6bdb3ba280d43bd4158052402e7c55d6156b1f1015b2ed8ff1b92c0ea912fd",
         "src/vendor/base/agent-door/approval-execution.ts": "7e4af58d381ef001dfa271115f10270490dcd3e6b562179f2d879712ea04265a",
         "src/vendor/base/agent-door/approvals.ts": "ec9f3c3696dd07dc96689803ce4fcc1c8392644d538b589b0dfc496e7762eb70",
         "src/vendor/base/agent-door/audit.ts": "038c54f891750c7379cc364146ad74b1ca220c118fc6ef0ea0b8d181551b9fb2",
@@ -2711,7 +2711,7 @@
         "src/vendor/base/agent-door/operation.ts": "c19184a76360149cce1c307cf0cd538f203371630055e5dfa52c060a78aa4cab",
         "src/vendor/base/agent-door/operator-people.ts": "c07a80ef6acac4c105d8672af5cce121642b0a1e3532e72eeaf54066db7a9aae",
         "src/vendor/base/agent-door/page-style.ts": "7cb531ab768ff8f216cf72b606c1af560f22b2eae5a1144d8dfdef27e88fbdd1",
-        "src/vendor/base/agent-door/page-words.ts": "7380c31be6f4a959c339733ba9b453617b46a7f08429002cb4bece487bf19c81",
+        "src/vendor/base/agent-door/page-words.ts": "04887a6cfc21e44918bbf2081cb77e0ca012717d25a09ba3130e57dd7caccac6",
         "src/vendor/base/agent-door/pages.ts": "c082d55c4e5c08e2407100174b9551ba432d1ec564473e3c822bbb93be2386d1",
         "src/vendor/base/agent-door/people.ts": "c4da1bec970f06ddf754c98522bb7bddfa38e58976e76c684c2bcc1e0f196bd2",
         "src/vendor/base/agent-door/person-doors.ts": "e3efbceff8051af23539a8b030ec095ca5d6a90b8f9d28ebeeec1f7097ef8bb0",
@@ -2957,11 +2957,31 @@
         "modules/agent-door/wire.ts"
       ],
       "adapted": {
-        "src/vendor/base/agent-door/wire.ts": "95f0b7ac84f91a45dacc883f738802c5ac16696c"
+        "src/vendor/base/agent-door/wire.ts": "95f0b7ac84f91a45dacc883f738802c5ac16696c",
+        "src/vendor/base/agent-door/answers.ts": "7633a7a04a52444420e7dcc7b8c3ff957c2133d9",
+        "src/vendor/base/agent-door/page-words.ts": "7633a7a04a52444420e7dcc7b8c3ff957c2133d9",
+        "src/vendor/base/agent-door/page-style.ts": "3964f76b29405d0099b0c2f28637044201cf0b04",
+        "src/vendor/base/agent-door/README.md": "3964f76b29405d0099b0c2f28637044201cf0b04"
       },
       "acknowledged": {
         "src/vendor/base/agent-door/wire.ts": {
           "sha256": "39ec284329d29b0f0d9f9a937b52c155d7acadc2575fb66da3979cd3519e4bf7",
+          "mode": "100644"
+        },
+        "src/vendor/base/agent-door/answers.ts": {
+          "sha256": "d9cfc19a443eabf9c90e8ea1edd15b1116d5f3a37917956c98cb1e4a1dc1e4f0",
+          "mode": "100644"
+        },
+        "src/vendor/base/agent-door/page-words.ts": {
+          "sha256": "36079d5b7596cb6d90dae63e5f7a3a3425e16778c95f31e1d25a2aaf8303c82e",
+          "mode": "100644"
+        },
+        "src/vendor/base/agent-door/page-style.ts": {
+          "sha256": "a701483e5ce9b97bc177a856a40e0bc96afb26130897b783b276c8d292a78667",
+          "mode": "100644"
+        },
+        "src/vendor/base/agent-door/README.md": {
+          "sha256": "3d2fa23e4bf53b3d095913c3da306435fa156604a782cdebf7aab45d89a5c03b",
           "mode": "100644"
         }
       }

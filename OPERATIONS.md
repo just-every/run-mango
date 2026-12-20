@@ -246,6 +246,19 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Missing replies and return to v0.5.28
+
+Follow [Hosted Worker recovery](#hosted-worker-recovery) first. Stop new
+calls and decisions, quiesce jobs, queues and writers, settle in-flight
+work and back up matching state and settings. Check Activity, both queues
+and the [original revisions](docs/agents.md#resolve-a-missing-schedule-reply).
+Defer on unresolved handoffs. Keep one writer, all current data and ledgers,
+original keys, decisions, summaries, assignments, grants and restrictions.
+Return Worker, guide, copy record and lock together. Both builds read
+the same history through migration 0123. On .28 disregard claims that
+nothing ran or a reply arrived. Keep using independent evidence through
+the forward switch. Never rewind data, replay calls or relax controls.
+
 ### Revision history and return to v0.5.27
 
 The [revision report](docs/agents.md#check-an-older-send-without-contacting-anyone)

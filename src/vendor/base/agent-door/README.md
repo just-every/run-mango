@@ -243,7 +243,7 @@ evidence.
 Approval produces `resultType:"input_required"`, opaque `requestState`, and,
 when the client advertises URL elicitation, an `inputRequests` map whose
 `approval` entry is `{"method":"elicitation/create","params":{"mode":"url","message":"...","url":"..."}}`.
-Retry the original call with a new JSON-RPC ID and unchanged state; URL or form
+Wait for the decision. Approval can start execution immediately. URL or form
 `accept` is not a person's approval. The legacy path returns
 `approval_required` with the pending URL instead. Actual named-person approval
 is checked through the person door. The saved summary and its canonical JSON
@@ -254,8 +254,11 @@ own audit row linked by `decision_id`. Approved runs expose `ctx.approvers`.
 Undo is a reviewer act with `UndoContext.agent: null` and a person actor.
 
 Mutating tools require `idempotency_key`; `expected_revision` is optional for
-tools with native revision lookup. Same agent and key and arguments return the
-recorded outcome; changed arguments conflict. `REPLAY_WINDOW_MS` in `erasure.ts`
+tools with native revision lookup. Current authority and policy still apply
+to the same agent, key and arguments. A refusal says nothing about any
+earlier effect. Preserve the original request and check native records
+with existing access. Never repeat a change to discover its outcome.
+Changed arguments conflict with a retained key. `REPLAY_WINDOW_MS` in `erasure.ts`
 is one fixed window of 30 days after completion, with no configuration or
 seed override. The call's `expires_at` is set once at completion and is never
 extended by replay or erasure. A call with a recorded horizon keeps that horizon.
@@ -274,7 +277,7 @@ current access. Current policy admission uses the recorded effect, and the
 approval receipt retains its original decision separately. A `running` audit row,
 usage reservation and idempotency claim commit in one D1 batch before execution. The recorded outcome precedes finalising that row.
 A replay completes a non-final audit from the durable outcome; without an outcome
-it returns `call_in_progress` and runs nothing. Every attempt captures its key,
+it returns `call_in_progress` without confirming the effect. Every attempt captures its key,
 traceparent and ignored argument names before early policy refusals. Native
 actions still own their transaction guards and recovery.
 Admission reservations prevent concurrent calls from exceeding daily policy sums; an admission lease cannot execute after it loses its fence. Contending calls wait at most five seconds for policy admission, then recheck current authority and policy before reserving usage or executing. `decision_busy` refuses exhausted admission and `call_in_progress` refuses an already claimed call without an effect. Only lock acquisition is retried; native actions are never retried. An unexpected execution failure keeps the key claimed because the native action may have committed; the edition must reconcile that action before recovery. The module does not supply a generic long-job executor.
