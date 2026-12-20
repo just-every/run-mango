@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+
+// Use the pinned rer conformance host, owner claim and signed Business protocol
+// with the built Worker. Only outbound network requests go to the loopback edge.
+export async function agentInstallation(edge, webhook) {
+  const root = process.cwd()
+  const rer = path => import(pathToFileURL(root + '/node_modules/@runeditrun/rer/' + path + '.mjs').href)
+  const { serveHosted } = await rer('cli/hosted-output')
+  const { ownerKeys, ownerBindings, ownerClaim, bootstrapOwner, ownerSession, hostedRequest } = await rer('cli/hosted-owner')
+  const { verificationSponsors } = await rer('cli/agent-sponsors')
+  const { createProtocol } = await rer('modules/agent-door/conformance/protocol')
+  const { signJws, seconds, accessToken, autonomousPolicy } = await rer('modules/agent-door/conformance/crypto')
+  const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
+  const claim = JSON.parse(await readFile('rer-setup.json', 'utf8')).steps.find(step => step.type === 'owner-claim')
+  const [native] = await verificationSponsors(root, surface.verification)
+  const { email, sub } = native
+  const keys = await ownerKeys(root, native, { email, sub })
+  const { issuer, installationId, pair, kid, business } = keys
+  const hosted = await serveHosted(root, {
+    fixturePreparation: true,
+    bindings: {
+      ...ownerBindings(keys, { claim, native, email }),
+      MAIL_PROVIDER: 'sendgrid', MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID(),
+      MAIL_WEBHOOK_SECRET: webhook.publicKey, MAIL_WEBHOOK_ID: 'go-live-webhook',
+      MANGO_EMAIL_HANDOFFS_PER_MINUTE: '120', MANGO_ALLOWED_LINK_HOSTS: 'shop.example.test',
+    },
+    async outboundService(req) {
+      const headers = new Headers(req.headers)
+      headers.set('x-edge-original-url', req.url)
+      for (const name of ['host', 'transfer-encoding', 'connection', 'content-length', 'accept-encoding']) headers.delete(name)
+      return fetch(edge.origin, { method: req.method, headers, body: req.body ? await req.arrayBuffer() : undefined, redirect: 'manual' })
+    },
+  })
+  try {
+    const request = hostedRequest(hosted), origin = hosted.origin
+    const bootstrap = await bootstrapOwner({ hosted, request, native, claim, keys, email, sub,
+      ...await ownerClaim({ claim, hosted, keys, email }) })
+    const { cookie } = await ownerSession(bootstrap)
+    assert.ok(cookie)
+    const iat = seconds()
+    const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
+      v: 1, iss: issuer, aud: origin, sub: installationId, business, email, owner_id: sub,
+      jti: randomUUID(), iat, exp: iat + 300, rev: 1, values: {}, logo: null, team: null,
+    })
+    const paired = await request(origin + '/api/rer/business-settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ settings }),
+    })
+    assert.equal((await paired.json()).rev, 1)
+    const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
+      person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() })
+    await protocol.adopt(autonomousPolicy())
+    const { scheduled } = await hosted.preparation()
+    return {
+      close: hosted.close, scheduled, request, origin,
+      async status(name, args, scope) {
+        return (await protocol.tool(name, args, { token: await accessToken(protocol, { scope }) })).status
+      },
+      async tool(name, args, scope) {
+        const answer = await protocol.tool(name, args, { token: await accessToken(protocol, { scope }) })
+        if (answer.result?.isError || !answer.result?.structuredContent) throw new Error(name + ' refused')
+        assert.ok(!/@|\/consent\/confirm|shop\.example\.test|\/l\//.test(JSON.stringify(answer.result)))
+        return answer.result.structuredContent
+      },
+      async api(path, method = 'GET', body) {
+        const response = await request(origin + path, { method, body: JSON.stringify(body), headers: {
+          Origin: origin, 'CF-Connecting-IP': '192.0.2.61', 'Content-Type': 'application/json',
+          ...(path.startsWith('/api/') ? { Cookie: cookie } : {}),
+        } })
+        assert.ok(response.ok, method + ' ' + path.split('/')[1] + ' HTTP ' + response.status)
+        return response.json()
+      },
+    }
+  } catch (error) {
+    await hosted.close()
+    throw error
+  }
+}

@@ -59,6 +59,31 @@ eligibility for the draft’s sender and each current destination. Opt-outs,
 suppressions and other exclusions can reduce the count. An erased signup
 cannot qualify a new reader using the same address. No step approves or sends.
 
+## Check a cohort after the owner sends
+
+Call `mango.newsletter.report` with `{"campaign_id":"<saved campaign ID>"}`
+using `reports:read`. Match `issues[0].results.revision_id` to the approved
+revision. Its `signup_cohort` gives the saved source, list, confirmation
+method and half-open UTC window. A null value means Mango could not verify
+a saved cohort selection. The report’s separate `signup_cohorts` section
+still spans campaigns. Its filters never change the issue’s scope.
+
+- `recipients` counts scheduled email recipient steps, including skips.
+  `accepted` counts steps the provider accepted. `accepted_recipients`
+  counts their distinct frozen recipients across steps. For eligibility
+  today, use `campaigns:read` and call `mango.audiences.list` with
+  `{"audience_id":"<results.audience_id>"}` if the cohort still exists.
+- Compare `delivered`, `bounced` and `unresolved` with `unique_clickers`
+  and the human clicks by link position. `unsubscribes` counts message-linked
+  opt-outs. A reader can click and unsubscribe. Late evidence can change
+  these totals. An unrelated change in eligibility proves neither outcome.
+- `click_rate` divides recipient steps with a non-automated click by
+  `recipients`. Check `click_coverage` before comparing rates. The rate is
+  null without full acceptance, enabled tracking, an authored link and
+  evidence of delivery or a human click. Erasure also makes it null because
+  Mango removes click facts while retaining anonymous delivery outcomes.
+  A zero count then describes only the evidence still held.
+
 ## The weekly issue
 
 1. **Read how the newsletter stands.** `mango.newsletter.report` returns email
