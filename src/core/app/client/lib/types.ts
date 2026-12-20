@@ -126,6 +126,7 @@ export type Check = {
 };
 
 export type CampaignDetail = {
+  draftReceipts?: Awaited<ReturnType<typeof import('@/core/features/campaigns/draft-receipt').compareReceipts>>;
   catalogSummary?:import('@/core/features/campaigns/catalog-outcomes').CatalogSummary;
   blockedHosts?: BlockedHost[];
   attribution?: import('@/core/features/campaigns/campaign-attribution').CampaignAttribution;

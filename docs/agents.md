@@ -187,6 +187,26 @@ still spans campaigns. Its filters never change the issue’s scope.
 
    Pass the blockers on to the owner.
 
+   Keep the `receipt_id` returned by `mango.issues.draft`. Retry the same
+   request with the same idempotency key. For a fresh comparison, call
+   `mango.issues.review` with `campaign_id` and `campaigns:read` access.
+   Match the ID in `draft_receipts`. Owners can open **Agent draft receipts**
+   on the review page. Both show up to 50 recent saves, newest first.
+
+   - `unchanged` means the saved proposal matches the current draft, including
+     normalized content, tracking, sender, timing and audience conditions.
+     Restoring identical values can produce a match again.
+   - `superseded` means the proposal differs, even with the same subject.
+   - `unknown` covers older saves without evidence, unreadable receipts and
+     comparisons outside the same draft revision. A missing ID proves nothing.
+
+   Activity keeps a versioned SHA-256 fingerprint alongside its existing
+   attribution and subject. It cannot reconstruct earlier copy or establish
+   approval, historical recipients or consent. Eligibility is always current.
+   No schema migration or backfill is needed. To downgrade, restore the prior
+   application revision and keep Activity intact. Older code ignores the extra
+   field and saves made during the downgrade remain unknown after upgrading.
+
 5. **Discard a draft if it should never go out.** Pass `campaign_id`,
    `revision_id` and `saved_at` from `mango.issues.review` to
    `mango.issues.discard`, with a new `idempotency_key`. The draft leaves

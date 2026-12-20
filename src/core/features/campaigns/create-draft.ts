@@ -1,3 +1,4 @@
+import { receiptInsert, type AgentSave } from './draft-receipt';
 import {loadAnalyticsPolicy} from '@/core/features/settings/analytics-settings';
 import {installationDormancyPolicy,readDormancyPolicy} from '@/core/features/audience/dormancy-policy';
 import { savedEmailSize } from './saved-email-size';
@@ -46,7 +47,7 @@ export const newsletterInclusionRuleJson = JSON.stringify({
 /** `alongside` adds statements that must commit in the same batch as the new draft. */
 export async function createDraft(database: Database, composition: DraftComposition, actorId: string,
   alongside: (draft: {campaignId: string; revisionId: string; createdAt: Date}) => BatchItem<'sqlite'>[] = () => [],
-  sizeOptions: EmailSizeOptions = {}, origin?: { dormancyPolicyJson: string }, draftAudienceId?: string) {
+  sizeOptions: EmailSizeOptions = {}, origin?: { dormancyPolicyJson: string }, save?: AgentSave) {
   const parsed = normalizeAuthoredContent({name:'Untitled campaign', emailSubject:'', emailBody:'', emailText:'', senderName:'', fromEmail:'', replyToEmail:'', physicalAddress:'', messageCategory:'newsletter', inclusionRuleJson:newsletterInclusionRuleJson, ...draftCompositionSchema.parse(composition)});
   const now = new Date(), campaignId = ulid(), revisionId = ulid();
   const ruleJson = {inclusionRuleJson: parsed.inclusionRuleJson!, exclusionRulesJson: parsed.exclusionRulesJson ?? '[]'};
@@ -59,7 +60,7 @@ export async function createDraft(database: Database, composition: DraftComposit
     subjectTest:parsed.subjectTest, emailBody:parsed.emailBody!,emailText:parsed.emailText!,preheader:parsed.preheader ?? '',smsBody:parsed.smsBody ?? '',
     senderName:parsed.senderName!,fromEmail:parsed.fromEmail!,replyToEmail:parsed.replyToEmail!,smsSender:parsed.smsSender ?? '',
     physicalAddress:parsed.physicalAddress!,messageCategory:parsed.messageCategory!,audienceRule:summarizeAudienceRules(activity.rules.inclusionRuleJson, activity.rules.exclusionRulesJson),
-    ...activity.rules,draftAudienceId,sourceTypesJson:JSON.stringify(rules.sourceTypes),
+    ...activity.rules,draftAudienceId:save?.audienceId,sourceTypesJson:JSON.stringify(rules.sourceTypes),
     authoredExclusionReasonsJson:JSON.stringify(rules.exclusions.map(rule=>rule.reason)),
     trackingEnabled:parsed.trackingEnabled ?? false,lastEditorOperatorId:origin ? null : actorId,createdAt:now,updatedAt:now };
   await savedEmailSize(database, revision, sizeOptions);
@@ -69,6 +70,7 @@ export async function createDraft(database: Database, composition: DraftComposit
     ...(parsed.steps ?? []).map((step,index) => database.insert(campaignSteps).values({id:ulid(),revisionId,sequence:index+1,channel:step.channel,
       timezone:step.timezone,scheduleMode:step.scheduleMode,scheduledAt:new Date(step.scheduledAt),sendByAt:new Date(step.sendByAt),whyThisTime:step.whyThisTime,timingOrigin:'operator',createdAt:now,updatedAt:now})),
     ...(parsed.links ?? []).map((link,index) => database.insert(campaignRevisionLinks).values({id:ulid(),revisionId,sequence:index+1,...link,createdAt:now,updatedAt:now})),
+    ...(save ? [(await receiptInsert(database, save, revision, parsed.steps ?? [], null)).statement] : []),
     ...alongside({campaignId,revisionId,createdAt:now}),
   ];
   await database.batch(statements as [typeof statements[0], ...typeof statements]);
