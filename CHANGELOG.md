@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.30 — 2026-12-20
+
+Operators can resume a pending deletion when two merged readers received the same campaign step. Keep the original receipt. Both anonymous outcomes remain in campaign counts. Reports stay closed until deletion finishes.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.29. No migration follows 0123. Finish pending erasures on .30 before return. Keep current storage, restrictions, queues and ledgers. Never restore erased data or replay a send.
+
 ## 0.5.29 — 2026-12-20
 
 A scheduling refusal describes this attempt only. After a lost reply, keep the original key and arguments. Check the exact revision in mango.newsletter.report with existing access or ask the owner to check /agents and the campaign. Never repeat the action to discover its outcome. A tool result, a schedule, provider acceptance and delivery are separate.

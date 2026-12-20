@@ -1,4 +1,5 @@
 export type ErasureScope = {
+  recipientSalt?: string;
   subject:Record<string,string|number|null>;
   ids: string[]; emails: string[]; phones: string[];
   /** Exact ids, emails and phones: matched anywhere, with identity boundaries. */

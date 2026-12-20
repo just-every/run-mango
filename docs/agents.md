@@ -345,6 +345,26 @@ counts steps with a retained non-automated click. Its coverage can be
 while anonymous transport outcomes remain. Older records can be incomplete.
 Zero means none recorded. A missing revision leaves its outcome unknown.
 
+## Reconcile a merged deletion
+
+A Manager can record a privacy request. Ask the native Owner or Admin to
+finish the original deletion using its receipt and the installation’s `OPERATIONS.md`.
+If reports are blocked, wait for that receipt. With existing `reports:read`,
+call `mango.newsletter.report` with `{"campaign_id":"C"}` and then
+`{"campaign_id":"C","history_only":true}`. Substitute the saved campaign
+ID and match revision R. Compare its history with the operator’s recipient
+report at `GET /api/campaigns/C/recipients?revisionId=R`.
+
+For two readers accepted on one step before merging, one delivered and
+one bounced, expect two anonymous rows, two acceptances, two distinct
+accepted readers, one delivery and one bounce. Count each step once.
+A second step for the same reader can add an acceptance without adding
+another reader. Late evidence can still settle other readers. Never join
+anonymous rows back to a person. Missing identity or an empty current
+search leaves past membership unknown. Neither proves absence or permission
+to contact someone. Use [first checks](#check-a-scheduled-issue) for
+recorded decisions only. Never repeat a schedule to investigate.
+
 ## Check a scheduled issue
 
 Call `mango.newsletter.report` with `{"campaign_id":"<saved campaign ID>"}`

@@ -1,4 +1,4 @@
-import type {D1Sql} from '@/vendor/base/import-kit/src/d1/index';
+import {sha256,type D1Sql} from '@/vendor/base/import-kit/src/d1/index';
 import type {ErasureTable} from './declaration';
 import type {ErasureRow,ErasureScope} from './types';
 import {redactLiteral} from './literals';
@@ -19,7 +19,20 @@ export function rowChanges(table:ErasureTable,row:ErasureRow,scope:ErasureScope,
     if(scope.ids.includes(String(row.actor_id)))changes.actor_id=reference;
     changes.operation_key=`erased-audit:${crypto.randomUUID()}`;
   }
-  if(direct&&table.mode==='recipient')Object.assign(changes,{contact_id:reference,contact_identity_key:reference,destination:'',provider_message_id:null,outbound_request_json:null,scheduled_at:null,next_attempt_at:null,last_error_detail:null,reconcile_cursor:null,idempotency_key:`erased:${crypto.randomUUID()}`,lease_token:null,lease_expires_at:null,...(['queued','handoff-unknown'].includes(String(row.transport_disposition))?{transport_disposition:'skipped',skip_reason:'contact-erased',terminal_at:Date.now()}:{} )});
+  if(direct&&table.mode==='recipient'){
+    // Count one frozen reader across steps, even after a merge moved both
+    // histories to one contact. Never retain the original key or a lookup.
+    scope.recipientSalt??=crypto.randomUUID();
+    const identity=sha256(JSON.stringify([scope.recipientSalt,row.revision_id,row.contact_identity_key]));
+    Object.assign(changes,{
+      contact_id:reference,contact_identity_key:`erased:${identity}`,destination:'',
+      provider_message_id:null,outbound_request_json:null,scheduled_at:null,next_attempt_at:null,
+      last_error_detail:null,reconcile_cursor:null,idempotency_key:`erased:${crypto.randomUUID()}`,
+      lease_token:null,lease_expires_at:null,
+      ...(['queued','handoff-unknown'].includes(String(row.transport_disposition))
+        ?{transport_disposition:'skipped',skip_reason:'contact-erased',terminal_at:Date.now()}:{})
+    });
+  }
   if(Object.keys(changes).length&&table.table==='campaign_revisions')Object.assign(changes,{state:'erasure-invalidated'});
   if(Object.keys(changes).length&&table.table==='proposals')Object.assign(changes,{state:'draft'});
   return changes;

@@ -246,6 +246,51 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Pending merged deletions and return to v0.5.29
+
+A .29 deletion can stop with HTTP 500 at `recipient_steps_once_idx` if
+merged readers shared a revision and step. A blocked report alone cannot
+identify the job. Keep the original receipt private. If its reference is
+lost, have the authorized maintainer check the current installation read-only.
+
+```sql
+SELECT reference, requested_at, revision FROM audience_erasures WHERE state='pending';
+```
+
+Match the request time and operator Activity privately. Stop on any mismatch.
+Never export the scope, edit rows, reset a cursor or start another deletion.
+Follow [Hosted Worker recovery](#hosted-worker-recovery) first. Hold new
+commitments, settle in-flight work and quiesce writers and queues for the
+switch. Keep one writer on the same storage through migration 0123.
+
+On .30 an operator with `contact.erase` can reopen
+`/app/audience/deleted?erasure=REF` and use **Continue deletion**.
+Equivalent calls in the existing native session, with the same origin for POST,
+are shown below. Replace REF with the original reference.
+
+```http
+GET /api/audience/erasures/REF
+POST /api/audience/erasures/REF/resume
+GET /api/audience/erasures/REF
+```
+
+Continue while pending (202 on resume). After an interrupted reply read
+the receipt again. Queue and minute jobs can also advance it. Require the
+same reference, `complete`, completion time, expected removal counts and
+retained opt-out channels. Escalate privately if progress stalls. Until
+completion treat unavailable reports as unknown. Then reconcile the
+[anonymous counts](docs/agents.md#reconcile-a-merged-deletion) and Activity.
+
+Defer return while any deletion or handoff is unresolved. Recheck hosted
+recovery, Pause, withdrawals, Stop, both decision queues and Activity.
+Quiesce again and preserve a protected current backup. Return the Worker,
+guide and lock together. Keep current D1, R2, erasure floors, settings,
+grants, consent restrictions, decisions, keys, ledgers, histories, queue
+contents and cursors. Never rewind storage or restore personal data.
+On .29 avoid starting affected deletions and return promptly to .30 to
+process them. Recheck receipts and totals across both switches before
+resuming ordinary work. Never replay calls, re-enroll readers or resend.
+
 ### Missing replies and return to v0.5.28
 
 Follow [Hosted Worker recovery](#hosted-worker-recovery) first. Stop new

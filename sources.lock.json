@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "3480e4bebb8e710247fa9cca71abd30569eced7ad0d0fb4b52560f8b3c209037",
+      "sha256": "42fa6d089d5bb9409f75313fd59765f82fdf3ca419bf0b98442b9b7b8d43fd6d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1075,7 +1075,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "480509f08c251bbaf9b8037d6e3f84f1b540fe937703d69ad102a0df26a1b202",
+      "sha256": "223b9caca83b1d6626bb0653a07a3bd958e996cdb546667d5ac2abcea03fcf39",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -1815,7 +1815,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "9f494f1f607e853d82f5ad0197d2b98b9a1a81ea5961157904b539900e3f848f",
+      "sha256": "7bf3b179332e4059a6a1de8167873bc63d5417b360c721da4767ca278854a825",
       "executable": false
     },
     "operations/agent-discovery.test.mjs": {
@@ -1859,7 +1859,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "7bd39605e1094a8ec54cc23951815042d63b8828d917bf3dd5acd77334c978c2",
+      "sha256": "062b161961368245aff7497d22d9f8b971e3dcf3b03b3fe0c3e630226ec889cc",
       "executable": false
     },
     "playwright.config.js": {
@@ -1951,7 +1951,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "89a310ab62121ca0939f365139990e0080ac5fe8a4024f415bdc7b7f33fd6ff2",
+      "sha256": "1c3c7b99073f89e20598af5f1ff03da5d80c03b626fff817461cd1995546c665",
       "executable": false
     },
     "RENDERING.md": {
@@ -2891,7 +2891,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "d6a8a9dc1c5243eb55609210fbfb8cd810b4b14c26b05e3a9d271a58e54785d3",
+      "sha256": "43821e418bac0388246601ca88da7808144f4988250996ec8886b5512df7f8d7",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -3519,7 +3519,7 @@
       "executable": false
     },
     "src/core/features/audience/erasure/rows.ts": {
-      "sha256": "a03056bf853ef2c787c7f0686f9b1d04c100b3b642aa6549e05a7ad9f202265b",
+      "sha256": "e8b1bffed64dd7d20778e55f0ceba094e99e267a087f1db02ce0c1fb003a0c88",
       "executable": false
     },
     "src/core/features/audience/erasure/scope.ts": {
@@ -3527,7 +3527,7 @@
       "executable": false
     },
     "src/core/features/audience/erasure/service.ts": {
-      "sha256": "07c122eccd2f719dd01913df512c74cf87b5312f4ef5f158f463d3308bd2dd4f",
+      "sha256": "5b527b96eafe3d1b95a98e425de6e7c4bb227df25e5e2a21cc0ee50bd1d5c5dc",
       "executable": false
     },
     "src/core/features/audience/erasure/source-literals.ts": {
@@ -3539,7 +3539,7 @@
       "executable": false
     },
     "src/core/features/audience/erasure/types.ts": {
-      "sha256": "c7c1aeb5a56f47cfe1d8cfe15cbfe71cd4d10f034104de9077f6d21b0bf5c024",
+      "sha256": "6afd9f0502daa0471f1d5ee59177a9166b9bb7e561c7d3f4d6cbd1b68a67daf7",
       "executable": false
     },
     "src/core/features/audience/erasure/write-fence.ts": {
@@ -9986,6 +9986,14 @@
       "sha256": "ee3a2f99483a4c6ee3a15031be996790e10177abacc6549dad53a14efeef0a25",
       "executable": false
     },
+    "tests/campaign-results/erasure.config.js": {
+      "sha256": "dee01956710e23a28caf9b15057f73f25c0bfa19bcadfce8f0337dbf02fbbfa5",
+      "executable": false
+    },
+    "tests/campaign-results/erasure.rehearsal.ts": {
+      "sha256": "833b10dcfa9960ce5fe56b3a97865e257346dc339a7a5388103555b2d4e19395",
+      "executable": false
+    },
     "tests/campaign-results/fixtures.ts": {
       "sha256": "2940ac9e8c5e4d0360b88f106d7b073ba063448acbd26b4ba44ff5b438e08d1c",
       "executable": false
@@ -11195,7 +11203,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "2f8e633623338fbe6e49817d3242183fd697fb40ad65eb97d6f3182d830471da",
+      "sha256": "0d6a015e0eccc86fdbc815d24f998928f1c4c4e6b401aa0ef3888af04d171cc4",
       "executable": false
     },
     "vite.config.ts": {

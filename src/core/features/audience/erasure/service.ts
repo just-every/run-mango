@@ -182,9 +182,16 @@ export function createContactErasure(db:D1Database,salt:string,buckets:Record<st
           statements.push(...childFences.flat());counts[child]=(counts[child]??0)+children.length;
         }
         statements.push(...await invalidateRevisions(db,transfer,table,matches,reference));
+        const priorSalt=scope.recipientSalt;
         for(const [index,row] of matches.entries()){
           const changes=table.retain?[{sql:`UPDATE ${quote(table.table)} SET ${table.retain} WHERE rowid=?`,params:[row._cursor]}]:eraseRow(table,row,scope,reference,direct.has(Number(row._cursor)));
           statements.push(...fences[index],...changes.map(prepare));
+        }
+        // Commit the temporary salt with the first affected page (including
+        // jobs admitted on older Workers). Drop it as we leave recipient_steps.
+        if(table.mode==='recipient'&&!rows.length)delete scope.recipientSalt;
+        if(scope.recipientSalt!==priorSalt){
+          statements.push(db.prepare('UPDATE audience_erasures SET scope_json=? WHERE reference=?').bind(JSON.stringify(scope),reference));
         }
         if(!table.mode?.startsWith('invalidate-')&&!table.retain)counts[table.table]=(counts[table.table]??0)+matches.length;
         const stage=rows.length?job.stage:job.stage+1,cursor=rows.length?rows.at(-1)!._cursor:0;

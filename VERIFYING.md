@@ -222,3 +222,21 @@ measure formatting and approval summaries). The local `README.md` and
 Keep that door’s execution, audit and policy code and the existing wire
 adaptation. Check seed refusal messages and explicit next steps as well
 as the table. An offline check verifies recorded local bytes only.
+
+## Merged deletion and return to v0.5.29
+
+Keep the unmodified production build from `98190846` outside the checkout.
+Build .30 with the pinned frozen install, then run these local Worker checks.
+
+```sh
+MANGO_PREVIOUS_DIST=/absolute/path/to/v029/dist pnpm exec playwright test --config tests/campaign-results/erasure.config.js
+pnpm run test:campaign-results cohort.journeys.ts agent-dispatch.journeys.ts agent-revisions.journeys.ts agent-control.journeys.ts eligibility.journeys.ts
+```
+
+The rehearsal expects .29 to log a uniqueness failure on revision, step and
+contact identity during resume. Keep that store through .30, .29 and .30
+again. Native and signed reports must stay private while pending. Of four
+accepted readers, the merged pair retain one anonymous delivery and one
+bounce. Duplicate late delivery changes only the live control once. Compare
+the cancelled two-step revision, replaced revision, original commitments
+and intercepted attempts through return. See [return precautions](OPERATIONS.md#pending-merged-deletions-and-return-to-v0529).
