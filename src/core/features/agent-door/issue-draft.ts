@@ -8,12 +8,13 @@ import { MobileEmailError } from '@/core/features/campaigns/email-mobile'
 import { UnsettledEmailBodyError } from '@/core/features/campaigns/authoring-content'
 import { recordActivity } from '@/core/features/auth/activity-record'
 import type { NewsletterDesk } from './newsletter-desk.ts'
+import { signupAudienceId, signupCohortInput, signupRules, signupSelection } from './signup-audience.ts'
 import { draftAudience } from './issue-audiences.ts'
 
 const refused = (field: string, reason: string) => new ToolRefusal('invalid_arguments', reason, { field, reason })
 const fields: Record<string, string> = { name: 'name', emailSubject: 'subject', emailBody: 'body_html', preheader: 'preheader', steps: 'send_at', inclusionRuleJson: 'audience_id', exclusionRulesJson: 'audience_id' }
 
-function composition(args: Record<string, unknown>, agentName: string, audience: Pick<DraftComposition, 'inclusionRuleJson' | 'exclusionRulesJson'>): DraftComposition {
+function composition(args: Record<string, unknown>, agentName: string, audience: Pick<DraftComposition, 'inclusionRuleJson' | 'exclusionRulesJson' | 'messageCategory'>): DraftComposition {
   let content = {}
   if (audience.inclusionRuleJson && typeof args.campaign_id === 'string' && args.subject === undefined && args.body_html === undefined) {
     const extra = ['name', 'preheader', 'send_at', 'why_this_time', 'tracking_enabled'].find(field => Object.hasOwn(args, field))
@@ -52,7 +53,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
     name: 'mango.issues.draft',
     title: 'Draft a newsletter issue',
     description: 'Save a newsletter issue as a draft for the owner: subject, HTML body and, if you propose one, a send time in the newsletter\'s time zone. '
-      + 'Use an audience_id from mango.audiences.list to select the newsletter list or copy a saved segment’s conditions into this draft. '
+      + 'Use an audience_id from mango.audiences.list or mango.newsletter.report signup_cohorts.rows. A cohort sets the email consent category to its list and keeps its exact source, confirmation method and window. '
       + 'Use campaign_id and audience_id by themselves to change only the audience of an existing draft. To write content, pass subject and body_html. The draft waits on the owner\'s Decision Desk under "Waiting for approval"; '
       + 'the result gives its review address and the checks that still stop a send. Approving, scheduling and sending stay with the owner.',
     scope: 'campaigns:write',
@@ -70,7 +71,8 @@ export function issueDraft(desk: () => NewsletterDesk) {
         send_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', description: `A proposed send time, YYYY-MM-DDTHH:MM in the newsletter's time zone (${productConfig.storeTimezone}). Nothing sends until the owner approves.` },
         why_this_time: { type: 'string', minLength: 1, maxLength: 1000, description: 'Why this send time, shown to the owner beside it.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'A draft to replace the content of, from an earlier mango.issues.draft or mango.newsletter.report.' },
-        audience_id: { type: 'string', minLength: 1, maxLength: 160, description: 'An id from mango.audiences.list. An empty audience can be selected. Leave this out to keep the draft’s audience or start with newsletter subscribers.' },
+        signup_cohort: signupCohortInput,
+        audience_id: { type: 'string', minLength: 1, maxLength: 256, description: 'An id from mango.audiences.list or a signup_cohorts row in mango.newsletter.report. An empty audience can be selected. Leave this out to keep the draft’s audience or start with newsletter subscribers.' },
       },
       additionalProperties: false,
     },
@@ -79,15 +81,18 @@ export function issueDraft(desk: () => NewsletterDesk) {
     summary: args => ({ items: [typeof args.subject === 'string' ? `Draft newsletter issue: ${args.subject}` : 'Select a newsletter audience for an existing draft'] }),
     async run(args, ctx) {
       const work = desk()
-      const audienceId = typeof args.audience_id === 'string' ? args.audience_id : undefined
-      const audience = audienceId === undefined ? undefined : await draftAudience(ctx.db, audienceId)
+      const cohort = await signupSelection(ctx.db, args)
+      const audienceId = cohort ? signupAudienceId(cohort) : typeof args.audience_id === 'string' ? args.audience_id : undefined
+      const audience = cohort ? signupRules(cohort) : audienceId === undefined ? undefined : await draftAudience(ctx.db, audienceId)
       if (audience === null) throw refused('audience_id', 'No audience has this id. Choose an id from mango.audiences.list.')
-      const draft = composition(args, ctx.agent.name, audience ? { inclusionRuleJson: audience.inclusionRuleJson, exclusionRulesJson: audience.exclusionRulesJson } : {})
+      const draft = composition(args, ctx.agent.name, audience ?? {})
+      await work.loadSender()
       let campaignId: string
       let subject = draft.emailSubject
       if (typeof args.campaign_id === 'string') {
         const editable = await work.services.campaignService.campaignDetail(args.campaign_id, true)
         if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No draft has this campaign_id. Leave it out to start a new draft.')
+        if (audience && !cohort && editable.revision.draftAudienceId?.startsWith('signup:')) draft.messageCategory = 'newsletter'
         subject ??= editable.revision.emailSubject
         // As on the review page: a draft written before the postal address was saved takes it from Settings.
         const address = work.authoring.defaults().sender.physicalAddress

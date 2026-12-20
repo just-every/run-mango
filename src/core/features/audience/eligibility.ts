@@ -107,7 +107,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     now?: Date;
   }) {
     const now = input.now ?? new Date();
-    const matcher=createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed),input.campaignId);
+    const matcher=createRuleMatcher(repository,store,now,(id,channel)=>selectedChannel(repository,id,channel,now,isSuppressed),input.campaignId,input.preferenceCampaign);
     const sourceGeneration=await repository.sourceGeneration();
     if(input.inclusionRule){const issue=propertyRuleIssue(await repository.segmentPropertyDefinitions(),input.inclusionRule,input.exclusionRules??[]);if(issue)return {eligible:false as const,reason:issue.error,detail:issue.error+': '+issue.property};}
     if (input.inclusionRule) {
@@ -189,7 +189,7 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
   }) {
     const parsed = await readAudienceRules(repository, JSON.stringify(input.inclusionRule), JSON.stringify(input.exclusionRules));
     if (!parsed.ok) return { status: 'unavailable' as const, sourceTypes: [], detail: parsed.detail };
-    const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed),input.campaignId);
+    const matcher=createRuleMatcher(repository,store,input.now,(id,channel)=>selectedChannel(repository,id,channel,input.now,isSuppressed),input.campaignId,input.preferenceCampaign);
     const campaignIssue = await matcher.campaignRuleIssue(parsed.inclusion, parsed.exclusions);
     if (campaignIssue) return {status:'unavailable' as const,sourceTypes:[],detail:campaignIssue};
     const products = parsed.products;

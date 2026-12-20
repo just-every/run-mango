@@ -1,3 +1,4 @@
+import { signupCohortSchema } from '../audience/signup-cohort';
 import { z } from 'zod';
 
 const comparator = z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'in', 'on', 'before', 'after', 'within_last', 'not_within_last']);
@@ -19,6 +20,7 @@ const predicate = z.object({
   filters:z.array(eventFilterSchema).max(20).optional(),
   property:z.string().trim().min(1).max(160).optional(),
   channel:z.enum(['email','sms']).optional(),
+  signupCohort: signupCohortSchema.optional(),
   topicId:z.string().trim().min(1).max(160).optional(),
   originZip:z.string().regex(/^\d{5}$/).optional(),
   currency:z.string().regex(/^[A-Z]{3}$/).optional(),
@@ -30,6 +32,8 @@ const predicate = z.object({
 }).superRefine((value, context) => {
   const issue=(message:string)=>context.addIssue({code:'custom',message});
   if(['on','before','after','within_last','not_within_last'].includes(value.comparator)&&!(value.sourceType==='contact'&&value.field==='property'))issue('Date comparisons require a defined contact property.');
+  if (value.signupCohort && !(value.sourceType === 'contact' && value.field === 'topic' && value.topicId === value.signupCohort.list
+    && value.channel === 'email' && value.comparator === 'eq' && value.value === true)) issue('A signup cohort requires matching email topic consent.');
   const named = value.sourceType === 'campaign' && value.field === 'activity';
   const recent = value.sourceType === 'campaign' && value.field === 'recentActivity';
   const validId = typeof value.value === 'string' && value.value.trim() !== '' && value.value.length <= 160;

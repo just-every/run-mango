@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import verifySignupAudience from './agent-signup-audience.mjs'
 import verifyConfirmedOptIns from './agent-confirmed-opt-ins.mjs'
 
 const inclusionRuleJson = JSON.stringify({ version: 1, operator: 'all', predicates: [
@@ -8,7 +9,7 @@ const inclusionRuleJson = JSON.stringify({ version: 1, operator: 'all', predicat
 const segmentBody = { name: 'Empty saved segment', inclusionRuleJson, exclusionRulesJson: '[]' }
 const issueBody = { subject: 'An unsent issue', body_html: '<p>Notes for the next issue.</p>' }
 
-export default async function verifyDraftAudience({ request, origin, cookie, tool, database }) {
+export default async function verifyDraftAudience({ request, origin, cookie, tool, database, mail, email }) {
   async function native(path, status, options = {}) {
     const response = await request(origin + path, { ...options, headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' } })
     assert.equal(response.status, status)
@@ -124,5 +125,6 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.equal(receipt.next_send_at, null)
   assert.equal(receipt.results, undefined)
   await verifyConfirmedOptIns({ tool, database })
+  await verifySignupAudience({ request, origin, cookie, tool, database, mail, email })
   console.log('Mango distinguished a saved newsletter choice from the default with zero eligible recipients and no postal address. A stale discard was refused and discarded content stayed in history.')
 }

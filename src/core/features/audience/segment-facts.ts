@@ -1,3 +1,5 @@
+import { matchesSignupCohort } from './signup-confirmations';
+import type { SignupCohort } from './signup-cohort';
 import {propertyDefinitions,propertyFields,propertyPersonalisation} from './properties/read';
 import { readContactRfm } from '@/core/features/insights/retention';
 import { createCampaignActivityFacts } from './campaign-activity-facts';
@@ -6,6 +8,7 @@ import { createCampaignActivityFacts } from './campaign-activity-facts';
 export function createSegmentFacts(db:D1Database) {
   return {
     ...createCampaignActivityFacts(db),
+    matchesSignupCohort: (scope: SignupCohort, id: string, destination: string) => matchesSignupCohort(db, scope, id, destination),
     async propertyPersonalisation(contactId:string){if(!(await propertyDefinitions(db)).length)return {};const profile=await this.segmentProfile(contactId);return propertyPersonalisation(profile.definitions,profile.fields);},
     segmentPropertyDefinitions:()=>propertyDefinitions(db),
     segmentRfm:(now:Date)=>readContactRfm(db,now),

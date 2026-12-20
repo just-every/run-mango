@@ -1,4 +1,7 @@
-import { defineTool } from '../../../vendor/base/agent-door/index.ts'
+import type { NewsletterDesk } from './newsletter-desk.ts'
+import { installationDormancyPolicy } from '../audience/dormancy-policy'
+import { savedSignupAudience, signupCohortInput, signupIdentity, signupRules, signupSelection } from './signup-audience.ts'
+import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { newsletterInclusionRuleJson } from '@/core/features/campaigns/create-draft'
 import { savedSegmentColumns, type SavedSegment } from '@/core/features/audience/segments'
 import { confirmedOptIns, optInWindow } from './confirmed-opt-ins.ts'
@@ -12,7 +15,8 @@ async function newsletterAudience(db: D1Database) {
 
 export async function draftAudience(db: D1Database, id: string) {
   if (id === newsletterAudienceId) return { inclusionRuleJson: newsletterInclusionRuleJson, exclusionRulesJson: '[]' }
-  return db.prepare(`SELECT ${savedSegmentColumns} FROM audience_segments WHERE id=?`).bind(id).first<SavedSegment>()
+  const segment = await db.prepare(`SELECT ${savedSegmentColumns} FROM audience_segments WHERE id=?`).bind(id).first<SavedSegment>()
+  return segment && { inclusionRuleJson: segment.inclusionRuleJson, exclusionRulesJson: segment.exclusionRulesJson }
 }
 
 /** A draft with no recorded choice (written before 0118, or with no audience_id) is the newsletter list when its rules are. */
@@ -24,14 +28,16 @@ const newsletterRules = (rules: { inclusionRuleJson: string; exclusionRulesJson:
 export async function audienceIdentity(db: D1Database, id: string | null, rules: { inclusionRuleJson: string; exclusionRulesJson: string }) {
   if (id === null) return newsletterRules(rules) ? newsletterAudience(db) : { id, name: null, kind: 'custom' as const }
   if (id === newsletterAudienceId) return newsletterAudience(db)
+  if (id.startsWith('signup:')) return savedSignupAudience(id, rules) ?? { id: null, name: null, kind: 'custom' as const }
   const row = await db.prepare('SELECT name FROM audience_segments WHERE id=?').bind(id).first<{ name: string }>()
   return { id, name: row?.name ?? null, kind: 'saved_segment' as const }
 }
 
-export const issueAudiences = defineTool({
+export const issueAudiences = (desk: () => NewsletterDesk) => defineTool({
   name: 'mango.audiences.list',
   title: 'List audiences and their confirmed opt-ins',
   description: 'Discover the newsletter list and saved audience segments. Pass an id to mango.issues.draft. Read the selected draft’s audience counts with mango.issues.review. '
+    + 'For a read-only preview of one signup cohort, pass only its audience_id from mango.newsletter.report and inspect preview.eligible_count for the current sender. '
     + 'confirmed_opt_ins counts distinct email addresses confirmed per list over a [from,to) UTC window (the 30 whole UTC days before today when left out), by confirmation date, '
     + 'with as_of, source, definition, coverage, the window\'s confirmation rate as numerator/denominator, and the pending, unconfirmed, duplicate and single opt-in records left out. '
     + 'Its status is complete (a zero is a real zero), partial (the window starts before Mango\'s coverage or is still open), no_source (Mango holds no records for that list) or read_failure (no count). '
@@ -43,6 +49,8 @@ export const issueAudiences = defineTool({
   inputSchema: {
     type: 'object',
     properties: {
+      audience_id: { type: 'string', minLength: 1, maxLength: 256, description: 'Preview only. A signup_cohorts row ID from mango.newsletter.report.' },
+      signup_cohort: signupCohortInput,
       from: { type: 'string', description: 'Window start, inclusive: a UTC date (YYYY-MM-DD) or an ISO instant ending in Z.' },
       to: { type: 'string', description: 'Window end, exclusive: a UTC date (YYYY-MM-DD) or an ISO instant ending in Z. Defaults to the start of today (UTC).' },
       list: { type: 'string', minLength: 1, maxLength: 160, description: 'Count one list only, by its consent category, such as newsletter.' },
@@ -52,6 +60,16 @@ export const issueAudiences = defineTool({
   outputSchema: { type: 'object' },
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
   async run(args, { db }) {
+    if (args.audience_id !== undefined || args.signup_cohort !== undefined) {
+      const scope = await signupSelection(db, args)
+      if (!scope || args.from !== undefined || args.to !== undefined || args.list !== undefined) {
+        throw new ToolRefusal('invalid_arguments', 'Pass only a signup cohort for preview.')
+      }
+      const work = desk()
+      const [sender, dormancy] = await Promise.all([work.loadSender(), installationDormancyPolicy(db)])
+      const counts = await work.emailAudience({ ...signupRules(scope), senderName: sender.displayName, dormancyPolicyJson: JSON.stringify(dormancy) })
+      return { result: { preview: { ...signupIdentity(scope), ...counts } } }
+    }
     const now = Date.now(), window = optInWindow(args, now)
     const [newsletter, segments, optIns] = await Promise.all([
       newsletterAudience(db),

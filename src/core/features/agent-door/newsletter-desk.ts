@@ -3,6 +3,7 @@ import type { Platform } from '@/core/shared/platform'
 import { createAuthoringService } from '@/core/features/campaigns/authoring-service'
 import { approvalFindingDescription, findingNextStep } from '@/core/features/campaigns/approval-finding-words'
 import { createLifecycleServices } from '@/core/features/lifecycle'
+import { loadSenderSettings } from '../settings/sender-persistence'
 import { audienceIdentity } from './issue-audiences.ts'
 
 /** The desk actions the agent door's newsletter tools share: the same services the owner's pages call. */
@@ -11,8 +12,14 @@ export function newsletterDesk(platform: Platform) {
   const approval = createLifecycleServices(services.lifecycleRuntime).approval
   const authoring = createAuthoringService(platform, services.lifecycleRuntime, services.storeService)
   const origin = platform.config.publicBaseUrl.origin
+  async function emailAudience(rules: Omit<Parameters<typeof authoring.audience>[0], 'channels' | 'stepCounts'>) {
+    const counts = await authoring.audience({ ...rules, channels: ['email'] })
+    return { status: counts.status, candidate_count: counts.candidateCount, excluded_count: counts.excludedCount, eligible_count: counts.eligibleCount }
+  }
   return {
     services,
+    emailAudience,
+    loadSender: () => loadSenderSettings(platform),
     authoring,
     reviewUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/review`,
     /** Runs the draft's approval checks, as saving it on the review page does, and says what stops a send. */
@@ -24,7 +31,7 @@ export function newsletterDesk(platform: Platform) {
       if (revision.state !== 'draft') return { ...base, ready_to_approve: false, checks_passed: 0, blockers: [], advisories: [], note: 'Only a draft is reviewed; this campaign is no longer a draft.' }
       const [identity, counts] = await Promise.all([
         audienceIdentity(platform.database.$client, revision.draftAudienceId, revision),
-        authoring.audience({ ...revision, campaignId, channels: ['email'] }),
+        emailAudience({ ...revision, campaignId }),
       ])
       const preview = await approval.preview({ campaignId, revisionId: revision.id, savedAt: revision.updatedAt.getTime() })
       if (preview.kind !== 'preview') return { ...base, ready_to_approve: false, checks_passed: 0, blockers: [], advisories: [], note: 'The draft changed while it was checked; review it again.' }
@@ -32,7 +39,7 @@ export function newsletterDesk(platform: Platform) {
         .map(check => ({ check: check.kind, says: approvalFindingDescription(check), ...(check.blocking ? { next_step: findingNextStep(check.kind) } : {}) }))
       const blockers = findings(check => check.blocking)
       return { ...base, revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, postal_address_present: Boolean(revision.physicalAddress.trim()),
-        audience: { ...identity, selection_recorded: revision.draftAudienceId !== null, status: counts.status, candidate_count: counts.candidateCount, excluded_count: counts.excludedCount, eligible_count: counts.eligibleCount },
+        audience: { ...identity, selection_recorded: revision.draftAudienceId !== null, ...counts },
         ready_to_approve: blockers.length === 0,
         checks_passed: preview.checks.filter(check => check.status === 'passed' && !check.blocking).length,
         eligible_recipients: preview.eligibleCount, blockers, advisories: findings(check => !check.blocking && check.status !== 'passed'),

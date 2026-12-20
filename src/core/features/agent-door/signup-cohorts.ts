@@ -1,3 +1,6 @@
+import { signupAudienceId } from './signup-audience.ts'
+import { signupCohortSchema } from '../audience/signup-cohort'
+import { firstOrigin, rankedConfirmations } from '../audience/signup-confirmations'
 import { optInWindow } from './confirmed-opt-ins.ts'
 
 const iso = (at: number) => new Date(at).toISOString()
@@ -7,8 +10,6 @@ const definition = 'Count each email address once per list at its first required
   + 'Engaged means at least one later non-automated email click through as_of for that address, sender and list. '
   + 'Automated-only readers had no human click. Current email or topic opt-outs overlap historical counts. These counts grant no sending permission.'
 
-// Keep the evidence link until after ranking. A second signup cannot supply a
-// missing source, and simultaneous first confirmations must agree on attribution.
 export async function signupCohorts(db: D1Database, args: Record<string, unknown>, now: number) {
   const { from, to } = optInWindow({ ...args, to: args.to ?? iso(now) }, now)
   const list = typeof args.list === 'string' ? args.list : null
@@ -17,23 +18,9 @@ export async function signupCohorts(db: D1Database, args: Record<string, unknown
     db.prepare(`SELECT covered_from, ? IS NULL OR ?='newsletter' OR EXISTS (
         SELECT 1 FROM consent_evidence WHERE channel='email' AND message_category=?
       ) known FROM list_growth_baseline WHERE channel='email'`).bind(list, list, list),
-    db.prepare(`WITH confirmations AS (
-      SELECT e.message_category list, e.destination, e.contact_id, e.brand_or_legal_sender sender, e.confirmed_at,
-        rank() OVER (PARTITION BY e.message_category,e.destination ORDER BY e.confirmed_at) position,
-        CASE WHEN c.id IS NOT NULL THEN 'confirmation_link'
-             WHEN e.capture_method='csv-import' THEN 'imported_confirmation_time' ELSE 'unknown' END confirmed_by,
-        CASE WHEN c.id IS NOT NULL AND s.source IN ('Email','Social','Search','Referral','Paid','Embed','Direct','Mango')
-             THEN s.source ELSE 'unknown' END source
-      FROM consent_evidence e
-      LEFT JOIN consent_confirmations c ON c.consent_evidence_id=e.id AND c.contact_id=e.contact_id
-        AND c.channel='email' AND c.confirmed_at IS NOT NULL
-      LEFT JOIN signup_form_captures s ON s.evidence_id=e.id AND s.confirmation_required=1 AND s.confirmed_at=e.confirmed_at
-      WHERE e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at>=? AND e.confirmed_at<?
-        AND (? IS NULL OR e.message_category=?)
-    ), readers AS (
+    db.prepare(`WITH ${rankedConfirmations()}, readers AS (
       SELECT e.list, e.destination,
-        CASE WHEN min(e.source)=max(e.source) THEN min(e.source) ELSE 'unknown' END source,
-        CASE WHEN min(e.confirmed_by)=max(e.confirmed_by) THEN min(e.confirmed_by) ELSE 'unknown' END confirmed_by,
+        ${firstOrigin},
         max(f.automated IS 0) engaged, max(f.automated IS 1) automated,
         max(a.channel_status IS 'unsubscribed' OR t.contact_id IS NOT NULL) opted_out
       FROM confirmations e
@@ -57,6 +44,11 @@ export async function signupCohorts(db: D1Database, args: Record<string, unknown
   if (!baseline) return { ...base, status: 'read_failure', reason: 'Email list coverage is unavailable.' }
   if (!baseline.known) return { ...base, status: 'no_source', reason: 'No email consent evidence for this list.' }
   const start = Number(baseline.covered_from)
+  const through = iso(Math.min(to, now))
+  const rows = counts.results.map(row => {
+    const scope = signupCohortSchema.safeParse({ ...base.window, to: through, list: row.list, source: row.source, confirmed_by: row.confirmed_by })
+    return { ...row, audience_id: scope.success ? signupAudienceId(scope.data) : null }
+  })
   return { ...base, status: from < start || to > now ? 'partial' : 'complete',
-    coverage: { from: iso(start), through: iso(Math.min(to, now)) }, rows: counts.results }
+    coverage: { from: iso(start), through }, rows }
 }

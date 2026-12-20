@@ -21,6 +21,44 @@ in as the owner.
 
 <!-- Tool table generated from agent-surface.json. -->
 
+## Draft for a signup source
+
+1. Call `mango.newsletter.report` with `{"from":"2026-11-01","to":"2026-12-01","list":"newsletter"}`.
+   In `signup_cohorts.rows`, choose the row for your source and confirmation
+   method. For example, choose `Social` with `confirmation_link`. Use that
+   row’s `audience_id`. The general `newsletter` ID selects the whole list.
+2. Call `mango.audiences.list` with `{"audience_id":"<row ID>"}` alone.
+   Check `preview.signup_cohort` and `preview.eligible_count`. This previews
+   a new issue with the current sender and saves nothing.
+3. Call `mango.issues.draft` with
+   `{"subject":"Welcome","body_html":"<p>Thanks for joining.</p>","audience_id":"<row ID>"}`
+   and a fresh `idempotency_key`. This sets the draft’s consent category to
+   the selected list. For an existing draft, pass the campaign ID and the
+   audience ID with a fresh key to change the audience without editing the letter.
+4. Call `mango.issues.review` with `{"campaign_id":"<saved campaign ID>"}`.
+   The saved `audience.signup_cohort` gives the list, source, confirmation
+   method and exact UTC bounds. To reproduce the choice, pass this object
+   as `signup_cohort` in place of `audience_id` in step 2 or 3. Passing both
+   is refused. Content edits alone keep the selection.
+
+A manager can also open the saved campaign review and read the audience
+summary. To reproduce its count through the native API, take the revision’s
+`inclusionRuleJson`, `exclusionRulesJson`, `messageCategory` and `senderName`
+from `GET /api/campaigns/{id}/review`. Pass them with `campaignId` and
+`"channels":["email"]` to `POST /api/campaign-authoring/audience`. This
+returns counts without a member list.
+
+Only the first required confirmation per address and list inside the window
+determines the row. An open window stops at the report’s `coverage.through`.
+Imported confirmations and unknown origins stay separate from known sources.
+A null list cannot be selected. A row with no remaining evidence cannot be
+newly selected. Saved drafts retain their conditions even if the cohort empties.
+
+The draft stores conditions without addresses or member IDs. Review recomputes
+eligibility for the draft’s sender and each current destination. Opt-outs,
+suppressions and other exclusions can reduce the count. An erased signup
+cannot qualify a new reader using the same address. No step approves or sends.
+
 ## The weekly issue
 
 1. **Read how the newsletter stands.** `mango.newsletter.report` returns email
@@ -91,7 +129,7 @@ in as the owner.
      choice. Check the returned value in the draft and review.
    - Pass the chosen `audience_id`. Mango copies a saved segment's conditions
      into the draft. Changes to the saved segment do not change those conditions.
-     Without an `audience_id`, an existing draft keeps its audience and a
+     Without an audience choice, an existing draft keeps its audience and a
      new one starts with newsletter subscribers.
    - To select an audience for an existing issue without changing its content
      or timing, pass just the `campaign_id` and `audience_id`.
