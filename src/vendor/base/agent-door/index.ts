@@ -27,9 +27,11 @@ export { ToolRefusal } from './errors.ts'
 export { answerFor, doorAnswers, type AnswerEntry, type DoorAnswer } from './answers.ts'
 export { operatorAuthPeople, operatorPolicyRefs } from './operator-people.ts'
 export type * from './types.ts'
+export type { DiscoveryPrincipal } from './tool-list.ts'
 export type { ClassId, ClassFacts } from './policy/catalogue.ts'
 
 export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
+  if (options.filterTools !== undefined && typeof options.filterTools !== 'function') throw new TypeError('Invalid tool discovery filter')
   if (options.companyPolicy !== undefined && (!options.companyPolicy || typeof options.companyPolicy.decide !== 'function')) throw new TypeError('Invalid company policy hook')
   capabilitySet(options.capabilities)
   validateInstaller(options)

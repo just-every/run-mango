@@ -2646,10 +2646,10 @@
     {
       "path": "src/vendor/base/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "270c0a32603162ce6a0ac1c945230a0d3fe2e419",
+      "revision": "3964f76b29405d0099b0c2f28637044201cf0b04",
       "files": {
         "src/vendor/base/agent-door/admission.ts": "8b368c747dbc8e3b9a5aff2463b2958fc5aca72b3fab1f25362a6fd9357cdce4",
-        "src/vendor/base/agent-door/ADOPTING.md": "85be9878944e9cab454f31cc183cf322b80e917e8084aa1ff33049305df04470",
+        "src/vendor/base/agent-door/ADOPTING.md": "bae6ee48e8a4e4c153b4b1e2aa7d9e8fce6147a8d8345c44d58f0b5bc8d4b449",
         "src/vendor/base/agent-door/answers.ts": "21d7b1fed1351eb21df813d63f53be47b0344e9ca82e345351d1c156c313e998",
         "src/vendor/base/agent-door/approval-execution.ts": "7e4af58d381ef001dfa271115f10270490dcd3e6b562179f2d879712ea04265a",
         "src/vendor/base/agent-door/approvals.ts": "ec9f3c3696dd07dc96689803ce4fcc1c8392644d538b589b0dfc496e7762eb70",
@@ -2704,7 +2704,7 @@
         "src/vendor/base/agent-door/events.ts": "9446b72f3f452647bfc3dd1600dce940c971e5400dc220d76ef89cc4007df24a",
         "src/vendor/base/agent-door/execution.ts": "290c05ab0d0a67aa654c5c45da9fc04b2d4afcdce01a80810a2970e44d11e7ba",
         "src/vendor/base/agent-door/explain.ts": "e80affdb0e3fb2a22afe24496657e0e5c3a4dd0a3c9a57955c3ce130d95350ae",
-        "src/vendor/base/agent-door/index.ts": "902e3b13a07248c273fe7d638f35d255a5922ff9d1828a55472498728864fa49",
+        "src/vendor/base/agent-door/index.ts": "c0c066e90d9cdda5ba3c82bba2787908912a85151004dcd3f101daa16552ea81",
         "src/vendor/base/agent-door/installer-grants.ts": "a61b3438c551ca7611c159eb3e271d5b77de04356af810c94b3dc72bb02abe27",
         "src/vendor/base/agent-door/json-schema.ts": "65870e0cf79242318ec88ccb791d58062c1c7b417eb2cedabbfe26d8295755c9",
         "src/vendor/base/agent-door/native-proof.ts": "dad7004e416ba8b1941d3969829e1c673fca21511b284db40f6a9f49e52c278a",
@@ -2735,9 +2735,10 @@
         "src/vendor/base/agent-door/reviews.ts": "8ae148e157565785db79657e7f13f08368792dd25b0511855e327c319b787c22",
         "src/vendor/base/agent-door/schema/agent-door.sql": "07f1f90d7f2b0b4edd89a01477c0067b23f052b53dd9af3f84e727a49e865e68",
         "src/vendor/base/agent-door/schema/replay-aliases.sql": "8ad6104039ba8ae3c07793e32d5ce4974bf440d56902c3b21d15d61bdfff27a8",
-        "src/vendor/base/agent-door/subscriptions.ts": "04233deb7029138372ae4d22e8b47312fa2d09954e70a8fea61e3d42fdd5f0cf",
+        "src/vendor/base/agent-door/subscriptions.ts": "acb368419eeb1b1a99595b177c38de0a30ad76c5a257768b75506adea700aaef",
         "src/vendor/base/agent-door/target.ts": "95457282848ec7389cfe8dcf4ede852658b20326568c3d5585db096bead3ca37",
-        "src/vendor/base/agent-door/transport.ts": "2045f3d4dcfa926b50496caf89a2fb854f8d45e840f518db5676565d21c79f0c",
+        "src/vendor/base/agent-door/tool-list.ts": "4ac6ceb88a562ff4b66683ed1a8af80e5fefe1f5887684766c267c3309fb7b4b",
+        "src/vendor/base/agent-door/transport.ts": "6b3824c81047f7932039103cb6dcce9674a42c98f00a732d8bc5298cdbf84bbd",
         "src/vendor/base/agent-door/types.ts": "8336cbb17dca3fa71c67f9e01bd32ebaa9993c45c60d9717fd06bdf9592adf80",
         "src/vendor/base/agent-door/wire.ts": "1d921fdd4a6206bb4e353de7174e22d5914f313622761f6bbb2e00685692ea10"
       },
@@ -2831,6 +2832,7 @@
         "src/vendor/base/agent-door/schema/replay-aliases.sql": "100644",
         "src/vendor/base/agent-door/subscriptions.ts": "100644",
         "src/vendor/base/agent-door/target.ts": "100644",
+        "src/vendor/base/agent-door/tool-list.ts": "100644",
         "src/vendor/base/agent-door/transport.ts": "100644",
         "src/vendor/base/agent-door/types.ts": "100644",
         "src/vendor/base/agent-door/wire.ts": "100644"
@@ -2930,6 +2932,7 @@
         "modules/agent-door/target.ts",
         "modules/agent-door/tests/access-revocation.mjs",
         "modules/agent-door/tests/business-admission.test.ts",
+        "modules/agent-door/tests/conditional-discovery.mjs",
         "modules/agent-door/tests/fixtures/credentials-0.2.95.ts",
         "modules/agent-door/tests/fixtures/relay-pages.json",
         "modules/agent-door/tests/fixtures/relay-pages.mjs",
@@ -2948,6 +2951,7 @@
         "modules/agent-door/tests/schema-upgrade.test.ts",
         "modules/agent-door/tests/seed.ts",
         "modules/agent-door/tests/sponsor-tools.ts",
+        "modules/agent-door/tool-list.ts",
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
         "modules/agent-door/wire.ts"

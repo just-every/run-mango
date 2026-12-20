@@ -138,3 +138,66 @@ code cannot reverse a decision or cancel a schedule. For a downgrade
 past scheduling, follow [the separate cancellation and reconciliation procedure](OPERATIONS.md#returning-to-the-reporting-worker-after-agent-scheduling).
 This drill covers local draft decisions only. It makes no hosted or
 delivery claim.
+
+## Sponsor discovery and delegated email
+
+Local synthetic rehearsal recorded 2026-12-20 10:45:05 UTC (`date -u`).
+Starting from pages `a7551485a776d521fd0f8feb5aebfacc4b62403e`, apply
+only the delegate change `45389f655f3433d6c4f59a9dee73630dcc506fe4..daa0a86c5177878e97361befb40f755eebe768b9`.
+The conflicts combined the registry, instructions, examples, report and
+operating notes. The schedule guard now admits the matching send or
+delegation decision and retains separate cancellation authority over
+either original commitment. Regenerate the edition lock from staged
+sources. Keep settlement, both queue cursors and public 0123 intact.
+
+The single recorded door now uses Base #967 at
+`3964f76b29405d0099b0c2f28637044201cf0b04` with the wire adaptation.
+It includes #964’s scope checks and #965’s two independent queues.
+The Wrangler range notice described above still applies. With this
+Base checkout, edition `verify-base --base "$BASE"` on both the starting
+tip and candidate reports zero drift and the same four unrecorded files
+under `migrations/core` (0107, 0108, 0109 and 0111). This gives exit 1.
+Offline verification passes. No migration or ignore entry changed.
+
+Keep an unmodified pages production build
+outside the checkout and rebuild the candidate. This drill uses the same
+local D1 and queues across both Workers. It verifies the original test
+refusal, an outstanding pre-send review, a new delegation and reversal.
+
+```sh
+node --test operations/agent-discovery.test.mjs operations/agent-queues.test.mjs
+pnpm run test:campaign-results agent-delegation.journeys.ts agent-subject-settlement.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/pages/dist pnpm exec playwright test --config tests/campaign-results/delegation.config.js
+pnpm exec playwright test --config tests/go-live/playwright.config.js subject-test.journeys.ts campaign-approval-policy.journeys.ts
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+```
+
+The pages Worker listed `schedule` even with two-person approval enabled.
+On the same store and settings the new Worker hides both scheduling tools.
+Turning two-person approval off restores `schedule`. After delegation
+opt-in it lists both, or just the tool covered by a narrower credential.
+After sponsor demotion or Stop, the same token gives 401 for listing
+and calling, including after restart. Disabled delegation,
+missing scope and unsuitable draft have different outcomes, as
+described in [the agent guide](docs/agents.md#available-tools).
+Discovery makes no campaign, audit decision or settings write. Base
+still performs its normal admission and capacity accounting.
+
+Mango offers core capabilities. The built Worker refuses subscriptions.
+A separate test of the copied door enables events and subscriptions on
+isolated D1. It checks a filtered change, a narrowed grant, the eligible
+events tool and stream completion on Stop. Registry conformance needs
+the entire surface visible. Its disposable owner enables retrospective
+review through the native route before the autonomous phase. The product
+default remains off.
+
+On a cancelled four-reader test the retryable late 429 settled as four
+cancellation skips. With a one-minute sample the first retry would miss
+the cutoff, giving three skips and one failure. Each had one provider
+attempt. A lost response and an ID-less 202 produced two uncertainties,
+one with recorded acceptance. Duplicate signed delivery then acceptance
+updated the original sample rows without releasing the remainder.
+The isolated reversal drill deliberately leaves an unfinished delegation
+to prove the pages Worker cannot dispatch it. Before an actual return,
+[cancel and reconcile first](OPERATIONS.md#delegated-email-and-return-to-the-pages-worker).
+These checks cover local Workers and synthetic edges only.

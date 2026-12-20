@@ -246,6 +246,43 @@ previous Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Delegated email and return to the pages Worker
+
+Verified locally with synthetic records on 2026-12-20 UTC. Keep public
+migration 0123 and the existing store. In Settings under Operators, the
+paired owner can enable subject tests and retrospective review separately.
+The owner change is versioned by its lifecycle audit event for this Business.
+Changing either choice invalidates unfinished delegated schedules, even
+after switching back. Reconcile and cancel affected work first. Grant
+`campaigns:delegate` only to agents intended to use these choices. See
+[the agent guide](docs/agents.md#delegate-a-subject-test-or-allow-retrospective-review).
+
+A review at `/agents` can remain open while retrospective dispatch proceeds.
+Flag to hold remaining work and inspect the campaign. A mark cannot repair
+revocation, an expired window or a changed policy. The send window and
+sample cutoff continue during pauses. A missed sample can lead to the
+default subject. A handoff already in flight may finish after Stop. Reconcile
+provider evidence and unknown attempts before making any replacement.
+
+For a return to the pages Worker (`a7551485`), first use the inventory
+and cancellation procedure below for delegated work. Include both the
+sample and queued remainder, even while the winner is undecided. Use
+`mango.issues.cancel` with separate `campaigns:cancel` authority for the
+original agent or cancel as the owner. Match the original campaign,
+revision, recipient-step and handoff identities privately. Check signed
+events even after cancellation. A 202 without an ID remains uncertain.
+A delivery can precede recorded acceptance. Never resend either.
+
+After reconciliation, withdraw delegation, disable both options and stop
+writers. Restore the complete previous Worker, door, copy record and
+source lock together. Retain the current database and installation
+settings. Keep the audit events, assignments, winner, queue history and
+suppressions together.
+The older Worker cannot authorize the delegate tool or show its live
+review mode. It still understands ordinary schedules and native tests.
+Rehearse on an isolated copy and check accepted counts and cancelled
+remainders after the switch. Never use a rollback to retry an uncertain send.
+
 ### Returning to the reporting Worker after agent scheduling
 
 The reporting Worker understands draft receipts and migration 0123. It
@@ -254,7 +291,7 @@ for every hosted change. Do this inventory on the scheduling Worker before
 any older reader or queue consumer starts.
 
 1. Stop new commitments and reviews. Reject or expire every outstanding
-   `mango.issues.schedule` approval at `/agents`. Pause agents and wait for
+   `mango.issues.schedule` and `mango.issues.delegate` approval at `/agents`. Pause agents and wait for
    running calls to settle. Check the audit trail and campaign records even
    if the caller never received a receipt.
 2. For each active agent approval, cancel all remaining work on the campaign,

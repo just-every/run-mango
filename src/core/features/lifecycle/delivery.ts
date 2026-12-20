@@ -316,7 +316,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     const began = await repository.beginStep(stepId, revisionId, now, now);
     if (!began) {await repository.completeCampaigns(now);return;}
     if (await agentHold(revisionId, channel, now)) return;
-    await decideSubjectTest(runtime.platform.database, stepId, revisionId, now);
+    await decideSubjectTest(runtime.platform, stepId, revisionId, now);
     await refreshDeliveryProgress(runtime,channel);
     const recipientIds = await repository.listDueRecipientIds(stepId, now, Math.min(rate,100));
     for (const recipientId of recipientIds) {

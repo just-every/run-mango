@@ -1,6 +1,8 @@
 import { contactLink } from '@/core/features/campaigns/contact-links';
 import { subjectTestEnd, subjectTestSize, type SubjectTest } from '@/core/features/campaigns/subject-test';
-import type { Database } from '@/core/platform/db/client';
+import type { Platform } from '@/core/shared/platform';
+import { savedSenderRevisionGuard } from '../settings/sender-persistence';
+import { installationValues, scheduledAgentGuard } from './schedule-authority';
 import type { ApprovalCheck } from './repository';
 import type { CampaignRevisionSnapshot, FrozenCandidate } from './types';
 
@@ -42,17 +44,19 @@ export function assignSubjectTestVariants(test: SubjectTest, candidates: FrozenC
   return variants;
 }
 
-export async function decideSubjectTest(database: Database, stepId: string, revisionId: string, now: Date) {
+export async function decideSubjectTest(platform: Platform, stepId: string, revisionId: string, now: Date) {
   // A single write freezes the observed counts and the decision together. Clicks
   // at or after the cutoff can still appear in reports without changing the result.
-  await database.$client.prepare(`
+  await platform.database.$client.prepare(`
     WITH experiment AS (
-      SELECT v.subject_test_json config, v.subject_test_ends_at cutoff
-      FROM campaign_revisions v
-      JOIN campaigns c ON c.id = v.campaign_id AND c.active_revision_id = v.id
-      JOIN campaign_steps s ON s.revision_id = v.id
-      WHERE v.id = ?2 AND s.id = ?1 AND c.state IN ('scheduled', 'dispatching')
-        AND v.subject_test_ends_at <= ?3 AND s.send_by_at > ?3
+      SELECT av.subject_test_json config, av.subject_test_ends_at cutoff
+      FROM campaign_revisions av
+      JOIN campaigns c ON c.id = av.campaign_id AND c.active_revision_id = av.id
+      JOIN campaign_steps s ON s.revision_id = av.id
+      WHERE av.id = ?2 AND s.id = ?1 AND c.state IN ('scheduled', 'dispatching')
+        AND av.subject_test_ends_at <= ?3 AND s.send_by_at > ?3
+        AND av.state='approved' AND (av.approved_by_operator_id IS NOT NULL OR (
+          ${savedSenderRevisionGuard('av')} AND ${scheduledAgentGuard}))
     ),
     stats AS (
       SELECT subject.key variant, COUNT(r.id) accepted, COUNT(CASE WHEN EXISTS (
@@ -87,5 +91,5 @@ export async function decideSubjectTest(database: Database, stepId: string, revi
     ), updated_at = ?3
     WHERE step_id = ?1 AND revision_id = ?2 AND state = 'dispatching'
       AND subject_test_result_json IS NULL AND EXISTS (SELECT 1 FROM experiment)
-  `).bind(stepId, revisionId, now.getTime()).run();
+  `).bind(stepId, revisionId, now.getTime(), ...installationValues(platform.agentInstallation)).run();
 }

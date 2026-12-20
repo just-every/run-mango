@@ -165,7 +165,14 @@ test('the owner can reach and decide older agent work past two private windows i
   await restart();
   assert.deepEqual((await last('reviews')).map(row => row.state), ['open', 'reviewed']);
   assert.deepEqual((await last('approvals')).map(row => row.state), ['pending', 'refused', 'executed']);
+  const reader = { token: await accessToken(c, { scope: 'setup:read' }) };
+  const list = () => c.mcp('tools/list', {}, reader);
+  const read = () => c.tool('mango.setup.status', {}, reader);
+  assert.deepEqual((await list()).result.tools.map(tool => tool.name), ['mango.setup.status']);
+  assert.equal((await read()).result.structuredContent.ownerClaimed, true);
   await stop();
+  assert.equal((await list()).status, 401);
+  assert.equal((await read()).status, 401);
   await mark(stopReview, 403);
   await decide(stopApproval, stopped, 403);
   await restart();
@@ -175,6 +182,8 @@ test('the owner can reach and decide older agent work past two private windows i
   await mark(stopReview, 403);
   await decide(stopApproval, stopped, 403);
   assert.equal((await c.mcp('tools/list')).status, 401);
+  assert.equal((await list()).status, 401);
+  assert.equal((await read()).status, 401);
   const retained = await database();
   const written = await retained.prepare('SELECT email_subject, state FROM campaign_revisions ORDER BY email_subject').all();
   const saved = ['Review me', 'Sign this one', 'Still open'];

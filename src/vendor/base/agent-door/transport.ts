@@ -2,11 +2,11 @@ import { offers } from './capabilities.mjs'
 import type { Principal, Runtime } from './types.ts'
 import { revoked } from './execution.ts'
 import { authenticate } from './credentials.ts'
-import { hasToolScope, narrowPrincipal } from './principal.ts'
+import { narrowPrincipal } from './principal.ts'
 import { admit } from './admission.ts'
 import { policyRefusal, policyState, setupUrl } from './policy-store.ts'
 import { explain, said } from './explain.ts'
-import { answered } from './policy/document.ts'
+import { listedTools, listingFailed } from './tool-list.ts'
 import { decide } from './policy/decide.ts'
 import { callTool } from './pipeline.ts'
 import { resourceTool } from './resource-tool.ts'
@@ -53,10 +53,9 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, words, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
   }
   if (rpc.method === 'tools/list') {
-    const tools = policyRefusal(rt, state, []) ? [] : rt.tools
-      .filter(tool => tool.exposure !== 'invoke' && hasToolScope(principal, tool) && tool.classes.every(cls => answered(state.document, cls)))
-      .map(describeTool)
-    return rpcResult(rpc, { ...cache, tools })
+    const tools = await listedTools(rt, state, principal)
+    if (!tools) return listingFailed(rpc)
+    return rpcResult(rpc, { ...cache, tools: tools.map(describeTool) })
   }
   if (rpc.method === 'resources/templates/list') {
     const resources = offers(rt.options.capabilities, 'resources') && !policyRefusal(rt, state, ['standard'])

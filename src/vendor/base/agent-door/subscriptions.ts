@@ -5,7 +5,7 @@ import { eventVisible } from './events.ts'
 import { livePrincipal } from './execution.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { templateMatches } from './registry.ts'
-import { answered } from './policy/document.ts'
+import { listedTools, listingFailed } from './tool-list.ts'
 import { rpcError, type Rpc } from './wire.ts'
 import { said } from './explain.ts'
 import { offers } from './capabilities.mjs'
@@ -25,11 +25,9 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
   const filter = { ...(requested?.toolsListChanged === true ? { toolsListChanged: true } : {}), ...(uris.length ? { resourceSubscriptions: uris } : {}) }
   const meta = { 'io.modelcontextprotocol/subscriptionId': rpc.id }
   const position = (await rt.options.db.prepare('SELECT COALESCE(MAX(sequence),0) AS seq FROM agent_door_events').first<{ seq: number }>())!.seq
-  const listed = async () => {
-    const state = await policyState(rt)
-    return rt.tools.filter(tool => tool.exposure !== 'invoke' && tool.classes.every(cls => answered(state.document, cls))).map(tool => tool.name).join(',')
-  }
-  let cursor = position, lastTools = await listed(), stopped = false, timer: ReturnType<typeof setTimeout> | undefined
+  const initial = filter.toolsListChanged ? await listedTools(rt, await policyState(rt), principal) : []
+  if (!initial) return listingFailed(rpc)
+  let cursor = position, lastTools = initial.map(tool => tool.name).join(','), stopped = false, timer: ReturnType<typeof setTimeout> | undefined
   const started = rt.now(), encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -58,7 +56,9 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
             if (uris.includes(event.uri) && await person.scopes.includes('events:read') && await eventVisible(rt, person, event)) notify('notifications/resources/updated', { uri: event.uri })
           }
           if (filter.toolsListChanged) {
-            const next = await listed()
+            const tools = await listedTools(rt, state, person)
+            if (!tools) return close()
+            const next = tools.map(tool => tool.name).join(',')
             if (next !== lastTools) { lastTools = next; notify('notifications/tools/list_changed', {}) }
           }
           if (!stopped) timer = setTimeout(() => { void tick() }, 1000)
