@@ -1011,7 +1011,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "060e5c49157ec083d6ad6460af6c5953e0d6f367e8126d8b1f44bffae65222b9",
+      "sha256": "c50aaa2d16505a9de626f60b7faa59733b07c7c635313bc0442ba1b04ea9392a",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "511c7b10a0efa483b06607b1b225442c75602f659a9a469fb85e870c0695de2f",
+      "sha256": "b36c143c3278671658eabb41d030e51d4f814c9fce710a62478ea7dab83c86fe",
       "executable": false
     },
     "base-copies.json": {
@@ -1075,7 +1075,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "1e985a17249a9f1b8ac9c7efb6c0dd3999047298987780e9a42b1e2455584ea1",
+      "sha256": "80ac3ec033e9b58ce4c4ac3a8478cccc9e37c68ad1dee6b5886011885bfe8249",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -1815,7 +1815,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "83609d9d62649c96d96e3eabb99ad089a981920a9f8551632fb94aeab64d18f3",
+      "sha256": "fedff90af60a8e0b20e180d42e20c901320d5b0ce7e6a3e00ad767a9ba3ce8d7",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -3271,7 +3271,7 @@
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
-      "sha256": "a358c414e394440382769fb63179a38780bb210f45dba75571ee30d8a65aa095",
+      "sha256": "1821ea99033bce04f3b288d0b290f725badcd9f17168760dfed65ff2aacc10d5",
       "executable": false
     },
     "src/core/features/agent-door/issue-audiences.ts": {
@@ -3287,27 +3287,31 @@
       "executable": false
     },
     "src/core/features/agent-door/issue-draft.ts": {
-      "sha256": "ce3a4b7785f32a3dfe60b9fc341f6ab95df2e0f5cace3b9ee85af59a44aa6aa6",
+      "sha256": "52ae8ec0de61d3d7e38b402408538de5d8ce080e9e20a01a071d7a2786ef11f6",
       "executable": false
     },
     "src/core/features/agent-door/issue-results.ts": {
-      "sha256": "6595f6ea6ea3107c1d84b1b8fa16795c4b17ee3fdd3c7279c84ba33cfe438dbb",
+      "sha256": "a5d7a35893c12a7ee7d8b05e0826682f9712c803baa0722e3c7428864bb86ae9",
       "executable": false
     },
     "src/core/features/agent-door/issue-review.ts": {
-      "sha256": "01cc5d9455465614a3681eb16d4240abf595003616ddedf45a7b9b871fe16daa",
+      "sha256": "dfcbf0f34050ffb442c682b7ab542f203f298ad9cb81410d8b00e3c91f6d54ec",
       "executable": false
     },
     "src/core/features/agent-door/issue-schedule.ts": {
-      "sha256": "6d93e5d251bcae480679158426418a312a1bffb738ab532452dbe620fb4bb1a5",
+      "sha256": "293e0707683f443fb8323d783976106924aee056d30553d41b7321a0c8678f7d",
       "executable": false
     },
     "src/core/features/agent-door/newsletter-desk.ts": {
-      "sha256": "c072f8db67b6b32e6c135a712b2187ea4db68c125494d3befdb0b7dc47a4adce",
+      "sha256": "a8b80d271d1c1967ff45772863c8bbf911ed5dee2e81f3942aaf6a2de7d70dc8",
       "executable": false
     },
     "src/core/features/agent-door/newsletter-report.ts": {
-      "sha256": "db524c1e89df14626598e57c3b626b0b3e8381c0678b1750e5f229ceddeaee88",
+      "sha256": "b8f5a6a6f5b8ca260580519021ea0af49d0f14b43d2155743560e8ab5810dd05",
+      "executable": false
+    },
+    "src/core/features/agent-door/schedule-preview.ts": {
+      "sha256": "bee1ffc3286589c0d0fb981041a3f9b2197dd01a884ec0ef557166bcc5bd627e",
       "executable": false
     },
     "src/core/features/agent-door/setup-status.ts": {
@@ -4158,6 +4162,10 @@
       "sha256": "f7c4fc7c835d24e5793950e65fc22e1081b28868606c30b08c8595395f7191c5",
       "executable": false
     },
+    "src/core/features/auth/agent-delegation.ts": {
+      "sha256": "95bea7fdedea4a610a7da0f8fb7a0b72bec6fd8678a39044be45fb3e46a5166c",
+      "executable": false
+    },
     "src/core/features/auth/approval-request-mail.ts": {
       "sha256": "4ab4c1fd81045f3458885b8adff5ce56b3582e8119220c2696670a281871d99a",
       "executable": false
@@ -4175,7 +4183,7 @@
       "executable": false
     },
     "src/core/features/auth/campaign-approval-policy.ts": {
-      "sha256": "88c1143ac0874f8567cc650edf9e4ac69a4ac5f695a2188eef5c34db3086d306",
+      "sha256": "88faae1f117df8c881e6e458d864e8b3de4a22cee155e7a3314121bd5ca1cb2c",
       "executable": false
     },
     "src/core/features/auth/contact-actions.ts": {
@@ -4259,7 +4267,7 @@
       "executable": false
     },
     "src/core/features/auth/ui/campaign-approval-setting.tsx": {
-      "sha256": "cc970115d5eba7a2b8d8cd522e29b5139185e12a6af1193f7e6cc60fc5bd1eff",
+      "sha256": "5371a7186cee3d4b6f4531442cde0c9d86be0633e440d473e4fb4f19f84dac69",
       "executable": false
     },
     "src/core/features/auth/ui/contact-support.tsx": {
@@ -5755,7 +5763,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/campaign-repository.ts": {
-      "sha256": "e2daff0afd1120fd9ed55a2c46744fefac2a65bf157d8c9855b33931c16cc34c",
+      "sha256": "82cf5e98d34875e16d2118bd84d6dd863c2b3fc45d98037c360d33ef5acb38d1",
       "executable": false
     },
     "src/core/features/lifecycle/checks-preparation.ts": {
@@ -5779,7 +5787,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/delivery.ts": {
-      "sha256": "26110fd8b190488181f2d7e858c523042cf85047960bf9551ddd665c14d84d99",
+      "sha256": "3a1914e7a05464f8687776b86d78ea14b6393315132a15fa2c655ae270a45c62",
       "executable": false
     },
     "src/core/features/lifecycle/digest.ts": {
@@ -5803,7 +5811,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/issue-commitment.ts": {
-      "sha256": "07a07ab46aa0b8c6f54107a3a1ce78819981447fb7966c2767ec171ef352d901",
+      "sha256": "790666f1a16f30b825489e7050c22cbfebbbd1201aa82a3f041d5ded73098697",
       "executable": false
     },
     "src/core/features/lifecycle/link-checks.ts": {
@@ -5883,7 +5891,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/schedule-authority.ts": {
-      "sha256": "dbca1413b81444cb0ef153df847a1c536a3dc14122277e5fd36eced8ca3ada01",
+      "sha256": "25a4511d10db2ec87ee9729af18b297d09e4129b3966fa06b0bea1d18d76744e",
       "executable": false
     },
     "src/core/features/lifecycle/schedule.ts": {
@@ -5903,7 +5911,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/subject-test-dispatch.ts": {
-      "sha256": "768c112d774ee3aa44709e74320e2eb8d8d1b3a47835d37f01181b60ee0d5c56",
+      "sha256": "e901384caf01d3d5780691a19164dba085675ae0e4fb4cd31dfcebdf218ba8a0",
       "executable": false
     },
     "src/core/features/lifecycle/test-destinations.ts": {
@@ -9830,6 +9838,10 @@
       "sha256": "5f4e2fe7b35159ca5cf49f8f9289a31e4e530fa8c450710a4c9eeff159aaf07a",
       "executable": false
     },
+    "tests/campaign-results/agent-delegation.journeys.ts": {
+      "sha256": "b5a3027adcfc12507ffc61e6010d1e447bec8d111d67d27e0e1bf243b2ac6795",
+      "executable": false
+    },
     "tests/campaign-results/agent-dispatch.journeys.ts": {
       "sha256": "c65df02d2ad76134ef0c56003b0d0fd63dd387e4b274c753ec3729db83dea5ae",
       "executable": false
@@ -9896,6 +9908,18 @@
     },
     "tests/campaign-results/custom-attribution.ts": {
       "sha256": "ba02fa3c39a7ec36453419472e2fc216d523240289afa2ba32c96f82e3175ca5",
+      "executable": false
+    },
+    "tests/campaign-results/delegation.config.js": {
+      "sha256": "b8de5facc1dc4a5f0843c405bc79931956d05203930d9ae992a871e5e1e33910",
+      "executable": false
+    },
+    "tests/campaign-results/delegation.rehearsal.ts": {
+      "sha256": "a0ea492e275948798e2ae1a0aa6cfa868b82a7cf66dc95803fb5a4deae86db05",
+      "executable": false
+    },
+    "tests/campaign-results/delegation.ts": {
+      "sha256": "6b13aa1d7630d2c7289e9f67c43c399aae5994a1534bf12383908d29bbed4531",
       "executable": false
     },
     "tests/campaign-results/downgrade.config.js": {
@@ -10095,7 +10119,7 @@
       "executable": false
     },
     "tests/go-live/campaign-approval-policy.journeys.ts": {
-      "sha256": "7d906e35d83adc332a0653bb9ce304570487ba6d0a69680831c0347cedef7f09",
+      "sha256": "e5296d23fb8543c0014948d6693461b729ad1179744ea29283574efdaced73c5",
       "executable": false
     },
     "tests/go-live/campaign-calendar.journeys.ts": {
@@ -11103,7 +11127,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "997b5caa015a4c7aa52eb7bead5c9796621e5bf003a2aaf209aac9481f361fd8",
+      "sha256": "3a50147508728e68a146d0139dcd4fa9d038135c49a2048d2778a7083dfa0ac8",
       "executable": false
     },
     "vite.config.ts": {

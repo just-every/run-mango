@@ -13,7 +13,7 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
   const db = platform.database.$client
   const projection = attributionProjection(policy)
   const scope = [issue.campaignId, issue.revisionId]
-  const [delivery, engagement, people, goals] = await db.batch([
+  const [delivery, engagement, people, goals, test, groups] = await db.batch([
     db.prepare(`${recipientOutcomeCte}
       SELECT count(provider_accepted_at) accepted,
         count(*) FILTER (WHERE transport_disposition='queued') queued,
@@ -56,10 +56,30 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
       WHERE r.id IS NOT NULL OR EXISTS (SELECT 1 FROM recipients s
         WHERE s.contact_id=e.contact_id AND s.handoff_started_at<=e.attributed_at)
       GROUP BY credit,f.destination_url`).bind(...projection.bindings, ...scope),
+    db.prepare(`SELECT json_array_length(v.subject_test_json,'$.subjects') variants,
+        v.subject_test_ends_at cutoff, d.subject_test_result_json result
+      FROM campaign_revisions v JOIN campaign_steps s ON s.revision_id=v.id
+      LEFT JOIN step_dispatches d ON d.revision_id=v.id AND d.step_id=s.id
+      WHERE v.campaign_id=? AND v.id=? AND v.subject_test_ends_at IS NOT NULL`).bind(...scope),
+    db.prepare(`SELECT r.subject_test_variant variant, count(*) recipients,
+        count(*) FILTER (WHERE r.transport_disposition='queued') queued,
+        count(r.provider_accepted_at) accepted, count(r.delivered_at) delivered,
+        count(*) FILTER (WHERE r.transport_disposition='skipped') skipped,
+        count(*) FILTER (WHERE r.transport_disposition='failed') failed,
+        count(*) FILTER (WHERE r.transport_disposition='bounced') bounced,
+        count(*) FILTER (WHERE r.transport_disposition='handoff-unknown') handoff_unknown,
+        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM link_click_facts f
+          WHERE f.recipient_step_id=r.id AND f.automated=0)) clicked
+      FROM recipient_steps r JOIN campaign_revisions v ON v.id=r.revision_id
+      WHERE r.campaign_id=? AND r.revision_id=? AND r.channel='email' AND v.subject_test_ends_at IS NOT NULL
+      GROUP BY r.subject_test_variant ORDER BY r.subject_test_variant`).bind(...scope),
   ])
+  const experiment = test.results[0] as { variants: number; cutoff: number; result: string | null } | undefined
+  const buckets = groups.results as { variant: number | null; queued: number }[]
+  const remainder = buckets.find(row => row.variant === null)
   const counts = delivery.results[0] as Record<string, number>
   // Report a policy or review hold even before the first queue tick.
-  const authority = counts.queued ? await scheduledAgent(platform, issue.revisionId) : null
+  const authority = await scheduledAgent(platform, issue.revisionId)
   if (authority && !authority.allowed) counts.held = counts.queued
   const conversions = goals.results as {credit: string; destination_url: string | null; goals: number}[]
   const total = (credit?: string) => conversions.reduce((sum, row) => sum + (!credit || credit === row.credit ? row.goals : 0), 0)
@@ -73,7 +93,19 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
     attributed_goals: conversions.find(goal => goal.credit === 'issue' && goal.destination_url === row.destination_url)?.goals ?? 0,
   })).sort((a,b) => a.positions[0] - b.positions[0])
   return {
-    ...counts, ...(authority && !authority.allowed ? { authority_hold: 'Check agent authority or a pending review at /agents.' } : {}),
+    ...counts,
+    ...(authority ? { decision: authority.decision, review_state: authority.reviewState,
+      review_mode: authority.decision === 'review' ? authority.reviewMode ?? 'pre_send' : null,
+      ...(counts.queued && !authority.allowed ? { authority_hold:
+        authority.reviewState === 'flagged' ? 'Review flagged at /agents.'
+        : authority.reviewState === 'open' && authority.reviewMode !== 'retrospective' ? 'Waiting for a review mark at /agents.'
+        : 'Check current sending authority and delegation in Settings and /agents.' } : {}) } : {}),
+    ...(experiment ? { subject_test: {
+      cutoff: new Date(experiment.cutoff).toISOString(), variant_count: experiment.variants,
+      variants: buckets.filter(row => row.variant !== null), remainder: remainder ?? null,
+      waiting_for_winner: experiment.result ? 0 : remainder?.queued ?? 0,
+      decision: experiment.result ? JSON.parse(experiment.result) : null,
+    } } : {}),
     unresolved_fraction_of_accepted: fraction(counts.unresolved, counts.accepted),
     human_clicks: issue.totalClicks, unique_clickers: (people.results[0] as {unique_clickers: number}).unique_clickers,
     automated_requests: clicks.reduce((n,r) => n + (r.automated ?? 0), 0),

@@ -66,6 +66,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     title: 'Read the list and past issues',
     description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, '
       + 'and the newest issues. Pass campaign_id after mango.issues.schedule for the active revision and counts queued, held, skipped, accepted, failed and delivered. '
+      + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
       + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. Pass a row’s non-null audience_id to mango.audiences.list for an eligibility preview or mango.issues.draft for just that cohort through the reported cutoff. '
       + 'Counts only: no subscriber address or name is returned. Opens are an estimate and only appear when the owner turned open tracking on.',
     scope: 'reports:read',

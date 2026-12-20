@@ -92,3 +92,14 @@ installation to prove the older Worker refuses it. It switches the built
 modules on the same local D1 and queues, checks the owner’s evidence and
 returns to the candidate after cancellation. No hosted Worker is involved.
 For an actual return, first [cancel and reconcile agent work](OPERATIONS.md#returning-to-the-reporting-worker-after-agent-scheduling).
+
+For the delegation rehearsal keep an unmodified 0.5.25 production build
+outside the checkout and rebuild the candidate. This drill uses the same
+local D1 and queues across both Workers. It verifies the original test
+refusal, an outstanding pre-send review, a new delegation and reversal.
+
+```sh
+pnpm run test:campaign-results agent-delegation.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/0.5.25/dist pnpm exec playwright test --config tests/campaign-results/delegation.config.js
+pnpm exec playwright test --config tests/go-live/playwright.config.js subject-test.journeys.ts
+```

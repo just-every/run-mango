@@ -324,7 +324,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           Number(input.openTracking.enabled),
           input.openTracking.generation,
           Math.max(nowMs,authorityTime),
-          ...(agent ? [agent.audienceId, ...installationValues(input.installation), agent.executionId, agent.id, operatorId] : []),
+          ...(agent ? [agent.audienceId, agent.delegationId ?? null, ...installationValues(input.installation), agent.executionId, agent.id, operatorId] : []),
         ),
       );
       if (needsSender) statements.push(associationStatement(client, input.senderLease!, 'approval', snapshot.revision.id,

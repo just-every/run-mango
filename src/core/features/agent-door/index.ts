@@ -3,7 +3,7 @@ import type { AppBindings, Platform } from '@/core/shared/platform'
 import { createAppServices } from '@/core/app/app'
 import { effectiveRole } from '@/core/features/auth/product-roles'
 import { createBusinessSettings } from '../../../vendor/base/business-settings/index.ts'
-import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople, type Trust } from '../../../vendor/base/agent-door/index.ts'
+import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople, type AgentDoorOptions, type Trust } from '../../../vendor/base/agent-door/index.ts'
 import { setupStatus } from './setup-status.ts'
 import { newsletterDesk, type NewsletterDesk } from './newsletter-desk.ts'
 import { issueDraft } from './issue-draft.ts'
@@ -14,7 +14,7 @@ import { newsletterReport } from './newsletter-report.ts'
 import { issueAudiences } from './issue-audiences.ts'
 
 /** What a company's agent reads first: what Mango is for, the routine work it does here, where that work waits, and the guide. */
-const instructions = (origin: string) => `the company's email newsletter: its subscriber list, the issues it writes, and how they did. Routine work: read how the list and past issues did (mango.newsletter.report), find the audience and how many confirmed opt-ins each list gained over a UTC window (mango.audiences.list), or pass a signup_cohorts row’s audience_id from the report to mango.audiences.list to preview just that cohort, then draft this week's issue from what the company shipped (mango.issues.draft with a subject, HTML body and audience_id). Read back the issue, audience counts and blockers (mango.issues.review). Discard an unscheduled draft that should not go out with mango.issues.discard. A draft alone never sends. For one ready email with an explicit audience and send_at, use mango.issues.schedule with campaigns:send and the exact review fields. Company policy can require review or approval at /agents, or refuse. Follow delivery with mango.newsletter.report and campaign_id. The owner controls the Decision Desk, sender, postal address and mail provider. Results include counts; no subscriber address leaves Mango through this door. Guide: ${origin}/docs/agents. Its tools are for the marketing specialist.`
+const instructions = (origin: string) => `the company's email newsletter: its subscriber list, the issues it writes, and how they did. Routine work: read how the list and past issues did (mango.newsletter.report), find the audience and how many confirmed opt-ins each list gained over a UTC window (mango.audiences.list), or pass a signup_cohorts row’s audience_id from the report to mango.audiences.list to preview just that cohort, then draft this week's issue from what the company shipped (mango.issues.draft with a subject, HTML body and audience_id). Read back the issue, audience counts and blockers (mango.issues.review). Discard an unscheduled draft that should not go out with mango.issues.discard. A draft alone never sends. For one ready email with an explicit audience and send_at, use mango.issues.schedule with campaigns:send and the exact review fields. For saved subject tests or retrospective review, the owner enables delegation in Settings and grants campaigns:delegate for mango.issues.delegate. Copy delegation_id from review. Company policy can require review or approval at /agents, or refuse. Follow delivery with mango.newsletter.report and campaign_id. The owner controls the Decision Desk, sender, postal address and mail provider. Results include counts; no subscriber address leaves Mango through this door. Guide: ${origin}/docs/agents. Its tools are for the marketing specialist.`
 
 export async function agentResponse(request: Request, bindings: AppBindings, platform: Platform): Promise<Response | null> {
   const { pathname } = new URL(request.url)
@@ -50,10 +50,10 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     return authority?.role === 'owner' ? person : null
   }
   let desk: NewsletterDesk | undefined
-  const work = () => desk ??= newsletterDesk(platform)
-  return createAgentDoor({
+  const work = () => desk ??= newsletterDesk(platform, { options, tools: options.tools, now: Date.now })
+  const options: AgentDoorOptions = {
     seed: 'mango', name: branding.name, specialist: 'marketing', instructions: instructions(origin), db: env.DB, origin, trust,
-    capabilities: CORE_CAPABILITIES, tools: [setupStatus, newsletterReport(work), issueAudiences(work), issueDraft(work), issueReview(work), issueSchedule(work), issueDiscard],
+    capabilities: CORE_CAPABILITIES, tools: [setupStatus, newsletterReport(work), issueAudiences(work), issueDraft(work), issueReview(work), issueSchedule(work), issueSchedule(work, true), issueDiscard],
     notTools: [{ clauses: ['MAIL-001'], reason: 'installation' }],
     answers: discardAnswers,
     people: {
@@ -62,5 +62,6 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
       async sponsor(claims) { return owner(await native.sponsor(claims)) },
       async session(request) { return owner(await native.session(request)) },
     },
-  }).handle(request)
+  }
+  return createAgentDoor(options).handle(request)
 }

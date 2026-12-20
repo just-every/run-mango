@@ -246,6 +246,33 @@ previous Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Delegated email and return to 0.5.25
+
+Verified locally with synthetic records on 2026-12-20 UTC. Keep public
+migration 0123 and the existing store. In Settings under Operators, the
+paired owner can enable subject tests and retrospective review separately.
+The owner change is versioned by its lifecycle audit event for this Business.
+Changing either choice invalidates unfinished delegated schedules, even
+after switching back. Reconcile and cancel affected work first. Grant
+`campaigns:delegate` only to agents intended to use these choices. See
+[the agent guide](docs/agents.md#delegate-a-subject-test-or-allow-retrospective-review).
+
+A review at `/agents` can remain open while retrospective dispatch proceeds.
+Flag to hold remaining work and inspect the campaign. A mark cannot repair
+revocation, an expired window or a changed policy. The send window and
+sample cutoff continue during pauses. A missed sample can lead to the
+default subject. A handoff already in flight may finish after Stop. Reconcile
+provider evidence and unknown attempts before making any replacement.
+
+For a return to 0.5.25 follow the inventory and cancellation procedure below
+for delegated work. Reject outstanding delegate approvals, withdraw the
+grant, disable both options and stop writers before switching. Keep the
+audit events, assignments, winner, queue history and suppressions together.
+The older Worker cannot authorize the delegate tool or show its live
+review mode. It still understands ordinary schedules and native tests.
+Rehearse on an isolated copy and check accepted counts and cancelled
+remainders after the switch. Never use a rollback to retry an uncertain send.
+
 ### Returning to the reporting Worker after agent scheduling
 
 The reporting Worker understands draft receipts and migration 0123. It
@@ -254,7 +281,7 @@ for every hosted change. Do this inventory on the scheduling Worker before
 any older reader or queue consumer starts.
 
 1. Stop new commitments and reviews. Reject or expire every outstanding
-   `mango.issues.schedule` approval at `/agents`. Pause agents and wait for
+   `mango.issues.schedule` and `mango.issues.delegate` approval at `/agents`. Pause agents and wait for
    running calls to settle. Check the audit trail and campaign records even
    if the caller never received a receipt.
 2. For each active agent approval, cancel all remaining work on the campaign,

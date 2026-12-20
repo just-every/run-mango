@@ -89,6 +89,23 @@
       ]
     },
     {
+      "name": "mango.issues.delegate",
+      "scope": "campaigns:delegate",
+      "readOnly": false,
+      "classes": [
+        "commitment",
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "CAMP-004",
+        "SEND-001",
+        "SURFACE-002",
+        "SURFACE-005",
+        "SURFACE-006"
+      ]
+    },
+    {
       "name": "mango.issues.discard",
       "scope": "campaigns:write",
       "readOnly": false,
@@ -192,6 +209,24 @@
       "id": "schedule-issue",
       "tool": "mango.issues.schedule",
       "args": {
+        "campaign_id": { "$from": "draft-issue", "pointer": "/campaign_id" },
+        "revision_id": { "$from": "draft-issue", "pointer": "/revision_id" },
+        "saved_at": { "$from": "draft-issue", "pointer": "/saved_at" },
+        "audience_id": { "$from": "draft-issue", "pointer": "/audience/id" },
+        "review_digest": { "$from": "draft-issue", "pointer": "/review_digest" }
+      },
+      "target": { "kind": "campaign-revision", "id": { "$from": "draft-issue", "pointer": "/revision_id" } },
+      "expect": [
+        { "class": "commitment", "facts": { "measure": 0, "currency": "USD", "counterparty": "known" } },
+        { "class": "external", "facts": { "measure": 0, "counterparty": "known" } },
+        { "class": "live", "facts": { "measure": 1 } }
+      ]
+    },
+    {
+      "id": "delegate-issue",
+      "tool": "mango.issues.delegate",
+      "args": {
+        "delegation_id": { "$from": "draft-issue", "pointer": "/delegation_id" },
         "campaign_id": { "$from": "draft-issue", "pointer": "/campaign_id" },
         "revision_id": { "$from": "draft-issue", "pointer": "/revision_id" },
         "saved_at": { "$from": "draft-issue", "pointer": "/saved_at" },

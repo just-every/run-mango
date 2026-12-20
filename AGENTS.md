@@ -178,8 +178,12 @@ sign-in and keep credentials and private contact data out of source and logs.
 Keep `agent-surface.json` aligned with the scope and effect of the native
 operation. The newsletter tools use the desk's native services. Reports
 return counts, drafting has no delivery authority, and review runs the
-approval checks. Only a separate `mango.issues.schedule` call with
-`campaigns:send` can commit a reviewed issue through the agent door.
+approval checks. Commit separately with `mango.issues.schedule`
+and `campaigns:send` for ordinary email. For saved subject tests or
+retrospective review use [explicit delegation](docs/agents.md#delegate-a-subject-test-or-allow-retrospective-review)
+and the separate `mango.issues.delegate` tool with `campaigns:delegate`.
+Copy the current delegation ID and exact review fields. Check the report
+for the review state, held work and the frozen winner before acting.
 Apply company policy and the native approval and dispatch gates. The owner
 reviews the Business policy and audit trail at `/agents`. Request scoped access
 through `rer business call app.access` with the paired installation and needed
