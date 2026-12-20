@@ -9,7 +9,7 @@ export function issueReview(desk: () => NewsletterDesk) {
     description: 'Read a draft’s saved issue and audience, even without a send time. audience.selection_recorded tells you whether an audience ID was saved on this revision. For a signup cohort, audience.signup_cohort records the exact list, source, confirmation method and UTC window. Audience counts show the candidates, exclusions and eligible email contacts; counts are null if the audience cannot be evaluated. '
       + 'draft_receipts compares recent agent saves with the current proposal (unchanged, superseded or unknown). '
       + 'Run the owner’s approval checks and read each blocker with its next step, advisories and how many checks passed. '
-      + 'The owner controls the mail provider, postal address and sender verification. When ready_to_schedule is true, check scheduled_at and send_by in UTC and pass review_digest and the exact saved identifiers to mango.issues.schedule with campaigns:send. The company policy still applies.',
+      + 'The owner controls the mail provider, postal address and sender verification. When ready_to_schedule is true, check scheduled_at and send_by in UTC and pass review_digest and the exact saved identifiers to authority.tool with authority.required_scope. Include delegation_id for mango.issues.delegate and check subject_test, disposition and review_mode. The company policy still applies.',
     scope: 'campaigns:read',
     readOnly: true,
     classes: ['standard'],
@@ -26,7 +26,7 @@ export function issueReview(desk: () => NewsletterDesk) {
       const id = typeof args.campaign_id === 'string' ? args.campaign_id
         : (await ctx.db.prepare("SELECT id FROM campaigns WHERE state='draft' ORDER BY updated_at DESC, id DESC LIMIT 1").first<{ id: string }>())?.id
       if (!id) throw new ToolRefusal('invalid_arguments', 'No draft is waiting; draft one with mango.issues.draft.', { field: 'campaign_id', reason: 'missing', next: 'Draft an issue with mango.issues.draft, then review it with the campaign_id it returns.' })
-      const review = await work.review(id)
+      const review = await work.review(id, ctx)
       if (!review) throw new ToolRefusal('invalid_arguments', 'No campaign has this campaign_id.', { field: 'campaign_id', reason: 'No campaign has this campaign_id.', next: 'Find the campaign_id with mango.newsletter.report, or leave campaign_id out to review the latest draft.' })
       return { result: review }
     },

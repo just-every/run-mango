@@ -1,3 +1,6 @@
+import type { Runtime, ToolContext } from '../../../vendor/base/agent-door/index.ts'
+import { agentDelegation } from '../auth/agent-delegation'
+import { canReview, pendingSchedules, schedulableAudience, schedulePreview, testPreview } from './schedule-preview'
 import { createAppServices } from '@/core/app/app'
 import type { Platform } from '@/core/shared/platform'
 import { createAuthoringService } from '@/core/features/campaigns/authoring-service'
@@ -8,7 +11,7 @@ import { loadSenderSettings } from '../settings/sender-persistence'
 import { audienceIdentity } from './issue-audiences.ts'
 
 /** The desk actions the agent door's newsletter tools share: the same services the owner's pages call. */
-export function newsletterDesk(platform: Platform) {
+export function newsletterDesk(platform: Platform, runtime: Runtime) {
   const services = createAppServices(platform)
   const { approval, repository } = createLifecycleServices(services.lifecycleRuntime)
   const authoring = createAuthoringService(platform, services.lifecycleRuntime, services.storeService)
@@ -27,11 +30,12 @@ export function newsletterDesk(platform: Platform) {
   return {
     services, approval, repository, scheduleRestriction,
     emailAudience,
+    canReview: (ctx: ToolContext, reviewers: string[]) => canReview(runtime, ctx, reviewers),
     loadSender: () => loadSenderSettings(platform),
     authoring,
     reviewUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/review`,
     /** Runs the draft's approval checks, as saving it on the review page does, and says what stops a send. */
-    async review(campaignId: string, receiptId?: string) {
+    async review(campaignId: string, ctx: ToolContext, receiptId?: string) {
       const editable = await services.campaignService.campaignDetail(campaignId, true)
       if (!editable?.revision) return null
       const { revision } = editable
@@ -50,9 +54,10 @@ export function newsletterDesk(platform: Platform) {
         note: 'This campaign is no longer a draft. Read mango.newsletter.report with campaign_id for outcomes.',
       }
       const step = editable.steps.length === 1 ? editable.steps[0] : undefined
-      const [identity, restriction, preview] = await Promise.all([
+      const [identity, restriction, choice, preview] = await Promise.all([
         audienceIdentity(platform.database.$client, revision.draftAudienceId, revision),
         scheduleRestriction(campaignId),
+        agentDelegation(ctx.db),
         approval.preview({ campaignId, revisionId: revision.id, savedAt: revision.updatedAt.getTime(), issueReview: true }),
       ])
       if (preview.kind !== 'preview') return { ...unavailable, note: 'The draft changed while it was checked. Review it again.' }
@@ -73,18 +78,41 @@ export function newsletterDesk(platform: Platform) {
       if (restriction) blockers.push({ ...restriction, next_step: 'Leave this issue on the Decision Desk for an operator.' })
       if (step && step.sendByAt.getTime() <= Date.now()) blockers.push({ check: 'send_by_expired',
         says: 'The send window has closed.', next_step: 'Propose a new send_at and review the draft again.' })
-      const canSchedule = editable.campaign.state === 'draft' && !revision.subjectTest && !!revision.draftAudienceId
+      // Retrospective review is optional for ordinary mail. A send-only
+      // caller can still request the original pre-send path.
+      const delegated = !!revision.subjectTest || (choice.retrospective &&
+        (!ctx.scopes.includes('campaigns:send') || ctx.scopes.includes('campaigns:delegate')))
+      const [policy, pending] = await Promise.all([
+        schedulePreview(runtime, ctx, campaignId, counts.eligible_count, delegated, delegated && choice.retrospective),
+        pendingSchedules(ctx, revision.id, preview.issueReviewDigest),
+      ])
+      const nativeReady = blockers.length === 0
+      if (policy.reviewer_available === false) blockers.push({ check: 'reviewer_unavailable',
+        says: 'No designated reviewer can act at the owner door.', next_step: 'Ask the Business to designate the sponsor as a reviewer.' })
+      if (revision.subjectTest && !choice.subjectTests) blockers.push({ check: 'delegation_disabled',
+        says: 'The owner has not delegated subject tests.', next_step: 'Use native approval or ask the owner to enable tests in Settings.' })
+      if (!['autonomous', 'review', 'approval'].includes(policy.disposition)) blockers.push({ check: policy.disposition,
+        says: 'Current company authority does not allow scheduling.', next_step: 'Check the Business policy and limits at /agents.' })
+      const canSchedule = editable.campaign.state === 'draft' && editable.campaign.activeRevisionId === revision.id
+        && schedulableAudience(revision.draftAudienceId, revision)
         && identity.id === revision.draftAudienceId && step?.channel === 'email' && step.scheduleMode === 'fixed'
-      return { ...base, ...evidence, review_digest: preview.issueReviewDigest, open_tracking_enabled: preview.openTracking,
+      const ready = canSchedule && blockers.length === 0
+      return { ...base, ...evidence, delegation_id: choice.id, authority: { ...policy, ...pending,
+        can_request_now: ready && policy.scope_present, subject_tests_enabled: choice.subjectTests,
+        retrospective_enabled: choice.retrospective },
+        subject_test: revision.subjectTest ? testPreview(revision.subjectTest, counts.eligible_count) : null,
+        review_digest: preview.issueReviewDigest, open_tracking_enabled: preview.openTracking,
         scheduled_at: step?.scheduledAt.toISOString() ?? null, send_by: step?.sendByAt.toISOString() ?? null,
-        revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, postal_address_present: Boolean(revision.physicalAddress.trim()),
+        revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, sender_name: revision.senderName,
+        postal_address_present: Boolean(revision.physicalAddress.trim()),
         audience: { ...identity, selection_recorded: revision.draftAudienceId !== null, ...counts },
-        ready_to_approve: blockers.length === 0, ready_to_schedule: canSchedule && blockers.length === 0,
+        ready_to_approve: nativeReady, ready_to_schedule: ready,
         checks_passed: preview.checks.filter(check => check.status === 'passed' && !check.blocking).length,
         eligible_recipients: step?.channel === 'email' ? counts.eligible_count : preview.eligibleCount, blockers, advisories: findings(check => !check.blocking && check.status !== 'passed'),
-        note: blockers.length ? 'Clear the blockers and review again before scheduling.'
+        note: pending.pending_approvals ? 'Check outstanding approvals at /agents before another request. Pending approval has scheduled nothing.'
+          : blockers.length ? 'Clear the blockers and review again before scheduling.'
           : canSchedule
-            ? 'Use mango.issues.schedule with campaigns:send to request approval and scheduling under company policy. This review sent nothing.'
+            ? `Use ${policy.tool} with ${policy.required_scope} to request scheduling. This preview reserved nothing.`
             : 'Agent scheduling needs an explicit audience and one fixed email step. The owner can review this issue on the Decision Desk.' }
     },
   }

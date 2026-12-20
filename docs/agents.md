@@ -3,7 +3,7 @@
 Pair Mango through your Business as the installation owner. Connect your agent
 to `/mcp` on your Mango installation using its Business-issued credential, with
 only the scopes of the tools it needs. Sending requires a separate
-`campaigns:send` grant. Draft access alone cannot schedule mail.
+`campaigns:send` or `campaigns:delegate` grant for the selected tool. Draft access alone cannot schedule mail.
 The endpoint returns HTTP 401 and a
 protected-resource metadata challenge until the client presents a valid
 credential. Review grants, policy and the audit trail at `/agents` while signed
@@ -16,6 +16,40 @@ your own grant, extend expiry or substitute an owner session.
 
 ## Available tools
 
+Use `tools/list` with the current Business credential. Mango checks the
+sponsor’s active native and product owner roles on every request. The door
+lists tools covered by effective scopes and answered policy classes. The
+list is private to that caller. Request it again after a role, policy,
+grant or settings change. This installation advertises
+`tools.listChanged: false` and declines `subscriptions/listen`.
+
+| Current owner settings | With `campaigns:send` | With `campaigns:delegate` |
+| --- | --- | --- |
+| No delegation | `schedule` for ordinary mail | None |
+| Subject tests only | `schedule` for ordinary mail | `delegate` for tests |
+| Retrospective review only | `schedule` for ordinary mail | `delegate` for ordinary mail |
+| Both options | `schedule` for ordinary mail | `delegate` for either |
+| Require two-person campaign approval | Neither tool | Neither tool |
+
+Both scopes together show the union. Other tools keep their own scopes,
+including cancellation. Under a review decision, `schedule` always waits
+for a mark. Review an ordinary issue with `campaigns:read campaigns:send`
+to see that path even when the owner allows retrospective review.
+With delegation available, `campaigns:read campaigns:delegate` shows the
+delegated path for an eligible issue.
+
+- HTTP 403 `insufficient_scope` means the direct call lacks the named
+  grant. HTTP 401 means the credential or sponsorship is unavailable.
+  Stop and check access, including revocation and Business Stop.
+- With the correct grant, `delegation_disabled` or
+  `campaign.separate-approval` requires native action. A new scope cannot
+  override the owner. After a settings change, review again to get fresh
+  evidence. Restoring the same options does not restore the old ID.
+- Listing cannot validate a particular issue or promise a policy outcome.
+  Check the draft, frozen audience, sender, tracking, reviewer, limits and
+  current decision. A plain issue cannot use a tests-only delegation.
+  Cancellation still checks the original agent, Business and revision.
+
 | Tool | Scope | Effect | Policy class | Contract |
 | --- | --- | --- | --- | --- |
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
@@ -24,6 +58,7 @@ your own grant, extend expiry or substitute an owner session.
 | `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
 | `mango.issues.schedule` | `campaigns:send` | Approves and schedules a reviewed issue | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
+| `mango.issues.delegate` | `campaigns:delegate` | Schedules a saved subject test or an email under explicit owner delegation | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
 | `mango.issues.discard` | `campaigns:write` | Discards an unscheduled draft | standard | CAMP-001, CAMP-002, SURFACE-002 |
 | `mango.forms.report` | `forms:read` | Read only | standard | FORM-001, SURFACE-007 |
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
@@ -156,7 +191,7 @@ retry uses the same commitment. This path uses the existing sending
 connection and makes no purchase or change of plan. It cannot price
 metered purchases. The shared door does not enforce provider spend caps,
 so a policy with `spend.caps` blocks scheduling here. Leave sponsored
-issues, proposals, experiments, multiple steps and a native second-person
+issues, proposals, multiple steps and a native second-person
 approval requirement on the Decision Desk.
 
 - An autonomous decision can schedule without an operator session. Check
@@ -172,6 +207,64 @@ approval requirement on the Decision Desk.
   of the sponsor's authority, and an expired or changed policy prevent
   further handoffs. An unchanged policy can be renewed. An expired send
   window is never extended.
+
+## Find older approvals and reviews
+
+Sign in as the Mango owner and open `/agents`. Use **Older approvals** or
+**Older reviews** even when a page is empty. Each link moves just that
+queue. **Newest approvals** and **Newest reviews** return that queue to the
+top. New arrivals appear there. Open the exact pending approval to check
+the summary and approve or decline it. Mark an open or flagged review
+directly on the dashboard. Visibility alone does not authorize a decision.
+
+Each queue checks up to 200 stored entries at a time, newest first. Two
+empty pages can mean 400 entries for other people. Continue while an Older
+link is available. The dashboard keeps the two positions in `approvalsAfter`
+and `reviewsAfter`.
+
+For a signed-in client, start at `GET /agents/api/approvals` or
+`GET /agents/api/reviews`. The arrays include visible history. Follow
+each endpoint’s own relative `Link` with `rel="next"` on the same origin
+until that header is absent, even when the array is empty. The single
+`after` value excludes the last position scanned. Use the supplied link
+unchanged. Invalid or repeated cursors return HTTP 400. Each request
+checks current access. Approval still requires the exact saved `revision`
+and `summary_sha256`. A cursor cannot extend the approval deadline.
+
+## Delegate a subject test or allow retrospective review
+
+In **Settings → Operators → Delegated email scheduling** the paired
+Business owner can independently allow fixed-time subject tests and
+retrospective review. Both start off. Request the separate
+`campaigns:delegate` grant for `mango.issues.delegate`. Ordinary
+`mango.issues.schedule` still requires `campaigns:send`, refuses tests and
+holds every review until marked. Changing a setting never releases an old hold.
+
+1. Save an explicit audience and one fixed email time. Have the operator
+   save the exact subject test on the native review page, including click
+   tracking and a trackable link. Review again after the edit. Read
+   `subject_test.subjects` in order, the zero-based `defaultVariant`,
+   `minimumClickPercent`, `durationMinutes`, `audiencePercent`, `sample`
+   and `remainder`. A missing count means the estimate is unavailable.
+2. Check `ready_to_schedule` for draft and policy eligibility and
+   `authority.scope_present` for the current credential. A preview
+   reserves nothing. `can_request_now` combines scope and readiness.
+   Check `pending_approvals` for this agent and revision before creating
+   another request. `matching_digest` counts those with the same digest.
+   A delegated review must name a reviewer who can act at Mango’s owner
+   door, such as the sponsor. Check `authority.disposition`, `review_mode` and
+   `required_scope`. Business limits cover the sample and remainder together.
+   The call rechecks the decision, including concurrent use of the daily limit.
+3. When `authority.tool` is `mango.issues.delegate`, use that name in
+   the schedule example above and include the returned `delegation_id`
+   alongside the same five review fields and a fresh idempotency key.
+   No argument chooses a review mode. Approval still requires a person
+   before scheduling. The native two-person rule still blocks agent scheduling.
+4. For a review decision, `pre_send` waits for a mark and `retrospective`
+   queues immediately. Open the review at `/agents` to mark, flag or undo.
+   A flag stops remaining work. Undo can cancel an untouched revision.
+   After handoff starts, use the campaign to cancel remaining sends.
+   Already accepted messages cannot be recalled.
 
 ## Check a scheduled issue
 
@@ -208,6 +301,20 @@ still spans campaigns. Its filters never change the issue’s scope.
   provider Activity where available. Leave unconfirmed outcomes uncertain.
 - For eligibility today, use `campaigns:read` and call `mango.audiences.list`
   with `{"audience_id":"<results.audience_id>"}` if the cohort still exists.
+- `review_state` can stay open after dispatch. Check `review_mode` and
+  `authority_hold` before concluding that a mark is needed. For tests,
+  `subject_test.waiting_for_winner` counts queued remainder rows that still
+  need a decision. This can overlap a hold. The cutoff runs from the later
+  of approval and scheduled time. Holds never extend it. Compare current
+  `variants` and `remainder` counts with the frozen `decision` once present.
+  Its zero-based variant, reason and sample counts explain the winning
+  non-automated click rate or the default for ties, missing handoffs or
+  a missed threshold. Late clicks can change current counts only.
+  The sample groups and remainder use the same acceptance, uncertainty,
+  delivery and cancellation counts as the issue. They partition its
+  recipients. Never add them to the issue totals. The frozen decision
+  counts handoff evidence available by the cutoff. Late signed facts
+  can change a group’s recorded acceptance without changing the winner.
 - Compare `delivered`, `bounced` and `unresolved` with `unique_clickers`
   and the human clicks by link position. `unsubscribes` counts message-linked
   opt-outs. A reader can click and unsubscribe. Late evidence can change
@@ -243,7 +350,7 @@ through this tool.
 
 ## Stop or undo queued work
 
-To stop your own scheduled issue, call `mango.issues.cancel` with
+To stop your own ordinary or delegated schedule, call `mango.issues.cancel` with
 `{"campaign_id":"<campaign ID>","revision_id":"<revision ID>","idempotency_key":"market-stop-1"}`
 and separate `campaigns:cancel` access. Reuse the key only for an identical
 retry. A company approval request waits at `/agents`. Under autonomous or
@@ -254,7 +361,8 @@ Business with the same sponsor can use this tool.
 
 A request in flight stays uncertain until its outcome is known. A definite
 rate rejection that would otherwise retry becomes a cancellation skip
-in either order. After a Worker upgrade, allow a scheduled tick to settle
+in either order. A refusal with no retry left before the sample cutoff
+is a failure. After a Worker upgrade, allow a scheduled tick to settle
 previously queued retries and read the report again. Keep the original
 schedule and cancellation keys for identical calls.
 
@@ -403,7 +511,7 @@ evidence. Never reapprove, replay or recreate that send.
    and saves made without one remain unknown.
 
 5. **Commit a ready issue separately.** Follow [Schedule a ready issue](#schedule-a-ready-issue)
-   with `campaigns:send`, or leave it for native approval on the Decision Desk.
+   with the indicated tool and scope, or leave it for native approval on the Decision Desk.
 6. **Discard a draft if it should never go out.** Pass `campaign_id`,
    `revision_id` and `saved_at` from `mango.issues.review` to
    `mango.issues.discard`, with a new `idempotency_key`. The draft leaves

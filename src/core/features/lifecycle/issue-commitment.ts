@@ -18,6 +18,8 @@ export type IssueCommitment = {
   name: string
   operationId: string
   executionId: string
+  delegationId?: string
+  reviewMode?: string
   approvedBy: string[]
   audienceId: string
   reviewDigest: string

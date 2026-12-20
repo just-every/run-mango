@@ -28,6 +28,11 @@ test('[OPER-005] a second operator approves the exact saved campaign from the re
     await editorBrowser.setExtraHTTPHeaders({Cookie:editor});
     const settingsPage = await ownerBrowser.newPage();
     await openPage(settingsPage,site.runtime.url+'/app/settings');
+    await expect(settingsPage.getByRole('checkbox',{name:'Allow fixed-time subject tests'})).not.toBeChecked();
+    await expect(settingsPage.getByRole('checkbox',{name:'Allow retrospective review without a pre-send mark'})).not.toBeChecked();
+    await json(await site.call(settings,{method:'PUT',cookie:editor,body:{
+      delegation:{subjectTests:true,retrospective:true},expectedId:'disabled',
+    }}),403);
     const policy = settingsPage.getByRole('checkbox',{name:/two-person campaign approval/i});
     await expect(policy).toBeEnabled();
     await expect(policy).not.toBeChecked();

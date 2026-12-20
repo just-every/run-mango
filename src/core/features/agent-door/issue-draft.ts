@@ -54,7 +54,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
     description: 'Save an unsent newsletter draft: subject, HTML body and, if you propose one, a send time in the newsletter\'s time zone. '
       + 'Use an audience_id from mango.audiences.list or mango.newsletter.report signup_cohorts.rows. A cohort sets the email consent category to its list and keeps its exact source, confirmation method and window. '
       + 'Use campaign_id and audience_id by themselves to change only the audience of an existing draft. To write content, pass subject and body_html. Keep receipt_id to compare this save in draft_receipts. '
-      + 'Review with mango.issues.review. Only a separate mango.issues.schedule call with campaigns:send or native approval can schedule delivery.',
+      + 'Review with mango.issues.review. Only separate scheduling or native approval can schedule delivery.',
     scope: 'campaigns:write',
     readOnly: false,
     classes: ['standard'],
@@ -99,9 +99,9 @@ export function issueDraft(desk: () => NewsletterDesk) {
         if (saved.kind !== 'written') throw refused('campaign_id', saved.kind === 'stale_revision' ? 'The draft changed while saving; call again.' : 'This draft can no longer be changed here; the owner can open it.')
         campaignId = args.campaign_id
       } else campaignId = (await bodySaved(work.authoring.create(draft, ctx.person.id, save))).campaignId
-      const review = await work.review(campaignId, save.id)
+      const review = await work.review(campaignId, ctx, save.id)
       return { result: { saved: true, campaign_id: campaignId, receipt_id: save.id,
-        waiting_for: 'separate approval via mango.issues.schedule or the Decision Desk', ...review } }
+        waiting_for: 'separate scheduling or native approval on the Decision Desk', ...review } }
     },
   })
 }

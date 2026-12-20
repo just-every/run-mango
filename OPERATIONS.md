@@ -242,9 +242,52 @@ On a disposable upgrade, check an older campaign and a new scheduled issue
 before and after dispatch. For a return to the previous Worker, follow
 [Hosted Worker recovery](#hosted-worker-recovery) where applicable. Keep the
 expanded schema and current data, queues and handoff records together. The
-previous Worker ignores the column. Work it handles can leave gaps when
+pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
+
+### Delegated email and return to v0.5.26
+
+Keep public migration 0123 and the existing store. In Settings under
+Operators, the paired owner can enable subject tests and retrospective review separately.
+The owner change is versioned by its lifecycle audit event for this Business.
+Changing either choice invalidates unfinished delegated schedules, even
+after switching back. Reconcile and cancel affected work first. Grant
+`campaigns:delegate` only to agents intended to use these choices. See
+[the agent guide](docs/agents.md#delegate-a-subject-test-or-allow-retrospective-review).
+
+A review at `/agents` can remain open while retrospective dispatch proceeds.
+Flag to hold remaining work and inspect the campaign. A mark cannot repair
+revocation, an expired window or a changed policy. The send window and
+sample cutoff continue during pauses. A missed sample can lead to the
+default subject. A handoff already in flight may finish after Stop. Reconcile
+provider evidence and unknown attempts before making any replacement.
+
+For a return to v0.5.26 (`2073fa74`), follow [Hosted Worker recovery](#hosted-worker-recovery)
+and the inventory and cancellation procedure below. Check both queues
+through empty pages and inspect Activity. Include ordinary schedules and both the
+sample and queued remainder, even while the winner is undecided. Use
+`mango.issues.cancel` with separate `campaigns:cancel` authority for the
+original agent or cancel as the owner. Match the original campaign,
+revision, recipient-step and handoff identities privately. Check signed
+events even after cancellation. A 202 without an ID remains uncertain.
+A delivery can precede recorded acceptance. Never resend either.
+
+Let a scheduler tick settle stranded refusals. After reconciliation,
+withdraw the grant and disable both delegation options while the owner
+still has authority. Quiesce writers, jobs and queues, repeat the residual
+check below and back up matching data and private settings. Use only the
+supported recovery for the verified version pair. Return the complete
+Worker, door, copy record and source lock together with one writer.
+Keep current storage, bindings, migrations, decisions, withdrawals,
+consent, suppressions, erasures, assignments, the winner, queue history,
+idempotency records and provider evidence.
+
+Reopen `/agents` without cursors. The .26 Worker lists a broader registry,
+enforces scopes on calls and cannot authorize delegation or show its review
+mode. It understands ordinary schedules and native tests. Check accepted
+counts and cancelled remainders by original IDs, keep receiving late
+events and never retry an uncertain send. Rehearse on an isolated copy.
 
 ### Returning to the reporting Worker after agent scheduling
 
@@ -253,8 +296,9 @@ cannot authorize agent schedules. Follow [Hosted Worker recovery](#hosted-worker
 for every hosted change. Do this inventory on the scheduling Worker before
 any older reader or queue consumer starts.
 
-1. Stop new commitments and reviews. Reject or expire every outstanding
-   `mango.issues.schedule` approval at `/agents`. Pause agents and wait for
+1. Stop new commitments and reviews. Reject or expire outstanding
+   `mango.issues.schedule`, `mango.issues.delegate` and `mango.issues.cancel`
+   approvals at `/agents`. Pause agents and wait for
    running calls to settle. Check the audit trail and campaign records even
    if the caller never received a receipt.
 2. For each active agent approval, cancel all remaining work on the campaign,

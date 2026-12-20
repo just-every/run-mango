@@ -108,16 +108,29 @@ for (const change of ['Business Stop', 'agent revocation', 'consent revocation']
       const args = commit(await site.review(campaign_id))
       site.queues.hold()
       expect((await site.send(args)).result.structuredContent.recipients).toBe(2)
+      // Signup and marketing share the same sender budget. A recipient can
+      // pass the guarded check, then be deferred locally before any HTTP
+      // request. Exercise that shared budget with the audience frozen.
+      if (change === 'consent revocation') await site.signup('outside@example.test')
+      const db = await site.database('DB')
+      await expect.poll(async () => (await db.prepare(
+        'SELECT count(*) busy FROM provider_pacing WHERE next_at>?'
+      ).bind(Date.now()).first()).busy).toBe(0)
+      expect((await site.evidence(draft)).steps[0]).toMatchObject({ checked: 0, pending: 2 })
       const before = site.edge.behavior.attempts.length
+      const agent = change === 'agent revocation' ? (await site.person('/agents/api/agents')).agents[0].id : null
+      // A held HTTP response still has a 15s transport deadline. Start the
+      // authority change on arrival, before any polling or status reads.
       const release = site.edge.behavior.holdMarketingResponse()
       try {
+        const arrived = site.edge.behavior.nextMarketingRequest()
         site.queues.release()
-        await expect.poll(() => site.marketing().length, { intervals: [50, 100], timeout: 20000 }).toBe(1)
+        await arrived
+        expect(site.marketing()).toHaveLength(1)
         if (change === 'Business Stop') await site.stop()
-        else if (change === 'agent revocation') {
-          const { agents } = await site.person('/agents/api/agents')
-          await site.control('/agents/api/agents/' + agents[0].id + '/revoke')
-        } else await site.revokeConsent()
+        else if (change === 'agent revocation') await site.control('/agents/api/agents/' + agent + '/revoke')
+        else await site.revokeConsent()
+        expect(site.edge.behavior.attempts.length - before).toBe(1)
         expect(await site.status(schedule, args, 'campaigns:send')).toBe(401)
         expect((await site.evidence(draft)).steps[0]).toMatchObject({ checked: 1, recordedAcceptances: 0, pending: 2 })
       } finally {

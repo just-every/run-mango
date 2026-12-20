@@ -1,5 +1,8 @@
+import { EventEmitter, once } from 'node:events';
+
 /** Network edge controls only: no application/store state can be set here. */
 export function providerBehavior() {
+  const arrivals = new EventEmitter();
   let health=200,marketingDelay=0;
   let marketingResponse: Promise<void> | undefined;
   const refusals=new Map<string,{status:number;retryAfter?:number;remaining:number}>();
@@ -8,6 +11,7 @@ export function providerBehavior() {
   return {requests,attempts,
     healthStatus:()=>health,
     delayMarketingResponses:(milliseconds:number)=>{marketingDelay=milliseconds;},
+    nextMarketingRequest: () => once(arrivals, 'marketing', { signal: AbortSignal.timeout(20_000) }),
     holdMarketingResponse() {
       let release!: () => void;
       marketingResponse = new Promise<void>(resolve => { release = resolve; });
@@ -15,6 +19,7 @@ export function providerBehavior() {
     },
     async responseDelay(marketing:boolean) {
       if (!marketing) return;
+      arrivals.emit('marketing');
       if (marketingResponse) await marketingResponse;
       if (marketingDelay) await new Promise(resolve => setTimeout(resolve,marketingDelay));
     },

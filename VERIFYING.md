@@ -92,3 +92,70 @@ installation to prove the older Worker refuses it. It switches the built
 modules on the same local D1 and queues, checks the owner’s evidence and
 returns to the candidate after cancellation. No hosted Worker is involved.
 For an actual return, first [cancel and reconcile agent work](OPERATIONS.md#returning-to-the-reporting-worker-after-agent-scheduling).
+
+## Delegated email, discovery and return to v0.5.26
+
+Candidate preparation, 2026-12-20 12:12:19 UTC (`date -u`). The changes from
+`bb0790d8..7a83f1a9` include pages `a7551485` and the delegate work
+from `daa0a86c` once. The starting release `2073fa74` already has the
+settlement changes and public migration 0123.
+
+The recorded agent door uses Base #967 at
+`3964f76b29405d0099b0c2f28637044201cf0b04` with Mango’s wire adaptation.
+This includes the scope checks and both queue cursors. The rer pin stays
+at 0.2.223. The existing Wrangler range resolves to 4.129.1. Run
+`pnpm run source:check` for edition freshness and local copy integrity.
+Offline verification checks recorded bytes only. The earlier discovery
+comparison against a Base checkout reported zero drift and four unrecorded
+copies in `migrations/core` (0107, 0108, 0109 and 0111), giving exit 1.
+These inherited files and the ignore list are unchanged. An offline pass
+does not repeat that origin comparison.
+
+Save the unmodified v0.5.26 production `dist` outside this checkout and
+build the candidate with the pinned toolchain. Run the following focused
+checks against local Workers and synthetic records.
+
+```sh
+node --test operations/agent-discovery.test.mjs operations/agent-queues.test.mjs
+pnpm run test:campaign-results agent-control.journeys.ts agent-dispatch.journeys.ts agent-schedule.journeys.ts agent-delegation.journeys.ts agent-subject-settlement.journeys.ts cohort.journeys.ts eligibility.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/v026/dist pnpm exec playwright test --config tests/campaign-results/delegation.config.js
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+```
+
+The queue journey follows both Older links through two empty windows
+of 200 private entries each, resets the cursors independently and checks
+decisions across restart. Discovery checks the same credential after
+changes to owner settings and sponsor role. Mango declares only core
+capabilities. A separate isolated test enables subscriptions on the copied
+door. The conformance fixture enables retrospective review through the
+owner route on its disposable installation so the full registry is visible.
+Both delegation options default to off.
+
+The first two-build drill deliberately presents unfinished delegated work
+to .26 to verify refusal and preserves an old pre-send review. The second
+cancels a partly sent test, populates a legacy stranded 429 retry from
+its original row, runs the scheduled repair and reconciles an ID-less
+202 through signed events. It compares the original recipient, handoff
+and provider identities across the return, repeats events and checks
+that no further attempt occurs. Before an actual return, follow
+[the cancellation and reconciliation procedure](OPERATIONS.md#delegated-email-and-return-to-v0526).
+Local tests cannot establish hosted recovery or provider delivery.
+
+### Consent revocation timing
+
+On the .26 build, hold Queue consumption after scheduling two readers.
+Confirm another signup through the public route, then release the queue
+while the sender is still paced. Hold the first marketing HTTP response
+and revoke consent. With 437 ms of spacing left at release, one row had
+passed the guarded eligibility check and been deferred by provider pacing.
+The other reached the edge. The report showed two checks, one provider
+attempt and no recorded acceptance. Waiting 650 ms after signup produced
+one check and one attempt. Both runs revoked within 65 ms of arrival.
+
+A separate test delaying revocation past the 15-second transport deadline
+also produced two checks, with two actual attempts before revocation.
+Neither experiment identifies the timing on a historical CI runner.
+The in-flight journey waits for the stored pacing deadline before releasing
+the queue and starts revocation on the first request. It requires one check,
+one eventual acceptance and no further attempt across restart and cancellation.
+A first check is durable even when local pacing prevents a provider attempt.
