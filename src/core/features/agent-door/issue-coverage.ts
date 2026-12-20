@@ -9,9 +9,23 @@ type Revision = {
   tracking: number
   has_links: number
   accepted_steps: number
-  accepted_recipients: number
+  accepted_recipients: number | null
   erased: number
 }
+
+// Older deletions replaced every frozen key with the receipt. If another
+// accepted step shares that receipt, the original overlap is unknowable.
+// Two acceptances on the same step are still distinct by construction.
+export const acceptedReaders = (row: 'r' | 'outcomes') => `CASE WHEN count(*) FILTER (
+  WHERE ${row}.provider_accepted_at IS NOT NULL AND ${row}.destination=''
+    AND ${row}.contact_identity_key=${row}.contact_id AND EXISTS (
+      SELECT 1 FROM recipient_steps other
+      WHERE other.contact_id=${row}.contact_id AND other.campaign_id=${row}.campaign_id
+        AND other.revision_id=${row}.revision_id AND other.step_id<>${row}.step_id
+        AND other.channel='email' AND other.provider_accepted_at IS NOT NULL
+    )
+  ) THEN NULL ELSE count(DISTINCT ${row}.contact_identity_key)
+    FILTER (WHERE ${row}.provider_accepted_at IS NOT NULL) END accepted_recipients`
 
 /** Read the approval's scope and frozen identities, never today's membership.
  * Erasure keeps anonymous transport outcomes but removes click evidence. */
@@ -22,7 +36,7 @@ export async function issueCoverage(db: D1Database, revisionIds: string[]) {
       SELECT v.id, v.draft_audience_id draftAudienceId, v.inclusion_rule_json inclusionRuleJson,
         v.exclusion_rules_json exclusionRulesJson, v.tracking_enabled tracking,
         EXISTS (SELECT 1 FROM campaign_revision_links l WHERE l.revision_id=v.id) has_links,
-        count(r.id) accepted_steps, count(DISTINCT r.contact_identity_key) accepted_recipients,
+        count(r.id) accepted_steps, ${acceptedReaders('r')},
         count(*) FILTER (WHERE r.destination='') erased
       FROM campaign_revisions v LEFT JOIN recipient_steps r ON r.revision_id=v.id
         AND r.campaign_id=v.campaign_id AND r.channel='email' AND r.provider_accepted_at IS NOT NULL
@@ -36,7 +50,7 @@ export async function issueCoverage(db: D1Database, revisionIds: string[]) {
       ? savedSignupAudience(revision.draftAudienceId, revision) : null
     const cohort = saved?.signup_cohort.list === issue.topic ? saved : null
     const coverage = !revision ? 'unavailable'
-      : !revision.accepted_recipients ? 'no_acceptance'
+      : !revision.accepted_steps ? 'no_acceptance'
       : !revision.tracking ? 'tracking_off'
       : !revision.has_links ? 'no_links'
       : revision.erased ? 'erased'

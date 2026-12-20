@@ -23,8 +23,24 @@ export function ContactErasureReceipt({initial}:{initial:ErasureReceipt}){
   async function resume(){
     if(running.current)return;running.current=true;
     setBusy(true);setError('');let current=receipt;
-    try{while(current.state==='pending'){const result=await requestJson<{receipt:ErasureReceipt}>(`/api/audience/erasures/${current.reference}/resume`,{method:'POST'});if(result.status>=400)throw new Error('Deletion is still pending. Resume to continue safely.');current=result.data.receipt;setReceipt(current);}}
-    catch(error){setError(error instanceof Error?error.message:'Deletion is still pending.');}finally{running.current=false;setBusy(false);}
+    try {
+      while(current.state==='pending'){
+        const result=await requestJson<{receipt?:ErasureReceipt}>(`/api/audience/erasures/${current.reference}/resume`,{method:'POST'});
+        const next=result.data?.receipt;
+        if(result.status>=400 || next?.reference!==current.reference ||
+          !next.removed || !Array.isArray(next.retainedChannels) ||
+          !(next.state==='pending' || (next.state==='complete' && next.completedAt))){
+          throw new Error('Invalid deletion receipt');
+        }
+        current=next;
+        setReceipt(current);
+      }
+    } catch {
+      setError('Could not confirm progress. Continue deletion to check the same request.');
+    } finally {
+      running.current=false;
+      setBusy(false);
+    }
   }
   useEffect(()=>{void resume();},[]);
   return <div className="page-flow"><header className="page-head"><div><p className="eyebrow">Erasure receipt</p><h1>{receipt.state==='complete'?'Contact deleted':'Deletion in progress'}</h1><p>{receipt.state==='complete'?`Completed ${formatDate(receipt.completedAt!)}`:'Continue until every retained copy has been removed. You can safely resume an interrupted deletion.'}</p></div></header><section className="panel audience-ledger"><p>Reference: {receipt.reference}</p><p>Retained opt-out channels: {receipt.retainedChannels.length?receipt.retainedChannels.join(', '):'None'}</p><div className="table-scroll" tabIndex={0} role="region" aria-label="Erasure counts"><table className="responsive-table audience-ledger__table"><thead><tr><th scope="col">Record kind</th><th scope="col">Removed or anonymised</th></tr></thead><tbody>{receiptCounts(receipt.removed).map(([kind,count])=><tr key={kind}><th scope="row">{kind}</th><td data-label="Removed or anonymised">{count}</td></tr>)}</tbody></table></div>{error&&receipt.state==='pending'?<p className="inline-error" role="alert">{error}</p>:null}{receipt.state==='pending'?<button type="button" className="primary-action" disabled={busy} onClick={()=>void resume()}>{busy?'Removing retained copies…':'Continue deletion'}</button>:<Link className="secondary-action" to="/app/audience">Back to audience</Link>}</section></div>;

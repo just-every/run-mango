@@ -365,6 +365,11 @@ search leaves past membership unknown. Neither proves absence or permission
 to contact someone. Use [first checks](#check-a-scheduled-issue) for
 recorded decisions only. Never repeat a schedule to investigate.
 
+If an older Worker already erased the link between accepted steps,
+`accepted_recipients` can be null. Keep distinct readers unknown, even
+when the acceptance count is exact. On return to .29 disregard its numeric
+reader total for such revisions. Never reconstruct the missing link.
+
 ## Check a scheduled issue
 
 Call `mango.newsletter.report` with `{"campaign_id":"<saved campaign ID>"}`

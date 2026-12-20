@@ -1075,7 +1075,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "223b9caca83b1d6626bb0653a07a3bd958e996cdb546667d5ac2abcea03fcf39",
+      "sha256": "bfd47924137cbcd52aa2a425f81f38761d85e0b97fd76bf7e3b3b4552a4ac793",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -1815,7 +1815,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "7bf3b179332e4059a6a1de8167873bc63d5417b360c721da4767ca278854a825",
+      "sha256": "11ce2b0b64da3fc8ce7b7a5485e407a1eabbdbe7c8b23ac660666af9d39d8fc5",
       "executable": false
     },
     "operations/agent-discovery.test.mjs": {
@@ -3295,7 +3295,7 @@
       "executable": false
     },
     "src/core/features/agent-door/issue-coverage.ts": {
-      "sha256": "85dba7d83cdb06e2de0eb153b96358514cbc5b7278cab563e39c5de159707c25",
+      "sha256": "47d195aacc7d6484d87f7cd849adfb0e5830726b629899d2f1775f9cec9e4959",
       "executable": false
     },
     "src/core/features/agent-door/issue-discard.ts": {
@@ -3307,7 +3307,7 @@
       "executable": false
     },
     "src/core/features/agent-door/issue-results.ts": {
-      "sha256": "1410102ab75b7d67a624d80454a5b14d4158f3d615cf4d8ff48d979450974063",
+      "sha256": "f5538085675a848e6d27c0383b4b8601ada35dcb4e7bf1b22c57377fcf9e5798",
       "executable": false
     },
     "src/core/features/agent-door/issue-review.ts": {
@@ -3327,7 +3327,7 @@
       "executable": false
     },
     "src/core/features/agent-door/newsletter-report.ts": {
-      "sha256": "1fe1cd34e6687200bf7b84d644f275bbc93b7a64e2f6a09a1ae7a2219c047c81",
+      "sha256": "9e6ec3a2c86e464757348633a64f0a4232edf36c9bed6052ed0ab19eff86d468",
       "executable": false
     },
     "src/core/features/agent-door/revision-history.ts": {
@@ -4051,7 +4051,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/contact-delete.tsx": {
-      "sha256": "9923bd7e4512feeffeed07982b93855d3707a97bb8d2904516f04b7fea3e1f8e",
+      "sha256": "b78cec3cc64d6191d90ae2048882f27d44ba3076e2c9e101f0892317a411d548",
       "executable": false
     },
     "src/core/features/audience/ui/contact-detail.tsx": {
@@ -9986,8 +9986,12 @@
       "sha256": "ee3a2f99483a4c6ee3a15031be996790e10177abacc6549dad53a14efeef0a25",
       "executable": false
     },
+    "tests/campaign-results/erasure-pages.rehearsal.ts": {
+      "sha256": "5400c752f7cca38c533cd213006bc862dc66d713f0a389df863fb5d7069f82df",
+      "executable": false
+    },
     "tests/campaign-results/erasure.config.js": {
-      "sha256": "dee01956710e23a28caf9b15057f73f25c0bfa19bcadfce8f0337dbf02fbbfa5",
+      "sha256": "ddc9e7b9aefb4f2fce30e289419fa8b58e86ee8693292bd638cf5ee2a3bf1850",
       "executable": false
     },
     "tests/campaign-results/erasure.rehearsal.ts": {
@@ -11203,7 +11207,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "0d6a015e0eccc86fdbc815d24f998928f1c4c4e6b401aa0ef3888af04d171cc4",
+      "sha256": "04d78555ecba0268cf33abc073bea58289bf43368569232982158c92b0b92e3d",
       "executable": false
     },
     "vite.config.ts": {

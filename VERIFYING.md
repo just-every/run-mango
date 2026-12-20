@@ -239,4 +239,10 @@ again. Native and signed reports must stay private while pending. Of four
 accepted readers, the merged pair retain one anonymous delivery and one
 bounce. Duplicate late delivery changes only the live control once. Compare
 the cancelled two-step revision, replaced revision, original commitments
-and intercepted attempts through return. See [return precautions](OPERATIONS.md#pending-merged-deletions-and-return-to-v0529).
+and intercepted attempts through return.
+
+The page rehearsals interrupt a deletion after a recipient page, race
+two continuations and compare list and detail for 72 retained acceptances.
+Expect four readers across steps on .30 and unknown when .29 erased
+the original link. Check that the temporary salt leaves with the recipient
+stage. See [return precautions](OPERATIONS.md#pending-merged-deletions-and-return-to-v0529).

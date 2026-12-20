@@ -264,7 +264,8 @@ commitments, settle in-flight work and quiesce writers and queues for the
 switch. Keep one writer on the same storage through migration 0123.
 
 On .30 an operator with `contact.erase` can reopen
-`/app/audience/deleted?erasure=REF` and use **Continue deletion**.
+`/app/audience/deleted?erasure=REF` to resume automatically.
+After interruption use **Continue deletion**.
 Equivalent calls in the existing native session, with the same origin for POST,
 are shown below. Replace REF with the original reference.
 
@@ -287,6 +288,10 @@ Quiesce again and preserve a protected current backup. Return the Worker,
 guide and lock together. Keep current D1, R2, erasure floors, settings,
 grants, consent restrictions, decisions, keys, ledgers, histories, queue
 contents and cursors. Never rewind storage or restore personal data.
+If .29 already processed recipient pages, the original reader overlap
+across steps may be lost. Keep the cursor. On .30 a null
+`accepted_recipients` means unknown. Ignore .29 reader counts in that
+case, even after a completed deletion. Reconcile step outcomes only.
 On .29 avoid starting affected deletions and return promptly to .30 to
 process them. Recheck receipts and totals across both switches before
 resuming ordinary work. Never replay calls, re-enroll readers or resend.

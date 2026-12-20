@@ -111,7 +111,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         history,
       ])
       const note = 'recipients counts email steps. held counts queued steps awaiting authority, paused or with a recorded problem. cancellation_skips is the subset of skipped stopped by cancellation. '
-        + 'accepted counts recorded acceptances and accepted_recipients counts their distinct readers. A SendGrid 202 without a message ID counts in both accepted and handoff_unknown (accepted_handoff_unknown). '
+        + 'accepted counts recorded acceptances and accepted_recipients counts their distinct readers. A null reader count means unknown, including when an older deletion lost the link between accepted steps. A SendGrid 202 without a message ID counts in both accepted and handoff_unknown (accepted_handoff_unknown). '
         + 'Signed delivery can arrive before processed (delivered_without_recorded_acceptance). Only delivered confirms delivery. Unsubscribes and complaints can overlap it. '
         + 'Zero accepted or no_acceptance means no acceptance recorded. Never infer resend safety. Reconcile uncertain handoffs with the owner. Preview current eligibility separately with mango.audiences.list. '
         + 'Use mango.issues.eligibility with reports:eligibility and both IDs for first checks. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '

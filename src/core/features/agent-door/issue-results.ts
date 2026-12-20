@@ -1,3 +1,4 @@
+import { acceptedReaders } from './issue-coverage.ts'
 import type { CampaignPerformanceRow } from '@/core/features/insights/campaign-performance-model'
 import type { AttributionPolicy } from '@/core/features/insights/attribution-policy'
 import { attributionProjection } from '@/core/features/insights/attribution-projection'
@@ -22,7 +23,7 @@ export const transportTotals = `count(provider_accepted_at) accepted,
   count(*) FILTER (WHERE transport_disposition='skipped' AND skip_reason='campaign-cancelled') cancellation_skips`
 
 const deliveryTotals = `${transportTotals},
-  count(DISTINCT contact_identity_key) FILTER (WHERE provider_accepted_at IS NOT NULL) accepted_recipients,
+  ${acceptedReaders('outcomes')},
   count(*) FILTER (WHERE transport_disposition='queued' AND (
     last_error_code IS NOT NULL OR EXISTS (SELECT 1 FROM campaign_channel_pauses p
       WHERE p.revision_id=outcomes.revision_id AND p.channel=outcomes.channel AND p.resumed_at IS NULL)
