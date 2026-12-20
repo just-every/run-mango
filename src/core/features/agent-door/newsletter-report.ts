@@ -33,20 +33,20 @@ async function listStanding(work: NewsletterDesk) {
 }
 
 /** The newest issues with their state and, once sent, the provider's counts. */
-async function issues(work: NewsletterDesk, limit: number, campaignId?: string) {
+async function issues(work: NewsletterDesk, limit: number, offset: number, campaignId?: string) {
   const [collection, performance] = await Promise.all([
     work.services.campaignService.listCampaigns(),
     campaignPerformance(work.services.database, { channel: 'email' }),
   ])
   const results = new Map(performance.rows.filter(row => row.activeRevision).map(row => [row.campaignId, row]))
-  const selected = campaignId === undefined ? collection.campaigns.slice(0, limit) : collection.campaigns.filter(row => row.id === campaignId)
+  const selected = campaignId === undefined ? collection.campaigns.slice(offset, offset + limit) : collection.campaigns.filter(row => row.id === campaignId)
   if (campaignId !== undefined && !selected.length) throw new ToolRefusal('invalid_arguments', 'No campaign has this campaign_id.', {
     field: 'campaign_id', reason: 'Unknown campaign.', next: 'Omit campaign_id to list recent issues.' })
   const issues = selected.map(campaign => ({
     campaign, result: campaign.state === 'draft' ? undefined : results.get(campaign.id),
   }))
   const coverage = await issueCoverage(work.services.database.$client, issues.flatMap(({ result }) => result ? [result.revisionId] : []))
-  return Promise.all(issues.map(async ({ campaign, result }) => {
+  const page = await Promise.all(issues.map(async ({ campaign, result }) => {
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
       planned_at: campaign.plannedAt, next_send_at: campaign.nextScheduledAt, last_outcome_at: campaign.lastOutcomeAt,
@@ -57,6 +57,8 @@ async function issues(work: NewsletterDesk, limit: number, campaignId?: string) 
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }) } } : {}),
     }
   }))
+  return { issues: page, issue_total: collection.campaigns.length,
+    next_offset: !campaignId && offset + page.length < collection.campaigns.length ? offset + page.length : null }
 }
 
 /** The newsletter's standing for a weekly read: the list and how past issues did, in counts only. */
@@ -79,6 +81,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         to: { type: 'string', description: 'Signup cohorts only. Exclusive UTC confirmation date or instant ending in Z. Defaults to now. Later clicks count through as_of.' },
         list: { type: 'string', minLength: 1, maxLength: 160, description: 'Limit signup cohorts to one consent category, such as newsletter.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'Return this issue’s revision_id, saved signup_cohort, distinct accepted_recipients, acceptance, outstanding outcomes, bounces, repeated clicks and goal coverage by authored link position. Use its audience_id with mango.audiences.list for current eligibility.' },
+        offset: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Pass next_offset for older issues. issue_total counts all campaigns. Ignored with campaign_id.' },
         limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many of the newest issues to return; 10 when left out.' } },
       additionalProperties: false,
     },
@@ -88,14 +91,14 @@ export function newsletterReport(desk: () => NewsletterDesk) {
       const work = desk()
       const [list, recent, cohorts] = await Promise.all([
         listStanding(work),
-        issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.campaign_id === 'string' ? args.campaign_id : undefined),
+        issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.offset === 'number' ? args.offset : 0, typeof args.campaign_id === 'string' ? args.campaign_id : undefined),
         signupCohorts(work.services.database.$client, args, Date.now()),
       ])
       const note = 'Results describe the saved revision. recipients counts email steps. held counts queued steps awaiting authority, paused or with a recorded problem. accepted_recipients counts distinct recipients accepted at send. '
         + 'Preview current eligibility separately with mango.audiences.list. Acceptance precedes delivery. Unsubscribes and complaints can overlap it. '
-        + 'Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '
+        + 'Use mango.issues.eligibility with reports:eligibility and both IDs for first checks. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '
         + 'click_rate divides unique clicked steps by recipient steps and is null unless click_coverage is tracked.'
-      return { result: { list, issues: recent, signup_cohorts: cohorts, note } }
+      return { result: { list, ...recent, signup_cohorts: cohorts, note } }
     },
   })
 }

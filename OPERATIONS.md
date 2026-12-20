@@ -121,8 +121,8 @@ cohort-aware installation.
    campaign ID call `GET /api/campaigns/{id}/review`. Inspect the revision's
    `draftAudienceId` for a `signup:` prefix and parse both `inclusionRuleJson`
    and `exclusionRulesJson` for `signupCohort` anywhere, including nested groups.
-   Check both even when no ID is recorded. The newsletter report only lists
-   recent issues. Stop on unreadable rules, mismatches, or affected scheduled,
+   Check both even when no ID is recorded. The paged newsletter report omits
+   raw audience rules. Stop on unreadable rules, mismatches, or affected scheduled,
    paused or in-flight work. Keep historical and discarded revisions closed.
 3. For each affected legacy draft, obtain owner authorization, then call
    `mango.issues.review` with `campaign_id`. Verify the exact revision and
@@ -329,7 +329,7 @@ Signup iframe access uses the persisted exact-origin allowlist in signup setting
 
 Optional Turnstile requires public variable `TURNSTILE_SITE_KEY` and secret `TURNSTILE_SECRET_KEY` together. Configure the widget for the hostname of `MANGO_PUBLIC_BASE_URL`. The challenge script loads only after a trusted keyboard or pointer interaction with the signup form. Verification sends the challenge token and visitor IP to Cloudflare. The form uses action `newsletter-signup`; Siteverify must affirm both action and hostname within five seconds, or signup rejects before storage. Without either key the form has no challenge. With only one key startup fails.
 
-All installations require a complete saved sender identity before capture. Signup uses the trusted `CF-Connecting-IP` header, rejects invalid addresses and groups IPv6 by /64 (including equivalent spellings), with IPv4-mapped addresses sharing IPv4 allowances. Persistent atomic limits are five attempts per network per UTC hour, three reservations per destination per UTC day and fifty reservations globally per UTC hour. Failed or duplicate concurrent reservations may consume capacity; restart cannot reset it. Confirmation GET/HEAD only render the affirmative POST form. Public signup never mails or changes a subscribed, opted-out, suppressed or erased opted-out destination. Explicit reconsent requires a separately recorded authorized ledger flow.
+All installations require a complete saved sender identity before capture. Signup uses the trusted `CF-Connecting-IP` header, rejects invalid addresses and groups IPv6 by /64 (including equivalent spellings), with IPv4-mapped addresses sharing IPv4 allowances. Check current signup limits in Settings or with `mango.forms.report` and `forms:read`. Network and global allowances persist across restarts. Each destination has three confirmation reservations per UTC day. Failed or duplicate concurrent reservations may consume capacity; restart cannot reset it. Confirmation GET/HEAD only render the affirmative POST form. Public signup never mails or changes a subscribed, opted-out, suppressed or erased opted-out destination. Explicit reconsent requires a separately recorded authorized ledger flow.
 
 ## Local state and credential recovery
 

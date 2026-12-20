@@ -100,6 +100,43 @@
         "CAMP-002",
         "SURFACE-002"
       ]
+    },
+    {
+      "name": "mango.forms.report",
+      "scope": "forms:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FORM-001",
+        "SURFACE-007"
+      ]
+    },
+    {
+      "name": "mango.issues.eligibility",
+      "scope": "reports:eligibility",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AUD-005",
+        "AUD-007",
+        "SURFACE-007"
+      ]
+    },
+    {
+      "name": "mango.issues.cancel",
+      "scope": "campaigns:cancel",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "CAMP-009",
+        "SURFACE-006"
+      ]
     }
   ],
   "notTools": [
@@ -204,6 +241,70 @@
         { "class": "external", "facts": { "measure": 0, "counterparty": "known" } },
         { "class": "live", "facts": { "measure": 1 } }
       ]
+    },
+    {
+      "id": "forms-report",
+      "tool": "mango.forms.report",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "issues-eligibility",
+      "tool": "mango.issues.eligibility",
+      "args": {
+        "campaign_id": {
+          "$from": "draft-issue",
+          "pointer": "/campaign_id"
+        },
+        "revision_id": {
+          "$from": "draft-issue",
+          "pointer": "/revision_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "issues-cancel",
+      "tool": "mango.issues.cancel",
+      "args": {
+        "campaign_id": {
+          "$from": "draft-issue",
+          "pointer": "/campaign_id"
+        },
+        "revision_id": {
+          "$from": "draft-issue",
+          "pointer": "/revision_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "campaign-revision",
+        "id": {
+          "$from": "draft-issue",
+          "pointer": "/revision_id"
+        }
+      }
     },
     {
       "id": "discard-issue",

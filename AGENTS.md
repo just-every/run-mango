@@ -180,6 +180,10 @@ operation. The newsletter tools use the desk's native services. Reports
 return counts, drafting has no delivery authority, and review runs the
 approval checks. Only a separate `mango.issues.schedule` call with
 `campaigns:send` can commit a reviewed issue through the agent door.
+Use `mango.forms.report` with `forms:read` for signup counts and
+`mango.issues.eligibility` with `reports:eligibility` for first checks.
+Use `mango.issues.cancel` with `campaigns:cancel` for your own schedule.
+Check the exact revision and reconcile handoffs before a correction.
 Apply company policy and the native approval and dispatch gates. The owner
 reviews the Business policy and audit trail at `/agents`. Request scoped access
 through `rer business call app.access` with the paired installation and needed

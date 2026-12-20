@@ -37,7 +37,7 @@ export const issueAudiences = (desk: () => NewsletterDesk) => defineTool({
   name: 'mango.audiences.list',
   title: 'List audiences and their confirmed opt-ins',
   description: 'Discover the newsletter list and saved audience segments. Pass an id to mango.issues.draft. Read the selected draft’s audience counts with mango.issues.review. '
-    + 'For a read-only preview of one signup cohort, pass only its audience_id from mango.newsletter.report and inspect preview.eligible_count for the current sender. '
+    + 'For a read-only preview of the newsletter, a saved segment or a signup cohort, pass only its audience_id and inspect preview.eligible_count for the current sender. '
     + 'confirmed_opt_ins counts distinct email addresses confirmed per list over a [from,to) UTC window (the 30 whole UTC days before today when left out), by confirmation date, '
     + 'with as_of, source, definition, coverage, the window\'s confirmation rate as numerator/denominator, and the pending, unconfirmed, duplicate and single opt-in records left out. '
     + 'Its status is complete (a zero is a real zero), partial (the window starts before Mango\'s coverage or is still open), no_source (Mango holds no records for that list) or read_failure (no count). '
@@ -49,7 +49,7 @@ export const issueAudiences = (desk: () => NewsletterDesk) => defineTool({
   inputSchema: {
     type: 'object',
     properties: {
-      audience_id: { type: 'string', minLength: 1, maxLength: 256, description: 'Preview only. A signup_cohorts row ID from mango.newsletter.report.' },
+      audience_id: { type: 'string', minLength: 1, maxLength: 256, description: 'Preview only. Use newsletter, a saved segment ID or a signup_cohorts row ID from mango.newsletter.report.' },
       signup_cohort: signupCohortInput,
       from: { type: 'string', description: 'Window start, inclusive: a UTC date (YYYY-MM-DD) or an ISO instant ending in Z.' },
       to: { type: 'string', description: 'Window end, exclusive: a UTC date (YYYY-MM-DD) or an ISO instant ending in Z. Defaults to the start of today (UTC).' },
@@ -62,13 +62,17 @@ export const issueAudiences = (desk: () => NewsletterDesk) => defineTool({
   async run(args, { db }) {
     if (args.audience_id !== undefined || args.signup_cohort !== undefined) {
       const scope = await signupSelection(db, args)
-      if (!scope || args.from !== undefined || args.to !== undefined || args.list !== undefined) {
-        throw new ToolRefusal('invalid_arguments', 'Pass only a signup cohort for preview.')
+      if (args.from !== undefined || args.to !== undefined || args.list !== undefined) {
+        throw new ToolRefusal('invalid_arguments', 'Pass only an audience_id or signup_cohort for preview.')
       }
+      const id = args.audience_id as string
+      const rules = scope ? signupRules(scope) : await draftAudience(db, id)
+      if (!rules) throw new ToolRefusal('invalid_arguments', 'Choose an audience from mango.audiences.list.')
+      const identity = scope ? signupIdentity(scope) : await audienceIdentity(db, id, rules)
       const work = desk()
       const [sender, dormancy] = await Promise.all([work.loadSender(), installationDormancyPolicy(db)])
-      const counts = await work.emailAudience({ ...signupRules(scope), senderName: sender.displayName, dormancyPolicyJson: JSON.stringify(dormancy) })
-      return { result: { preview: { ...signupIdentity(scope), ...counts } } }
+      const counts = await work.emailAudience({ messageCategory: 'newsletter', ...rules, senderName: sender.displayName, dormancyPolicyJson: JSON.stringify(dormancy) })
+      return { result: { preview: { ...identity, ...counts } } }
     }
     const now = Date.now(), window = optInWindow(args, now)
     const [newsletter, segments, optIns] = await Promise.all([

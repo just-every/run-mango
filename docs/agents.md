@@ -7,7 +7,12 @@ only the scopes of the tools it needs. Sending requires a separate
 The endpoint returns HTTP 401 and a
 protected-resource metadata challenge until the client presents a valid
 credential. Review grants, policy and the audit trail at `/agents` while signed
-in as the owner.
+in as the owner. Ask the Business for first permission for each new kind
+of work. Keep its short-lived access credential in memory. The pinned door
+accepts signed Business access for at most 900 seconds. For a later call
+request fresh access through `rer business call app.access` for the same
+installation and needed scopes. Stop on denial or revocation. Never issue
+your own grant, extend expiry or substitute an owner session.
 
 ## Available tools
 
@@ -20,8 +25,32 @@ in as the owner.
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
 | `mango.issues.schedule` | `campaigns:send` | Approves and schedules a reviewed issue | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
 | `mango.issues.discard` | `campaigns:write` | Discards an unscheduled draft | standard | CAMP-001, CAMP-002, SURFACE-002 |
+| `mango.forms.report` | `forms:read` | Read only | standard | FORM-001, SURFACE-007 |
+| `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
+| `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 
 <!-- Tool table generated from agent-surface.json. -->
+
+## Check signups and workload
+
+Call `mango.forms.report` with `{}` to compare recorded hosted and embedded
+form events and read current signup allowances. Global minute and hour
+allowances, network hour allowances and per-destination confirmation
+limits protect intake. The owner can adjust signup allowances in Settings.
+A submission can be refused. A capture can still need confirmation.
+Use `mango.audiences.list` for confirmed opt-ins, then preview an audience
+by passing just `{"audience_id":"newsletter"}` or a saved segment ID.
+Preview uses the current sender and newsletter category. Review the saved
+draft again before committing.
+
+For issue history start with `mango.newsletter.report` and `{"limit":50}`.
+Pass `next_offset` as `offset` until null. `issue_total` counts all campaigns.
+Concurrent edits can reorder pages, so check IDs and reread a particular
+campaign with `campaign_id`. The page size limits only the returned issues.
+Mango imposes no list-size subscription tier. Each import review still
+holds at most 50,000 rows. Worker and database resources, company recipient
+limits, frequency, sender checks and provider pacing still constrain sends.
+Do not split a send to bypass a policy limit.
 
 ## Draft for a signup source
 
@@ -87,8 +116,8 @@ newsletter time zone (Australia/Brisbane in the seed).
 Keep the save’s `campaign_id` and `receipt_id`. Call `mango.issues.review`
 with `{"campaign_id":"<saved campaign ID>"}` and `campaigns:read`. To send
 that proposal, find its ID in `draft_receipts` and check for `unchanged`.
-If it is missing, superseded or unknown, review the current draft with
-the owner before proceeding. An unchanged receipt identifies the saved
+If it is missing, superseded or unknown, verify the current draft against the
+company brief and get clarification if the intended revision is unclear. An unchanged receipt identifies the saved
 proposal. Readers may have joined or left since that save.
 
 Check `ready_to_schedule`, `audience.selection_recorded`, the audience and
@@ -184,9 +213,32 @@ the message. **Provider acceptances recorded** counts only acceptance
 evidence. For example, if four qualified at approval, one left the segment,
 one opted out and one send failed, two can qualify at dispatch with just
 one acceptance. Missing decisions leave the total **Unknown**, including
-after cancellation. This breakdown is available only to the owner.
+after cancellation.
+
+With separate `reports:eligibility` access call `mango.issues.eligibility`
+with `{"campaign_id":"<campaign ID>","revision_id":"<revision ID>"}`.
+The native owner view and `evidence` use the same counts. Check `atApproval`
+and each step’s `checked`, `observed`, `unknown`, `atDispatch` and
+`recordedAcceptances`. A null comparison means no approved email evidence
+for those IDs. Keep partial observations separate. Historical gaps stay
+unknown. No recipient lookup or identity is available through this tool.
 
 ## Stop or undo queued work
+
+To stop your own scheduled issue, call `mango.issues.cancel` with
+`{"campaign_id":"<campaign ID>","revision_id":"<revision ID>","idempotency_key":"market-stop-1"}`
+and separate `campaigns:cancel` access. Reuse the key only for an identical
+retry. A company approval request waits at `/agents`. Under autonomous or
+review policy cancellation takes effect immediately when `cancelled` is
+true. Review cannot restart it. A false result made no change. Check the
+current report before acting. Only the scheduling agent in the same
+Business with the same sponsor can use this tool.
+
+Correct a draft with `mango.issues.draft` and its campaign ID. For scheduled
+work, confirm cancellation first. If there were no attempts, draft a new
+issue with a new key and repeat review and scheduling. After any handoff,
+reconcile provider evidence and avoid duplicate delivery. A correction
+needs its own audience, permission and checks.
 
 The owner can pause, resume or cancel on the campaign, including while
 agents are stopped. The native controls are `POST /api/campaigns/{id}/pause`,
@@ -294,7 +346,7 @@ evidence. Never reapprove, replay or recreate that send.
      `audience.selection_recorded` to see whether this revision has a saved
      audience ID. When false, Mango shows the newsletter list if its rules
      match, or a `custom` audience with no ID. Keep an existing choice.
-     If no audience was designated, leave the draft unchanged. A recorded
+     If missing, select the audience authorized by the company before scheduling. A recorded
      choice does not grant consent or approve a send. Counts work before
      a send time is proposed. Zero means the count was computed, while `null`
      means the audience could not be evaluated;
@@ -304,7 +356,8 @@ evidence. Never reapprove, replay or recreate that send.
    - how many checks passed;
    - how many recipients its configured send steps would reach.
 
-   Pass the blockers on to the owner.
+   Correct content, audience or timing within the brief and review again.
+   Route sender settings and required human decisions to the owner.
 
    Keep the `receipt_id` returned by `mango.issues.draft`. Retry the same
    request with the same idempotency key. For a fresh comparison, call

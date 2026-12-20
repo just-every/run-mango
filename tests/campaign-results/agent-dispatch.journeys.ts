@@ -20,6 +20,8 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
         { sourceType: 'contact', field: 'property', property: 'market', comparator: 'eq', value: 'yes' },
       ] }),
     })
+    const { preview } = await site.tool('mango.audiences.list', { audience_id: segment.id }, 'campaigns:read')
+    expect(preview.eligible_count).toBe(4)
     const original = await site.draft()
     const { campaign_id, revision_id } = original
     const initial = await review(campaign_id)
@@ -80,6 +82,8 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
       steps: [{ complete: true, atDispatch: 2, observed: { eligible: 2, membership: 1, permission: 1, other: 0 },
         recordedAcceptances: 1, unknown: 0, pending: 0 }] })
     expect(JSON.stringify(await report(campaign_id))).not.toMatch(/atDispatch|dispatch_eligibility|recordedAcceptances|membership|permission/)
+    const comparison = async () => (await site.tool('mango.issues.eligibility', { campaign_id, revision_id }, 'reports:eligibility')).evidence
+    expect(await comparison()).toEqual(counts)
     const [accepted] = site.marketing()
     expect(accepted.body.content.some(part => part.value.includes('Peaches at the market today.'))).toBe(true)
     let { receipt: erasure } = await api('/api/contacts/' + ids[3], 'DELETE')
@@ -88,6 +92,7 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
     await site.reopen()
     await site.tick()
     expect(await evidence(current)).toEqual(counts)
+    expect(await comparison()).toEqual(counts)
     expect((await report(campaign_id)).results).toMatchObject(totals)
     expect((await send(args)).result.structuredContent).toEqual(receipt)
     expect(site.edge.behavior.attempts.slice(attempts).map(row => row.to).sort()).toEqual(readers.slice(3))
