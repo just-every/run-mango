@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.21 — 2026-12-20
+
+Read `signup_cohorts` in `mango.newsletter.report` to compare confirmed readers by list and signup source. Compare counts of later human clickers, with separate counts for scanner-only activity and current opt-outs. Missing or conflicting origins stay unknown. The confirmation window applies only to cohorts. Later clicks count across issues through the report time.
+
+No migration or change to sending permissions. For recovery to v0.5.20, follow [Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery). Keep D1, queues, the migration ledger and all access retirement records and checks.
+
 ## 0.5.20 — 2026-12-20
 
 - Propose link tracking with `mango.issues.draft` and check the saved choice in review. Tracking defaults to off. Sending still requires owner approval.
