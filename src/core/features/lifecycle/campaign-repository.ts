@@ -1,6 +1,8 @@
 import {approvalPolicyEnabled, campaignDraftForReview, separateCampaignApprover} from '../auth/campaign-approval-policy';
 import {subjectTestEnd, subjectTestSchema} from '@/core/features/campaigns/subject-test';
 import {assignSubjectTestVariants} from './subject-test-dispatch';
+import type { IssueCommitment } from './issue-commitment';
+import { scheduleGuard } from './schedule-authority';
 import {reputationGuard} from './reputation-guard';
 import {providerHoldGuard} from './provider-holds';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
@@ -107,6 +109,7 @@ export function createCampaignLifecycleRepository(database: Database) {
         updatedAt: timestamp(campaign.updated_at),
       },
       revision: revisionFromRow(revision),
+      draftAudienceId: revision.draft_audience_id == null ? null : String(revision.draft_audience_id),
       steps: steps.results.map((row) => ({
         id: String(row.id),
         channel: String(row.channel) as Channel,
@@ -231,6 +234,7 @@ export function createCampaignLifecycleRepository(database: Database) {
       senderLease?: SenderLease;
       smsPolicy?:{digest:string;sender:string;json:string};
       openTracking: {enabled:boolean;generation:number};
+      agent?: IssueCommitment;
       operatorId: string;
       reviewedAt?: number;
       idempotencyKey: string;
@@ -244,6 +248,8 @@ export function createCampaignLifecycleRepository(database: Database) {
       reputationSince?:number;
     }) {
       const { snapshot, revisionDigest, operatorId, idempotencyKey, candidates, now } = input;
+      const agent = input.agent;
+      const actor = agent ? ['agent', agent.id] : ['operator', operatorId];
       const nowMs = now.getTime();
       const writeToken = crypto.randomUUID();
       const previousRevision = snapshot.campaign.activeRevisionId;
@@ -294,6 +300,7 @@ export function createCampaignLifecycleRepository(database: Database) {
                AND ${needsSender?providerHoldGuard(input.mailProvider??'resend','r'):'1'}
                AND ${needsSms?providerHoldGuard('mobile-message','r',"'sms'"):'1'}
                AND (c.proposal_id IS NULL OR EXISTS (SELECT 1 FROM proposals p WHERE p.id=c.proposal_id AND p.state='proposed' AND p.send_by_at>?))
+               AND ${agent ? scheduleGuard : '1'}
            )
            ON CONFLICT(idempotency_key) DO NOTHING`,
         ).bind(
@@ -315,6 +322,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           Number(input.openTracking.enabled),
           input.openTracking.generation,
           Math.max(nowMs,authorityTime),
+          ...(agent ? [agent.audienceId, agent.executionId, agent.id, operatorId] : []),
         ),
       );
       if (needsSender) statements.push(associationStatement(client, input.senderLease!, 'approval', snapshot.revision.id,
@@ -332,7 +340,7 @@ export function createCampaignLifecycleRepository(database: Database) {
         ).bind(
           revisionDigest,
           nowMs,
-          operatorId,
+          agent ? null : operatorId,
           snapshot.revision.sourceTypesJson,
           Number(needsSender),
           testEndsAt,
@@ -479,12 +487,12 @@ export function createCampaignLifecycleRepository(database: Database) {
         client.prepare(
           `INSERT INTO campaign_state_transitions
            (id, campaign_id, from_state, to_state, actor_type, actor_id, reason, occurred_at, created_at)
-           SELECT ?, ?, ?, 'scheduled', 'operator', ?, ?, ?, ?
+           SELECT ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?
            WHERE ${approvalGuard}
              AND NOT EXISTS (SELECT 1 FROM campaign_state_transitions WHERE campaign_id = ? AND reason = ?)
           `,
         ).bind(
-          ulid(nowMs), snapshot.campaign.id, snapshot.campaign.state, operatorId,
+          ulid(nowMs), snapshot.campaign.id, snapshot.campaign.state, ...actor,
           `approval:${snapshot.revision.id}`, nowMs, nowMs,
           ...approvalGuardValues(), snapshot.campaign.id, `approval:${snapshot.revision.id}`,
         ),
@@ -493,14 +501,15 @@ export function createCampaignLifecycleRepository(database: Database) {
         client.prepare(
           `INSERT INTO lifecycle_audit_entries
            (id, operation_key, entity_type, entity_id, action, actor_type, actor_id, detail_json, occurred_at, created_at)
-           SELECT ?, ?, 'campaign-revision', ?, 'approved', 'operator', ?, ${needsSender ? senderEvidenceDetail : '?'}, ?, ?
+           SELECT ?, ?, 'campaign-revision', ?, 'approved', ?, ?, ${needsSender ? senderEvidenceDetail : '?'}, ?, ?
            WHERE ${approvalGuard}
            ON CONFLICT(operation_key) DO NOTHING`,
         ).bind(
-          ulid(nowMs), `approval:${idempotencyKey}`, snapshot.revision.id, operatorId,
+          ulid(nowMs), `approval:${idempotencyKey}`, snapshot.revision.id, ...actor,
           JSON.stringify({ revisionDigest, previousRevision, dormancyPolicy:snapshot.revision.dormancyPolicyJson?JSON.parse(snapshot.revision.dormancyPolicyJson):undefined,
             approval: {idempotency_key: idempotencyKey, campaign_id: snapshot.campaign.id, revision_id: snapshot.revision.id,
               revision_digest: revisionDigest, write_token: writeToken, operator_id: operatorId, approved_at: nowMs, created_at: nowMs},
+            ...(agent ? { agent: agent.name, for: operatorId, schedule: agent } : {}),
             ...(needsSender ? {approvedFrom, senderEvidence: input.senderLease} : {}),
           }), ...(needsSender ? [input.senderLease!.id] : []), authorityTime, authorityTime, ...approvalGuardValues(),
         ),
@@ -508,8 +517,9 @@ export function createCampaignLifecycleRepository(database: Database) {
       await client.batch(statements);
       const approval = await client.prepare(
         `SELECT * FROM campaign_approval_requests
-         WHERE idempotency_key = ? AND campaign_id = ? AND revision_id = ? AND revision_digest = ?`,
-      ).bind(idempotencyKey, snapshot.campaign.id, snapshot.revision.id, revisionDigest).first<Row>();
+         WHERE idempotency_key = ? AND campaign_id = ? AND revision_id = ? AND revision_digest = ?
+           ${agent ? 'AND write_token = ?' : ''}`,
+      ).bind(idempotencyKey, snapshot.campaign.id, snapshot.revision.id, revisionDigest, ...(agent ? [writeToken] : [])).first<Row>();
       return approval ? { kind: 'approved' as const, revisionDigest } : { kind: 'conflict' as const };
     },
 

@@ -330,6 +330,7 @@ export type OptionalModuleConfig<Config> =
     };
 
 export interface Platform {
+  agentInstallation?: { issuer: string; id: string };
   database: Database;
   config: AppConfig;
   commerce?: CommerceStore;

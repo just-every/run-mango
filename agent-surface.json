@@ -72,6 +72,23 @@
       ]
     },
     {
+      "name": "mango.issues.schedule",
+      "scope": "campaigns:send",
+      "readOnly": false,
+      "classes": [
+        "commitment",
+        "external",
+        "live"
+      ],
+      "clauses": [
+        "CAMP-004",
+        "SEND-001",
+        "SURFACE-002",
+        "SURFACE-005",
+        "SURFACE-006"
+      ]
+    },
+    {
       "name": "mango.issues.discard",
       "scope": "campaigns:write",
       "readOnly": false,
@@ -145,6 +162,7 @@
       "tool": "mango.issues.draft",
       "args": {
         "subject": "What shipped this week",
+        "send_at": "2099-01-05T10:00",
         "body_html": "<h1>What shipped this week</h1><p>Hi {{displayName | fallback: there}},</p><ul><li>Agents can draft the weekly issue.</li></ul>",
         "audience_id": "newsletter"
       },
@@ -168,6 +186,23 @@
             "measure": 1
           }
         }
+      ]
+    },
+    {
+      "id": "schedule-issue",
+      "tool": "mango.issues.schedule",
+      "args": {
+        "campaign_id": { "$from": "draft-issue", "pointer": "/campaign_id" },
+        "revision_id": { "$from": "draft-issue", "pointer": "/revision_id" },
+        "saved_at": { "$from": "draft-issue", "pointer": "/saved_at" },
+        "audience_id": { "$from": "draft-issue", "pointer": "/audience/id" },
+        "review_digest": { "$from": "draft-issue", "pointer": "/review_digest" }
+      },
+      "target": { "kind": "campaign-revision", "id": { "$from": "draft-issue", "pointer": "/revision_id" } },
+      "expect": [
+        { "class": "commitment", "facts": { "measure": 0, "currency": "USD", "counterparty": "known" } },
+        { "class": "external", "facts": { "measure": 0, "counterparty": "known" } },
+        { "class": "live", "facts": { "measure": 1 } }
       ]
     },
     {

@@ -2,6 +2,7 @@ import {savedSenderRevisionGuard} from '@/core/features/settings/sender-persiste
 import {approvalAuthorityGuard} from '@/core/features/sender-verification/approval-authority';
 import {providerHoldGuard} from './provider-holds';
 import {reputationGuard} from './reputation-guard';
+import {scheduledAgentGuard} from './schedule-authority';
 
 // SQLite parses a flat AND chain as a left-deep tree. The final handoff embeds
 // the complete historical approval proof, so balance its surrounding predicates
@@ -27,6 +28,7 @@ export function recipientHandoffGuard(senderGuard: string, provider: string, rep
         AND fc.contact_identity_key = recipient_steps.contact_identity_key)`,
     `EXISTS (SELECT 1 FROM campaign_revisions av WHERE av.id = recipient_steps.revision_id
       AND ${savedSenderRevisionGuard('av')}
+      AND (av.approved_by_operator_id IS NOT NULL OR ${scheduledAgentGuard})
       AND COALESCE(json_extract(outbound_request_json, '$.content.from.name') || ' <' ||
         json_extract(outbound_request_json, '$.content.from.email') || '>',
         json_extract(outbound_request_json, '$.sender')) = av.sender_name || ' <' || av.from_email || '>')`,

@@ -155,6 +155,7 @@ export type QueueMessage = {
 export type LifecycleQueueBatch = { messages: QueueMessage[] };
 
 export type CampaignRevisionSnapshot = {
+  draftAudienceId?: string | null;
   revision: {
     dormancyPolicyJson?:string;
     utmPolicyJson?:string;

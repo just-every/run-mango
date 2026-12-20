@@ -4,12 +4,13 @@ export type PreparedBy = {agentName:string;forName:string|null;occurredAt:number
 export type CampaignAttribution = {
   campaignAuthor:AttributedOperator|null;
   preparedBy:PreparedBy|null;
+  scheduledBy?:PreparedBy;
   revisionApprover:AttributedOperator|null;
 };
 
 /** Historical profiles survive removal; native operator status grants no authority here. */
 export async function campaignAttribution(db:D1Database,campaignId:string,revisionId:string):Promise<CampaignAttribution> {
-  const [author,approver,agent]=await db.batch([
+  const [author,approver,agent,schedule]=await db.batch([
     db.prepare(`SELECT t.actor_id AS operatorId,o.display_name AS operatorName,t.occurred_at AS occurredAt
       FROM campaign_state_transitions t LEFT JOIN operators o ON o.id=t.actor_id
       WHERE t.campaign_id=? AND t.actor_type='operator' AND t.reason='draft-created'
@@ -21,8 +22,13 @@ export async function campaignAttribution(db:D1Database,campaignId:string,revisi
       FROM lifecycle_audit_entries a LEFT JOIN operators o ON o.id=json_extract(a.detail_json,'$.for')
       WHERE a.entity_type='campaign' AND a.entity_id=? AND a.action='agent.draft-prepared'
       ORDER BY a.occurred_at,a.id LIMIT 1`).bind(campaignId),
+    db.prepare(`SELECT json_extract(a.detail_json,'$.agent') AS agentName,o.display_name AS forName,a.occurred_at AS occurredAt
+      FROM campaign_approval_requests ar JOIN lifecycle_audit_entries a ON a.operation_key='approval:' || ar.idempotency_key
+      LEFT JOIN operators o ON o.id=ar.operator_id
+      WHERE ar.campaign_id=? AND ar.revision_id=? AND a.actor_type='agent' AND a.action='approved'`).bind(campaignId,revisionId),
   ]);
   return {campaignAuthor:(author.results[0] as AttributedOperator|undefined)??null,
     preparedBy:(agent.results[0] as PreparedBy|undefined)??null,
+    scheduledBy:schedule.results[0] as PreparedBy|undefined,
     revisionApprover:(approver.results[0] as AttributedOperator|undefined)??null};
 }
