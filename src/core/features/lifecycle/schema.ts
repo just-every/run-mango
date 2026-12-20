@@ -31,6 +31,7 @@ export const recipientSteps = sqliteTable(
     idempotencyKey: text('idempotency_key').notNull(),
     transportDisposition: text('transport_disposition').notNull(),
     skipReason: text('skip_reason'),
+    dispatchEligibility: text('dispatch_eligibility'),
     provider: text('provider'),
     providerMessageId: text('provider_message_id'),
     providerAcceptedAt: integer('provider_accepted_at', { mode: 'timestamp_ms' }),

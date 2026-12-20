@@ -4,7 +4,7 @@ import type { SenderLease } from '@/core/features/sender-verification/types';
 import type { Database } from '@/core/platform/db/client';
 import { ulid } from '@/core/shared/ids';
 
-import type { CampaignRevisionSnapshot, Channel, FrozenCandidate, ProviderFact } from './types';
+import type { CampaignRevisionSnapshot, Channel, DispatchExclusion, FrozenCandidate, ProviderFact } from './types';
 
 type Row = Record<string, unknown>;
 
@@ -250,6 +250,7 @@ export function createRecipientLifecycleRepository(database: Database) {
       const senderGuard = senderLease ? leaseGuard : '0';
       const statements = [client.prepare(
         `UPDATE recipient_steps SET transport_disposition = 'handoff-unknown', provider = COALESCE(?, provider), provider_credential_digest=?,
+           dispatch_eligibility = CASE WHEN channel='email' THEN COALESCE(dispatch_eligibility,'eligible') END,
            handoff_started_at = ?, first_attempt_at=COALESCE(first_attempt_at,?), attempt_count=attempt_count+1,
            reconcile_until=CASE WHEN ?>0 THEN MIN(COALESCE(reconcile_until,?),?) ELSE reconcile_until END,
            last_error_code = CASE WHEN ? = 'sendgrid' THEN 'uncertain' ELSE last_error_code END, updated_at = ?
@@ -322,12 +323,13 @@ export function createRecipientLifecycleRepository(database: Database) {
       return client.prepare('SELECT * FROM campaign_revisions WHERE id = ?').bind(revisionId).first<Row>();
     },
 
-    async markSkipped(id: string, leaseToken: string, reason: string, now: Date, detail: string | null = null) {
+    async markSkipped(id: string, leaseToken: string, reason: string, now: Date, detail: string | null = null, exclusion: DispatchExclusion | null = null) {
       await client.prepare(
         `UPDATE recipient_steps SET transport_disposition = 'skipped', skip_reason = ?, terminal_at = ?,
+           dispatch_eligibility = CASE WHEN channel='email' THEN COALESCE(dispatch_eligibility,?) END,
            lease_token = NULL, lease_expires_at = NULL, updated_at = ?, last_error_detail = COALESCE(?,last_error_detail)
          WHERE id = ? AND lease_token = ? AND transport_disposition IN ('queued', 'handoff-unknown')`,
-      ).bind(reason, now.getTime(), now.getTime(), detail, id, leaseToken).run();
+      ).bind(reason, now.getTime(), exclusion, now.getTime(), detail, id, leaseToken).run();
     },
 
     async deferRecipient(id: string, leaseToken: string, retryAt: Date, reason: string, now: Date) {

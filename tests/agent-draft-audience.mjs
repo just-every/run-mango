@@ -60,10 +60,12 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   // The same empty newsletter audience can be implicit or explicitly selected.
   const before = await call('mango.issues.review', campaign)
   assert.deepEqual(before.audience, draft.audience)
+  assert.deepEqual(before.draft_receipts, [{ id: draft.receipt_id, saved_at: draft.saved_at, status: 'unchanged' }])
   const selected = await call('mango.issues.draft', { ...campaign, audience_id: newsletter.id, idempotency_key: randomUUID() })
   const confirmed = await call('mango.issues.review', campaign)
   assert.deepEqual(selected.audience, { ...newsletter, selection_recorded: true, ...zero })
   assert.deepEqual(confirmed.audience, selected.audience)
+  assert.deepEqual(confirmed.draft_receipts.map(r => r.status), ['unchanged', 'superseded'])
   assert.equal(confirmed.revision_id, draft.revision_id)
   assert.equal(confirmed.subject, issueBody.subject)
   assert.equal(confirmed.state, 'draft')
@@ -82,6 +84,7 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   const targeted = await native(reviewPath, 200)
   assert.equal(targeted.revision.emailBody, original.revision.emailBody)
   assert.deepEqual(targeted.steps, original.steps)
+  assert.deepEqual(targeted.draftReceipts.map(r => r.status), ['unchanged', 'superseded', 'superseded'])
 
   // A saved segment supplies rules by value. Deleting it cannot retarget this draft.
   await native(`/api/audience/segments/${saved.id}`, 200, { method: 'DELETE' })
@@ -128,6 +131,52 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.equal(receipt.state, 'cancelled')
   assert.equal(receipt.next_send_at, null)
   assert.equal(receipt.results, undefined)
+  // Same subject and revision throughout. A retry cannot reinstate an older proposal.
+  const first = await call('mango.issues.draft', { ...issueBody, idempotency_key: randomUUID() })
+  const target = { campaign_id: first.campaign_id }
+  const changed = { ...target, ...issueBody, body_html: '<p>Private synthetic copy', idempotency_key: randomUUID() }
+  const second = await call('mango.issues.draft', changed)
+  const read = async () => (await call('mango.issues.review', target)).draft_receipts
+  assert.deepEqual((await read()).map(r => r.status), ['unchanged', 'superseded'])
+  const timed = await call('mango.issues.draft', { ...changed, send_at: '2035-06-12T09:00', idempotency_key: randomUUID() })
+  assert.equal(timed.revision_id, first.revision_id)
+  assert.deepEqual(await call('mango.issues.draft', changed), second)
+  const db = await database('DB')
+  const evidence = await db.prepare('SELECT detail_json FROM lifecycle_audit_entries WHERE id=?').bind(second.receipt_id).first()
+  assert.doesNotMatch(evidence.detail_json, /Private synthetic|emailStatus|<p>/)
+  await db.prepare(`INSERT INTO lifecycle_audit_entries
+    SELECT 'old-save','old-operation',entity_type,entity_id,action,actor_type,actor_id,
+      json_remove(detail_json,'$.proposal'),occurred_at-1,created_at-1 FROM lifecycle_audit_entries WHERE id=?`).bind(first.receipt_id).run()
+  const failed = await tool('mango.issues.draft', { ...changed, body_html: 'x'.repeat(105000), idempotency_key: randomUUID() })
+  assert.equal(failed.result?._meta?.['com.runeditrun/error']?.field, 'body_html')
+  const comparison = await read()
+  assert.deepEqual(comparison.map(r => r.id), [timed.receipt_id, second.receipt_id, first.receipt_id, 'old-save'])
+  assert.deepEqual(comparison.map(r => r.status), ['unchanged', 'superseded', 'superseded', 'unknown'])
+  assert.deepEqual((await native('/api/campaigns/' + first.campaign_id + '/review', 200)).draftReceipts, comparison)
+  await native('/api/campaign-revisions/' + first.revision_id, 200, { method: 'PATCH', body: JSON.stringify({ preheader: 'Owner edit' }) })
+  assert.deepEqual((await read()).map(r => r.status), ['superseded', 'superseded', 'superseded', 'unknown'])
+  assert.deepEqual(await db.prepare('SELECT detail_json FROM lifecycle_audit_entries WHERE id=?').bind(second.receipt_id).first(), evidence)
+  console.log('Mango owner and agent read 1 unchanged, 2 superseded and 1 unknown save. Owner edit left 3 superseded and 1 unknown.')
+  // Concurrent writers may serialize or lose the draft guard. Only committed saves get receipts.
+  const [agent, owner] = await Promise.all([
+    tool('mango.issues.draft', { ...changed, body_html: '<p>Concurrent edit</p>', idempotency_key: randomUUID() }),
+    request(origin + '/api/campaign-revisions/' + first.revision_id, { method: 'PATCH',
+      headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ preheader: 'Concurrent owner' }) }),
+  ])
+  assert.ok([200, 409].includes(owner.status))
+  await owner.body?.cancel()
+  const after = await call('mango.issues.review', target)
+  const raced = agent.result.structuredContent
+  if (raced?.saved) {
+    const [latest] = after.draft_receipts
+    assert.equal(after.draft_receipts.length, 5)
+    assert.equal(latest.id, raced.receipt_id)
+    assert.equal(latest.status, latest.saved_at === after.saved_at ? 'unchanged' : 'superseded')
+  } else {
+    assert.equal(owner.status, 200)
+    assert.equal(agent.result._meta['com.runeditrun/error'].field, 'campaign_id')
+    assert.equal(after.draft_receipts.length, 4)
+  }
   await verifyConfirmedOptIns({ tool, database })
   await verifySignupAudience({ request, origin, cookie, tool, database, mail, email })
   console.log('Mango distinguished a saved newsletter choice from the default with zero eligible recipients and no postal address. A stale discard was refused and discarded content stayed in history.')

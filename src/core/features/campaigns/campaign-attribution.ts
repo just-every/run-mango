@@ -17,8 +17,8 @@ export async function campaignAttribution(db:D1Database,campaignId:string,revisi
     db.prepare(`SELECT r.approved_by_operator_id AS operatorId,o.display_name AS operatorName,r.approved_at AS occurredAt
       FROM campaign_revisions r LEFT JOIN operators o ON o.id=r.approved_by_operator_id
       WHERE r.id=? AND r.campaign_id=? AND r.approved_by_operator_id IS NOT NULL`).bind(revisionId,campaignId),
-    db.prepare(`SELECT json_extract(a.detail_json,'$.agent') AS agentName,o.display_name AS forName,a.occurred_at AS occurredAt
-      FROM lifecycle_audit_entries a LEFT JOIN operators o ON o.id=json_extract(a.detail_json,'$.for')
+    db.prepare(`SELECT CASE WHEN json_valid(a.detail_json) THEN json_extract(a.detail_json,'$.agent') END AS agentName,o.display_name AS forName,a.occurred_at AS occurredAt
+      FROM lifecycle_audit_entries a LEFT JOIN operators o ON o.id=CASE WHEN json_valid(a.detail_json) THEN json_extract(a.detail_json,'$.for') END
       WHERE a.entity_type='campaign' AND a.entity_id=? AND a.action='agent.draft-prepared'
       ORDER BY a.occurred_at,a.id LIMIT 1`).bind(campaignId),
   ]);

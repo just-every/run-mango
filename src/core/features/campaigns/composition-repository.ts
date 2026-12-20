@@ -1,3 +1,5 @@
+import { compareReceipts, receiptInsert, receiptQuery, type AgentSave } from './draft-receipt';
+import { draftStepSettings } from './reuse-schema';
 import {assertReusableDraft} from './reusable-block-draft-guard';
 import { ulid } from '@/core/shared/ids';
 import { savedEmailSize } from './saved-email-size';
@@ -83,7 +85,7 @@ const emailSlot = `c.state = 'draft' AND r.state = 'draft' AND c.active_revision
       )))`;
 
 export function createCampaignCompositionRepository(database: Database, sizeOptions: EmailSizeOptions = {}) {
-  async function read(revisionId: string) {
+  async function read(revisionId: string, review = false) {
     const reads = await Promise.allSettled([
       database.batch([
         database.select({
@@ -94,6 +96,8 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         }).from(campaignRevisions).where(eq(campaignRevisions.id, revisionId)),
         database.select().from(campaignSteps).where(eq(campaignSteps.revisionId, revisionId)).orderBy(asc(campaignSteps.sequence)),
         database.select().from(campaignRevisionLinks).where(eq(campaignRevisionLinks.revisionId, revisionId)).orderBy(asc(campaignRevisionLinks.sequence)),
+        database.select().from(draftStepSettings).where(eq(draftStepSettings.revisionId, revisionId)),
+        ...(review ? [receiptQuery(database, revisionId)] : []),
       ]),
       database.query.campaignAudiences.findFirst({
         where: eq(campaignAudiences.revisionId, revisionId),
@@ -109,9 +113,8 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       if (result.status === 'rejected') throw result.reason;
       return result.value;
     };
-    const [[revision],steps,links] = value(reads[0]);
+    const [[revision],steps,links,[pending],receipts] = value(reads[0]);
     if (!revision) return undefined;
-    const pending = await database.$client.prepare('SELECT settings_json FROM campaign_draft_step_settings WHERE revision_id=?').bind(revisionId).first<{settings_json:string}>();
     const audience = value(reads[1]), projection = value(reads[2]);
     const audienceChannelCounts = value(reads[3]).map(row => row.count);
 
@@ -121,7 +124,8 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       ? {...step,whyThisTime:'',claimsUnavailable:unavailableTimingClaim} : step);
 
     return {
-      revision: withDerivedAudience({...revision,hasSponsorship: Boolean(revision.hasSponsorship),stepSettings: pending ? JSON.parse(pending.settings_json) as import('./reuse-service').UnscheduledStep[] : [],exclusionRulesJson:projection?.exclusionRulesJson??revision.exclusionRulesJson}),
+      revision: withDerivedAudience({...revision,hasSponsorship: Boolean(revision.hasSponsorship),stepSettings: pending ? JSON.parse(pending.settingsJson) as import('./reuse-service').UnscheduledStep[] : [],exclusionRulesJson:projection?.exclusionRulesJson??revision.exclusionRulesJson}),
+      ...(receipts ? { draftReceipts: await compareReceipts(receipts, revision, steps, pending?.settingsJson ?? null) } : {}),
       steps: displayedSteps,
       links,
       ...campaignReviewSnapshot(revision, steps, audience&&projection?{...audience,exclusions:projection.exclusionsJson(audience.exclusions)}:audience, audienceChannelCounts),
@@ -140,27 +144,29 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         }>();
       return results;
     },
-    async editable(campaignId:string) {
+    async editable(campaignId:string, review = false) {
       // An active draft remains the editor's authority even if historical draft
       // copies exist. Approved campaigns instead expose their latest replacement.
       const row=await database.$client.prepare(`SELECT r.id FROM campaign_revisions r JOIN campaigns c ON c.id=r.campaign_id
         WHERE r.campaign_id=? AND r.state='draft'
         ORDER BY CASE WHEN r.id=c.active_revision_id THEN 0 ELSE 1 END,r.version DESC LIMIT 1`).bind(campaignId).first<{id:string}>();
-      return row?read(row.id):undefined;
+      return row?read(row.id, review):undefined;
     },
     editSchedule:(campaignId:string,composition:DraftComposition,operatorId:string)=>editSchedule(database,campaignId,composition,operatorId,sizeOptions),
-    createDraft: (composition: DraftComposition, operatorId: string, draftAudienceId?: string) => createDraft(database, composition, operatorId, undefined, sizeOptions, undefined, draftAudienceId),
+    createDraft: (composition: DraftComposition, operatorId: string, save?: AgentSave) => createDraft(database, composition, operatorId, undefined, sizeOptions, undefined, save),
 
     async saveDraft(id: string, composition: DraftComposition, updatedAt: Date, deferRead = false, actorId?: string,
-      sponsorship?: { booking: SponsorshipBooking; actorId: string }, draftAudienceId?: string) {
+      sponsorship?: { booking: SponsorshipBooking; actorId: string }, save?: AgentSave & { expectedAt: number }) {
       // Saving uses raw persisted authority, never the display-only claim projection.
       const storedRevision = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,id),
         extras:{
+          pending:sql<string|null>`(SELECT settings_json FROM campaign_draft_step_settings WHERE revision_id=${id})`.as('pending'),
           reusablePlacements:sql<string>`(SELECT COALESCE(json_group_array(json_object('position',u.position,'block_json',u.block_json)),'[]') FROM reusable_email_block_placements u WHERE u.target_kind='campaign' AND u.target_id=${id})`.as('reusable_placements'),
           bookedSponsor:sql<string | null>`(SELECT json_object('id', id, 'name', sponsor_name) FROM newsletter_sponsorships
             WHERE campaign_id=(SELECT campaign_id FROM campaign_revisions WHERE id=${id}))`.as('booked_sponsor'),
         }});
       if (!storedRevision) return { kind: 'not_found' as const };
+      if (save && storedRevision.updatedAt.getTime() !== save.expectedAt) return {kind:'stale_revision' as const};
       if (sponsorship && storedRevision.bookedSponsor) return { kind: 'slot_booked' as const };
       if (storedRevision.state !== 'draft') return { kind: 'not_draft' as const };
       const bookingId = sponsorship ? ulid(updatedAt.getTime()) : undefined;
@@ -178,7 +184,7 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         composition.links===undefined && composition.emailBody===undefined
           ? database.select().from(campaignRevisionLinks).where(eq(campaignRevisionLinks.revisionId,id)).orderBy(asc(campaignRevisionLinks.sequence))
           : [],
-        composition.steps===undefined?[]:database.select().from(campaignSteps).where(eq(campaignSteps.revisionId,id)),
+        composition.steps===undefined && !save ? [] : database.select().from(campaignSteps).where(eq(campaignSteps.revisionId,id)).orderBy(asc(campaignSteps.sequence)),
       ]);
 
       composition = normalizeAuthoredContent({...composition, emailBody:composition.emailBody ?? storedRevision.emailBody, links:composition.links ?? (composition.emailBody !== undefined ? [] : storedLinks.map(({label,destinationUrl})=>({label,destinationUrl})))});
@@ -292,10 +298,20 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       }
       const audienceChanged = composition.inclusionRuleJson !== storedRevision.inclusionRuleJson
         || composition.exclusionRulesJson !== storedRevision.exclusionRulesJson;
-      const update = revisionUpdate(composition, updatedAt, id, storedRevision.updatedAt, actorId,
-        draftAudienceId ?? (audienceChanged ? null : undefined));
+      const audienceId = save?.audienceId ?? (audienceChanged ? null : undefined);
+      const update = revisionUpdate(composition, updatedAt, id, storedRevision.updatedAt, actorId, audienceId);
       const updateIndex = statements.length;
       prepare(update.sql + bookingGuard, ...update.values);
+      if (save) {
+        // Immediately follow the guarded UPDATE so changes() belongs to this save.
+        const revision = { ...storedRevision, ...composition, lastEditorOperatorId: actorId,
+          draftAudienceId: audienceId === undefined ? storedRevision.draftAudienceId : audienceId,
+          updatedAt: new Date(Math.max(save.expectedAt + 1, updatedAt.getTime())) };
+        const { statement } = await receiptInsert(database, save, revision, composition.steps ?? storedSteps,
+          composition.steps ? null : storedRevision.pending, true);
+        const insert = statement.toSQL();
+        prepare(insert.sql, ...insert.params);
+      }
       if (sponsorship) {
         prepare(`INSERT INTO newsletter_sponsorships(id,campaign_id,revision_id,sponsor_name,booked_by,booked_at)
           SELECT ?,?,?,?,?,? WHERE changes() = 1`,

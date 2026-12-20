@@ -23,12 +23,16 @@ export function newsletterDesk(platform: Platform) {
     authoring,
     reviewUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/review`,
     /** Runs the draft's approval checks, as saving it on the review page does, and says what stops a send. */
-    async review(campaignId: string) {
+    async review(campaignId: string, receiptId?: string) {
       const editable = await services.campaignService.campaignDetail(campaignId, true)
       if (!editable?.revision) return null
       const { revision } = editable
+      const receipts = editable.draftReceipts ?? []
+      if (receiptId && !receipts.some(r => r.id === receiptId && r.saved_at === revision.updatedAt.getTime() && r.status === 'unchanged')) {
+        return { note: 'The issue changed after saving. Review the current draft again.' }
+      }
       const base = { campaign_id: campaignId, tracking_enabled: revision.trackingEnabled, name: revision.name, state: editable.campaign.state, review_url: `${origin}/app/campaigns/${campaignId}/review` }
-      if (revision.state !== 'draft') return { ...base, ready_to_approve: false, checks_passed: 0, blockers: [], advisories: [], note: 'Only a draft is reviewed; this campaign is no longer a draft.' }
+      if (revision.state !== 'draft') return { ...base, ...(receiptId ? {} : { draft_receipts: receipts }), ready_to_approve: false, checks_passed: 0, blockers: [], advisories: [], note: 'Only a draft is reviewed; this campaign is no longer a draft.' }
       const [identity, counts] = await Promise.all([
         audienceIdentity(platform.database.$client, revision.draftAudienceId, revision),
         emailAudience({ ...revision, campaignId }),
@@ -38,7 +42,7 @@ export function newsletterDesk(platform: Platform) {
       const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)
         .map(check => ({ check: check.kind, says: approvalFindingDescription(check), ...(check.blocking ? { next_step: findingNextStep(check.kind) } : {}) }))
       const blockers = findings(check => check.blocking)
-      return { ...base, revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, postal_address_present: Boolean(revision.physicalAddress.trim()),
+      return { ...base, ...(receiptId ? {} : { draft_receipts: receipts }), revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, postal_address_present: Boolean(revision.physicalAddress.trim()),
         audience: { ...identity, selection_recorded: revision.draftAudienceId !== null, ...counts },
         ready_to_approve: blockers.length === 0,
         checks_passed: preview.checks.filter(check => check.status === 'passed' && !check.blocking).length,

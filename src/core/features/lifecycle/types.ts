@@ -46,8 +46,10 @@ export type FrozenCandidate = {
   }>>;
 };
 
+export type DispatchExclusion = 'permission' | 'membership' | 'other';
+
 export type EligibilityResult =
-  | { eligible: false; reason: string; retryAt?: Date }
+  | { eligible: false; reason: string; retryAt?: Date; exclusion?: DispatchExclusion }
   | {
       eligible: true;
       sourceGeneration: number;

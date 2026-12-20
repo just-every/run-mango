@@ -1,3 +1,4 @@
+import type { AgentSave } from './draft-receipt';
 import { productConfig } from '@/ext/config';
 import type { CampaignFilters } from './result-model';
 import { summarizeAudienceRules, withDerivedAudience } from './audience-summary';
@@ -23,7 +24,7 @@ export function createCampaignService(
 ) {
   async function campaignDetail(id: string, preferEditable = false) {
     const [campaignRead, editableRead] = await Promise.allSettled([
-      repository.getCampaign(id), preferEditable ? compositionRepository.editable(id) : undefined,
+      repository.getCampaign(id), preferEditable ? compositionRepository.editable(id, true) : undefined,
     ]);
     if (campaignRead.status === 'rejected') throw campaignRead.reason;
     const campaign = campaignRead.value;
@@ -31,7 +32,7 @@ export function createCampaignService(
     if (editableRead.status === 'rejected') throw editableRead.reason;
     const editable = editableRead.value;
     const composition = editable ?? (campaign.activeRevisionId
-      ? await compositionRepository.read(campaign.activeRevisionId)
+      ? await compositionRepository.read(campaign.activeRevisionId, preferEditable)
       : undefined);
     if (!composition) {
       return {
@@ -145,8 +146,8 @@ export function createCampaignService(
       return { ...detail, checks, smsPreview, blockedHosts: blockedHosts ?? [], blockers: blockers.filter(blocker=>required.has(blocker.kind)) };
     },
 
-    updateDraft(id: string, composition: DraftComposition, deferRead: boolean, actorId: string, draftAudienceId?: string) {
-      return compositionRepository.saveDraft(id, composition, new Date(), deferRead, actorId, undefined, draftAudienceId);
+    updateDraft(id: string, composition: DraftComposition, deferRead: boolean, actorId: string, save?: AgentSave & { expectedAt: number }) {
+      return compositionRepository.saveDraft(id, composition, new Date(), deferRead, actorId, undefined, save);
     },
 
     async approvalBlockers(id: string) {
