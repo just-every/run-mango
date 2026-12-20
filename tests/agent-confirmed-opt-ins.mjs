@@ -131,7 +131,10 @@ async function verifySignupCohorts(db, tool, window, start) {
     const cohorts = answer.result.structuredContent.signup_cohorts
     assert.equal(cohorts.status, 'complete')
     assert.ok(!/optin-|@|Synthetic sender/.test(JSON.stringify(cohorts)))
-    return cohorts.rows
+    const ids = cohorts.rows.map(row => row.audience_id)
+    assert.ok(ids.every(id => typeof id === 'string' && id.length > 0))
+    assert.equal(new Set(ids).size, ids.length)
+    return cohorts.rows.map(({ audience_id, ...counts }) => counts)
   }
   const rows = await report()
   const base = { list: 'newsletter', confirmed_by: 'confirmation_link', confirmed: 1, engaged: 0, automated_only: 0, opted_out: 0 }

@@ -1,3 +1,4 @@
+import { describeSignupCohort } from '../../audience/signup-cohort';
 import {useResource} from '@/core/app/client/lib/use-resource';
 import {propertyComparisons} from '@/core/features/audience/properties/comparison';
 import type {PropertyDefinition} from '@/core/features/audience/properties/types';
@@ -22,6 +23,7 @@ export function PredicateFields({predicate,onChange,label}: {predicate:Predicate
   const date=definition?.type==='date',relative=['within_last','not_within_last'].includes(predicate.comparator);
   const boolean=definition?.type==='boolean'||predicate.sourceType==='contact'&&booleans.includes(predicate.field);
   const numeric=relative||definition?.type==='money'||definition?.type==='number'||numericFields.includes(predicate.field)||['gt','gte','lt','lte'].includes(predicate.comparator);
+  if (predicate.signupCohort) return <p>{describeSignupCohort(predicate.signupCohort)}. Current consent still applies.</p>;
   if(predicate.sourceType==='campaign'&&predicate.field==='followup')return <p>Saved non-engagement audience. Its source campaign and cutoff are shown above. Current consent and frequency protections still apply.</p>;
   return <div className="rule-editor-group"><div className="rule-editor-row">
     <label>{label} field<select aria-label={`${label} field`} value={`${predicate.sourceType}:${predicate.field}`} onChange={event=>{

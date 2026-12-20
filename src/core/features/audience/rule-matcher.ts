@@ -1,3 +1,4 @@
+import type { PreferenceCampaign } from './preference-eligibility';
 import {matchesProperty} from './properties/comparison';
 import {rfmRuleValue} from '@/core/features/insights/retention';
 import {flattenPredicates,type AudiencePredicate,type ExclusionRule,type InclusionGroup} from '@/core/features/lifecycle/rules';
@@ -10,10 +11,10 @@ import {distanceBetweenZipsMiles} from './geo';
 type Repository=ReturnType<typeof createAudienceRepository>;
 type Store=Pick<ReturnType<typeof createStoreService>,'sourceRecords'|'sourceActivities'>;
 const dayMs=86_400_000;
-type ChannelEvidence={consents:Array<{category:string}>}|undefined;
+type ChannelEvidence={destination:string;consents:Array<{category:string;brandOrLegalSender:string}>}|undefined;
 
 /** Caches only within one review/handoff; no membership survives a fact change. */
-export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>,campaignId?:string) {
+export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>,campaignId?:string,campaign?:PreferenceCampaign) {
   const sourceCache=new Map<string,ReturnType<Store['sourceRecords']>>();
   const activityCache=new Map<string,ReturnType<Store['sourceActivities']>>();
   let rfm:ReturnType<Repository['segmentRfm']>|undefined;
@@ -25,8 +26,13 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
       if(p.field==='property')return profile.fields[p.property!];
       return profile.tags;
     }
-    if(p.field==='consent'||p.field==='topic') {
+    if(p.field==='consent'||p.field==='topic'||p.field==='signupCohort') {
       const evidence=await channelEvidence(id,p.channel!);
+      if (p.field === 'signupCohort' || p.signupCohort) {
+        if (!p.signupCohort || !evidence || (campaign && campaign.messageCategory !== p.topicId)) return false;
+        if (!evidence.consents.some(item => item.category === p.topicId && (!campaign || item.brandOrLegalSender === campaign.senderName))) return false;
+        return repository.matchesSignupCohort(p.signupCohort, id, evidence.destination);
+      }
       return Boolean(evidence&&(p.field==='consent'||evidence.consents.some(item=>item.category===p.topicId)));
     }
     if(p.field==='clicked')return repository.segmentClicked(id,p.channel!,new Date(now.getTime()-p.lookbackDays!*dayMs),now);

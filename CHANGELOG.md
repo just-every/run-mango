@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.22 — 2026-12-20
+
+Preview a signup cohort from mango.newsletter.report with mango.audiences.list, save it with mango.issues.draft and check it with mango.issues.review. Drafts retain the list, source, confirmation method and UTC window. Current consent and eligibility still apply. These actions neither approve nor send.
+
+No migrations. Follow OPERATIONS.md under Hosted Worker recovery and Signup cohorts across Worker versions before any v0.5.21 reader serves traffic or jobs. Stop writers, approvals and scheduling, drain changes and inspect every campaign and both rule trees. The original ffc30f4d format can expand to an entire topic. Review and discard affected legacy drafts with owner authorization, confirm cancellation and repeat discovery. Stop on uncertainty or active work. Leave newer unavailable cohorts untouched and suspend reuse until all readers support them. Preserve D1, queues, history, the migration ledger, grants and retirement enforcement.
+
 ## 0.5.21 — 2026-12-20
 
 Read `signup_cohorts` in `mango.newsletter.report` to compare confirmed readers by list and signup source. Compare counts of later human clickers, with separate counts for scanner-only activity and current opt-outs. Missing or conflicting origins stay unknown. The confirmation window applies only to cohorts. Later clicks count across issues through the report time.

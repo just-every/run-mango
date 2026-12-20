@@ -1,9 +1,11 @@
+import { describeSignupCohort } from '../audience/signup-cohort';
 import { parseStructuredRules, type InclusionGroup, type InclusionRule } from '../lifecycle/rules';
 import { audienceRuleComparisons, audienceRuleFieldLabel, campaignActivityLabels } from './audience-rule-labels';
 
 type Predicate = InclusionRule['predicates'][number];
 
 function describeCondition(predicate: Predicate): string {
+  if (predicate.signupCohort) return describeSignupCohort(predicate.signupCohort);
   if (predicate.sourceType === 'campaign' && predicate.activity) {
     const activity = campaignActivityLabels[predicate.activity];
     if (predicate.field === 'recentActivity') {

@@ -1,10 +1,11 @@
+import { signupCohortSchema } from '../audience/signup-cohort';
 import { z } from 'zod';
 
 const comparator = z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'in', 'on', 'before', 'after', 'within_last', 'not_within_last']);
 const sourceType = z.enum(['campaign', 'contact', 'customer', 'product', 'variant', 'inventory', 'order', 'refund', 'cart', 'browsing']);
 const ruleValue = z.union([z.string(), z.number(), z.boolean(), z.array(z.string().min(1)).min(1)]);
 export const eventFilterSchema = z.object({field:z.string().min(1).max(160),comparator,value:ruleValue});
-export const contactRuleFields = ['id','email','displayName','emailStatus','smsStatus','property','tags','usState','zip','distanceMiles','consent','topic','clicked','paidMember',
+export const contactRuleFields = ['id','email','displayName','emailStatus','smsStatus','property','tags','usState','zip','distanceMiles','consent','topic','signupCohort','clicked','paidMember',
   'rfmStage','rfmRecencyDays','rfmRecencyScore','rfmFrequency','rfmFrequencyScore','rfmMonetaryScore','rfmMonetaryMinor'] as const;
 export const campaignActivities = ['sent', 'delivered', 'clicked', 'did-not-click', 'clicked-link'] as const;
 export const recentCampaignActivities = ['sent', 'clicked', 'did-not-click'] as const;
@@ -19,6 +20,7 @@ const predicate = z.object({
   filters:z.array(eventFilterSchema).max(20).optional(),
   property:z.string().trim().min(1).max(160).optional(),
   channel:z.enum(['email','sms']).optional(),
+  signupCohort: signupCohortSchema.optional(),
   topicId:z.string().trim().min(1).max(160).optional(),
   originZip:z.string().regex(/^\d{5}$/).optional(),
   currency:z.string().regex(/^[A-Z]{3}$/).optional(),
@@ -30,6 +32,10 @@ const predicate = z.object({
 }).superRefine((value, context) => {
   const issue=(message:string)=>context.addIssue({code:'custom',message});
   if(['on','before','after','within_last','not_within_last'].includes(value.comparator)&&!(value.sourceType==='contact'&&value.field==='property'))issue('Date comparisons require a defined contact property.');
+  if (value.field === 'signupCohort' && !value.signupCohort) issue('Choose a signup cohort.');
+  if (value.signupCohort && !(value.sourceType === 'contact' && (value.field === 'signupCohort' || value.field === 'topic')
+    && value.topicId === value.signupCohort.list
+    && value.channel === 'email' && value.comparator === 'eq' && value.value === true)) issue('A signup cohort requires matching email topic consent.');
   const named = value.sourceType === 'campaign' && value.field === 'activity';
   const recent = value.sourceType === 'campaign' && value.field === 'recentActivity';
   const validId = typeof value.value === 'string' && value.value.trim() !== '' && value.value.length <= 160;

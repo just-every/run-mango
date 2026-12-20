@@ -52,6 +52,40 @@ This supersedes earlier Mango rollback instructions, including those in signed r
 
 Discarded campaigns stay cancelled. A Worker return must never rewind campaign history or replay sends. Local restore drills in an empty checkout are separate.
 
+#### Signup cohorts across Worker versions
+
+New drafts use a dedicated `signupCohort` contact field. Workers that predate it
+reject that condition and report unavailable counts. Leave those drafts alone
+until a supporting Worker serves them again. Never replace an unavailable rule
+with the newsletter list.
+
+The original cohort writer (`ffc30f4d`) stored `signupCohort` on a `topic`
+condition. A pre-cohort Worker can silently count that entire topic. Upgrading
+does not rewrite stored revisions. Before a pre-cohort Worker can serve any
+requests or jobs, including during a mixed rollout, take these steps on the
+cohort-aware installation.
+
+1. Stop other draft writers, approvals and scheduling. Keep older readers out
+   and drain in-flight changes. Follow the recovery checks above and preserve
+   a private backup. Do not mix the original writer with pre-cohort readers.
+2. As the owner, call `GET /api/campaigns` without filters. For every returned
+   campaign ID call `GET /api/campaigns/{id}/review`. Inspect the revision's
+   `draftAudienceId` for a `signup:` prefix and parse both `inclusionRuleJson`
+   and `exclusionRulesJson` for `signupCohort` anywhere, including nested groups.
+   Check both even when no ID is recorded. The newsletter report only lists
+   recent issues. Stop on unreadable rules, mismatches, or affected scheduled,
+   paused or in-flight work. Keep historical and discarded revisions closed.
+3. For each affected legacy draft, obtain owner authorization, then call
+   `mango.issues.review` with `campaign_id`. Verify the exact revision and
+   selection. Call `mango.issues.discard` with its current `campaign_id`,
+   `revision_id`, `saved_at` and a fresh `idempotency_key`. Stop on conflict,
+   sponsorship or refusal. Verify campaign state `cancelled`, revision state
+   `discarded` and absence from `GET /api/campaigns?state=draft`.
+4. Repeat discovery before any supported recovery. Keep cohort authoring and
+   reuse of old revisions, templates and segments suspended on unsupported
+   Workers. Resume only after all readers support the rules and fresh review
+   confirms the scope. Never rewind storage to reopen discarded work.
+
 ### Deploy Mango
 
 `rer deploy --environment production --dry-run` validates/builds locally without provider requests. The pinned rer deploy command provisions the Worker, automatically claims the first owner through native bootstrap, then removes the one-time setup token from the Worker. Mango forwards the managed-owner contract to rer, so rer owns the first claim and token retirement. Repeat deployment keeps the existing owner. These are the deploy command responsibilities; local dry-run evidence does not certify hosted provisioning, owner claim, token retirement or provider delivery. The following recipe supplies the actual deploy inputs for Free and Assisted hosting with your own provider; Managed hosting supplies its relay mail configuration through Run Edit Run. No separate owner claim command is required.
