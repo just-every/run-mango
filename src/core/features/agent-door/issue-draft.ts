@@ -6,7 +6,6 @@ import { ReusableBlockError } from '@/core/features/campaigns/reusable-block-mod
 import { EmailTooLargeError } from '@/core/features/campaigns/email-size'
 import { MobileEmailError } from '@/core/features/campaigns/email-mobile'
 import { UnsettledEmailBodyError } from '@/core/features/campaigns/authoring-content'
-import { recordActivity } from '@/core/features/auth/activity-record'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { signupAudienceId, signupCohortInput, signupRules, signupSelection } from './signup-audience.ts'
 import { draftAudience } from './issue-audiences.ts'
@@ -88,23 +87,21 @@ export function issueDraft(desk: () => NewsletterDesk) {
       const draft = composition(args, ctx.agent.name, audience ?? {})
       await work.loadSender()
       let campaignId: string
-      let subject = draft.emailSubject
+      const save = { id: crypto.randomUUID(), agent: ctx.agent.name, agentId: ctx.agent.id, operationId: ctx.operationId, audienceId }
       if (typeof args.campaign_id === 'string') {
         const editable = await work.services.campaignService.campaignDetail(args.campaign_id, true)
         if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No draft has this campaign_id. Leave it out to start a new draft.')
         if (audience && !cohort && editable.revision.draftAudienceId?.startsWith('signup:')) draft.messageCategory = 'newsletter'
-        subject ??= editable.revision.emailSubject
         // As on the review page: a draft written before the postal address was saved takes it from Settings.
         const address = work.authoring.defaults().sender.physicalAddress
         const saved = await bodySaved(work.services.campaignService.updateDraft(editable.revision.id,
-          { ...draft, ...(draft.emailBody !== undefined && address && !editable.revision.physicalAddress.trim() ? { physicalAddress: address } : {}) }, true, ctx.person.id, audienceId))
+          { ...draft, ...(draft.emailBody !== undefined && address && !editable.revision.physicalAddress.trim() ? { physicalAddress: address } : {}) }, true, ctx.person.id, { ...save, expectedAt: editable.revision.updatedAt.getTime() }))
         if (saved.kind !== 'written') throw refused('campaign_id', saved.kind === 'stale_revision' ? 'The draft changed while saving; call again.' : 'This draft can no longer be changed here; the owner can open it.')
         campaignId = args.campaign_id
-      } else campaignId = (await bodySaved(work.authoring.create(draft, ctx.person.id, audienceId))).campaignId
-      // The owner's desk, review page and Activity say which agent drafted it and for whom (truthful attribution).
-      await recordActivity(ctx.db, { key: `agent-draft:${ctx.operationId}`, action: 'agent.draft-prepared', entityType: 'campaign', entityId: campaignId,
-        actorType: 'agent', actorId: ctx.agent.id, detail: { agent: ctx.agent.name, for: ctx.person.id, subject } })
-      return { result: { saved: true, waiting_for: 'the owner, on the Decision Desk under "Waiting for approval"', ...await work.review(campaignId) } }
+      } else campaignId = (await bodySaved(work.authoring.create(draft, ctx.person.id, save))).campaignId
+      const review = await work.review(campaignId, save.id)
+      return { result: { saved: true, campaign_id: campaignId, receipt_id: save.id,
+        waiting_for: 'the owner, on the Decision Desk under "Waiting for approval"', ...review } }
     },
   })
 }

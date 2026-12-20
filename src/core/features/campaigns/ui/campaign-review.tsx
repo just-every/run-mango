@@ -344,6 +344,13 @@ export function CampaignReviewPage() {
       </header>
       {discarded ? <p className="action-notice" role="status">Draft discarded. The saved draft is in Campaigns history.</p> : null}
       <CampaignAttributionSummary attribution={data.attribution} version={revision.version}/>
+      {data.draftReceipts?.length ? <details>
+        <summary>Agent draft receipts ({data.draftReceipts.length})</summary>
+        <p>Compared with the saved draft. These receipts do not show approval or who could receive it.</p>
+        <ul>{data.draftReceipts.map(receipt => <li key={receipt.id}>
+          {new Date(receipt.saved_at).toISOString()} · {receipt.status} · <code>{receipt.id}</code>
+        </li>)}</ul>
+      </details> : null}
       {editable && blockingFindings.length ? <p id="approval-blocked-reason" className="notice-note" role="status">Approval blocked: {approvalFindingDescription(blockingFindings[0])}{blockingFindings.length > 1 ? ` Review all ${blockingFindings.length} blocking checks below.` : ''}</p> : null}
       {dirty ? <div className="unsaved-notice" role="status"><span>Unsaved changes. Save before approving.</span><button type="button" className="text-link" disabled={Boolean(busy)} onClick={() => {setDraft(savedDraft); setNotice(undefined);}}>Discard changes</button></div> : null}
       {notice ? <p ref={noticeRef} tabIndex={-1} className={noticeKind === 'success' ? 'action-notice' : 'inline-error'} role={noticeKind === 'success' ? 'status' : 'alert'}>{notice}</p> : null}

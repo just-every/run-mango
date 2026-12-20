@@ -1,3 +1,4 @@
+import type { AgentSave } from './draft-receipt';
 import {loadAnalyticsPolicy} from '@/core/features/settings/analytics-settings';
 import { savedEmailSize } from './saved-email-size';
 import { normalizeAuthoredContent } from './authoring-content';
@@ -42,7 +43,7 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       return {kind:'draft' as const,...await composition.createDraft({...defaults(),name:source.title,emailBody:source.emailBody,inclusionRuleJson:source.inclusionRuleJson},operatorId)};
     },
     defaults: () => ({timezone, sender:defaults()}),
-    create: (draft: DraftComposition, operatorId: string, draftAudienceId?: string) => composition.createDraft({...defaults(), ...draft}, operatorId, draftAudienceId),
+    create: (draft: DraftComposition, operatorId: string, save?: AgentSave) => composition.createDraft({...defaults(), ...draft}, operatorId, save),
     dismiss: async (id:string, operatorId:string, reason:string) => {
       if(!reason.trim()) return false;
       const repository=createProposalRepository(platform.database);

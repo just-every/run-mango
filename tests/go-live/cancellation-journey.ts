@@ -141,6 +141,8 @@ export async function cancellationJourney(page:Page,info:TestInfo) {
       const elapsed=performance.now()-started;
       expect(elapsed).toBeLessThanOrEqual(30000);
       expect(afterDetail.campaign.state).toBe('cancelled');
+      const comparison = await json(await site.call(`/api/campaigns/${campaign.campaignId}/results?eligibilityRevisionId=${campaign.revisionId}`, {cookie}), 200);
+      expect(comparison.steps[2]).toMatchObject({complete:false, checked:0, unknown:3, atDispatch:null, recordedAcceptances:0});
       expect(afterDetail.revision).toEqual(approved.revision);
       const expected=beforeReport.rows.map((row:any)=>unsent.some(unsent=>unsent.id===row.recipientStepId)
         ?{...row,disposition:'skipped',skipReason:'campaign-cancelled',reason:'campaign-cancelled'}:row);

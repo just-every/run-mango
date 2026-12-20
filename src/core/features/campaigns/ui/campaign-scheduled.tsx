@@ -1,3 +1,4 @@
+import { EmailEligibility } from '@/core/features/insights/ui/campaign-eligibility';
 import { SubjectTestSummary } from './subject-test-summary';
 import { CampaignRecurrence } from './campaign-recurrence';
 import {usePermissions} from '@/core/features/auth/ui/permissions';
@@ -24,7 +25,7 @@ import { overallResult } from './result-copy';
 import { ScheduledEnvelopeArt } from './scheduled-envelope-art';
 
 export function CampaignScheduledPage() {
-  const {can}=usePermissions();
+  const {can, role}=usePermissions();
   const formatDate = useDateFormatter();
   const { id } = useParams({ from: '/app/campaigns_/$id_/scheduled' });
   const { data, error, loading, reload } = useResource<CampaignDetail>(`/api/campaigns/${id}`);
@@ -80,6 +81,7 @@ export function CampaignScheduledPage() {
           result={results.steps.find(step => step.subjectTestResult)?.subjectTestResult}
           showOutcome={can('report.read')}
           closed={['cancelled', 'completed', 'failed', 'erasure-invalidated'].includes(data.campaign.state) || data.steps.every(step => Date.parse(step.sendByAt) <= Date.parse(results.asOf))} />}
+        {role === 'owner' && data.steps.some(step => step.channel === 'email') && <EmailEligibility key={data.revision.id} revision={data.revision} />}
         <StepResults awaitingFirstTick={data.scheduler?.state==='not-observed'} steps={data.steps} results={results} now={Math.max(now,Date.parse(results.asOf))} />
         {results.cancellable && can('campaign.send') ? <section className="panel cancellation-panel">
           <h2>Cancel remaining sends</h2>

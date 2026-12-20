@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.24 — 2026-12-20
+
+Open Agent draft receipts in campaign review or match receipt_id in mango.issues.review to see which saves still match the draft, even when the subject stayed the same. Older saves without evidence remain unknown. Owners can open Email eligibility on the schedule and results page to compare the approved count with each step’s dispatch checks, exclusions and recorded provider acceptances. Incomplete decisions leave the dispatch total unknown. Acceptance does not prove delivery.
+
+Follow OPERATIONS.md for hosted recovery, signup cohorts, dated reports and dispatch eligibility. Stop writers and scheduling, drain in-flight changes and back up the installation. After 0122 apply 0123_dispatch_eligibility.sql once before starting the Worker. Keep one writer. For supported recovery to v0.5.23, quiesce again and keep the expanded schema and current data. The earlier Worker ignores dispatch decisions and leaves gaps in new history. Retain Activity, consent, campaign scope, cancellations, handoff records, dated keys and original bodies, cursors, stores, grants, revocations, retirements, queues and migration ledgers. Never widen an audience, replay sends or backfill history.
+
 ## 0.5.23 — 2026-12-20
 
 Use mango.newsletter.report to see the sent revision, saved signup cohort and distinct accepted recipients. Check current eligibility separately with mango.audiences.list. Missing click evidence after erasure leaves the rate unknown. New managed signup reports use the UTC day of the first completed email confirmation across lists. Imported dates alone never qualify.
