@@ -176,10 +176,11 @@ owner-authorized sending connection. Use delivered mail for hosted owner
 sign-in and keep credentials and private contact data out of source and logs.
 
 Keep `agent-surface.json` aligned with the scope and effect of the native
-operation. The door's newsletter tools call the desk's own services: the
-report reads counts only, a drafted issue is a standard draft that waits on
-the owner's Decision Desk, and the review runs the review page's approval
-checks. Approving, scheduling and sending stay native owner actions. The owner
+operation. The newsletter tools use the desk's native services. Reports
+return counts, drafting has no delivery authority, and review runs the
+approval checks. Only a separate `mango.issues.schedule` call with
+`campaigns:send` can commit a reviewed issue through the agent door.
+Apply company policy and the native approval and dispatch gates. The owner
 reviews the Business policy and audit trail at `/agents`. Request scoped access
 through `rer business call app.access` with the paired installation and needed
 scopes, such as `reports:read`, `campaigns:write` and `campaigns:read`. Hold the short-lived credential in memory and

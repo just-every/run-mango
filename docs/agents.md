@@ -2,8 +2,9 @@
 
 Pair Mango through your Business as the installation owner. Connect your agent
 to `/mcp` on your Mango installation using its Business-issued credential, with
-the scopes of the tools it needs: `reports:read`, `campaigns:write`,
-`campaigns:read` and `setup:read`. The endpoint returns HTTP 401 and a
+only the scopes of the tools it needs. Sending requires a separate
+`campaigns:send` grant. Draft access alone cannot schedule mail.
+The endpoint returns HTTP 401 and a
 protected-resource metadata challenge until the client presents a valid
 credential. Review grants, policy and the audit trail at `/agents` while signed
 in as the owner.
@@ -17,6 +18,7 @@ in as the owner.
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
+| `mango.issues.schedule` | `campaigns:send` | Approves and schedules a reviewed issue | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
 | `mango.issues.discard` | `campaigns:write` | Discards an unscheduled draft | standard | CAMP-001, CAMP-002, SURFACE-002 |
 
 <!-- Tool table generated from agent-surface.json. -->
@@ -59,7 +61,90 @@ eligibility for the draft’s sender and each current destination. Opt-outs,
 suppressions and other exclusions can reduce the count. An erased signup
 cannot qualify a new reader using the same address. No step approves or sends.
 
-## Check a cohort after the owner sends
+## Schedule a ready issue
+
+Discover the tools with MCP `tools/list`. Send the following `tools/call`
+parameters to the paired installation. For an existing draft, start with
+review. For a new issue, choose an ID from `mango.audiences.list` with
+`{}` or use the cohort above. This example explicitly selects the whole
+newsletter list. Replace the proposed time with a local minute in the
+newsletter time zone (Australia/Brisbane in the seed).
+
+```json
+{
+  "name": "mango.issues.draft",
+  "arguments": {
+    "subject": "This week at the market",
+    "preheader": "Winter harvest",
+    "body_html": "<p>Blood oranges are in season.</p>",
+    "audience_id": "newsletter",
+    "send_at": "2027-06-08T09:00",
+    "idempotency_key": "market-june-08-draft-1"
+  }
+}
+```
+
+Keep the save’s `campaign_id` and `receipt_id`. Call `mango.issues.review`
+with `{"campaign_id":"<saved campaign ID>"}` and `campaigns:read`. To send
+that proposal, find its ID in `draft_receipts` and check for `unchanged`.
+If it is missing, superseded or unknown, review the current draft with
+the owner before proceeding. An unchanged receipt identifies the saved
+proposal. Readers may have joined or left since that save.
+
+Check `ready_to_schedule`, `audience.selection_recorded`, the audience and
+`eligible_recipients`. Verify `scheduled_at` and `send_by` in UTC. Saving
+and reviewing leave the draft unsent. For one fixed-time email, copy the
+following values from the review, using `audience.id` for `audience_id`
+and the actual numeric `saved_at` in milliseconds. Choose a fresh key for
+this commitment.
+
+```json
+{
+  "name": "mango.issues.schedule",
+  "arguments": {
+    "campaign_id": "<campaign_id>",
+    "revision_id": "<revision_id>",
+    "saved_at": 1812412800000,
+    "audience_id": "<audience.id>",
+    "review_digest": "<review_digest>",
+    "idempotency_key": "market-june-08-schedule-1"
+  }
+}
+```
+
+The digest binds the saved content, rules, timing, tracking settings and eligible readers.
+Check `tracking_enabled` for clicks and `open_tracking_enabled` for open estimates.
+An edit or a different set of readers, even at the same count, requires
+another review. Never widen a failed selection to the whole list. A time
+already due can dispatch immediately within its send window.
+
+The adopted policy decides all three effects together. The sign-off is a
+`commitment` on that revision (zero USD contract value for an ordinary
+issue). `external` counts the eligible email recipients with a known
+relationship. `live` covers one schedule for `email:<campaign_id>`.
+Per-call and daily rules apply to the whole request at admission. A queue
+retry uses the same commitment. This path uses the existing sending
+connection and makes no purchase or change of plan. It cannot price
+metered purchases. The shared door does not enforce provider spend caps,
+so a policy with `spend.caps` blocks scheduling here. Leave sponsored
+issues, proposals, experiments, multiple steps and a native second-person
+approval requirement on the Decision Desk.
+
+- An autonomous decision can schedule without an operator session. Check
+  `scheduled` and `operation_id`. A result with `scheduled: false` and
+  `state: "held"` leaves the draft unscheduled. Read `blockers` and `next`.
+- `input_required` means approval is pending at `/agents`. No schedule
+  exists yet. A person can approve or reject there. Approval runs the
+  checks again. Repeat the identical call with its original key to read
+  the receipt. Denial, rejection or expiry authorizes nothing.
+- A review decision can schedule with `delivery: "awaiting_review"`. The
+  queue waits for the reviewer to mark it reviewed at `/agents`. A flag
+  keeps the hold. Pause, Business Stop, a revoked agent or consent, loss
+  of the sponsor's authority, and an expired or changed policy prevent
+  further handoffs. An unchanged policy can be renewed. An expired send
+  window is never extended.
+
+## Check a scheduled issue
 
 Call `mango.newsletter.report` with `{"campaign_id":"<saved campaign ID>"}`
 using `reports:read`. Match `issues[0].results.revision_id` to the approved
@@ -68,10 +153,17 @@ method and half-open UTC window. A null value means Mango could not verify
 a saved cohort selection. The report’s separate `signup_cohorts` section
 still spans campaigns. Its filters never change the issue’s scope.
 
+- Check the current campaign `state` after reopening or retrying. The
+  original receipt describes the commitment. Only the report gives
+  current results. `queued` includes `held` steps awaiting authority,
+  paused or with a recorded problem. Follow `authority_hold` at `/agents`
+  when present. `skipped` includes cancellations
+  and readers who no longer qualify at dispatch. `failed` counts failures.
+  Treat `handoff_unknown` as uncertain and reconcile it before any action.
 - `recipients` counts scheduled email recipient steps, including skips.
   `accepted` counts steps the provider accepted. `accepted_recipients`
-  counts their distinct frozen recipients across steps. For eligibility
-  today, use `campaigns:read` and call `mango.audiences.list` with
+  counts their distinct frozen recipients across steps. Only `delivered`
+  confirms delivery. For eligibility today, use `campaigns:read` and call `mango.audiences.list` with
   `{"audience_id":"<results.audience_id>"}` if the cohort still exists.
 - Compare `delivered`, `bounced` and `unresolved` with `unique_clickers`
   and the human clicks by link position. `unsubscribes` counts message-linked
@@ -83,6 +175,33 @@ still spans campaigns. Its filters never change the issue’s scope.
   evidence of delivery or a human click. Erasure also makes it null because
   Mango removes click facts while retaining anonymous delivery outcomes.
   A zero count then describes only the evidence still held.
+
+On the campaign’s schedule and results page the owner can open **Email
+eligibility** for that revision. Compare the eligible count at approval
+with each step’s recorded decisions. **Eligible at dispatch** includes
+readers whose handoff passed the checks even when the provider refused
+the message. **Provider acceptances recorded** counts only acceptance
+evidence. For example, if four qualified at approval, one left the segment,
+one opted out and one send failed, two can qualify at dispatch with just
+one acceptance. Missing decisions leave the total **Unknown**, including
+after cancellation. This breakdown is available only to the owner.
+
+## Stop or undo queued work
+
+The owner can pause, resume or cancel on the campaign, including while
+agents are stopped. The native controls are `POST /api/campaigns/{id}/pause`,
+`/resume` and `/cancel` on that campaign. Before any handoff, a reviewer
+can use **Undo** at `/agents` for the exact scheduled revision. After a
+handoff, cancel remaining work and reconcile uncertain provider outcomes.
+Cancellation skips pending work. It cannot recall accepted mail.
+
+Before a Worker return, stop new schedule requests. Reject pending
+approvals, pause agents and cancel each remaining agent schedule, including
+paused, review-held and partially sent issues. Reconcile every uncertain
+handoff using the original provider evidence. Defer the return while any
+remain unresolved. Keep the history and idempotency records intact. An
+older Worker can mistake a missing agent decision for missing sender
+evidence. Never reapprove, replay or recreate that send.
 
 ## The weekly issue
 
@@ -159,8 +278,8 @@ still spans campaigns. Its filters never change the issue’s scope.
    - To select an audience for an existing issue without changing its content
      or timing, pass just the `campaign_id` and `audience_id`.
    - To propose a send time, give `send_at` as `YYYY-MM-DDTHH:MM` in the
-     newsletter's time zone and `why_this_time`. It sends only once the owner
-     approves.
+     newsletter's time zone and `why_this_time`. Saving a time leaves the
+     issue in draft.
    - To change a draft that is still a draft, pass its `campaign_id`.
    - The draft waits on the owner's **Decision Desk** under **Waiting for
      approval**, marked "Drafted by" your agent. Its review page and Activity
@@ -203,11 +322,12 @@ still spans campaigns. Its filters never change the issue’s scope.
    Activity keeps a versioned SHA-256 fingerprint alongside its existing
    attribution and subject. It cannot reconstruct earlier copy or establish
    approval, historical recipients or consent. Eligibility is always current.
-   No schema migration or backfill is needed. To downgrade, restore the prior
-   application revision and keep Activity intact. Older code ignores the extra
-   field and saves made during the downgrade remain unknown after upgrading.
+   Keep Activity intact across upgrades. Older Workers ignore the fingerprint
+   and saves made without one remain unknown.
 
-5. **Discard a draft if it should never go out.** Pass `campaign_id`,
+5. **Commit a ready issue separately.** Follow [Schedule a ready issue](#schedule-a-ready-issue)
+   with `campaigns:send`, or leave it for native approval on the Decision Desk.
+6. **Discard a draft if it should never go out.** Pass `campaign_id`,
    `revision_id` and `saved_at` from `mango.issues.review` to
    `mango.issues.discard`, with a new `idempotency_key`. The draft leaves
    **Waiting for approval** and appears as cancelled in campaign history.
@@ -216,8 +336,8 @@ still spans campaigns. Its filters never change the issue’s scope.
 
 ## What stays with the owner
 
-Approving, scheduling and sending an issue are the owner's, on the review page.
-So are the things that commonly block a first send:
+The owner can still approve and control a campaign on the review page.
+The owner also handles common first-send blockers.
 
 - a mail provider;
 - the business postal address and sender identity in Settings;

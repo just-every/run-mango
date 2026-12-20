@@ -1,6 +1,7 @@
 import {campaignApprovalPolicy, campaignApprovalRestriction} from '../auth/campaign-approval-policy';
 import {incumbentReliance} from '../move-in/incumbent-review';
 import { digestJson } from './digest';
+import { issueReviewDigest, type IssueCommitment } from './issue-commitment';
 import { messageRendererVersion } from '@/core/features/campaigns/message-content';
 import { smsPolicyAuthority } from '@/core/features/sms/content';
 import { createTestSender } from './test-send';
@@ -18,7 +19,7 @@ function recipientLocalReviewDigest(snapshot: CampaignRevisionSnapshot, checks: 
 
 export function createApprovalService(runtime: LifecycleRuntime, repository: LifecycleRepository) {
   return {
-    async preview(input: {campaignId: string; revisionId: string; now?: Date; savedAt?: number}) {
+    async preview(input: {campaignId: string; revisionId: string; now?: Date; savedAt?: number; issueReview?: boolean}) {
       const now = input.now ?? new Date();
       const snapshot = await repository.readRevisionSnapshot(input.campaignId, input.revisionId);
       if (!snapshot) return {kind: 'not_found' as const};
@@ -31,7 +32,9 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       const saved = await repository.saveDraftReview({snapshot, checks: checkResult.checks, now, audience: candidateCount === null ? undefined : {incumbentHeldCount,candidateCount, eligibleCount: candidates.length, exclusions, channelCounts, dormancyIncludedCount:audience.status==='ok'?candidates.filter(c=>audience.dormancyIncludedContactIds?.includes(c.contactId)).length:0,noHistoryCount:audience.status==='ok'?candidates.filter(c=>audience.noHistoryContactIds?.includes(c.contactId)).length:0, openOnlyCount:audience.status==='ok'?audience.openOnlyCount??0:0}});
       if (!saved) return {kind: 'conflict' as const};
       const projection=await campaignClaimProjection(runtime.platform.database,input.revisionId);
+      const tracking = input.issueReview ? await openTrackingSettings(runtime.platform.database.$client) : undefined;
       return {kind: 'preview' as const, incumbentHeldCount, asOf: now, sourceStatus: audience.status,
+        ...(tracking ? {issueReviewDigest: await issueReviewDigest(snapshot, candidates, tracking), openTracking: tracking.enabled} : {}),
         recipientLocalReviewDigest: await recipientLocalReviewDigest(snapshot, scheduleChecks),
         candidateCount, eligibleCount: candidateCount === null ? null : candidates.length,
         exclusions: candidateCount === null ? null : projection?exclusions.map(item=>({...item,reason:projection.reason(item.reason)})):exclusions,
@@ -44,6 +47,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       campaignId: string;
       revisionId: string;
       operatorId: string;
+      agent?: IssueCommitment;
       idempotencyKey: string;
       savedAt?: number;
       recipientLocalReviewDigest?: string;
@@ -54,6 +58,8 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       const snapshot = await repository.readRevisionSnapshot(input.campaignId, input.revisionId);
       if (!snapshot) return { kind: 'not_found' as const };
       if (snapshot.revision.state === 'approved' && snapshot.campaign.activeRevisionId === input.revisionId) {
+        // The door replays its own receipt. A different call cannot claim a prior approval.
+        if (input.agent) return {kind:'conflict' as const, detail:'This issue was already approved.'};
         const digest = await repository.approvedRevision(input.campaignId, input.revisionId);
         if (!digest) return { kind: 'conflict' as const, detail: 'Approved revision is missing its immutable approval record.' };
         if (snapshot.steps.some(step => step.channel === 'email')
@@ -71,6 +77,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       const db = runtime.platform.database.$client;
       const policy = await campaignApprovalPolicy(db);
       if (policy.enabled) {
+        if (input.agent) return {kind:'conflict' as const, detail:'A separate operator must approve this revision.'};
         const restriction = campaignApprovalRestriction(snapshot.revision.lastEditorOperatorId, input.operatorId);
         if (restriction) return {kind:'conflict' as const, detail:restriction};
       }
@@ -85,6 +92,14 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       const {candidates, schedule, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
       const evaluatedAuthority=await runtime.platform.database.$client.prepare('SELECT generation FROM audience_source_authority WHERE id=1').first<{generation:number}>();
       if(evaluatedAuthority?.generation!==authority.generation)return {kind:'conflict' as const,detail:'Audience facts changed during review. Review the current audience and try again.'};
+      let openTracking;
+      if (input.agent) {
+        openTracking = await openTrackingSettings(db);
+        if (snapshot.draftAudienceId !== input.agent.audienceId
+          || await issueReviewDigest(snapshot, candidates, openTracking) !== input.agent.reviewDigest) {
+          return {kind:'conflict' as const, detail:'The reviewed issue or eligible audience changed.'};
+        }
+      }
       await repository.saveChecks(snapshot.revision.id, checkResult.checks, now);
       const blockers = checkResult.checks.filter((item) => item.blocking);
       if (blockers.length) return { kind: 'blocked' as const, blockers };
@@ -94,7 +109,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       }
 
       const smsPolicy=snapshot.steps.some(step=>step.channel==='sms')?await smsPolicyAuthority(runtime.platform.config):undefined;
-      const openTracking = await openTrackingSettings(runtime.platform.database.$client);
+      openTracking ??= await openTrackingSettings(db);
       const {lastEditorOperatorId: _editor, ...approvedRevision} = snapshot.revision;
       const revisionDigest = await digestJson({
         smsPolicy: smsPolicy?.digest,
@@ -119,6 +134,8 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         smsPolicy,
         openTracking,
         operatorId: input.operatorId,
+        agent: input.agent,
+        installation: runtime.platform.agentInstallation,
         reviewedAt: input.savedAt,
         idempotencyKey: input.idempotencyKey,
         candidates,

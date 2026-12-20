@@ -63,7 +63,9 @@ function designAdapter(module: AppConfig['modules']['design']) {
 }
 
 export function compose(environment: AppBindings, config: AppConfig, adapters: Pick<Platform, 'commerce' | 'ai' | 'design' | 'mailer' | 'confirmationMailer' | 'sms'>): Platform {
+  const { RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: id, RER_OWNER_CLAIM_PUBLIC_KEYS: keys } = environment;
   return {
+    agentInstallation: issuer && id && keys ? {issuer, id, origin: config.publicBaseUrl.origin} : undefined,
     database: createDatabase(environment.DB),
     config,
     ...adapters,

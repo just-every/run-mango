@@ -2,17 +2,25 @@ import type { CampaignPerformanceRow } from '@/core/features/insights/campaign-p
 import type { AttributionPolicy } from '@/core/features/insights/attribution-policy'
 import { attributionProjection } from '@/core/features/insights/attribution-projection'
 import { recipientOutcomeCte } from '@/core/features/insights/campaign-recipient-query'
+import { scheduledAgent } from '../lifecycle/schedule-authority'
+import type { Platform } from '@/core/shared/platform'
 
 const fraction = (part: number, total: number) => total ? part / total : null
 
 /** One revision, email only. Choose winners across all campaigns and channels first.
  * A goal observed for a recipient is not necessarily a conversion for this issue. */
-export async function issueResults(db: D1Database, issue: CampaignPerformanceRow, policy: AttributionPolicy) {
+export async function issueResults(platform: Platform, issue: CampaignPerformanceRow, policy: AttributionPolicy) {
+  const db = platform.database.$client
   const projection = attributionProjection(policy)
   const scope = [issue.campaignId, issue.revisionId]
   const [delivery, engagement, people, goals] = await db.batch([
     db.prepare(`${recipientOutcomeCte}
       SELECT count(provider_accepted_at) accepted,
+        count(*) FILTER (WHERE transport_disposition='queued') queued,
+        count(*) FILTER (WHERE transport_disposition='queued' AND (
+          last_error_code IS NOT NULL OR EXISTS (SELECT 1 FROM campaign_channel_pauses p
+            WHERE p.revision_id=outcomes.revision_id AND p.channel=outcomes.channel AND p.resumed_at IS NULL)
+        )) held,
         count(*) FILTER (WHERE transport_disposition='bounced') bounced,
         count(*) FILTER (WHERE transport_disposition='bounced' AND bounce_type='hard') hard_bounces,
         count(*) FILTER (WHERE provider_accepted_at IS NOT NULL AND transport_disposition NOT IN ('delivered','bounced','failed')) unresolved,
@@ -50,6 +58,9 @@ export async function issueResults(db: D1Database, issue: CampaignPerformanceRow
       GROUP BY credit,f.destination_url`).bind(...projection.bindings, ...scope),
   ])
   const counts = delivery.results[0] as Record<string, number>
+  // Report a policy or review hold even before the first queue tick.
+  const authority = counts.queued ? await scheduledAgent(platform, issue.revisionId) : null
+  if (authority && !authority.allowed) counts.held = counts.queued
   const conversions = goals.results as {credit: string; destination_url: string | null; goals: number}[]
   const total = (credit?: string) => conversions.reduce((sum, row) => sum + (!credit || credit === row.credit ? row.goals : 0), 0)
   const observed = total(), unknown = total('unknown'), attributed = total('issue')
@@ -62,7 +73,8 @@ export async function issueResults(db: D1Database, issue: CampaignPerformanceRow
     attributed_goals: conversions.find(goal => goal.credit === 'issue' && goal.destination_url === row.destination_url)?.goals ?? 0,
   })).sort((a,b) => a.positions[0] - b.positions[0])
   return {
-    ...counts, unresolved_fraction_of_accepted: fraction(counts.unresolved, counts.accepted),
+    ...counts, ...(authority && !authority.allowed ? { authority_hold: 'Check agent authority or a pending review at /agents.' } : {}),
+    unresolved_fraction_of_accepted: fraction(counts.unresolved, counts.accepted),
     human_clicks: issue.totalClicks, unique_clickers: (people.results[0] as {unique_clickers: number}).unique_clickers,
     automated_requests: clicks.reduce((n,r) => n + (r.automated ?? 0), 0),
     unknown_link_clicks: clicks.reduce((n,r) => n + (r.positions ? 0 : r.human ?? 0), 0),

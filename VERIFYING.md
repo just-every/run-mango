@@ -73,3 +73,22 @@ which carries a dev key rather than an emailed one-use link. Captured-mail
 pages and printed email sign-in links are not verification entry points. Provider HTTP and DNS may be substituted only at the
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
+
+## Newsletter scheduling and Worker return
+
+Build the reporting baseline (draft receipts and unchanged migration 0123)
+in a separate worktree with its pinned toolchain. Keep its `dist` directory.
+Build the scheduling candidate in this checkout. From here, run the focused
+production Worker journeys and the two-build drill with the pinned pnpm.
+
+```sh
+pnpm run test:campaign-results agent-schedule.journeys.ts agent-dispatch.journeys.ts cohort.journeys.ts eligibility.journeys.ts
+MANGO_REPORTING_DIST=/absolute/path/to/reporting/dist pnpm exec playwright test --config tests/campaign-results/downgrade.config.js
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+```
+
+The drill intentionally leaves one unsent row on an isolated synthetic
+installation to prove the older Worker refuses it. It switches the built
+modules on the same local D1 and queues, checks the owner’s evidence and
+returns to the candidate after cancellation. No hosted Worker is involved.
+For an actual return, first [cancel and reconcile agent work](OPERATIONS.md#returning-to-the-reporting-worker-after-agent-scheduling).
