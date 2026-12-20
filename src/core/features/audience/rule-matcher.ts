@@ -26,10 +26,10 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
       if(p.field==='property')return profile.fields[p.property!];
       return profile.tags;
     }
-    if(p.field==='consent'||p.field==='topic') {
+    if(p.field==='consent'||p.field==='topic'||p.field==='signupCohort') {
       const evidence=await channelEvidence(id,p.channel!);
-      if (p.signupCohort) {
-        if (!evidence || (campaign && campaign.messageCategory !== p.topicId)) return false;
+      if (p.field === 'signupCohort' || p.signupCohort) {
+        if (!p.signupCohort || !evidence || (campaign && campaign.messageCategory !== p.topicId)) return false;
         if (!evidence.consents.some(item => item.category === p.topicId && (!campaign || item.brandOrLegalSender === campaign.senderName))) return false;
         return repository.matchesSignupCohort(p.signupCohort, id, evidence.destination);
       }

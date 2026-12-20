@@ -1807,7 +1807,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "00b17ba89e2b8a265870aa5f952166b36dba0e597820756b5dc47f3e7fd09ab7",
+      "sha256": "47458b3c724cccfc69b69a9fa46846045e5ee0fec5ef046bb987112588bbb84e",
       "executable": false
     },
     "operations/base-runtime.mjs": {
@@ -3299,7 +3299,7 @@
       "executable": false
     },
     "src/core/features/agent-door/signup-audience.ts": {
-      "sha256": "ccd5214cca0b3fb4d3101dd0ab0a49208abfee99f35655af16ebadb9bc60cc7c",
+      "sha256": "ce0a8ea46dfeb4bd591b9a88bba25c0086402987dc049365c3ec0b7703e7df32",
       "executable": false
     },
     "src/core/features/agent-door/signup-cohorts.ts": {
@@ -3835,7 +3835,7 @@
       "executable": false
     },
     "src/core/features/audience/rule-matcher.ts": {
-      "sha256": "23b345838ae1556eba37406e09d01585e5a65d119ffb3822e0fec25f884fc7f3",
+      "sha256": "74738ea6ace0864735e66623aabf7aadc34d7afad66994f98ab61f6451077b2d",
       "executable": false
     },
     "src/core/features/audience/rule-values.ts": {
@@ -5847,7 +5847,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/rules.ts": {
-      "sha256": "855af615621277b0004fb0815ebaed3954b5f924d32c84619535f03ab24e73a4",
+      "sha256": "dc6b4959ae0961891226890b5e3bd49137ea63f56a3965fa8986fdbf671e7804",
       "executable": false
     },
     "src/core/features/lifecycle/schedule.ts": {
@@ -9479,7 +9479,7 @@
       "executable": false
     },
     "tests/agent-draft-audience.mjs": {
-      "sha256": "263868a1d6303b7f21e718cb08ed6995e8a8451f6239e271493d4360fa87eeac",
+      "sha256": "b93a96c6ed968c938fad14d47e7a53888e1b1ef946ea2ec49445df9adb44c059",
       "executable": false
     },
     "tests/agent-owner.mjs": {
@@ -9487,7 +9487,7 @@
       "executable": false
     },
     "tests/agent-signup-audience.mjs": {
-      "sha256": "f319b81a8d0b242d77a65e9675f1b6a2ebca6799bea21fb4aeb963344294d880",
+      "sha256": "274e93cca2b79ca96b4678772059ca499acebb357c414d5e71bb8aac1203864b",
       "executable": false
     },
     "tests/approval-binding/config.js": {

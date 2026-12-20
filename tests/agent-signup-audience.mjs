@@ -65,12 +65,17 @@ export default async function verifySignupAudience({ request, origin, cookie, to
   }
 
   const social = rows => rows.find(row => row.list === 'newsletter' && row.source === 'Social')
+  const since = new Date().toISOString()
   const confirm = await signup('social')
   assert.equal(social((await report()).rows).confirmed, 1) // historic opt-out only, even after GET
   await confirm()
   const first = await contact()
   const { rows, window } = await report()
   const chosen = social(rows)
+  // Only this reader qualifies inside the shorter window. Erasure will retire its ID.
+  const recent = social((await report({ from: since, to: window.to })).rows)
+  assert.equal(recent.confirmed, 1)
+  assert.equal((await preview(recent.audience_id)).eligible_count, 1)
   const scope = { ...window, list: 'newsletter', source: 'Social', confirmed_by: 'confirmation_link' }
   assert.deepEqual([chosen.confirmed, chosen.opted_out], [2, 1])
   assert.deepEqual(social((await report(window)).rows), chosen)
@@ -106,13 +111,24 @@ export default async function verifySignupAudience({ request, origin, cookie, to
   assert.match(native.revision.audienceRule, /Social/)
   assert.ok(native.revision.audienceRule.includes(scope.from) && native.revision.audienceRule.includes(scope.to))
   const { inclusionRuleJson, exclusionRulesJson, messageCategory, senderName } = native.revision
-  const reproduce = () => json('/api/campaign-authoring/audience', 'POST', {
-    campaignId: saved.campaign_id, inclusionRuleJson, exclusionRulesJson, messageCategory, senderName, channels: ['email'],
+  const reproduce = (rule = inclusionRuleJson) => json('/api/campaign-authoring/audience', 'POST', {
+    campaignId: saved.campaign_id, inclusionRuleJson: rule, exclusionRulesJson, messageCategory, senderName, channels: ['email'],
   })
   const reproduced = await reproduce()
   assert.equal(reproduced.eligibleCount, original.eligible_count)
   assert.ok(!JSON.stringify(reproduced).includes('@'))
-  for (const invalid of [{ ...selection, signup_cohort: scope }, { signup_cohort: { ...scope, list: 'missing' } },
+  // An older parser drops properties it does not know. Losing the scope must
+  // make eligibility unavailable, even though the underlying topic has readers.
+  const stripped = JSON.parse(inclusionRuleJson)
+  delete stripped.predicates[0].signupCohort
+  const unavailable = await reproduce(JSON.stringify(stripped))
+  assert.deepEqual([unavailable.status, unavailable.eligibleCount], ['unavailable', null])
+  stripped.predicates[0].field = 'topic'
+  assert.equal((await reproduce(JSON.stringify(stripped))).eligibleCount, 4)
+  const legacy = JSON.parse(inclusionRuleJson)
+  legacy.predicates[0].field = 'topic'
+  assert.equal((await reproduce(JSON.stringify(legacy))).eligibleCount, 1)
+  for (const invalid of [{ audience_id: 'missing-audience' }, { audience_id: 'signup:invalid' }, { ...selection, signup_cohort: scope }, { signup_cohort: { ...scope, list: 'missing' } },
     { audience_id: chosen.audience_id + ':extra' }, { signup_cohort: { ...scope, source: 'invented' } },
     { signup_cohort: { ...scope, from: scope.to } }, { signup_cohort: { ...scope, confirmed_by: 'imported_confirmation_time' } }]) {
     const answer = await tool('mango.issues.draft', { ...campaign, ...invalid, idempotency_key: randomUUID() })
@@ -136,6 +152,7 @@ export default async function verifySignupAudience({ request, origin, cookie, to
 
   await json('/api/contacts/' + first.id + '/opt-out', 'POST', { channel: 'email' })
   assert.equal((await review()).audience.eligible_count, 0)
+  assert.equal((await reproduce()).eligibleCount, 0)
   assert.equal(social((await report(window)).rows).opted_out, 2)
   let { receipt } = await json('/api/contacts/' + first.id, 'DELETE')
   while (receipt.state === 'pending') {
@@ -144,6 +161,10 @@ export default async function verifySignupAudience({ request, origin, cookie, to
   assert.equal(receipt.state, 'complete')
   assert.ok(!await contact())
   assert.equal(social((await report(window)).rows).confirmed, 1)
+  const beforeStale = await review()
+  const stale = await tool('mango.issues.draft', { ...campaign, audience_id: recent.audience_id, idempotency_key: randomUUID() })
+  assert.equal(stale.result?._meta?.['com.runeditrun/error']?.code, 'invalid_arguments')
+  assert.equal((await review()).saved_at, beforeStale.saved_at)
   const reconfirm = await signup('search')
   assert.equal((await review()).audience.eligible_count, 0)
   await reconfirm()

@@ -22,6 +22,10 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
     return answer.result.structuredContent
   }
 
+  // The hosted verifier may supply a postal address. Exercise the saved incomplete profile explicitly.
+  await native('/api/settings/sender', 200, { method: 'PUT', body: JSON.stringify({
+    displayName: 'Synthetic sender', fromEmail: 'news@example.test', replyToEmail: 'reply@example.test', physicalAddress: '',
+  }) })
   const report = await call('mango.newsletter.report', {})
   assert.deepEqual(report.list.contacts_by_status, {})
   const { segment } = await native('/api/audience/segments', 201, { method: 'POST', body: JSON.stringify(segmentBody) })

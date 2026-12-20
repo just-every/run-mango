@@ -30,16 +30,24 @@ export function signupIdentity(scope: SignupCohort) {
   return { kind: 'signup_cohort' as const, id: signupAudienceId(scope), name: describeSignupCohort(scope), signup_cohort: scope }
 }
 
+// Older Workers strip unknown predicate properties. A distinct field makes them
+// refuse this rule before they can count ordinary topic subscribers.
 export function signupRules(scope: SignupCohort) {
-  const topic = { sourceType: 'contact', field: 'topic', channel: 'email', topicId: scope.list, comparator: 'eq', value: true, signupCohort: scope }
+  return cohortRules(scope, 'signupCohort')
+}
+
+function cohortRules(scope: SignupCohort, field: 'signupCohort' | 'topic') {
+  const topic = { sourceType: 'contact', field, channel: 'email', topicId: scope.list, comparator: 'eq', value: true, signupCohort: scope }
   return { messageCategory: scope.list, inclusionRuleJson: JSON.stringify({ version: 1, operator: 'all', predicates: [topic] }), exclusionRulesJson: '[]' }
 }
 
 export function savedSignupAudience(id: string, revision: { inclusionRuleJson: string; exclusionRulesJson: string }) {
   const scope = readId(id)
   if (!scope) return null
-  const rules = signupRules(scope)
-  return rules.inclusionRuleJson === revision.inclusionRuleJson && rules.exclusionRulesJson === revision.exclusionRulesJson ? signupIdentity(scope) : null
+  // Recognize the original topic encoding on read, including after erasure.
+  const matches = (rules: ReturnType<typeof signupRules>) => rules.inclusionRuleJson === revision.inclusionRuleJson
+    && rules.exclusionRulesJson === revision.exclusionRulesJson
+  return matches(signupRules(scope)) || matches(cohortRules(scope, 'topic')) ? signupIdentity(scope) : null
 }
 
 /** Only recorded, unambiguous buckets can be selected. A subsequent erasure can empty an existing draft. */
