@@ -28,7 +28,7 @@ export const issueEligibility = (desk: () => NewsletterDesk) => defineTool({
   async run(args) {
     const evidence = await campaignEligibility(desk().services.database, args.campaign_id as string, args.revision_id as string)
     return { result: { evidence, note: evidence
-      ? 'atDispatch requires complete first checks. Unknown includes unchecked cancellations. Provider acceptance is separate from eligibility and delivery.'
+      ? 'atDispatch requires complete first checks. Unchecked cancellations stay unknown. pending counts queued and uncertain steps. recordedAcceptances counts acceptance timestamps, including a 202 without a message ID even while uncertain. Delivery can be recorded first. Never infer resend safety.'
       : 'No approved email evidence for this campaign and revision. Check both IDs.' } }
   },
 })

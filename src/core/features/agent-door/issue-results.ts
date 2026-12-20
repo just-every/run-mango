@@ -16,6 +16,10 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
   const [delivery, engagement, people, goals] = await db.batch([
     db.prepare(`${recipientOutcomeCte}
       SELECT count(provider_accepted_at) accepted,
+        count(DISTINCT contact_identity_key) FILTER (WHERE provider_accepted_at IS NOT NULL) accepted_recipients,
+        count(*) FILTER (WHERE transport_disposition='delivered') delivered,
+        count(*) FILTER (WHERE transport_disposition='delivered' AND provider_accepted_at IS NULL) delivered_without_recorded_acceptance,
+        count(*) FILTER (WHERE transport_disposition='handoff-unknown' AND provider_accepted_at IS NOT NULL) accepted_handoff_unknown,
         count(*) FILTER (WHERE transport_disposition='queued') queued,
         count(*) FILTER (WHERE transport_disposition='queued' AND (
           last_error_code IS NOT NULL OR EXISTS (SELECT 1 FROM campaign_channel_pauses p
@@ -26,7 +30,8 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
         count(*) FILTER (WHERE provider_accepted_at IS NOT NULL AND transport_disposition NOT IN ('delivered','bounced','failed')) unresolved,
         count(*) FILTER (WHERE transport_disposition='handoff-unknown') handoff_unknown,
         count(*) FILTER (WHERE transport_disposition='failed') failed,
-        count(*) FILTER (WHERE transport_disposition='skipped') skipped
+        count(*) FILTER (WHERE transport_disposition='skipped') skipped,
+        count(*) FILTER (WHERE transport_disposition='skipped' AND skip_reason='campaign-cancelled') cancellation_skips
       FROM outcomes WHERE channel='email'`).bind(...scope),
     db.prepare(`WITH clicks AS (
         SELECT f.destination_url, f.automated, c.id person FROM link_click_facts f

@@ -1,3 +1,4 @@
+import { settleCancelledRecipients } from './recipient-repository';
 import { cancellationGuard, installationValues, type AgentCancellation } from './schedule-authority';
 import {readReputationRates} from './reputation-report';
 import {outageRepository} from './provider-outages';
@@ -207,14 +208,8 @@ export function createDeliveryFactRepository(database: Database) {
           `UPDATE campaigns SET state = 'cancelled', cancelled_at = ?, updated_at = ?
            WHERE id = ? AND ${admitted}`,
         ).bind(nowMs, nowMs, campaignId, auditId),
-        client.prepare(
-          `UPDATE recipient_steps SET transport_disposition = 'skipped', skip_reason = 'campaign-cancelled', terminal_at = ?, updated_at = ?
-           WHERE campaign_id = ? AND transport_disposition = 'queued' AND handoff_started_at IS NULL AND ${admitted} ${pending}`,
-        ).bind(nowMs, nowMs, campaignId, auditId, ...revision),
-        client.prepare(
-          `UPDATE recipient_steps SET transport_disposition = 'handoff-unknown', lease_token = NULL, lease_expires_at = NULL, updated_at = ?
-           WHERE campaign_id = ? AND transport_disposition = 'queued' AND handoff_started_at IS NOT NULL AND ${admitted} ${pending}`,
-        ).bind(nowMs, campaignId, auditId, ...revision),
+        client.prepare(`${settleCancelledRecipients} AND campaign_id=? AND ${admitted} ${pending}`)
+          .bind(nowMs, nowMs, campaignId, auditId, ...revision),
       ];
       const [, campaign] = await client.batch(statements);
       return campaign.meta.changes === 1;

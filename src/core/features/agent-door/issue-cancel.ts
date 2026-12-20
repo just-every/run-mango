@@ -28,7 +28,7 @@ export const issueCancel = (desk: () => NewsletterDesk) => defineTool({
       installation: work.services.lifecycleRuntime.platform.agentInstallation,
     })
     return { result: { campaign_id: campaignId, revision_id: revisionId, cancelled,
-      next: cancelled ? 'Read mango.newsletter.report for prior handoffs. Never resend uncertain deliveries.'
+      next: cancelled ? 'Use mango.newsletter.report with campaign_id and reports:read. Match revision_id and check cancellation_skips and handoff_unknown. Reconcile with the owner. Never resend uncertain deliveries.'
         : 'No change. Check the active revision, authority and state. Only your own agent schedule can be cancelled here.' } }
   },
 })

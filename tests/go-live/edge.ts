@@ -19,6 +19,7 @@ const dkimKey = () => generateKeyPairSync('rsa', { modulusLength: 2048 }).public
 
 export async function providerEdge(options:{incumbent?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>;commerce?:(request:Record<string,unknown>)=>unknown; links?:Record<string,{status?:number;location?:string}>; woo?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>;sending?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>}={}) {
   const behavior=providerBehavior();
+  const omitMessageId = new Set<string>();
   const sms=smsProviderEdge();
   const keys = [dkimKey(), dkimKey()];
   const resend=resendProviderEdge(keys[0]);
@@ -142,13 +143,17 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
         const at=Date.now(),marketing=Boolean(sent.headers?.['List-Unsubscribe']);
         const refusal=behavior.nextRefusal(to);
         behavior.attempts.push({to,status:refusal?.status??202,at});
-        if(refusal)return json(response,refusal.status,{errors:[{message:'Synthetic provider rejection with private detail'}]},refusal.retryAfter===undefined?{}:{'Retry-After':String(refusal.retryAfter)});
+        if (refusal) {
+          await behavior.responseDelay(marketing);
+          return json(response, refusal.status, { errors: [{ message: 'Synthetic provider rejection with private detail' }] },
+            refusal.retryAfter === undefined ? {} : { 'Retry-After': String(refusal.retryAfter) });
+        }
         const messageId = randomBytes(11).toString('base64url');
         // SendGrid accepted it either way; a lost response leaves Mango uncertain.
         sends.push({ at,to, messageId, outcome: lost.has(to) ? 'lost' : 'accepted', body: sent });
         await behavior.responseDelay(marketing);
         if (lost.has(to)) return response.destroy();
-        response.writeHead(202, { 'X-Message-Id': messageId }); return response.end();
+        response.writeHead(202, omitMessageId.has(to) ? {} : { 'X-Message-Id': messageId }); return response.end();
       }
     }
     unexpected.push(`${request.method} ${original.href}`);
@@ -158,6 +163,7 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Edge server has no port.');
   return { origin: `http://127.0.0.1:${address.port}`, dkimKey: keys[0], sends, relaySends, relaySubscribers, relayEvents, unexpected,behavior,sms,resend,domainSetup,stripe,
+    omitMessageIdFor: (address: string) => omitMessageId.add(address),
     loseResponseFor: (address: string) => lost.add(address),
     close: () => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }) };
 }

@@ -92,8 +92,34 @@ const subjectTestReady = `(
   )
 )`;
 
+// A definite refusal clears the attempt fence. A remaining fence or receipt
+// on a legacy queued row needs reconciliation, never cancellation credit.
+const noReceipt = `provider_message_id IS NULL AND provider_accepted_at IS NULL AND handed_off_at IS NULL
+  AND sending_accepted_at IS NULL AND delivered_at IS NULL AND bounced_at IS NULL`;
+const noHandoff = `handoff_started_at IS NULL AND ${noReceipt}`;
+
+export const settleCancelledRecipients = `UPDATE recipient_steps SET
+  transport_disposition=CASE WHEN ${noHandoff} THEN 'skipped' ELSE 'handoff-unknown' END,
+  skip_reason=CASE WHEN ${noHandoff} THEN 'campaign-cancelled' END,
+  terminal_at=CASE WHEN ${noHandoff} THEN ? END,
+  next_attempt_at=NULL, lease_token=NULL, lease_expires_at=NULL, updated_at=?
+  WHERE transport_disposition='queued' AND EXISTS (
+    SELECT 1 FROM campaigns c WHERE c.id=recipient_steps.campaign_id
+      AND c.active_revision_id=recipient_steps.revision_id AND c.state='cancelled'
+  )`;
+
 export function createRecipientLifecycleRepository(database: Database) {
   const client = database.$client;
+
+  // The lease-guarded write and cancellation check commit together. If
+  // cancellation commits second, its own batch consumes the queued row.
+  async function settleRetry(id: string, now: Date, update: D1PreparedStatement) {
+    const [written, cancelled] = await client.batch([
+      update,
+      client.prepare(`${settleCancelledRecipients} AND id=? AND changes()=1`).bind(now.getTime(), now.getTime(), id),
+    ]);
+    return written.meta.changes === 1 && cancelled.meta.changes === 0;
+  }
 
   return {
     async beginStep(stepId: string, revisionId: string, now: Date, estimatedCompletionAt: Date) {
@@ -136,6 +162,8 @@ export function createRecipientLifecycleRepository(database: Database) {
 
     async expireDueRecipients(now:Date) {
       await client.batch([
+        // Repair retries stranded by older Workers before deadline expiry.
+        client.prepare(settleCancelledRecipients).bind(now.getTime(), now.getTime()),
         client.prepare(`UPDATE recipient_steps SET transport_disposition='skipped',skip_reason='send-window-expired',
           terminal_at=?,next_attempt_at=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=?
           WHERE transport_disposition='queued' AND send_by_at<=?`).bind(now.getTime(),now.getTime(),now.getTime()),
@@ -355,15 +383,16 @@ export function createRecipientLifecycleRepository(database: Database) {
     async deferPacedRecipient(id:string,leaseToken:string,retryAt:Date,now:Date,code='provider-pacing') {
       const due=Number.isFinite(retryAt.getTime())?retryAt.getTime():Number.MAX_SAFE_INTEGER;
       const deadlineReason=['sms-quiet-window','quiet-hours-deadline'].includes(code)?'quiet-hours-deadline':code==='sms-frequency-window'?'frequency-window-deadline':'send-window-expired';
-      await client.prepare(`UPDATE recipient_steps SET
+      await settleRetry(id, now, client.prepare(`UPDATE recipient_steps SET
         transport_disposition=CASE WHEN MAX(?,?)>=send_by_at THEN 'skipped' ELSE 'queued' END,
         next_attempt_at=CASE WHEN MAX(?,?)>=send_by_at THEN NULL ELSE ? END,
         skip_reason=CASE WHEN MAX(?,?)>=send_by_at THEN ? ELSE NULL END,
         terminal_at=CASE WHEN MAX(?,?)>=send_by_at THEN ? ELSE NULL END,
         attempt_count=MAX(0,attempt_count-1),first_attempt_at=CASE WHEN attempt_count=1 THEN NULL ELSE first_attempt_at END,
         handoff_started_at=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=?,updated_at=?
-        WHERE id=? AND lease_token=? AND transport_disposition='handoff-unknown'`)
-        .bind(due,now.getTime(),due,now.getTime(),due,due,now.getTime(),deadlineReason,due,now.getTime(),now.getTime(),code,now.getTime(),id,leaseToken).run();
+        WHERE id=? AND lease_token=? AND transport_disposition='handoff-unknown'
+          AND ${noReceipt}`)
+        .bind(due,now.getTime(),due,now.getTime(),due,due,now.getTime(),deadlineReason,due,now.getTime(),now.getTime(),code,now.getTime(),id,leaseToken));
     },
 
     async recordHandoff(input: {
@@ -399,15 +428,19 @@ export function createRecipientLifecycleRepository(database: Database) {
       now: Date;
       retryAt?: Date;
     }) {
-      await client.prepare(
+      const update = client.prepare(
         `UPDATE recipient_steps SET transport_disposition = CASE WHEN ? THEN 'failed' ELSE 'queued' END,
            terminal_at = CASE WHEN ? THEN ? ELSE NULL END, handoff_started_at=NULL, next_attempt_at = ?, last_error_code = ?,
            last_error_detail = ?, lease_token = NULL, lease_expires_at = NULL, updated_at = ?
-         WHERE id = ? AND lease_token = ? AND transport_disposition IN ('queued', 'handoff-unknown')`,
+         WHERE id = ? AND lease_token = ? AND transport_disposition IN ('queued', 'handoff-unknown')
+           AND ${noReceipt}`,
       ).bind(
         input.permanent ? 1 : 0, input.permanent ? 1 : 0, input.now.getTime(), input.retryAt?.getTime() ?? null,
         input.code, input.detail, input.now.getTime(), input.id, input.leaseToken,
-      ).run();
+      );
+      if (!input.permanent) return settleRetry(input.id, input.now, update);
+      await update.run();
+      return false;
     },
 
     async noteUnknownFailure(id: string, leaseToken: string, detail: string, now: Date) {

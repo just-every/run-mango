@@ -186,14 +186,28 @@ still spans campaigns. Its filters never change the issue’s scope.
   original receipt describes the commitment. Only the report gives
   current results. `queued` includes `held` steps awaiting authority,
   paused or with a recorded problem. Follow `authority_hold` at `/agents`
-  when present. `skipped` includes cancellations
-  and readers who no longer qualify at dispatch. `failed` counts failures.
-  Treat `handoff_unknown` as uncertain and reconcile it before any action.
+  when present. `cancellation_skips` is the subset of `skipped` stopped
+  by cancellation. For example, two cancellations and one opt-out at
+  dispatch give three skips and two cancellation skips. Other skip reasons
+  stay private. `failed` counts failures.
 - `recipients` counts scheduled email recipient steps, including skips.
-  `accepted` counts steps the provider accepted. `accepted_recipients`
-  counts their distinct frozen recipients across steps. Only `delivered`
-  confirms delivery. For eligibility today, use `campaigns:read` and call `mango.audiences.list` with
-  `{"audience_id":"<results.audience_id>"}` if the cohort still exists.
+  `accepted` counts steps with recorded provider acceptance timestamps.
+  `accepted_recipients` counts their distinct frozen recipients across steps.
+  Only `delivered` confirms delivery. A signed SendGrid `delivered` event
+  can arrive before `processed`. Until acceptance is recorded, that step
+  counts in `delivered_without_recorded_acceptance`. A later `processed`
+  adds acceptance without undoing delivery. Repeated events count once.
+- `handoff_unknown` needs reconciliation. A lost response can leave no
+  acceptance record. A SendGrid 202 records acceptance.
+  Without a message ID Mango cannot confirm which provider message to
+  follow, so the handoff stays uncertain. That step counts in `accepted`,
+  `unresolved` and `handoff_unknown`. `accepted_handoff_unknown` shows
+  the overlap. Never add these totals or infer resend safety from them.
+  Zero recorded acceptances or `click_coverage` of `no_acceptance` can
+  reflect missing evidence. Ask the owner to check signed events and
+  provider Activity where available. Leave unconfirmed outcomes uncertain.
+- For eligibility today, use `campaigns:read` and call `mango.audiences.list`
+  with `{"audience_id":"<results.audience_id>"}` if the cohort still exists.
 - Compare `delivered`, `bounced` and `unresolved` with `unique_clickers`
   and the human clicks by link position. `unsubscribes` counts message-linked
   opt-outs. A reader can click and unsubscribe. Late evidence can change
@@ -219,9 +233,13 @@ With separate `reports:eligibility` access call `mango.issues.eligibility`
 with `{"campaign_id":"<campaign ID>","revision_id":"<revision ID>"}`.
 The native owner view and `evidence` use the same counts. Check `atApproval`
 and each step’s `checked`, `observed`, `unknown`, `atDispatch` and
-`recordedAcceptances`. A null comparison means no approved email evidence
-for those IDs. Keep partial observations separate. Historical gaps stay
-unknown. No recipient lookup or identity is available through this tool.
+`recordedAcceptances`. The first check stays recorded even if the provider
+refuses and cancellation stops a retry. A step stopped before its first
+check remains unknown. `pending` counts queued or uncertain steps, including
+an uncertain 202 with recorded acceptance. A null comparison means no
+approved email evidence for those IDs. Keep partial observations separate.
+Historical gaps stay unknown. No recipient lookup or identity is available
+through this tool.
 
 ## Stop or undo queued work
 
@@ -234,11 +252,17 @@ true. Review cannot restart it. A false result made no change. Check the
 current report before acting. Only the scheduling agent in the same
 Business with the same sponsor can use this tool.
 
+A request in flight stays uncertain until its outcome is known. A definite
+rate rejection that would otherwise retry becomes a cancellation skip
+in either order. After a Worker upgrade, allow a scheduled tick to settle
+previously queued retries and read the report again. Keep the original
+schedule and cancellation keys for identical calls.
+
 Correct a draft with `mango.issues.draft` and its campaign ID. For scheduled
-work, confirm cancellation first. If there were no attempts, draft a new
-issue with a new key and repeat review and scheduling. After any handoff,
-reconcile provider evidence and avoid duplicate delivery. A correction
-needs its own audience, permission and checks.
+work, confirm cancellation first. Aggregate counts cannot prove there
+were no attempts or identify a safe audience for a resend. Reconcile
+provider evidence with the owner before any correction. A new issue needs
+its own key, audience, permission, review and scheduling checks.
 
 The owner can pause, resume or cancel on the campaign, including while
 agents are stopped. The native controls are `POST /api/campaigns/{id}/pause`,
