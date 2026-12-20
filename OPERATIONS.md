@@ -210,6 +210,42 @@ Back up `.rer/deploy/<environment>.json`; repeat deployment requires matching ow
 
 The schedule and results page reads durable actual Worker scheduled entries. A fresh installation reports no tick observed and explains that Cloudflare is starting the schedule. Approval also queues each step due within 12 hours as a Queue message delayed to its exact time, so a first letter leaves on time before the first tick; the step is fenced, so the later Cron dispatch adds nothing. The every-minute schedule is observed only after its Worker handler runs; deploy, approval, health checks and page reads do not establish it. A tick older than fifteen minutes is overdue. Its latest completion, failure or restore/erasure block is separate from that observation. Expired send windows remain closed regardless of scheduler readiness. The actual entry time is separate from Cloudflare’s nominal scheduled slot: a delayed callback records when it really entered Mango. A late completion cannot replace a newer entry’s outcome, including across Worker restarts. A completed tick confirms scheduling checks, never provider acceptance or delivery.
 
+## Email eligibility at dispatch
+
+As owner, open the campaign’s schedule and results page. For a specific approved
+revision, use the signed-in owner session to read
+`GET /api/campaigns/{campaignId}/results?eligibilityRevisionId={revisionId}`.
+The revision must belong to that campaign and have an email step. This view
+returns counts only.
+
+- `atApproval` is the saved eligible email count from the approval transaction.
+  Each step starts with that same group. Never add steps to count readers.
+- Each recipient’s first recorded decision per step is either a passed check at
+  the guarded handoff or an audience exclusion. Permission includes channel
+  consent, suppression and recipient preferences. Membership covers a failed
+  inclusion or a matched exclusion rule. Only the first blocking check counts.
+  Other checks include frequency and dormancy. Later retries still check live
+  authority and eligibility.
+- `atDispatch` is null until the whole group has evidence. `observed` covers
+  only recorded decisions. Older sends, cancellation or a closed send window
+  can leave gaps permanently. A verified zero means nobody qualified.
+  `recordedAcceptances` counts provider acceptance timestamps separately.
+  A passing check can still lead to a refusal or an uncertain outcome.
+  Provider evidence can arrive later.
+
+### Migration and Worker return
+
+Back up the stopped installation and apply migrations in order through
+`0123_dispatch_eligibility.sql` before starting this Worker. The nullable
+column on `recipient_steps` adds no identities. Leave old decisions null.
+On a disposable upgrade, check an older campaign and a new scheduled issue
+before and after dispatch. For a return to the previous Worker, follow
+[Hosted Worker recovery](#hosted-worker-recovery) where applicable. Keep the
+expanded schema and current data, queues and handoff records together. The
+previous Worker ignores the column. Work it handles can leave gaps when
+this version returns. Never replay sends or reconstruct history from current
+contacts to fill them.
+
 ## Authored newsletter draft API
 
 An authenticated same-origin POST `/api/campaigns` accepts `{ "composition": <draft fields> }`. Required fields are name, email subject/body/text, sender name/from/reply-to/address, message category, audience description, structured inclusion rule and one or more timezone-resolved steps. Links and exclusions are optional. All content, steps and the operator attribution are inserted atomically in draft state; this request cannot approve, schedule or send.

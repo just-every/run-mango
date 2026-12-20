@@ -124,10 +124,10 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
       : { eligible: false as const, reason: 'contact-erased', detail: 'The contact no longer exists.' };
     if (contact.mergeLock) return {eligible:false as const,reason:'contact-merging',detail:'The contact is being merged.'};
     const channelData = await selectedChannel(repository, contact.id, input.channel, now, isSuppressed);
-    if (!channelData) return { eligible: false as const, reason: 'channel-not-subscribed', detail: 'Only a subscribed destination with confirmed consent is eligible for marketing.' };
+    if (!channelData) return { eligible: false as const, exclusion: 'permission' as const, reason: 'channel-not-subscribed', detail: 'Only a subscribed destination with confirmed consent is eligible for marketing.' };
     const restriction = await readPreferenceRestriction(repository.preferenceDatabase, contact.id, input.preferenceCampaign);
     const [preferenceReason] = preferenceExclusions(restriction, input.channel, now, input.lastMarketingAt);
-    if (preferenceReason) return { eligible: false as const, reason: preferenceReason, detail: 'A recipient marketing preference excludes this message.' };
+    if (preferenceReason) return { eligible: false as const, exclusion: 'permission' as const, reason: preferenceReason, detail: 'A recipient marketing preference excludes this message.' };
     const holdout = await repository.activeHoldout(now);
     if (holdout && await isContactHeldOut(holdout, contact.id, () => repository.mergedIntoContact(contact.id, holdout.startedAt))) {
       return { eligible: false as const, reason: globalHoldoutReason, detail: 'This contact is in the installation-wide marketing holdout.' };
@@ -157,11 +157,11 @@ export function createAudienceEligibility(repository: AudienceRepository, store:
     const personalisation={...await repository.propertyPersonalisation(contact.id),...contactPersonalisation(contact,channelData.destination)};
     if(sourceGeneration!==await repository.sourceGeneration()) return {eligible:false as const,reason:'source-authority-changed',detail:'Store authority changed while eligibility was being checked.',retryAt:new Date(now.getTime()+60_000)};
     if (!included) return {
-      eligible: false as const,
+      eligible: false as const, exclusion: 'membership' as const,
       reason: input.inclusionRule&&flattenPredicates(input.inclusionRule).some(predicate => predicate.sourceType === 'campaign' && predicate.field === 'followup') ? 'followup-not-eligible' : 'audience-no-longer-matches',
       detail: 'This person is outside the saved audience conditions.',
     };
-    if (exclusions.length) return {eligible: false as const, reason: exclusions[0], detail: 'This person now matches a saved audience exclusion.'};
+    if (exclusions.length) return {eligible: false as const, exclusion: 'membership' as const, reason: exclusions[0], detail: 'This person now matches a saved audience exclusion.'};
     return {
       eligible: true as const,
       sourceGeneration,

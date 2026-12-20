@@ -96,7 +96,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
           });
         }
       } else {
-        await repository.markSkipped(claimed.id, claimed.leaseToken!, eligibility.reason, now);
+        await repository.markSkipped(claimed.id, claimed.leaseToken!, eligibility.reason, now, null, eligibility.exclusion ?? 'other');
       }
     };
     if (!dispatchEligibility.eligible) {

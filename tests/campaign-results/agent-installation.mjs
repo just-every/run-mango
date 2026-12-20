@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 
 // Use the pinned rer conformance host, owner claim and signed Business protocol
 // with the built Worker. Only outbound network requests go to the loopback edge.
-export async function agentInstallation(edge, webhook) {
+export async function agentInstallation(edge, webhook, { ownerOnly = false } = {}) {
   const root = process.cwd()
   const rer = path => import(pathToFileURL(root + '/node_modules/@runeditrun/rer/' + path + '.mjs').href)
   const { serveHosted } = await rer('cli/hosted-output')
@@ -40,6 +40,25 @@ export async function agentInstallation(edge, webhook) {
       ...await ownerClaim({ claim, hosted, keys, email }) })
     const { cookie } = await ownerSession(bootstrap)
     assert.ok(cookie)
+    const {scheduled} = await hosted.preparation()
+    const owner = {
+      close: hosted.close, request, origin,
+      scheduled,
+      async api(path, method = 'GET', body) {
+        const response = await request(origin + path, { method, body: JSON.stringify(body), headers: {
+          Origin: origin, 'CF-Connecting-IP': '192.0.2.61', 'Content-Type': 'application/json',
+          ...(path.startsWith('/api/') ? { Cookie: cookie } : {}),
+        } })
+        assert.ok(response.ok, method + ' ' + path.split('/')[1] + ' HTTP ' + response.status)
+        return response.json()
+      },
+    }
+    if (ownerOnly) return {
+      ...owner,
+      reopen: () => hosted.rebind([]),
+      database: async binding => (await hosted.preparation()).database(binding),
+      read: path => request(origin + path, { headers: { Cookie: cookie } }),
+    }
     const iat = seconds()
     const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
       v: 1, iss: issuer, aud: origin, sub: installationId, business, email, owner_id: sub,
@@ -52,9 +71,8 @@ export async function agentInstallation(edge, webhook) {
     const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
       person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() })
     await protocol.adopt(autonomousPolicy())
-    const { scheduled } = await hosted.preparation()
     return {
-      close: hosted.close, scheduled, request, origin,
+      ...owner,
       async status(name, args, scope) {
         return (await protocol.tool(name, args, { token: await accessToken(protocol, { scope }) })).status
       },
@@ -63,14 +81,6 @@ export async function agentInstallation(edge, webhook) {
         if (answer.result?.isError || !answer.result?.structuredContent) throw new Error(name + ' refused')
         assert.ok(!/@|\/consent\/confirm|shop\.example\.test|\/l\//.test(JSON.stringify(answer.result)))
         return answer.result.structuredContent
-      },
-      async api(path, method = 'GET', body) {
-        const response = await request(origin + path, { method, body: JSON.stringify(body), headers: {
-          Origin: origin, 'CF-Connecting-IP': '192.0.2.61', 'Content-Type': 'application/json',
-          ...(path.startsWith('/api/') ? { Cookie: cookie } : {}),
-        } })
-        assert.ok(response.ok, method + ' ' + path.split('/')[1] + ' HTTP ' + response.status)
-        return response.json()
       },
     }
   } catch (error) {

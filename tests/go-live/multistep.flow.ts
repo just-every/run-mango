@@ -53,6 +53,10 @@ export const walk0 = async ({page}, info) => {
         whyThisTime: index ? 'Following day reminder' : 'Initial announcement'})),
     }}), 200);
     await approve(site, cookie, campaign);
+    const path = `/api/campaigns/${campaign.campaignId}/results?eligibilityRevisionId=${campaign.revisionId}`;
+    const analyst = await site.open('analyst@example.test', 'eligibility-analyst');
+    await json(await site.call('/api/operators/eligibility-analyst/role', {method:'PUT', cookie, body:{role:'analyst'}}), 200);
+    expect((await site.call(path, {cookie:analyst})).status).toBe(403);
     const steps = await site.rows(`SELECT id,sequence FROM campaign_steps WHERE revision_id='${campaign.revisionId}' ORDER BY sequence`);
     expect(steps).toHaveLength(3);
     expect(await site.rows(`SELECT destination,COUNT(*) n FROM recipient_steps WHERE revision_id='${campaign.revisionId}' GROUP BY destination ORDER BY destination`))
@@ -125,6 +129,10 @@ export const walk0 = async ({page}, info) => {
       await page.setViewportSize({width, height: 1000});
       await openPage(page, `${site.runtime.url}/app/campaigns/${campaign.campaignId}/scheduled`);
       await expect(page.getByRole('heading', {name: 'Three garden updates', exact: true})).toBeVisible();
+      const eligibility = page.getByRole('region', {name:'Email eligibility'});
+      await expect(eligibility.locator('strong')).toHaveText(['5', '5', '1', '1']);
+      expect((await json(await site.call(path, {cookie}), 200)).steps[1].observed)
+        .toEqual({eligible:1, membership:2, permission:1, other:1});
       await expect(page.locator('[data-step-id] [data-disposition=accepted] dd')).toHaveText(['5', '1', '1']);
       for (const reason of ['recent-product-purchase', 'operator-exclusion-1', 'audience-no-longer-matches', 'channel-not-subscribed']) {
         await expect(page.locator(`[data-step-id="${steps[1].id}"] [data-skip-reason="${reason}"] dd`)).toHaveText('1');

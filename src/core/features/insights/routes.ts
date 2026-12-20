@@ -1,3 +1,5 @@
+import type { AuthVariables } from '@/core/features/auth/routes';
+import { campaignEligibility } from './campaign-eligibility';
 import {complianceReport} from './compliance-report';
 import {savedReportRoutes} from './saved-report-routes';
 import {overviewQuery,overviewPeriod} from './overview-period';
@@ -13,7 +15,7 @@ import { signupFormsReport } from './signup-forms-report';
 import type { createInsightsService } from './service';
 
 export function createInsightsRoutes(service: ReturnType<typeof createInsightsService>, database:Database) {
-  const routes = new Hono();
+  const routes = new Hono<{Variables: AuthVariables}>();
   routes.route('/',savedReportRoutes(database));
   routes.route('/',createCampaignReportRoutes(database));
   routes.route('/',createCampaignPerformanceRoutes(database));
@@ -31,7 +33,18 @@ export function createInsightsRoutes(service: ReturnType<typeof createInsightsSe
     context.header('Cache-Control','no-store');
     return context.json(await service.list(period));
   });
-  routes.get('/campaigns/:id/results', async (context) => context.json(await service.campaignResult(context.req.param('id'))));
+  routes.get('/campaigns/:id/results', async context => {
+    const id = context.req.param('id');
+    const revisions = context.req.queries('eligibilityRevisionId');
+    if (!revisions) return context.json(await service.campaignResult(id));
+    context.header('Cache-Control', 'no-store');
+    if (context.get('operator').role !== 'owner') return context.json({error:'owner_required'}, 403);
+    if (revisions.length !== 1 || !revisions[0].trim() || revisions[0].length > 200 || id.length > 200) {
+      return context.json({error:'invalid_revision'}, 400);
+    }
+    const report = await campaignEligibility(database, id, revisions[0]);
+    return report ? context.json(report) : context.json({error:'not_found'}, 404);
+  });
   routes.get('/insights/deliverability', async (context) => {
     const windowDays = Number(context.req.query('windowDays') ?? service.reportingWindowDays);
     if (!Number.isInteger(windowDays) || windowDays < 1 || windowDays > 365) {
