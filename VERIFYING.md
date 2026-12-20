@@ -159,3 +159,32 @@ The in-flight journey waits for the stored pacing deadline before releasing
 the queue and starts revocation on the first request. It requires one check,
 one eventual acceptance and no further attempt across restart and cancellation.
 A first check is durable even when local pacing prevents a provider attempt.
+
+## Revision history and Worker return
+
+Candidate preparation, 2026-12-20 16:31:25 UTC (`date -u`). Retain the unmodified
+`dist` from parent `afd772eb942d1d5c53e6c4c08f1bd00ff5470bf2` outside the checkout.
+Use the pinned frozen install and `pnpm build` for each build. Run the
+following against the candidate from the seed root.
+
+```sh
+pnpm run typecheck
+pnpm run source:check
+pnpm run check --profile first-party
+pnpm run integration:check
+node --test operations/agent-discovery.test.mjs operations/agent-queues.test.mjs
+pnpm run test:campaign-results agent-revisions.journeys.ts cohort.journeys.ts agent-dispatch.journeys.ts agent-subject-settlement.journeys.ts agent-delegation.journeys.ts agent-control.journeys.ts agent-schedule.journeys.ts eligibility.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/v027/dist pnpm exec playwright test --config tests/campaign-results/revisions.config.js
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+git diff --check
+```
+
+The Worker journey pages replaced and cancelled approvals after opt-out.
+Today's edits fork after dispatch starts, so a synthetic legacy row supplies
+the older retry with no first-attempt timestamp. Duplicate webhook events
+must update that revision alone. The cohort journey checks erasure and
+retained transport counts. The two-build drill starts on .27, reads the
+cancelled sample on .28, returns to .27 for late delivery and checks .28
+again on the same D1 and queues. It compares both decision histories and
+original handoff identities, with only two attempts at the network fixture.
+This local drill cannot establish hosted recovery or provider delivery.

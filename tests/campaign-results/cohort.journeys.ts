@@ -115,6 +115,9 @@ test('[REPORT-002][RESULT-001] follow a saved signup cohort through approval, de
     const missing = await report({ campaign_id: primary.campaign_id, list: 'missing' })
     expect(missing.signup_cohorts.status).toBe('no_source')
     expect(missing.issues[0].results).toMatchObject(outcomes)
+    const retained = { revision_id: primary.revision_id, recipients: 2, attempted: 2, accepted: 2, delivered: 1,
+      bounced: 1, unsubscribes: 1, last_delivered_at: expect.any(String), last_bounced_at: expect.any(String) }
+    expect(missing.revision_history.rows).toMatchObject([{ ...retained, clicked: 1, click_coverage: 'retained_only' }])
     expect((await report({ from: window.to, list: 'newsletter' })).signup_cohorts.rows).toMatchObject([
       { confirmed: 1, source: 'Social', engaged: 0, opted_out: 0 },
     ])
@@ -124,6 +127,9 @@ test('[REPORT-002][RESULT-001] follow a saved signup cohort through approval, de
     while (receipt.state === 'pending') receipt = (await api('/api/audience/erasures/' + receipt.reference + '/resume', 'POST')).receipt
     expect(receipt.state).toBe('complete')
     expect(await primary.results()).toMatchObject({ ...outcomes, unique_clickers: 0, human_clicks: 0, click_coverage: 'erased', click_rate: null })
+    const history = await report({ campaign_id: primary.campaign_id, history_only: true })
+    expect(history.revision_history.rows).toMatchObject([{ ...retained, clicked: 0, click_coverage: 'erased' }])
+    expect(JSON.stringify(history)).not.toContain(contacts[0].id)
     const final = await report(window)
     expect(final.signup_cohorts.rows.find(row => row.source === 'Social')).toMatchObject({ confirmed: 1, engaged: 0 })
     expect(final.issues.find(row => row.campaign_id === primary.campaign_id).results.click_rate).toBeNull()

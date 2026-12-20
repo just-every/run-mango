@@ -246,6 +246,30 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Revision history and return to v0.5.27
+
+The [revision report](docs/agents.md#check-an-older-send-without-contacting-anyone)
+reads existing evidence through `reports:read`. The schema through 0123,
+Base pins, scopes, send limits and delegation gates are unchanged.
+
+For a return to the retained parent `afd772eb`, follow
+[Hosted Worker recovery](#hosted-worker-recovery) first. Stop new calls and
+decisions. Inventory Activity and both queues through empty pages. Quiesce
+writers, scheduled jobs and consumers, let in-flight work settle and back up
+matching state and private settings. Check open reviews, pending approvals,
+sample and remainder assignments and any uncertain handoffs. Defer if
+unreconciled. Preserve Pause, withdrawals and Stop. Keep one writer and
+the current stores, schema, bindings, migration ledgers, frozen approvals,
+consent, suppressions, erasures, decisions, histories, receipts, dated keys,
+cursors and queues together. Never replay a send or rewind data.
+
+Return the Worker, door and source lock together. Refresh discovery and
+omit history arguments on .27. Its report still shows the active results.
+Check both queues and keep receiving late events under the original
+identities. On the forward return, compare the same campaign and revision
+IDs with [the two-build drill](VERIFYING.md#revision-history-and-worker-return).
+No reapproval, backfill or new grant is needed.
+
 ### Delegated email and return to v0.5.26
 
 Keep public migration 0123 and the existing store. In Settings under

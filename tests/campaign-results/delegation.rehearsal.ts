@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test'
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { join, relative, resolve } from 'node:path'
-import { scratchDirectory } from '../support/artifacts.mjs'
+import { readFile } from 'node:fs/promises'
+import { withWorkerBuilds } from './worker-builds'
 import { decodeProviderReference } from '../../src/core/shared/provider-reference'
-import { commit, error, fresh, newsletter, schedule, sendScope } from './agent-newsletter'
+import { commit, error, fresh, schedule, sendScope } from './agent-newsletter'
 import { delegate, delegated, enable, experiment, scope } from './delegation'
 
 // The released .26 door lists the full registry regardless of scope.
@@ -11,29 +10,11 @@ import { delegate, delegated, enable, experiment, scope } from './delegation'
 async function withWorkers(journey) {
   const previous = process.env.MANGO_PREVIOUS_DIST
   if (!previous) throw new Error('Set MANGO_PREVIOUS_DIST to the built v0.5.26 dist')
-  const scratch = scratchDirectory('delegation')
-  await mkdir(scratch, { recursive: true })
-  const stage = await mkdtemp(join(scratch, 'dist-'))
-  const install = (build: string) => cp(build, stage, { recursive: true })
-  try {
-    await install('dist')
-    await install(previous)
-    const wrangler = relative(process.cwd(), join(stage, 'server/wrangler.json'))
-    const config = JSON.parse(await readFile(wrangler, 'utf8'))
-    for (const db of config.d1_databases) db.migrations_dir = resolve('dist/server', db.migrations_dir)
-    await writeFile(wrangler, JSON.stringify(config))
-    await newsletter(['a','b','c','d'].map(name => name + '@example.test'), async site => {
-      const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
-      const previousTools = surface.tools.map(tool => tool.name).filter(name => name !== delegate).sort()
-      const switchTo = async build => {
-        await install(build)
-        await site.reopen()
-      }
-      await journey(site, () => switchTo('dist'), () => switchTo(previous), previousTools)
-    }, { wrangler })
-  } finally {
-    await rm(stage, { recursive: true, force: true })
-  }
+  return withWorkerBuilds(previous, async (site, upgrade, rollback) => {
+    const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'))
+    const previousTools = surface.tools.map(tool => tool.name).filter(name => name !== delegate).sort()
+    await journey(site, upgrade, rollback, previousTools)
+  })
 }
 
 test('[SEND-001] upgrade keeps the old review held and reversal cannot release a delegated send', async () => {

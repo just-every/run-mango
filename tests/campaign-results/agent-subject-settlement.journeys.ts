@@ -84,6 +84,9 @@ for (const minutes of [1, 3]) {
       expect((await site.tool(cancel, stop, 'campaigns:cancel')).cancelled).toBe(true)
       await site.tick()
       expect(await results()).toMatchObject(settled)
+      const { revision_history } = await site.tool('mango.newsletter.report', { campaign_id }, 'reports:read')
+      expect(revision_history.rows).toMatchObject([{ attempted: 1, attempts: 1, first_attempt_at: expect.any(String),
+        last_handoff_started_at: null, accepted: 0, failed: settled.failed, cancellation_skips: settled.cancellation_skips }])
       expect(behavior.attempts.slice(before).map(row => row.status)).toEqual([429])
       expect(site.marketing()).toHaveLength(0)
     })

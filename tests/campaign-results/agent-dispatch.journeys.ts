@@ -132,6 +132,7 @@ for (const change of ['Business Stop', 'agent revocation', 'consent revocation']
         else await site.revokeConsent()
         expect(site.edge.behavior.attempts.length - before).toBe(1)
         expect(await site.status(schedule, args, 'campaigns:send')).toBe(401)
+        expect(await site.status('mango.newsletter.report', { campaign_id, history_only: true }, 'reports:read')).toBe(401)
         expect((await site.evidence(draft)).steps[0]).toMatchObject({ checked: 1, recordedAcceptances: 0, pending: 2 })
       } finally {
         release()
@@ -160,6 +161,8 @@ test('[CAMP-005][OPER-005] pausing agents holds their schedule without changing 
     site.queues.hold()
     expect((await site.send(commit(agent))).result.structuredContent.scheduled).toBe(true)
     await site.control('/agents/api/pause', { paused: true })
+    const paused = await site.call('mango.newsletter.report', { campaign_id: agent.campaign_id, history_only: true }, 'reports:read')
+    expect(error(paused)).toBe('agents_paused')
     const approve = () => site.api('/api/campaigns/' + human.campaign_id + '/approve', 'POST', {
       revisionId: human.revision_id, savedAt: human.saved_at, idempotencyKey: crypto.randomUUID(),
     })

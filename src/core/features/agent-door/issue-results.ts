@@ -9,23 +9,25 @@ const fraction = (part: number, total: number) => total ? part / total : null
 
 // Use the same transport evidence for the issue, sample arms and remainder.
 // An acceptance can overlap an unknown handoff. Delivery can arrive first.
-const deliveryTotals = `count(provider_accepted_at) accepted,
-  count(DISTINCT contact_identity_key) FILTER (WHERE provider_accepted_at IS NOT NULL) accepted_recipients,
+export const transportTotals = `count(provider_accepted_at) accepted,
   count(*) FILTER (WHERE transport_disposition='delivered') delivered,
   count(*) FILTER (WHERE transport_disposition='delivered' AND provider_accepted_at IS NULL) delivered_without_recorded_acceptance,
   count(*) FILTER (WHERE transport_disposition='handoff-unknown' AND provider_accepted_at IS NOT NULL) accepted_handoff_unknown,
   count(*) FILTER (WHERE transport_disposition='queued') queued,
-  count(*) FILTER (WHERE transport_disposition='queued' AND (
-    last_error_code IS NOT NULL OR EXISTS (SELECT 1 FROM campaign_channel_pauses p
-      WHERE p.revision_id=outcomes.revision_id AND p.channel=outcomes.channel AND p.resumed_at IS NULL)
-  )) held,
   count(*) FILTER (WHERE transport_disposition='bounced') bounced,
-  count(*) FILTER (WHERE transport_disposition='bounced' AND bounce_type='hard') hard_bounces,
   count(*) FILTER (WHERE provider_accepted_at IS NOT NULL AND transport_disposition NOT IN ('delivered','bounced','failed')) unresolved,
   count(*) FILTER (WHERE transport_disposition='handoff-unknown') handoff_unknown,
   count(*) FILTER (WHERE transport_disposition='failed') failed,
   count(*) FILTER (WHERE transport_disposition='skipped') skipped,
   count(*) FILTER (WHERE transport_disposition='skipped' AND skip_reason='campaign-cancelled') cancellation_skips`
+
+const deliveryTotals = `${transportTotals},
+  count(DISTINCT contact_identity_key) FILTER (WHERE provider_accepted_at IS NOT NULL) accepted_recipients,
+  count(*) FILTER (WHERE transport_disposition='queued' AND (
+    last_error_code IS NOT NULL OR EXISTS (SELECT 1 FROM campaign_channel_pauses p
+      WHERE p.revision_id=outcomes.revision_id AND p.channel=outcomes.channel AND p.resumed_at IS NULL)
+  )) held,
+  count(*) FILTER (WHERE transport_disposition='bounced' AND bounce_type='hard') hard_bounces`
 
 /** One revision, email only. Choose winners across all campaigns and channels first.
  * A goal observed for a recipient is not necessarily a conversion for this issue. */

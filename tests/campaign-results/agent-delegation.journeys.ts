@@ -65,6 +65,11 @@ test('[EXP-001][SURFACE-005] exact test, retrospective review, click winner and 
     ] }
     await expect.poll(results, { timeout: 20000 }).toMatchObject({ accepted: 3, skipped: 1, queued: 0, review_state: 'open',
       subject_test: { decision, waiting_for_winner: 0, remainder: { accepted: 1, skipped: 1 } } })
+    const { revision_history } = await site.tool('mango.newsletter.report', { campaign_id }, 'reports:read')
+    expect(revision_history.rows).toMatchObject([{ revision_id, recipients: 4, attempted: 3, accepted: 3, clicked: 1,
+      subject_test: { cutoff: before.subject_test.cutoff, selected_variant: 1,
+        variants: [{ variant: 0, attempted: 1, clicked: 0 }, { variant: 1, attempted: 1, clicked: 1 }],
+        remainder: { recipients: 2, attempted: 1, accepted: 1, skipped: 1 } } }])
     expect(site.marketing()[2]).toMatchObject({ to: untouched[1], body: { subject: plan.subjects[1] } })
     for (const { body } of site.marketing()) {
       expect(body.from).toEqual({ name: sender.displayName, email: sender.fromEmail })

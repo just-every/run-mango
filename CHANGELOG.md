@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.28 — 2026-12-20
+
+With reports:read, pass campaign_id to mango.newsletter.report for the retained email revisions of one issue. Set history_only to true for counts without list or audience details. Page back with before_version. Compare sample and remainder attempts, unknown handoffs, acceptances and recorded outcomes even after cancellation. Counts overlap. Acceptance does not prove delivery or permission to resend.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.27. No migration follows 0123. Stop new calls and decisions, quiesce writers, jobs and queues, settle in-flight work and back up matching state and settings. Check Activity and both decision queues. Reconcile uncertain handoffs by original identity and preserve late evidence. Keep one writer, current storage, bindings, migrations, grants, withdrawals, approvals, reviews, consent, suppressions, erasures, assignments, decisions, delivery records, queues, cursors and ledgers. Return the complete Worker and locks together. The parent shows active results only. Omit history options until the candidate returns. Never rewind state, replay sends or broaden authority.
+
 ## 0.5.27 — 2026-12-20
 
 Owners can enable subject tests and retrospective review separately in Settings. Grant campaigns:delegate for mango.issues.delegate. Ordinary mango.issues.schedule still requires campaigns:send and keeps its pre-send holds. Existing grants and reviews do not change. Check the exact audience, sender, tracking and subjects in mango.issues.review. Follow the sample, winner, remainder and late handoffs in mango.newsletter.report. At /agents, follow Older approvals and Older reviews even through empty pages. Refresh the tool list after a role, grant or settings change.

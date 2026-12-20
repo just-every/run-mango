@@ -1,5 +1,6 @@
 import { issueCoverage } from './issue-coverage.ts'
 import { signupCohorts } from './signup-cohorts.ts'
+import { revisionHistory, unknownCampaign } from './revision-history.ts'
 import { issueResults } from './issue-results.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
@@ -40,8 +41,7 @@ async function issues(work: NewsletterDesk, limit: number, offset: number, campa
   ])
   const results = new Map(performance.rows.filter(row => row.activeRevision).map(row => [row.campaignId, row]))
   const selected = campaignId === undefined ? collection.campaigns.slice(offset, offset + limit) : collection.campaigns.filter(row => row.id === campaignId)
-  if (campaignId !== undefined && !selected.length) throw new ToolRefusal('invalid_arguments', 'No campaign has this campaign_id.', {
-    field: 'campaign_id', reason: 'Unknown campaign.', next: 'Omit campaign_id to list recent issues.' })
+  if (campaignId !== undefined && !selected.length) throw unknownCampaign()
   const issues = selected.map(campaign => ({
     campaign, result: campaign.state === 'draft' ? undefined : results.get(campaign.id),
   }))
@@ -70,6 +70,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     title: 'Read the list and past issues',
     description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, '
       + 'and the newest issues. Pass campaign_id after mango.issues.schedule or mango.issues.delegate for the active revision and counts queued, held, skipped (including cancellation_skips), uncertain, accepted, failed and delivered. '
+      + 'revision_history shows retained email revisions including older attempts and outcomes. Pass history_only with campaign_id for just these counts. Page with before_version from next_before_version until null. '
       + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
       + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. Pass a row’s non-null audience_id to mango.audiences.list for an eligibility preview or mango.issues.draft for just that cohort through the reported cutoff. '
       + 'Counts only: no subscriber address or name is returned. Opens are an estimate and only appear when the owner turned open tracking on.',
@@ -84,6 +85,9 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         to: { type: 'string', description: 'Signup cohorts only. Exclusive UTC confirmation date or instant ending in Z. Defaults to now. Later clicks count through as_of.' },
         list: { type: 'string', minLength: 1, maxLength: 160, description: 'Limit signup cohorts to one consent category, such as newsletter.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'Return this issue’s revision_id, saved signup_cohort, distinct accepted_recipients, acceptance, outstanding outcomes, bounces, repeated clicks and goal coverage by authored link position. Use its audience_id with mango.audiences.list for current eligibility.' },
+        history_only: { type: 'boolean', description: 'With campaign_id, return only revision_history. No list, signup cohorts or audience details.' },
+        revision_limit: { type: 'integer', minimum: 1, maximum: 10, description: 'Email revisions per campaign_id page. Defaults to 5.' },
+        before_version: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: 'Exclusive. Pass revision_history.next_before_version with the same campaign_id for older revisions.' },
         offset: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Pass next_offset for older issues. issue_total counts all campaigns. Ignored with campaign_id.' },
         limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many of the newest issues to return; 10 when left out.' } },
       additionalProperties: false,
@@ -92,10 +96,19 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
     async run(args) {
       const work = desk()
-      const [list, recent, cohorts] = await Promise.all([
+      const campaignId = typeof args.campaign_id === 'string' ? args.campaign_id : undefined
+      if (!campaignId && (args.history_only || args.revision_limit !== undefined || args.before_version !== undefined)) {
+        throw new ToolRefusal('invalid_arguments', 'Pass campaign_id to read revision history.')
+      }
+      const history = campaignId ? revisionHistory(work.services.database, campaignId,
+        typeof args.revision_limit === 'number' ? args.revision_limit : 5,
+        typeof args.before_version === 'number' ? args.before_version : null) : undefined
+      if (args.history_only) return { result: { revision_history: await history } }
+      const [list, recent, cohorts, revisions] = await Promise.all([
         listStanding(work),
-        issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.offset === 'number' ? args.offset : 0, typeof args.campaign_id === 'string' ? args.campaign_id : undefined),
+        issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.offset === 'number' ? args.offset : 0, campaignId),
         signupCohorts(work.services.database.$client, args, Date.now()),
+        history,
       ])
       const note = 'recipients counts email steps. held counts queued steps awaiting authority, paused or with a recorded problem. cancellation_skips is the subset of skipped stopped by cancellation. '
         + 'accepted counts recorded acceptances and accepted_recipients counts their distinct readers. A SendGrid 202 without a message ID counts in both accepted and handoff_unknown (accepted_handoff_unknown). '
@@ -103,7 +116,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         + 'Zero accepted or no_acceptance means no acceptance recorded. Never infer resend safety. Reconcile uncertain handoffs with the owner. Preview current eligibility separately with mango.audiences.list. '
         + 'Use mango.issues.eligibility with reports:eligibility and both IDs for first checks. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '
         + 'click_rate divides unique clicked steps by recipient steps and is null unless click_coverage is tracked.'
-      return { result: { list, ...recent, signup_cohorts: cohorts, note } }
+      return { result: { list, ...recent, signup_cohorts: cohorts, ...(revisions ? { revision_history: revisions } : {}), note } }
     },
   })
 }

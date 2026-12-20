@@ -73,6 +73,12 @@ test('the built Worker rechecks owner choices and the sponsor of the same Busine
   assert.deepEqual(await list(both), [schedule, status]);
   assert.equal((await c.tool(status, {}, both)).result.structuredContent.ownerClaimed, true);
 
+  const reporting = await grant('reports:read');
+  const report = 'mango.newsletter.report';
+  const history = () => c.tool(report, { campaign_id, history_only: true }, reporting);
+  assert.deepEqual(await list(reporting), [report]);
+  assert.deepEqual((await history()).result.structuredContent.revision_history.rows, []);
+
   // Keep an independent active owner so Mango can demote the sponsor without
   // violating its final-owner protection. The Business and token stay fixed.
   const db = await database();
@@ -94,6 +100,7 @@ test('the built Worker rechecks owner choices and the sponsor of the same Busine
     if (i) await restart();
     assert.equal((await c.mcp('tools/list', {}, both)).status, 401);
     assert.equal((await c.tool(status, {}, both)).status, 401);
+    assert.equal((await history()).status, 401);
   }
   assert.equal((await records()).commitments, 0);
   assert.equal((await records()).steps, 0);

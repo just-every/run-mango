@@ -266,6 +266,50 @@ holds every review until marked. Changing a setting never releases an old hold.
    After handoff starts, use the campaign to cancel remaining sends.
    Already accepted messages cannot be recalled.
 
+## Check an older send without contacting anyone
+
+Use only `mango.newsletter.report` with `reports:read`. Find the issue ID
+as above, then call `{"campaign_id":"<issue ID>","history_only":true}`.
+This reads retained records without looking up contacts or calling a
+provider. Omit `history_only` for the usual report plus the same history.
+
+1. Match `revision_id` in `revision_history.rows`. If `next_before_version`
+   is 7, call `{"campaign_id":"<issue ID>","history_only":true,"before_version":7}`.
+   Repeat until null. Pages contain up to five revisions by default.
+   Set `revision_limit` from 1 to 10. Issue offsets and signup filters
+   do not affect history. Pages are live, so reread for late events.
+2. Check `attempted` first. A replaced schedule can have 100 recipient
+   steps, 100 `replacement_skips` and no recorded attempt. A cancelled
+   test can have two attempted sample steps and 98 `cancellation_skips`
+   in the remainder. Compare `subject_test.sample`, its zero-based
+   `variants` and `remainder`. The selected variant stays frozen at the
+   recorded decision. Late evidence can change the counts.
+3. Check `handoff_unknown` and `outcome_unconfirmed` with the owner.
+   An ID-less 202 counts in both `accepted` and `handoff_unknown`.
+   Only `delivered` confirms delivery. It can precede recorded acceptance.
+   Never use these totals to infer consent, retry safety or whether a
+   particular reader received an issue.
+
+History runs newest version first over email revisions with an approval
+or retained recipient steps. An unscheduled draft alone has no row.
+`active` marks the current revision even after cancellation. `recipients`
+counts retained email recipient steps including skips. Two steps for one
+reader count twice, even with zero subscribers today. `attempted` counts
+steps with an attempt counter or start time. `attempts` sums stored
+counters including retries. `handed_off` counts recorded handoff timestamps.
+`outcome_unconfirmed` is the subset of failures whose lookup window expired.
+Skips can follow a refused attempt. Complaints, suppressions, unsubscribes
+and clicks can overlap transport outcomes. Do not sum these counts.
+
+UTC times describe stored approvals, scheduled steps, dispatch starts,
+attempts and outcomes. Scheduling and starting a dispatch prove no
+provider attempt. A refusal can clear the handoff start. Provider times
+can predate receipt of the event. Missing times stay null. `clicked`
+counts steps with a retained non-automated click. Its coverage can be
+`tracking_off`, `erased` or `retained_only`. Erasure can remove clicks
+while anonymous transport outcomes remain. Older records can be incomplete.
+Zero means none recorded. A missing revision leaves its outcome unknown.
+
 ## Check a scheduled issue
 
 Call `mango.newsletter.report` with `{"campaign_id":"<saved campaign ID>"}`
