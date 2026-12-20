@@ -246,6 +246,24 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Subject test drafts and return to v0.5.30
+
+Follow [Hosted Worker recovery](#hosted-worker-recovery) first. Quiesce
+calls, decisions, writers, jobs and queues. Settle in-flight work, check
+Activity and both decision queues, and back up matching state and settings.
+Defer the switch while a test edit or its outcome is unresolved. Preserve
+Pause, Stop, withdrawals, grants, consent, histories, ledgers, original
+keys, receipts and current storage through migration 0123.
+
+Return the Worker, guide and lock together. The older Worker reads saved
+tests but can ignore `subject_test` on a content save. A candidate key
+can conflict there. Hold test edits and their approvals until a supporting
+Worker returns. Keep the original arguments and key. Never strip a field,
+retry a change to collect evidence or rewind data. Check the saved draft
+and receipts in native review across both switches. Refresh tool discovery
+and [review the exact proposal](docs/agents.md#propose-a-subject-test)
+before any separate commitment.
+
 ### Pending merged deletions and return to v0.5.29
 
 A .29 deletion can stop with HTTP 500 at `recipient_steps_once_idx` if

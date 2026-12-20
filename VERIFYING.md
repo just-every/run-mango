@@ -246,3 +246,21 @@ two continuations and compare list and detail for 72 retained acceptances.
 Expect four readers across steps on .30 and unknown when .29 erased
 the original link. Check that the temporary salt leaves with the recipient
 stage. See [return precautions](OPERATIONS.md#pending-merged-deletions-and-return-to-v0529).
+
+## Draft subject tests and return to v0.5.30
+
+Candidate preparation, 2026-12-20 22:38:01 UTC (`date -u`). Keep the
+unmodified production `dist` from `e9a98cb1542788b1c040fbf53e091df96c97a4ee`
+outside the checkout. Use the pinned frozen install and `pnpm build` for
+both builds. Run these local Worker journeys from the candidate.
+
+```sh
+pnpm run test:campaign-results agent-subject-draft.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/v030/dist pnpm exec playwright test --config tests/campaign-results/subject-draft.config.js
+```
+
+The parent saves the content and returns a null test. Compare signed
+review with native checks on the same revision for seven eligible readers.
+The two-build drill retains a native test through both switches, compares
+receipts and keys and verifies a conflict on the older Worker. No delivery
+is attempted for these drafts. See [return precautions](OPERATIONS.md#subject-test-drafts-and-return-to-v0530).

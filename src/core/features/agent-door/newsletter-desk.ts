@@ -3,6 +3,7 @@ import { agentDelegation } from '../auth/agent-delegation'
 import { canReview, pendingSchedules, schedulableAudience, schedulePreview, testPreview } from './schedule-preview'
 import { createAppServices } from '@/core/app/app'
 import type { Platform } from '@/core/shared/platform'
+import { subjectTestEnd } from '../campaigns/subject-test'
 import { createAuthoringService } from '@/core/features/campaigns/authoring-service'
 import { approvalFindingDescription, findingNextStep } from '@/core/features/campaigns/approval-finding-words'
 import { createLifecycleServices } from '@/core/features/lifecycle'
@@ -97,10 +98,19 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         && schedulableAudience(revision.draftAudienceId, revision)
         && identity.id === revision.draftAudienceId && step?.channel === 'email' && step.scheduleMode === 'fixed'
       const ready = canSchedule && blockers.length === 0
+      const test = revision.subjectTest && testPreview(revision.subjectTest, counts.eligible_count)
       return { ...base, ...evidence, delegation_id: choice.id, authority: { ...policy, ...pending,
         can_request_now: ready && policy.scope_present, subject_tests_enabled: choice.subjectTests,
         retrospective_enabled: choice.retrospective },
-        subject_test: revision.subjectTest ? testPreview(revision.subjectTest, counts.eligible_count) : null,
+        subject_test: test ? {
+          ...test,
+          audience_sufficient: test.sample === null ? null : test.sample >= test.subjects.length,
+          minimum_eligible: Math.ceil(100 * test.subjects.length / test.audiencePercent),
+          default_subject: test.subjects[test.defaultVariant],
+          cutoff_if_approved_now: step?.channel === 'email' && step.scheduleMode === 'fixed'
+            ? new Date(subjectTestEnd(test, step.scheduledAt, preview.asOf)).toISOString() : null,
+          winner_rule: 'Count each accepted test recipient with a tracked, non-automated click before cutoff once. The highest rate wins if it reaches minimumClickPercent. Use the default for a tie, any subject without handoffs or a missed threshold.',
+        } : null,
         review_digest: preview.issueReviewDigest, open_tracking_enabled: preview.openTracking,
         scheduled_at: step?.scheduledAt.toISOString() ?? null, send_by: step?.sendByAt.toISOString() ?? null,
         revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, sender_name: revision.senderName,

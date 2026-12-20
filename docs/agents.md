@@ -266,6 +266,88 @@ unchanged. Invalid or repeated cursors return HTTP 400. Each request
 checks current access. Approval still requires the exact saved `revision`
 and `summary_sha256`. A cursor cannot extend the approval deadline.
 
+## Propose a subject test
+
+Check that `tools/list` shows `subject_test` on `mango.issues.draft`.
+Older Workers can ignore that argument and save an ordinary issue. Use
+`campaigns:write` to draft and `campaigns:read` to review. Drafting needs
+no delegation and reserves no readers. Choose tracking explicitly.
+
+Choose 2–8 distinct, single-line subjects without merge tags (250 characters
+each at most). Set the sample share (1–99%) and duration (1–43,200 minutes)
+as whole numbers. Choose a minimum click rate above zero and at most 100%.
+`defaultVariant` counts from zero. Here the manager chooses the second line
+as fallback and explicitly enables click tracking. Use an authorized link,
+audience and local time in place of these examples.
+
+```json
+{
+  "name": "mango.issues.draft",
+  "arguments": {
+    "subject": "Market news",
+    "body_html": "<p>Visit the <a href=\"https://shop.example.test/market\">market</a>.</p>",
+    "tracking_enabled": true,
+    "audience_id": "newsletter",
+    "send_at": "2027-06-08T10:00",
+    "subject_test": {
+      "subjects": ["Orange harvest", "Saturday market"],
+      "audiencePercent": 10, "durationMinutes": 60,
+      "minimumClickPercent": 2.5, "defaultVariant": 1
+    },
+    "idempotency_key": "<draft-key>"
+  }
+}
+```
+
+```json
+{"name":"mango.issues.review","arguments":{"campaign_id":"<saved ID>"}}
+```
+
+`sample` rounds the chosen share of eligible email readers down.
+`remainder` counts everyone else eligible. Each line needs at least one
+reader. With seven eligible readers, 10% gives zero sampled and seven
+remaining. Review blocks the test. `minimum_eligible` is 20 at that share.
+If the manager chooses 50%, replace the whole test.
+
+```json
+{
+  "name": "mango.issues.draft",
+  "arguments": {
+    "campaign_id": "<saved ID>",
+    "subject_test": {
+      "subjects": ["Orange harvest", "Saturday market"],
+      "audiencePercent": 50, "durationMinutes": 60,
+      "minimumClickPercent": 2.5, "defaultVariant": 1
+    },
+    "idempotency_key": "<edit-key>"
+  }
+}
+```
+
+Review again. Three readers would split across the two subjects and four
+would wait. Null counts mean unknown. `audience_sufficient` checks capacity
+only. Match the latest `receipt_id` to an `unchanged` entry in `draft_receipts`.
+Check the subjects, tracking, one fixed email step, trackable link and blockers.
+
+The clock starts at approval or the scheduled time, whichever comes later.
+`cutoff_if_approved_now` must fall before `send_by`. Each subject’s rate is
+the share of accepted sample recipients with at least one tracked,
+non-automated click before cutoff. A unique leader meeting the minimum wins.
+Mango uses `default_subject` on a tie, a missed minimum or a subject with
+no handoffs.
+
+Omitting `subject_test` preserves it, including on content or audience-only
+edits. Change the test separately from an audience-only edit. Removing
+the test leaves the ordinary subject and tracking choice intact.
+
+```json
+{"name":"mango.issues.draft","arguments":{"campaign_id":"<saved ID>","subject_test":null,"idempotency_key":"<remove-key>"}}
+```
+
+Verify removal and the ordinary subject before any commitment. After every
+edit use fresh review evidence. Never schedule an ordinary send to work
+around a blocked test.
+
 ## Delegate a subject test or allow retrospective review
 
 In **Settings → Operators → Delegated email scheduling** the paired
@@ -275,12 +357,9 @@ retrospective review. Both start off. Request the separate
 `mango.issues.schedule` still requires `campaigns:send`, refuses tests and
 holds every review until marked. Changing a setting never releases an old hold.
 
-1. Save an explicit audience and one fixed email time. Have the operator
-   save the exact subject test on the native review page, including click
-   tracking and a trackable link. Review again after the edit. Read
-   `subject_test.subjects` in order, the zero-based `defaultVariant`,
-   `minimumClickPercent`, `durationMinutes`, `audiencePercent`, `sample`
-   and `remainder`. A missing count means the estimate is unavailable.
+1. Save an explicit audience and one fixed email time. For a test,
+   [check the saved proposal](#propose-a-subject-test) with
+   `mango.issues.review`. Confirm the exact subject order and fallback.
 2. Check `ready_to_schedule` for draft and policy eligibility and
    `authority.scope_present` for the current credential. A preview
    reserves nothing. `can_request_now` combines scope and readiness.
@@ -602,7 +681,7 @@ evidence. Never reapprove, replay or recreate that send.
    on the review page. Both show up to 50 recent saves, newest first.
 
    - `unchanged` means the saved proposal matches the current draft, including
-     normalized content, tracking, sender, timing and audience conditions.
+     normalized content, subject test, tracking, sender, timing and audience conditions.
      Restoring identical values can produce a match again.
    - `superseded` means the proposal differs, even with the same subject.
    - `unknown` covers older saves without evidence, unreadable receipts and

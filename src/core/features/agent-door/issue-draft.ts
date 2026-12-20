@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { subjectTestSchema } from '../campaigns/subject-test'
 import { productConfig } from '@/ext/config'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { draftCompositionSchema, type DraftComposition } from '@/core/features/campaigns/draft-composition'
@@ -10,12 +12,19 @@ import type { NewsletterDesk } from './newsletter-desk.ts'
 import { signupAudienceId, signupCohortInput, signupRules, signupSelection } from './signup-audience.ts'
 import { draftAudience } from './issue-audiences.ts'
 
+const subjectTestInput = {
+  ...z.toJSONSchema(subjectTestSchema.nullable(), { io: 'input' }),
+  description: 'Propose or replace the whole test. Give distinct plain subjects without tags, a sample percentage, duration, minimum tracked click rate (%) and zero-based defaultVariant. One fixed-time email with click tracking and a trackable link is required for approval. Omit to keep the saved test or pass null to remove it. Tracking is a separate choice.',
+}
+
 const refused = (field: string, reason: string) => new ToolRefusal('invalid_arguments', reason, { field, reason })
-const fields: Record<string, string> = { name: 'name', emailSubject: 'subject', emailBody: 'body_html', preheader: 'preheader', steps: 'send_at', inclusionRuleJson: 'audience_id', exclusionRulesJson: 'audience_id' }
+const fields: Record<string, string> = { name: 'name', emailSubject: 'subject', subjectTest: 'subject_test', emailBody: 'body_html', preheader: 'preheader', steps: 'send_at', inclusionRuleJson: 'audience_id', exclusionRulesJson: 'audience_id' }
 
 function composition(args: Record<string, unknown>, agentName: string, audience: Pick<DraftComposition, 'inclusionRuleJson' | 'exclusionRulesJson' | 'messageCategory'>): DraftComposition {
   let content = {}
-  if (audience.inclusionRuleJson && typeof args.campaign_id === 'string' && args.subject === undefined && args.body_html === undefined) {
+  const partialEdit = typeof args.campaign_id === 'string' && args.subject === undefined && args.body_html === undefined
+  if (partialEdit && (audience.inclusionRuleJson || args.subject_test !== undefined)) {
+    if (audience.inclusionRuleJson && args.subject_test !== undefined) throw refused('subject_test', 'Change the test separately from an audience-only edit or pass subject and body_html.')
     const extra = ['name', 'preheader', 'send_at', 'why_this_time', 'tracking_enabled'].find(field => Object.hasOwn(args, field))
     if (extra) throw refused(extra, 'Pass subject and body_html to edit the issue content or proposed time.')
   } else {
@@ -30,7 +39,8 @@ function composition(args: Record<string, unknown>, agentName: string, audience:
         localScheduledAt: args.send_at, whyThisTime: typeof args.why_this_time === 'string' ? args.why_this_time : `Proposed by ${agentName}.` }] } : {}),
     }
   }
-  const parsed = draftCompositionSchema.safeParse({ ...content, ...audience })
+  const test = args.subject_test === undefined ? {} : { subjectTest: args.subject_test }
+  const parsed = draftCompositionSchema.safeParse({ ...content, ...audience, ...test })
   if (parsed.success) return parsed.data
   const issue = parsed.error.issues[0]!
   const field = String(issue.path[0])
@@ -54,6 +64,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
     description: 'Save an unsent newsletter draft: subject, HTML body and, if you propose one, a send time in the newsletter\'s time zone. '
       + 'Use an audience_id from mango.audiences.list or mango.newsletter.report signup_cohorts.rows. A cohort sets the email consent category to its list and keeps its exact source, confirmation method and window. '
       + 'Use campaign_id and audience_id by themselves to change only the audience of an existing draft. To write content, pass subject and body_html. Keep receipt_id to compare this save in draft_receipts. '
+      + 'Pass campaign_id and subject_test alone to edit just the test. '
       + 'Review with mango.issues.review. Only separate scheduling or native approval can schedule delivery.',
     scope: 'campaigns:write',
     readOnly: false,
@@ -63,6 +74,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
       type: 'object',
       properties: {
         subject: { type: 'string', minLength: 1, maxLength: 250, description: 'The email subject line, required along with body_html when writing content.' },
+        subject_test: subjectTestInput,
         tracking_enabled: { type: 'boolean', description: 'Propose tracking link clicks with the issue content. Off for new drafts unless requested. Omit on edits to preserve the saved choice.' },
         body_html: { type: 'string', minLength: 1, maxLength: 200000, description: 'The email body as HTML, required along with subject when writing content. Mango adds the postal address and unsubscribe footer and writes the plain-text part from it. {{displayName | fallback: there}} greets a subscriber by name.' },
         name: { type: 'string', maxLength: 160, description: 'The name on the owner\'s desk; the subject when left out.' },
@@ -77,7 +89,12 @@ export function issueDraft(desk: () => NewsletterDesk) {
     },
     outputSchema: { type: 'object' },
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
-    summary: args => ({ items: [typeof args.subject === 'string' ? `Draft newsletter issue: ${args.subject}` : 'Select a newsletter audience for an existing draft'] }),
+    summary(args) {
+      const items = typeof args.subject === 'string' ? [`Draft newsletter issue: ${args.subject}`] : []
+      if (args.subject_test !== undefined) items.push(args.subject_test === null ? 'Remove the subject-line test' : 'Save a proposed subject-line test')
+      if (!items.length) items.push('Select a newsletter audience for an existing draft')
+      return { items }
+    },
     async run(args, ctx) {
       const work = desk()
       const cohort = await signupSelection(ctx.db, args)

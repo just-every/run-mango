@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.31 — 2026-12-20
+
+Managers can propose, replace or remove a subject test with mango.issues.draft. Omission preserves a saved test. Check the sample, remainder, click rule, fallback and estimated cutoff with mango.issues.review. Tracking and scheduling stay separate.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.30. No migration follows 0123. Preserve current storage, settings, restrictions, decisions, keys, queues, receipts and ledgers. Stop test edits before return. The older Worker can ignore subject_test and save an ordinary draft. Verify the saved test before committing. Never replay a change to recover a reply.
+
 ## 0.5.30 — 2026-12-20
 
 Operators can resume a pending deletion when two merged readers received the same campaign step. Keep the original receipt. Both anonymous outcomes remain in campaign counts. Reports stay closed until deletion finishes.
