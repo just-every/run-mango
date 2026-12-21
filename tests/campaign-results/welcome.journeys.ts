@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test'
-import { setTimeout as wait } from 'node:timers/promises'
 import { error, fresh, newsletter } from './agent-newsletter'
 
 import { advance, control, enable, preview, report, save, start } from './welcome'
@@ -32,9 +31,7 @@ test('[FLOW-008][FLOW-010] a new confirmation receives both saved messages once 
       ['agent','welcome.activated'],['agent','flow-draft-saved'],
     ])
     expect(await read()).toMatchObject({state:'live',authority_current:true,steps:[{enrolled:0},{enrolled:0}]})
-    const {disclosure} = await site.api('/subscribe/info')
-    const {receipt} = await site.api('/subscribe/info','POST',{embedded:false,medium:'social'})
-    await site.api('/subscribe','POST',{email:'unconfirmed@example.test',consent:true,disclosure,formReceipt:receipt})
+    await site.subscribe('unconfirmed@example.test')
     expect(site.edge.sends.some(send=>send.to==='unconfirmed@example.test')).toBe(true)
     await site.signup('new@example.test')
     const confirmation = site.edge.sends.at(-1).body.content.find(p=>p.type==='text/plain').value
@@ -43,7 +40,7 @@ test('[FLOW-008][FLOW-010] a new confirmation receives both saved messages once 
     })
     expect(replay.status).toBeLessThan(500)
     await replay.body?.cancel()
-    await wait(650)
+    await site.waitForHandoff()
     await site.tick()
     await expect.poll(async ()=>(await read()).steps[0],{timeout:20000}).toMatchObject({enrolled:1,accepted:1})
     expect(site.marketing()).toHaveLength(1)

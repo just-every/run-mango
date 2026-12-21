@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
+import { waitForMailBudget } from './cost-base-mail-proof'
 import { providerEdge } from '../go-live/edge'
 import { event, eventSigner } from '../go-live/sendgrid-events'
 import { sender } from '../go-live/harness'
@@ -27,11 +28,17 @@ export async function newsletter(readers: string[], journey, installation = {}) 
     await api('/api/settings/sender', 'PUT', sender)
     await api('/api/settings/sender/confirmation', 'POST', {})
     await confirm(/https:\/\/\S+\/sender-check\/\S+/)
-    const signup = async (email: string) => {
-      await wait(650)
+    // Confirmation and marketing handoffs share the installation's clock.
+    // A deferred public signup still returns success and sends no link.
+    const waitForHandoff = async () => waitForMailBudget(await site.database('DB'))
+    const subscribe = async (email: string) => {
+      await waitForHandoff()
       const { disclosure } = await api('/subscribe/info')
       const { receipt } = await api('/subscribe/info', 'POST', { embedded: false, medium: 'social' })
       await api('/subscribe', 'POST', { email, consent: true, disclosure, formReceipt: receipt })
+    }
+    const signup = async (email: string) => {
+      await subscribe(email)
       await confirm(/https:\/\/\S+\/consent\/confirm\/\S+/)
     }
     for (const reader of readers) await signup(reader)
@@ -65,7 +72,7 @@ export async function newsletter(readers: string[], journey, installation = {}) 
     const evidence = ({ campaign_id, revision_id }) =>
       api('/api/campaigns/' + campaign_id + '/results?eligibilityRevisionId=' + revision_id)
     const tick = () => site.scheduled({ cron: '* * * * *' })
-    await journey({ ...site, signup, draft, review, report, marketing, notify, edge, optOut, send, owner, evidence, tick })
+    await journey({ ...site, subscribe, signup, waitForHandoff, draft, review, report, marketing, notify, edge, optOut, send, owner, evidence, tick })
     expect(edge.unexpected).toHaveLength(0)
   } finally {
     try { await site?.close() } finally { await edge.close() }

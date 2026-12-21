@@ -88,6 +88,7 @@ its own older baseline. Leave it unset for ordinary journeys.
 pnpm run build
 pnpm run typecheck
 pnpm run integration:check
+pnpm run test:local-start retained-archive command-data --workers=1
 pnpm run test:campaign-results welcome --workers=2
 MANGO_PREVIOUS_DIST=/absolute/path/to/v035/dist node --test operations/agent-welcome.rehearsal.mjs
 MANGO_PREVIOUS_DIST=/absolute/path/to/v035/dist pnpm exec playwright test --config tests/campaign-results/welcome.config.js
@@ -98,6 +99,18 @@ node node_modules/@runeditrun/rer/cli/agent-door.mjs
 pnpm run source:check
 git diff --check
 ```
+
+Restore drill, 2026-12-21 02:45:25 UTC (`date -u`). Both retained
+archives require explicit schema acknowledgement. Compare every archived
+product row and the original asset after import. Migration 0093 fills the
+unsubscribe timestamp before 0127 creates the welcome counter. Expect
+empty welcome tables on that upgrade. The current archive round trip
+checks consent, suppressions, opt-out and content equality. An unresolved
+handoff must keep its slot and a fresh claim must count exactly once.
+
+The two-message journey waits for the persisted provider pacing deadline
+before requesting each confirmation. A deferred signup can return public
+success without a confirmation link. Check the loopback edge directly.
 
 The welcome journeys use the pinned local Worker, synthetic D1 and Queues,
 the native owner and paired Business protocol, public signup, signed mail

@@ -9544,7 +9544,7 @@
       "executable": false
     },
     "src/vendor/base/portability/backfills.mjs": {
-      "sha256": "fe6a17327451d6dc5a22a8c2c374f365df7a508578ca57cd8147b54a83f16e4c",
+      "sha256": "5662f180fc87c94690900f257120b2c3e04747f33e79e3f8a41f2b678fdbfde5",
       "executable": false
     },
     "src/vendor/base/portability/bookkeeping.mjs": {
@@ -10108,7 +10108,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-newsletter.ts": {
-      "sha256": "c881803113e0628e9d833af415353a92d84be6e107e58fb6cfa3f2573f91432e",
+      "sha256": "e696c9779fc6b0c0ba93b055b0fbcadc41ab7393a775a1c795f54d6d1fd85cb0",
       "executable": false
     },
     "tests/campaign-results/agent-receipts.journeys.ts": {
@@ -10364,7 +10364,7 @@
       "executable": false
     },
     "tests/campaign-results/welcome.journeys.ts": {
-      "sha256": "202d161da4e53137203bff4eefea503be8ca1e56005f943bfbe083b5a21ab9b4",
+      "sha256": "37bcbc062f8c41179a23897f665f068a413722820c91ac05139b47038fc90d19",
       "executable": false
     },
     "tests/campaign-results/welcome.rehearsal.ts": {
@@ -11028,7 +11028,7 @@
       "executable": false
     },
     "tests/local-start/command-data.journey.ts": {
-      "sha256": "39af65e7b6eea29a8d5b9b802ee33e3b519416cb54a03fbefffd65aaa3592c9a",
+      "sha256": "220e6bfc6810c4f38ae223527a76e7bb09c1734251acc0dd8c825abaea270ad2",
       "executable": false
     },
     "tests/local-start/config.js": {
@@ -11060,7 +11060,7 @@
       "executable": false
     },
     "tests/local-start/retained-archive.journey.ts": {
-      "sha256": "b4791d77630dc7c0906eee9bb42d6a1648a890898c1688ab6bed57f849187d2f",
+      "sha256": "3757122aa394cb8bff742c103613a448c57a8ee07d5d38d0a308d4f64c01e562",
       "executable": false
     },
     "tests/local-start/retained-backup-flow.ts": {
@@ -11496,7 +11496,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "5f455f85a9dbe06fb511801bc025867e5a575978264b6263287042269a7586c0",
+      "sha256": "26e387382a39a2e3fbf6ebc3e7cb8362ae5c60e9137cbd62b35d76114d6d406a",
       "executable": false
     },
     "vite.config.ts": {

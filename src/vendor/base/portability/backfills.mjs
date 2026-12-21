@@ -21,8 +21,8 @@ import { newColumnBackfill } from './column-backfill.mjs';
 //   dropped, so the table holds what the live upgrade gave it. A replay may read
 //   only archived tables (complete by then), views over those tables and the
 //   table itself, by named
-//   columns that are not secret; no trigger on the table may write a catalogue
-//   table; no later statement may write it another way (directly or through a
+//   columns that are not secret; no trigger active at the write may change
+//   a catalogue table; no later statement may write it another way (directly or through a
 //   trigger) or change its columns other than by ADD COLUMN.
 // - Everything else keeps today's rule (changesData), with the tables admitted
 //   writes fill from archived rows counted as archived: copying one into a
@@ -75,7 +75,7 @@ export function laterData({applied,unapplied,replay,catalogue,archived,empty,tab
   const named=Object.fromEntries(catalogue.map(name=>[folded(name),name]));
   return {rebuilt,replays:later.filter(s=>replays.includes(s)).map(s=>({migration:s.migration,statement:s.index,table:named[s.data.target],sql:s.sql,...(carried.includes(s.data.target)?{carried:true}:{})}))};
 }
-function replayable({data,columnBackfill},{table,statements,restorable,writable,carried,tables,secrets,views,manifest,dropped}) {
+function replayable({sql,data,columnBackfill},{table,statements,restorable,writable,carried,tables,secrets,views,manifest,dropped}) {
   if((!['insert','replace'].includes(data.verb) && !columnBackfill) || data.star || data.names.some(name=>dropped.includes(name)))return false;
   if(carried.includes(table)) {
     // sqlite_sequence's high-water mark is not archived, so replay cannot
@@ -91,9 +91,15 @@ function replayable({data,columnBackfill},{table,statements,restorable,writable,
   }
   // A carried target participates in secret checks, even through a view.
   if(!viewReads(data.names,data.words,{views,tables,carried,table:carried.includes(table)?undefined:table,secrets}))return false;
-  if(triggerBodies(statements,table).some(name=>writable.includes(name)))return false;
+  // Mango replays a single new-column UPDATE with triggers dropped. Only
+  // triggers already defined at that UPDATE could have fired on upgrade.
+  // In particular, 0127's welcome counter did not exist at 0093. Keep all
+  // foreign keys and the full-history checks for other writers above.
+  const at=columnBackfill?statements.lastIndexOf(sql):-1;
+  const effects=at<0?statements:statements.filter((statement,i)=>i<=at || schemaChange(statement)!=='trigger');
+  if(triggerBodies(effects,table).some(name=>writable.includes(name)))return false;
   // Foreign key actions: a row the replay deletes or rekeys (REPLACE, upsert) must reach no other catalogue table.
-  return !reachingTables(statements,restorable.filter(name=>name!==table)).includes(table);
+  return !reachingTables(effects,restorable.filter(name=>name!==table)).includes(table);
 }
 // Whether a later statement other than the table's replays writes it, through a
 // trigger as well, or changes its columns other than by ADD COLUMN.
