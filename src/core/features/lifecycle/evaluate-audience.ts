@@ -36,8 +36,9 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
       [...matchedContactIds, ...audience.candidates.map(candidate=>candidate.contactId)], selectedChannels);
     for(const contactId of matchedContactIds) {
       for(const channel of selectedChannels) {
-        const last=history.get(`${contactId}:${channel}`);
-        if(last&&audience.asOf.getTime()-last.getTime()<marketingFrequencyWindowMs(channel,runtime.platform.config))frequencyExcluded.add(contactId);
+        const {lastMarketingAt, unresolvedHandoff} = history.get(`${contactId}:${channel}`) ?? {};
+        if (unresolvedHandoff || (lastMarketingAt && audience.asOf.getTime() - lastMarketingAt.getTime()
+          < marketingFrequencyWindowMs(channel,runtime.platform.config))) frequencyExcluded.add(contactId);
       }
     }
     if(frequencyExcluded.size) exclusionCounts.set('frequency-window',frequencyExcluded.size);
@@ -58,7 +59,7 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
           inclusionRule:parsedRules.inclusion,
           exclusionRules:parsedRules.exclusions,
           now:audience.asOf,
-          lastMarketingAt: history.get(`${candidate.contactId}:${channel}`),
+          ...history.get(`${candidate.contactId}:${channel}`),
           frequencyWindowMs: marketingFrequencyWindowMs(channel,runtime.platform.config),
         }))));
       let recheckIndex = 0;

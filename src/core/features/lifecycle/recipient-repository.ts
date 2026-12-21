@@ -293,7 +293,9 @@ export function createRecipientLifecycleRepository(database: Database) {
            reconcile_until=CASE WHEN ?>0 THEN MIN(COALESCE(reconcile_until,?),?) ELSE reconcile_until END,
            last_error_code = CASE WHEN ? = 'sendgrid' THEN 'uncertain' ELSE last_error_code END, updated_at = ?
          WHERE ${recipientHandoffGuard(senderGuard, provider ?? 'unreported', reputationSince)} RETURNING id`,
-      ).bind(provider ?? null, providerCredentialDigest??null, now.getTime(),now.getTime(),lookupWindowMs??0,now.getTime()+(lookupWindowMs??0),now.getTime()+(lookupWindowMs??0),provider ?? null, now.getTime(), id, leaseToken, now.getTime(), now.getTime(), requestJson ?? null, ...(senderLease ? leaseValues(senderLease, Date.now()) : []),
+      ).bind(provider ?? null, providerCredentialDigest??null, now.getTime(),now.getTime(),lookupWindowMs??0,now.getTime()+(lookupWindowMs??0),now.getTime()+(lookupWindowMs??0),provider ?? null, now.getTime(),
+        id, leaseToken, now.getTime(), now.getTime(), now.getTime(),
+        requestJson ?? null, ...(senderLease ? leaseValues(senderLease, Date.now()) : []),
         ...installationValues(installation), ...installationValues(installation), provider??null, providerCredentialDigest??null,sourceGeneration??null,destinationHash)];
       if (senderLease) statements.push(associationStatement(client, senderLease, 'handoff', id, leaseToken, now.getTime(),
         'changes() = 1', []));

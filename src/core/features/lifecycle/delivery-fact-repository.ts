@@ -2,7 +2,7 @@ import { settleCancelledRecipients } from './recipient-repository';
 import { cancellationGuard, installationValues, type AgentCancellation } from './schedule-authority';
 import {readReputationRates} from './reputation-report';
 import {outageRepository} from './provider-outages';
-import {marketingOccurrenceSql} from './marketing-history';
+import { marketingHistory, marketingHistorySql, type MarketingHistoryRow } from './marketing-history';
 import { recordExternalCost } from '@/core/features/insights/cost-recording';
 import type { Database } from '@/core/platform/db/client';
 import { ulid } from '@/core/shared/ids';
@@ -51,11 +51,12 @@ export function createDeliveryFactRepository(database: Database) {
       if (stored.detail_json !== JSON.stringify(fact.detail)) await client.prepare('UPDATE provider_fact_inbox SET detail_json = ? WHERE identity_key = ? AND payload_digest = ?').bind(JSON.stringify(fact.detail), fact.identity, fact.payloadDigest).run();
     },
 
-    async lastMarketingAt(contactId: string, channel: Channel) {
+    async readMarketingHistory(contactId: string, channel: Channel) {
       const row = await client.prepare(
-        `SELECT MAX(${marketingOccurrenceSql}) occurred_at FROM recipient_steps WHERE contact_id = ? AND channel = ?`,
-      ).bind(contactId, channel).first<{ occurred_at: number | null }>();
-      return row?.occurred_at == null ? undefined : new Date(row.occurred_at);
+        `SELECT ${marketingHistorySql} FROM recipient_steps WHERE contact_id = ? AND channel = ?`,
+      ).bind(contactId, channel).first<MarketingHistoryRow>();
+      if (!row) throw new Error('Marketing frequency evidence unavailable.');
+      return marketingHistory(row);
     },
 
     async pauseChannel(input: {

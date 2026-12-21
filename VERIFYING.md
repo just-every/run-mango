@@ -78,6 +78,63 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Newsletter and welcome frequency
+
+Local drill at 2026-12-21T09:40:21Z (`date -u`). Build the exact parent
+`aced785645c01432c243f8eacc640aa8266feb6c` first and retain its dist outside
+the checkout. Use the pinned Node 22.20.0, pnpm 10.12.4 and rer 0.2.265
+for both builds. Apply the journey edits against the parent build, then
+repeat after rebuilding the candidate.
+
+```sh
+corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts welcome-safety.journeys.ts --workers=2 -g 'ordinary campaign|uncertain transport'
+```
+
+Use separate synthetic installations. The built Worker receives signed
+settings before policy, native owner requests, public signup confirmations,
+MCP calls and real scheduler and queue entries. The loopback mail edge
+records acceptance and drops the HTTP response. Check the released lease,
+one attempt and null handoff, acceptance and delivery times before posting
+any signed event. Compare edge attempts as well as reports.
+
+- Pause a series, confirm three readers and schedule a due issue. Two
+  responses are lost and one request gets a definite 400. Post a signed
+  `processed` for one loss. Restart, preview and resume. The parent handed
+  a welcome to the still-unknown reader too. Expect only the refused
+  reader at the welcome edge, two frequency exits and no deferred sends.
+  Post the other acceptance twice and check earlier exits stay closed.
+  A campaign cancelled before dispatch makes no attempt.
+- Approve a two-reader issue and pause it. Hold the welcome response for
+  one reader while reviewing a later draft. The parent still counted two
+  and handed the approved issue to both after restart. Expect one eligible
+  at review, refusal of the stale selection and one on fresh approval.
+  Resume the earlier issue. Its owner evidence stays at two approved,
+  one eligible at dispatch and one recorded acceptance. A late signed
+  acceptance updates the welcome only. The recorded occurrence predates
+  observation and neither handoff time nor delivery is filled in.
+- Release both due jobs together and invoke two scheduler callbacks.
+  Require one attempt and one terminal frequency skip. Age the disposable
+  attempt and deadline clocks beyond the window, restart and check review
+  still excludes. Post a signed delivery that occurred two days ago.
+  Review allows the reader until they select seven days via the preference
+  link. This exercises SendGrid response loss and signed evidence locally.
+  It does not force every D1 interleaving or prove a live provider lookup,
+  capacity or hosted recovery.
+
+For the separate retained drill use `withWorkerBuilds` with that parent
+dist and one synthetic store. Start with a paused series and lose the
+issue response on the parent. Switch forward in isolation. Resume on
+the candidate and observe a frequency exit and an earlier-step exit.
+Settle the original issue with signed events, withdraw and retire, then
+require zero pending or unknown steps and zero unretired runs. Hold
+queues and restrict the old build to native inspection. Across isolated
+undo and return, compare the original eligibility evidence, step outcomes
+and clocks, fact, receipt and audit counts. Release only on the candidate
+and check retirement and one total request. This negative upgrade drill
+with uncertain work is for disposable storage only. Follow
+[operator reconciliation](OPERATIONS.md#a-lost-newsletter-or-welcome-response)
+for actual recovery.
+
 ## Delegated welcome and retained Worker return
 
 Use Node 22.20.0 and pnpm 10.12.4. Install frozen and build with

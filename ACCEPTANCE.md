@@ -650,8 +650,8 @@ Core · published · **partial** · Rules D-2
 1. A contact inside the channel’s frequency window is excluded from that step with a frequency-window reason and is never silently deferred.
 2. The default windows are 24 hours since the last marketing email and 72 hours since the last marketing SMS.
 
-**Evidence.** `src/core/features/audience/eligibility.ts` · `tests/go-live/open-estimates.journeys.ts`
-**Gap.** Asserted: related implementation or scenario coverage, with no complete assertion of the outcomes below. Unasserted: Frequency-window exclusion; Recorded frequency-window reason; No silent deferral; 24-hour email window; 72-hour SMS window. Missing public-door journey: “Frequency protection — complete acceptance”, covering the unasserted outcomes above.
+**Evidence.** `src/core/features/audience/eligibility.ts` · `tests/go-live/open-estimates.journeys.ts` · `tests/campaign-results/welcome-limits.journeys.ts` · `tests/campaign-results/welcome-safety.journeys.ts` · `tests/campaign-results/welcome-frequency.ts`
+**Gap.** Local Worker journeys cover newsletter and welcome email competing inside 24 hours, a recorded frequency exit without deferral, unknown outcomes, late evidence and the longer reader interval. The exact 24-hour boundary and 72-hour SMS window remain unproved here.
 
 #### AUD-005 — Dispatch recheck
 

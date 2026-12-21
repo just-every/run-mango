@@ -1,3 +1,4 @@
+import { emailFrequencyConflict } from './marketing-history';
 import {welcomeHandoff} from '../flows/welcome-authority';
 import {savedSenderRevisionGuard} from '@/core/features/settings/sender-persistence';
 import {approvalAuthorityGuard} from '@/core/features/sender-verification/approval-authority';
@@ -41,6 +42,10 @@ export function recipientHandoffGuard(senderGuard: string, provider: string, rep
     "transport_disposition = 'queued'",
     'lease_expires_at > ?',
     'send_by_at > ?',
+    // Two jobs can both pass the last read. Serialize the decision with
+    // the write that makes this attempt visible to every other email.
+    `channel <> 'email' OR NOT EXISTS (SELECT 1 FROM recipient_steps history
+      WHERE history.contact_id=recipient_steps.contact_id AND ${emailFrequencyConflict})`,
     `channel <> 'email' OR ${emailAuthority}`,
     // A welcome always needs its current flow decision in addition to the
     // historical approval. Keep this branch shallow enough for D1.

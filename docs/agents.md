@@ -360,6 +360,10 @@ retrospective review.
    grouped by currency in millionths of a unit. Unpriced or uncertain facts
    are not proof of zero cost. Never retry an unknown handoff to find out
    whether it succeeded. Wait for reconciliation or escalate to the owner.
+   Newsletter and welcome email share frequency protection. A lost response
+   with no known send time can exclude that reader from either path even
+   after a restart. A frequency exit is final for that step. Late evidence
+   can update the original outcome without reopening the skipped step.
 
 5. Call `mango.flows.pause` with `revision_id`, the reported `version`,
    `action: "pause"` and a fresh key under the same Business, manager, sponsor

@@ -100,6 +100,7 @@ export interface LifecycleAudience {
     exclusionRules?: ExclusionRule[];
     now: Date;
     lastMarketingAt?: Date;
+    unresolvedHandoff?: boolean;
     frequencyWindowMs: number;
   }): Promise<EligibilityResult>;
   recordProviderSuppression(input: {

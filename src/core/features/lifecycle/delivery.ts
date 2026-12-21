@@ -231,6 +231,15 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
         await repository.deferRecipient(claimed.id, claimed.leaseToken, new Date(Date.now()+60000), 'agent-authority', new Date());
         return 'agent-hold';
       }
+      // If another email won the race, record the live exclusion. Do not
+      // turn a frequency exit into an authority retry.
+      if (claimed.channel === 'email') {
+        const current = await recheck(beforeClaim, new Date());
+        if (!current.eligible && (current.reason === 'frequency-window' || current.reason === 'recipient-frequency-window')) {
+          await handleIneligible(current);
+          return;
+        }
+      }
       await repository.deferRecipient(claimed.id, claimed.leaseToken,
         new Date(Date.now() + runtime.platform.config.providerReconciliationIntervalMinutes * 60_000),
         'approval-or-sender-authority-changed', new Date());
