@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.31 — 2026-12-21
+
+With explicit preferences:read access, use mango.subscribers.preference to check a known subscriber’s current email list evidence. The owner provides an expiring pair for one agent and sender/topic. A suppression alone cannot establish a personal choice. No result authorizes sending.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.30. No migration follows 0123. Withdraw the new grant, settle holds and reviews, pause agents and quiesce work. Return the Worker, manifest, guide and lock together. Keep current storage, restrictions, erasures, decisions, withdrawals and queues. Never replay delivery.
+
 ## 0.5.30 — 2026-12-20
 
 Operators can resume a pending deletion when two merged readers received the same campaign step. Keep the original receipt. Both anonymous outcomes remain in campaign counts. Reports stay closed until deletion finishes.

@@ -246,3 +246,26 @@ two continuations and compare list and detail for 72 retained acceptances.
 Expect four readers across steps on .30 and unknown when .29 erased
 the original link. Check that the temporary salt leaves with the recipient
 stage. See [return precautions](OPERATIONS.md#pending-merged-deletions-and-return-to-v0529).
+
+## Subscriber preferences and return to v0.5.30
+
+Build the unmodified parent `e9a98cb1542788b1c040fbf53e091df96c97a4ee`
+in a separate worktree. Use the pinned frozen install and `pnpm run build`
+in each checkout. From the candidate run
+
+```sh
+node --test operations/agent-preference.test.mjs operations/agent-discovery.test.mjs operations/agent-queues.test.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/v030/dist node --test operations/agent-preference.rehearsal.mjs
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+pnpm run typecheck
+pnpm run integration:check
+pnpm run source:check
+```
+
+The journeys use the built Worker with synthetic D1, signed Business
+requests and native owner calls. Outbound requests fail the test.
+Compare two senders’ same-name topics under equal totals. Check a held
+read, withdrawal, erasure, stale references and a lost response followed
+by a new block. The rehearsal keeps the same installation through .31,
+.30 and .31, including a native opt-out on .30, Pause and grant withdrawal.
+See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0530).

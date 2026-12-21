@@ -1011,7 +1011,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "abccd696e315782623f5fd9125e79cdb0071f6d90b859c240bef4a6d703701c9",
+      "sha256": "593dda3fb5a38a4dbb8c6044c0c570df3b05fb150f7768e2358a4b0049bfc9eb",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -1019,7 +1019,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "101ba875231d00491bd4fbc026552b1f3011aab99a39c2a49fc7ed316d4c9a9a",
+      "sha256": "522e8a5d2ba51ac058d54537e78d87d38764255558588d305a6574c13049e2c0",
       "executable": false
     },
     "base-copies.json": {
@@ -1031,7 +1031,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "42fa6d089d5bb9409f75313fd59765f82fdf3ca419bf0b98442b9b7b8d43fd6d",
+      "sha256": "b6175da469529eaaed2ca35c4f75a3489557f9c334ec229272c1225c17bdfc38",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1075,7 +1075,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "bfd47924137cbcd52aa2a425f81f38761d85e0b97fd76bf7e3b3b4552a4ac793",
+      "sha256": "049917dcf0ab9dce025ca06e8ce94d571f2f60de25f23fc3501ac0ccf595e10f",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -1815,11 +1815,19 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "11ce2b0b64da3fc8ce7b7a5485e407a1eabbdbe7c8b23ac660666af9d39d8fc5",
+      "sha256": "191a1549f2c8d2e09fd5d99c4cb1f70468e4829df8830577816698357ba1f277",
       "executable": false
     },
     "operations/agent-discovery.test.mjs": {
       "sha256": "e03e38a15d2496c2e81e2d0477aab45c6dc0077d6c779f6c6826bf62a6b1db2e",
+      "executable": false
+    },
+    "operations/agent-preference.rehearsal.mjs": {
+      "sha256": "9e76ebb8847ecd88e35ba344287fc55132edfcaf6cdb0143ed54ebc237a28cd2",
+      "executable": false
+    },
+    "operations/agent-preference.test.mjs": {
+      "sha256": "24bff0b6f81fb21fb396c424c74cef7352f5284055a67f6ed3d637bdc14cd403",
       "executable": false
     },
     "operations/agent-queues.test.mjs": {
@@ -1835,7 +1843,7 @@
       "executable": false
     },
     "operations/fixtures/agent-queues.mjs": {
-      "sha256": "a80949d967f2dfa7459831065560a61fb033bee1b602a63b93049c3ac855cf94",
+      "sha256": "702edbb62c02e92b00f0e0035677f5f90ecaafa2c5624759d90391ab23833c41",
       "executable": false
     },
     "operations/fixtures/invitation-runtime.mjs": {
@@ -1844,6 +1852,10 @@
     },
     "operations/fixtures/invitation-worker.ts": {
       "sha256": "d4c4a0fe6c64917d0283ec03c6f606652e9cfbae76ba1b2016e450bbda9fdb68",
+      "executable": false
+    },
+    "operations/fixtures/preferences.mjs": {
+      "sha256": "f02cae639d2bea1a038cbfec94aaec0a9476aa7e272632c312a6e80b449fb75d",
       "executable": false
     },
     "operations/fixtures/query-meter.mjs": {
@@ -1859,7 +1871,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "062b161961368245aff7497d22d9f8b971e3dcf3b03b3fe0c3e630226ec889cc",
+      "sha256": "c41a735917b7dcec84b0aaa649e63ca330f4e49e80f32cecd1dc47a41f5979b9",
       "executable": false
     },
     "playwright.config.js": {
@@ -1951,7 +1963,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1c3c7b99073f89e20598af5f1ff03da5d80c03b626fff817461cd1995546c665",
+      "sha256": "01bcb30fd629b7dbc5a9b722d139aa41121385e12e7f3bb7a1a56b4382852ead",
       "executable": false
     },
     "RENDERING.md": {
@@ -2891,7 +2903,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "43821e418bac0388246601ca88da7808144f4988250996ec8886b5512df7f8d7",
+      "sha256": "8faac86aea98cd99be0b4b011582113c47cf6dd5c636d0288da6f25837320636",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -3283,7 +3295,7 @@
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
-      "sha256": "074b4bd7b9b60e2ccd40d01274d25ef991c817d77a1d265bbbaa072fd3e21d42",
+      "sha256": "fcd3e27fe7cc20da63b2cb2d99047517f270845e88ba178593e38ae168beb5b7",
       "executable": false
     },
     "src/core/features/agent-door/issue-audiences.ts": {
@@ -3348,6 +3360,10 @@
     },
     "src/core/features/agent-door/signup-cohorts.ts": {
       "sha256": "b9a936f0d244eb9f0b8abdb87dbfec1d78f20072d8901f8a4ee2ad875e7d113b",
+      "executable": false
+    },
+    "src/core/features/agent-door/subscriber-preference.ts": {
+      "sha256": "601e7b3cb7b5bfc383a1f38afd3058460de4059c766557db5105acabcca90844",
       "executable": false
     },
     "src/core/features/archive/archive-page.tsx": {
@@ -3770,6 +3786,10 @@
       "sha256": "62880c47818059e81e6a78ea32194bf298bf847fb67b7df9fb5b78449d64c0cb",
       "executable": false
     },
+    "src/core/features/audience/preference-evidence.ts": {
+      "sha256": "d56fc05fbdb66d063b1ca10d808218c0ee462c068b315a5e6e4e5af75f36b229",
+      "executable": false
+    },
     "src/core/features/audience/preference-opt-out.ts": {
       "sha256": "d9d020b1c165a9ad8d1ce8180ae3510ac9bb8d8b154ac7ab2b631f222ee98212",
       "executable": false
@@ -3875,7 +3895,7 @@
       "executable": false
     },
     "src/core/features/audience/routes.ts": {
-      "sha256": "8df07870da86e186c924a9d72ca7de4cdd8073f32ca3680ead0e2c1522a4d744",
+      "sha256": "ba406fe24ddd336b16d111ba386c94aacf1004a2a954537fe0f6f6ccdb5ca6f8",
       "executable": false
     },
     "src/core/features/audience/rule-matcher.ts": {
@@ -3915,7 +3935,7 @@
       "executable": false
     },
     "src/core/features/audience/service.ts": {
-      "sha256": "db9f8af24a15f0c40fe2e4095c37b4e10a9442146163b6ed56505e9924667614",
+      "sha256": "5192912aaba0a9d2f4b2eef31af1b4c85186964fd632fe9b65b053306ed8b2e0",
       "executable": false
     },
     "src/core/features/audience/signup-admission.ts": {
@@ -11207,7 +11227,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "04d78555ecba0268cf33abc073bea58289bf43368569232982158c92b0b92e3d",
+      "sha256": "62358c8e0811b25bb51cb648feca680f35580642fc9fb84fd9bd428558a17303",
       "executable": false
     },
     "vite.config.ts": {

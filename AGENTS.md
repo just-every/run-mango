@@ -184,6 +184,9 @@ retrospective review use [explicit delegation](docs/agents.md#delegate-a-subject
 and the separate `mango.issues.delegate` tool with `campaigns:delegate`.
 Copy the current delegation ID and exact review fields. Check the report
 for the review state, held work and the frozen winner before acting.
+For a known subscriber use [the paired reference handoff](docs/agents.md#check-one-known-subscriber)
+and `mango.subscribers.preference` with explicit `preferences:read`.
+Keep both references private. Never infer permission from the answer.
 Use `mango.forms.report` with `forms:read` for signup counts and
 `mango.issues.eligibility` with `reports:eligibility` for first checks.
 Use `mango.issues.cancel` with `campaigns:cancel` for your own schedule.

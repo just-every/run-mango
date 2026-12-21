@@ -246,6 +246,30 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Subscriber preferences and return to v0.5.30
+
+Version 0.5.31 adds one scoped sensitive read and the owner’s
+[reference handoff](docs/agents.md#check-one-known-subscriber).
+No schema or data conversion follows 0123. Existing grants keep their
+limits. Grant `preferences:read` explicitly, check the sensitive policy
+and inspect decisions under `/agents`. The read stores no subscriber
+directory or result. Approval and review summaries retain a digest of
+the opaque pair. Treat the pair and any answer as private.
+
+For a return, stop reference issuance and new requests, settle reviews,
+reject pending preference approvals, withdraw the grant, discard outstanding
+pairs and pause agents. Quiesce writers, jobs and queues, finish pending
+erasures and take a matching private backup. Follow
+[Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+Return the Worker, door manifest, guide and lock together. Keep one writer,
+current storage, settings, bindings, grants, withdrawals, audit, decisions,
+usage, erasure floors, permissions, suppressions and queues. Never rewind
+data or replay delivery. The parent lacks both the tool and the reference
+route. Refresh discovery. On a forward return verify Pause and withdrawals,
+inspect outstanding decisions, then resume only with current authorization
+and fresh references. A code change alone does not invalidate an unexpired
+pair when the same installation and grant return.
+
 ### Pending merged deletions and return to v0.5.29
 
 A .29 deletion can stop with HTTP 500 at `recipient_steps_once_idx` if

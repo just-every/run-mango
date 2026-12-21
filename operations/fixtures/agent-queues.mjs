@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -23,31 +23,35 @@ export async function queueInstallation(t) {
   const { email, sub } = native;
   const keys = await ownerKeys(process.cwd(), native, { email, sub });
   const { issuer, installationId, kid, pair, business } = keys;
-  const config = JSON.parse(await readFile('dist/server/wrangler.json', 'utf8'));
-  const rules = config.rules.map(({ type, globs }) => ({ type, include: globs }));
+  const bindings = { SESSION_SECRET: randomUUID(), CONTACT_HASH_SALT: randomUUID(), INSTALLATION_KEY: randomUUID() };
   let outbound = 0;
-  const options = miniflare.convertV4MiniflareOptions({
-    host: '127.0.0.1', port: 0, cf: false,
-    workers: [{ name: 'ingress', modules: true, serviceBindings: { APP: 'app' },
-      script: `export default { fetch(request, env) {
-        const url = new URL(request.url);
-        const target = new URL(url.pathname + url.search, '${origin}');
-        const forwarded = new Request(target, request);
-        forwarded.headers.set('Host', target.host);
-        return env.APP.fetch(forwarded);
-      } }`,
-    }, { name: 'app',
-      ...await productionModules(resolve('dist/server', config.main), rules, miniflare),
-      compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
-      d1Databases: ['DB'], r2Buckets: ['ASSETS_BUCKET'], queueProducers: { MANGO_JOBS: 'local-jobs' },
-      bindings: {
-        ...config.vars, ...ownerBindings(keys, { claim, native, email }), MANGO_PUBLIC_BASE_URL: origin,
-        SESSION_SECRET: randomUUID(), CONTACT_HASH_SALT: randomUUID(), INSTALLATION_KEY: randomUUID(),
-        MAIL_PROVIDER: 'none',
-      },
-      outboundService() { outbound++; throw new Error('Unexpected outbound request'); },
-    }],
-  });
+  async function buildOptions(dist) {
+    const config = JSON.parse(await readFile(resolve(dist, 'server/wrangler.json'), 'utf8'));
+    const rules = config.rules.map(({ type, globs }) => ({ type, include: globs }));
+    return miniflare.convertV4MiniflareOptions({
+      host: '127.0.0.1', port: 0, cf: false,
+      workers: [{ name: 'ingress', modules: true, serviceBindings: { APP: 'app' },
+        script: `export default { fetch(request, env) {
+          const url = new URL(request.url);
+          const target = new URL(url.pathname + url.search, '${origin}');
+          const forwarded = new Request(target, request);
+          forwarded.headers.set('Host', target.host);
+          return env.APP.fetch(forwarded);
+        } }`,
+      }, { name: 'app',
+        ...await productionModules(resolve(dist, 'server', config.main), rules, miniflare),
+        compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
+        d1Databases: ['DB'], r2Buckets: ['ASSETS_BUCKET'], queueProducers: { MANGO_JOBS: 'local-jobs' },
+        bindings: {
+          ...config.vars, ...ownerBindings(keys, { claim, native, email }), MANGO_PUBLIC_BASE_URL: origin,
+          ...bindings,
+          MAIL_PROVIDER: 'none',
+        },
+        outboundService() { outbound++; throw new Error('Unexpected outbound request'); },
+      }],
+    });
+  }
+  const options = await buildOptions('dist');
   const worker = new miniflare.Miniflare(options);
   t.after(async () => {
     await worker.dispose();
@@ -83,7 +87,9 @@ export async function queueInstallation(t) {
   const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
     person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() });
   const trust = { issuer, installationId, appOrigin: origin, publicKeys: { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) } };
-  return { protocol, database, trust, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
+  return { protocol, database, trust,
+    destinationHash: destination => createHash('sha256').update(bindings.CONTACT_HASH_SALT + ':' + destination).digest('hex'),
+    switchBuild: async dist => worker.setOptions(await buildOptions(dist)), restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
 }
 
 // Change both the sponsor and the named reviewer. A sponsor can read an

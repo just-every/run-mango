@@ -154,6 +154,13 @@
         "CAMP-009",
         "SURFACE-006"
       ]
+    },
+    {
+      "name": "mango.subscribers.preference",
+      "scope": "preferences:read",
+      "readOnly": true,
+      "classes": ["sensitive"],
+      "clauses": ["CONT-004", "CONT-006", "CONT-016", "SURFACE-007"]
     }
   ],
   "notTools": [
@@ -182,6 +189,15 @@
           }
         }
       ]
+    },
+    {
+      "id": "unavailable-preference",
+      "tool": "mango.subscribers.preference",
+      "args": {
+        "list_ref": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "subscriber_ref": "BBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+      },
+      "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "subscriber_preference" } }]
     },
     {
       "id": "newsletter-report",

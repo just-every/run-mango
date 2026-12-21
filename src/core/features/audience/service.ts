@@ -1,3 +1,4 @@
+import { preferenceEvidence } from './preference-evidence';
 import type {SenderWriteAuthority} from '@/core/features/settings/sender-authority';
 import type { SignupFormAttribution } from './signup-form-analytics';
 import type {OptInMode} from './opt-in-modes';
@@ -699,6 +700,7 @@ export function createAudienceService(
     confirmedSignupGuide,
     takeSignupGuideAllowance,
     issueUnsubscribeToken,
+    preferenceEvidence: preferenceEvidence(repository.preferenceDatabase, requiredDependencies),
     preferences: createPreferenceCenter(repository.preferenceDatabase, repository, dependencies),
     issueMarketingUnsubscribe,
     previewUnsubscribeToken,
