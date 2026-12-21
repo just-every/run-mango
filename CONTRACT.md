@@ -3663,7 +3663,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | `mango.push.publish` | Configure and deliver web and app notifications | PUSH-001, PUSH-002 | standard or external (+ live) (+ security) (+ money) | Not implemented |
 | `mango.deliverability.configure` | Configure sender providers, domains and warm-up | DELIV-001, DELIV-002, DELIV-003, DELIV-004, DELIV-007, DELIV-008, DELIV-009, DELIV-010 | accounts or security (+ live) (+ gated) (+ external) (+ money) | Not implemented |
 | `mango.deliverability.read` | Inspect mailbox-provider outcomes and address quality | DELIV-005, DELIV-006 | standard | Not implemented |
-| `mango.reports.read` | Inspect marketing and retention reports | REPORT-001, REPORT-002, REPORT-003, REPORT-004, REPORT-005, REPORT-007 | standard | Not implemented |
+| `mango.reports.read` | Inspect marketing and retention reports | REPORT-001, REPORT-002, REPORT-003, REPORT-004, REPORT-005, REPORT-007 | standard | Partial. `mango.issues.compare` reads frozen newsletter assignments, first checks, attempt evidence and acceptance by approved revision under separate access. |
 | `mango.reports.configure` | Change the saved attribution metric and window | REPORT-003 | standard or live | Not implemented |
 | `mango.reports.schedule` | Schedule delivery of a custom report | REPORT-006 | standard or live (+ external) (+ money) | Not implemented |
 | `mango.connections.configure` | Configure commerce, CRM and marketing connectors | INT-001, INT-002, INT-003, INT-004, INT-005, INT-006, INT-009, INT-010, INT-011, INT-014, INT-015, INT-017, INT-018, INT-019, INT-020 | accounts · security (+ access) (+ gated) (+ live) (+ external) (+ money) (+ commitment) | Not implemented |

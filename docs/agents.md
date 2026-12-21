@@ -65,6 +65,7 @@ delegated path for an eligible issue.
 | `mango.issues.discard` | `campaigns:write` | Discards an unscheduled draft | standard | CAMP-001, CAMP-002, SURFACE-002 |
 | `mango.forms.report` | `forms:read` | Read only | standard | FORM-001, SURFACE-007 |
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
+| `mango.issues.compare` | `reports:comparison` | Read only | standard | AUD-004, AUD-005, AUD-007, SEND-004, EXP-001, SURFACE-007 |
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 | `mango.subscribers.preference` | `preferences:read` | Read only | sensitive | CONT-004, CONT-006, CONT-016, SURFACE-007 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
@@ -842,6 +843,123 @@ an uncertain 202 with recorded acceptance. A null comparison means no
 approved email evidence for those IDs. Keep partial observations separate.
 Historical gaps stay unknown. No recipient lookup or identity is available
 through this tool.
+
+## Compare competing newsletters
+
+Request `reports:comparison` separately for the paired installation. Check
+`tools/list` for `mango.issues.compare`. Existing reporting, eligibility and
+sending scopes do not include this read. Use the exact IDs from the schedule
+receipts or, with separate access, from `revision_history`. Call `tools/call`
+during the subject wait and again after the cutoff or late provider events.
+
+```json
+{
+  "name": "mango.issues.compare",
+  "arguments": {
+    "revisions": [
+      { "campaign_id": "<first campaign>", "revision_id": "<tested revision>" },
+      { "campaign_id": "<second campaign>", "revision_id": "<competing revision>" }
+    ]
+  }
+}
+```
+
+Supply one or two distinct pairs. The response lists `revisions` in that
+order. Confirm the IDs, version and whether each revision is still active.
+A null entry means no matching approved single-step newsletter. Drafts,
+welcome flows and multi-step campaigns are outside this read. If the company
+requires approval, follow [Collect an approved result](#collect-an-approved-result)
+with the same arguments and requestState. A successful retry reads current
+evidence. Stop on a pause or withdrawal. A comparison cannot release a hold.
+
+Read `as_of` as the UTC completion time of this read. The pair comes from
+one database batch. **At each decision**, capture the exact ordered pairs,
+versions, UTC `as_of`, returned counts, gaps and decision time in the
+company’s private review record. Keep each snapshot separately. If the
+decision predates the first capture, mark what was visible then unknown. A later provider event can refer to an earlier
+handoff. Its event time cannot tell you when Mango learned of it. The
+acceptance and delivery evidence available at an earlier approval, eligibility
+decision or attempt is unknown from this report.
+
+- **Frozen target.** `approved_at` dates the revision approval. `at_approval` is the saved email count. `approval_frequency`
+  counts frequency exclusions in that approval snapshot. They may overlap
+  other reasons. Inspect `total`, then `subject_test.sample`, its zero-based
+  `variants` and the `remainder`. These are the original assignments. Each
+  group reports `retained` rows and a `frozen` count only if the saved target
+  and retained population agree. `waiting_for_winner` counts queued remainder
+  rows awaiting a decision. Check the schedule report for holds.
+- **First check.** Compare `checked` with `frozen`. The observed checks are
+  `passed`, `permission`, `membership` and `other`. Only complete checks give
+  `eligible_at_first_check`. A skip can occur before a check. A retry can
+  fail frequency protection after a pass. `frequency_exclusions` counts
+  recorded frequency skips at dispatch and overlaps `skipped`. The exact
+  check time is unknown. Local pacing can preserve a pass while deferring
+  the request. A later frequency skip can leave one pass and zero attempts.
+- **Attempts.** `attempted` counts recipients with a positive counter,
+  `retried` those with more than one, and `attempts` includes every counted
+  attempt. `refusals` counts explicit provider rejections, even on a later
+  successful retry. `accepted_after_refusal` counts retried recipients with
+  both rejection and acceptance evidence. `failed` is a current state and
+  includes unconfirmed outcomes. Never subtract acceptance from attempts
+  to calculate refusals. In each group, `first_attempt_window.earliest` and
+  `.latest` bound the first counted starts in UTC. They exclude retry times.
+  The window is null for zero attempts, incomplete coverage or a missing
+  first start. These clocks do not date the decision or provider response.
+- **Coverage.** `recorded_outcomes` counts retained provider attempt records
+  with a result. `unknown_outcomes` counts explicit uncertain results among
+  them. Later evidence can update a result. `outcome_gaps` counts rows where
+  outcome records and attempts disagree. `outcomes_complete` requires an
+  intact population and matching counts on every row. It can be false
+  during settlement, after erasure or for older sends. Zero means none
+  recorded. Leave missing evidence unknown.
+- **Acceptance.** `accepted_recipients` counts unique frozen recipients with
+  an acceptance timestamp within that revision. Check `accepted_after_pass`
+  and `accepted_without_check` for direct evidence of a first pass or a
+  missing check on those rows. An ID-less 202 counts in
+  both acceptance and `handoff_unknown`. See `accepted_unknown` for that
+  overlap and `unknown_without_acceptance` for uncertain rows without an
+  acceptance timestamp. A lost reply leaves acceptance unresolved.
+  `delivered` counts retained delivery events. `delivered_without_recorded_acceptance` counts deliveries
+  that still lack acceptance evidence. Reconcile uncertainty with
+  the owner and never treat a count as permission to retry.
+
+For one frozen recipient a lost response can leave zero accepted, zero
+delivered and one uncertain (`handoff_unknown`). A second issue may be
+accepted within 24 hours. Late delivery changes the first counts to 0/1/0.
+A later processed event changes them to 1/1/0. Neither read rewrites the
+second issue’s first check. If reconciliation arrives during pacing, the
+second issue may instead skip for frequency. A 202 without a message ID
+already counts as accepted for frequency protection while still uncertain.
+
+For example, an issue freezes six and records three sample acceptances. During
+the wait a second issue excludes three at approval and records three acceptances after four
+attempts and one refusal. At cutoff the first issue records three remainder
+frequency skips. These counts explain seven attempts across the two issues.
+They cannot establish which readers overlapped or which send caused a skip.
+Never sum revision counts for unique reach or use this report as an audience.
+
+### Private transport chronology
+
+Keep a separate UTC timeline from independently authorized transport
+evidence. Record the source, observation time, request kind and count,
+response or loss, and when each later signed fact became available. Include
+sender checks and signup confirmation requests, which consume pacing slots
+without counting as newsletter attempts. In a synthetic rehearsal record
+the edge script before running it (for example, one 429 then success, a
+dropped reply or a 202 without an ID). Record actual arrivals and responses
+separately. A script alone cannot establish that a request arrived.
+
+For example, four signup submissions can all return HTTP 202 with
+`confirmation-required` and leave the contact pending. The edge can
+accept the first confirmation, see no new request on a duplicate, reject
+the next confirmation with 400 and accept the last while losing its reply.
+A paced request can also stop before transport. The public response cannot
+distinguish these cases. An edge’s planned 202 does not prove Mango saw it.
+
+Keep the timeline and snapshots private. Do not join counts to recipient
+records or across issues. Never infer permission, delivery, recipient
+identity or absence of contact. Leave discrepancies open for owner review.
+Never resend or submit another signup to find out what happened.
 
 ## Stop or undo queued work
 

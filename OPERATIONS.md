@@ -276,6 +276,48 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Newsletter comparisons and return to v0.5.36
+
+Comparison update prepared 2026-12-21 07:54:08 UTC. Keep rer 0.2.265, the matched portability bridge and
+the recorded .36 door and revocation copies. Run installed conformance separately
+from offline copy verification. There is no migration after 0127.
+Use the [manager guide](docs/agents.md#compare-competing-newsletters) for
+the independent read scope and the limits of retained evidence. This read
+does not change eligibility, winner selection, provider retries or queues.
+
+For a reversal to `49aa1d46e70ed0fa8aafaf9686dbf2bdc80eada7`, follow
+[Hosted Worker recovery](#hosted-worker-recovery) first. Drain requests,
+settle comparison reviews and pending approvals at /agents and withdraw
+comparison access before switching. Inventory open campaigns, exact
+revisions, frozen tests, holds, unknown handoffs, active welcome versions
+and both queues. Keep current D1 through 0127, settings, decisions,
+revocations, erasures, leases, receipts and provider facts. Switch the
+Worker, manifest, guide and source lock together. Both versions process
+queued sends. Never replay, flush queues or restore older data to reverse
+a report change.
+
+Check that .36 omits the tool and still records late events. On return
+verify current policy, pauses, withdrawals, queue progress and any late
+evidence against the inventory. Rediscover with separately authorized
+access and compare the same IDs. Do not reconstruct missing records or
+retry old approvals to regain access.
+
+For a local rehearsal, save the complete .36 production dist outside the
+checkout before building .37. With the pinned tools and synthetic storage,
+run the following from the candidate root. The first journey waits for a
+real retry and cutoff. The competing issues journey uses the local sender
+rate to reconcile during pacing. Only the loopback edge checks for duplicate
+destinations. In the retained evidence drill, check the same approval and
+first attempt window after delivery on .36 and processing on .37. The
+observation time advances and the counts can change without a new attempt.
+
+```sh
+pnpm run test:campaign-results agent-comparison agent-revisions
+MANGO_PREVIOUS_DIST=/absolute/path/to/v036/dist pnpm run test:campaign-results agent-comparison -g 'retained evidence'
+node --test operations/agent-comparison.test.mjs
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+```
+
 ### Welcome activation and return to v0.5.35
 
 Apply 0127 once after 0126. Use rer 0.2.265 with the matching
