@@ -1831,6 +1831,10 @@
       "sha256": "f519ec25dd5e49839f7aa3a8e5a40c8a97ec261b8f8b2e02a37120029887cae1",
       "executable": false
     },
+    "migrations/core/0130_signup_form_uses.sql": {
+      "sha256": "8b953d5a67005e6dfb7bcad54165dc4d336e04e1b1214d4f4263f710656b52bf",
+      "executable": false
+    },
     "OPERATIONS.json": {
       "sha256": "8029760365a7124b086861181227d902195bc4eea38b25308fffa691d834f1ed",
       "executable": false
