@@ -184,6 +184,13 @@
       "clauses": ["FORM-001", "FORM-004", "SURFACE-007"]
     },
     {
+      "name": "mango.subscribers.trace",
+      "scope": "confirmations:trace",
+      "readOnly": true,
+      "classes": ["sensitive"],
+      "clauses": ["FORM-001", "SURFACE-007"]
+    },
+    {
       "name": "mango.forms.draft",
       "scope": "forms:write",
       "readOnly": false,
@@ -331,6 +338,12 @@
         "list_ref": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         "subscriber_ref": "BBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
       },
+      "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "signup_confirmation" } }]
+    },
+    {
+      "id": "unavailable-form-trace",
+      "tool": "mango.subscribers.trace",
+      "args": { "form_receipt": "00000000-0000-4000-8000-000000000000", "embedded": false },
       "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "signup_confirmation" } }]
     },
     {

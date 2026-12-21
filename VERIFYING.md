@@ -78,6 +78,73 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Delegated form receipts
+
+Local rehearsal started on the signed .38 tree
+`c49cd810f95767c5da68ff72858eccc7f7f704d3` from
+`fc571af5bc8d05bcb5229ef4163d696e9c2822fd`. Evidence recorded
+2026-12-21T12:28:36Z (`date -u`). Save that clean build outside the checkout.
+Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.265 for both builds.
+Keep #984, #986, the pinned bridge and migrations unchanged.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run typecheck
+pnpm run test:campaign-results agent-confirmation.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed38/dist node --test operations/agent-preference-authority.test.mjs operations/agent-discovery.test.mjs
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+node scripts/edition-authoring/cli.mjs verify-base --offline
+pnpm run integration:check
+pnpm run check --profile first-party
+node scripts/verification/test-budget.mjs
+node src/base/contract-docs.mjs check
+pnpm run source:check
+git diff --cached --check
+```
+
+Use the retained .38 build only for the Node command above. The earlier
+campaign return drill below requires a different parent. Signed settings
+precede policy. Only test network edges see synthetic requests.
+
+The [manager example](docs/agents.md#with-a-known-form-receipt) uses
+anonymous form views and a separately scoped MCP call. Five hosted
+submissions with identical 202 bodies gave four captures, three handoffs
+and zero campaign steps. One handoff was accepted, one rejected and one
+uncertain. The deferred request had zero attempts. The repeated submission
+had no linked capture. A new embedded view after withdrawal gave a fifth
+request and fourth handoff. It stayed unknown while the response was held,
+then showed acceptance without carrying over the first confirmation.
+The earlier request still showed its own confirmation. A late confirmation
+on the uncertain request changed the approved reread after restart while
+the decision receipt stayed identical. The separate published-page
+journey retained its pair checks.
+
+On disposable D1 a view shared by two captures stayed unavailable after
+one was erased. Conflicting form and consent confirmation times also
+returned unavailable. The Node drill timed Pause, a source mismatch and each
+credential retirement at audit using temporary triggers. Refusals withheld
+the answer and receipt. Changing the client, consent or selector could
+not collect a prior approval. The seven agent stores retained no form
+receipt or private transport fields. Late refusals may leave decision and
+usage records. No check can recall a dispatched answer or detect an
+undelivered withdrawal or changes after the final relevant snapshot.
+
+During [isolated return](OPERATIONS.md#isolate-delegated-confirmation-reads-and-return-to-v0538)
+only the native landing-page inventory passed ingress. Collection and
+signup returned 503. On the candidate the same live approval gave the same
+receipt without another charge. The separate stopped installation retained
+the signed heads, authority, usage, audit and signup history across the
+switch. Fresh and approved traces remained closed under Stop.
+
+Both campaign cases and all four focused Node tests passed. The installed
+agent door passed 3,942 of 3,942 points. The deployment specification
+validated 145 migrations with 0093 at position 93 and 0127 at 145.
+The unchanged budget counted 185 Playwright cases and ran 15 Node tests
+with 15 passes and no skips (200/200).
+These local checks cannot establish hosted isolation, real delivery or
+the identity of a visitor.
+
 ## Signup confirmation evidence and return to the intake Worker
 
 Local Worker drill recorded at 2026-12-21T09:34:45Z (`date -u`). The

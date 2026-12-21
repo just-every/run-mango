@@ -120,6 +120,7 @@ test('rejection and retirement withhold evidence and receipts on retained retrie
   await checkStores(db, args);
   await checkRetirementAtReturn(t);
   await checkConfirmationAuthority(t);
+  await checkTraceAuthority(t);
 });
 
 // Losing either credential at the audit of a reread strips the fresh result and original receipt. Use a fresh installation.
@@ -167,18 +168,96 @@ async function retireBoth({ c, database, call, grant }, args, check) {
 
 // Use a separate built installation for deterministic interleavings. The
 // disposable queue fixture permits triggers and has no mail provider.
-async function checkConfirmationAuthority(t) {
-  const { protocol: c, database, mismatchedSettings, applySettings, returnTo, restart } = await queueInstallation(t, { signupChallenge });
+async function signupSite(t) {
+  const installation = await queueInstallation(t, { signupChallenge });
+  const c = installation.protocol;
   await c.adopt(autonomousPolicy());
   const sender = { displayName: 'Garden', fromEmail: 'news@example.test', replyToEmail: 'reply@example.test',
     physicalAddress: '12 Market Lane, Brisbane QLD 4000, Australia' };
   assert.equal((await c.personRequest('/api/settings/sender', { method: 'PUT', body: JSON.stringify(sender) })).status, 200);
   const email = 'private-reader@example.test';
   const { disclosure } = await (await c.request('/subscribe/info')).json();
-  const signup = await c.request('/subscribe', { method: 'POST',
+  const post = (path, body) => c.request(path, { method: 'POST',
     headers: { Origin: c.origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.77' },
-    body: JSON.stringify({ email, consent: true, disclosure, 'cf-turnstile-response': crypto.randomUUID() }) });
-  assert.equal(signup.status, 202);
+    body: JSON.stringify(body) });
+  const view = await post('/subscribe/info', { embedded: false });
+  assert.equal(view.status, 201);
+  const { receipt: form_receipt } = await view.json();
+  const submit = async email => {
+    const signup = await post('/subscribe', { email, consent: true, disclosure, formReceipt: form_receipt,
+      'cf-turnstile-response': crypto.randomUUID() });
+    assert.equal(signup.status, 202);
+    assert.deepEqual(await signup.json(), { status: 'confirmation-required' });
+  };
+  await submit(email);
+  return { ...installation, c, email, submit, selector: { form_receipt } };
+}
+
+const trace = 'mango.subscribers.trace';
+async function checkTraceAuthority(t) {
+  const { c, database, selector, submit, email, restart, returnTo } = await signupSite(t);
+  const grant = async changes => ({ token: await accessToken(c, { scope: 'confirmations:trace', ...changes }) });
+  const call = async (args, options) => c.tool(trace, { ...args, embedded: false }, { ...await grant(), ...options });
+  const autonomous = await call(selector);
+  assert.equal(autonomous.result.structuredContent.status, 'available');
+  privateFree(autonomous.result._meta, selector);
+  assert.deepEqual(autonomous.decision.classes.map(item => item.facts), [{ measure: 1, kind: 'signup_confirmation' }]);
+  await retireBoth({ c, database, grant, call }, selector, result => {
+    assert.equal(result.status, 'available');
+    assert.equal(result.surface, 'subscribe');
+  });
+  // An approved read must still have the same capture at disclosure.
+  const held = await call(selector);
+  withheld(held, selector);
+  assert.equal((await c.decideApproval(held)).body.approval.state, 'executed');
+  const retry = () => call(selector, { requestState: held.result.requestState });
+  const initial = (await retry()).result;
+  assert.equal(initial.structuredContent.status, 'available');
+  if (process.env.MANGO_PREVIOUS_DIST) {
+    const inspect = '/api/audience/landing-pages';
+    const pages = await c.personJson(inspect);
+    const count = async () => (await database()).prepare('SELECT count(*) n FROM agent_door_usage').first('n');
+    const charged = await count();
+    await returnTo(process.env.MANGO_PREVIOUS_DIST, { onlyRead: inspect });
+    assert.deepEqual(await c.personJson(inspect), pages);
+    assert.equal((await retry()).status, 503);
+    assert.equal((await c.request('/subscribe', { method: 'POST' })).status, 503);
+    await restart();
+    const collected = (await retry()).result;
+    assert.deepEqual(collected._meta[receipt], initial._meta[receipt]);
+    assert.deepEqual(collected.structuredContent, { ...initial.structuredContent, as_of: collected.structuredContent.as_of });
+    assert.equal(await count(), charged);
+  }
+  const db = await database();
+  await db.prepare(`CREATE TRIGGER change_source AFTER INSERT ON agent_door_audit
+    WHEN json_extract(NEW.row,'$.outcome')='replayed'
+    BEGIN UPDATE signup_form_captures SET source='Other'; END`).run();
+  withheld(await retry(), selector, 'insufficient_scope');
+  await db.prepare('DROP TRIGGER change_source').run();
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  await db.prepare('UPDATE signup_form_captures SET source=(SELECT source FROM signup_form_views WHERE id=view_id)').run();
+  assert.equal((await retry()).result.structuredContent.status, 'available');
+  await db.prepare('UPDATE signup_form_captures SET confirmed_at=1').run();
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  await db.prepare('UPDATE signup_form_captures SET confirmed_at=NULL').run();
+  assert.equal((await retry()).result.structuredContent.confirmed_at, null);
+  // Two real captures from one view stay ambiguous even if one is later erased.
+  await submit('other-reader@example.test');
+  assert.equal(await db.prepare('SELECT count(*) n FROM signup_form_captures').first('n'), 2);
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  const { contacts } = await c.personJson('/api/contacts/search?address=' + encodeURIComponent(email));
+  let { receipt: erasure } = await (await c.personRequest('/api/contacts/' + contacts[0].id, { method: 'DELETE' })).json();
+  while (erasure.state === 'pending') {
+    erasure = (await (await c.personRequest('/api/audience/erasures/' + erasure.reference + '/resume', { method: 'POST' })).json()).receipt;
+  }
+  assert.equal(erasure.state, 'complete');
+  await restart();
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  await checkStores(await database(), selector, trace);
+}
+
+async function checkConfirmationAuthority(t) {
+  const { c, database, mismatchedSettings, applySettings, returnTo, restart, email, selector } = await signupSite(t);
   const { contacts } = await c.personJson('/api/contacts/search?address=' + encodeURIComponent(email));
   const path = '/api/contacts/' + contacts[0].id;
   const { consent } = await c.personJson(path);
@@ -192,7 +271,11 @@ async function checkConfirmationAuthority(t) {
   const { list_ref, subscriber_ref } = await response.json();
   const args = { list_ref, subscriber_ref };
   const call = async (pair, options) => c.tool('mango.subscribers.confirmation', pair, { ...await grant(), ...options });
+  const inspectTrace = async requestState => c.tool(trace, { ...selector, embedded: false },
+    { ...await grant({ scope: 'confirmations:trace' }), requestState });
+  assert.equal((await inspectTrace()).result.structuredContent.status, 'available');
   await mismatchedSettings(2);
+  withheld(await inspectTrace(), selector, 'unauthenticated');
   assert.equal((await issue()).status, 404);
   withheld(await call(args), args, 'unauthenticated');
   await applySettings(3);
@@ -206,14 +289,27 @@ async function checkConfirmationAuthority(t) {
     assert.equal(await db.prepare("SELECT json_extract(row,'$.outcome') outcome FROM agent_door_audit ORDER BY sequence DESC LIMIT 1").first('outcome'), 'refused');
     assert.equal((await c.personRequest('/agents/api/pause', { method: 'POST', body: '{"paused":false}' })).status, 200);
   }
+  await db.prepare(`CREATE TRIGGER pause_trace AFTER UPDATE ON agent_door_audit
+    WHEN json_extract(NEW.row,'$.tool')='mango.subscribers.trace' AND json_extract(NEW.row,'$.outcome')='done'
+    BEGIN UPDATE agent_door_state SET local_paused=1 WHERE id=1; END`).run();
+  withheld(await inspectTrace(), selector, 'insufficient_scope');
+  await db.prepare('DROP TRIGGER pause_trace').run();
+  assert.equal((await c.personRequest('/agents/api/pause', { method: 'POST', body: '{"paused":false}' })).status, 200);
   await retireBoth({ c, database, grant, call }, args, result => {
     assert.equal(result.status, 'available');
     assert.equal(result.surface, 'subscribe');
     assert.equal(result.confirmed_at, null);
   });
-  await checkStores(db, args, 'mango.subscribers.confirmation');
+  const held = await inspectTrace();
+  withheld(held, selector);
+  assert.equal((await c.decideApproval(held)).body.approval.state, 'executed');
+  const collect = () => inspectTrace(held.result.requestState);
+  assert.equal((await collect()).result.structuredContent.status, 'available');
+  await checkStores(db, { ...args, ...selector }, 'mango.subscribers.confirmation');
 
   await applySettings(4, true);
+  withheld(await collect(), selector, 'unauthenticated');
+  withheld(await inspectTrace(), selector, 'unauthenticated');
   withheld(await call(args), args, 'unauthenticated');
   assert.equal((await issue()).status, 404);
   const previous = process.env.MANGO_PREVIOUS_DIST;
@@ -226,7 +322,7 @@ async function checkConfirmationAuthority(t) {
       const d1 = await database();
       const tables = ['bs_settings', 'agent_door_state', 'agent_door_access_revocations', 'agent_door_usage',
         'agent_door_approvals', 'agent_door_audit', 'consent_evidence', 'consent_confirmations',
-        'contact_history', 'external_cost_facts', 'recipient_steps'];
+        'contact_history', 'external_cost_facts', 'recipient_steps', 'signup_form_captures', 'signup_form_views', 'audience_signup_requests'];
       return JSON.stringify(await Promise.all(tables.map(async table =>
         (await d1.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()).results)));
     };
@@ -235,9 +331,13 @@ async function checkConfirmationAuthority(t) {
     assert.deepEqual(await c.personJson(inspect), pages);
     assert.equal((await issue()).status, 503);
     assert.equal((await call(args)).status, 503);
+    assert.equal((await inspectTrace()).status, 503);
+    assert.equal((await collect()).status, 503);
     assert.equal((await c.request('/subscribe', { method: 'POST' })).status, 503);
     await restart();
     assert.ok(await retained() === before, 'Stopped evidence changed across isolated undo');
+    withheld(await inspectTrace(), selector, 'unauthenticated');
+    withheld(await collect(), selector, 'unauthenticated');
     withheld(await call(args), args, 'unauthenticated');
     assert.equal((await issue()).status, 404);
   }

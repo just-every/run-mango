@@ -4,7 +4,7 @@ import type { NewsletterDesk } from './newsletter-desk'
 
 const instant = { type: 'string', format: 'date-time' }
 const optionalTime = { anyOf: [instant, { type: 'null' }] }
-const reads = {
+const paired = {
   preference: {
     name: 'mango.subscribers.preference',
     title: 'Check one known subscriber’s email preference',
@@ -47,15 +47,38 @@ const reads = {
   },
 }
 
+const reads = {
+  ...paired,
+  trace: {
+    ...paired.confirmation,
+    name: 'mango.subscribers.trace',
+    title: 'Trace one known newsletter form confirmation',
+    description: 'Use explicit confirmations:trace for one /subscribe formReceipt already held from signup. Pass it as form_receipt with the original embedded flag. Missing or ambiguous evidence stays unknown. No address lookup, delivery proof or resend.',
+    scope: 'confirmations:trace',
+    clauses: ['FORM-001', 'SURFACE-007'],
+    summary: 'Trace one signup confirmation by form receipt',
+    fields: { ...paired.confirmation.fields, surface: { const: 'subscribe' } },
+  },
+}
+type Selector = { list: string; subscriber: string } | { receipt: string; embedded: boolean }
+
 export function subscriberEvidence(desk: () => NewsletterDesk, installation: Platform['agentInstallation'], key: keyof typeof reads,
   retain: (scope: string, current: () => Promise<boolean>) => void) {
   const { name, title, description, scope, clauses, kind, note, summary, fields } = reads[key]
-  const references = new WeakMap<object, { list: string; subscriber: string }>()
+  const references = new WeakMap<object, Selector>()
   return defineTool({
     name, title, description, scope, clauses,
     readOnly: true,
     classes: ['sensitive'],
-    inputSchema: {
+    inputSchema: key === 'trace' ? {
+      type: 'object',
+      properties: {
+        form_receipt: { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' },
+        embedded: { type: 'boolean' },
+      },
+      required: ['form_receipt', 'embedded'],
+      additionalProperties: false,
+    } : {
       type: 'object',
       properties: {
         list_ref: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
@@ -78,9 +101,15 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
     summary: () => ({ items: [summary] }),
     classify(args) {
       // The door binds requestState to the original input digest first. It saves
-      // these working arguments on hold, so retain the pair only in this request.
-      // Reclassification after a wait must preserve that in-memory pair.
-      if (typeof args.list_ref === 'string' && typeof args.subscriber_ref === 'string') {
+      // these working arguments on hold, so retain selectors only in this request.
+      // Reclassification after a wait must preserve that selector.
+      if (key === 'trace') {
+        if (typeof args.form_receipt === 'string' && typeof args.embedded === 'boolean') {
+          references.set(args, { receipt: args.form_receipt, embedded: args.embedded })
+          delete args.form_receipt
+          delete args.embedded
+        }
+      } else if (typeof args.list_ref === 'string' && typeof args.subscriber_ref === 'string') {
         references.set(args, { list: args.list_ref, subscriber: args.subscriber_ref })
         delete args.list_ref
         delete args.subscriber_ref
@@ -90,14 +119,15 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
     async run(args, ctx) {
       // The person approval endpoint persists its execution receipt. Leave the
       // private read to the freshly authorized MCP continuation with requestState.
-      const pair = references.get(args)
-      if (!pair) return { result: { status: 'resume_required' } }
+      const selector = references.get(args)
+      if (!selector) return { result: { status: 'resume_required' } }
       if (ctx.door !== 'mcp' || !installation || !ctx.clientId || !ctx.consent) return { result: { status: 'unavailable' } }
       const reader = { sponsor: ctx.person.id, agent: ctx.agent.id, client: ctx.clientId, consent: ctx.consent }
       const audience = desk().services.audienceService
-      const service = key === 'confirmation' ? audience.confirmationEvidence : audience.preferenceEvidence
-      const answer = await service.read(
-        installation, reader, pair.list, pair.subscriber, ctx.now())
+      const service = key === 'preference' ? audience.preferenceEvidence : audience.confirmationEvidence
+      const answer = 'receipt' in selector
+        ? await audience.confirmationEvidence.trace(installation, reader, selector.receipt, selector.embedded, ctx.now())
+        : await service.read(installation, reader, selector.list, selector.subscriber, ctx.now())
       if (!answer) return { result: { status: 'unavailable' } }
       retain(scope, answer.current)
       return { result: { status: 'available', ...answer.evidence, note } }

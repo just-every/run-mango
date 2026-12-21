@@ -86,6 +86,7 @@ delegated path for an eligible issue.
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 | `mango.subscribers.preference` | `preferences:read` | Read only | sensitive | CONT-004, CONT-006, CONT-016, SURFACE-007 |
 | `mango.subscribers.confirmation` | `confirmations:read` | Read only | sensitive | FORM-001, FORM-004, SURFACE-007 |
+| `mango.subscribers.trace` | `confirmations:trace` | Read only | sensitive | FORM-001, SURFACE-007 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
 | `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -191,6 +192,63 @@ Both contacts are pending. Neither has a campaign step. To answer a
 manager asking what happened to one confirmation, start with that exact
 capture. The response and current subscription state cannot answer it.
 
+### With a known form receipt
+
+Suppose Orchard holds a signup for investigation after a reader reports
+no mail. The company delegates `confirmations:trace` to its manager’s
+agent for this installation. Request that scope through Business and
+check `tools/list` for `mango.subscribers.trace`. Company policy evaluates
+one `sensitive` record of kind `signup_confirmation` and audits the call.
+Autonomous policy needs no owner lookup or click. Review, approval,
+limits and blocks still apply. This delegation covers any eligible form
+receipt the agent knows. For owner selection of each individual capture
+use the separate pair procedure below. Neither scope includes the other.
+
+1. Take the selector from the original signup exchange. For example,
+   Orchard’s same-origin form client posted `{"embedded":false,"medium":"email"}`
+   to `/subscribe/info` at view time. The public 201 response contained
+   `receipt` and `headline`. The client sent that exact receipt as
+   `formReceipt` with the reader’s normal affirmative `POST /subscribe`.
+   The standard hosted form also sends it when measurement succeeds.
+2. The intake client can pass just that value and the original `embedded`
+   flag privately to the manager’s authorized case. For an embedded
+   view the flag is `true`. Keep them out of URLs, logs, tickets and
+   reports. Omit the address, challenge and confirmation link. HTTP 202
+   contains no selector and says nothing about a capture or send.
+3. For that single case, call MCP `tools/call` with these parameters,
+   replacing the synthetic example with the exact value already held.
+
+```json
+{
+  "name": "mango.subscribers.trace",
+  "arguments": {
+    "form_receipt": "6936952a-d7a7-45cd-82c1-a675953602b2",
+    "embedded": false
+  }
+}
+```
+
+A form receipt identifies a view. It cannot identify a person or prove
+which POST succeeded if the client reused it. Use only a view known to
+have been submitted once. Mango requires exactly one matching newsletter
+capture, counting even detached links when checking ambiguity. A new view
+for a pending repeat can have no capture. After withdrawal, a resubmission
+from a fresh view must use its own receipt. Never pick the latest,
+switch the flag to probe, request a replacement view, search by address
+or replay the signup. Missing, reused, mismatched or erased evidence
+means unknown. Published pages, kiosks, popups, single opt-in without a
+confirmation request and unmeasured forms have no such trace.
+
+On a hold, [collect the approved read](#collect-an-approved-result) with
+the identical arguments and `requestState`. The approval stores no selector
+or private answer. Collection rechecks both grants and reads current
+evidence. A lost response can yield a later confirmation under the original
+decision receipt. A different agent, client or consent cannot collect it.
+Stop on refusal, Pause, Stop or withdrawal. Discard the selector when
+finished. Withdrawing access cannot recall evidence already disclosed.
+
+### With an owner-selected pair
+
 1. Obtain separate Business access for `confirmations:read` and check
    `tools/list` for `mango.subscribers.confirmation`. Company policy
    evaluates one sensitive record of kind `signup_confirmation`.
@@ -222,6 +280,8 @@ under both the original approval and the polling credential. Keep the
 original receipt. Never replay a signup or handoff to fill a gap. Stop on
 access loss, Pause, Stop or withdrawal. Discard the pair when finished.
 
+### Read either result
+
 For `available`, quote the UTC `as_of`, `surface`, `captured_at` and
 `requested_at`. The request time records creation of a confirmation.
 `attempt_started_at` dates the start of Mango's handoff work. It cannot
@@ -250,7 +310,7 @@ Never subtract these totals to infer failed deliveries.
 
 **List carry alone is not fresh confirmation.** A list count or preference
 can carry an imported time or an earlier confirmation for the same address.
-Even on the same list, use a fresh owner pair for the exact capture. Never
+Even on the same list, use the exact form receipt or a fresh owner pair. Never
 mix a previous `list_ref` with the new `subscriber_ref`. A pending repeat
 on page B can leave all captures on page A. If a later request on B follows
 withdrawal, A's confirmation still belongs to A. Check each page separately

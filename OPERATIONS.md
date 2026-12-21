@@ -380,6 +380,32 @@ facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
 
+### Isolate delegated confirmation reads and return to v0.5.38
+
+For [one known form receipt](docs/agents.md#with-a-known-form-receipt),
+withdraw `confirmations:trace` through Business and retire outstanding
+access. Stop collecting held reads and reconcile decisions privately.
+Discard case selectors. Existing confirmation pairs remain a separate
+authority. Withdraw that access too before undo. A policy change alone
+cannot recall a response already disclosed.
+
+Follow [hosted recovery](#hosted-worker-recovery) before any change.
+Close all ingress including direct origins, drain reads, writers, Cron
+and both queue consumers and reconcile outstanding handoffs. Keep the
+serving build isolated if any work is unresolved. Only allow the named
+owner inspection on the isolated signed .38 Worker. Keep MCP, signup,
+reference issuance and dispatch closed even under Stop. Never mix builds,
+rewind D1, retry signup or resubmit mail.
+
+Retain rer 0.2.265, its restore bridge, the exact policy and paired
+authority files, current storage through 0127 including 0093, bindings,
+audit, usage, receipts, capture links, restrictions, erasures and
+retirements. No migration or backfill applies. On return verify signed
+settings before policy, Stop and withdrawals, ledger counts and foreign
+keys. Check fresh authority before any approved reopening. A stopped
+installation must remain stopped. See the
+[local return drill](VERIFYING.md#delegated-form-receipts).
+
 ### Isolated return from v0.5.38 to v0.5.37
 
 Use only [supported hosted recovery](#hosted-worker-recovery) to adjacent
