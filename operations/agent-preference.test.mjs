@@ -1,3 +1,4 @@
+import { checkWelcomeOverlap } from './fixtures/welcome-overlap.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autonomousPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs';
@@ -80,6 +81,7 @@ test('equal newsletter totals cannot distinguish two private sender/topic choice
   const retired = await call(second);
   assert.equal(retired.status, 401);
   withheld(retired, second, 'unauthenticated');
+  await checkWelcomeOverlap(t);
   assert.equal((await c.personRequest(path(id, id + '-second'))).status, 404);
 });
 

@@ -67,6 +67,7 @@ delegated path for an eligible issue.
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 | `mango.subscribers.preference` | `preferences:read` | Read only | sensitive | CONT-004, CONT-006, CONT-016, SURFACE-007 |
+| `mango.subscribers.welcome` | `welcome:read` | Read only | sensitive | FLOW-013, SURFACE-007 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
 | `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -164,6 +165,86 @@ access and decision must still be valid, even if the pair has time left.
 After a lost reply, those inputs can return the same receipt with different
 current evidence. A fresh call can incur another policy decision. Stop on
 refusal, Pause, Stop or withdrawal. Discard the pair when the job ends.
+
+## Check one reader against a welcome step
+
+Before proposing email for one known reader, keep the plan and time
+window private. A welcome report counts copies across readers. A current
+list preference cannot tell you when step two is due.
+
+1. Obtain explicit owner delegation for `welcome:read`. Check
+   `tools/list` for `mango.subscribers.welcome`. Policy evaluates one
+   sensitive `subscriber_welcome` read. Existing grants including
+   `preferences:read` and `flows:read` cannot substitute. No sending grant
+   is needed. The owner follows the [known subscriber checks](#check-one-known-subscriber)
+   on the original newsletter email record, then requests a separate pair
+   in the signed-in owner session.
+
+   ```http
+   GET /api/contacts/CONTACT/welcome-reference/EVIDENCE?agent_id=AGENT&client_id=CLIENT&consent=CONSENT
+   ```
+
+2. Keep both fresh values together in memory for this one task. The
+   installation, Business, sponsor, agent, client, consent, contact,
+   destination and sender/topic must match. Both values change on reissue.
+   Never substitute a preference pair, a name, an address or a pair from
+   another copy of Mango. Call MCP `tools/call` with these parameters.
+
+   ```json
+   {
+     "name": "mango.subscribers.welcome",
+     "arguments": {"list_ref": "<welcome list ref>", "subscriber_ref": "<welcome subscriber ref>"}
+   }
+   ```
+
+3. Associate the response with that exact request and the owner's original
+   selection. For a hold use the original pair and `requestState` after
+   approval. A new pair needs its own decision. Only `available` supplies
+   a snapshot. Pause, Stop, withdrawal, mismatched authority, expiration,
+   pending erasure and `unavailable` all mean stop. References expire
+   after 24 hours. A retry can see newer facts under the same receipt.
+
+For example, plan email for reader A during
+`[2026-12-22T10:00:00Z, 2026-12-22T10:01:00Z)`. Compare UTC `due_at`
+for each `queued` email on a live run with the inclusive start and
+exclusive end. Inspect `deadline_at` and `next_attempt_at` separately.
+The latter can move on retry. A waiting child has no due time. Never
+derive it from the series delay or the prior copy's delivery time.
+
+| Synthetic snapshot | A, step 2 due | B, step 2 due | Queued | A in window |
+| --- | --- | --- | --- | --- |
+| First | 10:00:15Z | 10:01:15Z | 2 | Yes |
+| Swapped | 10:01:15Z | 10:00:15Z | 2 | No |
+
+Both readers have the same confirmed preference in each example. Only A's
+own pair is needed for A's decision. Keep each copy's `revision_in_snapshot`
+and `step` together. The ordinal distinguishes revisions within this answer
+only. `version` tracks changes to that run. Never match ordinals across
+answers. Only the same agent, sponsor and consent's recorded activations
+for that Business and email list are covered. A paused or retired run can
+retain timers and history. Even a live queue may be held or blocked.
+
+Check `attempts`, `first_attempt_at` and `handoff_started_at` separately
+from `handed_off_at`, `provider_accepted_at` and `delivered_at`.
+A fence can precede network work. Reconcile `handoff-unknown` privately
+without replay. Acceptance proves no delivery. Suppression, bounce and
+unsubscribe clocks belong to the individual copy. Check current restrictions
+with a separately authorized preference read. Neither read establishes
+permission, frequency eligibility, receipt by a person or actual delivery
+time in advance. Missing clocks, empty results, other channels, omitted
+records and earlier states remain unknown. At most 100 copies appear,
+newest runs first. Check `truncated`. A negative comparison covers only
+the observed due times.
+
+If authorized to retain evidence, capture only the necessary facts at
+decision time in the owner's restricted record. Keep the original request
+association by a one-use local label, the proposed channel and UTC window,
+each answer's own `as_of`, relevant copy clocks, state, gaps and decision.
+Minimize retention and honor withdrawal and erasure. Otherwise discard
+after use. Never save credentials, pairs, addresses or a reusable reader
+map. Do not join records across installations. Mango saves no plan or
+snapshot for this read. Private policy, usage, approval and audit metadata
+can remain. A later read cannot reconstruct what the manager knew then.
 
 ## Open a newsletter signup page
 

@@ -524,6 +524,52 @@ migration. An opt-out on .33 must survive the return, as must Pause,
 audit and withdrawal. See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0533).
 This local drill provides no hosted recovery or provider evidence.
 
+## Private welcome timing
+
+Local evidence at 2026-12-21T09:21:14Z (`date -u`). Five focused Node
+journeys and the isolated return passed on the built Worker. A's second
+step moved from +15 to +75 seconds relative to the same UTC minute.
+B moved from +75 to +15. Both still had confirmed preferences and the
+step report still counted two queued copies. The budget measured 200/200
+with 185 Playwright cases listed and 15 Node cases passed.
+
+Use synthetic D1 only. Retain the original `dist` built at
+`aced785645c01432c243f8eacc640aa8266feb6c` outside the checkout.
+After the frozen install and build, run the following from the seed root.
+
+```sh
+node --test --test-concurrency=1 operations/agent-{preference,preference-authority}.test.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test operations/agent-overlap.rehearsal.mjs
+node scripts/verification/test-budget.mjs
+```
+
+The [worked comparison](docs/agents.md#check-one-reader-against-a-welcome-step)
+extends the equal-totals preference journey on a separate installation.
+The fixture populates historical activation, campaign and copy rows without
+running activation or delivery. Inspect through the built Worker. Expect
+identical preferences and aggregate step reports after swapping the clocks,
+but opposite answers for A's fixed minute. Check independent revisions,
+a waiting child, suppressed and uncertain history, attempt, acceptance
+and delivery clocks. A valid pair plus an email or address is refused.
+The shared transport normally ignores undeclared arguments. Never put
+private data in field names or send a plan.
+
+Expect mismatched settings and retired credentials to close access.
+Time retirement at admission and final audit with disposable D1 triggers.
+Change a copy on an approved reread and require no result or receipt.
+A pause at final audit first removes the native scope and the next call
+reports Pause. Check fresh pair binding, opt-out with retained delivery
+facts, erasure, withdrawal and absence of private results in door storage.
+Separate policy, credential and native checks cannot recall a returned
+response or detect every transient change.
+
+The local negative return drill keeps synthetic queued and uncertain rows
+behind an external boundary. Compare drafts on the isolated parent, require
+503 for issuance and MCP, then compare all recipient rows, retired access
+and fresh reads on return. Never switch real work in this state. See
+[undo and return](OPERATIONS.md#undo-and-return-for-private-welcome-timing).
+This exercise provides no hosted, provider or browser evidence.
+
 ## Paired reads on the 0.5.36 baseline
 
 Local rehearsal recorded at 2026-12-21T08:03:32Z, starting from

@@ -331,6 +331,36 @@ facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
 
+### Undo and return for private welcome timing
+
+The [reader timing check](docs/agents.md#check-one-reader-against-a-welcome-step)
+adds a sensitive read and an owner reference route without a migration.
+Do not enable them through an existing reporting, preference or sending
+grant. Require matching signed settings before policy and explicit
+`welcome:read` access. Check the native owner, agent, client and consent.
+Neither a fresh pair nor an approval can revive withdrawn authority.
+Keep the audit dependency, rer 0.2.265, restore bridge and the existing
+0093 repair before 0127. No change to signup pages, schedules or limits
+is needed for this read.
+
+For a local code undo retain the exact parent `aced785645c01432c243f8eacc640aa8266feb6c`
+and both matched builds. Block reads and issuance externally, stop admission,
+settle outstanding approvals and reviews, withdraw access, discard pairs
+and apply the isolation, drain, reconciliation and backup requirements
+[below](#paired-reads-and-isolated-return-to-v0536). The parent lacks this
+read and can still dispatch work. Keep only an explicitly reviewed native
+inspection open. Never use this local exercise as hosted recovery authority.
+Follow [Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+
+Return the candidate with its matched manifest, documentation, deployment
+spec and source lock. Keep the same storage, receipts, frozen audiences,
+retirements, restrictions, erasure records, signup pages, queues and audit.
+Do not rewind, replay, reauthorize automatically or widen another grant.
+Verify that old instances have drained, histories agree and withdrawals,
+Pause and Stop still hold before admitting traffic. Recheck discovery,
+authority and native references. Require a new pair for a new task. A code
+switch alone cannot revoke an unexpired reference.
+
 ### Paired reads and isolated return to v0.5.36
 
 Keep affected reads private at the origin and every ingress, even under

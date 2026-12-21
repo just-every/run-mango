@@ -1,0 +1,239 @@
+import assert from 'node:assert/strict';
+import { autonomousPolicy, heldPolicy } from '../../src/vendor/base/agent-door/conformance/crypto.mjs';
+import { revocableAccess } from './agent-queues.mjs';
+import { site, withheld } from './preferences.mjs';
+
+const tool = 'mango.subscribers.welcome', scope = 'welcome:read';
+const readers = ['private-reader', 'other-reader'];
+const iso = ms => new Date(ms).toISOString();
+const day = 86400000, windowMs = 6 * 3600000;
+
+// Populated history only. Neither activate a series nor run the scheduler.
+async function populate(db, c, start) {
+  const at = start - day, end = at + 30 * day;
+  const owner = await db.prepare('SELECT sponsor FROM agent_door_agents WHERE id=?').bind(c.agentId).first('sponsor');
+  const sql = (query, ...args) => db.prepare(query).bind(...args);
+  const writes = [
+    sql("UPDATE consent_evidence SET message_category='newsletter' WHERE brand_or_legal_sender='Orchard'"),
+    sql(`INSERT INTO lifecycle_audit_entries VALUES
+      ('choice','choice','setting','welcome','welcome.delegation','operator',?,?,?,?)`,
+      owner, JSON.stringify({ business: c.business }), at, at),
+  ];
+  for (const flow of ['earlier', 'current']) {
+    const old = flow === 'earlier', decision = 'activation-' + flow;
+    writes.push(
+      sql('INSERT INTO flow_draft_revisions VALUES (?,?,?,?,?)', flow, flow, '{}', owner, at),
+      sql(`INSERT INTO agent_door_audit(id,at,agent,classes,row) VALUES (?,?,?,'[]',?)`,
+        decision, iso(at), c.agentId, JSON.stringify({ door: 'mcp', consent: c.consent, sponsor: { id: owner },
+          tool: 'mango.flows.activate', outcome: 'done', resource: { kind: 'flow-revision', id: flow } })),
+      sql(`INSERT INTO welcome_runs VALUES (?,?,'choice','digest',?,1,10,100,0,?,?)`,
+        flow, decision, old ? 'retired' : 'live', old ? at - day : at, end));
+    for (const step of old ? [1] : [1, 2]) {
+      const key = flow + '-' + step;
+      writes.push(
+        sql('INSERT INTO campaigns(id,state,active_revision_id,created_at,updated_at) VALUES (?,?,?,?,?)',
+          key, old ? 'cancelled' : 'scheduled', key, at, at),
+        sql(`INSERT INTO campaign_revisions(id,campaign_id,version,state,name,email_subject,email_body,email_text,
+          sms_body,sender_name,from_email,created_at,updated_at,message_category)
+          VALUES (?,?,1,'approved','Private','Private','','','','Orchard','from@example.test',?,?,'newsletter')`, key, key, at, at),
+        sql(`INSERT INTO campaign_steps(id,revision_id,sequence,channel,timezone,scheduled_at,send_by_at,created_at,updated_at)
+          VALUES (?,?,1,'email','UTC',?,?,?,?)`, key, key, at, end, at, at),
+        sql('INSERT INTO welcome_nodes VALUES (?,?,?,?,?)', key, flow, step, step === 1 ? 0 : 24, day));
+      for (const [index, id] of readers.entries()) {
+        const queued = step === 2, copy = key + '-' + id;
+        const due = (old ? at - day : queued ? start : at) + 15000 + index * 60000;
+        writes.push(sql(`INSERT INTO recipient_steps
+          (id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,destination,idempotency_key,
+           transport_disposition,attempt_count,scheduled_at,next_attempt_at,send_by_at,first_attempt_at,
+           handoff_started_at,handed_off_at,provider_accepted_at,delivered_at,suppressed_at,created_at,updated_at)
+          VALUES (?,?,?,?,?,?,'email',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          copy, key, key, key, id, id, id + '@example.test', copy,
+          queued ? 'queued' : old ? 'handoff-unknown' : 'delivered', queued ? 0 : 1, due, queued ? due : null,
+          due + windowMs, queued ? null : due, old ? due + 1 : null, old || queued ? null : due,
+          old || queued ? null : due + 2, old || queued ? null : due + 3, old ? due + 4 : null, at, at));
+      }
+    }
+  }
+  await db.batch(writes);
+}
+
+export async function checkWelcomeOverlap(t, previous) {
+  const { c, database, list, grant, path, pair, read, add, restart, returnTo, mismatchedSettings, applySettings } = await site(t);
+  const start = Math.ceil(Date.now()/60000)*60000 + 3600000;
+  for (const id of readers) await add(id);
+  await populate(await database(), c, start);
+  const issue = id => path(id).replace('preference-reference', 'welcome-reference');
+  const refs = async id => {
+    const response = await c.personRequest(issue(id));
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    const { list_ref, subscriber_ref } = await response.json();
+    return { list_ref, subscriber_ref };
+  };
+  assert.equal((await c.request(issue(readers[0]))).status, 401);
+  assert.equal((await c.personRequest(issue(readers[0]).replace('/private-reader/', '/other-reader/'))).status, 404);
+  const [a, b] = await Promise.all(readers.map(refs));
+  const prefs = await Promise.all(readers.map(id => pair(id)));
+  const legacy = await grant({ scope: c.surface.tools.map(t => t.scope).filter(value => value !== scope).join(' ') });
+  assert.ok(!(await list(legacy)).includes(tool));
+  const access = await grant({ scope });
+  assert.deepEqual(await list(access), [tool]);
+  const call = (args, options = {}) => c.tool(tool, args, { ...access, ...options });
+  const inspect = async args => {
+    const answer = await call(args);
+    assert.equal(answer.result?.isError, false);
+    return answer.result.structuredContent;
+  };
+  withheld(await call(a, legacy), a, 'insufficient_scope');
+  for (const extra of [{ email: 'private-reader@example.test' }, { address: 'other-reader@example.test' }]) {
+    withheld(await call({ ...a, ...extra }), a, 'invalid_arguments');
+    withheld(await call(extra), a, 'invalid_arguments');
+  }
+  assert.deepEqual(await read(a), { status: 'unavailable' });
+  for (const args of [prefs[0], { ...a, list_ref: b.list_ref }]) assert.deepEqual(await inspect(args), { status: 'unavailable' });
+  for (const changes of [{ client_id: 'other' }, { consent: crypto.randomUUID() }]) {
+    assert.deepEqual((await call(a, await grant({ scope, ...changes }))).result.structuredContent, { status: 'unavailable' });
+  }
+  await mismatchedSettings(2);
+  withheld(await call(a), a, 'unauthenticated');
+  assert.equal((await c.personRequest(issue(readers[0]))).status, 404);
+  await applySettings(3);
+  const db = await database();
+  const totals = async () => (await c.tool('mango.flows.report', { revision_id: 'current' }, legacy)).result.structuredContent.steps;
+  const choices = async () => Promise.all(prefs.map(async args => {
+    const { as_of, ...facts } = await read(args);
+    return facts;
+  }));
+  const before = await totals(), original = await choices();
+  assert.equal(before[1].queued, 2);
+  assert.equal(original[0].preference.state, 'confirmed_subscription');
+  assert.deepEqual(original[0], original[1]);
+  const overlap = async (args, offset) => {
+    const result = await inspect(args);
+    assert.equal(result.channel, 'email');
+    assert.equal(result.truncated, false);
+    assert.equal(iso(Date.parse(result.as_of)), result.as_of);
+    assert.ok(![...Object.values(args), ...readers, '@', 'current-', 'earlier', 'Orchard', 'activation-', 'digest']
+      .some(value => JSON.stringify(result).includes(value)));
+    const [first, next, old] = result.copies;
+    assert.deepEqual(result.copies.map(r => [r.revision_in_snapshot, r.step, r.run_state, r.disposition]),
+      [[1,1,'live','delivered'], [1,2,'live','queued'], [2,1,'retired','handoff-unknown']]);
+    assert.equal(first.first_attempt_at, iso(start + offset - day));
+    assert.equal(first.provider_accepted_at, iso(start + offset - day + 2));
+    assert.equal(first.delivered_at, iso(start + offset - day + 3));
+    assert.equal(old.suppressed_at, iso(start + offset - 2 * day + 4));
+    assert.equal(old.provider_accepted_at, null);
+    assert.equal(next.attempts, 0);
+    assert.equal(next.due_at, iso(start + offset));
+    assert.equal(next.deadline_at, iso(start + offset + windowMs));
+    return Date.parse(next.due_at) >= start && Date.parse(next.due_at) < start + 60000;
+  };
+  assert.equal(await overlap(a, 15000), true);
+  assert.equal(await overlap(b, 75000), false);
+  // Swap the prior handoff clocks and dependent timers, keeping the plan fixed.
+  await db.prepare(`UPDATE recipient_steps SET scheduled_at=scheduled_at+d, next_attempt_at=next_attempt_at+d,
+    first_attempt_at=first_attempt_at+d, handed_off_at=handed_off_at+d, handoff_started_at=handoff_started_at+d,
+    provider_accepted_at=provider_accepted_at+d, delivered_at=delivered_at+d, suppressed_at=suppressed_at+d,
+    send_by_at=send_by_at+d FROM (SELECT id target, CASE contact_id WHEN 'private-reader' THEN 60000 ELSE -60000 END d
+    FROM recipient_steps) WHERE id=target`).run();
+  assert.deepEqual(await totals(), before);
+  assert.deepEqual(await choices(), original);
+  assert.equal(await overlap(a, 75000), false);
+  assert.equal(await overlap(b, 15000), true);
+  const fresh = await refs(readers[0]);
+  assert.ok(fresh.list_ref !== a.list_ref && fresh.subscriber_ref !== a.subscriber_ref);
+  assert.deepEqual(await inspect({ ...fresh, list_ref: a.list_ref }), { status: 'unavailable' });
+  assert.equal(await overlap(fresh, 75000), false);
+  // Preserve a null schedule independently of the inert wake-up time.
+  await db.prepare("UPDATE recipient_steps SET scheduled_at=NULL WHERE id='current-2-other-reader'").run();
+  const waiting = (await inspect(b)).copies[1];
+  assert.equal(waiting.due_at, null);
+  assert.equal(waiting.next_attempt_at, null);
+  assert.equal(waiting.deadline_at, iso(start + 15000 + windowMs));
+  // A foreign activation must disappear even when contact and list still match.
+  await db.prepare("UPDATE lifecycle_audit_entries SET detail_json=json_set(detail_json,'$.business','foreign') WHERE id='choice'").run();
+  assert.deepEqual((await inspect(a)).copies, []);
+  await db.prepare("UPDATE lifecycle_audit_entries SET detail_json=json_set(detail_json,'$.business',?) WHERE id='choice'").bind(c.business).run();
+  assert.equal(await overlap(a, 75000), false);
+  await c.adopt(heldPolicy());
+  const retired = await revocableAccess(c, scope);
+  const pending = await call(a, retired.grant);
+  withheld(pending, a);
+  assert.equal((await c.decideApproval(pending)).body.approval.state, 'executed');
+  const retry = { requestState: pending.result.requestState };
+  withheld(await call(fresh, retry), fresh, 'invalid_arguments');
+  assert.equal((await call(a, retry)).result.structuredContent.copies[1].due_at, iso(start + 75000));
+  // Interleave a change at the return audit of an approved read.
+  await db.prepare(`CREATE TRIGGER change_copy AFTER INSERT ON agent_door_audit
+    WHEN json_extract(NEW.row,'$.outcome')='replayed' AND json_extract(NEW.row,'$.tool')='${tool}'
+    BEGIN UPDATE recipient_steps SET next_attempt_at=next_attempt_at+1 WHERE id='current-2-private-reader'; END`).run();
+  withheld(await call(a, retry), a, 'insufficient_scope');
+  await db.prepare('DROP TRIGGER change_copy').run();
+  assert.equal((await call(a, retry)).result.structuredContent.copies[1].next_attempt_at, iso(start + 75001));
+  await retired.revoke();
+  await restart();
+  withheld(await call(a, retry), a, 'approval_authority_lost');
+  await c.adopt(autonomousPolicy());
+  if (previous) {
+    const rows = async () => (await (await database()).prepare('SELECT * FROM recipient_steps ORDER BY id').all()).results;
+    const retained = await rows();
+    const flows = '/api/flow-drafts';
+    const drafts = await c.personJson(flows);
+    assert.equal(drafts.revisions.length, 2);
+    await returnTo(previous, { onlyRead: flows });
+    assert.deepEqual(await c.personJson(flows), drafts);
+    assert.equal((await c.personRequest(issue(readers[0]))).status, 503);
+    assert.equal((await call(a)).status, 503);
+    await restart();
+    assert.deepEqual(await rows(), retained);
+    assert.deepEqual(await c.personJson(flows), drafts);
+    withheld(await call(a, retired.grant), a, 'unauthenticated');
+    assert.equal(await overlap(await refs(readers[0]), 75000), false);
+  }
+  const current = await database();
+  // Time a synthetic credential retirement at admission and again at return.
+  // Production credential guards and retirement triggers remain in place.
+  for (const [event, outcome] of [['INSERT', 'running'], ['UPDATE', 'done']]) {
+    const exp = Math.floor(Date.now() / 1000) + 240;
+    const access = await grant({ scope, jti: 'local-' + outcome, exp });
+    await current.prepare(`CREATE TRIGGER retire_read AFTER ${event} ON agent_door_audit
+      WHEN json_extract(NEW.row,'$.outcome')='${outcome}' AND json_extract(NEW.row,'$.tool')='${tool}'
+      BEGIN INSERT INTO agent_door_access_revocations
+        SELECT json_extract(envelope,'$.iss'),json_extract(envelope,'$.aud'),json_extract(envelope,'$.business'),
+          json_extract(envelope,'$.sub'),'local-${outcome}',${exp} FROM agent_door_state WHERE id=1; END`).run();
+    withheld(await call(a, access), a, 'unauthenticated');
+    await current.prepare('DROP TRIGGER retire_read').run();
+    withheld(await call(a, access), a, 'unauthenticated');
+  }
+  // A delivered pause at final audit strips the private response.
+  await current.prepare(`CREATE TRIGGER pause_welcome_read AFTER UPDATE ON agent_door_audit
+    WHEN json_extract(NEW.row,'$.outcome')='done' AND json_extract(NEW.row,'$.tool')='${tool}'
+    BEGIN UPDATE agent_door_state SET local_paused=1 WHERE id=1; END`).run();
+  withheld(await call(a), a, 'insufficient_scope');
+  withheld(await call(a), a, 'agents_paused');
+  await current.prepare('DROP TRIGGER pause_welcome_read').run();
+  assert.equal((await c.personRequest('/agents/api/pause', { method: 'POST', body: '{"paused":false}' })).status, 200);
+  const contact = '/api/contacts/' + readers[0];
+  assert.equal((await c.personRequest(contact + '/opt-out', { method: 'POST', body: '{"channel":"email"}' })).status, 200);
+  assert.equal((await read(prefs[0])).preference.state, 'unsubscribed');
+  assert.equal((await inspect(a)).copies[0].delivered_at, iso(start + 75000 - day + 3));
+  const erase = await c.personRequest(contact, { method: 'DELETE' });
+  assert.equal(erase.status, 202);
+  let { receipt } = await erase.json();
+  assert.deepEqual(await inspect(a), { status: 'unavailable' });
+  for (let i = 0; i < 600 && receipt.state === 'pending'; i++) {
+    const response = await c.personRequest('/api/audience/erasures/' + receipt.reference + '/resume', { method: 'POST', body: '{}' });
+    receipt = (await response.json()).receipt;
+    assert.equal(response.status, receipt.state === 'complete' ? 200 : 202);
+  }
+  assert.equal(receipt.state, 'complete');
+  assert.deepEqual(await inspect(fresh), { status: 'unavailable' });
+  assert.equal((await c.personRequest(issue(readers[0]))).status, 404);
+  await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } });
+  withheld(await call(b), b, 'unauthenticated');
+  assert.equal((await c.personRequest(issue(readers[1]))).status, 404);
+  for (const table of ['audit','approvals','reviews','events','calls','relay','usage']) {
+    const saved = JSON.stringify((await (await database()).prepare('SELECT * FROM agent_door_' + table).all()).results);
+    assert.ok(![...Object.values(a), ...Object.values(b), 'due_at', iso(start + 75000), 'private-reader'].some(v => saved.includes(v)));
+  }
+}

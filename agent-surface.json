@@ -177,6 +177,13 @@
       "clauses": ["CONT-004", "CONT-006", "CONT-016", "SURFACE-007"]
     },
     {
+      "name": "mango.subscribers.welcome",
+      "scope": "welcome:read",
+      "readOnly": true,
+      "classes": ["sensitive"],
+      "clauses": ["FLOW-013", "SURFACE-007"]
+    },
+    {
       "name": "mango.forms.draft",
       "scope": "forms:write",
       "readOnly": false,
@@ -316,6 +323,15 @@
         "subscriber_ref": "BBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
       },
       "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "subscriber_preference" } }]
+    },
+    {
+      "id": "unavailable-welcome",
+      "tool": "mango.subscribers.welcome",
+      "args": {
+        "list_ref": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "subscriber_ref": "BBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+      },
+      "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "subscriber_welcome" } }]
     },
     {
       "id": "newsletter-report",
