@@ -11,7 +11,8 @@ import { MobileEmailError } from '@/core/features/campaigns/email-mobile'
 import { UnsettledEmailBodyError } from '@/core/features/campaigns/authoring-content'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { signupAudienceId, signupCohortInput, signupRules, signupSelection } from './signup-audience.ts'
-import { managedSegment, segmentConflict } from './segment-changes'
+import { handoverInput } from './segment-handover'
+import { draftSegment, segmentDraftBatch } from './draft-segment'
 import { draftAudience } from './issue-audiences.ts'
 
 const subjectTestInput = {
@@ -85,40 +86,50 @@ export function issueDraft(desk: () => NewsletterDesk) {
         why_this_time: { type: 'string', minLength: 1, maxLength: 1000, description: 'Why this send time, shown to the owner beside it.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'A draft to replace the content of, from an earlier mango.issues.draft or mango.newsletter.report.' },
         signup_cohort: signupCohortInput,
-        segment_revision: { type: 'string', format: 'uuid', description: 'For your managed segment, copy revision from mango.segments.preview with segment_id as audience_id. Refuses a changed or retired selection.' },
+        handover_id: handoverInput,
+        segment_revision: { type: 'string', format: 'uuid', description: 'For a managed segment, include handover_id if delegated and copy revision from mango.segments.preview with segment_id as audience_id. Refuses a changed or retired selection.' },
         audience_id: { type: 'string', minLength: 1, maxLength: 256, description: 'An id from mango.audiences.list or a signup_cohorts row in mango.newsletter.report. An empty audience can be selected. Leave this out to keep the draft’s audience or start with newsletter subscribers.' },
       },
       additionalProperties: false,
     },
     outputSchema: { type: 'object' },
-    classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+    async target(args, ctx) {
+      if (!args.segment_revision && !args.handover_id) return null
+      const segment = await draftSegment(desk().services.lifecycleRuntime.platform, ctx, args)
+      return segment && { kind: 'audience-segment', id: segment.id }
+    },
+    async classify(args, ctx, completed) {
+      if (completed && args.handover_id) await draftSegment(desk().services.lifecycleRuntime.platform, ctx, args, true)
+      return [{ class: 'standard', facts: { measure: 1 } }]
+    },
     summary(args) {
       const items = typeof args.subject === 'string' ? [`Draft newsletter issue: ${args.subject}`] : []
       if (args.subject_test !== undefined) items.push(args.subject_test === null ? 'Remove the subject-line test' : 'Save a proposed subject-line test')
       if (!items.length) items.push('Select a newsletter audience for an existing draft')
       if (args.segment_revision) items.push(`Segment ${args.audience_id} at revision ${args.segment_revision}`)
+      if (args.handover_id) items.push(`Newsletter handover ${args.handover_id}`)
       return { items }
     },
     async run(args, ctx) {
       const work = desk()
       const cohort = await signupSelection(ctx.db, args)
       const audienceId = cohort ? signupAudienceId(cohort) : typeof args.audience_id === 'string' ? args.audience_id : undefined
-      let audience
-      if (args.segment_revision !== undefined) {
-        if (cohort || !audienceId) throw refused('segment_revision', 'Pass a saved segment ID and its revision together.')
-        const saved = await managedSegment(work.services.lifecycleRuntime.platform, ctx, audienceId)
-        if (!saved.current || saved.revision !== args.segment_revision) throw segmentConflict()
-        const { inclusionRuleJson, exclusionRulesJson } = saved.current
-        audience = { inclusionRuleJson, exclusionRulesJson }
-      } else audience = cohort ? signupRules(cohort) : audienceId === undefined ? undefined : await draftAudience(ctx.db, audienceId)
-      if (audience === null) throw refused('audience_id', 'No audience has this id. Choose an id from mango.audiences.list.')
+      const platform = work.services.lifecycleRuntime.platform
+      const segment = await draftSegment(platform, ctx, args)
+      const audience = segment?.current ? { inclusionRuleJson: segment.current.inclusionRuleJson,
+        exclusionRulesJson: segment.current.exclusionRulesJson, messageCategory: 'newsletter' }
+        : cohort ? signupRules(cohort) : audienceId === undefined ? undefined : await draftAudience(ctx.db, audienceId)
+      if (audience === null) throw refused('audience_id', 'Choose a staff selection or pass the exact segment_revision for a managed segment.')
       const draft = composition(args, ctx.agent.name, audience ?? {})
       await work.loadSender()
       let campaignId: string
-      const save = { batch: nativeBatch(ctx), id: crypto.randomUUID(), agent: ctx.agent.name, agentId: ctx.agent.id, operationId: ctx.operationId, audienceId }
+      const batch = segment ? segmentDraftBatch(platform, ctx, segment, args.handover_id) : nativeBatch(ctx)
+      const save = { batch, id: crypto.randomUUID(), agent: ctx.agent.name, agentId: ctx.agent.id, operationId: ctx.operationId, audienceId,
+        segment: segment && args.handover_id ? { id: segment.id, revision: segment.revision, handoverId: String(args.handover_id) } : undefined }
       if (typeof args.campaign_id === 'string') {
         const editable = await work.services.campaignService.campaignDetail(args.campaign_id, true)
         if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No editable draft matches this campaign_id. Check its history with the owner.')
+        if (args.handover_id && editable.revision.messageCategory !== 'newsletter') throw refused('campaign_id', 'Choose a private newsletter draft.')
         if (audience && !cohort && editable.revision.draftAudienceId?.startsWith('signup:')) draft.messageCategory = 'newsletter'
         // As on the review page: a draft written before the postal address was saved takes it from Settings.
         const address = work.authoring.defaults().sender.physicalAddress

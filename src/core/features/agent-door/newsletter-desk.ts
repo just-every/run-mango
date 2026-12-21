@@ -58,7 +58,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
       }
       const step = editable.steps.length === 1 ? editable.steps[0] : undefined
       const [identity, restriction, choice, preview] = await Promise.all([
-        audienceIdentity(platform.database.$client, revision.draftAudienceId, revision),
+        audienceIdentity(platform.database.$client, ctx.agent.id, revision.draftAudienceId, revision),
         scheduleRestriction(campaignId),
         agentDelegation(ctx.db),
         approval.preview({ campaignId, revisionId: revision.id, savedAt: revision.updatedAt.getTime(), issueReview: true }),

@@ -1,3 +1,4 @@
+import { latestSegmentReceipt } from '../audience/segment-store'
 import { sha256, stableJson } from '@/core/shared/ids'
 import type { Platform } from '@/core/shared/platform'
 import type { ToolContext, UndoContext } from '../../../vendor/base/agent-door/index.ts'
@@ -14,7 +15,7 @@ export async function segmentInstallation(platform: Platform) {
 // The door owns classification, limits and the decision. Fence that running
 // operation again at the native write, including execution after a policy hold.
 // A reviewer undo is the current owner's own action, even during a Pause.
-export function segmentAuthority(platform: Platform, ctx: ToolContext | UndoContext, business: string, target?: string) {
+export function segmentAuthority(platform: Platform, ctx: ToolContext | UndoContext, business: string, target?: string, tool: 'mango.segments.manage' | 'mango.issues.draft' = 'mango.segments.manage') {
   const owner = `EXISTS (SELECT 1 FROM oa_operators n LEFT JOIN operator_product_roles r ON r.operator_id=n.id
     JOIN bs_settings bs ON bs.singleton=1 AND json_extract(bs.document,'$.business')=?
     WHERE n.id=? AND n.status='active' AND n.role='owner' AND ${effectiveRole}='owner'`
@@ -32,8 +33,8 @@ export function segmentAuthority(platform: Platform, ctx: ToolContext | UndoCont
       WHERE a.sponsor=n.id AND d.agent=? AND m.business=?
         AND json_extract(d.row,'$.operation_id')=? AND json_extract(d.row,'$.outcome')='running'
         AND json_extract(d.row,'$.sponsor.id')=a.sponsor
-        AND json_extract(d.row,'$.tool')='mango.segments.manage' AND ${resource}
-        AND EXISTS (SELECT 1 FROM json_each(d.row,'$.scopes') WHERE value='segments:write')
+        AND json_extract(d.row,'$.tool')=? AND ${resource}
+        AND EXISTS (SELECT 1 FROM json_each(d.row,'$.scopes') WHERE value=?)
         AND json_extract(d.row,'$.consent')=?
         AND json_extract(p.envelope,'$.iss')=? AND json_extract(p.envelope,'$.sub')=? AND json_extract(p.envelope,'$.aud')=?
         AND json_extract(p.envelope,'$.document')=json_extract(d.evidence,'$.document')
@@ -42,7 +43,20 @@ export function segmentAuthority(platform: Platform, ctx: ToolContext | UndoCont
         AND NOT EXISTS (SELECT 1 FROM json_each(p.envelope,'$.revoked.agents') WHERE value=d.agent)
         AND NOT EXISTS (SELECT 1 FROM json_each(p.envelope,'$.revoked.consents') WHERE value=json_extract(d.row,'$.consent'))
     ))`,
-    bindings: [...bindings, ctx.agent.id, business, ctx.operationId, ...(target ? [target] : []), ctx.consent ?? null,
+    bindings: [...bindings, ctx.agent.id, business, ctx.operationId, tool, ...(target ? [target] : []),
+      tool === 'mango.issues.draft' ? 'campaigns:write' : 'segments:write', ctx.consent ?? null,
       installation?.issuer ?? null, installation?.id ?? null, installation?.origin ?? null],
+  }
+}
+
+// Compare both the receipt and the native bytes. Staff may have changed the
+// segment without issuing a new agent revision.
+export function exactSegment(record: import('./segment-changes').SegmentRecord) {
+  const row = record.current!
+  return {
+    sql: `(${latestSegmentReceipt})=? AND EXISTS (SELECT 1 FROM audience_segments
+      WHERE id=? AND created_by=? AND created_at=? AND updated_at=? AND name=? AND inclusion_rule_json=? AND exclusion_rules_json=?)`,
+    bindings: [record.id, record.revision, record.id, 'agent:' + record.steward.agent, row.createdAt,
+      row.updatedAt, row.name, row.inclusionRuleJson, row.exclusionRulesJson],
   }
 }
