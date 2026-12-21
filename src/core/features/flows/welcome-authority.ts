@@ -28,7 +28,7 @@ export const liveWelcome = `EXISTS (SELECT 1 FROM agent_door_audit d
     AND ((json_extract(choice.detail_json,'$.provider')=? AND b.provider_credential_digest=?)
     AND (d.id=w.decision_id AND json_extract(d.row,'$.resource.id')=w.revision_id
       AND json_extract(choice.detail_json,'$.business')=membership.business
-      AND w.state='live' AND w.ends_at>unixepoch()*1000)
+      AND w.state='live' AND w.ends_at>unixepoch('subsec')*1000)
     AND (w.open_generation=COALESCE((SELECT generation FROM open_tracking_settings WHERE id=1),0)
       AND COALESCE((SELECT attempts FROM welcome_usage WHERE utc_day=unixepoch()/86400),0)<w.daily_attempts)
     AND (json_extract(d.row,'$.decision')='autonomous'
@@ -41,7 +41,7 @@ export const liveWelcome = `EXISTS (SELECT 1 FROM agent_door_audit d
 export const welcomeHandoff = `EXISTS (
   SELECT 1 FROM welcome_nodes node JOIN welcome_runs w ON w.revision_id=node.flow_id
   WHERE node.revision_id=recipient_steps.revision_id AND recipient_steps.attempt_count<6
-    AND recipient_steps.scheduled_at IS NOT NULL
+    AND recipient_steps.scheduled_at IS NOT NULL AND recipient_steps.send_by_at>unixepoch('subsec')*1000
     AND EXISTS (SELECT 1 FROM campaign_revision_candidates original
       JOIN contact_email_addresses address ON address.contact_id=original.contact_id
       JOIN contacts ct ON ct.id=address.contact_id

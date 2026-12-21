@@ -5,7 +5,8 @@ import type { IssueCommitment } from '../lifecycle/issue-commitment'
 import { digestJson } from '../lifecycle/digest'
 import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { latestWelcome, sameManager, validNodes } from './welcome-authority'
-import { lifetime, type checkWelcome, type WelcomePlan } from './welcome-plan'
+import { hour } from './welcome-window'
+import type { checkWelcome, WelcomePlan } from './welcome-plan'
 
 // No intermediate editable campaign is published. The checked bytes, native
 // approval and the flow-to-revision association all commit or all roll back.
@@ -32,7 +33,7 @@ function stageNode(db: D1Database, snapshot: CampaignRevisionSnapshot, ends: num
 
 export async function activateWelcome(platform: Platform, repository: LifecycleRepository, plan: WelcomePlan,
   nodes: Awaited<ReturnType<typeof checkWelcome>>, agent: IssueCommitment, sponsor: string) {
-  const db = platform.database.$client, now = Date.now(), ends = now + lifetime
+  const db = platform.database.$client, now = Date.now(), ends = plan.clock?.last_handoff_at ?? now + plan.timing.last_handoff_hours * hour
   const {revision_id:id, version, max_contacts} = plan.review
   const limits = plan.settings.limits
   if (!limits || plan.blockers.length || nodes.some(node => node.blockers.length)) return false
@@ -51,7 +52,7 @@ export async function activateWelcome(platform: Platform, repository: LifecycleR
     plan.settings.id,plan.opens.generation,id,plan.saved.graph_json,id]
   const batch = [version
     ? db.prepare(`UPDATE welcome_runs AS w SET decision_id=?,version=version+1,state='live'
-        WHERE revision_id=? AND version=? AND state='paused' AND review_digest=? AND ends_at>? AND ${authority}`)
+        WHERE revision_id=? AND version=? AND state='paused' AND review_digest=? AND ends_at>max(?,unixepoch('subsec')*1000) AND ${authority}`)
         .bind(agent.executionId,id,version,plan.digest,now,...proof)
     : db.prepare(`INSERT INTO welcome_runs(revision_id,decision_id,delegation_id,review_digest,state,version,
         max_contacts,daily_attempts,open_generation,started_at,ends_at)
@@ -76,7 +77,7 @@ export async function activateWelcome(platform: Platform, repository: LifecycleR
       VALUES((SELECT id FROM campaign_revisions WHERE id=? AND state='approved'),?,?,?,?)`)
       .bind(revision.id,id,index+1,delay,reconciliation))
   }
-  const detail = {...plan.review,version:version+1,decision:agent.executionId,operation:agent.operationId,
+  const detail = {...plan.review,timing:plan.timing,ends_at:ends,version:version+1,decision:agent.executionId,operation:agent.operationId,
     delegation:plan.settings.id,maximumUsdCents:plan.amount,approvedBy:agent.approvedBy}
   batch.push(db.prepare(`INSERT INTO lifecycle_audit_entries
     (id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)

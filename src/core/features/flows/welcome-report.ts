@@ -1,7 +1,7 @@
 import type { Platform } from '@/core/shared/platform'
 import { assertCampaignReportReadable } from '../insights/campaign-recipient-query'
 import { confirmations } from './welcome-confirmations'
-import { windowMs } from './welcome-plan'
+import { cutoffSql, remaining, windowMs, type WelcomeClock } from './welcome-window'
 import { liveWelcome, validNodes, welcomeValues } from './welcome-authority'
 
 // Count the native rows, including their anonymized terminal states. The
@@ -12,7 +12,7 @@ export async function welcomeReport(platform: Platform, id: string) {
   await assertCampaignReportReadable(platform.database)
   const now = Date.now()
   const [run,steps,costs,pending,waiting] = await db.batch<Record<string,unknown>>([
-    db.prepare(`SELECT w.revision_id,w.version,w.state,w.started_at,w.ends_at,w.max_contacts,w.daily_attempts,
+    db.prepare(`SELECT w.revision_id,w.version,w.state,w.started_at,w.ends_at,${cutoffSql} cutoff_at,w.max_contacts,w.daily_attempts,
         COALESCE((SELECT attempts FROM welcome_usage WHERE utc_day=unixepoch()/86400),0) attempts_today,
         json_extract(d.row,'$.decision') decision,json_extract(d.row,'$.operation_id') operation_id,
         json_extract(choice.detail_json,'$.limits.usdCentsPerAttempt') usd_cents_per_attempt,
@@ -54,11 +54,13 @@ export async function welcomeReport(platform: Platform, id: string) {
         AND json_extract(saved,'$.args.revision_id')=? AND json_extract(saved,'$.expires_at')>?`)
       .bind(id,new Date(now).toISOString()),
     db.prepare(`${confirmations('w.revision_id=?',10000)}
-      SELECT count(*) waiting_confirmations, count(*) FILTER(WHERE confirmed_at<=?) stale_confirmations FROM entries`)
+      SELECT count(*) waiting_confirmations, count(*) FILTER(WHERE confirmed_at<=?
+        OR (SELECT cutoff_at FROM first_node)<=(SELECT checked_at FROM clock)) stale_confirmations FROM entries`)
       .bind(id,now,now-windowMs),
   ])
   const {allowed,...row} = run.results[0] ?? {revision_id:id,version:0,state:'draft'}
-  return { ...row, ...waiting.results[0], authority_current:allowed === 1,
+  const clock = run.results.length ? remaining(row as WelcomeClock,now) : null
+  return { ...row, ...clock, ...waiting.results[0], authority_current:allowed === 1,
     pending_approvals:pending.results[0].requests, steps:steps.results, costs:costs.results,
-    note:'Waiting confirmations include stale triggers up to remaining capacity. Acceptance and delivery can overlap. Unknown handoffs require reconciliation. Never resend to resolve uncertainty. Erasure can remove tracking and cost facts.' }
+    note:'Waiting confirmations include stale triggers up to remaining capacity. Stale triggers cannot enroll. Remaining time does not override holds or limits. Acceptance and delivery can overlap. Unknown handoffs require reconciliation. Never resend to resolve uncertainty. Erasure can remove tracking and cost facts.' }
 }

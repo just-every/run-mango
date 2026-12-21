@@ -293,6 +293,12 @@ connection needs a fresh owner decision. The owner controls privacy-sensitive
 open estimates separately. A native two-person approval requirement blocks
 agent activation.
 
+Load the saved welcome into the Flows canvas. In **Delegate welcome
+sending**, set enrollment hours from activation and any additional hours
+for completion only. Check the calculated cutoff before saving. Shorter
+series can use more of the enrollment period. Changing a limit retires the
+current series. No change can lengthen an existing commitment.
+
 The Business decides each write. An autonomous decision allows operation
 without individual review clicks. A policy requiring approval returns
 `input_required`. The authorized person checks the held price and scope at
@@ -334,6 +340,16 @@ retrospective review.
    The preview reserves nothing. Do not proceed if a blocker remains.
    No address or subscriber link is needed.
 
+   Read `timing.cutoff_hours` and `timing.last_handoff_hours` from activation.
+   The example needs 36 hours, including both six-hour windows and the
+   24-hour wait. With the original 720-hour authority, enrollment closes
+   at hour 684. A first handoff at 684 allows the next handoff from 708
+   until just before 714. At 708 a new path would need at least until 732.
+   Mango leaves that signup out. To allow enrollment for all 720 hours,
+   the owner can authorize 36 additional hours before a new activation.
+   Preview then shows 720, 756 and `remaining_at_cutoff_hours: 36`.
+   An `insufficient_completion_time` blocker means no reader can fit.
+
    For this example, two emails to four new readers reserve eight external
    deliveries with new counterparties and one live change. At one USD cent
    per attempt, six possible attempts per email give a maximum commitment of
@@ -352,7 +368,11 @@ retrospective review.
 
 4. Call `mango.flows.report` with only `revision_id`. Check the current
    version, pending approvals, review state, `authority_current`, daily
-   attempts and waiting confirmations. Each step counts enrolled, queued,
+   attempts and waiting confirmations. Compare `cutoff_at` and
+   `last_handoff_at` (Unix milliseconds) with `enrollment_remaining_ms`
+   and `handoff_remaining_ms`. The preview of an existing run returns these
+   under `current`. A live run can still finish queued work after enrollment
+   closes. Stale confirmations cannot enter. Each step counts enrolled, queued,
    waiting on the previous step, accepted, delivered, uncertain and skipped
    work. Check channel holds and exits. Acceptance can overlap delivery.
    Unique human clickers exclude classified automation. Image loads are
@@ -371,7 +391,10 @@ retrospective review.
    and end time. To replace a series, use `action: "retire"` first. Retirement
    is permanent. There is no automatic migration or resend of old work.
 
-Only one series can be live or paused. Its 30 days include waits. The
+Only one series can be live or paused. Both confirmation and scheduler
+admission must precede the cutoff. Pause, approval holds and missed runs
+use up the same time. No credential renewal extends a deadline or proves
+the original consent. Confirm the same consent before trying to resume. The
 scheduler looks for a first newsletter signup submitted and confirmed
 through `/subscribe` or a [managed newsletter signup page](#open-a-newsletter-signup-page)
 after activation. Publishing a page and activating a series require separate

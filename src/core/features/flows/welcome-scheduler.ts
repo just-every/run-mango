@@ -2,13 +2,13 @@ import { confirmations } from './welcome-confirmations'
 import type { Platform } from '@/core/shared/platform'
 import { closeWelcome } from './welcome-control'
 import { liveWelcome, validNodes, welcomeValues } from './welcome-authority'
-import { windowMs } from './welcome-plan'
+import { windowMs } from './welcome-window'
 
 // Persist the entire path once. A null scheduled_at and next_attempt_at at
 // the hard end keep a child inert until the previous provider outcome is
 // positive. The recipient and campaign deadlines still apply independently.
 function enroll(db: D1Database, authority: (string|null)[], at: number) {
-  return db.prepare(`${confirmations(`w.state='live' AND ${validNodes} AND ${liveWelcome}`,100)}
+  return db.prepare(`${confirmations(`w.state='live' AND ${validNodes} AND ${liveWelcome}`,100,true)}
     INSERT INTO recipient_steps(id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,
       destination,idempotency_key,transport_disposition,attempt_count,next_attempt_at,reconcile_until,
       send_by_at,scheduled_at,created_at,updated_at)
@@ -20,7 +20,7 @@ function enroll(db: D1Database, authority: (string|null)[], at: number) {
       CASE WHEN n.position=1 THEN e.confirmed_at END,?,?
     FROM entries e CROSS JOIN first_node f JOIN welcome_nodes n ON n.flow_id=f.revision_id
     JOIN campaign_revisions v ON v.id=n.revision_id JOIN campaign_steps s ON s.revision_id=v.id
-    WHERE e.confirmed_at < f.ends_at
+    WHERE e.confirmed_at < f.cutoff_at
     ON CONFLICT(revision_id,step_id,contact_identity_key) DO NOTHING`)
     .bind(...authority,at,at,at)
 }
@@ -58,9 +58,11 @@ export async function scheduleWelcome(platform: Platform, at: number) {
       scheduled_at=p.due,next_attempt_at=p.due,
       send_by_at=min(child.send_by_at,COALESCE(p.due+${windowMs},child.send_by_at)),
       reconcile_until=min(child.reconcile_until,COALESCE(p.due+${windowMs}+p.reconciliation,child.reconcile_until)),
-      transport_disposition=CASE WHEN p.outcome IN ('accepted','delivered') THEN 'queued' ELSE 'skipped' END,
-      skip_reason=CASE WHEN p.outcome NOT IN ('accepted','delivered') THEN 'earlier-step-exited' END,
-      terminal_at=CASE WHEN p.outcome NOT IN ('accepted','delivered') THEN ? END,updated_at=?
+      transport_disposition=CASE WHEN p.outcome IN ('accepted','delivered') AND p.due<child.send_by_at
+        THEN 'queued' ELSE 'skipped' END,
+      skip_reason=CASE WHEN p.outcome NOT IN ('accepted','delivered') THEN 'earlier-step-exited'
+        WHEN p.due>=child.send_by_at THEN 'send-window-expired' END,
+      terminal_at=CASE WHEN p.outcome NOT IN ('accepted','delivered') OR p.due>=child.send_by_at THEN ? END,updated_at=?
     FROM prior p WHERE child.revision_id=p.child AND child.step_id=p.child_step AND child.contact_identity_key=p.identity_key
       AND child.transport_disposition='queued' AND child.scheduled_at IS NULL
       AND (p.due IS NOT NULL OR p.outcome NOT IN ('accepted','delivered'))`).bind(at,at),

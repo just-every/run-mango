@@ -17,7 +17,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
   let plan: WelcomePlan
   return defineTool({
     name,title:'Activate or resume a reviewed welcome',
-    description:'Copy activation unchanged from mango.flows.preview. Authorizes up to max_contacts new confirmed readers for 30 days including waits. A paused version resumes under a fresh full policy decision. Review holds all handoffs. Reconcile in mango.flows.report.',
+    description:'Copy activation unchanged from mango.flows.preview. Authorizes up to max_contacts new confirmed readers within the reviewed enrollment and completion periods. A paused version resumes under a fresh full policy decision. Review holds all handoffs. Reconcile in mango.flows.report.',
     scope:'flows:activate',readOnly:false,classes:['commitment','external','live','money'],
     clauses:['FLOW-008','FLOW-009','SURFACE-005','SURFACE-006'],
     inputSchema:{type:'object',properties:activation,required:Object.keys(activation),additionalProperties:false},
@@ -32,7 +32,10 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
     summary:args=>({
       target:{id:plan.review.revision_id,name:args.version?'Resume welcome':'Activate welcome'},
       ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},payee:plan.provider} : {}),
-      items:[`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails over 30 days.`,
+      items:[`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails.`,
+        plan.clock
+          ? `Enroll before ${new Date(plan.clock.cutoff_at).toISOString()}, last handoff before ${new Date(plan.clock.last_handoff_at).toISOString()}.`
+          : `Enroll before hour ${plan.timing.cutoff_hours}, last handoff before hour ${plan.timing.last_handoff_hours} from activation. Reserve ${plan.timing.required_hours} hours.`,
         `Delegation ${plan.settings.id}, up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
         ...plan.messages.map(m=>`After ${m.delay} hours — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`],
@@ -53,7 +56,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
       },ctx.person.id)
       if (!activated) throw changed()
       return {result:{activated,revision_id,version:version+1,decision,operation_id:ctx.operationId,
-        delivery:decision==='review'?'awaiting_review':'scheduled',maximum_messages:plan.exposure,maximum_usd_cents:plan.amount},
+        timing:plan.timing,delivery:decision==='review'?'awaiting_review':'scheduled',maximum_messages:plan.exposure,maximum_usd_cents:plan.amount},
         undo:{revision_id,decision:id,version:version+1}}
     },
     async undo(saved,ctx) {

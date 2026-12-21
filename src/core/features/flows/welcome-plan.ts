@@ -11,42 +11,23 @@ import { digestJson } from '../lifecycle/digest'
 import { runApprovalChecks } from '../lifecycle/checks'
 import type { LifecycleRepository } from '../lifecycle/repository'
 import type { CampaignRevisionSnapshot } from '../lifecycle/types'
-import { graphSchema, validateGraph, type FlowGraph } from './graph'
+import { graphSchema, type FlowGraph } from './graph'
 import { readDraft } from './drafts'
-import { flowStarters } from './starters'
+import { welcomePath } from './welcome-path'
 import { welcomeSettings } from './welcome-settings'
+import { cutoffSql, hour, remaining, welcomeWindow, windowMs, type WelcomeClock } from './welcome-window'
 
-export const day = 86400000
-export const lifetime = 30 * day
-export const windowMs = 6 * 3600000
-
-// Interpret the saved edges, never array order or a human label. Other
-// native and imported graphs remain editable but cannot run through here.
 function emails(graph: FlowGraph) {
-  if (graph.trigger !== flowStarters[0].graph.trigger || graph.goalEvent || graph.relevanceDays
-    || validateGraph(graph).length) return
-  const nodes = new Map(graph.nodes.map(node => [node.id,node]))
-  let node = graph.nodes.find(n => n.kind === 'trigger')
-  const result = []
-  while (node && node.next.length === 1 && result.length < 4) {
-    let delay = 0
-    node = nodes.get(node.next[0])
-    if (result.length) {
-      if (node?.kind !== 'delay' || !node.delayHours || node.delayHours < 24 || node.delayHours > 168) return
-      delay = node.delayHours
-      node = node.next.length === 1 ? nodes.get(node.next[0]) : undefined
-    }
-    if (node?.kind !== 'email' || !node.email) return
-    const { subject, preheader, html, text } = node.email
-    if (/[\r\n]/.test(subject + preheader) || preheader.length > 250 || html.includes('data-mango-catalog')) return
+  return welcomePath(graph)?.map(({delay,email}) => {
+    const { subject, preheader, html, text } = email
+    if (/[\r\n]/.test(subject + preheader) || preheader.length > 250 || html.includes('data-mango-catalog')) throw new Error('Invalid welcome email')
     const content = normalizeAuthoredContent({ emailBody: html })
-    if ((content.links?.length ?? 0) > 20) return
+    if ((content.links?.length ?? 0) > 20) throw new Error('Invalid welcome email')
     const plain = text.trim() ? text + (text.includes('{{physical_address}}') ? '' : '\n\n{{physical_address}}')
       + (text.includes('{{unsubscribe_url}}') ? '' : '\nUnsubscribe ({{unsubscribe_url}})') : content.emailText!
-    result.push({ delay, subject, preheader: preheader || subject,
-      html: content.emailBody!, text: plain, links: content.links ?? [] })
-    if (node.next.length === 1 && nodes.get(node.next[0])?.kind === 'exit') return result
-  }
+    return { delay, subject, preheader: preheader || subject,
+      html: content.emailBody!, text: plain, links: content.links ?? [] }
+  })
 }
 
 export async function welcomePlan(platform: Platform, id: string, contacts: number, clicks: boolean) {
@@ -62,17 +43,22 @@ export async function welcomePlan(platform: Platform, id: string, contacts: numb
     welcomeSettings(platform), loadSenderSettings(platform), openTrackingSettings(db), loadAnalyticsPolicy(db),
     installationDormancyPolicy(db), campaignApprovalPolicy(db),
     db.prepare('SELECT 1 FROM welcome_edits WHERE previous_id=?').bind(id).first(),
-    db.prepare(`SELECT revision_id,version,state,review_digest,ends_at FROM welcome_runs
+    db.prepare(`SELECT revision_id,version,state,review_digest,started_at,ends_at,${cutoffSql} cutoff_at FROM welcome_runs w
       WHERE revision_id=? OR state<>'retired' ORDER BY revision_id=? DESC LIMIT 1`).bind(id,id)
-      .first<{revision_id:string;version:number;state:string;review_digest:string;ends_at:number}>(),
+      .first<WelcomeClock & {revision_id:string;version:number;review_digest:string}>(),
   ])
   const limit = settings.limits
+  const timing = welcomeWindow(messages.map(m=>m.delay),limit?.window)
+  const lifetime = timing.last_handoff_hours * hour
   const exposure = contacts * messages.length
   const amount = limit ? exposure * 6 * limit.usdCentsPerAttempt : null
   const digest = await digestJson([messageRendererVersion,saved.stamp,messages,sender,opens,analytics,dormancy,
     settings,contacts,clicks,lifetime,windowMs,newsletterInclusionRuleJson,platform.config.allowedLinkHosts])
   const version = run?.revision_id === id ? run.version : 0
   const blockers: string[] = []
+  const clock = version && run ? remaining(run,Date.now()) : null
+  if (!timing.cutoff_hours) blockers.push('insufficient_completion_time')
+  if (clock && !clock.handoff_remaining_ms) blockers.push('handoff_period_ended')
   if (!limit) blockers.push('owner_delegation_required')
   if (limit && contacts > limit.maxContacts) blockers.push('contact_limit')
   if (clicks && !limit?.allowClicks) blockers.push('tracking_not_delegated')
@@ -83,7 +69,7 @@ export async function welcomePlan(platform: Platform, id: string, contacts: numb
   const review = { revision_id:id, max_contacts:contacts, tracking_enabled:clicks, version,
     review_digest:await digestJson([digest,version]) }
   return { saved, name:graph.data.name, messages, sender, opens, analytics, dormancy, settings, blockers, digest,
-    exposure, amount, review, provider:settings.provider }
+    timing, clock, exposure, amount, review, provider:settings.provider }
 }
 export type WelcomePlan = NonNullable<Awaited<ReturnType<typeof welcomePlan>>>
 

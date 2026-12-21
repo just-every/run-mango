@@ -5,6 +5,7 @@ import { effectiveRole } from '../auth/product-roles'
 import { senderWriteAuthority, senderWriteGuard, SenderAuthorityChanged } from '../settings/sender-authority'
 import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '../lifecycle/digest'
+import { cutoffSql, remaining, type WelcomeClock } from './welcome-window'
 import { latestWelcome } from './welcome-authority'
 import { closeWelcome } from './welcome-control'
 
@@ -13,6 +14,10 @@ const limits = z.object({
   dailyAttempts: z.number().int().min(1).max(40000),
   usdCentsPerAttempt: z.number().int().min(0).max(10000),
   allowClicks: z.boolean(),
+  window: z.object({
+    enrollmentHours:z.number().int().min(1).max(720),
+    completionHours:z.number().int().min(0).max(528),
+  }).strict().optional(),
 }).strict()
 const settings = z.object({ expectedId: z.string().min(1).max(64), limits: limits.nullable() }).strict()
 
@@ -38,8 +43,10 @@ export function welcomeSettingsRoutes(platform: Platform) {
   const db = platform.database.$client, routes = new Hono<{Variables: AuthVariables}>()
   routes.get('/settings/welcome', async c => {
     if (c.get('operator').role !== 'owner') return c.json({error:'owner_required'},403)
+    const run = await db.prepare(`SELECT revision_id,state,version,started_at,ends_at,${cutoffSql} cutoff_at
+      FROM welcome_runs w WHERE state<>'retired'`).first<WelcomeClock & {revision_id:string;version:number}>()
     return c.json({ ...await welcomeSettings(platform),
-      current: await db.prepare("SELECT revision_id,state,version FROM welcome_runs WHERE state<>'retired'").first() })
+      current: run && {...run,...remaining(run,Date.now())} })
   })
   routes.put('/settings/welcome', async c => {
     const operator = c.get('operator')
@@ -49,6 +56,8 @@ export function welcomeSettingsRoutes(platform: Platform) {
     const {expectedId, limits} = input.data
     const before = await welcomeSettings(platform)
     if (before.id !== expectedId) return c.json({error:'delegation_changed'},409)
+    // An older form cannot silently replace a shorter enrollment period.
+    if (before.limits?.window && limits && !limits.window) return c.json({error:'welcome_window_required'},400)
     if (JSON.stringify(before.limits) === JSON.stringify(limits) && limits) return c.json(before)
     try {
       const session = await senderWriteAuthority(platform, c.req.raw, operator.id)

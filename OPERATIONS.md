@@ -294,6 +294,23 @@ Delegate welcome sending**. The native owner session can also read
 returned `id` as `expectedId` and a complete `limits` object. Its fields are
 `maxContacts` (1–10,000), `dailyAttempts` (1–40,000), `usdCentsPerAttempt`
 (0–10,000) and `allowClicks` (boolean). A stale setting returns 409.
+
+To choose timing, include both whole-hour fields in `limits.window`.
+Enrollment runs for up to 1–720 hours from activation. Completion adds
+0–528 hours for admitted paths only. The largest supported path has
+three 168-hour waits and four six-hour windows. For example, after reading
+the current setting, submit this body with the returned ID substituted.
+
+```json
+{"expectedId":"<current id>","limits":{"maxContacts":6,"dailyAttempts":40,"usdCentsPerAttempt":1,"allowClicks":true,"window":{"enrollmentHours":48,"completionHours":36}}}
+```
+
+For the two-email starter, enrollment closes at hour 48 and the last
+handoff must precede hour 84. Recheck `current` on GET for absolute times
+and remaining milliseconds. If the reserve is smaller than the full
+path, enrollment closes earlier. Existing settings without a window keep
+the original 720 hours including all waits. Once a window is set, a write
+omitting it returns 400 unless withdrawing. No timing change renews a run.
 Changing limits retires the current commitment. To withdraw, send
 `limits: null` or use **Withdraw and retire**. Restoring the same choices
 cannot reactivate a retired revision. Verify the flow and operator events
@@ -330,6 +347,18 @@ counts against the inventory. Confirm retirement and inspect any late
 facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
+
+### Isolated return across the welcome timing change
+
+The prior .37 candidate can send under the older enrollment rule. Follow
+the isolation and drain procedure below even for a same-version reversal.
+Withdraw and retire on the serving Worker and require both zero counts
+above. Keep the parent isolated from signups, agents and delivery. Preserve
+the current database, frozen delays, original delegation events, bindings,
+receipts and deadlines through undo and return. No schema change or replay
+is needed. Compare the original handoffs and revocations on both legs.
+Restore matching code and documentation together. Recheck signed settings
+before policy, then require fresh owner authorization for any replacement.
 
 ### Paired reads and isolated return to v0.5.36
 

@@ -75,7 +75,7 @@ export const welcomeDraft = defineTool({
 export const redact = (value:string) => value.replace(/https?:\/\/\S+|\S+@\S+/gi,'[link or address]')
 export const welcomePreview = (desk:()=>NewsletterDesk) => defineTool({
   name:'mango.flows.preview',title:'Preview a saved welcome and check each email',
-  description:'Choose the exact saved revision, total new subscribers and click tracking. Inspect message text, checks, waits, installation limits, tracking and worst-case USD cents. Copy activation unchanged. No enrollment or send.',
+  description:'Choose the exact saved revision, total new subscribers and click tracking. Inspect message text, checks, enrollment cutoff, last handoff, waits, installation limits, tracking and worst-case USD cents. Copy activation unchanged. No enrollment or send.',
   scope:'flows:read',readOnly:true,untrusted:true,classes:['standard'],clauses:['FLOW-008','MSG-007','SURFACE-007'],
   inputSchema:{type:'object',properties:proposed,required:Object.keys(proposed),additionalProperties:false},
   outputSchema,classify:standard,target,
@@ -89,7 +89,8 @@ export const welcomePreview = (desk:()=>NewsletterDesk) => defineTool({
       delegation_id:plan.settings.id, limits:plan.settings.limits, provider:plan.provider,
       maximum_usd_cents:plan.amount, maximum_messages:plan.exposure, open_estimates:plan.opens.enabled,
       analytics_tags:plan.analytics.enabled, trigger:'First new confirmed newsletter signup after activation',
-      sender_name:redact(plan.sender.displayName),frequency_hours:24,lifetime_days:30,send_window_hours:6,
+      sender_name:redact(plan.sender.displayName),frequency_hours:24,lifetime_days:plan.timing.last_handoff_hours/24,
+      timing:plan.timing, current:plan.clock,send_window_hours:6,
       messages:plan.messages.map((m,i)=>({
         position:i+1,delay_hours:m.delay,subject:redact(m.subject),preheader:redact(m.preheader),
         text:redact(m.text),links:m.links.length,blockers:nodes[i].blockers,

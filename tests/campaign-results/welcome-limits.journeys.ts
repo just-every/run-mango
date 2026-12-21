@@ -18,6 +18,24 @@ test('[FLOW-008] native drafts stay inert and spending needs an explicit owner d
     expect(missing.maximum_usd_cents).toBeNull()
     const {usdCentsPerAttempt,...unpriced} = limits
     await expect(site.api(settings,'PUT',{expectedId:'disabled',limits:unpriced})).rejects.toThrow('HTTP 400')
+    for (const window of [{enrollmentHours:24},{enrollmentHours:0,completionHours:36},
+      {enrollmentHours:721,completionHours:0},{enrollmentHours:24,completionHours:529},
+      {enrollmentHours:24,completionHours:-1},{enrollmentHours:1.5,completionHours:36}]) {
+      await expect(site.api(settings,'PUT',{expectedId:'disabled',limits:{...limits,window}})).rejects.toThrow('HTTP 400')
+    }
+    await enable(site,{...limits,window:{enrollmentHours:24,completionHours:12}})
+    const short = await preview(site,native.id)
+    expect(short.timing.cutoff_hours).toBe(0)
+    expect(short.blockers).toContain('insufficient_completion_time')
+    expect((await start(site,{...short.activation,...fresh()})).result.structuredContent.activated).toBe(false)
+    await enable(site,{...limits,window:{enrollmentHours:24,completionHours:36}})
+    expect(error(await start(site,{...short.activation,...fresh()}))).toBe('approval_evidence_changed')
+    const bounded = await preview(site,native.id)
+    expect(bounded.timing).toMatchObject({cutoff_hours:24,last_handoff_hours:60})
+    expect(bounded.maximum_usd_cents).toBe(48)
+    await expect(enable(site)).rejects.toThrow('HTTP 400')
+    expect((await preview(site,native.id)).activation).toEqual(bounded.activation)
+    await enable(site,null)
     await enable(site)
     const priced = await preview(site,native.id)
     expect(priced.maximum_usd_cents).toBe(48*usdCentsPerAttempt)
@@ -39,6 +57,15 @@ test('[FLOW-008] native drafts stay inert and spending needs an explicit owner d
     await site.tick()
     expect(await report(site,native.id)).toMatchObject({state:'retired',authority_current:false})
     expect(site.marketing()).toHaveLength(0)
+    await enable(site,{...limits,usdCentsPerAttempt:0,window:{enrollmentHours:1,completionHours:528}})
+    const longest = await save(site,{messages:Array.from({length:4},(_,i)=>({
+      subject:'Garden '+i,preheader:'Seasonal',html:'<p>Planting times</p>',delay_hours:i?168:0,
+    }))})
+    const full = await preview(site,longest.revision_id)
+    expect(full.timing).toMatchObject({required_hours:528,cutoff_hours:1,last_handoff_hours:529})
+    expect(full.maximum_usd_cents).toBe(0)
+    expect(full.blockers).toEqual([])
+    expect((await preview(site,native.id)).blockers).toContain('retired')
   })
 })
 

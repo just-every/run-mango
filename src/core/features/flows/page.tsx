@@ -33,7 +33,7 @@ export function FlowsPage(){
   if(error)return <LoadState error={error}/>;
   if(!hasPermission(operator.role,'flow.read'))return <LoadState error="Your role cannot read flows."/>;
   return <div className="page-flow flow-page"><header className="page-head"><div><h1>Flows</h1><p role={notice?undefined:'status'}>{write?'Build a draft here. Saving never sends. A delegated manager can activate an eligible welcome revision.':'Read saved drafts. Your role cannot change them.'}</p></div></header>
-    {operator.role==='owner'?<WelcomePanel/>:null}
+    {operator.role==='owner'?<WelcomePanel graph={graph}/>:null}
     <FlowStarterLibraryPanel canEdit={write} busy={busy} onLoad={draft=>{
       loadDraft(draft,'Starter loaded. Edit it and save a draft revision.');
       flowName.current?.focus();

@@ -78,6 +78,39 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Welcome enrollment and completion
+
+Local rehearsal, 2026-12-21 09:15:06 UTC (`date -u`). Save the production
+`dist` from `aced785645c01432c243f8eacc640aa8266feb6c` separately, then
+build the candidate. Use the pinned toolchain and frozen install for both.
+Keep the earlier .35 drill separate. The adjacent drill uses local headless
+Chromium for the owner canvas and forwards reads only to the built Worker.
+
+```sh
+pnpm run test:campaign-results welcome --workers=2
+MANGO_WINDOW_PARENT_DIST=/absolute/path/to/parent/dist pnpm exec playwright test --config tests/campaign-results/welcome.config.js -g 'adjacent return'
+node scripts/verification/test-budget.mjs
+```
+
+The [worked calls](docs/agents.md#work-through-one-series) use the same
+two emails and 24-hour wait as the synthetic Worker journey. With four
+contacts and one cent per attempt, both schedules still reserve eight
+messages and 48 cents. Zero requires the owner's no-charge choice.
+Only disposable timestamps advance. Check these outcomes on the public
+signup, native settings, paired tools, queue and loopback mail edge.
+
+| Case | Expected evidence |
+| --- | --- |
+| Legacy grant | The first handoff at hour 684 schedules the second for 708–714. No new path enters at 708. |
+| Earlier Worker at 708 | The old Worker admitted one reader. On upgrade the follow-up due at or after 732 expires against the retained 720 deadline. |
+| Owner adds 36 hours | Enrollment closes at 720. A delayed confirmation becomes stale and one exactly at cutoff stays out. The earlier reader finishes during completion. Resume keeps the 756 deadline. |
+| Four emails and three week-long gaps | The preview requires 528 hours. With one enrollment hour and 528 extra hours, the last handoff must precede hour 529. |
+| Adjacent undo and return | Compare the original receipt, recipient identities and deadlines across upgrade. Retire both revisions, withdraw and revoke before switching back. On each leg require one original handoff, no new work, refused access and clean foreign keys. |
+
+The timing checks extend existing welcome journeys. No production data,
+live delivery, provider billing or hosted rollback is exercised. See
+[isolated return](OPERATIONS.md#isolated-return-across-the-welcome-timing-change).
+
 ## Delegated welcome and retained Worker return
 
 Use Node 22.20.0 and pnpm 10.12.4. Install frozen and build with
