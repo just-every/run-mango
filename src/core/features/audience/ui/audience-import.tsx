@@ -330,7 +330,7 @@ export function AudienceImportPage() {
         </section>
       ) : null}
 
-      {archive.archives.data ? <AudienceArchiveImports archives={archive.archives.data.archives} busyId={archive.busyId} actionsBusy={owner.busy}
+      {archive.archives.data ? <AudienceArchiveImports archives={[...archive.archives.data.archives, ...archive.older.rows]} older={archive.older} busyId={archive.busyId} actionsBusy={owner.busy}
         onUndo={(id) => void archive.undo(id)} onContinue={(id) => void archive.resume(id)} /> : null}
 
       <AudienceImportJobs

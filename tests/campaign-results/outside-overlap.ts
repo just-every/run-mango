@@ -53,6 +53,10 @@ async function recoverComparison(site, original) {
   expect(detail.entries).toContainEqual(expect.objectContaining({
     path: 'reports/newsletter-copies-v1.json', sha256: original.entrySha256,
   }))
+  // A renamed report still names this application and its exact entry.
+  const report = await (await site.read(root + '/report')).text()
+  expect(report).toContain(found.id)
+  expect(report).toContain(original.entrySha256)
   const { campaignId, revisionId, group, source, outsideCampaignId, from, to } = original
   const recovered = overlapReport(site.ownerForm, root, {
     campaignId, revisionId, group, source, outsideCampaignId, from, to, archiveSha256: found.sha256,
@@ -183,6 +187,9 @@ export async function compareOutsideCopies(site, issue, reader: string) {
     expect(await site.evidence(issue)).toEqual(before)
 
     await eraseClicker(api, clicker, swapped, partial)
+    const erased = await (await site.read(swapped.root + '/report')).text()
+    expect(erased).toContain(negative.archiveId)
+    expect(erased).not.toContain(negative.entrySha256)
     expect((await api(older)).archives).toEqual([])
     const other = 'later@example.test'
     const fresh = await importEvidence([['copy-1', 'email', other, at, 'accepted'], silent], from, other)

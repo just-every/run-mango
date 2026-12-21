@@ -6,7 +6,8 @@ import { reportOperators } from '../insights/report-authority'
 import { senderWriteAuthority, senderWriteGuard } from '../settings/sender-authority'
 import type { ArchiveEntry } from './zip-reader'
 
-const path = 'reports/newsletter-copies-v1.json'
+export const newsletterCopiesPath = 'reports/newsletter-copies-v1.json'
+const path = newsletterCopiesPath
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/)
 const utc = z.iso.datetime({ precision: 3 })
 export const overlapInput = z.strictObject({

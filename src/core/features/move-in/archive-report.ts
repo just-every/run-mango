@@ -4,6 +4,7 @@ import { readAudiencePlan } from '@/core/features/audience/import-plans';
 import type { ImportPlan } from '@/vendor/base/import-kit/src/types';
 import type { ArchiveSummary } from './archive-review';
 import type { ArchiveRecord, UndoSummary } from './archive-service';
+import { newsletterCopiesPath } from './outside-overlap';
 
 // The reconciliation report: every source row reaches exactly one outcome, per file
 // rows = created + updated + duplicate + rejected + skipped, and nothing kept raw is lost.
@@ -13,7 +14,10 @@ const time = (value: number | null) => value ? new Date(value).toISOString() : '
 
 type ContentRow = { campaign_id?: string | null; kind: string; source_path: string; source_row: number | null; title: string; state: string; outcome: string | null; removed_json?: string; flagged_json?: string; merge_tags_json?: string };
 
-export async function archiveReport(db: D1Database, archive: ArchiveRecord, content: ContentRow[]) {
+// Identity survives a renamed file: the ID names this one application, and a
+// later import of identical bytes gets a new one. The entry digest appears only
+// for a reader allowed to compare it while Mango still holds the archive.
+export async function archiveReport(db: D1Database, archive: ArchiveRecord, content: ContentRow[], newsletterEntrySha256?: string) {
   const summary = JSON.parse(archive.summary_json) as ArchiveSummary;
   const undo = archive.undo_json ? JSON.parse(archive.undo_json) as UndoSummary : undefined;
   let plan: ImportPlan | undefined, planNote = '';
@@ -23,8 +27,10 @@ export async function archiveReport(db: D1Database, archive: ArchiveRecord, cont
   }
   const held = content.filter(item=>item.state==='held');
   const lines = [`# Move-in reconciliation: ${cell(archive.name)}`, '',
+    `- Application ID: \`${archive.id}\``,
     `- Archive SHA-256: \`${archive.sha256}\` (${archive.size} bytes, ${summary.archive.entries} files)`,
     `- State: ${archive.state}; started ${time(archive.created_at)}${archive.applied_at ? `; imported ${time(archive.applied_at)}` : ''}${archive.undone_at ? `; undone ${time(archive.undone_at)}` : ''}`,
+    ...(newsletterEntrySha256 ? [`- Newsletter copies entry SHA-256: \`${newsletterEntrySha256}\` (${newsletterCopiesPath})`] : []),
     '- Source: documented format, tested on synthetic files shaped from the published help page, not on a real export.', '',
     '## Audience files', '', 'Each source row has one outcome: rows = created + updated + duplicates + rejected + skipped.', '',
     table(['File', 'Treated as', 'Source rows', 'Created', 'Updated', 'Duplicates (same file)', 'Duplicates (other files)', 'Rejected', 'Skipped', 'Adds up', 'Unknown consent', 'Unsubscribed', 'Cleaned (suppressed)', 'Subscribed'],
