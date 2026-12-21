@@ -1,3 +1,4 @@
+import { welcomeProjection, welcomeSnapshot, type WelcomeCopy } from './welcome-evidence'
 import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import { hmacSha256 } from '@/core/platform/crypto'
@@ -91,13 +92,14 @@ export const identity = (row: Anchor) => sha256(JSON.stringify([
   row.business, row.subject, row.contact, row.created, row.address, row.destination, row.sender, row.topic, row.recorded, row.merges,
 ]))
 const instant = (ms: number) => new Date(ms).toISOString()
-const purpose = (installation: Installation, reader: Reader, list: string) =>
-  sha256(JSON.stringify(['mango.preference.v2', installation, reader.sponsor, reader.agent, reader.client, reader.consent, list]))
+const purpose = (installation: Installation, reader: Reader, list: string, welcome: boolean) =>
+  sha256(JSON.stringify([welcome ? 'mango.welcome.v1' : 'mango.preference.v2', installation, reader.sponsor, reader.agent, reader.client, reader.consent, list]))
 
 export const parameters = (site: Installation, reader: Reader, now: number) =>
   [site.issuer, site.id, site.origin, now, reader.sponsor, reader.agent, reader.consent]
 
-export function preferenceEvidence(db: D1Database, dependencies: () => AudienceDependencies) {
+export function preferenceEvidence(db: D1Database, dependencies: () => AudienceDependencies, kind: 'preference' | 'welcome' = 'preference') {
+  const welcome = kind === 'welcome'
   return {
     async issue(installation: Installation, reader: Reader, contact: string, evidence: string, session: SenderWriteAuthority) {
       const select = db.prepare(`SELECT ${anchor} ${evidenceSource()} AND c.id=?2 AND ${senderWriteGuard}`)
@@ -106,13 +108,13 @@ export function preferenceEvidence(db: D1Database, dependencies: () => AudienceD
       if (!row) return null
       const { contactHashSalt, publicTokens } = dependencies()
       const list_ref = await hmacSha256(contactHashSalt, JSON.stringify([
-        'email-list', installation, row.business, row.subject, reader.sponsor, reader.agent,
+        welcome ? crypto.randomUUID() : 'email-list', installation, row.business, row.subject, reader.sponsor, reader.agent,
         reader.client, reader.consent, row.sender, row.topic,
       ]))
       const expires = new Date(Date.now() + 86_400_000)
       const hash = await sha256(`${contactHashSalt}:${row.destination}`)
       const id = JSON.stringify([evidence, await identity(row), hash, expires.valueOf()])
-      const subscriber_ref = await publicTokens.issuePublicToken(id, await purpose(installation, reader, list_ref), expires)
+      const subscriber_ref = await publicTokens.issuePublicToken(id, await purpose(installation, reader, list_ref, welcome), expires)
       // Signing can yield to a withdrawal, merge, erasure or change of owner.
       if (JSON.stringify(await select.first()) !== JSON.stringify(row) || Date.now() >= expires.valueOf()) return null
       return { list_ref, subscriber_ref, expires_at: expires.toISOString() }
@@ -120,12 +122,26 @@ export function preferenceEvidence(db: D1Database, dependencies: () => AudienceD
 
     async read(installation: Installation, reader: Reader, list: string, reference: string, now: number) {
       const { publicTokens, contactHashSalt } = dependencies()
-      const claims = await publicTokens.verifyPublicToken(reference, await purpose(installation, reader, list))
+      const claims = await publicTokens.verifyPublicToken(reference, await purpose(installation, reader, list, welcome))
       if (!claims) return null
       const [evidence, binding, hash, expires] = JSON.parse(claims.id) as [string, string, string, number]
       const select = db.prepare(snapshot).bind(evidence, hash, ...parameters(installation, reader, now))
       const row = await select.first<Snapshot>()
       if (!row || binding !== await identity(row) || hash !== await sha256(`${contactHashSalt}:${row.destination}`)) return null
+      if (welcome) {
+        const query = db.prepare(welcomeSnapshot(anchor, evidenceSource())).bind(evidence, row.destination, ...parameters(installation, reader, now))
+        // Revalidate the anchor and every selected copy together, including
+        // an empty result. A withdrawal must never look like empty history.
+        const capture = async () => {
+          const [known, copies] = await db.batch([select, query])
+          if (JSON.stringify(known.results[0]) !== JSON.stringify(row)) return null
+          return copies.results as WelcomeCopy[]
+        }
+        const rows = await capture()
+        if (!rows || Date.now() >= expires) return null
+        const current = async () => JSON.stringify(await capture()) === JSON.stringify(rows) && Date.now() < expires
+        return { evidence: welcomeProjection(rows, now), current }
+      }
       // The door calls currentScopes after native execution and after audit.
       // Withhold a changed snapshot, never substitute new evidence on a retry.
       const current = async () => JSON.stringify(await select.first()) === JSON.stringify(row) && Date.now() < expires

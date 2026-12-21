@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkInsightsOrder, insight } from './insights-order';
 import { providerEdge } from './edge';
 import { event, eventSigner } from './sendgrid-events';
 import { decodeProviderReference } from '../../src/core/shared/provider-reference';
@@ -40,7 +41,9 @@ test.afterAll(async () => { await site?.runtime.close(); await (await edgeServer
 /** A populated marketing history stays unchanged by an authorized test, while
  * the same subscribed destination remains available for ordinary approval. */
 export const walkTestIsolation = async ({ page }: { page: Page }, info: { outputPath(name: string): string }) => {
-  const edge = await edgeServer, isolated = await installation(edge, signer);
+  const edge = await edgeServer;
+  await test.step('Insights orders unequal observations newest first and breaks ties by metric', () => checkInsightsOrder(edge, signer));
+  const isolated = await installation(edge, signer);
   try {
     const clock = await isolated.control('/_golive/clock');
     const todayNoon = Date.parse(new Date(clock.now).toISOString().slice(0, 10)) + 12 * 3600_000;
@@ -101,11 +104,16 @@ export const walkTestIsolation = async ({ page }: { page: Page }, info: { output
     const beforeResults = await results(), beforeStored = await stored();
     expect(beforeStored.attribution).toEqual([expect.objectContaining({ id: attributionId, campaign_id: previous.campaignId,
       recipient_step_id: prior.id, gross_amount_minor: 4200, refund_amount_minor: 200, currency: 'USD' })]);
-    expect(beforeStored.delivery).toEqual([expect.objectContaining({ recipient_step_id: prior.id, kind: 'delivered', provider_message_id: priorMessage.messageId })]);
-    expect(beforeResults.marketing).toEqual([
-      expect.objectContaining({ campaignId: previous.campaignId, metric: 'accepted', value: 1 }),
-      expect.objectContaining({ campaignId: previous.campaignId, metric: 'delivered', value: 1 }),
-    ]);
+    // The adapter records acceptance before handoff persistence. A signed
+    // event uses whole seconds, so it can fall on either side or tie.
+    const acceptedAt = prior.provider_accepted_at, deliveredAt = Math.floor(prior.handed_off_at / 1000) * 1000;
+    expect(acceptedAt).toBeGreaterThanOrEqual(previousDue.getTime());
+    expect(acceptedAt).toBeLessThanOrEqual(prior.handed_off_at);
+    expect(beforeStored.delivery).toEqual([expect.objectContaining({ recipient_step_id: prior.id, kind: 'delivered',
+      provider_message_id: priorMessage.messageId, provider: 'sendgrid', provider_occurred_at: deliveredAt })]);
+    const acceptance = insight(previous.campaignId, 'accepted', acceptedAt);
+    const delivery = insight(previous.campaignId, 'delivered', deliveredAt);
+    expect(beforeResults.marketing).toEqual(deliveredAt > acceptedAt ? [delivery, acceptance] : [acceptance, delivery]);
     expect(beforeResults.campaigns[0]).toMatchObject({ outcomes: { handedOff: 1, accepted: 1, delivered: 1 }, attribution: {
       orders: 1, revenueByCurrency: [{ currency: 'USD', orders: 1, grossAmountMinor: 4200, reversedAmountMinor: 200, amountMinor: 4000 }],
       events: [expect.objectContaining({ orderSourceRecordId: 'synthetic-mango-805', recipientStepId: prior.id })] } });

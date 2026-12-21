@@ -433,6 +433,38 @@ checks](VERIFYING.md#exact-policy-intake) on disposable data. Reload
 clients and reopen only reconciled paths with owner approval. Follow
 [Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
 
+### Undo and return for private welcome timing
+
+The [reader timing check](docs/agents.md#check-one-reader-against-a-welcome-step)
+adds a sensitive read and an owner reference route without a migration.
+Keep all existing grants, including `confirmations:read`, separate. Require
+matching signed settings before policy and explicit `welcome:read` access.
+Check the native owner, agent, client and consent.
+Neither a fresh pair nor an approval can revive withdrawn authority.
+Keep the exact policy input and audit dependencies, rer 0.2.265, the
+restore bridge and the existing 0093 repair before 0127. Follow the
+[lost-response checks](#a-lost-newsletter-or-welcome-response) even if
+no matching copy is visible under this consent. This read leaves signup
+pages, schedules and limits unchanged.
+
+For a local code undo retain the exact 0.5.38 parent `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`
+and both matched builds. Block reads and issuance externally, stop admission,
+settle outstanding approvals and reviews, withdraw access, discard pairs
+and apply the [0.5.38 isolation and drain checks](#isolated-return-from-v0538-to-v0537).
+Keep a private backup and the matching erasure journal. The parent lacks this
+read and can still dispatch work. Keep only an explicitly reviewed native
+inspection open. Never use this local exercise as hosted recovery authority.
+Follow [Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+
+Return the candidate with its matched manifest, documentation, deployment
+spec and source lock. Keep the same storage, receipts, frozen audiences,
+retirements, restrictions, erasure records, signup pages, queues and audit.
+Do not rewind, replay, reauthorize automatically or widen another grant.
+Verify that old instances have drained, histories agree and withdrawals,
+Pause and Stop still hold before admitting traffic. Recheck discovery,
+authority and native references. Require a new pair for a new task. A code
+switch alone cannot revoke an unexpired reference.
+
 ### Paired reads and isolated return to v0.5.36
 
 Keep affected reads private at the origin and every ingress, even under

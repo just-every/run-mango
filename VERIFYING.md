@@ -710,6 +710,136 @@ migration. An opt-out on .33 must survive the return, as must Pause,
 audit and withdrawal. See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0533).
 This local drill provides no hosted recovery or provider evidence.
 
+## Private welcome timing
+
+Local evidence at 2026-12-21T10:57:53Z (`date -u`). Both builds and typecheck
+passed. The focused run passed eight Worker journeys and the separate
+go-live journey, including restore. The retained campaign, three authority
+checks and two policy checks passed with the saved 0.5.38 build.
+The budget stayed at 200/200 with 185 Playwright cases listed and all
+15 Node tests passed. Only the selected browser journeys ran.
+
+Both the original read `75afc7f1e86901e0a57bba18f354e994fe445ec6`
+and the 0.5.38 cut `fc571af5bc8d05bcb5229ef4163d696e9c2822fd` have
+the single parent `2cc806cd69a6706b2381526e468e6e34e5f336f7`.
+Retain the clean cut's built `dist` outside the checkout. Verify its
+source tree `c49cd810f95767c5da68ff72858eccc7f7f704d3`. Apply just the
+read's delta from the common parent to that cut. Keep its 0.5.38
+metadata and regenerate the lock last. The application and agent manifest
+match the original read. Preserve
+[#984 and its audit dependency](#paired-reads-on-the-0536-baseline),
+[#986](#exact-policy-intake), the separate confirmation read, rer 0.2.265,
+the restore bridge and migration order through 0093 and 0127.
+
+Use Node 22.20.0 and pnpm 10.12.4 for the frozen install and both builds.
+Use populated synthetic storage and the loopback provider edge only.
+Set `MANGO_PREVIOUS_DIST` just for the indicated compatibility exercises.
+The earlier confirmation upgrade drill requires a different parent.
+
+```sh
+corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts welcome-safety.journeys.ts welcome-controls.journeys.ts agent-confirmation.journeys.ts agent-form-policy.journeys.ts -g 'ordinary campaign|uncertain transport|opt-out, provider suppression|changes after enqueue|external and monetary ceilings|distinguish confirmation handoffs|Pause, resume and Business Stop' --workers=1
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts -g 'ordinary campaign' --workers=1
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test --test-concurrency=1 operations/agent-overlap.rehearsal.mjs operations/agent-preference-authority.test.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test --test-concurrency=1 operations/agent-policy.rehearsal.mjs
+corepack pnpm@10.12.4 exec playwright test --config tests/go-live/playwright.config.js go-live.journeys.ts --workers=1
+node scripts/verification/test-budget.mjs
+```
+
+The [worked comparison](docs/agents.md#check-one-reader-against-a-welcome-step)
+extends the equal-totals preference journey on a separate installation.
+The fixture populates activation, campaign and copy rows without running
+activation or delivery. The step report counted two queued copies, both
+preferences stayed identical and confirmed, and the unordered times stayed
+the same. With the plan fixed on A for 60 seconds, swapping +15 and +75
+seconds reversed the answer. Only the original reader association resolves
+the difference. A fresh pair under the same authority returned A's +75
+seconds. A new consent with its own valid pair returned empty, unknown
+history. Mixed pairs, another reader on an approved retry, and attempts
+to use confirmation or preference access could not reveal the schedule.
+
+The [cutoff example](docs/agents.md#when-the-due-time-and-provider-acceptance-disagree)
+uses two further populated stores. At the cutoff each step-two report
+has one queued copy, one unknown handoff and zero acceptances. In each
+later state there are two acceptances and zero deliveries. Swapping the
+histories reverses both answers for the original planned reader. The
+−45 s copy has one attempt with a lost acknowledgment. Only the later
+state includes the +17.9 s occurrence, recorded 30 seconds after the
+cutoff. The +36.7 s copy goes from queued to one attempt with +269.6 s
+acceptance. These are synthetic history times. The built Worker dates
+each MCP answer independently. The fixture checks the returned `as_of`
+against each request and preserves the first observation separately.
+
+In the existing lost-response journey, read step two around the signed
+`processed` callback. Before the callback both due fields were null.
+After it, only the projection showed acceptance plus 24 hours. The next
+Cron stored that time and a deadline six hours later. Attempts remained
+zero. The first step still had no recorded handoff or delivery time.
+The approved issue retained two readers at approval, one eligible at
+dispatch and one acceptance. No extra network request reached the edge.
+
+In a separate series the reader saw the lost attempt survive retirement.
+The signed acceptance left delivery unknown. A signed delivery then supplied
+the independent delivery clock. Duplicate events left one attempt and the
+retired child stayed skipped. In another series, a signed complaint showed
+up on the original copy, a separate preference read confirmed suppression,
+and the next copy exited with zero attempts. A previously working pair for
+an erased contact became unavailable after restart.
+
+The native routes require matching signed settings before policy. Retire
+access with disposable D1 triggers at admission and final audit. A copy
+change on approved return withheld the result and receipt. The next read
+under the same receipt saw the updated timer. Retiring the polling
+credential at return also withheld the receipt. A current poll recovered
+it until the original grant was withdrawn. Check Pause, Stop, opt-out
+with retained delivery facts, erasure, signed withdrawal, suppression and
+the absence of private results in door storage. A failed lookup marked
+`outcome-unconfirmed` remained uncertain. Never replay to settle a gap.
+
+For [isolated undo and return](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
+the parent served only the allowlisted native inspection. Issuance and MCP
+returned 503. Recipient rows, signed heads, audit, approvals, usage, runs
+and facts matched on return. Retired access stayed closed and a new pair
+worked under current authority. In the separate retained campaign drill,
+both queues were held during the native inspection. The candidate returned
+the original approval receipt and only the two original issue attempts
+reached the edge. Never switch real work with queued or uncertain copies.
+
+### Independent correction to the Insights order expectation
+
+Verify run `50780481522`, campaigns job `156707871387`, reported the
+failure at `tests/go-live/go-live.flow.ts:105`. The old check assumed
+acceptance always appeared first. The [Insights repository](src/core/features/insights/repository.ts)
+lists the latest observation per campaign, provider and outcome, newest
+first with metric ascending on a tie. The individual campaign timeline
+is a different view ordered by occurrence ascending.
+
+The SendGrid adapter dates acceptance in milliseconds. The subsequent
+handoff write can cross a second boundary. The signed test event uses
+that handoff time truncated to whole seconds. Its observation can thus
+precede, match or follow acceptance. The built Worker check in
+`tests/go-live/insights-order.ts` uses all three cases in one store.
+
+| Accepted UTC | Delivered UTC | Expected metric order |
+| --- | --- | --- |
+| 12:01:06.001 | 12:01:06.000 | accepted, delivered |
+| 12:01:04.999 | 12:01:05.000 | delivered, accepted |
+| 12:01:04.000 | 12:01:04.000 | accepted, delivered |
+
+Each row in the table represents one campaign with one acceptance and
+one delivery. The go-live journey independently derives its two exact
+expected rows from the recorded acceptance and the signed event input.
+Compare the service response in its returned order, including IDs,
+source, timestamps and counts. Preserve the attribution, before/after
+storage and result comparisons, callback replay, archive round trip,
+destination authority and restore checks. No service or dispatch order
+changed.
+
+### Scope of the evidence
+
+These drills cannot prove hosted isolation, live provider behavior, inbox
+receipt, every interleaving or recall of a returned result. Expiry was
+checked at issuance without waiting 24 hours.
+
 ## Paired reads on the 0.5.36 baseline
 
 Local rehearsal recorded at 2026-12-21T08:03:32Z, starting from

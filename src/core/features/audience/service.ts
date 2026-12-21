@@ -704,6 +704,7 @@ export function createAudienceService(
     issueUnsubscribeToken,
     confirmationEvidence: confirmationEvidence(repository.preferenceDatabase, requiredDependencies),
     preferenceEvidence: preferenceEvidence(repository.preferenceDatabase, requiredDependencies),
+    welcomeEvidence: preferenceEvidence(repository.preferenceDatabase, requiredDependencies, 'welcome'),
     preferences: createPreferenceCenter(repository.preferenceDatabase, repository, dependencies),
     issueMarketingUnsubscribe,
     previewUnsubscribeToken,
