@@ -1326,23 +1326,38 @@ during the subject wait and again after the cutoff or late provider events.
   "name": "mango.issues.compare",
   "arguments": {
     "revisions": [
-      { "campaign_id": "<first campaign>", "revision_id": "<tested revision>" },
-      { "campaign_id": "<second campaign>", "revision_id": "<competing revision>" }
+      {
+        "campaign_id": "<market>",
+        "revision_id": "<market-1>"
+      },
+      {
+        "campaign_id": "<harvest>",
+        "revision_id": "<harvest-1>"
+      },
+      {
+        "campaign_id": "<weekly>",
+        "revision_id": "<weekly-1>"
+      }
     ]
   }
 }
 ```
 
-Supply one or two distinct pairs. The response lists `revisions` in that
-order. Confirm the IDs, version and whether each revision is still active.
-A null entry means no matching approved single-step newsletter. Drafts,
+Supply **one to five distinct pairs** in the order you want to compare them.
+Check `maxItems` for `revisions` in the installed tool’s input schema.
+A duplicate or oversized list fails the whole call. Separate calls have
+separate observation times.
+
+Match each entry in `revisions` by position, then confirm its IDs, version
+and active state. If only Harvest has no matching approved single-step
+newsletter, the second entry is `null` and Weekly stays third. Drafts,
 welcome flows and multi-step campaigns are outside this read. If the company
 requires approval, follow [Collect an approved result](#collect-an-approved-result)
 with the same arguments and requestState. A successful retry reads current
 evidence. Stop on a pause or withdrawal. A comparison cannot release a hold.
 
-Read `as_of` as the UTC completion time of this read. The pair comes from
-one database batch. **At each decision**, capture the exact ordered pairs,
+Read `as_of` as the UTC completion time of this read. All revisions come
+from one database batch. **At each decision**, capture the exact ordered pairs,
 versions, UTC `as_of`, returned counts, gaps and decision time in the
 company’s private review record. Keep each snapshot separately. If the
 decision predates the first capture, mark what was visible then unknown. A later provider event can refer to an earlier
@@ -1403,6 +1418,16 @@ them to 1/1/0. Neither event reopens the skip. A 202 without a message ID
 already counts as accepted for frequency protection while still uncertain.
 The shared frequency rule also applies between newsletters and welcome
 email in either order. Keep unresolved outcomes open for the owner.
+
+For example, Market can show two acceptances from two attempts while
+Harvest has one acceptance in each of two sample variants and two readers
+waiting for a winner. Weekly can show one refusal and zero acceptances.
+Check each issue’s gaps before interpreting those numbers.
+
+Keep each revision’s counts separate. A sample and its variants describe
+the same assignments. Never add them to the total or assume different
+issues reached different people. Counts cannot establish prior delivery
+to a reader, clearance for another touch or permission to send.
 
 Here is a worked comparison from two separately scheduled issues. The
 sample has two assignments to variant 0 and one to variant 1. Read the

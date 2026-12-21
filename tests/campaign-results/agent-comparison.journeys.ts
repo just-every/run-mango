@@ -86,8 +86,68 @@ test('[SEND-006][SURFACE-007] retained evidence separates lost responses, ID-les
   const previous = process.env.MANGO_PREVIOUS_DIST
   const options = { handoffsPerMinute: 20 }
   if (previous) return withWorkerBuilds(previous, verifyTransport, { readers: readers.slice(0, 3), ...options })
-  await newsletter(readers.slice(0, 3), site => verifyTransport(site), options)
+  await independentSteps([
+    ['reconcile one issue and preserve earlier observations', () => newsletter(readers.slice(0, 3), site => verifyTransport(site), options)],
+    ['compare three approved issues in one private snapshot', compareThree],
+  ])
 })
+
+async function compareThree() {
+  await newsletter(readers.slice(0, 4), async site => {
+    const log = observations(site, 'three', 4)
+    const tools = await site.tools(access)
+    expect(tools).toMatchObject([{ name: compare, annotations: { readOnlyHint: true } }])
+    const [{ inputSchema, outputSchema }] = tools
+    const limit = inputSchema.properties.revisions.maxItems
+    expect(outputSchema.properties.revisions.maxItems).toBe(limit)
+
+    await enable(site)
+    const harvest = await site.draft({
+      subject_test: { ...plan, durationMinutes: 10 }, tracking_enabled: true,
+      body_html: '<p>Visit the <a href="https://shop.example.test/market">market</a>.</p>',
+    })
+    expect((await site.tool(delegate, delegated(await site.review(harvest.campaign_id)), scope)).scheduled).toBe(true)
+    const settle = async (issue, expected) => {
+      await site.tick()
+      await expect.poll(async () => (await site.report(issue.campaign_id)).results, { timeout: 20000 }).toMatchObject(expected)
+    }
+    await settle(harvest, { accepted: 2 })
+    const market = await site.draft({ subject: 'Market hours' })
+    expect((await site.send(commit(market))).result.structuredContent.scheduled).toBe(true)
+    await settle(market, { accepted: 2 })
+    await site.signup(readers[4])
+    const weekly = await site.draft({ subject: 'Weekly specials' })
+    log.script('refuse the weekly issue once')
+    site.edge.behavior.refuse(readers[4], 400, 1)
+    expect((await site.send(commit(weekly))).result.structuredContent.scheduled).toBe(true)
+    await settle(weekly, { failed: 1 })
+
+    // Request order differs from approval order. Each variant stays with its own issue.
+    const revisions = [market, harvest, weekly].map(ids)
+    const { revisions: rows } = await log.capture('three approved sends', revisions)
+    expect(rows).toMatchObject([
+      { ...ids(market), total: { frozen: 2, attempts: 2, accepted_recipients: 2 }, subject_test: null },
+      { ...ids(harvest), total: { frozen: 4, attempts: 2 }, subject_test: {
+        variants: [0, 1].map(variant => ({ variant, accepted_recipients: 1 })),
+        waiting_for_winner: 2, remainder: { attempts: 0 } } },
+      { ...ids(weekly), total: { attempts: 1, refusals: 1, accepted_recipients: 0 }, subject_test: null },
+    ])
+    const missing = { ...ids(harvest), revision_id: market.revision_id }
+    const gap = await log.capture('missing middle', [ids(market), missing, ids(weekly)])
+    expect(gap.revisions).toEqual([rows[0], null, rows[2]])
+
+    const extra = () => ({ ...ids(weekly), revision_id: crypto.randomUUID() })
+    const full = [...revisions, ...Array.from({ length: limit - revisions.length }, extra)]
+    expect((await site.tool(compare, { revisions: full }, access)).revisions)
+      .toEqual([...rows, ...full.slice(rows.length).map(() => null)])
+    for (const invalid of [[], [...full, extra()], [ids(market), ids(weekly), ids(market)]]) {
+      const refused = await site.call(compare, { revisions: invalid }, access)
+      expect(error(refused)).toBe('invalid_arguments')
+      expect(refused.result?.structuredContent).toBeUndefined()
+    }
+    await log.verify()
+  })
+}
 
 async function verifyTransport(site, upgrade?, rollback?) {
   const log = observations(site, upgrade ? 'retained' : 'fresh', 3)

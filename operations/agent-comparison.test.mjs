@@ -9,7 +9,7 @@ test('comparison discovery, decisions and approved retries require current indep
   const scope = 'reports:comparison', name = 'mango.issues.compare'
   const args = { campaign_id: 'missing', revision_id: 'unapproved' }
   const grant = async overrides => ({ token: await accessToken(c, { scope, ...overrides }) })
-  const names = async auth => (await c.mcp('tools/list', {}, auth)).result.tools.map(t => t.name)
+  const tools = async auth => (await c.mcp('tools/list', {}, auth)).result.tools
   const read = async (options = {}, input = args) => c.tool(name, { revisions: [input] }, { ...await grant(), ...options })
   function denied(answer, code) {
     assert.equal(errorCode(answer), code)
@@ -18,18 +18,25 @@ test('comparison discovery, decisions and approved retries require current indep
   }
   await c.adopt(autonomousPolicy())
   const old = await grant({ scope: 'reports:eligibility reports:read campaigns:delegate campaigns:read flows:read preferences:read confirmations:read' })
-  assert.ok(!(await names(old)).includes(name))
-  assert.deepEqual(await names(await grant()), [name])
+  assert.ok(!(await tools(old)).some(tool => tool.name === name))
+  const listed = await tools(await grant())
+  assert.deepEqual(listed.map(tool => tool.name), [name])
+  const limit = listed[0].inputSchema.properties.revisions.maxItems
+  const oversized = Array.from({ length: limit + 1 }, (_, i) => ({ ...args, revision_id: String(i) }))
   denied(await read(old), 'insufficient_scope')
   denied(await read(await grant({ aud: 'https://elsewhere.invalid/mcp' })), 'unauthenticated')
   denied(await read({}, { ...args, recipient_id: 'outside' }), 'invalid_arguments')
-  for (const revisions of [[], [args, args], [args, { ...args, revision_id: 'two' }, { ...args, revision_id: 'three' }]]) {
+  for (const revisions of [[], [args, args], oversized]) {
     denied(await c.tool(name, { revisions }, await grant()), 'invalid_arguments')
   }
   await c.adopt(heldPolicy())
   const review = await read()
   assert.equal(review.decision.disposition, 'review')
   assert.deepEqual(review.result.structuredContent.revisions, [null])
+  const three = [args, { ...args, revision_id: 'two' }, { ...args, revision_id: 'three' }]
+  const batch = await c.tool(name, { revisions: three }, await grant())
+  assert.equal(batch.decision.disposition, 'review')
+  assert.deepEqual(batch.result.structuredContent.revisions, [null, null, null])
   const policy = { ...autonomousPolicy(), rules: [{ id: 'ask', class: '*', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }] }
   await c.adopt(policy)
   const { grant: original, revoke } = await revocableAccess(c, scope)
