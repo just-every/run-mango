@@ -37,10 +37,13 @@ const facts = ['delivery_facts', 'campaign_results', 'attribution_facts', 'exter
 
 
 export const walk0 = async ({ page }, info) => {
-  const edge = await providerEdge(), signer = eventSigner();
-  await incumbentJourney(page,info,edge,signer);
-  const site = await installation(edge, signer);
+  const edge = await providerEdge();
+  let active: Installation | undefined;
   try {
+    const signer = eventSigner();
+    await incumbentJourney(page, info, edge, signer);
+    const site = await installation(edge, signer);
+    active = site;
     const cookie = await site.open();
     await page.context().addCookies([{ name: cookie.split('=')[0], value: cookie.split('=')[1], url: site.runtime.url }]);
     // An address that had already opted out in Mango before the move.
@@ -294,7 +297,9 @@ export const walk0 = async ({ page }, info) => {
       expect((await content(reverse)).map(row => [row.kind, row.title, row.state])).toEqual(importedContent.map(row => [row.kind, row.title, row.state]));
       await record('two-orders.json', { forward: imported, reverse: await statuses(reverse), reverseNames: await names(reverse) });
     } finally { await reverse.runtime.close(); }
-  } finally { await site.runtime.close(); await edge.close(); }
+  } finally {
+    try { await active?.runtime.close(); } finally { await edge.close(); }
+  }
 };
 export const walk1 = async({page},info)=>{
   const edge=await providerEdge(),site=await installation(edge,eventSigner());

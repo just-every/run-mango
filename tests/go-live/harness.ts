@@ -14,16 +14,18 @@ type Edge = Awaited<ReturnType<typeof providerEdge>>;
 type Signer = ReturnType<typeof eventSigner>;
 
 /** One Mango installation: the Vite/D1 runtime, its owner session and the shared provider edge. */
-export async function installation(edge: Edge, signer: Signer, options: { reuseEmptySchema?: boolean; networkHosts?: string[]; managed?: 'none' | 'connected' | 'tool'; origin?: string; providerKey?: string; token?: string; stateDirectory?: string; initialHeldClock?: number; restore?: boolean; parallelQueue?: boolean; commerce?: boolean; ai?: boolean; sms?: boolean | 'missing-retention'; smsPolicyAt?:number; mailProvider?:'sendgrid'|'resend'; resendCoverage?:'complete'|'missing' } = {}) {
+export async function installation(edge: Edge, signer: Signer, options: { builtWorker?: string; reuseEmptySchema?: boolean; networkHosts?: string[]; managed?: 'none' | 'connected' | 'tool'; origin?: string; providerKey?: string; token?: string; stateDirectory?: string; initialHeldClock?: number; restore?: boolean; parallelQueue?: boolean; commerce?: boolean; ai?: boolean; sms?: boolean | 'missing-retention'; smsPolicyAt?:number; mailProvider?:'sendgrid'|'resend'; resendCoverage?:'complete'|'missing' } = {}) {
   const smsPolicyAt=options.smsPolicyAt??Date.now();
   const runtime = await authoringRuntime({ suite: 'go-live', fixtureWorker: 'tests/go-live/worker.ts', startupTimeout: 180000, queueConsumers: true,
-    reuseEmptySchema: options.reuseEmptySchema, token: options.token, stateDirectory: options.stateDirectory, parallelQueue: options.parallelQueue, vars: { GO_LIVE_EXTRA_HOSTS: JSON.stringify(options.networkHosts ?? []), GO_LIVE_MANAGED: options.managed ?? '', GO_LIVE_SMS_POLICY_AT: String(smsPolicyAt), GO_LIVE_MAIL_PROVIDER: options.mailProvider??'sendgrid', GO_LIVE_RESEND_COVERAGE: options.resendCoverage??'complete', GO_LIVE_EDGE_ORIGIN: edge.origin, GO_LIVE_WEBHOOK_KEY: signer.publicKey,
+    builtWorker: options.builtWorker, reuseEmptySchema: options.reuseEmptySchema, token: options.token, stateDirectory: options.stateDirectory, parallelQueue: options.parallelQueue, vars: { GO_LIVE_EXTRA_HOSTS: JSON.stringify(options.networkHosts ?? []), GO_LIVE_MANAGED: options.managed ?? '', GO_LIVE_SMS_POLICY_AT: String(smsPolicyAt), GO_LIVE_MAIL_PROVIDER: options.mailProvider??'sendgrid', GO_LIVE_RESEND_COVERAGE: options.resendCoverage??'complete', GO_LIVE_EDGE_ORIGIN: edge.origin, GO_LIVE_WEBHOOK_KEY: signer.publicKey,
       GO_LIVE_PUBLIC_ORIGIN: options.origin ?? publicOrigin, GO_LIVE_PROVIDER_KEY: options.providerKey ?? 'go-live-provider-key',
       ...(options.initialHeldClock === undefined ? {} : {GO_LIVE_INITIAL_HELD_CLOCK: String(options.initialHeldClock)}),
       GO_LIVE_COMMERCE: options.commerce ? '1' : '0', GO_LIVE_AI: options.ai ? '1' : '0', GO_LIVE_SMS: options.sms === true ? '1' : options.sms === 'missing-retention' ? 'missing-retention' : '0', GO_LIVE_DKIM_KEY: edge.dkimKey, MANGO_RESTORE_MODE: options.restore ? '1' : '0' } });
   const origin = options.origin ?? publicOrigin;
+  // workerd can retire idle loopback sockets between long archive operations.
+  const connection = options.builtWorker ? { Connection: 'close' } : {};
   const control = async (path: string, body: unknown = {}) => {
-    const response = await fetch(runtime.url + path, { method: 'POST', headers: { 'X-Test-Token': runtime.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await fetch(runtime.url + path, { method: 'POST', headers: { ...connection, 'X-Test-Token': runtime.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     expect(response.status, `${path}: ${await response.clone().text()}`).toBe(200);
     return response.json();
   };
@@ -31,7 +33,7 @@ export async function installation(edge: Edge, signer: Signer, options: { reuseE
   const count = async (table: string) => Number((await rows(`SELECT count(*) AS n FROM ${table}`))[0].n);
   const open = async (email = 'owner@example.test', id = 'go-live-owner') => `${options.managed ? '__Host-operator_session' : localSessionCookieName(runtime.url)}=${(await control('/_golive/open', { email, id })).token}`;
   const call = async (path: string, init: { method?: string; body?: unknown; cookie?: string; headers?: Record<string, string>; raw?: BodyInit } = {}) => fetch(runtime.url + path, {
-    method: init.method ?? 'GET', redirect: 'manual', headers: { Origin: origin, ...(init.cookie ? { Cookie: init.cookie } : {}),
+    method: init.method ?? 'GET', redirect: 'manual', headers: { ...connection, Origin: origin, ...(init.cookie ? { Cookie: init.cookie } : {}),
       ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...init.headers },
     body: init.raw ?? (init.body === undefined ? undefined : JSON.stringify(init.body)) });
   return { runtime, control, rows, count, open, call, origin,

@@ -9924,7 +9924,7 @@
       "executable": false
     },
     "tests/campaign-authoring/browser-runtime.mjs": {
-      "sha256": "992e9faf55f00659349d1c2f2ece886c0b063103166b5ca1d19d9daa236e3678",
+      "sha256": "9a3013c3dd4ab17e53f30e9791bb390439654737f0b1f31ab771709a61ad5f1a",
       "executable": false
     },
     "tests/campaign-authoring/browser.spec.ts": {
@@ -10009,6 +10009,10 @@
     },
     "tests/campaign-authoring/reusable-block-journey.ts": {
       "sha256": "d62074ba7d51511f57b63dd76a99bc449a560b20665005089d711159bd7082ca",
+      "executable": false
+    },
+    "tests/campaign-authoring/serve-built.mjs": {
+      "sha256": "413793ef30b31f642e5aa2a9d8fe5322305bd8de7db470560bbcafa3a90370fd",
       "executable": false
     },
     "tests/campaign-authoring/step-deadline-dispatch-journey.ts": {
@@ -10540,7 +10544,7 @@
       "executable": false
     },
     "tests/go-live/harness.ts": {
-      "sha256": "c49e26246da966586416c0a26b9744c8484def56a20e8d1b3baa5ac92a1f1486",
+      "sha256": "c464a04a269c0362ea241aa0272b0549167f649f90cd1147b4f149ebf6f85d98",
       "executable": false
     },
     "tests/go-live/incumbent-image-journey.ts": {
@@ -10976,7 +10980,7 @@
       "executable": false
     },
     "tests/move-in/archive.flow.ts": {
-      "sha256": "d6e09004017a9b431a0a2ace349610a3f601932edc925aea357ed91b80205f1e",
+      "sha256": "8650107288a14a75474d8823024e93d817b3b4ce649a8ce2b5e974e00224bc8e",
       "executable": false
     },
     "tests/move-in/archive.journeys.ts": {
@@ -10989,6 +10993,10 @@
     },
     "tests/move-in/brevo.journeys.ts": {
       "sha256": "fa5e73db560580409012108348e4ec9d2fb74554c653a0366293c43c59605d10",
+      "executable": false
+    },
+    "tests/move-in/build.mjs": {
+      "sha256": "4ad2dc82872c8e02dc4c8f14b526fb3e507f1fa31f4a8446365d8290ad30fa78",
       "executable": false
     },
     "tests/move-in/csv-rules-journey.ts": {
@@ -11120,7 +11128,7 @@
       "executable": false
     },
     "tests/move-in/support.ts": {
-      "sha256": "e11411f52edda6a31449b0fb0d7a9c57a878533907c8c32b24450897c4e090cd",
+      "sha256": "7324a63f1ffd5387f507b8889e3336fddbc78e5e10465c687eeb03840aff14c4",
       "executable": false
     },
     "tests/newsletter-ui/browser-checks.ts": {

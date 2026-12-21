@@ -16,6 +16,7 @@ import { testTemplate } from '../support/queue-consumers.mjs';
 export async function authoringRuntime({
   suite = 'campaign-authoring',
   fixtureWorker = 'tests/campaign-authoring/worker.ts',
+  builtWorker,
   // Match the shared fixture's cold-start budget while still requiring /health.
   startupTimeout = 120000,
   vars = {},
@@ -29,7 +30,10 @@ export async function authoringRuntime({
   const scratch = scratchDirectory(suite);
   await mkdir(scratch, { recursive: true });
   const directory = await mkdtemp(join(scratch, 'runtime-'));
-  const port = await freePort(), url = `http://127.0.0.1:${port}`;
+  // Built installations can let the OS bind atomically unless a binding
+  // needs the origin up front. Vite still requires a fixed port.
+  const port = builtWorker && typeof vars !== 'function' ? 0 : await freePort();
+  const origin = `http://127.0.0.1:${port}`;
   // A caller-owned state directory outlives this runtime, so a restart keeps its D1 and R2.
   const config = join(directory, 'wrangler.toml'), state = stateDirectory ?? join(directory, 'state');
   const env = { ...process.env, CI: '1', TMPDIR: directory, MANGO_AUTHORING_TEST_CONFIG: config,
@@ -49,7 +53,7 @@ export async function authoringRuntime({
       .replace('./src/core/app/worker.local.ts', join(process.cwd(), fixtureWorker))
       .replace('migrations_dir = "migrations/core"', `migrations_dir = ${JSON.stringify(join(process.cwd(), 'migrations/core'))}`);
     // `vars` may depend on the runtime's own origin, as a copy started by `rer dev` does with MANGO_PUBLIC_BASE_URL.
-    const extra = Object.entries(typeof vars === 'function' ? vars(url) : vars).map(([name, value]) => `${name} = ${JSON.stringify(value)}\n`).join('');
+    const extra = Object.entries(typeof vars === 'function' ? vars(origin) : vars).map(([name, value]) => `${name} = ${JSON.stringify(value)}\n`).join('');
     // A second native broker permits a genuine concurrent consumer while the
     // first is held at a D1 barrier. Only the SMS race opts into this test seam.
     const concurrentQueue = parallelQueue ? `
@@ -97,7 +101,14 @@ max_retries = 5
         await schema;
       } else await cp(await schema, state, {recursive:true});
     } else await migrate();
-    const dev = commands.spawn('Starting authoring fixture', 'pnpm', ['exec', 'vite', 'dev', '--port', String(port), '--strictPort'], options);
+    const dev = builtWorker
+      ? commands.spawn('Starting authoring fixture', process.execPath, ['tests/campaign-authoring/serve-built.mjs', builtWorker, String(port)],
+        { ...options, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
+      : commands.spawn('Starting authoring fixture', 'pnpm', ['exec', 'vite', 'dev', '--port', String(port), '--strictPort'], options);
+    // A ready listener is necessary but not sufficient. Keep both binding
+    // and the real dependency probe inside the existing readiness deadline.
+    let url = builtWorker ? undefined : origin;
+    if (builtWorker) dev.once('message', message => { url = `http://127.0.0.1:${message.port}`; });
     // Wrangler opens the same SQLite file as the running worker. When both touch it at once, D1 answers a statement
     // that did not run with an opaque "internal error; reference = ..." and exit 1. That answer alone is retried;
     // any other failure is reported at once with Wrangler's own words.
@@ -129,9 +140,12 @@ max_retries = 5
         }
       }
     };
-    await commands.waitForReady('Starting authoring fixture', dev, async signal =>
-      (await fetch(`${url}/health`, { headers: { Connection: 'close' }, signal })).status === 200,
-      { timeoutMs: startupTimeout, intervalMs: 100 });
+    await commands.waitForReady('Starting authoring fixture', dev, async signal => {
+      if (!url) return { ready: false, message: 'Waiting for the built Worker listener' };
+      const response = await fetch(`${url}/health`, { headers: { Connection: 'close' }, signal });
+      if (builtWorker) await response.arrayBuffer();
+      return response.status === 200 || { ready: false, message: `Health returned HTTP ${response.status}` };
+    }, { timeoutMs: startupTimeout, intervalMs: 100 });
     return { url, token, sql, close, logs: () => logs, directory, state };
   } catch (error) { await close(); throw error; }
 }
