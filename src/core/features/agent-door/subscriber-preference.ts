@@ -6,12 +6,13 @@ const instant = { type: 'string', format: 'date-time' }
 const optionalTime = { anyOf: [instant, { type: 'null' }] }
 const note = 'Current recorded evidence only. A missing block proves nothing. No permission, delivery, past eligibility or personal attribution follows.'
 
-export function subscriberPreference(desk: () => NewsletterDesk, installation?: Platform['agentInstallation']) {
+export function subscriberPreference(desk: () => NewsletterDesk, installation: Platform['agentInstallation'],
+  retain: (check: () => Promise<boolean>) => void) {
   const references = new WeakMap<object, { list: string; subscriber: string }>()
   return defineTool({
     name: 'mango.subscribers.preference',
     title: 'Check one known subscriber’s email preference',
-    description: 'Use preferences:read with the paired list_ref and subscriber_ref from an owner-authorized native email consent record. Current evidence only. No address lookup, recipient attribution or permission to send.',
+    description: 'Use preferences:read with the paired list_ref and subscriber_ref issued by the owner for this agent, client and consent on one native email consent record. Current evidence only. No address lookup, recipient attribution or permission to send.',
     scope: 'preferences:read',
     readOnly: true,
     classes: ['sensitive'],
@@ -68,10 +69,13 @@ export function subscriberPreference(desk: () => NewsletterDesk, installation?: 
       // private read to the freshly authorized MCP continuation with requestState.
       const pair = references.get(args)
       if (!pair) return { result: { status: 'resume_required' } }
-      // .262 rechecks saved Business authority before an approved reread.
-      const evidence = ctx.door === 'mcp' && installation && ctx.consent && await desk().services.audienceService.preferenceEvidence.read(
-        installation, ctx.person.id, ctx.agent.id, pair.list, pair.subscriber, ctx.now())
-      return { result: evidence ? { status: 'available', ...evidence, note } : { status: 'unavailable' } }
+      if (ctx.door !== 'mcp' || !installation || !ctx.clientId || !ctx.consent) return { result: { status: 'unavailable' } }
+      const reader = { sponsor: ctx.person.id, agent: ctx.agent.id, client: ctx.clientId, consent: ctx.consent }
+      const answer = await desk().services.audienceService.preferenceEvidence.read(
+        installation, reader, pair.list, pair.subscriber, ctx.now())
+      if (!answer) return { result: { status: 'unavailable' } }
+      retain(answer.current)
+      return { result: { status: 'available', ...answer.evidence, note } }
     },
   })
 }

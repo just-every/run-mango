@@ -29,7 +29,20 @@ export async function reserveTransport(database:Pick<Database,'$client'>, scope:
       ON CONFLICT(scope) DO UPDATE SET next_at=excluded.next_at,updated_at=excluded.updated_at`)
       .bind(scope,now+60000*units/perMinute,now,id),
   ]);
-  if(results[1].meta.changes===1)return;
+  if(results[1].meta.changes===1)return async () => {
+    // The reservation precedes D1 and network I/O. Keep the full interval
+    // after a response, without moving a newer slot or cooldown backwards.
+    // The rolling-minute reservation still counts the original attempt.
+    const observed=Date.now();
+    if(observed<=now)return;
+    try {
+      await client.prepare(`UPDATE provider_pacing SET next_at=MAX(next_at,?),updated_at=?
+        WHERE scope=? AND updated_at=?`).bind(observed+60000*units/perMinute,observed,scope,now).run();
+    } catch {
+      // A provider outcome is authoritative even if the extra fence fails.
+      console.error('Could not extend the reserved provider pacing deadline.');
+    }
+  };
   const current=await client.prepare(`SELECT p.next_at,
     (SELECT MIN(reserved_at)+60000 FROM provider_pacing_reservations WHERE scope=? AND reserved_at>?) AS window_at
     FROM provider_pacing p WHERE p.scope=?`).bind(scope,now-60000,scope).first<{next_at:number;window_at:number|null}>();
@@ -82,9 +95,9 @@ export function pacedAdapter(adapter:SenderAdapter, database:Database, config:Ap
       const units=adapter.channel==='sms'?smsSegments(request.content.text).segments:1;
       const finalSmsGuard=adapter.channel==='sms'?await prepareSmsTransportGuard(database,config,request):undefined;
       try {
-        await reserveTransport(database,`${provider}:${p?.account??'installation'}`,limit,units);
+        const settlePacing=await reserveTransport(database,`${provider}:${p?.account??'installation'}`,limit,units);
         finalSmsGuard?.();
-        const handoff=await measureSenderWork('handoff_provider',()=>adapter.send(request));
+        const handoff=await measureSenderWork('handoff_provider',()=>adapter.send(request)).finally(settlePacing);
         if(handoff.disposition==='accepted')await finalSmsGuard?.accepted();
         if(handoff.complianceHold)await recordProviderHold(database,{provider,...handoff.complianceHold,held:true,effectiveAt:Date.now(),evidenceId:`receipt:${handoff.providerMessageId}`,detail:'Provider substituted the requested sender; provider acceptance is retained.'});
         return handoff;

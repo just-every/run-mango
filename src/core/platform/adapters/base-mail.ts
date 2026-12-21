@@ -39,7 +39,7 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
     const held=await database.$client.prepare("SELECT 1 FROM provider_holds WHERE provider=? AND held=1 AND (scope='account' OR scope=?)").bind(provider,`domain:${senderDomain(message.from)}`).first();
     const outage=ownTransport&&await database.$client.prepare("SELECT 1 FROM provider_outages WHERE channel='email' AND state='paused'").first();
     if(held||outage)throw new ProviderDeferredError(new Date(Date.now()+60000),held?'provider-hold':'provider-outage');
-    await reserveTransport(database,`${provider}:${policy?.account??'installation'}`,Math.min(config.emailHandoffsPerMinute,policy?.providerPerMinute??config.emailHandoffsPerMinute));
+    const settlePacing = await reserveTransport(database,`${provider}:${policy?.account??'installation'}`,Math.min(config.emailHandoffsPerMinute,policy?.providerPerMinute??config.emailHandoffsPerMinute));
     const settle = await prepareAuthMailCost(database, provider, message.deliveryId);
     let result: Awaited<ReturnType<MailSender['send']>>;
     // The Managed relay owns the envelope; Base auth's Auto-Submitted header is not a relay feature.
@@ -47,6 +47,7 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
     try { result = await sender.send(provider === 'rer'
       ? { deliveryId, from, to, subject, text, ...(html ? { html } : {}), ...(messageKey === undefined ? {} : { messageKey }) } : message); }
     catch (error) { await settle('unknown').catch(() => {}); throw error; }
+    finally { await settlePacing(); }
     // Keep the provider receipt unchanged if enrichment fails: the durable prepared fact remains visible.
     await settle(result.status === 'accepted' ? 'accepted'
       : result.status === 'rejected' || result.status === 'rate_limited' ? 'rejected' : 'unknown').catch(() => {});

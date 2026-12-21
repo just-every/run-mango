@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { accessToken, autonomousPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs';
+import { accessToken, autonomousPolicy, policyEnvelope } from '../src/vendor/base/agent-door/conformance/crypto.mjs';
 import { errorCode } from '../src/vendor/base/agent-door/conformance/protocol.mjs';
 import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople } from '../src/vendor/base/agent-door/index.ts';
 import { setupStatus } from '../src/core/features/agent-door/setup-status.ts';
@@ -104,6 +104,7 @@ test('the built Worker rechecks owner choices and the sponsor of the same Busine
   }
   assert.equal((await records()).commitments, 0);
   assert.equal((await records()).steps, 0);
+  await checkSettingsAndPause(t);
 });
 
 // Mango declares only core capabilities. Exercise the recorded module's SSE
@@ -154,3 +155,54 @@ test('a subscribing door notifies on filtered changes and narrower grants, and c
     await stream.cancel();
   }
 });
+
+// Signed settings constrain even the first policy and retained mismatches close reads and writes. Use a fresh installation.
+async function checkSettingsAndPause(t) {
+  const { protocol: c, database, mismatchedSettings, applySettings } = await queueInstallation(t);
+  const post = async context => {
+    const { policy } = await policyEnvelope(context, autonomousPolicy());
+    const response = await c.request('/api/rer/agent-policy', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ policy }),
+    });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, 'policy_stale');
+  };
+  const head = async () => (await c.personJson('/agents/api/policy/head')).head;
+  await post({ ...c, business: crypto.randomUUID() });
+  assert.equal(await head(), null);
+  await c.adopt(autonomousPolicy());
+  const current = await head();
+  const issue = () => ({ subject: 'Local bulletin', body_html: '<p>Local</p>', idempotency_key: crypto.randomUUID() });
+  const draft = write, receipt = 'com.runeditrun/receipt';
+  const args = issue();
+  const saved = await c.tool(draft, args);
+  assert.equal(saved.result.structuredContent.saved, true);
+  const report = () => c.tool('mango.newsletter.report', {});
+  assert.equal((await report()).result.structuredContent.issue_total, 1);
+  await mismatchedSettings(2);
+  await post(c);
+  assert.deepEqual(await head(), current);
+  for (const denied of [await report(), await c.mcp('tools/list', {}), await c.tool(draft, issue()), await c.tool(draft, args)]) {
+    assert.equal(denied.status, 401);
+    assert.ok(!JSON.stringify(denied.body).includes('issue_total'));
+    assert.equal(denied.result?._meta?.[receipt], undefined);
+  }
+  await applySettings(3);
+  assert.equal((await report()).result.structuredContent.issue_total, 1);
+  assert.deepEqual((await c.tool(draft, args)).result.structuredContent, saved.result.structuredContent);
+  const db = await database();
+  assert.equal(await db.prepare('SELECT count(*) n FROM campaigns').first('n'), 1);
+
+  // Make Pause visible after a successful report, in its final audit write.
+  await db.prepare(`CREATE TRIGGER pause_at_return AFTER UPDATE ON agent_door_audit
+    WHEN json_extract(NEW.row,'$.tool')='mango.newsletter.report' AND json_extract(NEW.row,'$.outcome')='done'
+    BEGIN UPDATE agent_door_state SET local_paused=1 WHERE id=1; END`).run();
+  const paused = await report();
+  assert.equal(errorCode(paused), 'agents_paused');
+  assert.equal(paused.result?.structuredContent, undefined);
+  assert.ok(!/issue_total|contacts_by_status|Local bulletin|com.runeditrun\/receipt/.test(JSON.stringify(paused.body)));
+  await db.prepare('DROP TRIGGER pause_at_return').run();
+  assert.equal(errorCode(await report()), 'agents_paused');
+  assert.equal((await c.personRequest('/agents/api/pause', { method: 'POST', body: '{"paused":false}' })).status, 200);
+  assert.equal((await report()).result.structuredContent.issue_total, 1);
+}

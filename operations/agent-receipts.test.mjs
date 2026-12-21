@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { accessToken, autonomousPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs'
+import { accessToken, autonomousPolicy, heldPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs'
 import { APPROVAL, errorCode } from '../src/vendor/base/agent-door/conformance/protocol.mjs'
 import { queueInstallation, revocableAccess } from './fixtures/agent-queues.mjs'
 
@@ -92,6 +92,7 @@ test('an approved report rereads current data with the original receipt only und
   assert.equal((await read(open.result.requestState)).status, 401)
   withheld(await read(requestState), 'unauthenticated')
   assert.deepEqual(await usage(), [facts, facts])
+  await checkDailyDraftReceipt(t)
 })
 
 test('retiring the original access closes a pending draft and an approved read across restart', async t => {
@@ -173,3 +174,25 @@ test('native refusal after approval never returns the earlier draft or receipt',
   assert.deepEqual(audit.rows.slice(-2).map(row => [row.outcome, row.code, row.classes]),
     Array(2).fill(['refused', 'invalid_arguments', facts]))
 })
+
+// Collecting the original draft at its daily limit leaves one effect and one charge. Use a fresh installation.
+async function checkDailyDraftReceipt(t) {
+  const { protocol: c, database, restart } = await queueInstallation(t);
+  await c.adopt({ ...autonomousPolicy(), rules: [
+    { id: 'default', class: '*', do: 'blocked' },
+    { ...heldPolicy().rules[0], seed: 'mango', max_per_day: 1 },
+  ] });
+  const args = issue();
+  const pending = await c.tool(draft, args);
+  assert.equal((await c.decideApproval(pending)).body.approval.state, 'executed');
+  const first = await c.tool(draft, args);
+  assert.equal(first.result.structuredContent.saved, true);
+  await restart();
+  assert.equal(errorCode(await c.tool(draft, issue())), 'policy_blocked');
+  const collected = await c.tool(draft, args);
+  assert.deepEqual(collected.result.structuredContent, first.result.structuredContent);
+  assert.ok(first.result._meta[receipt]?.id);
+  assert.deepEqual(collected.result._meta[receipt], first.result._meta[receipt]);
+  assert.deepEqual(await (await database()).prepare(`SELECT count(*) drafts,
+    (SELECT count(*) FROM agent_door_usage) charges FROM campaigns`).first(), { drafts: 1, charges: 1 });
+}

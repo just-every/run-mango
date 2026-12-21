@@ -107,13 +107,20 @@ links and names cannot identify it.
    (Bulletin). Use that row’s `id` as EVIDENCE. If the contact, destination
    or list is uncertain, stop. Only the owner makes these native requests.
    Never ask for the owner’s session, a signup token or an address to try.
-3. In that same session request
-   `GET /api/contacts/CONTACT/preference-reference/EVIDENCE?agent_id=AGENT`
-   with URL-encoded native IDs. Pass only the returned `list_ref` and
+3. Confirm the intended client ID and consent ID with the owner from the
+   current Business delegation. Stop if either is unknown. In the same
+   owner session request
+   `GET /api/contacts/CONTACT/preference-reference/EVIDENCE?agent_id=AGENT&client_id=CLIENT&consent=CONSENT`
+   with URL-encoded identifiers. Never put credentials in the URL. Keep
+   request URLs private. Pass only the returned `list_ref` and
    `subscriber_ref` privately to that agent for this task. Keep the pair
    together and out of logs. It expires at `expires_at` after 24 hours.
-   It binds the installation, Business, owner, agent, address record and
-   sender/topic. It grants no access on its own.
+   It binds the installation, Business, owner, agent, client, consent,
+   email evidence row, address record and sender/topic. Issuance checks
+   the owner's selection against delivered exclusions. The signed caller
+   must match that selection at use. The pair grants no access on its own.
+   After a change of client or consent, discard the old pair and obtain
+   fresh references under the new delegation.
 4. With current Business access call MCP `tools/call` with these parameters,
    substituting the pair in memory.
 
@@ -127,7 +134,8 @@ links and names cannot identify it.
 }
 ```
 
-For `status: available`, report the facts at `as_of` (UTC).
+A `resume_required` answer contains no evidence. Only a successful
+authorized read can supply evidence. For `status: available`, report the facts at `as_of` (UTC).
 
 | Evidence | What the manager can say |
 | --- | --- |
@@ -527,7 +535,12 @@ That attempt made no commitment. A refusal describes only this attempt.
 **Earlier reply missing.** Keep the original tool, key, exact arguments,
 campaign and revision IDs, and any decision or receipt. Current policy
 can deny collection even with the same identity. The first schedule may
-already count against the daily cap. A refusal, including `approval_required`
+already count against the daily cap. When the door can verify the completed
+operation and its charge under the same policy revision, collection excludes
+only that charge from the limit check. For example, with one place per day,
+the original key can return the same schedule and review while a second
+schedule stays blocked. Collection frees no places and releases no hold.
+A refusal, including `approval_required`
 without a pending link or `review_required`, settles no earlier outcome.
 Never repeat the write, change keys, switch tools, raise limits or seek
 more access to find out. Reserve fresh keys for separately authorized work.

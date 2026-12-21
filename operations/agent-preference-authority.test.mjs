@@ -98,8 +98,16 @@ test('rejection and retirement withhold evidence and receipts on retained retrie
   withheld(pending, args);
   assert.equal((await c.decideApproval(pending)).body.approval.state, 'executed');
   const retry = { requestState: pending.result.requestState };
-  assert.equal((await call(args, retry)).result.structuredContent.preference.state, 'confirmed_subscription');
+  const poll = await revocableAccess(c, scope);
+  const first = await call(args, { ...retry, ...poll.grant });
+  assert.equal(first.result.structuredContent.preference.state, 'confirmed_subscription');
+  await poll.revoke();
+  withheld(await call(args, { ...retry, ...poll.grant }), args, 'unauthenticated');
+  const next = await call(args, retry);
+  assert.equal(next.result.structuredContent.preference.state, 'confirmed_subscription');
+  assert.deepEqual(next.result._meta[receipt], first.result._meta[receipt]);
   await revoke();
+  withheld(await call(args, retry), args, 'approval_authority_lost');
   await restart();
   withheld(await call(args, grant), args, 'unauthenticated');
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -109,4 +117,43 @@ test('rejection and retirement withhold evidence and receipts on retained retrie
   const db = await database();
   assert.equal(await db.prepare('SELECT count(*) n FROM agent_door_usage').first('n'), 1);
   await checkStores(db, args);
+  await checkRetirementAtReturn(t);
 });
+
+// Losing either credential at the audit of a reread strips the fresh result and original receipt. Use a fresh installation.
+async function checkRetirementAtReturn(t) {
+  const { c, add, database, call, grant } = await site(t);
+  const args = await add('private-reader');
+  await c.adopt(heldPolicy());
+  const pending = await call(args);
+  assert.equal((await c.decideApproval(pending)).body.approval.state, 'executed');
+  const retry = { requestState: pending.result.requestState };
+  const first = await call(args, retry);
+  assert.equal(first.result.structuredContent.preference.state, 'confirmed_subscription');
+  assert.ok(first.result._meta[receipt].id);
+  const db = await database();
+  // Schedule just the retirement row at the audit boundary. The production
+  // withdrawal trigger and both credential checks run unchanged.
+  const retireDuringReturn = async (which, options, code) => {
+    const credential = which === 'poll' ? "'local-poll', " + options.exp :
+      "json_extract(saved,'$.businessAuthority.tokenId'), json_extract(saved,'$.businessAuthority.exp')";
+    await db.prepare(`CREATE TRIGGER retire_${which} AFTER INSERT ON agent_door_audit
+      WHEN json_extract(NEW.row,'$.outcome')='replayed'
+      BEGIN
+        INSERT INTO agent_door_access_revocations
+        SELECT json_extract(saved,'$.businessAuthority.issuer'), json_extract(saved,'$.businessAuthority.origin'),
+          json_extract(saved,'$.businessAuthority.business'), json_extract(saved,'$.businessAuthority.installation'),
+          ${credential} FROM agent_door_approvals WHERE state='executed';
+      END`).run();
+    const denied = await call(args, { ...retry, ...await grant(options) });
+    withheld(denied, args, code);
+    await db.prepare('DROP TRIGGER retire_' + which).run();
+  };
+  await retireDuringReturn('poll', { jti: 'local-poll', exp: Math.floor(Date.now() / 1000) + 240 }, 'unauthenticated');
+  const recovered = await call(args, retry);
+  assert.equal(recovered.result.structuredContent.preference.state, 'confirmed_subscription');
+  assert.deepEqual(recovered.result._meta[receipt], first.result._meta[receipt]);
+  await retireDuringReturn('original', {}, 'approval_authority_lost');
+  withheld(await call(args, retry), args, 'approval_authority_lost');
+  assert.equal(await db.prepare('SELECT count(*) n FROM agent_door_access_revocations').first('n'), 2);
+}

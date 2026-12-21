@@ -1,5 +1,5 @@
 import { runApprovedMutation } from './approval-stages.ts'
-import { businessHold, checkApproval, type ApprovalExecution } from './saved-authority.ts'
+import { businessHold, checkApproval, checkRead, type ApprovalExecution } from './saved-authority.ts'
 import { businessRunning } from './business-state.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS, captureFence } from './erasure.ts'
@@ -48,7 +48,7 @@ export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Prin
   if (revoked(state, saved)) return null
   return person?.active && person.id === saved.person.id && !agent?.revoked ? narrowPrincipal(rt, { ...saved, person }) : null
 }
-export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, execution?: ApprovalExecution): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
+export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, execution?: ApprovalExecution): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown; confirmRead?: () => Promise<void> }> {
   const effects: Effect[] = []
   try {
     if (await businessEnded(rt, principal)) throw refused('sponsor_unavailable')
@@ -62,13 +62,20 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     if (await continuationItem(tool, args, context(rt, principal, door, [], approvers), principal.operationId) !== principal.continuationItemId) throw refused('operation_mismatch')
     await captureFence(rt, tool.name, args, context(rt, principal, door, effects, approvers))
     const ctx = context(rt, principal, door, effects, approvers)
-    if (execution) await checkApproval(rt, execution)
+    const confirmRead = tool.readOnly && (principal.source === 'business' || principal.consent) ? async () => {
+      if (principal.source === 'business') return checkRead(rt, principal, result.decision!.revision, execution)
+      // An embedded caller can carry consent without a Business bearer.
+      const state = await policyState(rt)
+      if (revoked(state, principal)) throw refused('consent_revoked')
+    } : undefined
+    if (confirmRead) await confirmRead()
+    else if (execution) await checkApproval(rt, execution)
     if (execution) execution.dispatched = true
     const run = (context: ToolContext) => runWithBearer(rt, principal, tool, args, context, execution?.saved.businessAuthority)
     const value = execution && !tool.readOnly && businessHold(execution.saved)
-      ? await runApprovedMutation(rt, execution, ctx, run) : await run(ctx)
+      ? await runApprovedMutation(rt, execution, ctx, run) : await run(ctx).finally(confirmRead)
     if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
-    return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted }, effects, undo: value.undo }
+    return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted }, effects, undo: value.undo, confirmRead }
   } catch (cause) {
     if (cause instanceof ToolRefusal && !execution?.committed) { await removeUsage(rt, usageId); return { result: { ...result, outcome: 'refused', code: cause.code, fields: cause.details, message: cause.message }, effects: [] } }
     throw cause

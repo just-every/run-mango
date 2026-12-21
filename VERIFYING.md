@@ -523,3 +523,113 @@ The rehearsal switches .34 → .33 → .34 on one D1 through 0125 with no
 migration. An opt-out on .33 must survive the return, as must Pause,
 audit and withdrawal. See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0533).
 This local drill provides no hosted recovery or provider evidence.
+
+## Paired reads on the 0.5.36 baseline
+
+Local rehearsal recorded at 2026-12-21T08:03:32Z, starting from
+`49aa1d46e70ed0fa8aafaf9686dbf2bdc80eada7`. In a separate clean checkout
+at that commit, install frozen and build with Node 22.20.0 and pnpm 10.12.4.
+Keep that dist isolated. Use rer 0.2.265 on both builds.
+
+Compare the `modules/agent-door` origin in public runeditrun/base from
+`8f6d62fa569828ad87d1a920e490cfd1cd3a4f39` to #984
+`1435e2eb2884e97153e736e4d038c153f3d0a8d8`. The eleven runtime files in
+[Pairing and read authority](src/vendor/base/agent-door/ADOPTING.md#pairing-and-read-authority)
+are exact. Include `audit.ts` from the same target because the intervening
+`24e6ce5140a323c5caf5308c82c0aac4ebe01c6d` changed the pipeline and usage
+lookup together. It recognizes the proved charge of one completed mutation
+when collecting its receipt. Keep all other usage. The sponsor and measure
+verification updates have no runtime dependency here. The changed upstream
+conformance files stay pinned as acknowledged local copies. The installed
+0.2.265 command uses its own conformance driver. Keep Mango's refusal facts, guidance,
+events and page adaptations. After concurrent changes reconcile the copy
+records per file and regenerate the staged source lock on the combined tree.
+
+Run these checks from Mango. Scope the retained build to this rehearsal
+alone. Older return drills require their own original releases.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run typecheck
+pnpm run integration:check
+pnpm run check --profile first-party
+node src/base/contract-docs.mjs check
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+node scripts/verification/test-budget.mjs
+pnpm run test:campaign-results agent-schedule.journeys.ts -g 'daily limits'
+MANGO_PREVIOUS_DIST=/absolute/path/to/original/dist node --test operations/agent-read.rehearsal.mjs
+pnpm run source:check
+git diff --cached --check
+```
+
+The isolated Worker uses disposable D1 and signed synthetic HTTP calls.
+With matching settings, save one local draft and call
+`mango.newsletter.report` with `{}`. Expect `issue_total` of 1. A different
+first Business gets 409 without a head. Deliver settings for another
+installation in that configuration and return to the original Worker.
+Expect 401 for listing, reading, drafting and collecting. Matching signed
+settings at the next revision restore the report without changing its count.
+At a daily allowance of one, approve the original draft, collect with the
+same arguments and key, restart and check a second draft is blocked.
+Collect again and compare the complete receipt, one campaign and one charge.
+
+Follow the [subscriber example](docs/agents.md#check-one-known-subscriber).
+A new client or consent cannot use the old pair. An approved continuation
+uses both the saved authority and the current credential. The tests exercise
+the signed retirement receiver and separately use disposable D1 triggers
+to time each retirement at the successful reread audit. The polling loss
+leaves the approval usable. Original loss ends rereads. Further triggers
+change the evidence or pause a report at final audit. Check for a refusal
+without content, private facts, links or receipt. These triggers model
+interleaving only and never ship as migrations. The isolated return test
+allows only the owner's landing page inventory on 0.5.36. It checks 503
+for other paths, then verifies the retained page, retirement, fresh read,
+welcome draft, unsubscribe column, original receipt and foreign keys
+on the matched build.
+
+### Schedule collection and restart pacing
+
+With an external daily limit of one, race two one-reader commitments.
+Expect one review and one policy block. Collect the winner with identical
+inputs and compare the operation and review. A new key for the losing
+draft still gets the original refusal guidance. Verify one external
+charge, a held queue until review, one handoff and a consistent audit.
+
+Run the shared pacing journey in `tests/go-live/delivery.journeys.ts`.
+The old reservation timestamp included time spent getting to the network,
+which could shorten the next measured gap. A response now extends the
+current slot from observation while preserving the atomic rolling budget.
+Check the confirmation deadline against the local HTTP edge and the
+campaign interval across restart. Resume the held clock at its last value
+so time before the held handoff cannot consume the next interval. Keep
+the edge gap assertion and the separate open-screen checks. A restart
+during an outstanding request can retain only the original reservation.
+Provider latency can reduce throughput.
+
+The local Worker portion recorded 21 requests at the synthetic edge,
+including ten distinct campaign handoffs. The smallest gap was 1,334 ms
+for a 1,200 ms interval. The reported 1,093 ms gap did not recur on the
+original build here. This run did not exercise the browser. The installed
+agent door passed 3,659 checks. The budget counted 185 Playwright cases
+and ran 15 Node cases. The read scenarios share related discovery,
+preference and receipt journeys with isolated installations for changes
+to retained state.
+
+### Disclosure limits
+
+Only delivered authority can be checked. The owner selects client and
+consent identifiers at issuance. Mango has no independent grant directory.
+The signed MCP identity, scope and policy are required at use. Treat URL
+identifiers, decision IDs, private audit, approval records and results as
+sensitive. A refusal can still expose an error, decision, revision, class
+and rule. An authorized caller can distinguish unavailable evidence from
+available evidence. Native approval execution can retain other tools'
+original results for the owner. Preference approvals keep a digest and a
+continuation marker without the pair or subscriber answer. A late refusal
+can leave usage, review and audit evidence. Separate native and credential
+checks are snapshots. Changes after the last relevant snapshot, transient
+changes between checks, undelivered withdrawals and already dispatched
+responses cannot be recalled. Local tests do not establish hosted timing
+or protection on an older Worker. Follow the
+[isolation and return procedure](OPERATIONS.md#paired-reads-and-isolated-return-to-v0536).

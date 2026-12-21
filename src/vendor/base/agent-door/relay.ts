@@ -58,7 +58,7 @@ export async function relayDecisions(rt: Runtime, request: Request): Promise<Res
   const pull = await pullBody(request)
   if (pull === null) return error('relay_invalid')
   const { trust, db } = rt.options
-  if (!trust) return new Response(null, { status: 404 })
+  if (!trust || trust.appOrigin !== rt.options.origin) return new Response(null, { status: 404 })
   const value = await verifyJws(pull, 'rer-agent-decisions+jwt', trust.publicKeys)
   const now = rt.now(), seconds = now / 1000
   if (!value || Object.keys(value).length !== claims.length || claims.some(key => !Object.hasOwn(value, key)) ||
@@ -72,14 +72,17 @@ export async function relayDecisions(rt: Runtime, request: Request): Promise<Res
   // current pairing. Join only public state from approvals and reviews.
   const records = (await db.prepare(`SELECT context.business,head.head,feed.sequence,a.row,
       p.state AS approval_state,json_extract(p.saved,'$.expires_at') AS expires_at,v.state AS review_state
-    FROM (SELECT (SELECT json_extract(envelope,'$.business') FROM agent_door_state WHERE id=1) AS business) context
+    FROM (SELECT json_extract(envelope,'$.business') AS business,envelope FROM agent_door_state WHERE id=1) context
     CROSS JOIN (SELECT COALESCE(MAX(sequence),0) AS head FROM agent_door_relay WHERE business=?) head
     LEFT JOIN (SELECT sequence,decision_id FROM agent_door_relay WHERE business=? AND sequence>? ORDER BY sequence LIMIT ?) feed ON 1=1
     LEFT JOIN agent_door_audit a ON a.id=feed.decision_id
     LEFT JOIN agent_door_approvals p ON p.id=json_extract(a.row,'$.approval.id')
     LEFT JOIN agent_door_reviews v ON v.id=json_extract(a.row,'$.review.id')
-    ORDER BY feed.sequence`).bind(value.business, value.business, value.after, value.limit).all<FeedRow>()).results
-  if (records[0]?.business !== value.business) return new Response(null, { status: 404 })
+    WHERE json_extract(context.envelope,'$.iss')=? AND json_extract(context.envelope,'$.aud')=?
+      AND json_extract(context.envelope,'$.sub')=?
+    ORDER BY feed.sequence`).bind(value.business, value.business, value.after, value.limit,
+      value.iss, value.aud, value.sub).all<FeedRow>()).results
+  if (records[0]?.business !== value.business || !await businessRunning(rt.options.people)) return new Response(null, { status: 404 })
   const head = records[0]!.head, decisions: ReturnType<typeof project>[] = []
   let cursor = Number(value.after), decisionBytes = 0
   for (const record of records) {

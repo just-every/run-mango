@@ -77,10 +77,10 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
     ...await ownerClaim({ hosted, keys, claim, email }) });
   const { cookie } = await ownerSession(bootstrap);
   assert.ok(cookie);
-  async function applySettings(rev, detached = false) {
+  async function applySettings(rev, detached = false, subject = installationId) {
     const iat = seconds();
     const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
-      v: 1, iss: issuer, aud: origin, sub: installationId, business, email, owner_id: sub,
+      v: 1, iss: issuer, aud: origin, sub: subject, business, email, owner_id: sub,
       jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team: null, ...(detached ? { detached } : {}),
     });
     const response = await request(origin + '/api/rer/business-settings', {
@@ -89,6 +89,17 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
     assert.equal((await response.json()).rev, rev);
   }
   await applySettings(1);
+  // Model retained D1 under a different installation configuration. Both
+  // settings deliveries go through the signed receiver at increasing revisions.
+  async function mismatchedSettings(rev) {
+    const subject = randomUUID();
+    const workers = fixture.workers.map(w => w.name !== 'app' ? w : {
+      ...w, bindings: { ...w.bindings, RER_OWNER_CLAIM_INSTALLATION_ID: subject },
+    });
+    await worker.setOptions(miniflare.convertV4MiniflareOptions({ ...fixture, workers }));
+    try { await applySettings(rev, false, subject); }
+    finally { await worker.setOptions(options); }
+  }
   const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
     person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() });
   const trust = { issuer, installationId, appOrigin: origin, publicKeys: { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) } };
@@ -109,7 +120,7 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
   }
   const destinationHash = destination => createHash('sha256')
     .update(salt + ':' + destination).digest('hex');
-  return { protocol, database, trust, migrate, returnTo, destinationHash, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
+  return { protocol, database, applySettings, mismatchedSettings, trust, migrate, returnTo, destinationHash, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
 }
 
 // Change both the sponsor and the named reviewer. A sponsor can read an

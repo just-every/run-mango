@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { autonomousPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs';
 import { at, name, site, withheld } from './fixtures/preferences.mjs';
 
 test('equal newsletter totals cannot distinguish two private sender/topic choices', async t => {
@@ -105,6 +106,7 @@ test('an operator withdrawal supersedes confirmation and erasure closes the refe
   assert.equal(receipt.state, 'complete');
   assert.deepEqual(await read(args), { status: 'unavailable' });
   assert.equal((await c.personRequest(path(id))).status, 404);
+  await checkChangeAtReturn(t);
 });
 
 test('identical records and agent IDs stay separate across installations and owner changes', async t => {
@@ -141,4 +143,55 @@ test('identical records and agent IDs stay separate across installations and own
   const denied = await home.call(local, grant);
   assert.equal(denied.status, 401);
   withheld(denied, local, 'unauthenticated');
+  await checkDelegationBinding(t);
 });
+
+// Preference pairs require the named client and consent across Pause, withdrawal and Stop. Use a fresh installation.
+async function checkDelegationBinding(t) {
+  const { c, add, pair, path, call, grant, read, mismatchedSettings, applySettings } = await site(t);
+  const id = 'private-reader', args = await add(id);
+  for (const changes of [{ client_id: 'another-client' }, { consent: crypto.randomUUID() }]) {
+    assert.deepEqual((await call(args, await grant(changes))).result.structuredContent, { status: 'unavailable' });
+  }
+  for (const field of ['client_id', 'consent']) {
+    const incomplete = new URL(path(id), c.origin);
+    incomplete.searchParams.delete(field);
+    assert.equal((await c.personRequest(incomplete.pathname + incomplete.search)).status, 400);
+  }
+  const closed = async () => assert.equal((await c.personRequest(path(id))).status, 404);
+  await mismatchedSettings(2);
+  await closed();
+  withheld(await call(args), args, 'unauthenticated');
+  await applySettings(3);
+  assert.equal((await read(args)).preference.state, 'confirmed_subscription');
+  await c.adopt(autonomousPolicy(), { paused: true });
+  await closed();
+  withheld(await call(args), args, 'agents_paused');
+  await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } });
+  await closed();
+  withheld(await call(args), args, 'unauthenticated');
+  c.consent = crypto.randomUUID();
+  assert.deepEqual(await read(args), { status: 'unavailable' });
+  const fresh = await pair(id);
+  assert.equal((await read(fresh)).preference.state, 'confirmed_subscription');
+  await applySettings(4, true);
+  await c.adopt(autonomousPolicy(), { paused: true });
+  assert.equal((await c.personJson('/agents/api/policy/head')).head.paused, true);
+  await closed();
+  withheld(await call(fresh), fresh, 'unauthenticated');
+}
+
+// A changed native record at final audit removes the read scope before return. Use a fresh installation.
+async function checkChangeAtReturn(t) {
+  const { add, database, call, read } = await site(t);
+  const args = await add('private-reader');
+  const db = await database();
+  // Deterministic D1 interleaving after native projection, before the final guard.
+  await db.prepare(`CREATE TRIGGER change_at_return AFTER UPDATE ON agent_door_audit
+    WHEN json_extract(NEW.row,'$.tool')='${name}' AND json_extract(NEW.row,'$.outcome')='done'
+    BEGIN UPDATE consent_evidence SET message_category='Changed' WHERE id='private-reader'; END`).run();
+  withheld(await call(args), args, 'insufficient_scope');
+  assert.deepEqual(await db.prepare("SELECT json_extract(row,'$.outcome') outcome FROM agent_door_audit ORDER BY sequence DESC LIMIT 1").first(),
+    { outcome: 'refused' });
+  assert.deepEqual(await read(args), { status: 'unavailable' });
+}

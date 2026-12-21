@@ -145,13 +145,25 @@ test('[SURFACE-006][SEND-001] daily limits cover competing commitments and revie
     expect(winner).toBeGreaterThanOrEqual(0)
     expect(error(calls[1 - winner])).toBe('policy_blocked')
     const collection = await site.send(requests[winner])
-    expect(error(collection)).toBe('policy_blocked')
-    const guidance = answer => JSON.parse(answer.result.content[0].text)
-    expect(guidance(collection)).toEqual(guidance(calls[1 - winner]))
-    expect(guidance(collection).next).toContain('mango.newsletter.report')
-    const { campaign_id } = [first, second][winner]
-    const review = calls[winner].result._meta['com.runeditrun/review']
+    // Collecting the completed operation discounts only its own proved charge.
+    const original = calls[winner].result
+    expect(collection.result.structuredContent).toEqual(original.structuredContent)
+    const reviewMeta = 'com.runeditrun/review'
+    const review = original._meta[reviewMeta]
     expect(review.id).toBeTruthy()
+    expect(collection.result._meta[reviewMeta]).toEqual(review)
+    const refused = await site.send({ ...requests[1 - winner], ...fresh() })
+    expect(error(refused)).toBe('policy_blocked')
+    const guidance = answer => JSON.parse(answer.result.content[0].text)
+    expect(guidance(refused)).toEqual(guidance(calls[1 - winner]))
+    expect(guidance(refused).next).toContain('mango.newsletter.report')
+    expect((await site.report([first, second][1 - winner].campaign_id)).state).toBe('draft')
+    const db = await site.database('DB')
+    expect(await db.prepare(`SELECT count(*) charges, sum(json_extract(item.value,'$.facts.measure')) recipients
+      FROM agent_door_usage u, json_each(u.classes) item WHERE json_extract(item.value,'$.class')='external'`).first())
+      .toEqual({ charges: 1, recipients: 1 })
+    const { campaign_id } = [first, second][winner]
+    expect((await site.person('/agents/api/audit')).differs_from_policy).toBe(0)
     expect(calls[winner].result.structuredContent.delivery).toBe('awaiting_review')
     expect((await site.report(campaign_id)).results).toMatchObject({ held: 1, queued: 1, accepted: 0, authority_hold: expect.any(String) })
     site.queues.release()

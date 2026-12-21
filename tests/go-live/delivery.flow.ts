@@ -94,6 +94,8 @@ export const walk2 = async({page})=>{
     let cookie=await setup(site);
     const emails=Array.from({length:10},(_,i)=>`paced-${i}@example.test`);
     for(const email of emails)await confirmedContact(site,edge,cookie,email,email);
+    const [confirmation]=await site.rows('SELECT next_at,updated_at FROM provider_pacing');
+    expect(confirmation.updated_at).toBeGreaterThanOrEqual(edge.sends.at(-1)!.at);
     // Hold only the initial dispatch clock: one real pacing slot can be used,
     // leaving both campaigns with queued work regardless of runner speed.
     const clock=await site.control('/_golive/clock',{hold:true});
@@ -117,6 +119,7 @@ export const walk2 = async({page})=>{
     expect(deferred.length).toBeGreaterThan(0);for(const row of deferred)expect(row).toEqual({attempt_count:0,first_attempt_at:null});
     const budget=await site.rows('SELECT scope,next_at,updated_at FROM provider_pacing');expect(budget).toHaveLength(1);
     const spacing=budget[0].next_at-budget[0].updated_at;
+    expect(spacing).toBe(confirmation.next_at-confirmation.updated_at);
     await site.runtime.close();
     // Boot before the next persisted slot. Hold the clock between real paced
     // handoffs while the browser reads receipts. Provider responses are immediate.
@@ -158,8 +161,9 @@ export const walk2 = async({page})=>{
     expect(liveProgress.updated_at).toBeGreaterThan(initialProgress.started_at);
     // The actual open screen has shown the receipt while other recipients are
     // still queued. Resume the Worker clock so normal dispatch drains the backlog.
-    const held=await site.control('/_golive/clock');
-    await site.control('/_golive/clock',{advanceMs:Math.max(0,Date.now()-held.now),hold:false});
+    // Catching up to wall time would spend part of the next slot on work
+    // done before the last held-clock request even reached the provider.
+    await site.control('/_golive/clock',{hold:false});
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-1440.png'),fullPage:true});
     await page.setViewportSize({width:390,height:1000});
     await page.screenshot({path:test.info().outputPath('dispatch-shared-backlog-390.png'),fullPage:true});
