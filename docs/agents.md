@@ -1128,6 +1128,22 @@ For example, the proposed minute for A is 10:00:00 through just before
    the earlier decision. If a read closes or history is missing, say
    which question remains unanswered.
 
+Check imported mail separately. In two simulated histories, each with
+one recent clicker, Mango's native frequency check missed a mailing
+imported from another system that went out six hours earlier. The same
+count can hide opposite answers for A. For example, B clicked in both
+histories, but only the first campaign also went to A. A never clicked,
+so the click report misses that overlap.
+
+Before deciding, ask the owner for a private record of the original
+campaign, the recipient of each copy, its channel, occurrence time with
+time zone and disposition. Verify that the record covers the full
+interval through the decision, including recipients who never opened
+or clicked. Keep this evidence separate from both reads. If any of
+that evidence is missing, mark overlap unknown and **hold the
+competing touch**. Neither
+eligibility nor engagement clears the hold.
+
 Neither answer authorizes release. Eligibility, clicks, opens and public
 202 responses establish neither permission nor delivery. Reconcile lost
 responses before any separate decision about sending.

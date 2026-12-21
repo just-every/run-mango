@@ -117,6 +117,9 @@ export async function optOutPrecedenceJourney(site:Installation,edge:Awaited<Ret
   expect(incumbent.requests).toHaveLength(calls);
   expect(await site.rows('SELECT id FROM incumbent_restriction_connections')).toEqual([]);
   await openPage(page,site.runtime.url+'/app/settings');
+  // Loading also hides Synchronize. Wait for the empty result and its form before measuring.
+  await expect(panel.getByText('No parallel audiences connected.',{exact:true})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Connect parallel audience',exact:true})).toBeVisible();
   await expect(panel.getByRole('button',{name:'Synchronize restrictions',exact:true})).toHaveCount(0);
   await restrictionScreens(page,info,'disconnected');
 }
