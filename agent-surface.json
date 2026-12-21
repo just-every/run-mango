@@ -154,6 +154,41 @@
         "CAMP-009",
         "SURFACE-006"
       ]
+    },
+    {
+      "name": "mango.forms.draft",
+      "scope": "forms:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["FORM-001", "FORM-004", "SURFACE-002"]
+    },
+    {
+      "name": "mango.forms.review",
+      "scope": "forms:inspect",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["FORM-001", "FORM-004", "SURFACE-007"]
+    },
+    {
+      "name": "mango.forms.publish",
+      "scope": "forms:publish",
+      "readOnly": false,
+      "classes": ["commitment", "external", "live"],
+      "clauses": ["FORM-001", "FORM-004", "SURFACE-002", "SURFACE-005", "SURFACE-006"]
+    },
+    {
+      "name": "mango.forms.measure",
+      "scope": "forms:measure",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["FORM-005", "REPORT-005", "SURFACE-007"]
+    },
+    {
+      "name": "mango.forms.unpublish",
+      "scope": "forms:unpublish",
+      "readOnly": false,
+      "classes": ["live"],
+      "clauses": ["FORM-004", "SURFACE-006"]
     }
   ],
   "notTools": [
@@ -357,15 +392,68 @@
           }
         }
       ]
+    },
+    {
+      "id": "form-draft",
+      "tool": "mango.forms.draft",
+      "args": {
+        "list": "newsletter", "template": "waitlist", "title": "Orchard news", "description": "Updates from the orchard.",
+        "privacy_url": "https://orchard.example.test/privacy",
+        "slug": { "$fixture": "page", "pointer": "/slug" },
+        "image_base64": { "$fixture": "page", "pointer": "/image" }
+      },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "form-review",
+      "tool": "mango.forms.review",
+      "args": { "list": "newsletter", "form_id": { "$from": "form-draft", "pointer": "/form_id" } },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "form-publish",
+      "tool": "mango.forms.publish",
+      "args": {
+        "list": "newsletter",
+        "form_id": { "$from": "form-review", "pointer": "/form_id" },
+        "revision_id": { "$from": "form-review", "pointer": "/revision_id" },
+        "review_digest": { "$from": "form-review", "pointer": "/review_digest" }
+      },
+      "target": { "kind": "signup-form-revision", "id": { "$from": "form-review", "pointer": "/revision_id" } },
+      "expect": [
+        { "class": "commitment", "facts": { "measure": 0, "currency": "USD", "counterparty": "public" } },
+        { "class": "external", "facts": { "measure": 1, "counterparty": "public" } },
+        { "class": "live", "facts": { "measure": 1 } }
+      ]
+    },
+    {
+      "id": "form-measure",
+      "tool": "mango.forms.measure",
+      "args": { "list": "newsletter", "form_id": { "$from": "form-draft", "pointer": "/form_id" } },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "form-unpublish",
+      "tool": "mango.forms.unpublish",
+      "args": {
+        "list": "newsletter",
+        "form_id": { "$from": "form-publish", "pointer": "/form_id" },
+        "revision_id": { "$from": "form-publish", "pointer": "/revision_id" }
+      },
+      "target": { "kind": "signup-form-revision", "id": { "$from": "form-publish", "pointer": "/revision_id" } },
+      "expect": [{ "class": "live", "facts": { "measure": 1 } }]
     }
   ],
   "verification": {
+    "network": { "origins": ["https://challenges.cloudflare.com"], "module": "tests/agent-challenge.mjs" },
     "journey": "tests/agent-draft-audience.mjs",
     "fixtures": { "module": "tests/agent-scheduling.mjs" },
     "owner": {
       "bindings": {
         "RER_MANAGEMENT_ORIGIN": "issuer",
-        "RER_INSTALLATION_ID": "installationId"
+        "RER_INSTALLATION_ID": "installationId",
+        "TURNSTILE_SITE_KEY": { "module": "tests/agent-challenge-binding.mjs" },
+        "TURNSTILE_SECRET_KEY": { "module": "tests/agent-challenge-binding.mjs" }
       },
       "initializer": "tests/agent-owner.mjs"
     }

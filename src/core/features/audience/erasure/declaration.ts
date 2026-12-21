@@ -131,4 +131,5 @@ export const contactErasureTables:ErasureTable[]=[
   // Recurrence stores only schedule settings and references to the campaigns above.
   ...['campaign_recurrences','campaign_recurrence_drafts'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
   {table:'newsletter_sponsorships',literal:true,mode:'redact'},
+  {table:'signup_form_revisions',literal:true,mode:'redact'},
 ];

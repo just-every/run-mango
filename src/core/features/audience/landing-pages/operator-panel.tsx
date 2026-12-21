@@ -9,7 +9,7 @@ import { landingSlug, landingTemplates } from './model';
 const formId = 'publish-signup-landing-page';
 const endpoint = '/api/audience/landing-pages';
 type Template = keyof typeof landingTemplates;
-type PageSummary = { slug: string; title: string; template: Template; url: string; published: boolean };
+type PageSummary = { slug: string; title: string; template: Template; url: string; published: boolean; held?: boolean };
 
 export function LandingPagesPanel() {
   const { data, error: loadError, loading, reload } = useResource<{pages: PageSummary[]; downloadsAvailable?: boolean}>(endpoint);
@@ -81,7 +81,7 @@ export function LandingPagesPanel() {
     {loading && !data ? <p>Loading signup pages…</p> : null}
     {loadError ? <p role="alert">{loadError}</p> : null}
     {data?.pages.length ? <ul>{data.pages.map(page => <li key={page.slug}>
-      {page.published ? <a href={page.url} target="_blank" rel="noreferrer">{page.title}</a> : <span>{page.title} (unpublished)</span>}
+      {page.held ? <span>{page.title} (on hold)</span> : page.published ? <a href={page.url} target="_blank" rel="noreferrer">{page.title}</a> : <span>{page.title} (unpublished)</span>}
       {' · '}{landingTemplates[page.template].label}
       {page.published ? <> {' '}<button type="button" className="secondary-action" aria-label={`Unpublish ${page.title}`} disabled={busy} onClick={() => void unpublish(page)}>Unpublish</button></> : null}
     </li>)}</ul> : null}

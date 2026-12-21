@@ -74,6 +74,36 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Delegated signup pages and Worker return
+
+Local drill on 2026-12-21 UTC with Node 22.20.0, pnpm 10.12.4 and rer
+0.2.223. Keep the `dist` built at `e9a98cb1542788b1c040fbf53e091df96c97a4ee`
+outside the checkout. Build the candidate with the frozen install and
+run the focused HTTP journeys on its built Worker.
+
+```sh
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+pnpm run test:campaign-results agent-forms.journeys.ts agent-form-policy.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/previous/dist pnpm exec playwright test --config tests/campaign-results/forms.config.js
+```
+
+The journeys start with no readers, a synthetic paired Business and a
+verified test sender. They exercise discovery, exact decisions and audit,
+anonymous page reads, stale disclosure, challenge, confirmation and
+reconfirmation, duplicate refusal, withdrawal, suppression and erasure.
+Compare handoff counts with the native cost facts. Only the network
+edges answer for providers. No browser or external delivery is required.
+The two-build drill keeps the same local storage across the starting
+Worker, update, review undo, return and second update. Verify the closed
+page, retained reversal, single confirmed signup and unchanged handoffs.
+
+Migration 0124 also passed on a restored synthetic SQLite copy with all
+earlier DB migrations and an existing staff page. The page was unchanged,
+the new revision table empty and both integrity and foreign key checks
+clean. This drill covers [retired pages](OPERATIONS.md#delegated-signup-pages-across-worker-versions).
+Hosted recovery, live providers and downgrading with open pages are outside
+its evidence.
+
 ## Newsletter scheduling and Worker return
 
 Build the reporting baseline (draft receipts and unchanged migration 0123)

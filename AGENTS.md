@@ -184,6 +184,10 @@ retrospective review use [explicit delegation](docs/agents.md#delegate-a-subject
 and the separate `mango.issues.delegate` tool with `campaigns:delegate`.
 Copy the current delegation ID and exact review fields. Check the report
 for the review state, held work and the frozen winner before acting.
+For a [newsletter signup page](docs/agents.md#open-a-newsletter-signup-page),
+use `mango.forms.draft`, `mango.forms.review` and `mango.forms.publish`.
+Verify the returned URL anonymously. Use `mango.forms.measure` for confirmed
+signups by form and `mango.forms.unpublish` to retire that publication.
 Use `mango.forms.report` with `forms:read` for signup counts and
 `mango.issues.eligibility` with `reports:eligibility` for first checks.
 Use `mango.issues.cancel` with `campaigns:cancel` for your own schedule.
