@@ -386,9 +386,71 @@ time after the prior successful handoff. A missed window or an ineligible
 step ends that path. The shared 24-hour marketing frequency rule, sender,
 permission, suppression, reputation and provider pacing checks still apply.
 Even a local pacing deferral can consume a daily attempt. Stop, revocation,
-expired authority or a changed policy holds future work. The owner can
+an expired policy or a changed policy holds future work. The owner can
 withdraw and retire the series from Flows. Neither pause nor retirement can
 recall a handoff already in progress.
+
+### Recover a welcome after manager access expires
+
+Treat a one-day Business grant and the signed credential used for each
+call separately. Mango rejects a 24-hour signed access token. A valid token
+lasts at most 900 seconds. Its expiry ends calls with HTTP 401. The original
+activation can still enroll and hand off mail under its saved decision while
+the policy, consent, sponsor, owner settings, review and delivery checks hold.
+Do not wait for expiry to stop a series.
+
+Suppose the manager activated version 1 of revision `garden-7`. With the
+original consent and valid access, `mango.flows.pause` can pause that live
+version. With the same manager, sponsor, Business and scopes but **different
+consent**, these are the outcomes under a policy allowing the calls.
+
+| Manager call | Expected outcome |
+| --- | --- |
+| `mango.flows.report` with `{"revision_id":"garden-7"}` | The authorized manager can read the version and counts. |
+| `mango.flows.pause` with `{"revision_id":"garden-7","version":1,"action":"pause","idempotency_key":"<fresh key>"}` | `applied: false`. A fresh retire request also leaves the run alone. |
+| After the owner pauses, preview version 2 and submit its exact activation with a fresh key | `approval_evidence_changed`. A clear preview does not confer control. |
+
+An exact retry may return the old activation receipt. Check the report for
+current state. Never use an old key to try to take over, request broader
+scopes or create another series to finish this one.
+
+**Owner procedure.** Sign in directly and open **Flows → Delegate welcome
+sending**. Copy the full revision and activation operation. Compare Activity
+and the decision and review at `/agents`. The native controls remain available
+when the manager cannot call, including under Business Stop. Use the same
+origin and owner session for the following equivalent API calls.
+
+1. Read `GET /api/settings/welcome`. Use `current.revision_id` and
+   `current.version`. Read `GET /api/settings/welcome?revision_id=garden-7`
+   for the end time, review, waiting confirmations, holds, steps and costs.
+   A live run can be held. A hold can clear. Keep outstanding reviews and
+   approvals separate from the run state.
+2. To hold the queue, send `POST /api/settings/welcome` with
+   `{"revision_id":"garden-7","version":1,"action":"pause"}`. Expect
+   `paused`, version 2. Confirmations can wait. The original six-hour
+   windows, capacity and 30-day end still apply. Only the original manager
+   under the same consent and a fresh valid decision can resume.
+3. To stop permanently, choose **Retire series permanently** or send
+   `POST /api/settings/welcome` with
+   `{"revision_id":"garden-7","version":2,"action":"retire"}`.
+   Expect `retired`, version 3. You can retire directly from live using
+   its current version. A stale or repeated change returns 409. After
+   conflict or a lost response, reload settings and inspect that exact
+   revision before acting again.
+4. Both actions leave the limits in place. To prevent new activations,
+   choose **Withdraw and retire** or send `PUT /api/settings/welcome`
+   with `{"expectedId":"<latest settings id>","limits":null}`. This
+   withdraws delegation and retires whichever series is current. Inactive
+   saved limits can still be withdrawn. Confirm `current: null` and
+   `hasSavedLimits: false`. Use `lastRetired` or the recorded revision
+   to check delivery evidence again.
+
+For example, a pause during the first handoff can show one uncertain
+message and one queued follow-up. The first can still be accepted and
+delivered. Retirement cancels the queued follow-up. Check for zero queued
+and reconcile every unknown against signed provider facts. Preserve later
+complaints and suppressions. Never repeat the handoff, release a review or
+reset a deadline to resolve uncertainty.
 
 ## Draft for a signup source
 

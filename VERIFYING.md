@@ -148,6 +148,47 @@ Follow [the reversal procedure](OPERATIONS.md#welcome-activation-and-return-to-v
 cutover. The drill does not establish live provider behavior, billing,
 capacity, browser presentation or hosted recovery.
 
+### Owner recovery on the .37 candidate
+
+Local Worker rehearsal, 2026-12-21 09:15:07 UTC (`date -u`). Node 22.20.0,
+pnpm 10.12.4 and rer 0.2.265. The focused run passed 13 welcome journeys.
+The queue interruption journey includes the expiry case within the existing
+200/200 budget (185 Playwright and 15 Node).
+
+Build the unchanged parent `aced785645c01432c243f8eacc640aa8266feb6c`
+separately with the pinned tools. Keep its dist outside the candidate.
+After building the candidate, run the retained variation of the existing
+queue interruption journey.
+
+```sh
+MANGO_WELCOME_PARENT_DIST=/absolute/path/to/parent/dist \
+  pnpm run test:campaign-results welcome-controls -g 'changes after enqueue'
+```
+
+The isolated drill uses one populated installation. The parent activates
+under review, the owner marks it reviewed, and both steps queue. A signed
+one-day access token fails admission. A valid short token expires on the
+clock. On the candidate, compare the old and renewed manager with the
+[owner procedure](docs/agents.md#recover-a-welcome-after-manager-access-expires).
+Check the same decision, original end, owner Activity and a single marketing
+handoff across pause, retirement and withdrawal. Return to the parent with
+the queue settled and delegation withdrawn. Record late provider facts,
+then return to the candidate with the same storage and repeat a delivery
+event. The observed run advanced from live version 1 to paused version 2
+and retired version 3. The first step recorded one acceptance, delivery and
+complaint. The second had one retirement. Neither had queued work on return.
+The independent Stop and consent withdrawal cases each retired both queued
+steps without a marketing handoff.
+
+For a source reversal keep both builds, their source locks and the retained
+store together. Isolate ingress and workers, settle decisions and reconcile
+all unknowns first. The parent has withdrawal but lacks the targeted owner
+controls and counts. Confirm no current run and no saved delegation before
+switching and on return. Never restore an earlier database, reopen a grant,
+replay a queue or reissue the activation to reproduce the old view. The
+ordinary focused run uses Worker restarts on the candidate. Neither drill
+tests upstream grant issuance or hosted delivery.
+
 ## Delegated signup pages and Worker return
 
 Candidate preparation, 2026-12-21 03:53:00 UTC (`date -u`). Use Node

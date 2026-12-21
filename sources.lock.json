@@ -1076,7 +1076,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "8ccda5b3ed6a4326721906542c1b877cc517a0889ab0a38dcd132fb778d6cf39",
+      "sha256": "2e8c71fbd94164a91c5a11a7416a97ab6ea3671ac65828f1fab77823c29832af",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -5376,7 +5376,7 @@
       "executable": false
     },
     "src/core/features/flows/welcome-panel.tsx": {
-      "sha256": "126c5bf9edadf93a021deeecc8ff1f45a4dd4ef7be9b7f7cd0bc81914b176328",
+      "sha256": "3b9ac3a70b224fcfe78e52645b93464e89a0de07e381659eed0f76858678e791",
       "executable": false
     },
     "src/core/features/flows/welcome-plan.ts": {
@@ -5392,7 +5392,7 @@
       "executable": false
     },
     "src/core/features/flows/welcome-settings.ts": {
-      "sha256": "02e4d9eaf0f09facaf9ffe5c4627d1993edd8c179c694b581c3dde468079611e",
+      "sha256": "be3c4a67036f2243090ad5d3aead986557ed80cdde9c235b34c496b800ab476c",
       "executable": false
     },
     "src/core/features/health/queue-probe.ts": {
@@ -10124,7 +10124,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-installation.mjs": {
-      "sha256": "2cc1d7a313df37269af1568bbdbe7ac1351e5c68d677d1d342faa50712425d6c",
+      "sha256": "312d7aaaf9c70d554dfe9c883841d3f4f8126d988a38de841db0db9a3c343dc7",
       "executable": false
     },
     "tests/campaign-results/agent-newsletter.ts": {
@@ -10360,7 +10360,7 @@
       "executable": false
     },
     "tests/campaign-results/welcome-controls.journeys.ts": {
-      "sha256": "bcfd5939c3bd5411742bf5efaf9ab838a3556cb6e9044f8b1b756125b33b7b6d",
+      "sha256": "786fd14d0f0335239472d141b2e3ff9fce2bb280132591a4691644476e0d0dc1",
       "executable": false
     },
     "tests/campaign-results/welcome-form.journeys.ts": {
@@ -10373,6 +10373,10 @@
     },
     "tests/campaign-results/welcome-policy.journeys.ts": {
       "sha256": "03f62de7fc96d4e91b7f0ef815432157c3032d5b7f8fff90dfee4864bb3715b0",
+      "executable": false
+    },
+    "tests/campaign-results/welcome-recovery.ts": {
+      "sha256": "0ff6c457b7bb4b40b8897714af9a50a9947633f223d14153e0cdeecb391edaaa",
       "executable": false
     },
     "tests/campaign-results/welcome-safety.journeys.ts": {
@@ -11520,7 +11524,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "de31d4660f7f911813c78fe066230250a0c38a4a69ea6ffeb13f04b0edef1ba5",
+      "sha256": "f99de9f9e0ba7be07027380b145c068770d566bc29213cafac99c7595bf24da1",
       "executable": false
     },
     "vite.config.ts": {

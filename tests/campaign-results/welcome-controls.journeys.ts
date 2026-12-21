@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
+import { expiredManager } from './welcome-recovery'
 import { error, fresh, newsletter } from './agent-newsletter'
 import { activate, control, enable, limits, pause, preview, report, save, settings, start } from './welcome'
 
@@ -59,6 +60,7 @@ test('[SURFACE-006] changes after enqueue fence the Worker across restart',async
     // Each interruption gets its own installation, approval and pending queue.
     await test.step(change, () => interrupted(change)).catch(error => failures.push(error))
   }
+  await test.step('Owner recovery after manager expiry',expiredManager).catch(error => failures.push(error))
   if (failures.length) throw new AggregateError(failures,'Queue interruption checks failed')
 })
 
@@ -97,6 +99,19 @@ async function interrupted(change: string) {
     } else if (change==='policy change' || change==='withdrawal') {
       expect((await report(site,args.revision_id)).authority_current).toBe(false)
     } else {
+      expect(await site.status(activate,args,'flows:activate')).toBe(401)
+    }
+    if (change==='Business Stop' || change==='revoked consent') {
+      const {revision_id} = args
+      const read = () => site.api(settings+'?revision_id='+revision_id)
+      expect(await read()).toMatchObject({state:'live',authority_current:false,steps:[{queued:1},{queued:1}]})
+      expect(await site.api(settings,'POST',{revision_id,version:1,action:'retire'})).toMatchObject({state:'retired'})
+      expect(await site.api(settings)).toMatchObject({hasSavedLimits:true,current:null})
+      await enable(site,null)
+      expect(await site.api(settings)).toMatchObject({hasSavedLimits:false,limits:null})
+      await site.reopen()
+      await site.tick()
+      expect(await read()).toMatchObject({state:'retired',version:2,steps:[{retired:1},{retired:1}]})
       expect(await site.status(activate,args,'flows:activate')).toBe(401)
     }
     expect(site.marketing()).toHaveLength(0)
