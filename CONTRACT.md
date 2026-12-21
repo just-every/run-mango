@@ -3646,8 +3646,8 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | `mango.results.read` | Inspect marketing results, links, revenue and cost | RESULT-001, RESULT-002, RESULT-003, RESULT-004, RESULT-005, RESULT-009, RESULT-010, RESULT-006, RESULT-007, RESULT-008 | standard | Not implemented |
 | `mango.results.configure` | Enable or disable privacy-sensitive open estimates | RESULT-002, RESULT-009 | live · security (+ destructive) | Not implemented |
 | `mango.data.export` | Prepare a portable account export | DATA-001, CONT-022, CONT-029 | standard (+ sensitive) | Not implemented |
-| `mango.forms.publish` | Prepare, activate and publish forms, pages and test variants | FORM-001, FORM-002, FORM-003, FORM-004, FORM-005, FORM-009 | standard or external (+ live) (+ commitment) (+ money) | Not implemented |
-| `mango.forms.measure` | Inspect form performance, referral counts and refusal reports | FORM-005, FORM-006, FORM-010 | standard | Not implemented |
+| `mango.forms.publish` | Prepare, activate and publish forms, pages and test variants | FORM-001, FORM-002, FORM-003, FORM-004, FORM-005, FORM-009 | standard or external (+ live) (+ commitment) (+ money) | Partial. Newsletter landing pages with draft, review, publication and removal |
+| `mango.forms.measure` | Inspect form performance, referral counts and refusal reports | FORM-005, FORM-006, FORM-010 | standard | Partial. Retained newsletter captures and distinct confirmed signups per managed page |
 | `mango.forms.referrals` | Configure milestones and fulfill referral rewards | FORM-006 | standard or external (+ money) (+ live) (+ commitment) | Not implemented |
 | `mango.forms.configure` | Configure opt-in modes, abuse controls and intake capacity | FORM-007, FORM-008, FORM-011, FORM-012, FORM-013, CONT-025 | security · live | Not implemented |
 | `mango.segments.manage` | Prepare and evaluate segments, predictions and scores | SEG-001, SEG-002, SEG-003, SEG-004, SEG-005, SEG-006 | standard (+ live) | Partial. Private newsletter segments and counts via `mango.segments.preview`. No flow activation, predictions or score changes. |

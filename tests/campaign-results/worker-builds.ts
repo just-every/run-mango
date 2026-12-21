@@ -5,7 +5,7 @@ import { newsletter } from './agent-newsletter'
 
 // Miniflare enumerates the modules on first bind. Stage both sets of chunks,
 // then swap the entry and shared files on the same D1 and Queue bindings.
-export async function withWorkerBuilds(previous: string, journey) {
+export async function withWorkerBuilds(previous: string, journey, options: {readers?: string[]; challenge?: boolean} = {}) {
   const scratch = scratchDirectory('worker-return')
   await mkdir(scratch, { recursive: true })
   const stage = await mkdtemp(join(scratch, 'dist-'))
@@ -17,13 +17,13 @@ export async function withWorkerBuilds(previous: string, journey) {
     const config = JSON.parse(await readFile(wrangler, 'utf8'))
     for (const db of config.d1_databases) db.migrations_dir = resolve('dist/server', db.migrations_dir)
     await writeFile(wrangler, JSON.stringify(config))
-    await newsletter(['a','b','c','d'].map(name => name + '@example.test'), async site => {
+    await newsletter(options.readers ?? ['a','b','c','d'].map(name => name + '@example.test'), async site => {
       const switchTo = async build => {
         await install(build)
         await site.reopen()
       }
       await journey(site, () => switchTo('dist'), () => switchTo(previous))
-    }, { wrangler })
+    }, { wrangler, challenge: options.challenge })
   } finally {
     await rm(stage, { recursive: true, force: true })
   }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.35 — 2026-12-21
+
+A delegated manager can draft, review, publish and retire a newsletter signup page and count confirmed signups by form. Each operation requires its own scope. Visitor confirmation uses existing mail limits and costs.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.34. Apply 0126 once. Before return, withdraw access, retire every delegated page including held pages and verify closure. Retain 0126, consent, erasures, withdrawals, receipts and queue history. Shared images remain public. Never replay mail.
+
 ## 0.5.34 — 2026-12-21
 
 With explicit preferences:read access, use mango.subscribers.preference to check a known subscriber’s current email list evidence. The owner provides an expiring pair for one agent and sender/topic. A suppression alone cannot establish a personal choice. No result authorizes sending.

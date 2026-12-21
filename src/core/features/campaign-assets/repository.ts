@@ -10,12 +10,16 @@ export function findCampaignAsset(db: D1Database, sha256: string) {
 
 /** Inserts the record once per content hash; a repeat upload keeps the first record. */
 export async function recordCampaignAsset(db: D1Database, asset: CampaignAsset) {
-  const inserted = await db.prepare(`INSERT INTO campaign_assets (id,sha256,content_type,bytes,width,height,source,created_by,created_at)
-    VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(sha256) DO NOTHING`)
-    .bind(asset.id, asset.sha256, asset.contentType, asset.bytes, asset.width, asset.height, asset.source, asset.createdBy, asset.createdAt).run();
+  const inserted = await insertCampaignAsset(db, asset).run();
   const stored = await findCampaignAsset(db, asset.sha256);
   if (!stored) throw new Error('Campaign asset record was not stored.');
   return { asset: stored, created: inserted.meta.changes > 0 };
+}
+
+export function insertCampaignAsset(db: D1Database, asset: CampaignAsset, afterPublication = false) {
+  return db.prepare(`INSERT INTO campaign_assets (id,sha256,content_type,bytes,width,height,source,created_by,created_at)
+    SELECT ?,?,?,?,?,?,?,?,? WHERE ${afterPublication ? 'changes()=1' : '1'} ON CONFLICT(sha256) DO NOTHING`)
+    .bind(asset.id, asset.sha256, asset.contentType, asset.bytes, asset.width, asset.height, asset.source, asset.createdBy, asset.createdAt);
 }
 
 /** One atomic per-asset counter in the database clock's current minute; false once the

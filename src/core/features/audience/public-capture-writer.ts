@@ -1,3 +1,4 @@
+import { landingGuard, type LandingCapture } from './landing-pages/authority';
 import {senderWriteGuard} from '@/core/features/settings/sender-authority';
 import {effectiveRole} from '@/core/features/auth/product-roles';
 import type {SenderWriteAuthority} from '@/core/features/settings/sender-authority';
@@ -12,7 +13,7 @@ import {signupFormCapture, type SignupFormAttribution} from './signup-form-analy
  * writes share the D1 transaction that checks the destination's current state. */
 export function createPublicCaptureWriter(database: Database) {
   const db = database.$client;
-  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPageId?:string}, form?:SignupFormAttribution, referral?:string, signupGuideId?: string) => {
+  return async (evidence: typeof consentEvidence.$inferInsert, destinationHash: string, displayName?: string, captureIp?: string, policy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPage?:LandingCapture}, form?:SignupFormAttribution, referral?:string, signupGuideId?: string) => {
     const {id, contactId, destination} = evidence, now = evidence.createdAt.getTime(), occurred = evidence.occurredAt.getTime();
     const single=evidence.confirmationRequired===false;
     const manual=policy?.mode?.point==='manual' && Boolean(policy.operator) && policy.allowResubscribe===false;
@@ -28,7 +29,7 @@ export function createPublicCaptureWriter(database: Database) {
       AND NOT EXISTS(SELECT 1 FROM contact_email_addresses WHERE email=? AND (channel_status='subscribed' OR (channel_status='suppressed' AND NOT EXISTS(SELECT 1 FROM contact_suppressions WHERE destination_hash=? AND channel='email' AND ${recipientSuppressionSql}))))
       AND NOT EXISTS(SELECT 1 FROM contacts WHERE (email=? OR id IN (SELECT contact_id FROM contact_email_addresses WHERE email=?))
         AND (email_status='subscribed' OR merge_lock IS NOT NULL OR (email_status='suppressed' AND NOT EXISTS(SELECT 1 FROM contact_suppressions WHERE destination_hash=? AND channel='email' AND ${recipientSuppressionSql}))))`;
-    const guard = [id, destinationHash, occurred, destinationHash, occurred, destination, destinationHash, destination, destination, destinationHash];
+    const guard: (string | number | null)[] = [id, destinationHash, occurred, destinationHash, occurred, destination, destinationHash, destination, destination, destinationHash];
     if(manual){
       const restriction=manualEmailEligibility(destination,destinationHash);
       eligible=`NOT EXISTS(SELECT 1 FROM consent_evidence WHERE id=?) AND ${restriction.sql}`;
@@ -49,9 +50,10 @@ export function createPublicCaptureWriter(database: Database) {
       eligible+=` AND ${senderWriteGuard} AND EXISTS(SELECT 1 FROM oa_operators n JOIN operators p ON p.id=n.id LEFT JOIN operator_product_roles r ON r.operator_id=n.id WHERE n.id=? AND n.status='active' AND ${effectiveRole} IN ('owner','admin','manager','author'))`;
       guard.push(actor.sessionId,actor.operatorId,actor.version,Date.now(),actor.operatorId);
     }
-    if (policy?.landingPageId) {
-      eligible += ' AND EXISTS(SELECT 1 FROM signup_landing_pages WHERE id=? AND unpublished_at IS NULL)';
-      guard.push(policy.landingPageId);
+    if (policy?.landingPage) {
+      const page = landingGuard(policy.landingPage);
+      eligible += ' AND ' + page.sql;
+      guard.push(...page.values);
     }
     const isResubscribe = manual ? '0' : `EXISTS(SELECT 1 FROM surviving_opt_outs WHERE destination_hash=? AND channel='email')
       OR EXISTS(SELECT 1 FROM contact_suppressions WHERE destination_hash=? AND channel='email')
@@ -95,9 +97,9 @@ export function createPublicCaptureWriter(database: Database) {
     // Bind the offered guide only when this transaction captured new evidence.
     if (signupGuideId) statements.push(db.prepare(`INSERT INTO signup_guide_requests(consent_evidence_id,guide_id)
       SELECT id,? FROM consent_evidence WHERE id=? AND confirmation_required=1 AND changes()=1`).bind(signupGuideId,id));
-    if (policy?.landingPageId) statements.push(
+    if (policy?.landingPage) statements.push(
       db.prepare('INSERT INTO signup_landing_captures(consent_id,page_id) SELECT id,? FROM consent_evidence WHERE id=? AND changes()=1')
-        .bind(policy.landingPageId,id),
+        .bind(policy.landingPage.id,id),
     );
     else if (referral && !single) statements.push(
       db.prepare(`INSERT INTO subscriber_referrals (evidence_id, referrer_id, referred_id)

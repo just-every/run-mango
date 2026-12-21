@@ -1,4 +1,5 @@
 import { preferenceEvidence } from './preference-evidence';
+import type { LandingCapture } from './landing-pages/authority';
 import type {SenderWriteAuthority} from '@/core/features/settings/sender-authority';
 import type { SignupFormAttribution } from './signup-form-analytics';
 import type {OptInMode} from './opt-in-modes';
@@ -68,7 +69,7 @@ export type ConsentCapture = {
   occurredAt: Date;
   confirmationRequired?: boolean;
   referral?: string;
-  optInPolicy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPageId?:string};
+  optInPolicy?:{mode?:OptInMode;credentialId?:string;allowResubscribe?:boolean;operator?:SenderWriteAuthority;landingPage?:LandingCapture};
   idempotencyKey?: string;
 };
 
@@ -394,7 +395,7 @@ export function createAudienceService(
     if (!publicCapture && input.captureMethod!=='operator-recorded') await repository.setPendingFromEvidence(contact.id, input.channel, input.occurredAt);
     if (!await dispatchAllowed()) return { contact, evidence, confirmation: undefined };
     const sent = await requiredDependencies().confirmationDispatcher.sendConfirmation({ channel: input.channel, destination, token, expiresAt, contactId:contact.id, consentId:evidence.id, ...(input.subscriberCheck ? {subscriberCheck:input.subscriberCheck} : {}) },
-      () => repository.claimConfirmationHandoff(confirmationId, destinationHash, input.channel, publicCapture, destination));
+      () => repository.claimConfirmationHandoff(confirmationId, destinationHash, input.channel, publicCapture, destination, input.optInPolicy?.landingPage));
     if (sent === false) return { contact, evidence, confirmation: undefined };
     await recordHistory(contact.id,'confirmation-handed-off',`${input.channel} confirmation handed to the mail provider; expires ${expiresAt.toISOString()}.`,new Date(),`${evidence.id}_handoff`);
     return { contact, evidence, confirmation: { token, expiresAt } };

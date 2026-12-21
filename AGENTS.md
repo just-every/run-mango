@@ -191,6 +191,10 @@ for the review state, held work and the frozen winner before acting.
 For a known subscriber use [the paired reference handoff](docs/agents.md#check-one-known-subscriber)
 and `mango.subscribers.preference` with explicit `preferences:read`.
 Keep both references private. Never infer permission from the answer.
+For a [newsletter signup page](docs/agents.md#open-a-newsletter-signup-page),
+use `mango.forms.draft`, `mango.forms.review` and `mango.forms.publish`.
+Verify the returned URL anonymously. Use `mango.forms.measure` for confirmed
+signups by form and `mango.forms.unpublish` to retire that publication.
 Use `mango.forms.report` with `forms:read` for signup counts and
 `mango.issues.eligibility` with `reports:eligibility` for first checks.
 Use `mango.issues.cancel` with `campaigns:cancel` for your own schedule.

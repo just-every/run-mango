@@ -1,3 +1,4 @@
+import challengeEdge from '../agent-challenge.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -5,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 // Use the pinned rer conformance host, owner claim and signed Business protocol
 // with the built Worker. Only outbound network requests go to the loopback edge.
-export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler } = {}) {
+export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false } = {}) {
   const root = process.cwd()
   const rer = path => import(pathToFileURL(root + '/node_modules/@runeditrun/rer/' + path + '.mjs').href)
   const { serveHosted } = await rer('cli/hosted-output')
@@ -17,6 +18,11 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
   const claim = JSON.parse(await readFile('rer-setup.json', 'utf8')).steps.find(step => step.type === 'owner-claim')
   const [native] = await verificationSponsors(root, surface.verification)
   const { email, sub } = native
+  // Preserve the unchallenged configuration of the other newsletter fixtures.
+  if (!challenge) {
+    const { TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY, ...bindings } = native.bindings
+    native.bindings = bindings
+  }
   const keys = await ownerKeys(root, native, { email, sub })
   const { issuer, installationId, pair, kid, business } = keys
   const hosted = await serveHosted(root, {
@@ -28,6 +34,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       MANGO_EMAIL_HANDOFFS_PER_MINUTE: '120', MANGO_ALLOWED_LINK_HOSTS: 'shop.example.test',
     },
     async outboundService(req) {
+      if (challenge && new URL(req.url).origin === 'https://challenges.cloudflare.com') return challengeEdge.fetch(req)
       const headers = new Headers(req.headers)
       headers.set('x-edge-original-url', req.url)
       for (const name of ['host', 'transfer-encoding', 'connection', 'content-length', 'accept-encoding']) headers.delete(name)
@@ -47,6 +54,9 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       async reopen() { await hosted.rebind([]) },
       database: async binding => (await hosted.preparation()).database(binding),
       read: path => request(origin + path, { headers: { Cookie: cookie } }),
+      async ownerForm(path, body) {
+        return request(origin + path, { method: 'POST', body, headers: { Origin: origin, Cookie: cookie } })
+      },
       async api(path, method = 'GET', body) {
         const response = await request(origin + path, { method, body: JSON.stringify(body), headers: {
           Origin: origin, 'CF-Connecting-IP': '192.0.2.61', 'Content-Type': 'application/json',
@@ -105,6 +115,10 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       revokeConsent: () => protocol.adopt(protocol.document, {
         revision: protocol.revision, revoked: { agents: [], consents: [protocol.consent] },
       }),
+      async otherAgent(name, args, scope) {
+        const token = await accessToken(protocol, { scope, act: { sub: randomUUID(), name: 'Other agent', specialist: surface.specialist } })
+        return protocol.tool(name, args, { token })
+      },
       async status(name, args, scope) {
         return (await protocol.tool(name, args, { token: await accessToken(protocol, { scope }) })).status
       },
