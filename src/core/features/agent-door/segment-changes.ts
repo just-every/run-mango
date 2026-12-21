@@ -5,12 +5,13 @@ import { ToolRefusal, type ToolContext, type UndoContext } from '../../../vendor
 import { latestSegmentReceipt, savedSegmentColumns, segmentWrite, type SavedSegment, type SegmentDefinition } from '../audience/segment-store'
 import { withErasureWriteFence } from '../audience/erasure/write-fence'
 import { segmentAuthority, segmentInstallation } from './segment-authority'
+import { latestHandover, permitsHandover, type HandoverScope } from './segment-handover'
 import { checkedDefinition } from './segment-definition'
 
 type Steward = { agent: string; sponsor: string; business: string; installation: string }
-type Receipt = { steward: Steward; before: SegmentDefinition | null; digest: string }
+type Receipt = { handoverId?: string; steward: Steward; before: SegmentDefinition | null; digest: string }
 type Entry = { id: string; occurred_at: number; detail_json: string }
-type RecordState = { id: string; revision: string; at: number; steward: Steward; current: SavedSegment | null; before: SegmentDefinition | null }
+export type SegmentRecord = { editedUnder?: string; id: string; revision: string; at: number; steward: Steward; current: SavedSegment | null; before: SegmentDefinition | null }
 
 export function segmentConflict() {
   return new ToolRefusal('revision_conflict', 'This segment is missing, belongs to another agent, or has changed.',
@@ -22,7 +23,7 @@ export function segmentConflict() {
 const fingerprint = (id: string, current: SavedSegment | null, before: SegmentDefinition | null) =>
   sha256(stableJson({ id, current, before }))
 
-export async function managedSegment(platform: Platform, ctx: ToolContext | UndoContext, id: string): Promise<RecordState> {
+export async function segmentRecord(platform: Platform, id: string): Promise<SegmentRecord> {
   const db = platform.database.$client
   const [receipts, segments] = await db.batch([
     db.prepare(`SELECT id,occurred_at,detail_json FROM lifecycle_audit_entries WHERE id=(${latestSegmentReceipt})`).bind(id),
@@ -31,18 +32,33 @@ export async function managedSegment(platform: Platform, ctx: ToolContext | Undo
   const entry = receipts.results[0] as Entry | undefined
   const current = (segments.results[0] as SavedSegment | undefined) ?? null
   if (!entry) throw segmentConflict()
-  const { steward, digest, before } = JSON.parse(entry.detail_json) as Receipt
+  const { steward, digest, before, handoverId } = JSON.parse(entry.detail_json) as Receipt
   const paired = await segmentInstallation(platform)
-  if (!steward || !paired || (!current && !before) || steward.business !== paired.business || (ctx.agent && (steward.agent !== ctx.agent.id || steward.sponsor !== ctx.person.id))
+  if (!steward || !paired || (!current && !before) || steward.business !== paired.business
     || steward.installation !== paired.installation || digest !== await fingerprint(id, current, before)) throw segmentConflict()
-  return { id, revision: entry.id, at: entry.occurred_at, steward, current, before }
+  return { id, revision: entry.id, at: entry.occurred_at, steward, current, before, editedUnder: handoverId }
+}
+
+export async function managedSegment(platform: Platform, ctx: ToolContext | UndoContext, id: string,
+  handover?: unknown, scope?: HandoverScope) {
+  const record = await segmentRecord(platform, id)
+  if (!ctx.agent) return record
+  if (record.steward.sponsor !== ctx.person.id) throw segmentConflict()
+  if (handover === undefined) {
+    if (record.steward.agent !== ctx.agent.id) throw segmentConflict()
+  } else if (typeof handover !== 'string' || !await permitsHandover(platform, record, handover, ctx, scope)) {
+    throw segmentConflict()
+  }
+  return record
 }
 
 export async function changeSegment(platform: Platform, ctx: ToolContext | UndoContext,
-  target: { id: string; revision: string } | null, change: SegmentDefinition | 'retire' | 'reverse') {
+  target: { id: string; revision: string; handoverId?: string } | null, change: SegmentDefinition | 'retire' | 'reverse') {
   const db = platform.database.$client
   return withErasureWriteFence(db, async () => {
-    const prior = target && await managedSegment(platform, ctx, target.id)
+    const handoverId = target?.handoverId
+    const prior = target && await managedSegment(platform, ctx, target.id, handoverId, 'segments:write')
+    if (handoverId && (change === 'retire' || (change === 'reverse' && prior?.editedUnder !== handoverId))) throw segmentConflict()
     if (prior?.revision !== target?.revision || (prior && !prior.current && change !== 'reverse')) throw segmentConflict()
     let steward = prior?.steward
     if (!steward) {
@@ -58,11 +74,15 @@ export async function changeSegment(platform: Platform, ctx: ToolContext | UndoC
     const current = next && { id, ...next, createdAt: expected?.createdAt ?? at, updatedAt: at }
     const before = expected ? { name: expected.name, inclusionRuleJson: expected.inclusionRuleJson, exclusionRulesJson: expected.exclusionRulesJson } : null
     const revision = crypto.randomUUID()
-    const detail = { steward, before, digest: await fingerprint(id, current, before), previous: prior?.revision,
+    const detail = { steward, before, handoverId, digest: await fingerprint(id, current, before), previous: prior?.revision,
       reversed: change === 'reverse', approvedBy: 'approvers' in ctx ? ctx.approvers.map(person => person.id) : [] }
     const action = !current ? 'retired' : expected ? 'edited' : prior ? 'restored' : 'created'
     const operation = 'operationId' in ctx ? ctx.operationId : revision
     const authority = segmentAuthority(platform, ctx, steward.business, prior?.id)
+    if (handoverId) {
+      authority.sql += ` AND (${latestHandover})=? AND (${latestSegmentReceipt})=? AND created_by=?`
+      authority.bindings.push(id, handoverId, id, prior!.revision, 'agent:' + steward.agent)
+    }
     const batch = ctx.agent ? nativeBatch(ctx) : db.batch.bind(db)
     const [written] = await batch([
       segmentWrite(db, id, next, at, { authority,

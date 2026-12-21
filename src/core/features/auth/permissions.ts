@@ -63,7 +63,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (/^\/api\/settings\/properties(?:\/|$)/.test(p))return 'integration.manage';
   if (/^\/api\/contacts\/[^/]+\/properties$/.test(p))return 'integration.manage';
   if (read&&/^\/api\/contacts\/[^/]+\/personalisation$/.test(p))return 'contact.unmasked';
-  if (p === '/api/settings/welcome' || p === '/api/settings/welcome-readers' || p === '/api/settings/campaign-approval') return 'campaign.approval-policy';
+  if (p.startsWith('/api/settings/segment-handover/') || p === '/api/settings/welcome' || p === '/api/settings/welcome-readers' || p === '/api/settings/campaign-approval') return 'campaign.approval-policy';
   if (read && p === '/api/campaign-approval-requests') return 'campaign.approve';
   if (p === '/api/settings/link-hosts') return 'campaign.approve';
   if (p === '/api/settings/global-holdout') return 'holdout.manage';

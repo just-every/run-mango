@@ -94,8 +94,10 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
         const { grant, revoke } = await revocableAccess(protocol, scope)
         return { revoke, call: (name, args, requestState) => protocol.tool(name, args, { ...grant, requestState }) }
       },
-      async delegate(scope) {
-        const grant = { token: await accessToken(protocol, { scope }) }
+      async delegate(scope, { separateAgent = false } = {}) {
+        const identity = separateAgent ? { consent: randomUUID(),
+          act: { sub: randomUUID(), name: 'Weekend editor', specialist: surface.specialist } } : {}
+        const grant = { token: await accessToken(protocol, { scope, ...identity }) }
         return (name, args) => protocol.tool(name, args, grant)
       },
       async tools(scope) {

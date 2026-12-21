@@ -1,3 +1,4 @@
+import { verifyHandover } from './fixtures/segment-handover.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
@@ -158,4 +159,5 @@ test('one Business delegation, exact segment changes and retained reversals acro
   assert.equal((await c.decideApproval(waiting)).body.approval.state, 'refused')
   assert.equal((await staff()).length, 2)
   assert.deepEqual(await changes(), retained)
+  await verifyHandover(t, { create, edit, definition, approval })
 })

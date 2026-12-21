@@ -182,6 +182,10 @@ approval checks. For [managed newsletter segments](docs/newsletter-segments.md),
 use `mango.segments.preview` and `mango.segments.manage` with `segments:read`
 and `segments:write`. Keep `campaigns:write` and `campaigns:read` for the draft
 and review. Pass the inspected segment revision when copying its rules.
+For [another agent’s segment](docs/newsletter-segments.md#hand-one-segment-to-another-agent),
+give the sponsor your proposal preview decision ID. Use the owner’s
+`handover_id` with the same consent and `segments:read` on preview, edit and
+draft. Never assume a matching sponsor transfers access.
 Commit separately with `mango.issues.schedule`
 and `campaigns:send` for ordinary email. For saved subject tests or
 retrospective review use [explicit delegation](docs/agents.md#delegate-a-subject-test-or-allow-retrospective-review)

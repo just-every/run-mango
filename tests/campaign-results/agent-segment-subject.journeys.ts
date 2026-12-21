@@ -82,6 +82,26 @@ async function verifyAssignments(site, upgrade?, rollback?) {
   expect(await save(undo)).toEqual(restored)
   expect(await preview()).toMatchObject({ revision: restored.revision, eligible_count: 4 })
   await check()
+  // The second agent changes live membership and copies only the new
+  // revision to a private issue. All four approved assignments stay frozen.
+  const editor = await site.delegate('segments:read segments:write campaigns:write', { separateAgent: true })
+  const proposed = await editor(inspect, { definition: edit.definition })
+  const path = '/api/settings/segment-handover/' + segment_id
+  const setting = await site.api(path)
+  const choice = await site.api(path, 'PUT', { list: 'newsletter', revision: restored.revision,
+    expectedId: setting.expectedId, decisionId: proposed.decision.id })
+  const handover_id = choice.expectedId
+  const shared = { segment_id, handover_id }
+  const initial = (await editor(inspect, shared)).result.structuredContent
+  expect(initial).toMatchObject({ revision: restored.revision, eligible_count: 4, consent_scope_matches: true })
+  const changedByEditor = (await editor(manage, { ...edit, revision: initial.revision, handover_id, ...fresh() })).result.structuredContent
+  const latest = (await editor(inspect, shared)).result.structuredContent
+  expect(latest).toMatchObject({ revision: changedByEditor.revision, eligible_count: 0 })
+  const privateDraft = (await editor('mango.issues.draft', { audience_id: segment_id, handover_id,
+    segment_revision: latest.revision, subject: 'Next issue', body_html: '<p>Next week</p>', ...fresh() })).result.structuredContent
+  expect(privateDraft).toMatchObject({ state: 'draft', scheduled_at: null, audience: { id: segment_id, eligible_count: 0 } })
+  expect(privateDraft.campaign_id).not.toBe(campaign_id)
+  await check()
 
   await site.optOut(readers[0])
   const reports = await test.step('Withdraw, swap and erase outside evidence after opt-out', copies.withdrawAndReplace)
