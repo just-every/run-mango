@@ -26,7 +26,7 @@ export async function queueInstallation(t) {
   const config = JSON.parse(await readFile('dist/server/wrangler.json', 'utf8'));
   const rules = config.rules.map(({ type, globs }) => ({ type, include: globs }));
   let outbound = 0;
-  const options = miniflare.convertV4MiniflareOptions({
+  const fixture = {
     host: '127.0.0.1', port: 0, cf: false,
     workers: [{ name: 'ingress', modules: true, serviceBindings: { APP: 'app' },
       script: `export default { fetch(request, env) {
@@ -47,7 +47,8 @@ export async function queueInstallation(t) {
       },
       outboundService() { outbound++; throw new Error('Unexpected outbound request'); },
     }],
-  });
+  };
+  const options = miniflare.convertV4MiniflareOptions(fixture);
   const worker = new miniflare.Miniflare(options);
   t.after(async () => {
     await worker.dispose();
@@ -83,7 +84,16 @@ export async function queueInstallation(t) {
   const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
     person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() });
   const trust = { issuer, installationId, appOrigin: origin, publicKeys: { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) } };
-  return { protocol, database, trust, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
+  // The segment return drill replaces only the built Worker on this same installation.
+  async function returnTo(build) {
+    const server = resolve(build, 'server');
+    const previous = JSON.parse(await readFile(resolve(server, 'wrangler.json'), 'utf8'));
+    const modules = await productionModules(resolve(server, previous.main),
+      previous.rules.map(({ type, globs }) => ({ type, include: globs })), miniflare);
+    const workers = fixture.workers.map(w => w.name === 'app' ? { ...w, ...modules } : w);
+    await worker.setOptions(miniflare.convertV4MiniflareOptions({ ...fixture, workers }));
+  }
+  return { protocol, database, trust, returnTo, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
 }
 
 // Change both the sponsor and the named reviewer. A sponsor can read an

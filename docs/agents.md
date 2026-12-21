@@ -55,6 +55,8 @@ delegated path for an eligible issue.
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
 | `mango.newsletter.report` | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
+| `mango.segments.preview` | `segments:read` | Inspect a managed segment or count a proposal | standard | SEG-001, SEG-002, AUD-002 |
+| `mango.segments.manage` | `segments:write` | Create, edit, retire or reverse a managed segment | standard | SEG-001, SEG-002, SURFACE-002 |
 | `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
 | `mango.issues.schedule` | `campaigns:send` | Approves and schedules a reviewed issue | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -65,6 +67,9 @@ delegated path for an eligible issue.
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 
 <!-- Tool table generated from agent-surface.json. -->
+
+See [Prepare a newsletter audience](newsletter-segments.md) for one manager
+grant, a worked segment, copied draft rules, consent checks and reversal.
 
 ## Check signups and workload
 

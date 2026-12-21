@@ -178,7 +178,11 @@ sign-in and keep credentials and private contact data out of source and logs.
 Keep `agent-surface.json` aligned with the scope and effect of the native
 operation. The newsletter tools use the desk's native services. Reports
 return counts, drafting has no delivery authority, and review runs the
-approval checks. Commit separately with `mango.issues.schedule`
+approval checks. For [managed newsletter segments](docs/newsletter-segments.md),
+use `mango.segments.preview` and `mango.segments.manage` with `segments:read`
+and `segments:write`. Keep `campaigns:write` and `campaigns:read` for the draft
+and review. Pass the inspected segment revision when copying its rules.
+Commit separately with `mango.issues.schedule`
 and `campaigns:send` for ordinary email. For saved subject tests or
 retrospective review use [explicit delegation](docs/agents.md#delegate-a-subject-test-or-allow-retrospective-review)
 and the separate `mango.issues.delegate` tool with `campaigns:delegate`.

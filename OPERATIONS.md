@@ -246,6 +246,33 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Delegated segments and return to v0.5.31
+
+The [manager guide](docs/newsletter-segments.md) covers reversal of one
+segment. Use the current revision. Review Undo and `action: reverse` both
+record a new version. Neither edits campaign copies, changes permission
+nor restarts delivery. If staff took over, reconcile on the Audience desk.
+Do not replay a write to investigate an uncertain outcome.
+
+For a Worker return, follow [Hosted Worker recovery](#hosted-worker-recovery)
+first. Pause new work, decline pending segment requests and settle open
+reviews while the segment tools are still present. Reconcile campaign
+commitments separately. Keep the serving data, grant and decision history,
+opt-outs, erasure receipts and queues. No migration or downgrade SQL is
+needed for this change. Never restore earlier data to reverse a rule edit.
+
+The original 0.5.31 Worker reads active segments and the copied rules in
+drafts. It lacks both segment tools and their review Undo. Retired segments
+stay off the desk. Keep their IDs and receipts. After returning forward,
+inspect the current rules, confirm the same Business and live authority,
+then review every affected draft before any separate approval. A staff edit
+or deletion while on the older Worker invalidates the previous agent
+revision. Keep it with staff. The local drill covers the pinned parent only.
+Hold segment-based draft changes on .31. It can ignore segment_revision
+and copy different rules. Refresh discovery after each switch. Compare
+saved subject tests, assignments, winner and handoff records. Keep the
+original keys and never replay delivery to recover a missing reply.
+
 ### Subject test drafts and return to v0.5.30
 
 Follow [Hosted Worker recovery](#hosted-worker-recovery) first. Quiesce

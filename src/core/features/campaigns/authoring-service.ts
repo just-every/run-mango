@@ -4,6 +4,7 @@ import { savedEmailSize } from './saved-email-size';
 import { normalizeAuthoredContent } from './authoring-content';
 import { createCampaignReuseService } from './reuse-service';
 import { computeProposalForecast } from '@/core/features/proposals/forecast';
+import { emailConsentScope } from '../lifecycle/email-consent-scope';
 import { evaluateAudience } from '@/core/features/lifecycle/evaluate-audience';
 import { signalStarters } from './signal-starters';
 import type { Platform } from '@/core/shared/platform';
@@ -51,7 +52,7 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       return repository.transition(id,'dismissed',operatorId,reason,new Date());
     },
     adopt: (id: string, operatorId: string) => adoptProposal(platform.database, id, operatorId, defaults(),{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true}),
-    async audience(draft: {campaignId?:string;messageCategory?:string; senderName?:string; dormancyPolicyJson?:string; inclusionRuleJson:string; exclusionRulesJson:string; channels:('email'|'sms')[]; stepCounts?:{email:number;sms:number}}) {
+    async audience(draft: {campaignId?:string;messageCategory?:string; senderName?:string; dormancyPolicyJson?:string; inclusionRuleJson:string; exclusionRulesJson:string; channels:('email'|'sms')[]; stepCounts?:{email:number;sms:number}}, includeConsentScope = false) {
       const unavailableCounts = {candidateCount:null, excludedCount:null, eligibleCount:null, channelCounts:null};
       const channels = [...new Set(draft.channels)];
       // Existing channel-only API clients request one step for each selected channel.
@@ -67,6 +68,9 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       }
       const candidateCount=audience.candidateCount??audience.candidates.length;
       return {status:'ok',asOf:audience.asOf,candidateCount,excludedCount:candidateCount-candidates.length,eligibleCount:candidates.length,
+        ...(includeConsentScope && draft.senderName && draft.messageCategory ? {
+          consentScopeMatches: emailConsentScope(candidates, { senderName: draft.senderName, messageCategory: draft.messageCategory }).passed,
+        } : {}),
         channelCounts:channels.map(channel=>({channel,stepCount:stepCounts[channel],eligibleContactCount:candidates.filter(candidate=>candidate.channels[channel]).length,recipientStepCount:candidates.filter(candidate=>candidate.channels[channel]).length*stepCounts[channel]})),
         exclusions:[...exclusionCounts].map(([reason,count])=>({reason,count}))};
     },

@@ -6,7 +6,7 @@ export function issueReview(desk: () => NewsletterDesk) {
   return defineTool({
     name: 'mango.issues.review',
     title: 'Review what stops a send',
-    description: 'Read a draft’s saved issue and audience, even without a send time. audience.selection_recorded tells you whether an audience ID was saved on this revision. For a signup cohort, audience.signup_cohort records the exact list, source, confirmation method and UTC window. Audience counts show the candidates, exclusions and eligible email contacts; counts are null if the audience cannot be evaluated. '
+    description: 'Read a draft’s saved issue and audience, even without a send time. audience.selection_recorded tells you whether an audience ID was saved on this revision. For a signup cohort, audience.signup_cohort records the exact list, source, confirmation method and UTC window. For a saved segment, audience.rules_changed means the draft still uses an earlier copy. Audience counts show the candidates, exclusions and eligible email contacts; counts are null if the audience cannot be evaluated. '
       + 'For subject_test, sample rounds down from eligible email readers. audience_sufficient requires at least one per subject. Check the remainder, tracking, cutoff_if_approved_now and default_subject. A null count is unknown. '
       + 'draft_receipts compares recent agent saves with the current proposal (unchanged, superseded or unknown). '
       + 'Run the owner’s approval checks and read each blocker with its next step, advisories and how many checks passed. '

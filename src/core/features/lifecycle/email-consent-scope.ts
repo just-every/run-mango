@@ -1,7 +1,7 @@
 import type { CampaignRevisionSnapshot, FrozenCandidate } from './types';
 
 /** Match one complete recorded scope; never combine the sender and category of different consents. */
-export function emailConsentScope(candidates: FrozenCandidate[], revision: CampaignRevisionSnapshot['revision']) {
+export function emailConsentScope(candidates: FrozenCandidate[], revision: Pick<CampaignRevisionSnapshot['revision'], 'messageCategory' | 'senderName'>) {
   const mismatches = candidates.flatMap(candidate => {
     const email = candidate.channels.email;
     if (!email) return [];

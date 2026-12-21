@@ -102,6 +102,12 @@
           "source": "docs/agents.md",
           "label": "Connect a company agent",
           "description": "Pair Mango with a Business and read setup readiness through its agent door."
+        },
+        {
+          "slug": "newsletter-segments",
+          "source": "docs/newsletter-segments.md",
+          "label": "Prepare a newsletter audience",
+          "description": "Preview a dynamic segment, use it in a private draft and verify or reverse a rule change."
         }
       ]
     }

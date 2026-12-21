@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.32 — 2026-12-21
+
+Managers can preview, save, edit, retire and reverse dynamic newsletter segments. Copy a specific revision into a private draft. Later rule changes leave approved audiences, subject test samples and remainders intact. Existing consent and delivery checks still apply.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.31. No migration follows 0123. Settle pending segment decisions and reviews before return. Preserve current storage, restrictions, receipts, queues and frozen assignments. Hold segment edits on .31 because it can ignore segment_revision. Never replay a send.
+
 ## 0.5.31 — 2026-12-20
 
 Managers can propose, replace or remove a subject test with mango.issues.draft. Omission preserves a saved test. Check the sample, remainder, click rule, fallback and estimated cutoff with mango.issues.review. Tracking and scheduling stay separate.

@@ -264,3 +264,55 @@ review with native checks on the same revision for seven eligible readers.
 The two-build drill retains a native test through both switches, compares
 receipts and keys and verifies a conflict on the older Worker. No delivery
 is attempted for these drafts. See [return precautions](OPERATIONS.md#subject-test-drafts-and-return-to-v0530).
+
+## Delegated newsletter segments
+
+Candidate preparation, 2026-12-21 00:09:45 UTC (`date -u`). Save the unmodified
+production `dist` of `aefd3153caa3013c704f5a3ec1e675af61282917` outside
+the checkout. Use Node 22.20.0, pnpm 10.12.4 and the frozen install for both
+builds. Run from the candidate root.
+
+```sh
+pnpm run build
+pnpm run typecheck
+pnpm run integration:check
+pnpm run source:check
+pnpm run check --profile first-party
+node src/base/contract-docs.mjs check
+node --test operations/agent-segments.test.mjs operations/agent-discovery.test.mjs operations/agent-queues.test.mjs
+pnpm run test:campaign-results agent-segments.journeys.ts agent-subject-draft.journeys.ts agent-segment-subject.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/original/dist pnpm run test:campaign-results agent-segment-subject.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/original/dist node --test operations/segment-return.mjs
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+git diff --check
+```
+
+The HTTP journeys use the built Worker, private disposable D1 and signed
+synthetic Business access. The campaign case uses the test runner without
+a browser. Ten synthetic contact records and an existing sender observation
+supply the starting facts. Provider and DNS reads terminate at a loopback
+edge. The separate scheduling authority commits only a future revision.
+Check both the public approval evidence and the actual frozen recipient
+rows, then cancel with no handoff. The return drill switches Worker modules
+on the same storage and verifies the copied draft, replay, reversal,
+retained reviewer Undo after an interrupted review and a
+staff edit across builds.
+
+In this drill eight readers matched the inclusion group and seven remained
+after the explicit exclusion. Three passed the email estimate. A consent
+category mismatch blocked approval. After that reader opted out, two
+qualified. Swapping one qualifying reader for another invalidated the
+previous review at the same count. After opt-out and erasure, one qualified.
+Editing the segment and restoring a match raised the preview to three.
+The approved population stayed at one across restart with zero attempts.
+
+The combined journey uses four confirmed synthetic signups and a future
+delegated test. Compare the report and exact recipient rows before and
+after narrowing to pending readers, collecting the edit receipt, reversing
+and cancelling. With MANGO_PREVIOUS_DIST it also checks the two sample
+assignments and two waiting readers on .31 and again on .32. Only local
+edge fixtures receive signup and sender confirmations.
+
+These checks cannot prove production capacity, hosted recovery, the next
+integrated release, real permissions, Cron latency or provider delivery.
+The offline Base check covers recorded bytes.
