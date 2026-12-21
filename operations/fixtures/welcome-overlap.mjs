@@ -13,7 +13,7 @@ const withheld = (answer, args, code) =>
 const day = 86400000, windowMs = 6 * 3600000;
 
 // Populated history only. Neither activate a series nor run the scheduler.
-async function populate(db, c, start, { offsets = [15_000, 75_000], members = readers, settled = false } = {}) {
+async function populate(db, c, start, { offsets = [15_000, 75_000], members = readers, settled = false, past = 0 } = {}) {
   const at = start - day - 60_000, end = at + 30 * day;
   const owner = await db.prepare('SELECT sponsor FROM agent_door_agents WHERE id=?').bind(c.agentId).first('sponsor');
   const sql = (query, ...args) => db.prepare(query).bind(...args);
@@ -23,8 +23,10 @@ async function populate(db, c, start, { offsets = [15_000, 75_000], members = re
       ('choice','choice','setting','welcome','welcome.delegation','operator',?,?,?,?)`,
       owner, JSON.stringify({ business: c.business }), at, at),
   ];
-  for (const flow of ['earlier', 'current']) {
-    const old = flow === 'earlier', decision = 'activation-' + flow;
+  // Extra settled runs let one selected reader exceed the per-read history window.
+  for (const flow of ['earlier', 'current', ...Array.from({ length: past }, (_, i) => 'past-' + i)]) {
+    const archived = flow.startsWith('past-');
+    const old = flow !== 'current', decision = 'activation-' + flow;
     writes.push(
       sql('INSERT INTO flow_draft_revisions VALUES (?,?,?,?,?)', flow, flow, '{}', owner, at),
       sql(`INSERT INTO agent_door_audit(id,at,agent,classes,row) VALUES (?,?,?,'[]',?)`,
@@ -44,7 +46,8 @@ async function populate(db, c, start, { offsets = [15_000, 75_000], members = re
           VALUES (?,?,1,'email','UTC',?,?,?,?)`, key, key, at, end, at, at),
         sql('INSERT INTO welcome_nodes VALUES (?,?,?,?,?)', key, flow, step, step === 1 ? 0 : 24, day));
       for (const [index, id] of members.entries()) {
-        const queued = step === 2 && !settled, unknown = old && !settled, copy = key + '-' + id;
+        if (archived && id !== 'boundary') continue;
+        const queued = step === 2 && !settled, unknown = old && !archived && !settled, copy = key + '-' + id;
         const due = start + offsets[index] - (old ? 2 * day : step === 2 ? 0 : day);
         writes.push(sql(`INSERT INTO recipient_steps
           (id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,destination,idempotency_key,
@@ -57,8 +60,9 @@ async function populate(db, c, start, { offsets = [15_000, 75_000], members = re
           unknown || queued ? null : due + 2, unknown || queued ? null : due + 3, unknown ? due + 4 : null, at, at));
       }
     }
+    if (writes.length >= 80) await db.batch(writes.splice(0));
   }
-  await db.batch(writes);
+  if (writes.length) await db.batch(writes);
 }
 
 const route = '/api/settings/welcome-readers';
@@ -191,8 +195,6 @@ export async function checkWelcomeOverlap(t) {
   assert.deepEqual(await list(access), [tool]);
   const [welcome] = (await c.mcp('tools/list', {}, access)).result.tools;
   assert.deepEqual(welcome.inputSchema.required, ['welcome_ref', 'position']);
-  assert.deepEqual(welcome.inputSchema.properties.position, { type: 'integer', minimum: 1, maximum: 4000 });
-  assert.equal(welcome.outputSchema.oneOf.find(schema => schema.properties.copies).properties.copies.maxItems, 100);
   assert.equal(welcome.annotations.readOnlyHint, true);
   assert.deepEqual(welcome._meta['com.runeditrun/classes'], ['sensitive']);
   const call = (args, options = {}) => c.tool(tool, args, { ...access, ...options });
@@ -435,7 +437,7 @@ async function checkNamedReaders(t) {
   const members = [...readers, 'unnamed', 'boundary'];
   for (const id of members) await seed(id);
   await seed('pending', null);
-  await populate(await database(), c, start, { offsets: [15000, 75000, 45000, 90000], members });
+  await populate(await database(), c, start, { offsets: [15000, 75000, 45000, 90000], members, past: 98 });
   await migrate('0130');
   await migrate('0131');
   const pairPath = path('unnamed').replace('preference-reference', 'welcome-reference');
@@ -462,14 +464,31 @@ async function checkNamedReaders(t) {
   const due = async args => (await read(args)).copies[1].due_at;
 
   const store = await database();
+  const [welcome] = (await c.mcp('tools/list', {}, access)).result.tools;
+  const { maximum, minimum, type } = welcome.inputSchema.properties.position;
+  assert.equal(type, 'integer');
+  const history = welcome.outputSchema.oneOf.find(schema => schema.properties.copies).properties.copies;
   const full = await fullSelection(store);
   const large = await delegate(c, full);
   const clocks = () => Promise.all([1, 100, 101].map(position => due(large(position))));
   const expected = [15000, 90000, 75000].map(offset => iso(start + offset));
   assert.deepEqual(await clocks(), expected);
+  assert.equal(await due(large(minimum)), expected[0]);
+  withheld(await call(large(minimum - 1)), large(minimum - 1), 'invalid_arguments');
+  const crowded = await read(large(100));
+  assert.equal(crowded.truncated, true);
+  assert.equal(crowded.copies.length, history.maxItems);
+  assert.equal(crowded.copies.at(-1).run_state, 'retired');
+  // With just the oldest copy omitted the whole history should fit.
+  await store.prepare(`DELETE FROM recipient_steps WHERE id=(
+    SELECT id FROM recipient_steps WHERE contact_id='boundary' AND id LIKE 'past-%' ORDER BY revision_id DESC LIMIT 1
+  )`).run();
+  const complete = await read(large(100));
+  assert.equal(complete.truncated, false);
+  assert.deepEqual(complete.copies, crowded.copies);
   assert.equal(await due(large(1)), expected[0]);
-  assert.equal((await read(large(4000))).history, 'unknown');
-  withheld(await call(large(4001)), large(4001), 'invalid_arguments');
+  assert.equal((await read(large(maximum))).history, 'unknown');
+  withheld(await call(large(maximum + 1)), large(maximum + 1), 'invalid_arguments');
 
   // Reject even a bad final element without auditing or replacing the prefix.
   for (const [batch, status] of [
@@ -478,15 +497,15 @@ async function checkNamedReaders(t) {
     [[...full.readers.slice(0, -1), 'pending@example.test'], 404],
   ]) assert.equal((await c.personRequest(route, delegation(c, { ...full, readers: batch }))).status, status);
   assert.deepEqual(await clocks(), expected);
-  assert.equal((await read(large(4000))).history, 'unknown');
-  assert.equal(await store.prepare('SELECT count(*) n FROM welcome_readers').first('n'), 4000);
+  assert.equal((await read(large(maximum))).history, 'unknown');
+  assert.equal(await store.prepare('SELECT count(*) n FROM welcome_readers').first('n'), full.readers.length);
 
   await store.prepare("INSERT INTO subscriber_topic_opt_outs VALUES ('boundary','Orchard','newsletter',1)").run();
   await store.prepare("DELETE FROM subscriber_topic_opt_outs WHERE contact_id='boundary'").run();
   await unavailable(large(100));
   assert.equal(await due(large(101)), expected[2]);
   const single = await delegate(c, { ...selection, readers: [selection.readers[1]] });
-  for (const position of [1, 100, 101, 4000]) await unavailable(large(position));
+  for (const position of [1, 100, 101, maximum]) await unavailable(large(position));
   assert.equal(await due(single(1)), expected[2]);
   const withdrawal = await c.personRequest(route, delegation(c, null));
   assert.equal(withdrawal.status, 200);
@@ -494,7 +513,7 @@ async function checkNamedReaders(t) {
   await unavailable(single(1));
   const audit = await store.prepare(`SELECT detail_json FROM lifecycle_audit_entries
     WHERE action='welcome.readers' ORDER BY rowid`).all();
-  assert.deepEqual(audit.results.map(row => JSON.parse(row.detail_json)), [{ readers: 4000 }, { readers: 1 }, { readers: 0 }]);
+  assert.deepEqual(audit.results.map(row => JSON.parse(row.detail_json)), [{ readers: full.readers.length }, { readers: 1 }, { readers: 0 }]);
 
   const select = await delegate(c);
   const a = select(1), b = select(2);

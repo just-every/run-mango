@@ -19,7 +19,7 @@ import { audienceCounts, presetFor, readArchiveParts, reviewArchive, type Archiv
 import { csvRows } from '@/core/features/audience/csv';
 import type { ImportFile } from '@/core/features/audience/import-types';
 import { undoContent, writeContent } from './archive-drafts';
-import { ArchiveRefused, sha256Hex } from './zip-reader';
+import { ArchiveRefused, readZip, sha256Hex } from './zip-reader';
 
 export class ArchiveReviewStale extends Error {}
 export type ArchiveRecord = {
@@ -29,6 +29,7 @@ export type ArchiveRecord = {
 };
 export type UndoSummary = { contacts: { removed: number; kept: Array<{ contactId: string; reason: string }> } };
 const contentPage = 20;
+const archivePage = 50;
 
 /** Archive jobs use preserved undo and keep contacts that existed before them or were mailed since. */
 async function archiveContext(platform: Platform, operatorId: string, request: Request, principalId = operatorId): Promise<D1ImportContext> {
@@ -188,8 +189,18 @@ export function createArchiveService(platform: Platform) {
     },
 
     read: record,
-    async list() {
-      return (await db.prepare('SELECT * FROM move_in_archives ORDER BY created_at DESC LIMIT 50').all<ArchiveRecord>()).results;
+    async originalReport(archive: ArchiveRecord, path: string, ordinal: number) {
+      if (archive.state !== 'applied') return null;
+      const zip = await readZip(await custody(archive), name => name === path);
+      const entry = zip.entries[ordinal];
+      return entry?.path === path ? entry : null;
+    },
+    async list(before?: { createdAt: number; id: string }) {
+      const { results } = await db.prepare(`SELECT * FROM move_in_archives
+        ${before ? 'WHERE (created_at, id) < (?, ?)' : ''}
+        ORDER BY created_at DESC, id DESC LIMIT ?`)
+        .bind(...(before ? [before.createdAt, before.id] : []), archivePage + 1).all<ArchiveRecord>();
+      return { records: results.slice(0, archivePage), hasMore: results.length > archivePage };
     },
     async entries(id: string) {
       return (await db.prepare('SELECT ordinal,path,size,compressed_size,sha256,part,disposition FROM move_in_archive_entries WHERE archive_id=? ORDER BY ordinal').bind(id).all()).results;

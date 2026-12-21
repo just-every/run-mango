@@ -1032,7 +1032,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2012ae7a005ed82f4f43e6a6bc9dd73c6969bd1a4d64a432193e0e927d9c6fcc",
+      "sha256": "5f1b534efa877f7bf9a56ad864d5b5821a41866570010531aebb1a75ba818780",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1148,7 +1148,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "26be7badf0bb4d6e17ae0dd0a8169f5d3be9963fc6449fe0a23ebd3eef8587be",
+      "sha256": "f1a3a2e7bf67319c10b383b67c5da1eb463070135aea840297e96ecd4954b997",
       "executable": false
     },
     "docs/newsletter-segments.md": {
@@ -1844,7 +1844,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "5fda87163cef4064673882bd1ed2332290e99d1fe4d25eaa82d57fbfda59bc36",
+      "sha256": "0ca12425a5d6e3f57ef539d2ed32ed84795c690f5e418b6ddb55c0bf535de4cb",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -1936,7 +1936,7 @@
       "executable": false
     },
     "operations/fixtures/welcome-overlap.mjs": {
-      "sha256": "d01f2d9ba88eebe392318e5f824f2d3edbf3d4460cc99d792272efd96f4eb9ea",
+      "sha256": "edd6ba5da8e01910c3e9c5b2460b849280ca0beb4ccaeb1925a72ab52fe008b5",
       "executable": false
     },
     "operations/mail-off.test.mjs": {
@@ -1952,7 +1952,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "63172014a069443f2e041fba039f17487f7944425427f05d846884cee3aef332",
+      "sha256": "e71da5b4f0d7a2375b2c097744dbe64ed890de38c0c742c23281c07f737d6f06",
       "executable": false
     },
     "playwright.config.js": {
@@ -2044,7 +2044,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ccf67709d71faaedd88c374b15e2681caf22e7fd06a7c8c446b496935a1b97cd",
+      "sha256": "2b7a53f44103e4a2793af52e33138134ec63f476362badc16d1febce61b02b58",
       "executable": false
     },
     "RENDERING.md": {
@@ -2984,7 +2984,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "d872bd05978f5c315d4c08943cab1de36551f828694e95ab7226cc92bf43332f",
+      "sha256": "d903a157a67b986b2cefc41368289ccb02d2bad0df3317249d42b88c297906a9",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -6224,7 +6224,7 @@
       "executable": false
     },
     "src/core/features/move-in/archive-service.ts": {
-      "sha256": "febdc0b023b232f9b7e16c321e05eea2c14d507023697f2a7f64a001619165ec",
+      "sha256": "2bbf1294a8d2d66bced711d44aa36b52df4af23f61f5dd1a1a0d6ed698690ab0",
       "executable": false
     },
     "src/core/features/move-in/brevo-completion.ts": {
@@ -6275,6 +6275,10 @@
       "sha256": "9bd927ddcefdfc5efa149c57ff3a0d48fd1957f7d462be7cd54bbb6a2b4283d8",
       "executable": false
     },
+    "src/core/features/move-in/outside-overlap.ts": {
+      "sha256": "1a30ca322e6f176a5506d01948775c05e1d7f55b9bb5b3f80cc06e6c2695a95c",
+      "executable": false
+    },
     "src/core/features/move-in/restriction-connections.ts": {
       "sha256": "eb9d333b6d3ca9dce7c325d46357bf71ae53ad6d1f2825c17b7ddf6a4799e44a",
       "executable": false
@@ -6288,7 +6292,7 @@
       "executable": false
     },
     "src/core/features/move-in/routes.ts": {
-      "sha256": "2df69b608ef6737a9d520416daed97a5f334a1b6bc25d08f2991008555053370",
+      "sha256": "6b89187e0608e420ba4f9c6a1757ae9e975ff2b81c3bc3f6bb5b5ff80f591ca3",
       "executable": false
     },
     "src/core/features/move-in/schema.ts": {
@@ -10204,7 +10208,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-segment-subject.journeys.ts": {
-      "sha256": "550100ecd09febd3d89b3ccf71b11984807468b8d39409e485b94c144d87ef6d",
+      "sha256": "8c81f40bad1cffd705acefd0786aed6dd67e774bd37eb0ec166210ca11e6d181",
       "executable": false
     },
     "tests/campaign-results/agent-segments.journeys.ts": {
@@ -10333,6 +10337,10 @@
     },
     "tests/campaign-results/forms.rehearsal.ts": {
       "sha256": "83b3b642863f79a03c68098ead7335522a31f4113a907b9916674bfd3d10aa7e",
+      "executable": false
+    },
+    "tests/campaign-results/outside-overlap.ts": {
+      "sha256": "523386955a60ddc0121cd315507ac511adaab02adc25555af7dbf64001aeca7f",
       "executable": false
     },
     "tests/campaign-results/overview-fixture.ts": {
@@ -10928,7 +10936,7 @@
       "executable": false
     },
     "tests/go-live/roles.journeys.ts": {
-      "sha256": "7a9ebfabc080959e6f4ce8f5648e99748cdd6b5671dfdd42e7ec691671cb115f",
+      "sha256": "ef1650eabee04c54244211df9f4ccfdd8a1d62d6be569d36ea62bd83d0b75495",
       "executable": false
     },
     "tests/go-live/saved-report-journey.ts": {
@@ -11600,7 +11608,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "077b7b6ef4940bb9c3df0c823f7515f21681c718f4483bf278db308d6609b085",
+      "sha256": "c493a69a1469a64969b24a898588bc2fcec186db250babf7bd1784a7502c8900",
       "executable": false
     },
     "vite.config.ts": {

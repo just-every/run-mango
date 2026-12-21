@@ -13,9 +13,12 @@ import { normalizeConsent } from './archive-review';
 import { ArchiveReviewStale, createArchiveService, type ArchiveRecord } from './archive-service';
 import { archiveReport } from './archive-report';
 import { copyHistory } from './archive-drafts';
+import { hasPermission } from '@/core/features/auth/permissions';
+import { outsideOverlap, overlapInput } from './outside-overlap';
 import { ArchiveRefused } from './zip-reader';
 
 type RouteContext = Context<{ Variables: AuthVariables }>;
+const archivePagePurpose = 'move-in-archives';
 const megabytes = (bytes: number) => `${Math.round(bytes / 104857.6) / 10} MB`;
 const tooLarge = (size?: number) => ({ error: 'archive_too_large', detail: `${size ? `This archive is ${megabytes(size)}. ` : ''}Mango reads an account export of up to ${megabytes(archiveLimits.archiveBytes)} in one go. Unzip it and import the audience CSV files individually under Import contacts, or export again with a shorter time frame and without the gallery.` });
 
@@ -88,7 +91,28 @@ export function createMoveInRoutes(platform: Platform) {
     const id=context.req.param('id');if(!await platform.database.$client.prepare('SELECT 1 FROM consent_attestations WHERE id=?').bind(id).first())return context.json({error:'not_found'},404);
     await revokeAttestation(platform.database.$client,id,operator.id);return context.json({revoked:true});
   });
-  routes.get('/audience/archives', async context => context.json({ archives: (await Promise.all((await service.list()).map(archive => view(archive, context)))).filter(archive => archive !== null) }));
+  routes.get('/audience/archives', async context => {
+    const query = new URL(context.req.url).searchParams;
+    let before;
+    if (query.size) {
+      const cursor = query.get('cursor');
+      if (query.size !== 1 || !cursor || cursor.length > 512 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(cursor))
+        return context.json({ error: 'invalid_request' }, 400);
+      const position = await platform.publicTokens.verify(cursor, archivePagePurpose).catch(() => null);
+      if (!position) return context.json({ error: 'invalid_request' }, 400);
+      const [createdAt, id] = position.id.split(':');
+      before = { createdAt: Number(createdAt), id };
+    }
+    const { records, hasMore } = await service.list(before);
+    const archives = (await Promise.all(records.map(archive => view(archive, context)))).filter(archive => archive !== null);
+    // Advance past the last scanned row even on an empty page. Encrypt its
+    // position because erasure can hide that archive from the operator.
+    const last = records.at(-1);
+    const nextCursor = hasMore && last ? await platform.publicTokens.issue({
+      purpose: archivePagePurpose, id: `${last.created_at}:${last.id}`, expiresAt: new Date(Date.now() + 86_400_000),
+    }) : null;
+    return context.json({ archives, nextCursor });
+  });
   routes.get('/audience/archives/:id', async context => {
     const archive = await read(context);
     if (!archive) return context.json({ error: 'not_found' }, 404);
@@ -101,6 +125,24 @@ export function createMoveInRoutes(platform: Platform) {
       const archive = await service[action](context.req.param('id'), context.get('operator').id, context.req.raw);
       return archive ? context.json({ archive: await view(archive, context) }) : context.json({ error: 'not_found' }, 404);
     } catch (error) { return context.json({ error: 'archive_conflict', ...importConflict(error, action) }, 409); }
+  });
+  routes.post('/audience/archives/:id/newsletter-overlap', async context => {
+    const operator = context.get('operator');
+    if (!hasPermission(operator.role, 'audience.import') || !hasPermission(operator.role, 'report.read'))
+      return context.json({ error: 'forbidden' }, 403);
+    const parsed = overlapInput.safeParse(await context.req.json().catch(() => null));
+    const id = context.req.param('id');
+    if (!parsed.success || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id) || new URL(context.req.url).search)
+      return context.json({ error: 'invalid_request' }, 400);
+    // Never return parser diagnostics, filenames or original rows.
+    const result = await outsideOverlap(platform, context.req.raw, operator.id, id, parsed.data, async (path, ordinal) => {
+      const archive = await read(context);
+      if (!archive || archive.state !== 'applied' || archive.sha256 !== parsed.data.archiveSha256) return null;
+      const visible = await view(archive, context);
+      if (!visible || (archive.audience_stream && visible.progress.audience?.state !== 'completed')) return null;
+      return service.originalReport(archive, path, ordinal);
+    }).catch(() => null);
+    return context.json(result ?? { status: 'unavailable', matchedRecipients: null });
   });
   routes.get('/audience/archives/:id/report', async context => {
     const archive = await read(context);

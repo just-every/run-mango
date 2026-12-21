@@ -78,24 +78,21 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.39
+## Combined read checks on 0.5.40
 
-The individual rehearsals below used separate synthetic stores and
-different revisions. Some deliberately leave old credentials live or
-omit invalidation to check what a code switch alone can expose. Never
-use those controls as installation instructions. Follow
-[recovery for v0.5.39](OPERATIONS.md#recovery-for-v0539) for all three
-reads, including withdrawal and epoch advance before ingress or
-collection after every restore and return.
+Use adjacent signed .39 (`37149cccc8e576b3987c3b34546200a022b1d40c`)
+for undo. Follow [recovery for v0.5.40](OPERATIONS.md#recovery-for-v0540).
+Historical drills below use other predecessors and some deliberately
+omit invalidation. Keep them separate from this upgrade. Compare both
+migration ledgers through 0131 unchanged. No migration from .39.
 
-Use the signed v0.5.38 predecessor
-`fc571af5bc8d05bcb5229ef4163d696e9c2822fd` directly. It has no welcome
-read. Keep rer 0.2.265, the restore bridge, 0093 before 0127 and the
-0128/0129 holes. On one disposable store, register the manager and issue
-a confirmation pair on .38. Apply unchanged `0130_signup_form_uses.sql`
-then `0131_welcome_readers.sql` once each. Verify the pair still answers,
-old views have NULL epochs, the old form receipt stays unavailable
-and no reader selection exists.
+On a disposable built installation, use the [outside comparison](docs/moving-in.md#check-outside-email-copies-against-a-frozen-newsletter).
+Keep one click fixed and swap the silent copy. Check the exact revision,
+sample and remainder before and after opt-out. Require unknown on zero.
+Apply 51 newer imports and follow private pages to the original ID,
+application time and both digests. Reject a changed cursor. Check partial
+and conflicting reports, undo, erasure, role, Stop and sign-out. Never
+interpret a later observation as evidence known at approval.
 
 With a fresh signup, check the four grants for comparison, welcome,
 confirmation and trace separately. Only the corresponding tool should
@@ -103,17 +100,17 @@ appear. Try each other tool with that grant and require refusal without
 evidence. Keep the preference pair separate too. Follow the
 [named reader checks](#named-welcome-readers). Withdraw all four grants
 and the selection, drain to zero active, queued or uncertain work and
-isolate .38 for native owner inspection only. Follow
+isolate .39 for native owner inspection only. Follow
 [hosted recovery](OPERATIONS.md#hosted-worker-recovery) before any
 hosted action. Repeat withdrawal, verify empty selections and advance
-the epoch on the matched .39 Worker after every restore and return,
+the epoch on the matched .40 Worker after every restore and return,
 before ingress or collection. Verify old approvals and selectors stay
 closed. Under fresh authority check a fresh view without another
 handoff. Verify Stop and count the original attempts.
 
 ## Earlier held newsletter and welcome experiment based on 0.5.38
 
-The combined .39 checks above govern updates and recovery. The earlier
+The combined .40 checks above govern updates and recovery. The earlier
 measurements below include unpublished work absent from signed .38.
 
 Local replay at 2026-12-21T13:13:10Z (`date -u`). The annotated v0.5.38 tag resolves
@@ -221,7 +218,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0539) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0540) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
@@ -451,7 +448,7 @@ refusals may leave decision and usage records. No check can recall a
 dispatched answer or detect an undelivered withdrawal or changes after the
 final relevant snapshot.
 
-During [isolated return](OPERATIONS.md#isolate-delegated-confirmation-reads-and-return-to-v0538)
+During [isolated return](OPERATIONS.md#isolate-delegated-confirmation-reads-and-return-to-v0539)
 only the native landing-page inventory passed ingress. Collection and
 signup returned 503. On the candidate the same live approval gave the same
 receipt without another charge. Recorded POSTs, views, captures and hourly
@@ -1117,9 +1114,9 @@ This local drill provides no hosted recovery or provider evidence.
 ## Named welcome readers
 
 Use the [one-delegation calls](docs/agents.md#delegate-known-readers-once)
-against the built .39 Worker. Keep the unmodified signed .38 build
-(`fc571af5bc8d05bcb5229ef4163d696e9c2822fd`, tree
-`c49cd810f95767c5da68ff72858eccc7f7f704d3`) outside the checkout for
+against the built .40 Worker. Keep the unmodified signed .39 build
+(`37149cccc8e576b3987c3b34546200a022b1d40c`, tree
+`ba6461722d466342078d6938d2636424da2ac5d3`) outside the checkout for
 the [isolated return](OPERATIONS.md#undo-and-return-for-private-welcome-timing).
 Keep [#984 and its audit dependency](#paired-reads-on-the-0536-baseline),
 [#986](#exact-policy-intake), the separate confirmation read, rer 0.2.265
@@ -1132,8 +1129,11 @@ corepack pnpm@10.12.4 run build
 corepack pnpm@10.12.4 run typecheck
 node --test --test-concurrency=1 operations/agent-preference.test.mjs operations/agent-preference-authority.test.mjs operations/agent-discovery.test.mjs
 corepack pnpm@10.12.4 run test:campaign-results welcome-safety.journeys.ts welcome-limits.journeys.ts agent-confirmation.journeys.ts -g 'opt-out, provider suppression|uncertain transport|ordinary campaign|distinguish confirmation handoffs' --workers=1
-MANGO_PREVIOUS_DIST=/absolute/path/to/signed38/dist node --test operations/agent-overlap.rehearsal.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed39/dist node --test operations/agent-overlap.rehearsal.mjs
 ```
+
+The rehearsal name still identifies its historical .38 control. For this
+release verify the supplied build is signed .39 before starting.
 
 The equal-totals journey starts with populated storage through 0127 and
 applies 0130 then 0131. Before the first PUT, require the former owner
@@ -1146,8 +1146,9 @@ zero approvals under standing policy.
 
 In the same journey, select 4,000 readers once. Compare distinct step-two
 times at positions 1, 100 and 101 concurrently, then repeat 1. Confirm
-position 4,000 has unknown history. Reject a 4,001st address, a normalized
-duplicate and a final unconfirmed reader. Check the original reference,
+position 4,000 has unknown history. Verify that 101 recorded copies for
+reader 100 return a truncated history at the advertised per-reader limit.
+Reject a 4,001st address, a normalized duplicate and a final unconfirmed reader. Check the original reference,
 positions and row count again. Turn the newsletter topic off and back on
 for reader 100. Position 100 must stay empty while 101 keeps its time.
 Replace the selection with reader 101 alone and withdraw it. Expect only
@@ -1259,9 +1260,9 @@ the absence of private results in door storage. A failed lookup marked
 For [isolated undo and return](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 use a separate settled store. Retire the original access, withdraw the
 selection and Business consent and check zero outstanding work. Allow
-only the native draft inspection on .38. Require 503 for signup, issuance,
+only the native draft inspection on .39. Require 503 for signup, issuance,
 selection, MCP and collection. Compare recipient clocks, signed heads,
-audit, approvals, usage, runs and facts on the isolated .39 return.
+audit, approvals, usage, runs and facts on the isolated .40 return.
 Advance and verify the epoch before reopening. Repeat withdrawal and
 check old collections and access stay closed. A new selection under a
 different consent must have unknown history. Never switch real work

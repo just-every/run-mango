@@ -88,6 +88,100 @@ All imported HTML is reduced to Mango's restricted email HTML. Document heads, s
 
 After an import, **Download reconciliation report** gives a Markdown file with no secrets. For each audience file, source rows equal created + updated + duplicates + rejected + skipped, and the **Adds up** column says whether they do. The emails CSV and templates follow the same rule. The report also lists the kinds kept as raw source, rows with unresolved consent, every audience row with its outcome, every rejected row with its reason, each history record and draft with its state and, after undo, every contact kept with its reason. Check that each file's source rows match the row count in your own copy of the export.
 
+### Check outside email copies against a frozen newsletter
+
+An Owner or Admin can make this private, read-only comparison in the signed-in
+API. Use one applied ZIP from **Audience → Import contacts**. Import itself
+changes the workspace. Check the preview before importing anything.
+
+The ZIP must contain one imported history row for the outside `campaign_id`
+in the emails CSV and an original `reports/newsletter-copies-v1.json`.
+This is a supplementary Mango format. No provider export is assumed to
+include it. Use only an authorized source record covering silent recipients.
+Never construct rows from clicks, opens, send totals or current membership.
+
+```json
+["garden","spring","2026-12-20T18:00:00.000Z","2026-12-21T18:00:00.000Z",2,[
+  ["c1","email","reader@example.test","2026-12-21T12:00:00Z","accepted"],
+  ["c2","email","silent@example.test","2026-12-21T07:00:00-05:00","accepted"]
+]]
+```
+
+The fields are source account ID, outside campaign ID, period start and end,
+expected distinct copies across all dispositions, then rows. Each row gives
+copy ID, `email`, original destination, occurrence with zone and disposition
+(`accepted`, `rejected` or `unknown`). IDs use 1–80 letters, digits, underscores
+or hyphens. Use ISO seconds with optional 1–3 fractional digits and Z or
+±HH:MM. Period and query bounds require UTC milliseconds, start included
+and end excluded. The period must end by upload. Limits are 1 MiB of UTF-8
+JSON, 5,000 copy rows and 5,000 frozen destinations on one approved single-email
+newsletter. Regular [ZIP limits](#limits-for-a-full-export) apply.
+
+**Keep a private record when the import finishes.** Save the archive's `id`,
+`sha256` (the ZIP digest), `state` and `appliedAt` alongside the reconciliation
+report. The suggested download filename contains the archive ID. The
+report body gives the ZIP digest and imported UTC time. Keep the ID
+separately in case the file is renamed. Save the newsletter campaign and
+approved revision IDs, group, source account, outside campaign ID and
+exact UTC window with the comparison.
+
+1. **Find the original import.** If you lost the ID, start with
+   `GET /api/audience/archives`. The `archives` array shows up to 50 imports,
+   newest first by creation time, with descending ID breaking ties. For each
+   non-null `nextCursor`, pass that value URL-encoded to
+   `GET /api/audience/archives?cursor=VALUE`. Follow it even after a short or
+   empty page because withdrawn records can be hidden. Stop at `null`.
+   Restart from the first page to see newer arrivals or if a cursor expires
+   after 24 hours.
+2. **Verify the application.** Read `GET /api/audience/archives/{id}` with the
+   saved or recovered ID. Match the ZIP digest and application time to the
+   original report's SHA-256 and imported time. The API gives `archive.appliedAt`
+   in Unix milliseconds. Require `state` of `applied` and `undoneAt` of `null`.
+   Filenames can repeat, and applying identical bytes after undo gives a new
+   ID with the same digest. Never substitute another import or reimport to
+   recover the original. If you cannot identify it uniquely, stop.
+3. **Check the newsletter.** Verify the exact approved `revision.id` in
+   `GET /api/campaigns/{campaignId}` against the pair saved at approval.
+   Choose `total` for the whole frozen audience.
+   For a subject test, `sample` and `remainder` refer to the assignments frozen
+   at approval. Neither group reconstructs who was waiting at a past decision
+   or what anyone knew then.
+4. From the same origin, POST JSON to
+   `/api/audience/archives/{id}/newsletter-overlap` with the saved IDs and digest.
+   Keep both request and answer private.
+
+```json
+{
+  "campaignId": "CAMPAIGN_ID", "revisionId": "REVISION_ID", "group": "total",
+  "archiveSha256": "REPLACE_WITH_ZIP_SHA256", "source": "garden", "outsideCampaignId": "spring",
+  "from": "2026-12-20T18:00:00.000Z", "to": "2026-12-21T18:00:00.000Z"
+}
+```
+
+Check the returned `archiveId`, `archiveSha256` and UTC `appliedAt` against
+the verified import. Match `entrySha256` to the original report JSON entry
+in the archive detail. Verify the campaign, revision, group, source, outside
+campaign and requested `from` and `to`. Compare the file's declared `period`
+with that window and check `approvedAt` and `observedAt`.
+
+`observed` counts distinct frozen addresses with accepted copies in the
+window, ignoring case. Identical copies count once. Conflicting copy IDs,
+unknown dispositions, count discrepancies and period gaps leave coverage
+`partial`. Even `as-declared` only describes this file. Unmatched recipients
+stay unresolved. **Zero means unknown and never clears a send.**
+The comparison cannot establish prior knowledge, permission or delivery.
+
+If unavailable, check the IDs, original file and active access. Undo, Business
+Stop or any contact erasure since upload blocks this read because raw reports
+can include people outside the imported audience. Discard old results after
+withdrawal. Recheck only with current authority and valid evidence. Never
+restore erased data or retry a send from this comparison.
+
+**Protect the original ZIP and backups.** Import undo can leave the raw
+report in storage, including silent recipients. Keep archive IDs, cursors,
+reports and copy data private. Block access at every ingress and origin
+during recovery. Retained bytes give no authority to use a withdrawn report.
+
 ### Limits for a full export
 
 One archive is read inside a single Worker request (128 MB memory). These limits come from measuring the reader on generated archives under a capped heap:

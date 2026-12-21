@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test'
 import { error, fresh, newsletter, sendTime } from './agent-newsletter'
 import { delegate, delegated, enable, plan, scope } from './delegation'
+import { checkOutsideStop, compareOutsideCopies } from './outside-overlap'
 import { withWorkerBuilds } from './worker-builds'
 
+const readers = ['a', 'b', 'c', 'd'].map(name => name + '@example.test')
 const manage = 'mango.segments.manage'
 const inspect = 'mango.segments.preview'
 const definition = (value: string) => ({
@@ -12,13 +14,13 @@ const definition = (value: string) => ({
   ] },
 })
 
-test('[SEG-001][EXP-001][AUD-007] changing the segment cannot move a frozen sample or remainder', async () => {
+test('[SEG-001][EXP-001][AUD-007][AUD-005][MOVE-009] compare silent outside copies against the frozen sample and remainder across segment changes', async () => {
   const previous = process.env.MANGO_PREVIOUS_DIST
   if (previous) return withWorkerBuilds(previous, async (site, upgrade, rollback) => {
     await upgrade()
     await verifyAssignments(site, upgrade, rollback)
-  })
-  await newsletter(['a', 'b', 'c', 'd'].map(name => name + '@example.test'), site => verifyAssignments(site))
+  }, { readers })
+  await newsletter(readers, site => verifyAssignments(site))
 })
 
 async function verifyAssignments(site, upgrade?, rollback?) {
@@ -58,11 +60,14 @@ async function verifyAssignments(site, upgrade?, rollback?) {
     expect(site.marketing()).toHaveLength(0)
   }
 
+  const copies = await test.step('Compare silent outside copies with the approved newsletter', () =>
+    compareOutsideCopies(site, proposal, readers[0]))
   const edit = { action: 'edit', segment_id, revision, definition: definition('pending'), ...fresh() }
   await save(edit) // Lost reply. Inspect the surviving version before collecting the receipt.
   const changed = await preview()
   expect(changed).toMatchObject({ eligible_count: 0, definition: edit.definition })
   await check()
+  await copies.checkAssignments()
   if (rollback) {
     await rollback()
     expect(await site.tools('segments:write')).toEqual([])
@@ -77,6 +82,10 @@ async function verifyAssignments(site, upgrade?, rollback?) {
   expect(await save(undo)).toEqual(restored)
   expect(await preview()).toMatchObject({ revision: restored.revision, eligible_count: 4 })
   await check()
+
+  await site.optOut(readers[0])
+  const reports = await test.step('Withdraw, swap and erase outside evidence after opt-out', copies.withdrawAndReplace)
+
   const cancel = { campaign_id, revision_id, ...fresh() }
   const stop = () => site.tool('mango.issues.cancel', cancel, 'campaigns:cancel')
   expect((await stop()).cancelled).toBe(true)
@@ -87,4 +96,5 @@ async function verifyAssignments(site, upgrade?, rollback?) {
   expect((await site.report(campaign_id)).results.cancellation_skips).toBe(4)
   expect(await rows()).toEqual(frozen)
   expect(site.marketing()).toHaveLength(0)
+  await checkOutsideStop(site, reports)
 }
