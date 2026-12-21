@@ -1148,7 +1148,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "84cd6d9298c3be572ca4159f10c439d1ce088f690e618b7de03a92ec92ffaf2b",
+      "sha256": "3621630416208d8bcb7ceb479246160e6a78386f385a58ab7170b28ed9d09843",
       "executable": false
     },
     "docs/newsletter-segments.md": {
@@ -6224,7 +6224,7 @@
       "executable": false
     },
     "src/core/features/move-in/archive-service.ts": {
-      "sha256": "ffcf3e2f4cf2d78414fc557a499eab711cc5722d5d043f79da1cd893041f749a",
+      "sha256": "2bbf1294a8d2d66bced711d44aa36b52df4af23f61f5dd1a1a0d6ed698690ab0",
       "executable": false
     },
     "src/core/features/move-in/brevo-completion.ts": {
@@ -6292,7 +6292,7 @@
       "executable": false
     },
     "src/core/features/move-in/routes.ts": {
-      "sha256": "bd401a5bad705c445ed12caba4b75aca3bf591d41020bab28eb858162d48ec0b",
+      "sha256": "6b89187e0608e420ba4f9c6a1757ae9e975ff2b81c3bc3f6bb5b5ff80f591ca3",
       "executable": false
     },
     "src/core/features/move-in/schema.ts": {
@@ -10340,7 +10340,7 @@
       "executable": false
     },
     "tests/campaign-results/outside-overlap.ts": {
-      "sha256": "03b5151b18a114d38ae6f4835ec7fccd4aee5f37be8ae329f37f6ace31943e0c",
+      "sha256": "523386955a60ddc0121cd315507ac511adaab02adc25555af7dbf64001aeca7f",
       "executable": false
     },
     "tests/campaign-results/overview-fixture.ts": {

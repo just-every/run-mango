@@ -117,13 +117,33 @@ and end excluded. The period must end by upload. Limits are 1 MiB of UTF-8
 JSON, 5,000 copy rows and 5,000 frozen destinations on one approved single-email
 newsletter. Regular [ZIP limits](#limits-for-a-full-export) apply.
 
-1. Get the chosen archive's `id` and `sha256` from `GET /api/audience/archives`.
-   Verify the exact approved `revision.id` in `GET /api/campaigns/{campaignId}`
-   or use the pair saved at approval. Choose `total` for the whole frozen audience.
+**Keep a private record when the import finishes.** Save the archive's `id`,
+`sha256` (the ZIP digest), `state` and `appliedAt` alongside the reconciliation
+report. Save the newsletter campaign and approved revision IDs, group, source
+account, outside campaign ID and exact UTC window with the comparison.
+
+1. **Find the original import.** If you lost the ID, start with
+   `GET /api/audience/archives`. The `archives` array shows up to 50 imports,
+   newest first by creation time, with descending ID breaking ties. For each
+   non-null `nextCursor`, pass that value URL-encoded to
+   `GET /api/audience/archives?cursor=VALUE`. Follow it even after a short or
+   empty page because withdrawn records can be hidden. Stop at `null`.
+   Restart from the first page to see newer arrivals or if a cursor expires
+   after 24 hours.
+2. **Verify the application.** Read `GET /api/audience/archives/{id}` with the
+   saved or recovered ID. Match the ZIP digest and application time to the
+   original report's SHA-256 and imported time. The API gives `archive.appliedAt`
+   in Unix milliseconds. Require `state` of `applied` and `undoneAt` of `null`.
+   Filenames can repeat, and applying identical bytes after undo gives a new
+   ID with the same digest. Never substitute another import or reimport to
+   recover the original. If you cannot identify it uniquely, stop.
+3. **Check the newsletter.** Verify the exact approved `revision.id` in
+   `GET /api/campaigns/{campaignId}` against the pair saved at approval.
+   Choose `total` for the whole frozen audience.
    For a subject test, `sample` and `remainder` refer to the assignments frozen
    at approval. Neither group reconstructs who was waiting at a past decision
    or what anyone knew then.
-2. From the same origin, POST JSON to
+4. From the same origin, POST JSON to
    `/api/audience/archives/{id}/newsletter-overlap` with the saved IDs and digest.
    Keep both request and answer private.
 
@@ -135,12 +155,17 @@ newsletter. Regular [ZIP limits](#limits-for-a-full-export) apply.
 }
 ```
 
+Check the returned `archiveId`, `archiveSha256` and UTC `appliedAt` against
+the verified import. Match `entrySha256` to the original report JSON entry
+in the archive detail. Verify the campaign, revision, group, source, outside
+campaign and requested `from` and `to`. Compare the file's declared `period`
+with that window and check `approvedAt` and `observedAt`.
+
 `observed` counts distinct frozen addresses with accepted copies in the
 window, ignoring case. Identical copies count once. Conflicting copy IDs,
 unknown dispositions, count discrepancies and period gaps leave coverage
 `partial`. Even `as-declared` only describes this file. Unmatched recipients
-stay unresolved. **Zero means unknown and never clears a send.** Check
-`observedAt`, `approvedAt`, `appliedAt` and both hashes before using a result.
+stay unresolved. **Zero means unknown and never clears a send.**
 The comparison cannot establish prior knowledge, permission or delivery.
 
 If unavailable, check the IDs, original file and active access. Undo, Business

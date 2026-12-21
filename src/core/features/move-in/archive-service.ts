@@ -29,6 +29,7 @@ export type ArchiveRecord = {
 };
 export type UndoSummary = { contacts: { removed: number; kept: Array<{ contactId: string; reason: string }> } };
 const contentPage = 20;
+const archivePage = 50;
 
 /** Archive jobs use preserved undo and keep contacts that existed before them or were mailed since. */
 async function archiveContext(platform: Platform, operatorId: string, request: Request, principalId = operatorId): Promise<D1ImportContext> {
@@ -194,8 +195,12 @@ export function createArchiveService(platform: Platform) {
       const entry = zip.entries[ordinal];
       return entry?.path === path ? entry : null;
     },
-    async list() {
-      return (await db.prepare('SELECT * FROM move_in_archives ORDER BY created_at DESC LIMIT 50').all<ArchiveRecord>()).results;
+    async list(before?: { createdAt: number; id: string }) {
+      const { results } = await db.prepare(`SELECT * FROM move_in_archives
+        ${before ? 'WHERE (created_at, id) < (?, ?)' : ''}
+        ORDER BY created_at DESC, id DESC LIMIT ?`)
+        .bind(...(before ? [before.createdAt, before.id] : []), archivePage + 1).all<ArchiveRecord>();
+      return { records: results.slice(0, archivePage), hasMore: results.length > archivePage };
     },
     async entries(id: string) {
       return (await db.prepare('SELECT ordinal,path,size,compressed_size,sha256,part,disposition FROM move_in_archive_entries WHERE archive_id=? ORDER BY ordinal').bind(id).all()).results;

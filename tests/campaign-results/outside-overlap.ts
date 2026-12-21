@@ -16,8 +16,49 @@ async function applyArchive({ api, ownerForm }, bytes: Uint8Array) {
   let { archive } = await upload('archives', preview.fingerprint)
   const root = '/api/audience/archives/' + archive.id
   while (archive.state === 'applying') archive = (await api(root + '/continue', 'POST', {})).archive
-  expect(archive).toMatchObject({ state: 'applied', summary: { engagement: { rows: 1, imported: 1 } } })
+  expect(archive.state).toBe('applied')
   return { root, archive }
+}
+
+async function recoverComparison(site, original) {
+  const path = '/api/audience/archives'
+  const later = async (index: number) => (await applyArchive(site, zip([
+    { name: 'emails.csv', data: 'campaign_id,subject,total_sent\nlater-' + index + ',Market,2' },
+  ]))).archive.id
+  const newer = []
+  for (let i = 1; i <= 49; i++) newer.unshift(await later(i))
+  const full = await site.api(path)
+  expect(full.archives.at(-1).id).toBe(original.archiveId)
+  newer.unshift(await later(50))
+  const first = await site.api(path)
+  expect(first.archives.map(row => row.id)).toEqual(newer)
+  expect(typeof first.nextCursor).toBe('string')
+  expect(full.nextCursor).toBeNull()
+
+  // A new arrival between requests must not shift the boundary.
+  await later(51)
+  const older = path + '?cursor=' + encodeURIComponent(first.nextCursor)
+  expect((await site.request(site.origin + older)).status).toBe(401)
+  expect((await site.read(older + 'x')).status).toBe(400)
+  expect((await site.read(older + '&cursor=again')).status).toBe(400)
+  const page = await site.api(older)
+  expect(page.nextCursor).toBeNull()
+  expect(page.archives).toHaveLength(1)
+  const [found] = page.archives
+  expect(found).toMatchObject({ id: original.archiveId, state: 'applied', sha256: original.archiveSha256,
+    appliedAt: Date.parse(original.appliedAt), undoneAt: null })
+  const root = path + '/' + found.id
+  const detail = await site.api(root)
+  expect(detail.archive).toEqual(found)
+  expect(detail.entries).toContainEqual(expect.objectContaining({
+    path: 'reports/newsletter-copies-v1.json', sha256: original.entrySha256,
+  }))
+  const { campaignId, revisionId, group, source, outsideCampaignId, from, to } = original
+  const recovered = overlapReport(site.ownerForm, root, {
+    campaignId, revisionId, group, source, outsideCampaignId, from, to, archiveSha256: found.sha256,
+  })
+  expect(await recovered.read()).toEqual({ ...original, observedAt: expect.any(String) })
+  return older
 }
 
 function overlapReport(ownerForm, root: string, body) {
@@ -90,6 +131,7 @@ export async function compareOutsideCopies(site, issue, reader: string) {
       ...(rows ? [{ name: 'reports/newsletter-copies-v1.json', data: JSON.stringify(['garden', 'spring', start, to, 2, rows]) }] : []),
     ])
     const { root, archive } = await applyArchive(site, bytes)
+    expect(archive).toMatchObject({ state: 'applied', summary: { engagement: { rows: 1, imported: 1 } } })
     return overlapReport(ownerForm, root, { ...selector, archiveSha256: archive.sha256 })
   }
 
@@ -128,6 +170,7 @@ export async function compareOutsideCopies(site, issue, reader: string) {
   }
 
   async function withdrawAndReplace() {
+    const older = await recoverComparison(site, positive)
     expect(await inside.read()).toMatchObject({ matchedRecipients: 1 })
     await withdrawArchive(site, inside)
     const partial = await checkIncompleteReports()
@@ -140,6 +183,7 @@ export async function compareOutsideCopies(site, issue, reader: string) {
     expect(await site.evidence(issue)).toEqual(before)
 
     await eraseClicker(api, clicker, swapped, partial)
+    expect((await api(older)).archives).toEqual([])
     const other = 'later@example.test'
     const fresh = await importEvidence([['copy-1', 'email', other, at, 'accepted'], silent], from, other)
     expect(await fresh.read()).toMatchObject({ matchedRecipients: 1 })
