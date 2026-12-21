@@ -2896,7 +2896,7 @@
       "executable": false
     },
     "scripts/verification/plan.mjs": {
-      "sha256": "3bb5713284b9735960e7764087f8d39e926639eeab2625ca0b9805e2ad5c01db",
+      "sha256": "516e4230d520ffcefe315ab8352b3a948d02cd9ab6d1ca0524fc569eaf23f46a",
       "executable": false
     },
     "scripts/verification/public-timing.mjs": {
@@ -11336,7 +11336,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "b5d600a9d92dfd552083ebb23ddd84afa72d67311d87aaa44f9d268434a23a87",
+      "sha256": "cfdb5bf0c48076f9fdda0ca272936172b7e563d9b469e2d4604bc2b1f45dc893",
       "executable": false
     },
     "vite.config.ts": {
