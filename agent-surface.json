@@ -358,8 +358,8 @@
       "id": "unavailable-welcome",
       "tool": "mango.subscribers.welcome",
       "args": {
-        "list_ref": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        "subscriber_ref": "BBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+        "welcome_ref": "wr_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "position": 1
       },
       "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "subscriber_welcome" } }]
     },
