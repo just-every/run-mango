@@ -64,8 +64,99 @@ To save, call `mango.segments.manage` with the same `definition` plus top-level
 `segment_id` and `revision`. Call `mango.segments.preview` again with just
 `{"segment_id":"<returned ID>"}`. Check the definition and counts. Staff can
 see this same segment. Existing lists and staff selections remain available
-through `mango.audiences.list`. Only the creating agent under the same sponsor
-and installation can manage its own versions. A staff edit takes precedence.
+through `mango.audiences.list`. The creating agent keeps
+control under the same sponsor and installation. The owner can explicitly
+delegate one segment as described below. A staff edit takes precedence.
+
+## Hand one segment to another agent
+
+Suppose the weekday manager created **Market week**. The weekend editor
+needs to add a guest condition and prepare a private issue. A matching
+name, sponsor or set of scopes does not transfer the segment.
+
+1. The weekend editor uses its own Business grant on the same installation.
+   For this job request `segments:read segments:write campaigns:write`.
+   Add `campaigns:read` for separate draft review. Preview the proposed
+   market definition above with `mango.segments.preview`. Give the
+   sponsoring owner the successful decision ID from
+   `_meta["com.runeditrun/decision"].id` and the agent ID privately.
+   No access credential changes hands.
+2. The owner checks the agent and decision at `/agents`. In
+   **Settings → Newsletter segment handover**, choose Market week by ID.
+   Confirm the creator and current revision. Pick the matching proposal
+   and check the listed actions. Select **Delegate this revision** once.
+   Share the segment ID and handover ID privately with the editor.
+   If the reply is lost, refresh and check recent owner decisions first.
+3. The editor calls `mango.segments.preview` with
+   `{"segment_id":"<market ID>","handover_id":"<handover ID>"}`.
+   Check the rules, exclusions, counts and consent scope. To include guests
+   while retaining the break exclusion, call `mango.segments.manage`.
+
+```json
+{
+  "action": "edit",
+  "segment_id": "<market ID>",
+  "handover_id": "<handover ID>",
+  "revision": "<inspected revision>",
+  "definition": {
+    "name": "Market week",
+    "inclusion": {
+      "version": 1,
+      "operator": "any",
+      "predicates": [
+        {"sourceType":"contact","field":"tags","comparator":"contains","value":"market"},
+        {"sourceType":"contact","field":"tags","comparator":"contains","value":"guest"}
+      ]
+    },
+    "exclusions": [
+      {"version":1,"reason":"Break","predicate":{"sourceType":"contact","field":"tags","comparator":"contains","value":"break"}}
+    ]
+  },
+  "idempotency_key": "weekend-market-edit-1"
+}
+```
+
+Preview again with both IDs. If the returned revision matches the edit
+and the selection is right, call `mango.issues.draft` with the new revision.
+
+```json
+{
+  "audience_id": "<market ID>",
+  "segment_revision": "<new inspected revision>",
+  "handover_id": "<handover ID>",
+  "subject": "Saturday market",
+  "body_html": "<p>The guest stalls open at nine.</p>",
+  "idempotency_key": "weekend-market-draft-1"
+}
+```
+
+Check `state` is `draft`, `scheduled_at` is null and the audience ID and
+eligible count match your intent. Keep the receipt. Review the copy with
+`mango.issues.review` under separate campaign access. For a private
+newsletter draft that already exists, pass its `campaign_id`, the three
+selection fields and a fresh key to change only the audience. The copy
+keeps its rules even when the live segment changes. An empty count is
+possible. No reader list, scheduling or sending right comes with this job.
+
+The original proposal limits the handover. A read-only proposal stays
+read-only. Each use needs the same agent, client, consent, sponsoring owner,
+Business and installation, with current `segments:read` plus the scope for
+that operation. A new short-lived assertion for this grant can continue.
+The company policy and limits still apply. For a held operation, wait for
+the decision at `/agents`. For a lost response follow the recovery steps
+below with the unchanged handover ID. Never assume a refusal means an
+earlier write failed.
+
+The owner can **Withdraw handover** or replace it with another proposal.
+Check the recent decisions and verify the former ID no longer works.
+Withdrawal blocks held work and receipt collection under that ID. It
+leaves previous versions, campaign copies and independent campaign access
+intact. To undo an edit first, the editor can use `reverse` with the same
+handover ID and latest revision only for its own most recent change.
+The creator retains retirement and restoration. A creator change, staff
+edit, review Undo or retirement ends the handover. Restoration does not
+revive it. Pause suspends access. After Stop, consent withdrawal or agent
+revocation, stop work and ask the owner to reconcile the native history.
 
 ## Check the private draft and a change
 

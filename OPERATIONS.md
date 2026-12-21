@@ -276,6 +276,45 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Segment handover and return to v0.5.37
+
+Candidate prepared 2026-12-21 03:38:40 UTC with rer 0.2.262. No migration
+follows 0127. Owner decisions use existing lifecycle audit entries separate
+from segment versions. Review the [manager guide](docs/newsletter-segments.md#hand-one-segment-to-another-agent)
+for withdrawal and reversal of one edit.
+
+Follow [Hosted Worker recovery](#hosted-worker-recovery) first. Pause agents,
+drain requests and reconcile approvals, reviews, private drafts and receipts.
+Withdraw each handover in Settings and withdraw the delegated Business access.
+Record segment IDs, current revisions and outstanding campaign commitments.
+Keep the current database, operator and Business settings, revocations, audit,
+copies, erasures, frozen assignments, queues and provider facts together.
+Never roll back storage or replay deliveries to reverse this change.
+
+Keep .37 isolated behind maintenance controls. It lacks the handover setting
+and can ignore the new argument or use an unversioned audience. Block agent
+traffic and writes. Allow only the authenticated native evidence read needed
+to reconcile the saved segments. Return the .38 Worker, discovery, guide and
+lock together. Check the same segments and copies, recent decisions, Pause,
+Stop and consent before resuming. A retained active handover can work again
+if it was never withdrawn. Verify withdrawal before reopening access.
+
+For a local drill, build the untouched parent
+`6f793e8925fe558f74d9ddad0e0c384fff14fa84` with the pinned tools and save its
+complete dist outside the checkout. Build this candidate and run the following.
+
+```sh
+MANGO_HANDOVER_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test operations/agent-segments.test.mjs
+pnpm run test:campaign-results agent-segments.journeys.ts agent-segment-subject.journeys.ts agent-subject-draft.journeys.ts
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+node scripts/verification/test-budget.mjs
+```
+
+The drill creates the segment on .37, upgrades on the same synthetic storage,
+then returns to .37 with only the owner’s segment read allowed. Back on .38
+it checks the retained receipt, reversal and withdrawal. The subject test
+journey checks all four frozen assignments after a delegated edit.
+
 ### Newsletter comparisons and return to v0.5.36
 
 Comparison update prepared 2026-12-21 02:43:20 UTC. Keep rer 0.2.262 paired with

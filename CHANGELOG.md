@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.38 — 2026-12-21
+
+An owner can hand one newsletter segment to a second company agent for inspection, editing and private drafts. The owner picks a specific Business grant in Settings and can withdraw it there. The creator, previous approvals and copied audiences stay intact. Agent-managed selections require the inspected revision when drafting.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.37. No new migration. Settle pending decisions and withdraw handovers before reversal. Keep agent traffic isolated on .37. Retain 0127, both queues, consent, erasures, audit history, receipts, frozen groups and provider evidence. Never replay mail.
+
 ## 0.5.37 — 2026-12-21
 
 Managers with separate reports:comparison access can compare two approved newsletters during a subject test. See frozen groups, first eligibility checks, frequency exclusions, retries, refusals, uncertain outcomes and unique accepted recipients per revision. The read time, approval and first attempt window distinguish late evidence from original decisions. Gaps stay visible.

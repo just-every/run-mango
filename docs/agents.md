@@ -83,6 +83,10 @@ delegated path for an eligible issue.
 
 See [Prepare a newsletter audience](newsletter-segments.md) for one manager
 grant, a worked segment, copied draft rules, consent checks and reversal.
+For a [handover](newsletter-segments.md#hand-one-segment-to-another-agent),
+the sponsoring owner chooses a second agent’s proposal in Settings.
+Include the current `handover_id` in preview, edit and private draft calls.
+The handover cannot schedule or retire anything.
 
 ## Check one known subscriber
 
@@ -1013,7 +1017,10 @@ evidence. Never reapprove, replay or recreate that send.
      `unattributed_fraction` uses observed goals as its denominator. An empty
      denominator returns null. Mango cannot count events it never received.
 2. **Choose an audience.** Call `mango.audiences.list` to get the IDs and names
-   of the newsletter list and saved segments. An audience can be empty.
+   of the newsletter list, staff selections and your own saved segments.
+   Use `mango.segments.preview` for delegated segments. Always pass the
+   inspected `segment_revision` when copying a managed segment into a draft.
+   An audience can be empty.
    Its `confirmed_opt_ins` answers how many addresses each list gained:
    - It counts distinct email addresses per list (the consent category, such
      as `newsletter`), each on the UTC date it was first confirmed in the

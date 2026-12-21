@@ -1,3 +1,4 @@
+import { segmentSettingsRoutes } from '../agent-door/segment-settings';
 import { Hono } from 'hono';
 import { ulid } from '@/core/shared/ids';
 import { z } from 'zod';
@@ -28,6 +29,7 @@ export async function readSavedSegmentMembers(platform: Platform, id: string) {
 export function createSegmentRoutes(platform: Platform) {
   const database = platform.database.$client;
   const routes=new Hono<{Variables:AuthVariables}>();
+  routes.route('/', segmentSettingsRoutes(platform));
   routes.get('/audience/campaign-activity', async context =>
     context.json({campaigns: await campaignActivityOptions(database, new Date())}));
   routes.get('/audience/campaign-activity/:id/links', async context => {
