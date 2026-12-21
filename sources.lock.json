@@ -1148,7 +1148,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "c118aae0342c626c4ad08d529a03d51187fb66845ea5ce9a541d44f13ad53130",
+      "sha256": "84cd6d9298c3be572ca4159f10c439d1ce088f690e618b7de03a92ec92ffaf2b",
       "executable": false
     },
     "docs/newsletter-segments.md": {
@@ -10208,7 +10208,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-segment-subject.journeys.ts": {
-      "sha256": "550100ecd09febd3d89b3ccf71b11984807468b8d39409e485b94c144d87ef6d",
+      "sha256": "8c81f40bad1cffd705acefd0786aed6dd67e774bd37eb0ec166210ca11e6d181",
       "executable": false
     },
     "tests/campaign-results/agent-segments.journeys.ts": {
@@ -10339,8 +10339,8 @@
       "sha256": "83b3b642863f79a03c68098ead7335522a31f4113a907b9916674bfd3d10aa7e",
       "executable": false
     },
-    "tests/campaign-results/outside-overlap.journeys.ts": {
-      "sha256": "a980e1f93a5f8b75cc734a42268665ac7a7a0c168da7d4b1a935dfe6da604eea",
+    "tests/campaign-results/outside-overlap.ts": {
+      "sha256": "03b5151b18a114d38ae6f4835ec7fccd4aee5f37be8ae329f37f6ace31943e0c",
       "executable": false
     },
     "tests/campaign-results/overview-fixture.ts": {

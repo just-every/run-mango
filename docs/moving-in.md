@@ -119,8 +119,10 @@ newsletter. Regular [ZIP limits](#limits-for-a-full-export) apply.
 
 1. Get the chosen archive's `id` and `sha256` from `GET /api/audience/archives`.
    Verify the exact approved `revision.id` in `GET /api/campaigns/{campaignId}`
-   or use the pair saved at approval. Choose `total`, or for a subject test,
-   `sample` or `remainder`.
+   or use the pair saved at approval. Choose `total` for the whole frozen audience.
+   For a subject test, `sample` and `remainder` refer to the assignments frozen
+   at approval. Neither group reconstructs who was waiting at a past decision
+   or what anyone knew then.
 2. From the same origin, POST JSON to
    `/api/audience/archives/{id}/newsletter-overlap` with the saved IDs and digest.
    Keep both request and answer private.
@@ -139,7 +141,7 @@ unknown dispositions, count discrepancies and period gaps leave coverage
 `partial`. Even `as-declared` only describes this file. Unmatched recipients
 stay unresolved. **Zero means unknown and never clears a send.** Check
 `observedAt`, `approvedAt`, `appliedAt` and both hashes before using a result.
-There is no evidence of what was known earlier, permission or delivery.
+The comparison cannot establish prior knowledge, permission or delivery.
 
 If unavailable, check the IDs, original file and active access. Undo, Business
 Stop or any contact erasure since upload blocks this read because raw reports
