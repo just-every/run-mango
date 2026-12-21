@@ -5,7 +5,7 @@ import { newsletter } from './agent-newsletter'
 
 // Miniflare enumerates the modules on first bind. Stage both sets of chunks,
 // then swap the entry and shared files on the same D1 and Queue bindings.
-export async function withWorkerBuilds(previous: string, journey, options: {readers?: string[]; challenge?: boolean} = {}) {
+export async function withWorkerBuilds(previous: string, journey, options: {readers?: string[]; challenge?: boolean; handoffsPerMinute?: number} = {}) {
   const scratch = scratchDirectory('worker-return')
   await mkdir(scratch, { recursive: true })
   const stage = await mkdtemp(join(scratch, 'dist-'))
@@ -23,7 +23,7 @@ export async function withWorkerBuilds(previous: string, journey, options: {read
         await site.reopen()
       }
       await journey(site, () => switchTo('dist'), () => switchTo(previous))
-    }, { wrangler, challenge: options.challenge })
+    }, { wrangler, challenge: options.challenge, handoffsPerMinute: options.handoffsPerMinute })
   } finally {
     await rm(stage, { recursive: true, force: true })
   }

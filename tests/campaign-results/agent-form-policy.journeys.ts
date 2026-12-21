@@ -95,34 +95,38 @@ test('[SURFACE-006] review preserves exact undo after restart and cannot retire 
   })
 })
 
-for (const change of ['Business Stop','consent withdrawal','agent retirement']) {
-  test('[SURFACE-006] Pause, resume and ' + change + ' close intake and stop replay', async () => {
-    await campaign(async site => {
-      const desk = await formDesk(site)
-      await desk.tool('draft',desk.create)
-      const form = await desk.review()
-      const args = publication(form)
-      await desk.tool('publish',args)
-      const {disclosure} = (await desk.info()).info
-      await site.control('/agents/api/pause',{paused:true})
-      expect(error(await desk.call('publish',args))).toBe('agents_paused')
-      expect((await desk.page()).status).toBe(404)
-      expect(await desk.submit('paused@example.test',disclosure)).toBe(404)
-      await site.control('/agents/api/pause',{paused:false})
-      expect((await desk.page()).status).toBe(200)
-      if (change === 'Business Stop') await site.stop()
-      else if (change === 'consent withdrawal') await site.revokeConsent()
-      else {
-        const {agents} = await site.person('/agents/api/agents')
-        await site.control('/agents/api/agents/' + agents[0].id + '/revoke')
-      }
-      await site.reopen()
-      expect(await site.status(names.publish,args,scopes.publish)).toBe(401)
-      expect((await desk.page()).status).toBe(404)
-      expect(await desk.submit('stopped@example.test',disclosure)).toBe(404)
-      expect((await site.api('/api/audience/landing-pages/' + form.slug,'DELETE')).unpublished).toBe(true)
-      expect((await site.api('/api/audience/landing-pages')).pages[0].published).toBe(false)
-    })
+test('[SURFACE-006] Pause, resume and Business Stop, consent withdrawal or agent retirement close intake and stop replay', async () => {
+  for (const change of ['Business Stop','consent withdrawal','agent retirement']) {
+    await test.step(change, () => verifyClosure(change))
+  }
+})
+
+async function verifyClosure(change: string) {
+  await campaign(async site => {
+    const desk = await formDesk(site)
+    await desk.tool('draft',desk.create)
+    const form = await desk.review()
+    const args = publication(form)
+    await desk.tool('publish',args)
+    const {disclosure} = (await desk.info()).info
+    await site.control('/agents/api/pause',{paused:true})
+    expect(error(await desk.call('publish',args))).toBe('agents_paused')
+    expect((await desk.page()).status).toBe(404)
+    expect(await desk.submit('paused@example.test',disclosure)).toBe(404)
+    await site.control('/agents/api/pause',{paused:false})
+    expect((await desk.page()).status).toBe(200)
+    if (change === 'Business Stop') await site.stop()
+    else if (change === 'consent withdrawal') await site.revokeConsent()
+    else {
+      const {agents} = await site.person('/agents/api/agents')
+      await site.control('/agents/api/agents/' + agents[0].id + '/revoke')
+    }
+    await site.reopen()
+    expect(await site.status(names.publish,args,scopes.publish)).toBe(401)
+    expect((await desk.page()).status).toBe(404)
+    expect(await desk.submit('stopped@example.test',disclosure)).toBe(404)
+    expect((await site.api('/api/audience/landing-pages/' + form.slug,'DELETE')).unpublished).toBe(true)
+    expect((await site.api('/api/audience/landing-pages')).pages[0].published).toBe(false)
   })
 }
 

@@ -65,15 +65,15 @@ export function withheld(answer, args, code) {
   assert.ok(answer.result?.structuredContent === undefined);
   assert.ok(answer.result?._meta?.['com.runeditrun/receipt'] === undefined);
   for (const item of answer.decision?.classes ?? []) assert.deepEqual(item.facts, {});
-  assert.ok(!/subscriber_preference|com.runeditrun\/receipt|"measure"/.test(JSON.stringify(answer.body)));
+  assert.ok(!/subscriber_preference|signup_confirmation|com.runeditrun\/receipt|"measure"/.test(JSON.stringify(answer.body)));
 }
 
-export async function checkStores(db, args) {
+export async function checkStores(db, args, tool = name) {
   for (const table of ['audit', 'events', 'reviews', 'approvals', 'calls', 'usage', 'relay']) {
     const rows = (await db.prepare('SELECT * FROM agent_door_' + table).all()).results;
     privateFree(rows, args);
     if (table === 'calls') assert.equal(rows.length, 0);
-    if (table === 'audit') assert.ok(rows.some(row => JSON.parse(row.row).tool === name));
+    if (table === 'audit') assert.ok(rows.some(row => JSON.parse(row.row).tool === tool));
     if (table === 'approvals') {
       assert.ok(rows.length);
       for (const row of rows) assert.ok(Object.keys(JSON.parse(row.saved).args).length === 0);
