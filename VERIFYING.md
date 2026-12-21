@@ -78,13 +78,23 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.40
+## Combined read checks on 0.5.41
 
-Use adjacent signed .39 (`37149cccc8e576b3987c3b34546200a022b1d40c`)
-for undo. Follow [recovery for v0.5.40](OPERATIONS.md#recovery-for-v0540).
+Use adjacent signed .40 (`8e9bc3e16006624efac82b9a70f6a94d70429904`)
+for undo. Follow [recovery for v0.5.41](OPERATIONS.md#recovery-for-v0541).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0131 unchanged. No migration from .39.
+migration ledgers through 0131 unchanged. No migration from .40.
+
+Run the [segment handover drill](OPERATIONS.md#segment-handover-and-isolated-return-to-v0540)
+against a saved .40 dist. Check that the second agent is refused by
+default, works only on the delegated segment with the Settings
+`handover_id`, cannot schedule and loses access on withdrawal. With
+`reports:comparison`, read the advertised maximum from `tools/list`,
+compare that many approved revisions in one ordered snapshot and require
+refusal above it, on duplicates and for another scope. After an erasure
+withdraws the whole newest import page, follow **Show older imports**
+to the application named in a renamed reconciliation report.
 
 On a disposable built installation, use the [outside comparison](docs/moving-in.md#check-outside-email-copies-against-a-frozen-newsletter).
 Keep one click fixed and swap the silent copy. Check the exact revision,
@@ -100,17 +110,17 @@ appear. Try each other tool with that grant and require refusal without
 evidence. Keep the preference pair separate too. Follow the
 [named reader checks](#named-welcome-readers). Withdraw all four grants
 and the selection, drain to zero active, queued or uncertain work and
-isolate .39 for native owner inspection only. Follow
+isolate .40 for native owner inspection only. Follow
 [hosted recovery](OPERATIONS.md#hosted-worker-recovery) before any
 hosted action. Repeat withdrawal, verify empty selections and advance
-the epoch on the matched .40 Worker after every restore and return,
+the epoch on the matched .41 Worker after every restore and return,
 before ingress or collection. Verify old approvals and selectors stay
 closed. Under fresh authority check a fresh view without another
 handoff. Verify Stop and count the original attempts.
 
 ## Earlier held newsletter and welcome experiment based on 0.5.38
 
-The combined .40 checks above govern updates and recovery. The earlier
+The combined .41 checks above govern updates and recovery. The earlier
 measurements below include unpublished work absent from signed .38.
 
 Local replay at 2026-12-21T13:13:10Z (`date -u`). The annotated v0.5.38 tag resolves
@@ -218,7 +228,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0540) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0541) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie

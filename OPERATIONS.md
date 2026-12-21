@@ -310,16 +310,17 @@ through 0131, including 0093’s unsubscribe field, original receipts and all
 authority and erasure history. Keep signup evidence private and withdraw
 confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements and complete the [withdrawal and epoch
-checks](#recovery-for-v0540) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+checks](#recovery-for-v0541) on the matched return build before reopening. Never replay, expand scope or rewind storage.
 
-### Recovery for v0.5.40
+### Recovery for v0.5.41
 
 Follow [hosted recovery](#hosted-worker-recovery) for every change. The
-only undo target is adjacent signed .39
-(`37149cccc8e576b3987c3b34546200a022b1d40c`). Earlier version pairs
+only undo target is adjacent signed .40
+(`8e9bc3e16006624efac82b9a70f6a94d70429904`, tag object
+`0e49bcc05e8e2fc8a99eb5811c077b3c11702424`). Earlier version pairs
 below describe past upgrades. Keep rer 0.2.265, the restore bridge,
 Base, manifest, deployment spec, guide and source lock matched to each
-Worker. No migration from .39. Keep 0093 before 0127, reserve 0128 and
+Worker. No migration from .40. Keep 0093 before 0127, reserve 0128 and
 0129 and retain unchanged 0130 then 0131 once each.
 
 1. Back up privately and verify external denial at every ingress and
@@ -340,9 +341,12 @@ Worker. No migration from .39. Keep 0093 before 0127, reserve 0128 and
    pages and welcome work. Discard references, cursors and continuations.
    Require zero `welcome_readers`, no current run or limits, zero
    nonretired runs and zero queued or handoff-unknown welcome recipients.
-   Signed .39 can still read positions through 100 and dispatch. It cannot
-   page archives or compare outside copies. Allow only reviewed private
-   native inspection. Never split a selection into batches on undo.
+   Withdraw every [segment handover](#segment-handover-and-isolated-return-to-v0540)
+   in Settings and discard pending comparison requests over two pairs.
+   Signed .40 has no handover setting, compares at most two pairs and its
+   import screen neither names applications nor shows older imports. Its
+   archive API still pages. Allow only reviewed private native inspection.
+   Never split a selection into batches on undo.
 4. Preserve D1, R2, settings, Stop, Pause, restrictions, erasures, original
    attempts, frozen assignments, decisions, usage, receipts, audit and
    ledgers through 0131. Protect retained ZIP chunks and backups as private
@@ -351,7 +355,7 @@ Worker. No migration from .39. Keep 0093 before 0127, reserve 0128 and
    UTC approval, application and observation times. See the
    [operator comparison](docs/moving-in.md#check-outside-email-copies-against-a-frozen-newsletter).
    Never mix schedulers, replay, rewind or backfill.
-5. Drain again before returning the matched .40 set. Restore only into a
+5. Drain again before returning the matched .41 set. Restore only into a
    fresh isolated matching target. Compare immediate re-export before
    setup and check authority, erasure and restriction floors independently.
    After **every restore and every return**, even if isolated, repeat and
@@ -365,8 +369,10 @@ Worker. No migration from .39. Keep 0093 before 0127, reserve 0128 and
 ### Isolated return after enabling newsletter comparisons
 
 The [comparison read](docs/agents.md#compare-competing-newsletters) adds
-one optional reporting scope and no migration. For an undo use the
-adjacent .39 build in [recovery](#recovery-for-v0540).
+one optional reporting scope and no migration. From v0.5.41 one call
+takes up to five pairs. For an undo use the adjacent .40 build in
+[recovery](#recovery-for-v0541). It refuses more than two pairs. Discard
+pending wider requests and rediscover the limit after every switch.
 Keep rer 0.2.265, the corresponding restore bridge, Base copies and audit
 implementation together. Preserve 0093 before 0127. Follow
 [hosted recovery](#hosted-worker-recovery) for any hosted change.
@@ -385,7 +391,7 @@ implementation together. Preserve 0093 before 0127. Follow
    Stop, consent, suppressions, erasures, withdrawals and provider facts.
    Never replay an operation or rewind data to undo a read.
 3. Drain that Worker before returning the complete comparison build.
-   Complete [withdrawal and epoch advance](#recovery-for-v0540).
+   Complete [withdrawal and epoch advance](#recovery-for-v0541).
    Verify one serving version, the signed settings and policy heads in
    that order, current native authority, holds, retirements, ledger and
    queue state. Compare the original revision and first attempts with
@@ -410,12 +416,12 @@ contacts to fill them.
 
 ### Segment handover and isolated return to v0.5.40
 
-Unreleased topic after v0.5.40. Keep rer 0.2.265. No migration after 0131.
+Released in v0.5.41. Keep rer 0.2.265. No migration after 0131.
 Owner decisions use existing lifecycle audit entries separate from segment
 versions. Review the [manager guide](docs/newsletter-segments.md#hand-one-segment-to-another-agent)
 for withdrawal and reversal of one edit.
 
-Follow [Recovery for v0.5.40](#recovery-for-v0540) first. Pause agents,
+Follow [Recovery for v0.5.41](#recovery-for-v0541) first. Pause agents,
 drain requests and reconcile approvals, reviews, private drafts and receipts.
 Withdraw each handover in Settings and withdraw the delegated Business access.
 Record segment IDs, current revisions and outstanding campaign commitments.
@@ -431,8 +437,8 @@ and lock together. Check the same segments and copies, recent decisions,
 Pause, Stop and consent before resuming. A retained active handover can work
 again if it was never withdrawn. Verify withdrawal before reopening access.
 
-For a local drill, build the untouched v0.5.40 source
-`ffdb05a00ed71eaaf514f65455a43466690d5740` with the pinned tools and save its
+For a local drill, build the signed v0.5.40 source
+`8e9bc3e16006624efac82b9a70f6a94d70429904` with the pinned tools and save its
 complete dist outside the checkout. Build this candidate and run the following.
 
 ```sh
@@ -541,7 +547,7 @@ only NULL epochs on its old views. Keep ingress closed if either check fails.
 
 Withdraw affected access again, verify withdrawal and discard selectors.
 Advance the trace epoch on every return to this Worker and after any
-restore, even if isolation held. Do it once, after only the matched .40 Worker
+restore, even if isolation held. Do it once, after only the matched .41 Worker
 serves and before reopening any ingress, signup or held collection.
 Never advance on a fresh target before import.
 
@@ -641,7 +647,7 @@ even if the read has no matching history.
 For an isolated undo use only the adjacent signed v0.5.39 Worker
 `37149cccc8e576b3987c3b34546200a022b1d40c`. Retain both matched builds,
 the current private backup and erasure journal. Apply the
-[0.5.40 recovery checks](#recovery-for-v0540). Isolate every ingress
+[0.5.41 recovery checks](#recovery-for-v0541). Isolate every ingress
 and origin, including MCP, native delegation, settings, approvals, retries
 and background activity. Drain workers and reconcile pending activity.
 Withdraw selections and affected Business consents, retire access and
@@ -654,7 +660,7 @@ every hosted action.
 
 Drain .39 before returning the matched candidate, manifest, deployment
 spec, documentation and source lock together. After every restore or
-return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0540)
+return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0541)
 before admitting traffic or held collections. Keep current data, erasures,
 restrictions, retirements, receipts, queues, schedules, limits, audit and
 Stop. Never rewind or replay. Verify a single serving version, foreign
