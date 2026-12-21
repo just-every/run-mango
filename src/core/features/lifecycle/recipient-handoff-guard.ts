@@ -1,3 +1,4 @@
+import {welcomeHandoff} from '../flows/welcome-authority';
 import {savedSenderRevisionGuard} from '@/core/features/settings/sender-persistence';
 import {approvalAuthorityGuard} from '@/core/features/sender-verification/approval-authority';
 import {providerHoldGuard} from './provider-holds';
@@ -28,7 +29,8 @@ export function recipientHandoffGuard(senderGuard: string, provider: string, rep
         AND fc.contact_identity_key = recipient_steps.contact_identity_key)`,
     `EXISTS (SELECT 1 FROM campaign_revisions av WHERE av.id = recipient_steps.revision_id
       AND ${savedSenderRevisionGuard('av')}
-      AND (av.approved_by_operator_id IS NOT NULL OR ${scheduledAgentGuard})
+      AND (av.approved_by_operator_id IS NOT NULL OR ${scheduledAgentGuard}
+        OR EXISTS (SELECT 1 FROM welcome_nodes WHERE revision_id=av.id))
       AND COALESCE(json_extract(outbound_request_json, '$.content.from.name') || ' <' ||
         json_extract(outbound_request_json, '$.content.from.email') || '>',
         json_extract(outbound_request_json, '$.sender')) = av.sender_name || ' <' || av.from_email || '>')`,
@@ -40,6 +42,10 @@ export function recipientHandoffGuard(senderGuard: string, provider: string, rep
     'lease_expires_at > ?',
     'send_by_at > ?',
     `channel <> 'email' OR ${emailAuthority}`,
+    // A welcome always needs its current flow decision in addition to the
+    // historical approval. Keep this branch shallow enough for D1.
+    `NOT EXISTS (SELECT 1 FROM welcome_nodes WHERE revision_id=recipient_steps.revision_id)
+      OR ${welcomeHandoff}`,
     'EXISTS(SELECT 1 FROM audience_source_authority WHERE id=1 AND generation=?)',
     `NOT EXISTS(SELECT 1 FROM provider_fact_inbox b WHERE
       ((recipient_steps.channel='email' AND b.provider IN ('resend','sendgrid')) OR (recipient_steps.channel='sms' AND b.provider='mobile-message'))

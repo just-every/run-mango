@@ -1,6 +1,6 @@
-import type { Runtime, ToolContext } from '../../../vendor/base/agent-door/index.ts'
+import type { Runtime, ToolContext, ClassAndFacts } from '../../../vendor/base/agent-door/index.ts'
 import { agentDelegation } from '../auth/agent-delegation'
-import { canReview, pendingSchedules, schedulableAudience, schedulePreview, testPreview } from './schedule-preview'
+import { decisionPreview, canReview, pendingSchedules, schedulableAudience, schedulePreview, testPreview } from './schedule-preview'
 import { createAppServices } from '@/core/app/app'
 import type { Platform } from '@/core/shared/platform'
 import { subjectTestEnd } from '../campaigns/subject-test'
@@ -31,6 +31,8 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
   return {
     services, approval, repository, scheduleRestriction,
     emailAudience,
+    welcomeDecision: (ctx: ToolContext, classes: ClassAndFacts[]) =>
+      decisionPreview(runtime,ctx,classes,'flows:activate','mango.flows.activate',true),
     canReview: (ctx: ToolContext, reviewers: string[]) => canReview(runtime, ctx, reviewers),
     loadSender: () => loadSenderSettings(platform),
     authoring,

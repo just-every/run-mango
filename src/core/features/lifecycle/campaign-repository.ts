@@ -1,3 +1,4 @@
+import {savedSenderRevisionGuard} from '../settings/sender-persistence';
 import {approvalPolicyEnabled, campaignDraftForReview, separateCampaignApprover} from '../auth/campaign-approval-policy';
 import {subjectTestEnd, subjectTestSchema} from '@/core/features/campaigns/subject-test';
 import {assignSubjectTestVariants} from './subject-test-dispatch';
@@ -236,6 +237,8 @@ export function createCampaignLifecycleRepository(database: Database) {
       smsPolicy?:{digest:string;sender:string;json:string};
       openTracking: {enabled:boolean;generation:number};
       agent?: IssueCommitment;
+      // Each node's native approval joins the same transaction as activation.
+      welcome?: {flowId: string; batch: D1PreparedStatement[]};
       installation?: Platform['agentInstallation'];
       operatorId: string;
       reviewedAt?: number;
@@ -302,7 +305,9 @@ export function createCampaignLifecycleRepository(database: Database) {
                AND ${needsSender?providerHoldGuard(input.mailProvider??'resend','r'):'1'}
                AND ${needsSms?providerHoldGuard('mobile-message','r',"'sms'"):'1'}
                AND (c.proposal_id IS NULL OR EXISTS (SELECT 1 FROM proposals p WHERE p.id=c.proposal_id AND p.state='proposed' AND p.send_by_at>?))
-               AND ${agent ? scheduleGuard : '1'}
+               AND ${input.welcome ? `${savedSenderRevisionGuard('r')} AND NOT ${approvalPolicyEnabled}
+                 AND EXISTS(SELECT 1 FROM welcome_runs WHERE revision_id=? AND decision_id=? AND state='live')`
+                 : agent ? scheduleGuard : '1'}
            )
            ON CONFLICT(idempotency_key) DO NOTHING`,
         ).bind(
@@ -324,7 +329,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           Number(input.openTracking.enabled),
           input.openTracking.generation,
           Math.max(nowMs,authorityTime),
-          ...(agent ? [agent.audienceId, agent.delegationId ?? null, ...installationValues(input.installation), agent.executionId, agent.id, operatorId] : []),
+          ...(input.welcome ? [input.welcome.flowId, agent!.executionId] : agent ? [agent.audienceId, agent.delegationId ?? null, ...installationValues(input.installation), agent.executionId, agent.id, operatorId] : []),
         ),
       );
       if (needsSender) statements.push(associationStatement(client, input.senderLease!, 'approval', snapshot.revision.id,
@@ -516,6 +521,10 @@ export function createCampaignLifecycleRepository(database: Database) {
           }), ...(needsSender ? [input.senderLease!.id] : []), authorityTime, authorityTime, ...approvalGuardValues(),
         ),
       );
+      if (input.welcome) {
+        input.welcome.batch.push(...statements);
+        return {kind: 'staged' as const};
+      }
       if (agent) await agent.batch(statements);
       else await client.batch(statements);
       const approval = await client.prepare(

@@ -45,6 +45,10 @@ async function expectRestored(checkout: string, records: any[]) {
   expect(archived.length).toBeGreaterThan(0);
   const db = await nativeDatabase(checkout);
   try {
+    // Applying the unsubscribe backfill must not enroll or charge old recipients.
+    for (const table of ['welcome_runs','welcome_nodes','welcome_usage']) {
+      expect(db.prepare(`SELECT count(*) AS n FROM ${table}`).get(), table).toEqual({n:0});
+    }
     for (const table of records[0].tables.filter((table: any) => !platformTable(table.name))) {
       const rows = db.prepare(`SELECT ${table.columns.map((column: any) => quote(column.name)).join(',')} FROM ${quote(table.name)}`).all();
       expect(rows.map(row => canonicalJson(row)).sort(), table.name)

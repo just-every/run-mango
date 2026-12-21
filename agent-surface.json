@@ -210,6 +210,75 @@
       "readOnly": false,
       "classes": ["live"],
       "clauses": ["FORM-004", "SURFACE-006"]
+    },
+    {
+      "name": "mango.flows.draft",
+      "scope": "flows:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FLOW-001",
+        "FLOW-012",
+        "FLOW-015",
+        "SURFACE-002"
+      ]
+    },
+    {
+      "name": "mango.flows.preview",
+      "scope": "flows:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FLOW-008",
+        "MSG-007",
+        "SURFACE-007"
+      ]
+    },
+    {
+      "name": "mango.flows.activate",
+      "scope": "flows:activate",
+      "readOnly": false,
+      "classes": [
+        "commitment",
+        "external",
+        "live",
+        "money"
+      ],
+      "clauses": [
+        "FLOW-008",
+        "FLOW-009",
+        "SURFACE-005",
+        "SURFACE-006"
+      ]
+    },
+    {
+      "name": "mango.flows.report",
+      "scope": "flows:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FLOW-010",
+        "FLOW-013",
+        "SURFACE-007"
+      ]
+    },
+    {
+      "name": "mango.flows.pause",
+      "scope": "flows:pause",
+      "readOnly": false,
+      "classes": [
+        "live"
+      ],
+      "clauses": [
+        "FLOW-011",
+        "SURFACE-006"
+      ]
     }
   ],
   "notTools": [
@@ -494,6 +563,155 @@
       },
       "target": { "kind": "signup-form-revision", "id": { "$from": "form-publish", "pointer": "/revision_id" } },
       "expect": [{ "class": "live", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "welcome-draft",
+      "tool": "mango.flows.draft",
+      "args": {
+        "name": "Welcome subscribers"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "welcome-preview",
+      "tool": "mango.flows.preview",
+      "args": {
+        "revision_id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        },
+        "max_contacts": 2,
+        "tracking_enabled": false
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow-revision",
+        "id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        }
+      }
+    },
+    {
+      "id": "welcome-activate",
+      "tool": "mango.flows.activate",
+      "args": {
+        "revision_id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        },
+        "max_contacts": 2,
+        "tracking_enabled": false,
+        "version": 0,
+        "review_digest": {
+          "$from": "welcome-preview",
+          "pointer": "/activation/review_digest"
+        }
+      },
+      "expect": [
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 24,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        },
+        {
+          "class": "external",
+          "facts": {
+            "measure": 4,
+            "counterparty": "new"
+          }
+        },
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "money",
+          "facts": {
+            "measure": 24,
+            "currency": "USD",
+            "counterparty": "known"
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow-revision",
+        "id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        }
+      }
+    },
+    {
+      "id": "welcome-report",
+      "tool": "mango.flows.report",
+      "args": {
+        "revision_id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow-revision",
+        "id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        }
+      }
+    },
+    {
+      "id": "welcome-pause",
+      "tool": "mango.flows.pause",
+      "args": {
+        "revision_id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        },
+        "version": 0,
+        "action": "pause"
+      },
+      "expect": [
+        {
+          "class": "live",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow-revision",
+        "id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        }
+      }
     }
   ],
   "verification": {

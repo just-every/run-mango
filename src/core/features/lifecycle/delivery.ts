@@ -1,3 +1,4 @@
+import { welcomeHold } from '../flows/welcome-authority';
 import { decideSubjectTest } from './subject-test-dispatch';
 import { scheduledAgent } from './schedule-authority';
 import {CatalogDeliverySkip} from '@/core/features/campaigns/catalog-outcomes';
@@ -49,7 +50,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
   const recheck=(envelope:NonNullable<Awaited<ReturnType<typeof repository.getDeliveryEnvelope>>>,now:Date)=>recheckDeliveryEligibility(runtime,repository,envelope,now);
 
   async function agentHold(revisionId: string, channel: Channel, now: Date) {
-    const agent = await scheduledAgent(runtime.platform, revisionId);
+    const agent = await scheduledAgent(runtime.platform, revisionId) ?? await welcomeHold(runtime.platform, revisionId);
     if (!agent) return false;
     if (agent.allowed) {
       await repository.resumeChannel(agent.campaignId, revisionId, channel, 'agent-authority', now);

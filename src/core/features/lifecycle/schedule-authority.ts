@@ -12,10 +12,12 @@ import type { Platform } from '@/core/shared/platform'
 // Group predicates to keep both the approval INSERT and the final handoff
 // UPDATE within D1's expression depth limit. Bind the owner choice before
 // installation values at approval, then recover it from that exact approval.
-function admitted(phase: 'running' | 'done', action: 'schedule' | 'cancel' = 'schedule') {
+export function admitted(phase: 'running' | 'done', action: 'schedule' | 'cancel' | 'activate' | 'pause' = 'schedule') {
+  const flow = action === 'activate' || action === 'pause'
+  const sending = action === 'schedule' || action === 'activate'
   const test = phase === 'running' ? '(SELECT subject_test_json FROM campaign_revisions WHERE id=c.active_revision_id)' : 'av.subject_test_json'
   const delegation = phase === 'running' ? '?' : "json_extract(recorded.detail_json,'$.schedule.delegationId')"
-  const approval = phase === 'running' ? '' : `LEFT JOIN lifecycle_audit_entries recorded
+  const approval = phase === 'running' || flow ? '' : `LEFT JOIN lifecycle_audit_entries recorded
     ON recorded.operation_key='approval:' || ar.idempotency_key AND recorded.action='approved'
       AND recorded.entity_id=ar.revision_id AND recorded.actor_id=d.agent`
   return `JOIN agent_door_agents a ON a.id=d.agent AND a.revoked=0
@@ -28,11 +30,13 @@ function admitted(phase: 'running' | 'done', action: 'schedule' | 'cancel' = 'sc
     JOIN oa_operators n ON n.id=a.sponsor
     LEFT JOIN operator_product_roles r ON r.operator_id=n.id
     WHERE ((n.role='owner' AND n.status='active' AND ${effectiveRole}='owner'
-      ${action === 'schedule' ? `AND NOT ${approvalPolicyEnabled}` : ''})
+      ${sending ? `AND NOT ${approvalPolicyEnabled}` : ''})
       AND (json_extract(d.row,'$.sponsor.id')=a.sponsor
       AND json_extract(d.row,'$.outcome')='${phase}'
-      AND json_extract(d.row,'$.resource.kind')='campaign-revision'
-      AND ${action === 'cancel' ? `(json_extract(d.row,'$.tool')='mango.issues.cancel'
+      AND json_extract(d.row,'$.resource.kind')='${flow ? 'flow-revision' : 'campaign-revision'}'
+      AND ${flow ? `(json_extract(d.row,'$.tool')='mango.flows.${action}'
+        AND EXISTS (SELECT 1 FROM json_each(d.row,'$.scopes') WHERE value='flows:${action}'))`
+      : action === 'cancel' ? `(json_extract(d.row,'$.tool')='mango.issues.cancel'
         AND EXISTS (SELECT 1 FROM json_each(d.row,'$.scopes') WHERE value='campaigns:cancel'))`
       : `((json_extract(d.row,'$.tool')='mango.issues.schedule' AND ${test} IS NULL
         AND EXISTS (SELECT 1 FROM json_each(d.row,'$.scopes') WHERE value='campaigns:send'))
@@ -48,7 +52,7 @@ function admitted(phase: 'running' | 'done', action: 'schedule' | 'cancel' = 'sc
       AND (json_extract(pol.envelope,'$.paused')=0 AND json_extract(pol.envelope,'$.exp')>unixepoch()
       AND json_extract(pol.envelope,'$.revision')=json_extract(d.row,'$.revision')
       AND json_extract(pol.envelope,'$.document')=json_extract(d.evidence,'$.document')
-      ${action === 'schedule' ? "AND json_extract(pol.envelope,'$.document.spend.caps') IS NULL" : ''})
+      ${sending ? "AND json_extract(pol.envelope,'$.document.spend.caps') IS NULL" : ''})
       AND (NOT EXISTS (SELECT 1 FROM json_each(pol.envelope,'$.revoked.agents') WHERE value=d.agent)
       AND NOT EXISTS (SELECT 1 FROM json_each(pol.envelope,'$.revoked.consents') WHERE value=json_extract(d.row,'$.consent'))))`
 }

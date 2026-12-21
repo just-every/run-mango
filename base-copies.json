@@ -4294,6 +4294,28 @@
       }
     },
     {
+      "path": "src/vendor/base/portability/backfill-sources.mjs",
+      "originPath": "modules/portability/backfill-sources.mjs",
+      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "files": {
+        "src/vendor/base/portability/backfill-sources.mjs": "756d07cd7e0488ef75c999a3b4dedd5c1e559f874e57c99af6d66a2a82da1916"
+      },
+      "modes": {
+        "src/vendor/base/portability/backfill-sources.mjs": "100644"
+      }
+    },
+    {
+      "path": "src/vendor/base/portability/backfills.mjs",
+      "originPath": "modules/portability/backfills.mjs",
+      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "files": {
+        "src/vendor/base/portability/backfills.mjs": "477066b5a8383f723c531c946258ce8643f36857a935284242f97b2899b397ee"
+      },
+      "modes": {
+        "src/vendor/base/portability/backfills.mjs": "100644"
+      }
+    },
+    {
       "path": "src/vendor/base/portability/bookkeeping.mjs",
       "originPath": "modules/portability/bookkeeping.mjs",
       "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
@@ -4313,6 +4335,15 @@
       },
       "modes": {
         "src/vendor/base/portability/bridge.mjs": "100644"
+      },
+      "adapted": {
+        "src/vendor/base/portability/bridge.mjs": "25d370982f5bd8afbe650b82cb58adc2137d10e9"
+      },
+      "acknowledged": {
+        "src/vendor/base/portability/bridge.mjs": {
+          "sha256": "edd41f79df7a93aab97cccb72561fdbb9b22d9f11e0a4f97ba8b18d830c5ee58",
+          "mode": "100644"
+        }
       }
     },
     {
@@ -4346,6 +4377,17 @@
       },
       "modes": {
         "src/vendor/base/portability/cli.mjs": "100644"
+      }
+    },
+    {
+      "path": "src/vendor/base/portability/column-copies.mjs",
+      "originPath": "modules/portability/column-copies.mjs",
+      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "files": {
+        "src/vendor/base/portability/column-copies.mjs": "dff219d16a58bfb58e38339bd1890f29635488f9e0b27a1eea53225a237abb5b"
+      },
+      "modes": {
+        "src/vendor/base/portability/column-copies.mjs": "100644"
       }
     },
     {
@@ -4560,9 +4602,9 @@
     {
       "path": "src/vendor/base/portability/migration-history.mjs",
       "originPath": "modules/portability/migration-history.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
       "files": {
-        "src/vendor/base/portability/migration-history.mjs": "e707aeef373b3aee903ea3680f456f520be0ac15c56cdeeabc8f5b3b64c95677"
+        "src/vendor/base/portability/migration-history.mjs": "952f5a92839fe2a40900e23a13b37532b063ad2f5cea5ed5906f3bd559846e33"
       },
       "modes": {
         "src/vendor/base/portability/migration-history.mjs": "100644"
@@ -4753,6 +4795,17 @@
       },
       "modes": {
         "src/vendor/base/portability/storage.mjs": "100644"
+      }
+    },
+    {
+      "path": "src/vendor/base/portability/transient-tables.mjs",
+      "originPath": "modules/portability/transient-tables.mjs",
+      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "files": {
+        "src/vendor/base/portability/transient-tables.mjs": "ab979701cb97593daab22d623c6b6dc413c35efdc20ac7a5cebbd9d62b12cbdd"
+      },
+      "modes": {
+        "src/vendor/base/portability/transient-tables.mjs": "100644"
       }
     },
     {

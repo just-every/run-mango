@@ -66,7 +66,7 @@ async function placement(db,manifest,cat,replay,ledger,history,legacyRecovery,un
   const catalogue=cat.tables.map(t=>t.name),archivedTables=catalogue.filter(name=>manifest.tables.some(t=>t.name===name));
   const empty=archivedTables.filter(name=>!manifest.tables.find(t=>t.name===name).count);
   const tables=(await all(db,"SELECT name FROM sqlite_master WHERE type IN ('table','view')")).map(t=>t.name);
-  const {replays,rebuilt}=laterData({applied,unapplied,replay,catalogue,archived:archivedTables,empty,tables,secrets:manifest.excludedColumns??{},manifest:manifest.tables});
+  const {replays,rebuilt}=await laterData({applied,unapplied,replay,catalogue,archived:archivedTables,empty,tables,secrets:manifest.excludedColumns??{},manifest:manifest.tables,destination:cat.tables});
   return {applied,earlier,replays,rebuilt};
 }
 // An archive with the destination's schema identity can still predate later
