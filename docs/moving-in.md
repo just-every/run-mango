@@ -86,7 +86,7 @@ All imported HTML is reduced to Mango's restricted email HTML. Document heads, s
 
 ### Reading the reconciliation report
 
-After an import, **Download reconciliation report** gives a Markdown file with no secrets. For each audience file, source rows equal created + updated + duplicates + rejected + skipped, and the **Adds up** column says whether they do. The emails CSV and templates follow the same rule. The report also lists the kinds kept as raw source, rows with unresolved consent, every audience row with its outcome, every rejected row with its reason, each history record and draft with its state and, after undo, every contact kept with its reason. Check that each file's source rows match the row count in your own copy of the export.
+After an import, **Download reconciliation report** gives a Markdown file with no secrets. It opens with the application ID, the ZIP's SHA-256, the state with its started, imported and undone UTC times and, for an Owner or Admin while Mango still holds the archive, the SHA-256 of `reports/newsletter-copies-v1.json`. Importing identical bytes again creates a new application with a new ID. For each audience file, source rows equal created + updated + duplicates + rejected + skipped, and the **Adds up** column says whether they do. The emails CSV and templates follow the same rule. The report also lists the kinds kept as raw source, rows with unresolved consent, every audience row with its outcome, every rejected row with its reason, each history record and draft with its state and, after undo, every contact kept with its reason. Check that each file's source rows match the row count in your own copy of the export.
 
 ### Check outside email copies against a frozen newsletter
 
@@ -117,15 +117,19 @@ and end excluded. The period must end by upload. Limits are 1 MiB of UTF-8
 JSON, 5,000 copy rows and 5,000 frozen destinations on one approved single-email
 newsletter. Regular [ZIP limits](#limits-for-a-full-export) apply.
 
-**Keep a private record when the import finishes.** Save the archive's `id`,
-`sha256` (the ZIP digest), `state` and `appliedAt` alongside the reconciliation
-report. The suggested download filename contains the archive ID. The
-report body gives the ZIP digest and imported UTC time. Keep the ID
-separately in case the file is renamed. Save the newsletter campaign and
-approved revision IDs, group, source account, outside campaign ID and
-exact UTC window with the comparison.
+**Keep a private record when the import finishes.** Save the reconciliation
+report. Its body names the application ID, ZIP digest, state, imported UTC
+time and newsletter entry digest, so a renamed file still identifies the
+application. A report downloaded before Mango added the application ID has
+no `Application ID` line. Identify that application by the ZIP digest and
+imported time, as below. The report never holds the comparison selectors.
+Retain the newsletter campaign and approved revision IDs, group, source
+account, outside campaign ID and exact UTC window separately.
 
-1. **Find the original import.** If you lost the ID, start with
+1. **Find the original import.** Under **Audience → Import contacts**, each
+   archive import shows its application ID, state and imported UTC time.
+   **Show older imports** loads the next imports and restarts from the newest
+   if its position expired. In the API, start with
    `GET /api/audience/archives`. The `archives` array shows up to 50 imports,
    newest first by creation time, with descending ID breaking ties. For each
    non-null `nextCursor`, pass that value URL-encoded to
@@ -134,8 +138,8 @@ exact UTC window with the comparison.
    Restart from the first page to see newer arrivals or if a cursor expires
    after 24 hours.
 2. **Verify the application.** Read `GET /api/audience/archives/{id}` with the
-   saved or recovered ID. Match the ZIP digest and application time to the
-   original report's SHA-256 and imported time. The API gives `archive.appliedAt`
+   report's ID, or for an older report the unique import whose ZIP digest and
+   application time match its SHA-256 and imported time. The API gives `archive.appliedAt`
    in Unix milliseconds. Require `state` of `applied` and `undoneAt` of `null`.
    Filenames can repeat, and applying identical bytes after undo gives a new
    ID with the same digest. Never substitute another import or reimport to

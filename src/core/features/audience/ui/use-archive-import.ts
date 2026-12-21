@@ -5,6 +5,7 @@ import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { archiveActive, postArchive, type ArchiveImport, type ArchivePreview } from './archive-client';
 import type { ImportConsent } from './audience-import-types';
+import { useOlderArchives, type ArchivePage } from './use-older-archives';
 import type { ImportOperation, ImportOperationOwner } from './use-import-operation';
 
 type Messages = { owner: ImportOperationOwner; setError: (value?: string) => void; setNotice: (value?: string) => void };
@@ -12,7 +13,8 @@ const message = (data: { detail?: string; error?: string }, fallback: string) =>
 
 /** Preview, import and undo of one account export; each step after the first is a bounded `continue`. */
 export function useArchiveImport({ setError, setNotice, owner }: Messages) {
-  const archives = useResource<{ archives: ArchiveImport[] }>('/api/audience/archives');
+  const archives = useResource<ArchivePage>('/api/audience/archives');
+  const older = useOlderArchives(archives.data, archives.reload);
   const [attestations,setAttestations]=useState<AttestationInput[]>([]);
   const [archive, setArchive] = useState<File>();
   const [preview, setPreview] = useState<ArchivePreview>();
@@ -40,7 +42,7 @@ export function useArchiveImport({ setError, setNotice, owner }: Messages) {
   };
 
   // Start passes its owner straight into drive; it never re-acquires or opens a gap between steps.
-  const run = async (work: (operation: ImportOperation) => Promise<void>) => {
+  const run = async (work: (operation: ImportOperation) => Promise<void>, id?: string) => {
     const operation = owner.acquire('archive');
     if (!operation) return;
     setError(undefined); setNotice(undefined);
@@ -50,7 +52,7 @@ export function useArchiveImport({ setError, setNotice, owner }: Messages) {
       if (owner.owns(operation)) setError('The import result could not be confirmed. Check Archive imports before trying again.');
     } finally {
       try {
-        if (owner.owns(operation)) await archives.reload();
+        if (owner.owns(operation)) { await archives.reload(); if (id) await older.refresh(id); }
       } finally {
         if (owner.owns(operation)) {
           setBusy(undefined); setBusyId(undefined);
@@ -61,7 +63,7 @@ export function useArchiveImport({ setError, setNotice, owner }: Messages) {
   };
 
   return {
-    archives, archive, preview, current, busy, busyId,attestations,
+    archives, older, archive, preview, current, busy, busyId,attestations,
     resetAttestations(){setAttestations([]);setCurrent(false);},
     changeAttestation(value:AttestationInput){setAttestations(rows=>[...rows.filter(row=>row.sourceKey!==value.sourceKey),value]);setCurrent(false);},
     choose(file?: File) { setAttestations([]);setArchive(file); setPreview(undefined); setCurrent(false); },
@@ -88,7 +90,7 @@ export function useArchiveImport({ setError, setNotice, owner }: Messages) {
         await drive(response.data.archive.id, 'continue', operation);
       });
     },
-    undo: (id: string) => run(operation => drive(id, 'undo', operation)),
-    resume: (id: string) => run(operation => drive(id, 'continue', operation)),
+    undo: (id: string) => run(operation => drive(id, 'undo', operation), id),
+    resume: (id: string) => run(operation => drive(id, 'continue', operation), id),
   };
 }

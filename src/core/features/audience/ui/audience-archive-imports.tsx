@@ -4,7 +4,9 @@ import { useNavigate } from '@tanstack/react-router';
 import { requestJson } from '@/core/app/client/lib/api';
 import type { ArchiveContentRow, ArchiveImport } from './archive-client';
 
-type Props = { archives: ArchiveImport[]; busyId?: string; actionsBusy?: boolean; onUndo: (id: string) => void; onContinue: (id: string) => void };
+type Older = { hasMore: boolean; shown: boolean; loading: boolean; message?: string; more: () => Promise<void> };
+type Props = { archives: ArchiveImport[]; older: Older; busyId?: string; actionsBusy?: boolean; onUndo: (id: string) => void; onContinue: (id: string) => void };
+const utc = (value: number | null) => value === null ? '' : new Date(value).toISOString();
 const tone = (state: ArchiveImport['state']) => state === 'applied' ? 'good' : state === 'undone' ? 'neutral' : 'pending';
 
 function ImageConversions({ notesJson }: { notesJson: string }) {
@@ -63,7 +65,7 @@ function ArchiveContent({ archive }: { archive: ArchiveImport }) {
 }
 
 /** Each archive move-in: progress, its reconciliation report, imported history and undo. */
-export function AudienceArchiveImports({ archives, busyId, actionsBusy = false, onUndo, onContinue }: Props) {
+export function AudienceArchiveImports({ archives, older, busyId, actionsBusy = false, onUndo, onContinue }: Props) {
   const [confirming, setConfirming] = useState<string>();
   if (!archives.length) return null;
   return (
@@ -81,6 +83,7 @@ export function AudienceArchiveImports({ archives, busyId, actionsBusy = false, 
                 <div><span className={`audience-import-status audience-import-status--${tone(archive.state)}`}>{archive.state}</span><strong>{archive.name}</strong></div>
                 <span>{done} of {total} records</span>
               </div>
+              <p className="muted-copy" style={{overflowWrap: 'anywhere'}}>Application <code>{archive.id}</code> · {archive.state}{archive.appliedAt !== null ? ` · imported ${utc(archive.appliedAt)}` : ''}{archive.undoneAt !== null ? ` · undone ${utc(archive.undoneAt)}` : ''}</p>
               {archive.state === 'applying' || archive.state === 'undoing' ? <progress max={total || 1} value={done} aria-label={`Archive ${archive.name}: ${done} of ${total}`} /> : null}
               {archive.summary.engagement?<p>Imported engagement: {archive.summary.engagement.imported} imported, {archive.summary.engagement.dropped} dropped. Opens are estimates.</p>:null}
               {archive.undo ? <p className="muted-copy">Undo removed {archive.undo.contacts.removed} unchanged contacts and kept {archive.undo.contacts.kept.length}; opt-outs and suppressions stay. The report lists every kept contact and template with its reason.</p> : null}
@@ -102,6 +105,9 @@ export function AudienceArchiveImports({ archives, busyId, actionsBusy = false, 
           );
         })}
       </ul>
+      {older.message ? <p role="status">{older.message}</p> : null}
+      {older.hasMore ? <button className="secondary-action" type="button" disabled={older.loading} onClick={() => void older.more()}>{older.loading ? 'Loading…' : 'Show older imports'}</button>
+        : older.shown ? <p className="muted-copy">No older imports.</p> : null}
     </section>
   );
 }

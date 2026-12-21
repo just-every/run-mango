@@ -14,7 +14,7 @@ import { ArchiveReviewStale, createArchiveService, type ArchiveRecord } from './
 import { archiveReport } from './archive-report';
 import { copyHistory } from './archive-drafts';
 import { hasPermission } from '@/core/features/auth/permissions';
-import { outsideOverlap, overlapInput } from './outside-overlap';
+import { newsletterCopiesPath, outsideOverlap, overlapInput } from './outside-overlap';
 import { ArchiveRefused } from './zip-reader';
 
 type RouteContext = Context<{ Variables: AuthVariables }>;
@@ -147,7 +147,10 @@ export function createMoveInRoutes(platform: Platform) {
   routes.get('/audience/archives/:id/report', async context => {
     const archive = await read(context);
     if (!archive) return context.json({ error: 'not_found' }, 404);
-    const report = await archiveReport(platform.database.$client, archive, await service.content(archive.id) as never);
+    const operator = context.get('operator');
+    const comparable = hasPermission(operator.role, 'audience.import') && hasPermission(operator.role, 'report.read') && await view(archive, context);
+    const entry = comparable ? (await service.entries(archive.id)).find(item => item.path === newsletterCopiesPath && item.part === 'raw:reports') : undefined;
+    const report = await archiveReport(platform.database.$client, archive, await service.content(archive.id) as never, entry?.sha256 as string | undefined);
     return new Response(report, { headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Content-Disposition': `attachment; filename="move-in-${archive.id}.md"`, 'Cache-Control': 'no-store' } });
   });
   routes.get('/imported-history/:id', async context => {

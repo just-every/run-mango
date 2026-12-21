@@ -218,7 +218,7 @@ export const walk0 = async ({ page }, info) => {
     await json(await site.call('/api/operators/archive-support/role', { method: 'PUT', cookie, body: { role: 'support' } }), 200);
     const authority = async () => {
       const results = [];
-      for (const path of ['/api/audience/archives', `/api/audience/archives/${rerun.archive.id}`, `/api/audience/archives/${control.archive.id}`]) {
+      for (const path of ['/api/audience/archives', `/api/audience/archives/${rerun.archive.id}`, `/api/audience/archives/${control.archive.id}`, `/api/audience/archives/${control.archive.id}/report`]) {
         for (const [role, session, status] of [['support', denied, 403], ['signed-out', undefined, 401]] as const) {
           const response = await site.call(path, { cookie: session });
           const body = await response.json();
