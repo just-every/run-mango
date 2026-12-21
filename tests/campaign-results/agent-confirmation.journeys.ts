@@ -104,6 +104,8 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     })
   }
   const [originalView, deferredView, refusedView, duplicateView, lostView] = selectors
+  // The earlier Worker recorded no POST per view, so its views stay unknown.
+  const historical = !page && Boolean(upgrade)
   if (!page) {
     expect((await site.tools(traceScope)).map(tool => tool.name)).toEqual([trace])
     for (const grant of [scope, legacy, scope + ' ' + legacy]) {
@@ -119,7 +121,8 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     expect(await inspect({...originalView, form_receipt:crypto.randomUUID()})).toEqual(unavailable)
     for (const [args, outcome, attempts] of [[originalView,'accepted',1],[deferredView,'deferred',0],
       [refusedView,'rejected',1],[lostView,'uncertain',1]]) {
-      expect(await inspect(args)).toMatchObject({status:'available', surface:'subscribe', transport:outcome, attempts, confirmed_at:null})
+      expect(await inspect(args)).toMatchObject(historical ? unavailable
+        : {status:'available', surface:'subscribe', transport:outcome, attempts, confirmed_at:null})
     }
   }
   // A second page can receive a repeat without acquiring the first page's request.
@@ -185,7 +188,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     withheld(await site.call(trace,first,traceScope),'invalid_arguments')
     withheld(await site.call(name,originalView,scope),'invalid_arguments')
     const evidence = await read(first)
-    expect(await inspect(originalView)).toEqual({...evidence, as_of:expect.any(String)})
+    expect(await inspect(originalView)).toEqual(historical ? unavailable : {...evidence, as_of:expect.any(String)})
   }
   expect(await site.status(name, first, legacy)).toBe(403)
   expect(error(await site.call(name, {email:accepted}, scope))).toBe('invalid_arguments')
@@ -224,7 +227,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   const original = await read(first)
   expect(original.confirmed_at).toEqual(expect.any(String))
   if (!page) {
-    expect(await inspect(originalView)).toEqual({...original, as_of:expect.any(String)})
+    expect(await inspect(originalView)).toEqual(historical ? unavailable : {...original, as_of:expect.any(String)})
     expect(await inspect(newView)).toEqual({...await read(again), as_of:expect.any(String)})
     expect(await inspect({...newView, embedded:false})).toEqual(unavailable)
   }
@@ -255,7 +258,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   expect(originalReceipt.decision_id === held.decision.id).toBe(true)
   expect(error(await site.call(name,first,scope,state))).toBe('invalid_arguments')
   expect(error(await site.call(name,third,scope,state,crypto.randomUUID()))).toBe('approval_authority_lost')
-  const continued = page ? undefined : await approvedTrace(site, lostView, refusedView)
+  const continued = page || historical ? undefined : await approvedTrace(site, lostView, refusedView)
   expect(await confirm(late)).toBe(200)
   await site.reopen()
   const after = await resume()
@@ -353,7 +356,8 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   const active = page ? undefined : await site.call(trace,refusedView,traceScope)
   if (active) {
     expect((await site.decide(active)).body.approval.state).toBe('executed')
-    expect((await site.call(trace,refusedView,traceScope,active.result.requestState)).result.structuredContent.transport).toBe('rejected')
+    expect((await site.call(trace,refusedView,traceScope,active.result.requestState)).result.structuredContent)
+      .toMatchObject(historical ? unavailable : {transport:'rejected'})
   }
   if (page) await site.stop()
   else await site.revokeConsent()

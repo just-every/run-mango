@@ -11,7 +11,7 @@ import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings, popupAllowed } from './signup-settings';
 import { signupPopupScript } from './signup-popup-script';
 import { countSignupRefusal, type SignupRefusalReason, isSignupAllowanceRefusal } from './signup-refusals';
-import { recordSignupFormView, signupFormAttribution, signupFormEvent, signupViewSchema, type SignupFormAttribution } from './signup-form-analytics';
+import { recordSignupFormView, signupFormAttribution, signupFormEvent, signupFormUse, signupViewSchema, type SignupFormAttribution } from './signup-form-analytics';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { sha256, ulid } from '@/core/shared/ids';
@@ -218,11 +218,17 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       if(failed&&failed.count>=capacity.levels.networkRefused)return rateLimited('network-rate-limit');
     }
     if(subscriberCheck===null||(challenged&&!await verifySignupChallenge(platform,challenge,ip,db))){await badAttempt();return context.json({error:'verification_failed',detail:'Complete the verification and try again.'},400);}
-    if (body && typeof body === 'object' && 'website' in body && body.website) {await badAttempt();return success();}
+    if (body && typeof body === 'object' && 'website' in body && body.website) {
+      await badAttempt();
+      const use = attribution ? signupFormUse(db, attribution, Date.now(), false) : [];
+      if (use.length) await db.batch(use);
+      return success();
+    }
     const parsed = (page?.id.startsWith('form_') ? managedSignup : signup).safeParse(body);
     if (!parsed.success) {await badAttempt();return context.json({ error: 'invalid_signup', detail: 'A valid email and affirmative consent are required.', fields: parsed.error.flatten().fieldErrors }, 400);}
     if(parsed.data.disclosure!==description.disclosure){await badAttempt();return context.json({error:'signup_disclosure_changed',detail:'The newsletter details changed. Reload the form and review your consent before subscribing.'},409);}
-    if (attribution) await signupFormEvent(db, attribution, 'submission').run();
+    // Every later 202 or capture follows this point, so the view records each POST.
+    if (attribution) await db.batch(signupFormUse(db, attribution, Date.now(), true));
     const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});
     if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
     const email=parsed.data.email;

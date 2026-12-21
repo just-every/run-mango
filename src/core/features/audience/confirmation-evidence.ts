@@ -34,12 +34,22 @@ const capture = `SELECT ${anchor}, e.capture_method method, e.occurred_at captur
   AND ((e.capture_method='landing-page' AND landing.page_id IS NOT NULL AND form.id IS NULL)
     OR (e.capture_method='hosted-signup-form' AND form.confirmation_required=1 AND landing.page_id IS NULL))`
 
-// A view can be reused. Check uniqueness before filtering by eligibility,
-// including captures whose evidence link was severed on erasure. Repeat the
+// A view can be reused, and a repeat or refusal answers 202 without a
+// capture. Require exactly one recorded POST and one capture for the view,
+// counting captures whose evidence link was severed on erasure. Each recorded
+// submission commits with its hourly event. Any event bucket for this view's
+// dimensions since it was shown that exceeds the recorded POSTs includes one
+// an earlier Worker did not record, so this view stays unknown. Repeat the
 // same check inside every disclosure snapshot, including approved collection.
 const oneForm = `SELECT f.id FROM signup_form_views v JOIN signup_form_captures f ON f.view_id=v.id
   WHERE v.receipt=? AND v.page=? AND f.page=v.page AND f.device=v.device AND f.source=v.source
-    AND NOT EXISTS (SELECT 1 FROM signup_form_captures other WHERE other.view_id=v.id AND other.id<>f.id)`
+    AND NOT EXISTS (SELECT 1 FROM signup_form_captures other WHERE other.view_id=v.id AND other.id<>f.id)
+    AND (SELECT count(*) FROM signup_form_uses u WHERE u.view_id=v.id)=1
+    AND NOT EXISTS (SELECT 1 FROM signup_form_events e WHERE e.kind='submission' AND e.hour>=v.viewed_at/3600000
+      AND e.device=v.device AND e.page=v.page AND e.source=v.source AND e.experiment=v.experiment AND e.variant=v.variant
+      AND e.count<>(SELECT count(*) FROM signup_form_uses u JOIN signup_form_views w ON w.id=u.view_id
+        WHERE u.submission=1 AND u.hour=e.hour AND w.device=e.device AND w.page=e.page AND w.source=e.source
+          AND w.experiment=e.experiment AND w.variant=e.variant))`
 
 const attemptDigest = (hex: string) => base64UrlEncode(Uint8Array.from(hex.match(/../g)!, byte => parseInt(byte, 16)))
 

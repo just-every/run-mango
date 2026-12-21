@@ -398,11 +398,15 @@ reference issuance and dispatch closed even under Stop. Never mix builds,
 rewind D1, retry signup or resubmit mail.
 
 Retain rer 0.2.265, its restore bridge, the exact policy and paired
-authority files, current storage through 0127 including 0093, bindings,
-audit, usage, receipts, capture links, restrictions, erasures and
-retirements. No migration or backfill applies. On return verify signed
-settings before policy, Stop and withdrawals, ledger counts and foreign
-keys. Check fresh authority before any approved reopening. A stopped
+authority files, current storage through 0130 including 0093 before 0127,
+bindings, audit, usage, receipts, capture links, form views, recorded
+form POSTs, hourly form counts, restrictions, erasures and retirements.
+Migration 0130 only adds `signup_form_uses`. Signed .38 ignores it, so
+never drop, rewind or backfill it. If .38 served any public form POST,
+views sharing that hour's page, device, source and copy stay unknown
+after the return. Do not repair them. On return verify signed settings
+before policy, Stop and withdrawals, ledger counts and foreign keys.
+Check fresh authority before any approved reopening. A stopped
 installation must remain stopped. See the
 [local return drill](VERIFYING.md#delegated-form-receipts).
 

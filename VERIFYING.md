@@ -83,9 +83,12 @@ provider acceptance, hosted restore, deployment or release-tag completion.
 Local rehearsal started on the signed .38 tree
 `c49cd810f95767c5da68ff72858eccc7f7f704d3` from
 `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`. Evidence recorded
-2026-12-21T12:28:36Z (`date -u`). Save that clean build outside the checkout.
-Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.265 for both builds.
-Keep #984, #986, the pinned bridge and migrations unchanged.
+2026-12-21T12:28:36Z (`date -u`). Recorded POSTs per view were added
+on `f9a775802b9f20c355b895924e8299300abdef49`, evidence recorded
+2026-12-21T13:02:59Z (`date -u`). Save each clean build outside the checkout.
+Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.265 for every build.
+Keep #984, #986 and the pinned bridge unchanged. 0130 is the only new
+migration. 0128 and 0129 stay unused.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -103,9 +106,10 @@ pnpm run source:check
 git diff --cached --check
 ```
 
-Use the retained .38 build only for the Node command above. The earlier
-campaign return drill below requires a different parent. Signed settings
-precede policy. Only test network edges see synthetic requests.
+Use the retained .38 build only for the Node command above. For the
+campaign command, `MANGO_PREVIOUS_DIST` must name the signed .37 build
+`aced785645c01432c243f8eacc640aa8266feb6c`. Signed settings precede
+policy. Only test network edges see synthetic requests.
 
 The [manager example](docs/agents.md#with-a-known-form-receipt) uses
 anonymous form views and a separately scoped MCP call. Five hosted
@@ -120,8 +124,16 @@ on the uncertain request changed the approved reread after restart while
 the decision receipt stayed identical. The separate published-page
 journey retained its pair checks.
 
-On disposable D1 a view shared by two captures stayed unavailable after
-one was erased. Conflicting form and consent confirmation times also
+Before recorded POSTs, the built Worker at `f9a77580` answered with the
+only capture when one view served a capture and a silent 202. That held
+for a pending repeat after a capture, a capture after a pending repeat,
+a filled hidden field before a capture and the same reader twice. With
+recorded POSTs all four were unavailable and a single-use view was
+still available. On disposable D1 the same Node drill covers both orders,
+the same-reader repeat, a silent POST after approval, a POST committed at
+disclosure and the signed .38 gap. The Worker made no confirmation
+handoff for any trace or silent POST. A view shared by two captures
+stayed unavailable after one was erased. Conflicting form and consent confirmation times also
 returned unavailable. The Node drill timed Pause, a source mismatch and each
 credential retirement at audit using temporary triggers. Refusals withheld
 the answer and receipt. Changing the client, consent or selector could
@@ -133,17 +145,27 @@ undelivered withdrawal or changes after the final relevant snapshot.
 During [isolated return](OPERATIONS.md#isolate-delegated-confirmation-reads-and-return-to-v0538)
 only the native landing-page inventory passed ingress. Collection and
 signup returned 503. On the candidate the same live approval gave the same
-receipt without another charge. The separate stopped installation retained
+receipt without another charge. Recorded POSTs, views, captures and hourly
+counts were unchanged across the isolated switch. Signed .38 then served
+one silent POST on a recorded view and added no recorded POST. After the
+return that view was unavailable and a view with another source stayed
+available. Without the hourly comparison the same drill disclosed the
+earlier handoff. Upgrading the campaign journeys from signed .37, with a
+.37 return on the 0130 schema, left every view .37 served unavailable. The separate stopped installation retained
 the signed heads, authority, usage, audit and signup history across the
 switch. Fresh and approved traces remained closed under Stop.
 
 Both campaign cases and all four focused Node tests passed. The installed
 agent door passed 3,942 of 3,942 points. The deployment specification
-validated 145 migrations with 0093 at position 93 and 0127 at 145.
+validated 146 migrations with 0093 at position 93, 0127 at 145 and 0130
+at 146.
 The unchanged budget counted 185 Playwright cases and ran 15 Node tests
 with 15 passes and no skips (200/200).
-These local checks cannot establish hosted isolation, real delivery or
-the identity of a visitor.
+The built hosted form at 1440 and 390 pixels showed that an intake keeps
+the receipt from its own view exchange. One view with one POST was
+available. The form reused its view to retry after a lost reply, and that
+view was unavailable. These local checks cannot establish hosted
+isolation, real delivery or the identity of a visitor.
 
 ## Signup confirmation evidence and return to the intake Worker
 

@@ -206,10 +206,12 @@ use the separate pair procedure below. Neither scope includes the other.
 
 1. Take the selector from the original signup exchange. For example,
    Orchard’s same-origin form client posted `{"embedded":false,"medium":"email"}`
-   to `/subscribe/info` at view time. The public 201 response contained
-   `receipt` and `headline`. The client sent that exact receipt as
-   `formReceipt` with the reader’s normal affirmative `POST /subscribe`.
-   The standard hosted form also sends it when measurement succeeds.
+   to `/subscribe/info` for this one submission. The public 201 response
+   contained `receipt` and `headline`. The client sent that exact receipt
+   as `formReceipt` with the reader’s normal affirmative `POST /subscribe`.
+   It requests a new view before every later POST, including a retry.
+   The standard hosted form also sends a receipt when measurement
+   succeeds, but reuses it for a retry after an error or lost reply.
 2. The intake client can pass just that value and the original `embedded`
    flag privately to the manager’s authorized case. For an embedded
    view the flag is `true`. Keep them out of URLs, logs, tickets and
@@ -228,21 +230,32 @@ use the separate pair procedure below. Neither scope includes the other.
 }
 ```
 
-A form receipt identifies a view. It cannot identify a person or prove
-which POST succeeded if the client reused it. Use only a view known to
-have been submitted once. Mango requires exactly one matching newsletter
-capture, counting even detached links when checking ambiguity. A new view
-for a pending repeat can have no capture. After withdrawal, a resubmission
-from a fresh view must use its own receipt. Never pick the latest,
-switch the flag to probe, request a replacement view, search by address
-or replay the signup. Missing, reused, mismatched or erased evidence
-means unknown. Published pages, kiosks, popups, single opt-in without a
-confirmation request and unmeasured forms have no such trace.
+A form receipt identifies a view, not a person. A pending repeat or a
+refusal answers the same 202 without a capture, so one view can serve a
+case with a handoff and a case without one. Mango records every POST that
+names the view and could answer 202, with no address. It answers only
+when the view has exactly one recorded POST and exactly one newsletter
+capture, counting even detached links. Otherwise the answer is unknown,
+whichever case you hold and in either order, even after approval. Mango
+does not rely on anyone remembering how a view was used.
+
+Mango recorded no POST before this check existed, and an earlier Worker
+serving after it records none either. The hourly form count then exceeds
+the recorded POSTs, so every view with the same page, device, source and
+copy shown before or during that hour stays unknown, even after a return
+to this Worker. A new view after withdrawal must use its own receipt.
+Never pick the latest, switch the flag to probe, request a replacement
+view, search by address or replay the signup. Missing, reused, mismatched
+or erased evidence means unknown. Published pages, kiosks, popups, single
+opt-in without a confirmation request and unmeasured forms have no such
+trace. An intake never forwards a submission with the hidden `website`
+field filled. An earlier Worker leaves no count for one.
 
 On a hold, [collect the approved read](#collect-an-approved-result) with
 the identical arguments and `requestState`. The approval stores no selector
 or private answer. Collection rechecks both grants and reads current
-evidence. A lost response can yield a later confirmation under the original
+evidence, so a POST recorded on that view after approval leaves it
+unknown. A lost response can yield a later confirmation under the original
 decision receipt. A different agent, client or consent cannot collect it.
 Stop on refusal, Pause, Stop or withdrawal. Discard the selector when
 finished. Withdrawing access cannot recall evidence already disclosed.
