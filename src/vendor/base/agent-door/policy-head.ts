@@ -1,5 +1,6 @@
 import { canonical, document_sha256 } from './policy/document.ts'
 import { policyAdoptedData } from './policy-event.ts'
+import { pairingGuard } from './pairing.ts'
 import { error, json } from './errors.ts'
 import type { AgentEvent, PolicyState, Runtime } from './types.ts'
 
@@ -44,11 +45,12 @@ export async function installHead(rt: Runtime, next: PolicyHead, compact: string
   }
   const ready = `(SELECT count(*) FROM sqlite_schema WHERE type='trigger'
     AND name IN ('agent_door_approval_policy','agent_door_approval_withdrawn','agent_door_approval_forget'))=3`
+  const pairing = await pairingGuard(db, next)
   const write = db.prepare(`INSERT INTO agent_door_state(id,envelope)
     SELECT 1,? WHERE (SELECT envelope FROM agent_door_state WHERE id=1) IS ?
-      AND ? > max(?,unixepoch('subsec')*1000) AND ${ready}
+      AND ? > max(?,unixepoch('subsec')*1000) AND ${ready} ${pairing.sql}
     ON CONFLICT(id) DO UPDATE SET envelope=excluded.envelope`)
-    .bind(JSON.stringify({ ...next, receipt_sha256: digest }), previous, next.exp * 1000, rt.now())
+    .bind(JSON.stringify({ ...next, receipt_sha256: digest }), previous, next.exp * 1000, rt.now(), ...pairing.bindings)
   // Each following statement is conditional on the preceding write. The
   // installed triggers handle bound pending, executing and retryable reads.
   const statements = [write, db.prepare(`INSERT INTO agent_door_events(id,uri,event)

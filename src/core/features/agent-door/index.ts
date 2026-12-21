@@ -59,6 +59,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
       WHERE n.id=? AND n.role='owner' AND n.status='active'`).bind(person.id).first<{ role: string }>()
     return authority?.role === 'owner' ? person : null
   }
+  let preferenceCurrent: (() => Promise<boolean>) | undefined
   let desk: NewsletterDesk | undefined
   const work = () => desk ??= newsletterDesk(platform, { options, tools: options.tools, now: Date.now })
   const options: AgentDoorOptions = {
@@ -67,7 +68,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     tools: [
       setupStatus, newsletterReport(work), issueAudiences(work), segmentPreview(platform, work), manageSegment(platform),
       issueDraft(work), issueReview(work), issueSchedule(work), issueSchedule(work, true), issueCancel(work),
-      issueEligibility(work), signupReport, issueDiscard, subscriberPreference(work, platform.agentInstallation),
+      issueEligibility(work), signupReport, issueDiscard, subscriberPreference(work, platform.agentInstallation, check => { preferenceCurrent = check }),
       formDraft(platform), formReview(platform), formPublish(platform, work), formMeasure, formUnpublish(platform),
     ].map(tool => tool.readOnly ? tool : {
       ...tool,
@@ -75,6 +76,10 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     }),
     // The door already checked the live owner, effective scopes and policy classes.
     // A particular draft, recipient set and decision still need native validation.
+    // Request-local only. A stale native snapshot removes just this read scope.
+    async currentScopes({ scopes }) {
+      return preferenceCurrent && !await preferenceCurrent() ? scopes.filter(scope => scope !== 'preferences:read') : scopes
+    },
     async filterTools(_caller, names) {
       const schedule = 'mango.issues.schedule', delegate = 'mango.issues.delegate'
       if (!names.includes(schedule) && !names.includes(delegate)) return names

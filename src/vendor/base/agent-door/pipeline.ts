@@ -30,8 +30,14 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
   if (operationId !== undefined) row.operation_id = operationId
   if (name === 'resources/read') row.resource = String((input as { uri: string }).uri)
   let claimKey: string | null = null
+  let confirmRead: (() => Promise<void>) | undefined
   let evidence: Evidence | undefined, owned = false, effected = false, locked = false, privateRefusal = false
   let result: CallResult = { outcome: 'refused', decision: null }, status: number | undefined, scope: string | undefined
+  // A return inside the try already holds this object when the final checks run.
+  const replaceResult = (replacement: CallResult) => {
+    for (const key of Object.keys(result)) delete (result as unknown as Record<string, unknown>)[key]
+    Object.assign(result, replacement)
+  }
   const refuse = (code: string, fields?: Record<string, unknown>, message?: string) => { result = { ...result, outcome: 'refused', code, fields, message }; return { result, status, scope } }
   try {
     const optional = name === `${rt.options.seed}.events.list` ? 'events' : name === 'resources/read' ? 'resources' : null
@@ -157,6 +163,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       const saved = await rt.options.db.prepare('SELECT row FROM agent_door_audit WHERE id=?').bind(previous!.decision_id).first<{ row: string }>()
       if (!saved) throw new Error('audit_missing')
       original = JSON.parse(saved.row)
+      if (original?.id !== previous!.decision_id) throw new Error('audit_mismatch')
     }
     const target = completed ? null : await nativeTarget(tool, args, ctx)
     if (name !== 'resources/read') row.resource = original?.resource ?? target
@@ -217,7 +224,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
         if (claimed) return refuse(claimed.digest === requestDigest ? 'call_in_progress' : 'idempotency_conflict')
       }
     }
-    const sums = await usage(rt, state.document!, principal)
+    const sums = await usage(rt, state.document!, principal, original && cached ? { request: row, original, result: cached } : undefined)
     let decision = admission === 'independent' ? itemDecision! : policyDecision(sums)
     const meta: DecisionMeta = { id: row.id, disposition: decision.result, revision: state.revision,
       classes: decision.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }
@@ -255,6 +262,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
         await releaseDecision(rt, row.id); locked = false
         const fresh = await runTool(rt, tool, args, { ...principal, operationId: row.operation_id }, { outcome: 'refused', decision: meta }, door, readApprovers, row.id, reread)
         if (fresh.result.outcome !== 'done') { result = fresh.result; return { result } }
+        confirmRead = fresh.confirmRead
         result = { ...cached, ...fresh.result }
       } else result = { ...cached, decision: { ...meta, id: row.id } }
       row.replay_of = previous.decision_id; row.outcome = 'replayed'
@@ -284,6 +292,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       locked = false
       effected = true
       const run = await runTool(rt, tool, args, principal, result, door, approvers)
+      confirmRead = run.confirmRead
       result = run.result
       if (result.outcome === 'done' && decision.result === 'review') result.review = await openReview(rt, name, principal, row.id, evidence, run.undo, door, savedSummary)
       if (result.code && result.code !== 'output_invalid') effected = false
@@ -302,14 +311,24 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (owned && !effected) await rt.options.db.prepare('DELETE FROM agent_door_calls WHERE agent=? AND key=? AND decision_id=?').bind(principal.agent.id, claimKey, row.id).run()
     if (rt.options.erasure && !privateRefusal) {
       const erased = await rt.options.db.prepare("SELECT json_extract(row,'$.tombstone') AS tombstone FROM agent_door_audit WHERE id IN (?,?,?) AND json_extract(row,'$.tombstone') IS NOT NULL").bind(row.id, row.operation_id, row.decision_id).first<{ tombstone: string | null }>()
-      if (erased?.tombstone) {
-        const replacement = erasedResult(JSON.parse(erased.tombstone))
-        for (const key of Object.keys(result)) delete (result as unknown as Record<string, unknown>)[key]
-        Object.assign(result, replacement)
-      }
+      if (erased?.tombstone) replaceResult(erasedResult(JSON.parse(erased.tombstone)))
     }
     if (row.outcome === 'running') row.outcome = result.outcome
     outcomeRow(row, result)
     if (!privateRefusal) await audit(rt, row, evidence)
+    // Review, event and audit writes can wait after a successful native read.
+    // Replace the entire outgoing answer, including any receipt and links.
+    if (confirmRead && result.outcome === 'done') {
+      try { await confirmRead() }
+      catch (cause) {
+        replaceResult({ outcome: 'refused', decision: result.decision,
+          code: cause instanceof ToolRefusal ? cause.code : 'execution_failed' })
+        delete row.resources
+        delete row.resource_count
+        row.outcome = 'refused'
+        outcomeRow(row, result)
+        await audit(rt, row, evidence)
+      }
+    }
   }
 }

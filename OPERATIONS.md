@@ -276,6 +276,42 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Paired reads and isolated return to v0.5.35
+
+Before switching Workers, isolate all ingress including MCP, agent pages,
+reference issuance, approval decisions, retries, relay pulls and scheduled
+work. Drain old instances, active reads, approval executions, jobs and
+queue consumers. Reconcile uncertain effects against native records. Keep
+a protected backup and the original signed 0.5.35 build, source and matching
+configuration. Preserve current D1 through 0126, signup pages, assets,
+binding identities, audit, usage, receipts, exclusions, consent, erasure
+floors and suppressions. This change has no migration or backfill.
+
+On a controlled path deliver signed settings to `/api/rer/business-settings`
+before policy to `/api/rer/agent-policy`. Verify the issuer, canonical origin,
+installation subject and Business agree. A mismatched first head returns
+409. A retained mismatch closes Business access. Isolate and reconcile
+with the owner. Only accept genuine matching deliveries under the existing
+revision and sequence rules. Never edit claims, clear either head, remove
+exclusions or mint a higher sequence to get past a refusal. Settings delivery
+expiry does not expire the applied document. Policy expiry still applies.
+Stop retains the document and mapping for signed controls. A resume does
+not grant access, restore withdrawn approvals or imply subscriber consent.
+
+For code undo keep the old Worker **isolated**. It lacks the new checks
+and could accept earlier reference pairs. Allow only an explicitly reviewed
+native inspection behind maintenance controls. Keep agent and public
+traffic, writers and background work closed. Do not rewind storage, replay
+a mutation or delivery, widen scopes or reconstruct missing authority.
+Return the matched Worker, guide, copy records, deployment spec and source
+lock together, drain the isolated build and confirm only one version can
+serve. Verify settings and policy, Pause, Stop, original and current
+retirements, native visibility, existing pages and receipts before reopening
+approved paths. Replace old reference pairs via the
+[owner handoff](docs/agents.md#check-one-known-subscriber). The new reader
+does not accept earlier pairs. Follow [Hosted Worker recovery](#hosted-worker-recovery)
+for any hosted action.
+
 ### Subscriber preferences and return to v0.5.33
 
 Version 0.5.34 adds one scoped sensitive read and the owner’s

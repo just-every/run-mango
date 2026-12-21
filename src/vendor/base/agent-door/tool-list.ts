@@ -3,7 +3,9 @@ import { policyRefusal } from './policy-store.ts'
 import { hasToolScope } from './principal.ts'
 import type { PolicyState, Principal, Runtime, ToolContext, ToolDefinition } from './types.ts'
 import { describeTool } from './registry.ts'
-import { cache, rpcError, rpcResult, type Rpc } from './wire.ts'
+import { cache, challenge, rpcError, rpcResult, type Rpc } from './wire.ts'
+import { checkRead } from './saved-authority.ts'
+import { said } from './explain.ts'
 
 export type DiscoveryPrincipal = Pick<ToolContext, 'person' | 'agent' | 'scopes' | 'consent' | 'clientId'> & Readonly<Pick<Principal, 'source'>>
 
@@ -26,6 +28,10 @@ export async function toolList(rt: Runtime, state: PolicyState, principal: Princ
     message: "This app's copy of the Business policy expired. More grants or import changes won't help.",
     next: 'Wait for a fresh signed policy from the Business. Then retry tools/list if your held grant is still valid.',
   }, 200)
+  if (tools.length && principal.source === 'business') {
+    try { await checkRead(rt, principal, state.revision) }
+    catch { return rpcError(rpc.id, -32001, said(rt, 'unauthenticated'), 401, challenge(rt)) }
+  }
   return rpcResult(rpc, { ...cache, tools: tools.map(describeTool) })
 }
 

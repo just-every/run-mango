@@ -3,8 +3,10 @@ import { refused } from './answers.ts'
 import type { SavedApproval } from './approvals.ts'
 import type { SqlGuard } from './audit.ts'
 import { businessRunning } from './business-state.ts'
-import { savedPrincipal } from './principal.ts'
-import type { Runtime, ToolContext } from './types.ts'
+import type { BusinessAuthority } from './credentials.ts'
+import { policyRefusal, policyState } from './policy-store.ts'
+import { narrowPrincipal, savedPrincipal } from './principal.ts'
+import type { Principal, Runtime, ToolContext } from './types.ts'
 
 export function businessHold(saved: SavedApproval) {
   return savedPrincipal(saved.principal, saved.door).source === 'business'
@@ -18,20 +20,18 @@ export function unbound(saved: SavedApproval) {
     .every(id => typeof id === 'string' && id.trim()) || !Number.isFinite(a.exp)
 }
 
-/** Shared by insertion, pre-run checks and the first write in the native batch. */
-export function authorityGuard(rt: Runtime, saved: SavedApproval, seq: number | null): SqlGuard {
+/** Match the verified credential and the policy under which this call ran. */
+function credentialGuard(rt: Runtime, a: BusinessAuthority, principal: Principal, seq: number | null,
+  revision: number | null, deadline = a.exp * 1000): SqlGuard {
   const { trust, origin, people } = rt.options
-  const a = saved.businessAuthority
-  if (!a || unbound(saved) || !trust || a.issuer !== trust.issuer || a.origin !== origin ||
+  if (!principal.consent || !trust || a.issuer !== trust.issuer || a.origin !== origin ||
       a.origin !== trust.appOrigin || a.installation !== trust.installationId || !Number.isFinite(rt.now()))
     return { sql: '0', bindings: [] }
-  const { agent, person, consent } = saved.principal
+  const { agent, person, consent } = principal
   // D1 time closes a queueing delay after the Worker bound its own clock.
   const now = "max(?,unixepoch('subsec')*1000)"
   return {
     sql: `? > ${now} AND (${people.businessRunningSql ?? '1'})
-      AND (SELECT count(*) FROM sqlite_schema WHERE type='trigger'
-        AND name IN ('agent_door_approval_withdrawn','agent_door_approval_retired','agent_door_approval_policy'))=3
       AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=0
         AND json_extract(envelope,'$.iss')=? AND json_extract(envelope,'$.aud')=?
         AND json_extract(envelope,'$.business')=? AND json_extract(envelope,'$.sub')=?
@@ -41,9 +41,20 @@ export function authorityGuard(rt: Runtime, saved: SavedApproval, seq: number | 
         AND NOT EXISTS(SELECT 1 FROM json_each(envelope,'$.revoked.agents') WHERE value=?))
       AND EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND sponsor=? AND revoked=0)
       AND NOT EXISTS(${tokenRevocationSql})`,
-    bindings: [Math.min(a.exp * 1000, Date.parse(saved.expires_at)), rt.now(),
-      a.issuer, a.origin, a.business, a.installation, seq, saved.revision, rt.now(), consent!, agent.id,
+    bindings: [Math.min(a.exp * 1000, deadline), rt.now(),
+      a.issuer, a.origin, a.business, a.installation, seq, revision, rt.now(), consent, agent.id,
       agent.id, person.id, a.issuer, a.origin, a.business, a.installation, a.tokenId, a.exp],
+  }
+}
+
+/** Shared by insertion, pre-run checks and the first write in the native batch. */
+export function authorityGuard(rt: Runtime, saved: SavedApproval, seq: number | null): SqlGuard {
+  if (!saved.businessAuthority || unbound(saved)) return { sql: '0', bindings: [] }
+  const guard = credentialGuard(rt, saved.businessAuthority, saved.principal, seq, saved.revision, Date.parse(saved.expires_at))
+  return {
+    sql: `${guard.sql} AND (SELECT count(*) FROM sqlite_schema WHERE type='trigger'
+      AND name IN ('agent_door_approval_withdrawn','agent_door_approval_retired','agent_door_approval_policy'))=3`,
+    bindings: guard.bindings,
   }
 }
 
@@ -65,16 +76,50 @@ function executionGuard(rt: Runtime, execution: ApprovalExecution): SqlGuard {
   }
 }
 
+async function currentSponsor(rt: Runtime, a: BusinessAuthority, principal: Principal) {
+  if (!await businessRunning(rt.options.people)) throw refused('sponsor_unavailable')
+  const sponsor = await rt.options.people.sponsor({ sub: a.subject })
+  if (!sponsor?.active || sponsor.id !== principal.person.id ||
+      sponsor.email.trim().toLowerCase() !== principal.person.email.trim().toLowerCase()) throw refused('sponsor_unavailable')
+  return sponsor
+}
+
 export async function checkApproval(rt: Runtime, execution: ApprovalExecution) {
   const { saved } = execution
   if (!businessHold(saved)) return
   if (unbound(saved)) throw refused('approval_unbound')
-  if (!await businessRunning(rt.options.people)) throw refused('sponsor_unavailable')
-  const sponsor = await rt.options.people.sponsor({ sub: saved.businessAuthority!.subject })
-  if (!sponsor?.active || sponsor.id !== saved.principal.person.id ||
-      sponsor.email.trim().toLowerCase() !== saved.principal.person.email.trim().toLowerCase()) throw refused('sponsor_unavailable')
+  await currentSponsor(rt, saved.businessAuthority!, saved.principal)
   const guard = executionGuard(rt, execution)
   if (!await rt.options.db.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.bindings).first()) throw refused('approval_authority_lost')
+}
+
+/** A read can outlive its admission. The person deciding a hold has no
+ * polling credential. A later reread needs both in the same D1 snapshot. */
+export async function checkRead(rt: Runtime, principal: Principal, revision: number | null, execution?: ApprovalExecution) {
+  const held = execution && businessHold(execution.saved) ? execution : undefined
+  const caller = rt.admission?.businessAuthority
+  if (held && unbound(held.saved)) throw refused('approval_unbound')
+  if (!caller && (!held || held.reread)) throw refused('unauthenticated')
+  const sponsor = await currentSponsor(rt, caller ?? held!.saved.businessAuthority!, principal)
+  if (sponsor.role !== principal.person.role) throw refused('sponsor_unavailable')
+  const current = await narrowPrincipal(rt, { ...principal, person: sponsor })
+  const lost = principal.scopes.filter(scope => !current.scopes.includes(scope))
+  if (lost.length) throw refused('insufficient_scope', { scope: lost.join(' ') })
+  if (held && caller && caller.subject !== held.saved.businessAuthority!.subject)
+    await currentSponsor(rt, held.saved.businessAuthority!, held.saved.principal)
+  // A polling failure alone leaves the original approval usable.
+  const original = held && executionGuard(rt, held)
+  const reader = caller && credentialGuard(rt, caller, principal, rt.admission!.seq, revision)
+  const valid = await rt.options.db.prepare(`SELECT (${original?.sql ?? '1'}) AS approved, (${reader?.sql ?? '1'}) AS admitted`)
+    .bind(...original?.bindings ?? [], ...reader?.bindings ?? []).first<{ approved: number; admitted: number }>()
+  if (!valid?.approved) throw refused('approval_authority_lost')
+  if (!valid.admitted) {
+    const state = await policyState(rt)
+    if (principal.consent && state.revoked.consents.includes(principal.consent)) throw refused('consent_revoked')
+    const denial = policyRefusal(rt, state, [])
+    if (denial) throw refused(denial.code, denial.fields)
+    throw refused('unauthenticated')
+  }
 }
 
 /** SQLite aborts the entire D1 batch on an invalid JSON path (also used by erasure).

@@ -5,7 +5,7 @@ import {PropertyError} from './properties/types';
 import {programme} from '@/core/features/sms/policy';
 import {manualEntrySchema as consentCapture} from './manual-entry-schema';
 import {loadSignupDescription} from './signup-routes';
-import {senderWriteAuthority} from '@/core/features/settings/sender-authority';
+import {SenderAuthorityChanged, senderWriteAuthority} from '@/core/features/settings/sender-authority';
 import {sendingWait} from '@/core/features/settings/sender-persistence';
 import {loadOptInMode} from './opt-in-modes';
 import type { AuthVariables } from '@/core/features/auth/routes';
@@ -70,12 +70,16 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     const id = z.string().regex(/^[A-Za-z0-9_:-]{1,200}$/);
     const parsed = readParams(context, z.object({ id, evidence: id }));
     if ('error' in parsed) return parsed.error;
-    const agent = z.object({ agent_id: z.string().min(1).max(200) }).strict().safeParse(context.req.query());
+    const identifier = z.string().min(1).max(200).regex(/\S/);
+    const agent = z.object({ agent_id: identifier, client_id: identifier, consent: identifier }).strict().safeParse(context.req.query());
     if (!agent.success) return context.json({ error: 'invalid_agent' }, 400);
-    const active = await database.prepare('SELECT 1 FROM agent_door_agents WHERE id=? AND sponsor=? AND revoked=0')
-      .bind(agent.data.agent_id, owner.id).first();
-    if (!active) return context.json({ error: 'unavailable' }, 404);
-    const pair = await service.preferenceEvidence.issue(installation, owner.id, agent.data.agent_id, parsed.data.id, parsed.data.evidence);
+    const reader = { sponsor: owner.id, agent: agent.data.agent_id, client: agent.data.client_id, consent: agent.data.consent };
+    const session = await senderWriteAuthority(platform, context.req.raw, owner.id).catch(error => {
+      if (error instanceof SenderAuthorityChanged) return null;
+      throw error;
+    });
+    if (!session) return context.json({ error: 'unauthenticated' }, 401);
+    const pair = await service.preferenceEvidence.issue(installation, reader, parsed.data.id, parsed.data.evidence, session);
     context.header('Cache-Control', 'private, no-store');
     return pair ? context.json(pair) : context.json({ error: 'unavailable' }, 404);
   });

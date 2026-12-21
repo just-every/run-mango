@@ -4,7 +4,7 @@ import { canonical } from './policy/document.ts'
 import { decide, scopeMatches } from './policy/decide.ts'
 import type { Rule, PolicyDocument } from './policy/document.ts'
 import type { ClassId } from './policy/catalogue.ts'
-import type { ClassAndFacts, CompanyPolicyDecision, DecisionMeta, NativeTarget, Principal, Runtime } from './types.ts'
+import type { CallResult, ClassAndFacts, CompanyPolicyDecision, DecisionMeta, NativeTarget, Principal, Runtime } from './types.ts'
 import { preparedBy } from './people.ts'
 
 export interface AuditRow {
@@ -74,15 +74,57 @@ export function countsTowardDailyLimit(rt: Runtime, document: PolicyDocument, pr
     && (typeof rule.max_per_day !== 'object' || item.facts.currency === rule.max_per_day.currency)))
 }
 
+interface MutationReplay { request: AuditRow; original: AuditRow; result: CallResult }
+
+/** The pipeline has matched the claim and obtained a completed mutation result.
+ * The reservation alone never proves completion. An approval charges its
+ * execution, not the hold, and a continuation charges just its own item. */
+async function receiptCharge(rt: Runtime, principal: Principal, { request, original, result }: MutationReplay) {
+  const decision = result.decision
+  if (result.outcome !== 'done' || !request.idempotency_key || original.tombstone ||
+      decision?.id !== original.id || decision.revision !== original.revision || original.revision !== request.revision ||
+      original.tool !== request.tool || original.door !== request.door || original.idempotency_key !== request.idempotency_key ||
+      original.agent.id !== principal.agent.id || original.agent.specialist !== request.agent.specialist ||
+      original.sponsor.id !== principal.person.id || original.client_id !== request.client_id || original.consent !== request.consent ||
+      !original.scopes?.every(scope => principal.scopes.includes(scope))) return null
+
+  const approval = original.approval?.id
+  if (approval) {
+    if (decision.disposition !== 'approval' || !result.execution_id || result.approval?.id !== approval || result.receipt?.approval_id !== approval ||
+        result.receipt.decision_id !== original.id) return null
+  } else if (result.execution_id || result.approval || decision.disposition === 'approval') return null
+
+  const id = result.execution_id ?? original.id
+  const charge = await rt.options.db.prepare(`SELECT a.row,u.classes FROM agent_door_usage u
+    JOIN agent_door_audit a ON a.id=u.decision_id AND a.evidence IS NOT NULL
+    WHERE u.decision_id=? AND u.seed=? AND u.agent=? AND u.specialist IS ?`)
+    .bind(id, rt.options.seed, principal.agent.id, principal.agent.specialist ?? null).first<{ row: string; classes: string }>()
+  if (!charge) return null
+  const execution: AuditRow = JSON.parse(charge.row)
+  const facts = canonical(original.classes)
+  if (execution.tombstone || execution.id !== id || execution.operation_id !== original.operation_id ||
+      execution.decision_id !== (approval ? original.id : null) || execution.approval?.id !== approval ||
+      execution.revision !== original.revision || execution.tool !== original.tool ||
+      execution.idempotency_key !== original.idempotency_key || execution.agent.id !== original.agent.id ||
+      execution.sponsor.id !== original.sponsor.id || execution.client_id !== original.client_id || execution.consent !== original.consent ||
+      canonical(execution.classes) !== facts || canonical(JSON.parse(charge.classes)) !== facts ||
+      canonical(decision.classes.map(({ class: cls, facts }) => ({ class: cls, facts }))) !== facts) return null
+  return id
+}
+
 /** Audit records the day's usage for every rule and declared class, even when the
  * current decision needs no daily cap. Return sums from D1, independent of the
  * number of reservations made today. Scope is matched against each counted call. */
-export async function usage(rt: Runtime, document: PolicyDocument, _principal: Principal) {
+export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay) {
   const day = Math.floor(rt.now() / 86400000) * 86400000
   const classes = new Set([...rt.tools.flatMap(tool => tool.classes), ...rt.options.resources?.flatMap(resource => resource.classes) ?? []])
   const sums: Record<string, number> = {}
   for (const rule of document.rules) for (const cls of classes) sums[`${rule.id}:${cls}`] = 0
   if (!classes.size || !document.rules.length) return sums
+  // decide adds the full effect facts to these sums. Count a matching charge
+  // once, preserving every other reservation and the ledger itself.
+  const charged = replay && document.rules.some(rule => rule.max_per_day !== undefined)
+    ? await receiptCharge(rt, principal, replay) : null
   const totals = await rt.options.db.prepare(`WITH rules AS MATERIALIZED (
       SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.seed') AS seed,
         json_extract(value,'$.specialist') AS specialist, json_extract(value,'$.agent') AS agent,
@@ -96,8 +138,8 @@ export async function usage(rt: Runtime, document: PolicyDocument, _principal: P
       AND (r.counterparty IS NULL OR r.counterparty=json_extract(item.value,'$.facts.counterparty'))
       AND (r.direction IS NULL OR r.direction=json_extract(item.value,'$.facts.direction'))
       AND (r.currency IS NULL OR r.currency=json_extract(item.value,'$.facts.currency'))
-    WHERE u.at>=? AND u.at<? GROUP BY r.id,cls`)
-    .bind(JSON.stringify(document.rules), day, day + 86400000).all<{ id: string; cls: ClassId; amount: number }>()
+    WHERE u.at>=? AND u.at<? AND (? IS NULL OR u.decision_id IS NOT ?) GROUP BY r.id,cls`)
+    .bind(JSON.stringify(document.rules), day, day + 86400000, charged, charged).all<{ id: string; cls: ClassId; amount: number }>()
   for (const {id, cls, amount} of totals.results) if (classes.has(cls)) sums[`${id}:${cls}`] = amount
   return sums
 }

@@ -70,7 +70,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     if (answer.status === 403) return rpcError(rpc.id, -32000, { ...words!, ...answer.result.fields }, 403, challenge(rt, answer.scope))
     return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, words, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
   }
-  if (rpc.method === 'tools/list') return toolList(rt, state, principal, rpc)
+  if (rpc.method === 'tools/list') return toolList(call, state, principal, rpc)
   if (rpc.method === 'resources/templates/list') {
     const resources = offers(rt.options.capabilities, 'resources') && !policyRefusal(rt, state, ['standard'])
       ? rt.options.resources ?? [] : []
@@ -104,6 +104,6 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     if (args !== undefined && (!args || typeof args !== 'object' || Array.isArray(args) || Object.values(args).some(value => typeof value !== 'string'))) return rpcError(rpc.id, -32602, said(rt, 'invalid_prompt_arguments'), 200)
     return rpcResult(rpc, { ...cache, description: prompt.description, messages: prompt.messages((args ?? {}) as Record<string, string>) })
   }
-  if (rpc.method === 'subscriptions/listen') return subscriptions(rt, request, rpc, principal)
+  if (rpc.method === 'subscriptions/listen') return subscriptions(call, request, rpc, principal, state.revision)
   return rpcError(rpc.id, -32601, said(rt, 'method_not_found', { method: rpc.method, supported: methods }), 404)
 }

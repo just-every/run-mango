@@ -19,7 +19,8 @@ export async function site(t) {
     assert.equal(answer.result?.isError, false);
     return answer.result.structuredContent;
   };
-  const path = (id, evidence = id) => '/api/contacts/' + id + '/preference-reference/' + evidence + '?agent_id=' + encodeURIComponent(c.agentId);
+  const path = (id, evidence = id) => '/api/contacts/' + id + '/preference-reference/' + evidence + '?' +
+    new URLSearchParams({ agent_id: c.agentId, client_id: 'rer-agent-conformance', consent: c.consent });
   const pair = async (id, evidence) => {
     const response = await c.personRequest(path(id, evidence));
     assert.equal(response.status, 200);

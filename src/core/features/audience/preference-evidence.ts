@@ -2,10 +2,14 @@ import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import { hmacSha256 } from '@/core/platform/crypto'
 import { recipientOptOutSql, recipientSuppressionSql } from './public-resubscribe-policy'
+import { senderWriteGuard, type SenderWriteAuthority } from '../settings/sender-authority'
+import { effectiveRole } from '../auth/product-roles'
 import type { AudienceDependencies } from './service'
 
 type Installation = NonNullable<Platform['agentInstallation']>
+type Reader = { sponsor: string; agent: string; client: string; consent: string }
 type Anchor = {
+  subject: string
   business: string; created: number; recorded: number
   contact: string; address: string; destination: string; sender: string; topic: string; merges: number
 }
@@ -17,20 +21,30 @@ type Snapshot = Anchor & {
 
 // The same sender and category as the preference center. Never follow a merge,
 // resolve a detached address or fall back to a segment's display name.
-const anchor = `json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
+const anchor = `b.owner_id subject, json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
   e.contact_id contact, a.id address, e.destination, e.brand_or_legal_sender sender,
   e.message_category topic, (SELECT count(*) FROM contact_merges WHERE survivor_contact_id=c.id) merges`
-// The first signed policy and native settings can arrive independently.
+// Signed settings precede policy. Either document can change during a request.
 // Require both bindings in the same snapshot at issuance and on every read.
 const source = `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
   JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=e.destination
   JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
-  JOIN agent_door_state d ON d.id=1
+  JOIN agent_door_agents g ON g.id=?8 AND g.sponsor=?7 AND g.revoked=0
+  JOIN oa_operators n ON n.id=g.sponsor AND n.role='owner' AND n.status='active'
+  LEFT JOIN operator_product_roles r ON r.operator_id=n.id
+  JOIN agent_door_state d ON d.id=1 AND d.local_paused=0
+    AND json_extract(d.envelope,'$.paused')=0 AND json_extract(d.envelope,'$.document') IS NOT NULL
+    AND json_extract(d.envelope,'$.exp')*1000>max(?6,unixepoch('subsec')*1000)
+    AND NOT EXISTS(SELECT 1 FROM json_each(d.envelope,'$.revoked.agents') WHERE value=g.id)
+    AND NOT EXISTS(SELECT 1 FROM json_each(d.envelope,'$.revoked.consents') WHERE value=?9)
     AND json_extract(d.envelope,'$.business')=json_extract(b.document,'$.business')
     AND json_extract(d.envelope,'$.iss')=?3 AND json_extract(b.document,'$.iss')=?3
     AND json_extract(d.envelope,'$.sub')=?4 AND json_extract(b.document,'$.sub')=?4
     AND json_extract(d.envelope,'$.aud')=?5 AND json_extract(b.document,'$.aud')=?5
-  WHERE e.id=?1 AND e.channel='email' AND trim(e.brand_or_legal_sender)<>'' AND trim(e.message_category)<>''
+  WHERE ${effectiveRole}='owner' AND b.owner_id=json_extract(b.document,'$.owner_id')
+    AND n.id=(SELECT o.id FROM oa_operators o LEFT JOIN oa_bootstrap boot ON boot.claim_id=o.id
+      WHERE o.role='owner' ORDER BY boot.claim_id IS NULL,o.created_at,o.id LIMIT 1)
+    AND e.id=?1 AND e.channel='email' AND trim(e.brand_or_legal_sender)<>'' AND trim(e.message_category)<>''
   AND NOT EXISTS(SELECT 1 FROM audience_erasures WHERE state='pending')`
 
 // Read all current restrictions and the latest affirmative confirmation in one snapshot.
@@ -73,36 +87,47 @@ SELECT ${anchor}, c.email_status contactStatus, a.channel_status addressStatus,
   ${source}`
 
 const identity = (row: Anchor) => sha256(JSON.stringify([
-  row.business, row.contact, row.created, row.address, row.destination, row.sender, row.topic, row.recorded, row.merges,
+  row.business, row.subject, row.contact, row.created, row.address, row.destination, row.sender, row.topic, row.recorded, row.merges,
 ]))
 const instant = (ms: number) => new Date(ms).toISOString()
-const purpose = (installation: Installation, sponsor: string, agent: string, list: string) =>
-  JSON.stringify(['mango.preference.v1', installation, sponsor, agent, list])
+const purpose = (installation: Installation, reader: Reader, list: string) =>
+  sha256(JSON.stringify(['mango.preference.v2', installation, reader.sponsor, reader.agent, reader.client, reader.consent, list]))
 
 export function preferenceEvidence(db: D1Database, dependencies: () => AudienceDependencies) {
+  const parameters = (site: Installation, reader: Reader, now: number) =>
+    [site.issuer, site.id, site.origin, now, reader.sponsor, reader.agent, reader.consent]
   return {
-    async issue(installation: Installation, sponsor: string, agent: string, contact: string, evidence: string) {
-      const row = await db.prepare(`SELECT ${anchor} ${source} AND c.id=?2`)
-        .bind(evidence, contact, installation.issuer, installation.id, installation.origin).first<Anchor>()
+    async issue(installation: Installation, reader: Reader, contact: string, evidence: string, session: SenderWriteAuthority) {
+      const select = db.prepare(`SELECT ${anchor} ${source} AND c.id=?2 AND ${senderWriteGuard}`)
+        .bind(evidence, contact, ...parameters(installation, reader, Date.now()), session.sessionId, reader.sponsor, session.version, Date.now())
+      const row = await select.first<Anchor>()
       if (!row) return null
       const { contactHashSalt, publicTokens } = dependencies()
-      const list_ref = await hmacSha256(contactHashSalt, JSON.stringify(['email-list', installation, row.business, sponsor, agent, row.sender, row.topic]))
+      const list_ref = await hmacSha256(contactHashSalt, JSON.stringify([
+        'email-list', installation, row.business, row.subject, reader.sponsor, reader.agent,
+        reader.client, reader.consent, row.sender, row.topic,
+      ]))
       const expires = new Date(Date.now() + 86_400_000)
       const hash = await sha256(`${contactHashSalt}:${row.destination}`)
-      const id = JSON.stringify([evidence, await identity(row), hash])
-      const subscriber_ref = await publicTokens.issuePublicToken(id, purpose(installation, sponsor, agent, list_ref), expires)
+      const id = JSON.stringify([evidence, await identity(row), hash, expires.valueOf()])
+      const subscriber_ref = await publicTokens.issuePublicToken(id, await purpose(installation, reader, list_ref), expires)
+      // Signing can yield to a withdrawal, merge, erasure or change of owner.
+      if (JSON.stringify(await select.first()) !== JSON.stringify(row) || Date.now() >= expires.valueOf()) return null
       return { list_ref, subscriber_ref, expires_at: expires.toISOString() }
     },
 
-    async read(installation: Installation, sponsor: string, agent: string, list: string, reference: string, now: number) {
+    async read(installation: Installation, reader: Reader, list: string, reference: string, now: number) {
       const { publicTokens, contactHashSalt } = dependencies()
-      const claims = await publicTokens.verifyPublicToken(reference, purpose(installation, sponsor, agent, list))
+      const claims = await publicTokens.verifyPublicToken(reference, await purpose(installation, reader, list))
       if (!claims) return null
-      const [evidence, binding, hash] = JSON.parse(claims.id) as [string, string, string]
-      const row = await db.prepare(snapshot)
-        .bind(evidence, hash, installation.issuer, installation.id, installation.origin, now).first<Snapshot>()
+      const [evidence, binding, hash, expires] = JSON.parse(claims.id) as [string, string, string, number]
+      const select = db.prepare(snapshot).bind(evidence, hash, ...parameters(installation, reader, now))
+      const row = await select.first<Snapshot>()
       if (!row || binding !== await identity(row) || hash !== await sha256(`${contactHashSalt}:${row.destination}`)) return null
-      return project(row, now)
+      // The door calls currentScopes after native execution and after audit.
+      // Withhold a changed snapshot, never substitute new evidence on a retry.
+      const current = async () => JSON.stringify(await select.first()) === JSON.stringify(row) && Date.now() < expires
+      return { evidence: project(row, now), current }
     },
   }
 }
