@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.38 — 2026-12-21
+
+Mango holds competing newsletter and welcome email for a reader while a handoff remains unresolved. With separate confirmations:read access and a fresh owner reference pair, an agent can check one signup attempt privately. Transport evidence proves neither delivery nor permission. The rebuilt editor and both policy inputs preserve exact limits and reject ambiguous numbers and duplicate keys.
+
+Reload editors. Earlier clients can round before submission. Hold affected approvals, actions and paid reads pending reconciliation. Follow OPERATIONS.md for hosted recovery and isolated return to v0.5.37. No new migration. Keep rer 0.2.265 and current data through 0127. Externally isolate affected reads and writes even under Stop. Pause, drain both queues and reconcile decisions and uncertain handoffs before switching. Never mix schedulers or replay work.
+
 ## 0.5.37 — 2026-12-21
 
 Mango checks Business authority again before returning a read. Deliver matching signed settings before policy. The owner must issue new subscriber references for the specific agent, client and consent. Earlier pairs no longer work. Collecting a completed schedule can return the same receipt without a second charge. Shared delivery pacing now accounts for provider response time.

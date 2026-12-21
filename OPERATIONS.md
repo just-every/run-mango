@@ -380,6 +380,28 @@ facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
 
+### Isolated return from v0.5.38 to v0.5.37
+
+Use only [supported hosted recovery](#hosted-worker-recovery) to adjacent
+signed v0.5.37 with its matching rer 0.2.265, bridge, bindings and locks.
+Older return instructions below describe earlier upgrades. Close affected
+reads and writes at every ingress and direct origin, including during Stop,
+undo and return. Authenticated owners can still see contacts, drafts and
+Activity under Stop. Hold reporting. Keep confirmation references private,
+withdraw the delegation and discard the pairs. No transport result grants
+permission or proves delivery.
+
+Pause admission and drain readers, reviews, both queues, leases, retries
+and schedulers. Reconcile privately against original requests and signed
+evidence. Withdraw and retire welcome work. Require zero active, queued
+and unresolved work. Otherwise keep the serving Worker isolated. Never mix
+schedulers. The older build can miss a lost response and round policy input.
+Keep history, original bodies, keys, cursors, migration history through
+0127 including 0093, bindings, restrictions, withdrawals, retirements and
+all ledgers. Never replay, backfill or rewind. On the matched .38 return
+verify current authority, signed settings before policy, Stop, exclusions,
+retained facts, receipts and queues before any approved reopening.
+
 ### Exact policy input and isolated undo
 
 Rebuild the Worker with the three [policy input files](src/vendor/base/agent-door/ADOPTING.md#preserve-exact-policy-limits)

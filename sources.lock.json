@@ -1032,7 +1032,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7cfddfc7b13468e050867d941fcbc0c662fb0883100be0f074cd21ffa8d96daa",
+      "sha256": "394a78b345308833d8f681942453f17ffc95684bbea278ae4b9dd4ecf4d23599",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1836,7 +1836,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "accc8d21f20a816df1bf87dd99f5d3232fe3913e56c4d668c0deb0bc441e02c2",
+      "sha256": "46aeb0cb2433922377438f605a32cf4241df602d4c9f020f4f62917e5376a39a",
       "executable": false
     },
     "operations/agent-discovery.test.mjs": {
@@ -1932,7 +1932,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0e4e7a27bafe6f27a80d1420024b377f76d1c8b9f17d7a61666bb58733e175e7",
+      "sha256": "6d242358924dd06bfb1ef2e50ddc934be99714cdb911ab9b5ec4840e1e4c4153",
       "executable": false
     },
     "playwright.config.js": {
@@ -2024,7 +2024,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "8904a8cf391b3fa56ee647a2ae0ce69b86c19568dc203b3f8ed30cef5d9c96d9",
+      "sha256": "35891d13fbaa3f538673ad8dc1229762cee7bc1b099febc0dd1606b75367cc69",
       "executable": false
     },
     "RENDERING.md": {
@@ -2964,7 +2964,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "26c793df9fef56d5f6788b776afecdf18b49ce71fc062a480deba86671330fad",
+      "sha256": "4a2faea92b2c4e609a1bb60e01a424fa34e210e56678dbb746f4653292caed93",
       "executable": false
     },
     "src/base/actor.ts": {
