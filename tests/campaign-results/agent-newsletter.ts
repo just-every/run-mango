@@ -11,11 +11,15 @@ export const sendScope = 'campaigns:send'
 export const fresh = () => ({ idempotency_key: crypto.randomUUID() })
 export const error = answer => answer.result?._meta?.['com.runeditrun/error']?.code ?? answer.body?.error?.data?.code
 
-// For independent installations with real cutoff or retry waits. Never let
-// a failed step end the test while its sibling is still using its Worker.
+// Overlap independent installations in pairs per Playwright worker. Drain
+// every pair before reporting failures, including the remaining restart checks.
 export async function independentSteps(steps: [string, () => Promise<void>][]) {
-  const results = await Promise.allSettled(steps.map(([title, run]) => test.step(title, run)))
-  const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : [])
+  const errors: unknown[] = []
+  for (let i = 0; i < steps.length; i += 2) {
+    const pair = steps.slice(i, i + 2)
+    const results = await Promise.allSettled(pair.map(([title, run]) => test.step(title, run)))
+    for (const result of results) if (result.status === 'rejected') errors.push(result.reason)
+  }
   if (errors.length === 1) throw errors[0]
   if (errors.length) throw new AggregateError(errors, 'Independent newsletter checks failed')
 }

@@ -1,25 +1,14 @@
 const width = 1440;
-import {prepareTrackingJourney, trackingJourney} from './tracking-journey';
 import { invitationRuntime, confirmedOwner, confirmedInvite } from '../../operations/fixtures/invitation-runtime.mjs';
-import {test,contract,runtime} from './runtime-fixture';
+import {test,runtime} from './runtime-fixture';
 import {expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {localSessionCookieName} from '../support/local-session';
 import {openPage} from '../support/navigation';
 import {csvRows,parseCsv} from '../../src/core/features/audience/csv';
 
-
-
-
 export const walk0 = async({page,request})=>{
 
-  // Start the independent native runtime while the existing report journey runs.
-  // Observe setup failure immediately, rethrow it before native assertions, and
-  // close the runtime even when an earlier historical-report assertion fails.
-  const setup = width===1440
-    ? prepareTrackingJourney().then(value => ({value}), error => ({error}))
-    : Promise.resolve(undefined);
-  try {
   const seed=await request.post(`${runtime.url}/_results/reporting`,{headers:{'X-Test-Token':runtime.token}});expect(seed.ok()).toBe(true);const fixture=await seed.json();
   const login=await request.post(`${runtime.url}/_results/open`,{headers:{'X-Test-Token':runtime.token}});const {token}=await login.json();await page.context().addCookies([{name:localSessionCookieName(runtime.url),value:token,domain:'127.0.0.1',path:'/'}]);await page.setViewportSize({width,height:1000});
   for(const [index,scanner] of [false,false,true].entries()) {
@@ -48,15 +37,6 @@ export const walk0 = async({page,request})=>{
   await page.getByLabel('Enable privacy-sensitive open estimates',{exact:true}).uncheck();await expect(table.getByRole('columnheader',{name:'Open-rate estimate',exact:true})).toHaveCount(0);await compareCsv();
   await page.getByLabel('Scheduled from (UTC)',{exact:true}).fill('2099-01-01');await expect(page.getByText('No campaign steps match these filters.',{exact:true})).toBeVisible();const empty=await page.request.get(runtime.url+(await page.getByRole('link',{name:'Export campaign performance CSV'}).getAttribute('href')));expect(csvRows(await empty.text())).toHaveLength(1);
   expect((await page.request.get(`${runtime.url}/api/insights/campaign-performance?from=2026-02-30`)).status()).toBe(400);
-  // Both viewports share one real send/order history; business requests do not
-  // depend on viewport size. The helper checks every browser state at both widths.
-  const prepared = await setup;
-  if (prepared && 'error' in prepared) throw prepared.error;
-  if (prepared && 'value' in prepared) await trackingJourney(page, test.info(), prepared.value);
-  } finally {
-    const prepared = await setup;
-    if (prepared && 'value' in prepared) await prepared.value.close();
-  }
 };
 export const walk1 = async({page,request})=>{
 

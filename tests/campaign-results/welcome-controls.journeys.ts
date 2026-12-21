@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { error, fresh, newsletter } from './agent-newsletter'
+import { error, fresh, newsletter, independentSteps } from './agent-newsletter'
 import { activate, control, enable, limits, pause, preview, report, save, settings, start } from './welcome'
 
 async function queued(site) {
@@ -54,12 +54,8 @@ test('[FLOW-011] pause holds the existing queue and preserves new triggers until
 })
 
 test('[SURFACE-006] changes after enqueue fence the Worker across restart',async () => {
-  const failures: unknown[] = []
-  for (const change of ['Pause','Business Stop','revoked consent','revoked agent','policy change','withdrawal']) {
-    // Each interruption gets its own installation, approval and pending queue.
-    await test.step(change, () => interrupted(change)).catch(error => failures.push(error))
-  }
-  if (failures.length) throw new AggregateError(failures,'Queue interruption checks failed')
+  const changes = ['Pause','Business Stop','revoked consent','revoked agent','policy change','withdrawal']
+  await independentSteps(changes.map(change => [change, () => interrupted(change)]))
 })
 
 async function interrupted(change: string) {

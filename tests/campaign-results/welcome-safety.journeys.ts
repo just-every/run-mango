@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { automatic } from './form-journey'
-import { fresh, newsletter } from './agent-newsletter'
+import { fresh, newsletter, independentSteps } from './agent-newsletter'
 import { advance, control, enable, limits, messages, preview, report, save, start } from './welcome'
 import { separateReference, series, welcomeFirst, welcomeReaders } from './welcome-frequency'
 
@@ -64,6 +64,13 @@ async function topicWithdrawal(site) {
 }
 
 test('[FLOW-009] opt-out, provider suppression and erasure between steps exit the series', async () => {
+  await independentSteps([
+    ['Opt-out, suppression and erasure', recipientExits],
+    ['Topic withdrawal', () => newsletter([],topicWithdrawal)],
+  ])
+})
+
+async function recipientExits() {
   await newsletter([],async site=>{
     await enable(site)
     const {revision_id} = await save(site)
@@ -110,10 +117,16 @@ test('[FLOW-009] opt-out, provider suppression and erasure between steps exit th
     expect(next).toMatchObject({transport_disposition:'skipped',attempt_count:0,provider_accepted_at:null})
     expect(site.marketing()).toHaveLength(3)
   })
-  await newsletter([],topicWithdrawal)
-})
+}
 
 test('[FLOW-010][AUD-005] uncertain transport survives retirement, late signed facts and duplicate callbacks', async () => {
+  await independentSteps([
+    ['Retirement and late signed facts', uncertainTransport],
+    ['A lost welcome response fences an approved issue', welcomeFirst],
+  ])
+})
+
+async function uncertainTransport() {
   await newsletter([],async site=>{
     await enable(site)
     const {revision_id} = await save(site)
@@ -153,8 +166,7 @@ test('[FLOW-010][AUD-005] uncertain transport survives retirement, late signed f
       handed_off_at:null,provider_accepted_at:accepted,delivered_at:accepted})
     expect(site.marketing()).toHaveLength(1)
   })
-  await test.step('A lost welcome response fences an approved issue',welcomeFirst)
-})
+}
 
 test('[FLOW-013] tracking needs explicit permission and the shared daily ceiling survives a replacement',async ()=>{
   await newsletter([],async site=>{

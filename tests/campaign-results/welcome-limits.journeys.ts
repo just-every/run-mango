@@ -1,7 +1,7 @@
 import { mixedHistory } from './welcome-history'
 import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { commit, error, fresh, newsletter } from './agent-newsletter'
+import { commit, error, fresh, newsletter, independentSteps } from './agent-newsletter'
 import { control, enable, limits, preview, report, save, settings, start } from './welcome'
 import { competingJobs, newsletterFirst } from './welcome-frequency'
 
@@ -75,6 +75,15 @@ test('[SURFACE-005] external and monetary ceilings apply to the full series incl
 })
 
 test('[FLOW-009][AUD-004] an ordinary campaign uses the same frequency window and stops a queued welcome',async ()=>{
+  await independentSteps([
+    ['An accepted issue stops a queued welcome', ordinaryCampaign],
+    ['Lost issue responses and a definite refusal before welcome', newsletterFirst],
+    ['Older known handoff, newer lost response and retained return', mixedHistory],
+    ['Simultaneous issue and welcome jobs, lookup expiry and late delivery', competingJobs],
+  ])
+})
+
+async function ordinaryCampaign() {
   await newsletter([],async site=>{
     await enable(site)
     const {revision_id} = await save(site)
@@ -98,7 +107,4 @@ test('[FLOW-009][AUD-004] an ordinary campaign uses the same frequency window an
     expect((await read()).steps[1]).toMatchObject({earlier_exits:1,skipped:1})
     expect(site.marketing().map(send=>send.body.subject)).toEqual(['Winter harvest'])
   })
-  await test.step('Lost issue responses and a definite refusal before welcome',newsletterFirst)
-  await test.step('Older known handoff, newer lost response and retained return',mixedHistory)
-  await test.step('Simultaneous issue and welcome jobs, lookup expiry and late delivery',competingJobs)
-})
+}

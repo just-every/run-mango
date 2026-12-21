@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { commit, error, fresh, newsletter, schedule, sendTime } from './agent-newsletter'
+import { commit, error, fresh, newsletter, schedule, sendTime, independentSteps } from './agent-newsletter'
 
 test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, eligibility, acceptance and erasure', async () => {
   const readers = ['outside', 'left', 'optout', 'accepted', 'refused'].map(name => name + '@example.test')
@@ -107,8 +107,9 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
 })
 
 test('[SEND-001][SURFACE-006] Business Stop and revocations in flight preserve one acceptance and fence later attempts', async () => {
-  for (const change of ['Business Stop', 'agent revocation', 'consent revocation']) {
-    await test.step(change, () => newsletter(['first@example.test', 'second@example.test'], async site => {
+  const changes = ['Business Stop', 'agent revocation', 'consent revocation']
+  await independentSteps(changes.map(change => [
+    change, () => newsletter(['first@example.test', 'second@example.test'], async site => {
       const draft = await site.draft()
       const { campaign_id } = draft
       const args = commit(await site.review(campaign_id))
@@ -156,8 +157,8 @@ test('[SEND-001][SURFACE-006] Business Stop and revocations in flight preserve o
       expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 0, recordedAcceptances: 1,
         unknown: 1, atDispatch: null })
       expect(site.edge.behavior.attempts.length - before).toBe(1)
-    }))
-  }
+    }),
+  ]))
 })
 
 test('[CAMP-005][OPER-005] pausing agents holds their schedule without changing native approval or attribution', async () => {

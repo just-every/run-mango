@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { sender } from '../go-live/harness'
-import { error, fresh } from './agent-newsletter'
+import { error, fresh, independentSteps } from './agent-newsletter'
 import { approval, automatic, campaign, formDesk, names, publication, reference, scopes } from './form-journey'
 
 test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and competing publication', async () => {
@@ -96,9 +96,8 @@ test('[SURFACE-006] review preserves exact undo after restart and cannot retire 
 })
 
 test('[SURFACE-006] Pause, resume and Business Stop, consent withdrawal or agent retirement close intake and stop replay', async () => {
-  for (const change of ['Business Stop','consent withdrawal','agent retirement']) {
-    await test.step(change, () => verifyClosure(change))
-  }
+  const changes = ['Business Stop','consent withdrawal','agent retirement']
+  await independentSteps(changes.map(change => [change, () => verifyClosure(change)]))
 })
 
 async function verifyClosure(change: string) {
