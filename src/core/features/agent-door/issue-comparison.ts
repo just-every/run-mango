@@ -1,0 +1,29 @@
+import { defineTool } from '../../../vendor/base/agent-door/index.ts'
+import { newsletterComparison, type Issue } from '../insights/newsletter-comparison'
+import type { NewsletterDesk } from './newsletter-desk'
+import { revisionInput } from './newsletter-evidence'
+
+export const issueComparison = (desk: () => NewsletterDesk) => defineTool({
+  name: 'mango.issues.compare',
+  title: 'Compare newsletter handoffs',
+  description: 'Pass revisions with one or two campaign_id and revision_id pairs for approved single emails. Compare frozen targets, first checks, attempts, refusals and accepted recipients by sample, variant and remainder. Counts only.',
+  scope: 'reports:comparison',
+  readOnly: true,
+  classes: ['standard'],
+  clauses: ['AUD-004', 'AUD-005', 'AUD-007', 'SEND-004', 'EXP-001', 'SURFACE-007'],
+  inputSchema: {
+    type: 'object',
+    properties: { revisions: { type: 'array', items: revisionInput, minItems: 1, maxItems: 2, uniqueItems: true } },
+    required: ['revisions'],
+    additionalProperties: false,
+  },
+  outputSchema: { type: 'object' },
+  summary: () => ({ items: ['Read newsletter comparison counts'] }),
+  classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+  async run(args) {
+    const revisions = await newsletterComparison(desk().services.database, args.revisions as Issue[])
+    return { result: { revisions, note: 'In request order. Null revision means no matching approved single email. Null counts mean incomplete evidence. '
+      + 'First checks can precede retries and frequency skips. Attempts include retries. Refusals require recorded rejection. Check outcome_gaps before interpreting zeros. '
+      + 'An ID-less acceptance can also be handoff_unknown. Only delivered confirms delivery. Never add revisions for unique reach, infer overlap or authorize a resend.' } }
+  },
+})

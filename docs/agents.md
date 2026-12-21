@@ -65,6 +65,7 @@ delegated path for an eligible issue.
 | `mango.issues.discard` | `campaigns:write` | Discards an unscheduled draft | standard | CAMP-001, CAMP-002, SURFACE-002 |
 | `mango.forms.report` | `forms:read` | Read only | standard | FORM-001, SURFACE-007 |
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
+| `mango.issues.compare` | `reports:comparison` | Read only | standard | AUD-004, AUD-005, AUD-007, SEND-004, EXP-001, SURFACE-007 |
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 | `mango.subscribers.preference` | `preferences:read` | Read only | sensitive | CONT-004, CONT-006, CONT-016, SURFACE-007 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
@@ -842,6 +843,78 @@ an uncertain 202 with recorded acceptance. A null comparison means no
 approved email evidence for those IDs. Keep partial observations separate.
 Historical gaps stay unknown. No recipient lookup or identity is available
 through this tool.
+
+## Compare competing newsletters
+
+Request `reports:comparison` separately for the paired installation. Check
+`tools/list` for `mango.issues.compare`. Existing reporting, eligibility and
+sending scopes do not include this read. Use the exact IDs from the schedule
+receipts or, with separate access, from `revision_history`. Call `tools/call`
+during the subject wait and again after the cutoff or late provider events.
+
+```json
+{
+  "name": "mango.issues.compare",
+  "arguments": {
+    "revisions": [
+      { "campaign_id": "<first campaign>", "revision_id": "<tested revision>" },
+      { "campaign_id": "<second campaign>", "revision_id": "<competing revision>" }
+    ]
+  }
+}
+```
+
+Supply one or two distinct pairs. The response lists `revisions` in that
+order. Confirm the IDs, version and whether each revision is still active.
+A null entry means no matching approved single-step newsletter. Drafts,
+welcome flows and multi-step campaigns are outside this read. If the company
+requires approval, follow [Collect an approved result](#collect-an-approved-result)
+with the same arguments and requestState. A successful retry reads current
+evidence. Stop on a pause or withdrawal. A comparison cannot release a hold.
+
+- **Frozen target.** `at_approval` is the saved email count. `approval_frequency`
+  counts frequency exclusions in that approval snapshot. They may overlap
+  other reasons. Inspect `total`, then `subject_test.sample`, its zero-based
+  `variants` and the `remainder`. These are the original assignments. Each
+  group reports `retained` rows and a `frozen` count only if the saved target
+  and retained population agree. `waiting_for_winner` counts queued remainder
+  rows awaiting a decision. Check the schedule report for holds.
+- **First check.** Compare `checked` with `frozen`. The observed checks are
+  `passed`, `permission`, `membership` and `other`. Only complete checks give
+  `eligible_at_first_check`. A skip can occur before a check. A retry can
+  fail frequency protection after a pass. `frequency_exclusions` counts
+  recorded frequency skips at dispatch and overlaps `skipped`.
+- **Attempts.** `attempted` counts recipients with a positive counter,
+  `retried` those with more than one, and `attempts` includes every counted
+  attempt. `refusals` counts explicit provider rejections, even on a later
+  successful retry. `accepted_after_refusal` counts retried recipients with
+  both rejection and acceptance evidence. `failed` is a current state and
+  includes unconfirmed outcomes. Never subtract acceptance from attempts
+  to calculate refusals.
+- **Coverage.** `recorded_outcomes` counts retained provider attempt records
+  with a result. `unknown_outcomes` counts explicit uncertain results among
+  them. Later evidence can update a result. `outcome_gaps` counts rows where
+  outcome records and attempts disagree. `outcomes_complete` requires an
+  intact population and matching counts on every row. It can be false
+  during settlement, after erasure or for older sends. Zero means none
+  recorded. Leave missing evidence unknown.
+- **Acceptance.** `accepted_recipients` counts unique frozen recipients with
+  an acceptance timestamp within that revision. Check `accepted_after_pass`
+  and `accepted_without_check` for direct evidence of a first pass or a
+  missing check on those rows. An ID-less 202 counts in
+  both acceptance and `handoff_unknown`. See `accepted_unknown` for that
+  overlap and `unknown_without_acceptance` for uncertain rows without an
+  acceptance timestamp. A lost response alone proves no acceptance. Only `delivered`
+  confirms delivery. `delivered_without_recorded_acceptance` counts deliveries
+  that still lack acceptance evidence. Reconcile uncertainty with
+  the owner and never treat a count as permission to retry.
+
+For example, an issue freezes six and the sample reaches three. During the
+wait a second issue excludes three at approval and reaches three after four
+attempts and one refusal. At cutoff the first issue records three remainder
+frequency skips. These counts explain seven attempts across the two issues.
+They cannot establish which readers overlapped or which send caused a skip.
+Never sum revision counts for unique reach or use this report as an audience.
 
 ## Stop or undo queued work
 

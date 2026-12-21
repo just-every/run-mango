@@ -80,6 +80,14 @@ test('[RESULT-001][CAMP-007][SURFACE-007] page approved replacements after cance
       transport_disposition='handoff-unknown', skip_reason=NULL, terminal_at=NULL, handoff_started_at=?
       WHERE campaign_id=? AND revision_id=? AND skip_reason='schedule-replaced'
       RETURNING id, idempotency_key`).bind(at, campaign_id, second).first()
+    const compare = async () => (await site.tool('mango.issues.compare', { revisions: [
+      { campaign_id, revision_id: second }, { campaign_id, revision_id: third },
+    ] }, 'reports:comparison')).revisions
+    // No attempt ledger or first check survives for this historical row.
+    // The newer, multi-step schedule cannot substitute for the requested send.
+    expect(await compare()).toMatchObject([{ revision_id: second, active: false, version: 2,
+      total: { eligible_at_first_check: null, checked: 0, attempts: 2, outcome_gaps: 1,
+        outcomes_complete: false, refusals: 0, handoff_unknown: 1, accepted_recipients: 0 } }, null])
     const old = () => page({ before_version: latest.next_before_version })
     const prior = { revision_id: second, active: false, attempts: 2, attempted: 1, recipients: 1,
       first_attempt_at: null, last_handoff_started_at: new Date(at).toISOString() }
@@ -91,6 +99,9 @@ test('[RESULT-001][CAMP-007][SURFACE-007] page approved replacements after cance
     await site.notify(send, ['delivered', 'delivered'])
     expect((await old()).rows).toMatchObject([{ ...prior, delivered_without_recorded_acceptance: 1 }])
     await site.notify(send, ['processed', 'processed'])
+    expect(await compare()).toMatchObject([{ revision_id: second, active: false,
+      total: { attempts: 2, accepted_recipients: 1, delivered: 1, handoff_unknown: 0,
+        eligible_at_first_check: null, accepted_without_check: 1, accepted_after_pass: 0, outcomes_complete: false } }, null])
     const reconciled = await read()
     expect(reconciled.revision_history.rows).toMatchObject([latest.rows[0],
       { ...prior, accepted: 1, delivered: 1, handoff_unknown: 0, delivered_without_recorded_acceptance: 0 },

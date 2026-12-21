@@ -120,6 +120,12 @@ test('[EXP-001][SEND-008] late evidence follows sample identities after cancella
       accepted_handoff_unknown: 1, subject_test: { waiting_for_winner: 2, variants: [
         { variant: 0, accepted: 0, handoff_unknown: 1 }, { variant: 1, accepted: 1, accepted_handoff_unknown: 1 },
       ] } })
+    const comparison = async () => (await site.tool('mango.issues.compare', { revisions: [ids] }, 'reports:comparison')).revisions[0]
+    await expect.poll(comparison).toMatchObject({ subject_test: {
+      sample: { attempts: 2, unknown_outcomes: 2, handoff_unknown: 2, accepted_recipients: 1, refusals: 0 },
+      variants: [{ variant: 0, handoff_unknown: 1, accepted_unknown: 0 }, { variant: 1, handoff_unknown: 1, accepted_unknown: 1 }],
+      remainder: { frozen: 2, checked: 0, attempts: 0, eligible_at_first_check: null },
+    } })
     const sends = sample.map((row, index) => {
       const send = site.marketing().find(s => s.to === row.destination)
       expect(send.body.subject).toBe(plan.subjects[index])
@@ -147,6 +153,10 @@ test('[EXP-001][SEND-008] late evidence follows sample identities after cancella
         { accepted: 1, delivered: 1 }, { accepted: 1, delivered: 0, accepted_handoff_unknown: 0 },
       ] } })
     expect((await evidence()).steps[0]).toMatchObject({ pending: 0, recordedAcceptances: 2 })
+    expect(await comparison()).toMatchObject({ subject_test: {
+      sample: { attempts: 2, accepted_recipients: 2, handoff_unknown: 0, delivered: 1 },
+      remainder: { skipped: 2, attempts: 0, eligible_at_first_check: null },
+    } })
     expect(sample.some(row => Object.values(row).some(value => JSON.stringify(final).includes(String(value))))).toBe(false)
     expect(site.edge.behavior.attempts.length - before).toBe(2)
   })

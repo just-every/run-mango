@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.37 — 2026-12-21
+
+Managers with separate reports:comparison access can compare two approved newsletters during a subject test. See frozen groups, first eligibility checks, frequency exclusions, retries, refusals, uncertain outcomes and unique accepted recipients per revision. Gaps stay visible.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.36. No new migration. Retain 0127, both queues, welcome runs, assignments, consent, erasures, decisions and provider evidence. Settle comparison approvals and reviews and withdraw comparison access before reversal. Never replay mail.
+
 ## 0.5.36 — 2026-12-21
 
 A delegated manager can draft, preview, activate, measure and pause one welcome series for new confirmed newsletter signups. The owner sets contact, attempt, price and tracking limits. Company review holds delivery.
