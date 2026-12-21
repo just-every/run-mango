@@ -155,7 +155,9 @@ export function createRecipientLifecycleRepository(database: Database) {
       ).bind(stepId).first<{ count: number }>();
       if (Number(pending?.count ?? 0) > 0) return false;
       await client.prepare(
-        `UPDATE step_dispatches SET state = 'completed', completed_at = ?, estimated_completion_at=NULL, updated_at = ? WHERE step_id = ?`,
+        `UPDATE step_dispatches SET state = 'completed', completed_at = ?, estimated_completion_at=NULL, updated_at = ? WHERE step_id = ?
+          AND NOT EXISTS (SELECT 1 FROM welcome_nodes n JOIN welcome_runs w ON w.revision_id=n.flow_id
+            WHERE n.revision_id=step_dispatches.revision_id AND w.state<>'retired')`,
       ).bind(now.getTime(), now.getTime(), stepId).run();
       return true;
     },
@@ -168,7 +170,9 @@ export function createRecipientLifecycleRepository(database: Database) {
           terminal_at=?,next_attempt_at=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=?
           WHERE transport_disposition='queued' AND send_by_at<=?`).bind(now.getTime(),now.getTime(),now.getTime()),
         client.prepare(`UPDATE step_dispatches SET state='completed',completed_at=?,estimated_completion_at=NULL,updated_at=?
-          WHERE state='dispatching' AND NOT EXISTS(SELECT 1 FROM recipient_steps r WHERE r.step_id=step_dispatches.step_id
+          WHERE state='dispatching' AND NOT EXISTS(SELECT 1 FROM welcome_nodes n JOIN welcome_runs w
+            ON w.revision_id=n.flow_id WHERE n.revision_id=step_dispatches.revision_id AND w.state<>'retired')
+            AND NOT EXISTS(SELECT 1 FROM recipient_steps r WHERE r.step_id=step_dispatches.step_id
             AND r.transport_disposition IN ('queued','handoff-unknown'))`).bind(now.getTime(),now.getTime()),
       ]);
     },
@@ -288,13 +292,14 @@ export function createRecipientLifecycleRepository(database: Database) {
            handoff_started_at = ?, first_attempt_at=COALESCE(first_attempt_at,?), attempt_count=attempt_count+1,
            reconcile_until=CASE WHEN ?>0 THEN MIN(COALESCE(reconcile_until,?),?) ELSE reconcile_until END,
            last_error_code = CASE WHEN ? = 'sendgrid' THEN 'uncertain' ELSE last_error_code END, updated_at = ?
-         WHERE ${recipientHandoffGuard(senderGuard, provider ?? 'unreported', reputationSince)}`,
+         WHERE ${recipientHandoffGuard(senderGuard, provider ?? 'unreported', reputationSince)} RETURNING id`,
       ).bind(provider ?? null, providerCredentialDigest??null, now.getTime(),now.getTime(),lookupWindowMs??0,now.getTime()+(lookupWindowMs??0),now.getTime()+(lookupWindowMs??0),provider ?? null, now.getTime(), id, leaseToken, now.getTime(), now.getTime(), requestJson ?? null, ...(senderLease ? leaseValues(senderLease, Date.now()) : []),
-        ...installationValues(installation),sourceGeneration??null,destinationHash)];
+        ...installationValues(installation), ...installationValues(installation), provider??null, providerCredentialDigest??null,sourceGeneration??null,destinationHash)];
       if (senderLease) statements.push(associationStatement(client, senderLease, 'handoff', id, leaseToken, now.getTime(),
         'changes() = 1', []));
       const results = await client.batch(statements);
-      return results[0].meta.changes === 1;
+      // D1 meta.changes also counts the welcome daily reservation trigger.
+      return results[0].results.length === 1;
     },
 
     async saveOutboundRequest(input: {

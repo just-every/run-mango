@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.36 — 2026-12-21
+
+A delegated manager can draft, preview, activate, measure and pause one welcome series for new confirmed newsletter signups. The owner sets contact, attempt, price and tracking limits. Company review holds delivery.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.35. Apply 0127 once after 0126. Before return, withdraw welcome authority, retire all queued welcome work and reconcile handoffs. Retain 0127, current consent, erasures, form retirements, decisions and receipts. Never replay mail.
+
 ## 0.5.35 — 2026-12-21
 
 A delegated manager can draft, review, publish and retire a newsletter signup page and count confirmed signups by form. Each operation requires its own scope. Visitor confirmation uses existing mail limits and costs.

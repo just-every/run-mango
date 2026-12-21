@@ -276,6 +276,53 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Welcome activation and return to v0.5.35
+
+Apply 0127 once after 0126. Keep rer 0.2.262 and the matching door and
+revocation copies. Existing native drafts remain inert on upgrade.
+The [manager guide](docs/agents.md#manage-a-welcome-series) covers the
+Business scopes, limits, approval and review holds. The owner uses **Flows →
+Delegate welcome sending**. The native owner session can also read
+`GET /api/settings/welcome` and submit `PUT /api/settings/welcome` with the
+returned `id` as `expectedId` and a complete `limits` object. Its fields are
+`maxContacts` (1–10,000), `dailyAttempts` (1–40,000), `usdCentsPerAttempt`
+(0–10,000) and `allowClicks` (boolean). A stale setting returns 409.
+Changing limits retires the current commitment. To withdraw, send
+`limits: null` or use **Withdraw and retire**. Restoring the same choices
+cannot reactivate a retired revision. Verify the flow and operator events
+in Activity and the Business decision, review and operation at `/agents`.
+
+For a reversal to `58e4ea2eedc7636d495fedcaab4c394e01591c9c`, follow
+[Hosted Worker recovery](#hosted-worker-recovery) first. Close admission, drain
+in-flight changes and inventory the active revision, queued work, outstanding
+approvals, reviews, accepted handoffs, unknown outcomes and both queues.
+Settle pending decisions and use **Withdraw and retire** before switching
+builds. Withdraw flow access at the Business. Pause alone is temporary.
+Check that settings show no current run and no limits. Require zero for
+both counts before switching, and again on return.
+
+```sql
+SELECT count(*) FROM welcome_runs WHERE state <> 'retired';
+SELECT count(*) FROM recipient_steps r JOIN welcome_nodes n ON n.revision_id=r.revision_id
+WHERE r.transport_disposition IN ('queued','handoff-unknown');
+```
+
+Keep the serving Worker if either check fails. Reconcile signed evidence
+with the original provider and resolve uncertainties before replacement. Preserve the store, migrations
+through 0127, native drafts, activity, decision ledger, limits history, recipient
+steps and provider facts. Keep form retirements, consent, erasures, prior
+withdrawals and frozen subject assignments. Return the Worker, source lock,
+manifest and guide together without mixing versions. Never clear leases,
+delete receipts or roll back the database to make a send appear pending again.
+
+The older Worker reads the drafts but lacks the welcome tools and cannot
+authorize these agent handoffs. It can still process delayed provider
+facts. On return, compare the same revision, activation operation and step
+counts against the inventory. Confirm retirement and inspect any late
+facts before enabling fresh limits. A new series needs its own preview
+and activation. The local negative rehearsal deliberately switches with
+paused work to check containment. Do not do that during a real cutover.
+
 ### Subscriber preferences and return to v0.5.33
 
 Version 0.5.34 adds one scoped sensitive read and the owner’s

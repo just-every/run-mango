@@ -1,13 +1,13 @@
 import {z} from 'zod';
 export const nodeKinds = {
   unavailable: ['Unavailable source step', 'Unavailable: this imported source step has no executable Mango equivalent.'],
-  trigger: ['Trigger', 'Starts when the chosen event occurs. Enrolment is not available yet.'],
+  trigger: ['Trigger', 'A delegated welcome starts on a new confirmed subscription.'],
   delay: ['Time delay', 'Waits for a duration before continuing.'],
   'wait-until': ['Wait until', 'Waits until a chosen date or condition.'],
   condition: ['Conditional split', 'Chooses a path using a contact condition.'],
   'trigger-split': ['Trigger split', 'Chooses a path using the triggering event.'],
   random: ['Random or A/B split', 'Divides contacts between paths.'],
-  email: ['Send email', 'Uses a saved email message. Draft only; sending is not available.'],
+  email: ['Send email', 'Uses a saved email message. Sending requires activation of the exact welcome revision.'],
   sms: ['Send SMS', 'Unavailable: SMS flow transport and consent admission are not connected.'],
   push: ['Send push', 'Unavailable: no push transport is connected.'],
   property: ['Update property', 'Changes a contact property when the flow runs.'],

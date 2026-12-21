@@ -74,6 +74,63 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Delegated welcome and retained Worker return
+
+Candidate preparation, 2026-12-21 01:53:01 UTC (`date -u`). Use Node
+22.20.0, pnpm 10.12.4, rer 0.2.262 with its matching copies, a
+frozen install and a production build from
+`58e4ea2eedc7636d495fedcaab4c394e01591c9c`. Keep that build's complete
+`dist` outside the checkout. Supply its absolute path only to the two
+welcome rehearsals. The segment journey uses `MANGO_PREVIOUS_DIST` for
+its own older baseline. Leave it unset for ordinary journeys.
+
+```sh
+pnpm run build
+pnpm run typecheck
+pnpm run integration:check
+pnpm run test:campaign-results welcome --workers=2
+MANGO_PREVIOUS_DIST=/absolute/path/to/v035/dist node --test operations/agent-welcome.rehearsal.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/v035/dist pnpm exec playwright test --config tests/campaign-results/welcome.config.js
+pnpm run test:campaign-results agent-dispatch.journeys.ts agent-control.journeys.ts agent-schedule.journeys.ts
+pnpm run test:campaign-results agent-forms.journeys.ts agent-form-policy.journeys.ts agent-segment-subject.journeys.ts agent-subject-settlement.journeys.ts
+node --test --test-concurrency=1 operations/agent-{preference,preference-authority,discovery,queues,segments,receipts}.test.mjs
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+pnpm run source:check
+git diff --check
+```
+
+The welcome journeys use the pinned local Worker, synthetic D1 and Queues,
+the native owner and paired Business protocol, public signup, signed mail
+events and a loopback provider edge. The runner starts no browser. The
+two-message proof checks the saved subjects and bodies, the exact scheduled
+24-hour gap and one handoff each across restart and repeat callbacks.
+Only disposable timestamps advance the wait and the 30-day end. An
+independent campaign consumes the shared frequency window. The other
+journeys cover exact review, scope and price, assignment of the native
+actor, admission and daily limits, queue holds, withdrawal, retirement,
+tracking, late evidence, a contact merge after enrollment, erasure and
+permission exits. A missing provider price stays unknown.
+
+The managed page journey publishes on the same installation, submits
+before and after activation, replays confirmation and checks the two
+intended subjects after restart and page retirement. Pending signups and
+requests that predate activation stay out. Verify held cost details through
+the owner approval record and collect the original receipt after approval.
+
+Apply 0127 once to a populated .35 installation through 0126. Compare the
+draft and revoked access across .36 → .35 → .36. Check integrity and foreign
+keys on a separate restored backup with a retired form. In the queue drill,
+withdraw Business consent and retire the page and all remaining welcome
+steps before returning to .35. Require zero new handoffs on each leg.
+
+A separate negative rehearsal saves a native starter under the earlier
+Worker and switches builds against the same retained database and additive
+schema. Check the old Worker cannot release paused work, the delivery
+receipt survives, and retirement remains effective after a second return.
+Follow [the reversal procedure](OPERATIONS.md#welcome-activation-and-return-to-v0535) for an actual
+cutover. The drill does not establish live provider behavior, billing,
+capacity, browser presentation or hosted recovery.
+
 ## Delegated signup pages and Worker return
 
 Candidate preparation, 2026-12-21 01:27:03 UTC (`date -u`). Use Node

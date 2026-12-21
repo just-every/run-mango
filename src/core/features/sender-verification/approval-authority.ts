@@ -59,7 +59,8 @@ export function approvalAuthorityGuard(campaign: string, revision: string, event
             OR (ae.actor_type = 'agent' AND av.approved_by_operator_id IS NULL
               AND ae.actor_id = json_extract(ae.detail_json, '$.schedule.id')
               AND ar.operator_id = json_extract(ae.detail_json, '$.for')
-              AND ar.idempotency_key = 'agent-schedule:' || json_extract(ae.detail_json, '$.schedule.executionId')))
+              AND (ar.idempotency_key = 'agent-schedule:' || json_extract(ae.detail_json, '$.schedule.executionId')
+                OR ar.idempotency_key = 'welcome:' || json_extract(ae.detail_json, '$.schedule.executionId') || ':' || av.id)))
           AND sa.attempt_key = ar.idempotency_key
           AND json_extract(ae.detail_json, '$.revisionDigest') = ar.revision_digest)
         OR (ae.action = 'sender-reapproved' AND sa.attempt_key = ae.operation_key

@@ -1,0 +1,108 @@
+import { test, expect } from '@playwright/test'
+import { setTimeout as wait } from 'node:timers/promises'
+import { fresh, newsletter } from './agent-newsletter'
+import { advance, control, enable, limits, messages, preview, report, save, start } from './welcome'
+
+test('[FLOW-009] opt-out, provider suppression and erasure between steps exit the series', async () => {
+  await newsletter([],async site=>{
+    await enable(site)
+    const {revision_id} = await save(site)
+    const read = () => report(site,revision_id)
+    const check = await preview(site,revision_id,{max_contacts:3})
+    expect((await start(site,{...check.activation,...fresh()})).result.structuredContent.activated).toBe(true)
+    const readers = ['leave','complaint','erase','over'].map(n=>n+'@example.test')
+    for (const email of readers) await site.signup(email)
+    await wait(650)
+    await site.tick()
+    await expect.poll(async ()=>(await read()).steps[0],{timeout:30000}).toMatchObject({accepted:3,enrolled:3})
+    const sends = site.marketing()
+    expect(sends.some(send=>send.to===readers[3])).toBe(false)
+    await site.tick()
+    await site.optOut(readers[0])
+    await site.notify(sends.find(s=>s.to===readers[1]),['spamreport'])
+    const {contacts} = await site.api('/api/contacts/search?address='+encodeURIComponent(readers[2]))
+    let {receipt} = await site.api('/api/contacts/'+contacts[0].id,'DELETE')
+    while (receipt.state==='pending') receipt = (await site.api('/api/audience/erasures/'+receipt.reference+'/resume','POST')).receipt
+    expect(receipt.state).toBe('complete')
+    await site.reopen()
+    await advance(site)
+    await site.tick()
+    await expect.poll(async ()=>(await read()).steps,{timeout:20000}).toMatchObject([
+      {accepted:3,complained:1},{skipped:3,queued:0,erased:1,permission_exits:2},
+    ])
+    expect(site.marketing()).toHaveLength(3)
+  })
+})
+
+test('[FLOW-010] uncertain transport survives retirement, late signed facts and duplicate callbacks', async () => {
+  await newsletter([],async site=>{
+    await enable(site)
+    const {revision_id} = await save(site)
+    const read = () => report(site,revision_id)
+    const args = {...(await preview(site,revision_id)).activation,...fresh()}
+    const receipt = (await start(site,args)).result.structuredContent
+    const email = 'lost@example.test'
+    await site.signup(email)
+    await wait(650)
+    site.edge.loseResponseFor(email)
+    await site.tick()
+    await expect.poll(async ()=>(await read()).steps[0],{timeout:30000}).toMatchObject({handoff_unknown:1,accepted:0})
+    await expect.poll(()=>site.marketing().length).toBe(1)
+    expect(await control(site,revision_id,1,'retire')).toMatchObject({applied:true})
+    await site.reopen()
+    await site.tick()
+    expect((await start(site,args)).result.structuredContent).toEqual(receipt)
+    expect((await read()).steps).toMatchObject([{handoff_unknown:1},{retired:1}])
+    const [attempt] = site.marketing()
+    await site.notify(attempt,['processed'])
+    expect((await read()).steps[0]).toMatchObject({accepted:1,handoff_unknown:0,delivered:0})
+    await site.notify(attempt,['processed','delivered'])
+    await site.notify(attempt,['delivered'])
+    await site.tick()
+    expect(await read()).toMatchObject({state:'retired',steps:[{delivered:1,accepted:1},{retired:1}]})
+    expect(site.marketing()).toHaveLength(1)
+  })
+})
+
+test('[FLOW-013] tracking needs explicit permission and the shared daily ceiling survives a replacement',async ()=>{
+  await newsletter([],async site=>{
+    await enable(site,{...limits,allowClicks:false})
+    await site.api('/api/settings/link-hosts','PUT',{hosts:'shop.example.test'})
+    const {revision_id} = await save(site,{messages:[{...messages[0],html:'<p>Read <a href="https://shop.example.test/market">market news</a>.</p>'}]})
+    await site.api('/api/insights/open-tracking','PUT',{enabled:true})
+    const tracked = {tracking_enabled:true}
+    expect((await preview(site,revision_id,tracked)).blockers).toContain('tracking_not_delegated')
+    await enable(site,{...limits,dailyAttempts:1})
+    const checked = await preview(site,revision_id,tracked)
+    expect(checked.blockers).toEqual([])
+    expect((await start(site,{...checked.activation,...fresh()})).result.structuredContent.activated).toBe(true)
+    await site.signup('first@example.test')
+    await site.signup('second@example.test')
+    await wait(650)
+    await site.tick()
+    const read = () => report(site,revision_id)
+    await expect.poll(async ()=>(await read()).steps[0],{timeout:20000}).toMatchObject({accepted:1,queued:1})
+    const html = site.marketing()[0].body.content.find(p=>p.type==='text/html').value
+    const pixel = html.match(/data-mango-open-estimate="1" src="([^"]+)"/)[1]
+    for (let i=0;i<2;i++) {
+      const response = await site.request(pixel)
+      expect(response.status).toBe(200)
+      await response.body?.cancel()
+    }
+    const link = html.match(/href="(https:\/\/[^" ]+\/l\/[^" ]+)"/)[1]
+    for (const agent of ['Proofpoint URL scanner','Mozilla/5.0','Mozilla/5.0']) {
+      const clicked = await site.request(link,{headers:{'User-Agent':agent}})
+      expect(clicked.status).toBe(302)
+      await clicked.body?.cancel()
+    }
+    expect(await read()).toMatchObject({attempts_today:1,authority_current:false,steps:[{clicked:1,open_estimates:1}]})
+    await control(site,revision_id,1,'retire')
+    const next = await save(site)
+    const nextCheck = await preview(site,next.revision_id)
+    expect((await start(site,{...nextCheck.activation,...fresh()})).result.structuredContent.activated).toBe(true)
+    await site.signup('third@example.test')
+    await site.tick()
+    expect(await report(site,next.revision_id)).toMatchObject({attempts_today:1,authority_current:false})
+    expect(site.marketing()).toHaveLength(1)
+  })
+})

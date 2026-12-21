@@ -199,6 +199,10 @@ Use `mango.forms.report` with `forms:read` for signup counts and
 `mango.issues.eligibility` with `reports:eligibility` for first checks.
 Use `mango.issues.cancel` with `campaigns:cancel` for your own schedule.
 Check the exact revision and reconcile handoffs before a correction.
+For a [welcome series](docs/agents.md#manage-a-welcome-series), use
+`mango.flows.draft`, `preview`, `activate`, `report` and `pause` under the
+separate flow scopes and owner limits. Check the exact version, tracking
+and maximum cost. Retire and reconcile before replacing the series.
 Apply company policy and the native approval and dispatch gates. The owner
 reviews the Business policy and audit trail at `/agents`. Request scoped access
 through `rer business call app.access` with the paired installation and needed

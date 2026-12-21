@@ -225,6 +225,7 @@ export function createDeliveryFactRepository(database: Database) {
       return client.prepare(
         `UPDATE campaigns SET state = 'completed', updated_at = ?
          WHERE state IN ('scheduled', 'dispatching', 'paused')
+           AND NOT EXISTS (SELECT 1 FROM welcome_nodes WHERE revision_id=campaigns.active_revision_id)
            AND EXISTS (SELECT 1 FROM recipient_steps r WHERE r.campaign_id = campaigns.id)
            AND NOT EXISTS (
              SELECT 1 FROM recipient_steps r WHERE r.campaign_id = campaigns.id
