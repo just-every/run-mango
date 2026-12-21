@@ -1,3 +1,4 @@
+import { withoutRelayRequest } from '../audience/relay-evidence'
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 import { formId, list, ownedForm, standard } from './form-record'
 
@@ -15,7 +16,7 @@ export const formMeasure = defineTool({
     const now = ctx.now()
     const counts = await ctx.db.prepare(`WITH records AS (
       SELECT e.destination,e.id,
-        e.confirmed_at IS NOT NULL AND c.confirmed_at=e.confirmed_at confirmed,
+        e.confirmed_at IS NOT NULL AND c.confirmed_at=e.confirmed_at AND ${withoutRelayRequest()} confirmed,
         e.confirmed_at IS NULL AND c.confirmed_at IS NULL AND c.expires_at>? pending,
         a.channel_status='unsubscribed' OR t.contact_id IS NOT NULL opted_out,
         a.channel_status='suppressed' suppressed

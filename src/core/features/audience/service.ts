@@ -1,3 +1,4 @@
+import { RelayUnsubscribed } from '@/core/platform/adapters/rer-subscribers';
 import { preferenceEvidence } from './preference-evidence';
 import type { LandingCapture } from './landing-pages/authority';
 import type {SenderWriteAuthority} from '@/core/features/settings/sender-authority';
@@ -29,7 +30,7 @@ export type PublicTokenSigner = {
 export type ConfirmationDispatcher = {
   // Complete every asynchronous preparation step before authorizing, then invoke
   // the adapter immediately. False denotes a lost eligibility race.
-  sendConfirmation(input: { channel: Channel; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; subscriberCheck?: SubscriberCheck }, authorizeHandoff: () => Promise<boolean>): Promise<void | boolean>;
+  sendConfirmation(input: { channel: Channel; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; subscriberCheck?: SubscriberCheck }, authorizeHandoff: () => Promise<boolean>): Promise<void | boolean | {relayExpiresAt: Date}>;
 };
 
 export type AudienceDependencies = {
@@ -215,6 +216,11 @@ export function createAudienceService(
     });
   }
 
+  async function reconcileRelayOptOut(evidenceId: string, destination: string) {
+    const recorded = await repository.recordRelayOptOut(evidenceId, destination, await hashDestination(destination), new Date());
+    if (recorded) await dependencies?.restrictionChanged?.(destination, 'email');
+  }
+
   async function optOut(input: { contactId?: string; destination?: string; channel: Channel; reason: string; occurredAt: Date; stableId?: string }) {
     let destination = input.destination;
     let contact = input.contactId ? await repository.getContact(input.contactId) : undefined;
@@ -395,8 +401,16 @@ export function createAudienceService(
     if (!publicCapture && input.captureMethod!=='operator-recorded') await repository.setPendingFromEvidence(contact.id, input.channel, input.occurredAt);
     if (!await dispatchAllowed()) return { contact, evidence, confirmation: undefined };
     const sent = await requiredDependencies().confirmationDispatcher.sendConfirmation({ channel: input.channel, destination, token, expiresAt, contactId:contact.id, consentId:evidence.id, ...(input.subscriberCheck ? {subscriberCheck:input.subscriberCheck} : {}) },
-      () => repository.claimConfirmationHandoff(confirmationId, destinationHash, input.channel, publicCapture, destination, input.optInPolicy?.landingPage));
+      () => repository.claimConfirmationHandoff(confirmationId, destinationHash, input.channel, publicCapture, destination, input.optInPolicy?.landingPage))
+      .catch(async error => {
+        if (error instanceof RelayUnsubscribed) await reconcileRelayOptOut(evidence.id, destination);
+        throw error;
+      });
     if (sent === false) return { contact, evidence, confirmation: undefined };
+    if (typeof sent === 'object') {
+      await recordHistory(contact.id,'confirmation-handed-off','Relay request accepted. List status cannot verify this signup.',new Date(),`${evidence.id}_handoff`);
+      return {contact, evidence, confirmation: {expiresAt: sent.relayExpiresAt}};
+    }
     await recordHistory(contact.id,'confirmation-handed-off',`${input.channel} confirmation handed to the mail provider; expires ${expiresAt.toISOString()}.`,new Date(),`${evidence.id}_handoff`);
     return { contact, evidence, confirmation: { token, expiresAt } };
   }
@@ -430,17 +444,6 @@ export function createAudienceService(
     if (!verified) return { kind: 'invalid' as const };
     const confirmation = await repository.getConfirmationByTokenDigest(await sha256(token));
     if (!confirmation || confirmation.id !== verified.id) return { kind: 'invalid' as const };
-    return confirmRecorded(confirmation, now, confirmationIp, requestUrl);
-  }
-
-  /** The visitor pressed Confirm in RER's relay mail (its subscriber route); the Cron read it back from the relay. */
-  async function confirmRelayConsent(consentEvidenceId: string, now = new Date()) {
-    const confirmation = await repository.getConfirmationByConsentEvidenceId(consentEvidenceId);
-    if (!confirmation) return { kind: 'invalid' as const };
-    return confirmRecorded(confirmation, now);
-  }
-
-  async function confirmRecorded(confirmation: NonNullable<Awaited<ReturnType<typeof repository.getConfirmationByConsentEvidenceId>>>, now: Date, confirmationIp?: string, requestUrl?: URL) {
     if (confirmation.expiresAt <= now) return { kind: 'invalid' as const };
     if (confirmation.confirmedAt) return { kind: 'already-confirmed' as const };
     const evidence = await repository.getConsent(confirmation.consentEvidenceId);
@@ -681,7 +684,7 @@ export function createAudienceService(
       const contact = await repository.getContact(id);
       if (!contact) return undefined;
       const [history, consent, suppressions, phones, emails] = await Promise.all([
-        repository.listHistory(id), repository.listConsent(id), repository.listSuppressions(id), repository.listPhones(id), repository.listEmails(id),
+        repository.listHistory(id), repository.listConsent(id, 'history'), repository.listSuppressions(id), repository.listPhones(id), repository.listEmails(id),
       ]);
       const destinationSuppressions = await repository.listDestinationSuppressions(await Promise.all([...emails.map(value => value.email), ...phones.map(value => value.phoneE164)].map(hashDestination)));
       const visibleSuppressions = [...new Map([...suppressions, ...destinationSuppressions].map(value => [value.id, value])).values()].sort((left, right) => right.occurredAt.getTime() - left.occurredAt.getTime());
@@ -695,7 +698,7 @@ export function createAudienceService(
     publicSignupState,
     recordPublicSignupRefusal,
     capturePublicSignup,
-    confirmRelayConsent,
+    reconcileRelayOptOut,
     previewConsentConfirmation,
     confirmConsent,
     confirmedSignupGuide,

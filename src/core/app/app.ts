@@ -192,7 +192,10 @@ function audienceDependencies(
         try { await settleHandoffCost(platform.database, adapter, request, costContext, result); }
         catch { /* The receipt controls confirmation; failed enrichment leaves its prepared cost unpriced. */ }
         if (input.channel === 'email' && result.disposition !== 'accepted') throw new Error('Confirmation delivery is uncertain; the attempt will not be repeated automatically.');
-        if (result.route === 'relay-subscriber') await recordRelayConfirmationRequest(platform.database.$client, input.contactId, input.consentId, new Date());
+        if (result.route === 'relay-subscriber') {
+          const expiresAt = await recordRelayConfirmationRequest(platform.database.$client, input.consentId, new Date());
+          return expiresAt ? {relayExpiresAt: expiresAt} : false;
+        }
         return true;
       },
     },

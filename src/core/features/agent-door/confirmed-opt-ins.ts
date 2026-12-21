@@ -1,3 +1,4 @@
+import { withoutRelayRequest } from '../audience/relay-evidence'
 import { ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 
 const dayMs = 86_400_000
@@ -52,14 +53,14 @@ export async function confirmedOptIns(db: D1Database, window: Window, list: stri
       db.prepare(`SELECT list, strftime('%Y-%m-%d', first/1000, 'unixepoch') day, count(*) confirmed, sum(via_link) via_link, sum(records-1) duplicates
         FROM (SELECT e.message_category list, e.destination, min(e.confirmed_at) first, c.id IS NOT NULL via_link, count(*) records
           FROM consent_evidence e LEFT JOIN consent_confirmations c ON c.consent_evidence_id=e.id AND c.confirmed_at IS NOT NULL
-          WHERE e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at>=? AND e.confirmed_at<?${only}
+          WHERE e.channel='email' AND e.confirmation_required=1 AND ${withoutRelayRequest()} AND e.confirmed_at>=? AND e.confirmed_at<?${only}
           GROUP BY e.message_category, e.destination)
         GROUP BY list, day ORDER BY list, day`).bind(...bind(window.from, through)),
       // The window's confirmation-required submissions, one per list and address, and where each stands at as_of.
       db.prepare(`SELECT list, count(*) addresses, sum(confirmed) confirmed, sum(NOT confirmed AND live) pending,
           sum(NOT confirmed AND NOT live) unconfirmed, sum(records-1) duplicates
         FROM (SELECT e.message_category list, e.destination, count(*) records,
-            max(e.confirmed_at IS NOT NULL AND e.confirmed_at<=?) confirmed,
+            max(e.confirmed_at IS NOT NULL AND e.confirmed_at<=? AND ${withoutRelayRequest()}) confirmed,
             max(c.id IS NOT NULL AND c.confirmed_at IS NULL AND c.expires_at>?) live
           FROM consent_evidence e LEFT JOIN consent_confirmations c ON c.consent_evidence_id=e.id
           WHERE e.channel='email' AND e.confirmation_required=1 AND e.occurred_at>=? AND e.occurred_at<?${only}

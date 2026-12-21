@@ -6,11 +6,11 @@ import { recordRelayConfirmationRequest } from './relay-confirmations';
  * deferral) can never be confirmed: Mango's confirmation ends at once on D1's seconds clock (the signup route's pending
  * check reads that clock), so it does not stand in for the visitor's next signup, and the address's daily allowance is
  * given back (the network and global counters stay spent). Any other failure (no answer, a lost answer, a relay 5xx after
- * the call, a D1 failure after its 202) may have mailed the visitor: the request stays pending with a read-back row, so
- * their click is still read, and it lapses with the relay's link. */
+ * the call, a D1 failure after its 202) may have mailed the visitor: the request stays pending with a read-back row, for
+ * withdrawal checks only. It lapses with the relay's link. */
 export async function settleRelaySignupFailure(db: D1Database, evidenceId: string, error: unknown, allowance: {key: string; reservedAt: number}) {
   if (!(error instanceof ProviderTransportError || error instanceof ProviderDeferredError))
-    return recordRelayConfirmationRequest(db, undefined, evidenceId, new Date());
+    return recordRelayConfirmationRequest(db, evidenceId, new Date());
   await db.batch([
     db.prepare("UPDATE consent_confirmations SET expires_at=MIN(expires_at,CAST(strftime('%s','now') AS INTEGER)*1000),updated_at=? WHERE consent_evidence_id=? AND confirmed_at IS NULL").bind(Date.now(), evidenceId),
     db.prepare('UPDATE oa_limits SET count=MAX(0,count-1) WHERE key=? AND window=?').bind(allowance.key, Math.floor(allowance.reservedAt / 86_400_000)),

@@ -1,3 +1,4 @@
+import { withoutRelayRequest } from './relay-evidence';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
@@ -10,7 +11,7 @@ export const referralRewardFilePurpose = 'referral-reward-file';
 const activeEmail = `a.contact_id = c.id AND a.channel_status = 'subscribed'
   AND c.email_status = 'subscribed' AND c.merge_lock IS NULL
   AND EXISTS (SELECT 1 FROM consent_evidence e WHERE e.contact_id = c.id AND e.destination = a.email
-    AND e.channel = 'email' AND e.confirmed_at IS NOT NULL)`;
+    AND e.channel = 'email' AND e.confirmed_at IS NOT NULL AND ${withoutRelayRequest()})`;
 const retryWindowMs = 60 * 60_000;
 
 type Award = {

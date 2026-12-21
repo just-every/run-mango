@@ -635,3 +635,56 @@ changes between checks, undelivered withdrawals and already dispatched
 responses cannot be recalled. Local tests do not establish hosted timing
 or protection on an older Worker. Follow the
 [isolation and return procedure](OPERATIONS.md#paired-reads-and-isolated-return-to-v0536).
+
+## Relay list status and native confirmation
+
+Local evidence from 2026-12-21T09:22:57Z (`date -u`). The parent build was
+`aced785645c01432c243f8eacc640aa8266feb6c`. Use Node 22.20.0, pnpm
+10.12.4 and rer 0.2.265. All addresses and retained records in this
+exercise are synthetic. Only the network edge supplies relay answers.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run typecheck
+pnpm exec playwright test --config tests/go-live/playwright.config.js managed-mail.journeys.ts signup-forms.journeys.ts --grep 'relay list|signup reports|equal hosted signup' --workers=1
+pnpm run test:campaign-results welcome-form.journeys.ts welcome-safety.journeys.ts agent-forms.journeys.ts cohort.journeys.ts --grep 'affirmative signup|opt-out, provider|saved signup cohort' --workers=1
+pnpm run test:local-start retained-archive --workers=1
+node scripts/verification/test-budget.mjs
+```
+
+1. Read `GET /subscribe/info`, then `POST /subscribe` with that disclosure,
+   affirmative consent and a synthetic widget response. Expect 202. The
+   subscriber edge receives a newsletter status check and one confirmation
+   request. Answer pending, then confirmed, without a click, and run the
+   scheduled export twice. On the parent both email states became subscribed,
+   both proof timestamps appeared, and one day and one event were recorded.
+   A subsequent unsubscribe after restart left zero withdrawal records.
+2. On the candidate expect pending, two null timestamps and zero days or
+   events. Also check a request already pending elsewhere and an address
+   already confirmed at preflight. The latter gets no second mail request.
+   A mismatched list has no effect. A newsletter unsubscribe restricts
+   both email states and records one portable block and one history item.
+   Repeat the tick and change the list back to confirmed. The block remains.
+   For a retained completed relay request past expiry, the same withdrawal
+   preserves both stored times and produces no signup report.
+3. In the same disposable installation, use the ordinary Managed sender
+   for a different address. Restore the subscriber binding before using
+   the Mango link. GET previews, the affirmative POST succeeds once, and
+   a repeat returns 410. Only that request reports. The existing paused
+   report test now uses a Mango confirmation and still compares the full
+   body, authorization, original UTC day and identical retry bytes.
+
+For isolated undo, stage both built module sets as in
+`tests/campaign-results/worker-builds.ts`. In a disposable copy of the
+relay journey after the last assertion, compare the same D1 rows before
+and after rebinding to the .36 build above, then back to the candidate.
+Read only `/subscribe/info` on .36. Hold scheduled jobs and ingress.
+Contacts, email addresses, history, evidence, confirmations, opt-outs,
+suppressions, report cursor, days, form captures and recipient steps
+matched across both switches. No relay calls occurred during the switches.
+One further candidate tick produced no new request, report or cursor
+movement. Both retained archive journeys passed. The budget measured
+185 Playwright and 15 Node cases. This exercise cannot establish a relay
+click, observe withdrawals between snapshots or authorize hosted recovery.
+See [relay recovery](OPERATIONS.md#relay-signup-evidence-and-withdrawal).

@@ -1,3 +1,4 @@
+import { withoutRelayRequest } from './relay-evidence';
 import { brevoAttestationVersion, brevoCompletionKey } from '../move-in/brevo-completion';
 import { mergePreferenceStatements } from './preference-eligibility';
 import {preparePropertyMerge} from './properties/merge';
@@ -10,10 +11,11 @@ import {listGrowthEvents} from '@/core/features/insights/schema';
 import {recipientOptOutSql, recipientSuppressionSql} from './public-resubscribe-policy';
 import { followupMember } from './followup-membership';
 import { consentCaptureMetadata } from './consent-metadata';
+import { ulid } from '@/core/shared/ids';
 import { createSuppressionWriter } from './suppression-writer';
 import { createPublicCaptureWriter } from './public-capture-writer';
 import { createConfirmationHandoff } from './confirmation-handoff';
-import { claimPortableRestrictions, recordPortableHash } from './portable-hashes';
+import { claimPortableRestrictions, portableHash, recordPortableHash } from './portable-hashes';
 import { fencedInsert, syncWritePredicate, type SyncWriteFence } from '@/core/features/store/sync-write-fence';
 import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
@@ -248,9 +250,10 @@ export function createAudienceRepository(database: Database) {
       return {noHistory:coverage?.started!=null&&!coverage.hasHistory&&coverage.started>cutoff,importedOpens:Boolean(opens)};
     },
 
-    async listConsent(contactId: string) {
+    async listConsent(contactId: string, purpose: 'authority' | 'history' = 'authority') {
       const [evidence,links]=await Promise.all([
-        database.select().from(consentEvidence).where(eq(consentEvidence.contactId, contactId)).orderBy(desc(consentEvidence.occurredAt)),
+        database.select().from(consentEvidence).where(and(eq(consentEvidence.contactId, contactId),
+          purpose === 'history' ? undefined : sql.raw(withoutRelayRequest('consent_evidence')))).orderBy(desc(consentEvidence.occurredAt)),
         database.$client.prepare('SELECT l.id,l.attestation_id,l.evidence_at,l.time_quality,a.revoked_at FROM incumbent_consent_links l JOIN consent_attestations a ON a.id=l.attestation_id WHERE l.contact_id=?').bind(contactId).all<{id:string;attestation_id:string;evidence_at:number;time_quality:string;revoked_at:number|null}>(),
       ]);
       return evidence.map(row=>{const link=links.results.find(link=>link.id===row.id);return {...row,attestationId:link?.attestation_id,evidenceKind:link?'incumbent-held':undefined,timeQuality:link?.time_quality,incumbentAt:link&&link.revoked_at===null?new Date(link.evidence_at):undefined};});
@@ -402,6 +405,34 @@ export function createAudienceRepository(database: Database) {
 
     /** A restored opt-out still named by its portable identity covers an address as it arrives. */
     claimPortableRestrictions: (salt: string, destinations: string[]) => claimPortableRestrictions(database.$client, salt, destinations),
+
+    // The relay supplies no event id or time. Record one observation per request,
+    // atomically with its restriction. A late read cannot cross a merge or erasure.
+    async recordRelayOptOut(evidenceId: string, destination: string, hash: string, now: Date) {
+      const db = database.$client, at = now.getTime(), receipt = `relay-opt-out:${evidenceId}`;
+      const observed = 'SELECT contact_id FROM contact_history WHERE id=? AND occurred_at=?';
+      const [history] = await db.batch([
+        db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at)
+          SELECT ?,e.contact_id,'opt-out','Relay newsletter unsubscribe observed.',?,?,?
+          FROM consent_evidence e JOIN consent_confirmations k ON k.consent_evidence_id=e.id AND k.contact_id=e.contact_id
+          JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
+          JOIN contact_email_addresses a ON a.contact_id=e.contact_id AND a.email=e.destination
+          WHERE e.id=? AND e.destination=? AND e.channel='email' AND k.channel='email'
+          ON CONFLICT(id) DO NOTHING`).bind(receipt,at,at,at,evidenceId,destination),
+        db.prepare(`INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at)
+          SELECT ?,?,'email','provider-unsubscribe',?,?,? WHERE EXISTS(${observed})
+          ON CONFLICT(destination_hash,channel,reason) DO UPDATE SET occurred_at=excluded.occurred_at,updated_at=excluded.updated_at
+          WHERE surviving_opt_outs.occurred_at<excluded.occurred_at`).bind(ulid(at),hash,at,at,at,receipt,at),
+        db.prepare(`INSERT INTO audience_portable_hashes(destination_hash,portable_hash)
+          SELECT ?,? WHERE EXISTS(${observed}) ON CONFLICT DO NOTHING`).bind(hash,portableHash(destination),receipt,at),
+        db.prepare(`UPDATE contact_email_addresses SET channel_status='unsubscribed',channel_status_at=?,updated_at=max(updated_at,?)
+          WHERE email=? AND contact_id IN (${observed}) AND channel_status NOT IN ('suppressed','unsubscribed')`)
+          .bind(at,at,destination,receipt,at),
+        db.prepare(`UPDATE contacts SET email_status='unsubscribed',email_status_at=?,updated_at=max(updated_at,?)
+          WHERE id IN (${observed}) AND email_status NOT IN ('suppressed','unsubscribed')`).bind(at,at,receipt,at),
+      ]);
+      return history.meta.changes > 0;
+    },
 
     async upsertSurvivingOptOut(values: typeof survivingOptOuts.$inferInsert, destination: string) {
       await recordPortableHash(database.$client, values.destinationHash, destination).run();

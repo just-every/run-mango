@@ -1,3 +1,4 @@
+import { withoutRelayRequest } from '../audience/relay-evidence';
 import { signupCopyTest, type SignupCopyVariant } from '../audience/signup-copy';
 import { samplePerVariant, signupCopyResults } from './signup-copy-results';
 
@@ -22,9 +23,9 @@ export async function signupFormsReport(db: D1Database, now = Date.now()) {
         FROM signup_form_events GROUP BY device,page,source
         UNION ALL
         SELECT c.device,c.page,c.source,0,0,COUNT(*),SUM(c.confirmation_required),
-          COUNT(CASE WHEN c.confirmation_required=1 THEN c.confirmed_at END),
-          COUNT(CASE WHEN c.resubscribe=1 THEN c.confirmed_at END),0,
-          COUNT(DISTINCT CASE WHEN EXISTS(
+          COUNT(CASE WHEN c.confirmation_required=1 AND ${withoutRelayRequest()} THEN c.confirmed_at END),
+          COUNT(CASE WHEN c.resubscribe=1 AND ${withoutRelayRequest()} THEN c.confirmed_at END),0,
+          COUNT(DISTINCT CASE WHEN ${withoutRelayRequest()} AND EXISTS(
             SELECT 1 FROM commerce_orders o JOIN commerce_order_amounts a USING(provider_order_id)
             WHERE o.contact_id=e.contact_id AND o.purchased_at>c.confirmed_at AND o.purchased_at<=?
               AND o.qualifying=1 AND o.cancelled_at IS NULL AND o.financial_status<>'VOIDED'
@@ -34,18 +35,20 @@ export async function signupFormsReport(db: D1Database, now = Date.now()) {
         GROUP BY c.device,c.page,c.source
       ) GROUP BY device,page,source ORDER BY page,device,source`).bind(now),
     db.prepare(`SELECT v.variant,COUNT(DISTINCT v.id) views,COUNT(c.id) captures,COALESCE(SUM(c.confirmation_required),0) confirmationRequests,
-      COUNT(CASE WHEN c.confirmation_required=1 THEN c.confirmed_at END) confirmations,
-      COUNT(CASE WHEN c.resubscribe=1 THEN c.confirmed_at END) resubscriptions,
+      COUNT(CASE WHEN c.confirmation_required=1 AND ${withoutRelayRequest()} THEN c.confirmed_at END) confirmations,
+      COUNT(CASE WHEN c.resubscribe=1 AND ${withoutRelayRequest()} THEN c.confirmed_at END) resubscriptions,
       COALESCE((SELECT SUM(count) FROM signup_form_events e WHERE e.experiment=v.experiment
         AND e.variant=v.variant AND e.kind='submission'),0) submissions
       FROM signup_form_views v LEFT JOIN signup_form_captures c ON c.view_id=v.id
+      LEFT JOIN consent_evidence e ON e.id=c.evidence_id
       WHERE v.experiment=? GROUP BY v.variant ORDER BY v.variant`).bind(signupCopyTest.id),
     db.prepare(`SELECT hour,device,page,source,kind reason,SUM(count) refusals FROM signup_form_events
       WHERE kind<>'submission' AND hour>=? GROUP BY hour,device,page,source,kind ORDER BY hour DESC,page,device,source,kind`)
       .bind(Math.floor(now/3_600_000)-167),
     db.prepare(`SELECT EXISTS(SELECT 1 FROM commerce_orders) available`),
     db.prepare(`SELECT v.variant,COUNT(*) n,MAX(v.viewed_at) lastView,
-      COUNT(CASE WHEN EXISTS(SELECT 1 FROM signup_form_captures c WHERE c.view_id=v.id
+      COUNT(CASE WHEN EXISTS(SELECT 1 FROM signup_form_captures c LEFT JOIN consent_evidence e ON e.id=c.evidence_id
+        WHERE c.view_id=v.id AND ${withoutRelayRequest()}
         AND c.confirmed_at BETWEEN v.viewed_at AND v.viewed_at+?) THEN 1 END) conversions
       FROM (
         SELECT id,variant,viewed_at FROM (

@@ -1,9 +1,11 @@
+import { withoutRelayRequest } from './relay-evidence'
 import { signupSources, type SignupCohort } from './signup-cohort'
 
 // Keep the evidence link until after ranking. A second signup cannot supply a
 // missing source, and simultaneous first confirmations must agree on attribution.
-export const rankedConfirmations = (member = false) => `confirmations AS (
+export const rankedConfirmations = (member = false) => `ranked AS (
       SELECT e.message_category list, e.destination, e.contact_id, e.brand_or_legal_sender sender, e.confirmed_at,
+        min(${withoutRelayRequest()}) OVER (PARTITION BY e.message_category,e.destination,e.confirmed_at) supported,
         rank() OVER (PARTITION BY e.message_category,e.destination ORDER BY e.confirmed_at) position,
         CASE WHEN c.id IS NOT NULL THEN 'confirmation_link'
              WHEN e.capture_method='csv-import' THEN 'imported_confirmation_time' ELSE 'unknown' END confirmed_by,
@@ -15,7 +17,7 @@ export const rankedConfirmations = (member = false) => `confirmations AS (
       LEFT JOIN signup_form_captures s ON s.evidence_id=e.id AND s.confirmation_required=1 AND s.confirmed_at=e.confirmed_at
       WHERE e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at>=? AND e.confirmed_at<?
         AND ${member ? 'e.message_category=? AND e.contact_id=? AND e.destination=?' : '(? IS NULL OR e.message_category=?)'}
-    )`
+    ), confirmations AS (SELECT * FROM ranked WHERE supported)`
 
 export const firstOrigin = `CASE WHEN min(e.source)=max(e.source) THEN min(e.source) ELSE 'unknown' END source,
         CASE WHEN min(e.confirmed_by)=max(e.confirmed_by) THEN min(e.confirmed_by) ELSE 'unknown' END confirmed_by`

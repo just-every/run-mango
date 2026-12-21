@@ -28,7 +28,7 @@ Never edit `deploy.json` or Wrangler vars for mail. From a computer connected to
 
 Managed relay mail covers sign-in and subscription confirmations. Newsletters use a separate optional own-provider connection: set `MARKETING_MAIL_PROVIDER=sendgrid` or `resend` and private `MARKETING_MAIL_API_KEY`. With SendGrid, `MARKETING_MAIL_WEBHOOK_SECRET` is optional; it is the signed Event Webhook's base64 SPKI ECDSA verification key. Without signed events, accepted messages remain **Accepted**, never **Delivered**. With Resend, both `MARKETING_MAIL_WEBHOOK_SECRET` (Svix signing secret) and `MARKETING_MAIL_WEBHOOK_ID` are required. Leave the whole marketing group absent to keep it disabled; partial configuration fails visibly.
 
-A Business tool's relay key (mail.sender's answer) mails only the Business owner through `MAIL_RELAY_URL`, so with its `MAIL_SUBSCRIBE_SITE_KEY` Mango confirms visitors through the relay's subscriber route instead: the signup form shows the relay's Turnstile widget (action `subscribe`), Mango hands the visitor's token unverified to `POST /api/managed-mail/subscribers/confirm`, the relay mails its own confirmation with its own Confirm link, and the minute Cron reads `/api/managed-mail/subscribers/status` back and marks the subscriber confirmed. The relay answers this only once the owner has proved the Business's domain by DNS or Cloudflare. Give `MAIL_SUBSCRIBE_SITE_KEY` in the deploy's `--env-file` with the other mail.sender settings: the pinned rer's plain connected `rer deploy` takes only the four relay settings from mail.sender, so a Worker deployed that way confirms no visitor until it gets the key: put the answer's `MAIL_SUBSCRIBE_SITE_KEY` in an env file and run `rer deploy --environment production --env-file FILE --set-secret MAIL_SUBSCRIBE_SITE_KEY` (a Worker that already holds a relay key keeps it). Asking mail.sender again replaces the relay key at once; after that, set `MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY,MAIL_SUBSCRIBE_SITE_KEY` together with `--set-secret`, or every relay call is refused as a revoked key. Mango cannot verify the relay widget's token itself, so these signups use the unchallenged signup capacity. A confirmation the relay refuses (domain not proved, a failed or missing visitor token, an address the relay already lists as confirmed, an operator-entered or imported contact, a revoked key) ends at once, so the visitor's next signup is a fresh request; a failed check or the relay's sign-up limits are answered to the visitor (400 or 429 with `Retry-After`), and the Worker logs `mango.relay_mail_refused` with the route, status, the relay's code and the cause, never the address. Without `MAIL_SUBSCRIBE_SITE_KEY` a Managed installation key keeps confirming through `MAIL_RELAY_URL`.
+A Business tool's relay key (mail.sender's answer) mails only the Business owner through `MAIL_RELAY_URL`, so with its `MAIL_SUBSCRIBE_SITE_KEY` Mango confirms visitors through the relay's subscriber route instead: the signup form shows the relay's Turnstile widget (action `subscribe`), Mango hands the visitor's token unverified to `POST /api/managed-mail/subscribers/confirm`, the relay mails its own confirmation with its own Confirm link, and the minute Cron reads `/api/managed-mail/subscribers/status` back for explicit withdrawals only. List state cannot complete a Mango confirmation. The relay answers this only once the owner has proved the Business's domain by DNS or Cloudflare. Give `MAIL_SUBSCRIBE_SITE_KEY` in the deploy's `--env-file` with the other mail.sender settings: the pinned rer's plain connected `rer deploy` takes only the four relay settings from mail.sender, so a Worker deployed that way cannot request visitor mail through the subscriber route without the key: put the answer's `MAIL_SUBSCRIBE_SITE_KEY` in an env file and run `rer deploy --environment production --env-file FILE --set-secret MAIL_SUBSCRIBE_SITE_KEY` (a Worker that already holds a relay key keeps it). Asking mail.sender again replaces the relay key at once; after that, set `MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY,MAIL_SUBSCRIBE_SITE_KEY` together with `--set-secret`, or every relay call is refused as a revoked key. Mango cannot verify the relay widget's token itself, so these signups use the unchallenged signup capacity. A confirmation the relay refuses (domain not proved, a failed or missing visitor token, an address the relay already lists as confirmed or unsubscribed, an operator-entered or imported contact, a revoked key) ends at once, so the visitor's next signup is a fresh request; a failed check or the relay's sign-up limits are answered to the visitor (400 or 429 with `Retry-After`), and the Worker logs `mango.relay_mail_refused` with the route, status, the relay's code and the cause, never the address. Without `MAIL_SUBSCRIBE_SITE_KEY` a Managed installation key keeps confirming through `MAIL_RELAY_URL`.
 
 Keep `MAIL_PROVIDER=rer` and the relay credential for transactional mail when adding marketing. The saved business sender, reply-to, postal footer, unsubscribe headers and provider/DNS sender evidence authorize newsletters; relay identity grants none of this authority. Absent marketing configuration blocks approval. Provider event verification, reconciliation and credential fencing use the marketing connection; no uncertain handoff is resent with another provider or credential.
 
@@ -82,13 +82,55 @@ tools with current grants, read back the retained review and form counts,
 and verify removed pages remain closed. Never replay publication or mail to
 reconstruct history. Use a fresh slug and review for a replacement.
 
+#### Relay signup evidence and withdrawal
+
+A Business subscriber request gets an acceptance response without a durable
+request identifier. Status describes one address on the tool’s newsletter
+list. A transfer, a click on a different request and a click on this one can
+all produce the same pending to confirmed transition. Keep this route out of
+service for new double opt-ins until the relay owner can prove the distinction.
+Do not switch consent mode to work around it. Existing Mango links still need
+their own signed token and affirmative POST.
+
+A future reader needs an authenticated, stable request reference at acceptance
+and a matching affirmative action with its time and unique identity, scoped to
+the same tool, list and destination. It must distinguish carries, earlier
+actions and missing evidence, enforce the request lifetime, and expose ordered
+withdrawals with stable identities for gap detection and deduplication. Require
+a fresh native ownership and restriction check before any effect. No new wire
+fields or endpoints are assumed here.
+
+With the subscriber binding present, the minute job checks up to 20 distinct
+addresses per tick, rotating through live requests and retained completed relay
+requests even after their links expire. It checks current address ownership.
+A matching newsletter unsubscribe records the observation time, a portable
+email opt-out and history together. Suppressions remain in force. A status
+snapshot can miss a withdrawal between polls or during downtime. A mismatch,
+missing answer or refusal cannot establish consent. Inspect redacted
+`mango.relay_mail_refused` entries and hold affected sends pending reconciliation.
+An unconfirmed request leaves polling at expiry. Keep the relay owner involved
+for any uncovered interval.
+
+Preserve previous timestamps, receipts, report days and cursors. A recorded
+relay handoff disqualifies that request as affirmative proof for new delivery,
+welcome entry and reporting. Stored status and historical list transitions
+remain as recorded. Neither establishes permission. Isolate affected signup
+pages, pulls, reporting, welcome and delivery before undo, even under Stop.
+Follow [paired reads and isolated return](#paired-reads-and-isolated-return-to-v0536)
+and hosted recovery below. An older reader can promote a carry and miss an
+opt-out. Keep it isolated. On return check the same storage, restrictions,
+erasure floors, signed settings before policy, frozen audiences, outstanding
+handoffs, receipts and cursor against the inventory. Reconcile privately
+before resuming. Leave unresolved work held. Never contact subscribers,
+backfill, reissue, replay, widen an audience or rewind a cursor for recovery.
+
 #### Managed signup reports across Worker versions
 
 With `MAIL_PROVIDER=rer`, the minute job posts `site.confirmed_signup` to the
 relay's `events` route. Each contact has one opaque key across lists and
 reconfirmations. For new reports, `source_day` is the UTC calendar date
-(`YYYY-MM-DD`) of the first completed email confirmation in Mango, including
-a successful relay read-back. Midnight UTC begins a new day. Neither capture
+(`YYYY-MM-DD`) of the first completed email confirmation in Mango. A subscriber-list
+read-back supplies no affirmative evidence. Midnight UTC begins a new day. Neither capture
 time nor a later retry determines that day. Business keeps its receipt time.
 The report contains only the type, key and optional day. CSV confirmation
 times, pending requests and signups without a confirmation do not qualify.
@@ -105,7 +147,7 @@ Before a downgrade, follow [Hosted Worker recovery](#hosted-worker-recovery).
 An older job would omit the day on a dated retry and conflict with a recorded
 key. Keep a single writer and choose one of these recovery paths.
 
-- **Drain** by quiescing new confirmations, including relay read-backs, and
+- **Drain** by quiescing new confirmations and relay reads and
   letting the date-aware job finish the backlog. Allow the one-minute settling
   delay and up to ten records per tick. Stop the job, wait for in-flight work
   and verify the cursor row exists. Record the UTC time with `date -u` and

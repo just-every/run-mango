@@ -264,7 +264,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       if(subscriberCheck)await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
       await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');const uncertainRelay=Boolean(subscriberCheck)&&!(error instanceof ProviderDeferredError||error instanceof ProviderTransportError);
       await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.'
-        :uncertainRelay?'The relay\u2019s answer to the confirmation request was lost; Mango reads the outcome back from the relay for 3 days.'
+        :uncertainRelay?'The relay\u2019s answer to the confirmation request was lost; the request remains unverified and will not be retried automatically.'
         :'Confirmation delivery could not be established; no automatic retry.');
       const answer=subscriberCheck?relayVisitorAnswer(error):undefined;
       if(answer?.retryAfter)context.header('Retry-After',String(answer.retryAfter));

@@ -1,6 +1,15 @@
+import { ProviderTransportError } from '@/core/shared/platform';
+
+// Distinguish an observed withdrawal from an arbitrary relay error code.
+export class RelayUnsubscribed extends ProviderTransportError {
+  constructor() {
+    super({outcome:'known-not-accepted', permanent:true, code:'relay_unsubscribed', detail:'Relay list opt-out observed.'});
+  }
+}
+
 /** RER's relay subscriber calls (platform business.md "Mail to a tool's subscribers"). A Business tool's relay key mails
  * only the Business owner through MAIL_RELAY_URL; a visitor is mailed only through these calls: `confirm` has the relay
- * send ONE confirmation in its own words with its own link, and `status` reports whether the visitor pressed Confirm. */
+ * send ONE confirmation in its own words with its own link, and `status` reports list membership only. It cannot prove a click on a particular request. */
 export type RelaySubscriberConfig = { apiKey: string; relayUrl: string };
 export type RelaySubscriberState = 'none' | 'pending' | 'confirmed' | 'unsubscribed';
 export type RelayAnswer = { status: number; code?: string; state?: RelaySubscriberState; retryAfterSeconds?: number };
@@ -18,9 +27,9 @@ async function call(config: RelaySubscriberConfig, path: 'confirm' | 'status', b
     body: JSON.stringify(body),
   });
   // Only the relay's fixed code and state are read; never echo its other text, which may name the address.
-  const read = await response.json().catch(() => null) as { code?: unknown; state?: unknown } | null;
+  const read = await response.json().catch(() => null) as { code?: unknown; state?: unknown; list?: unknown } | null;
   const code = typeof read?.code === 'string' && codePattern.test(read.code) ? read.code : undefined;
-  const state = typeof read?.state === 'string' && states.has(read.state as RelaySubscriberState) ? read.state as RelaySubscriberState : undefined;
+  const state = read?.list === relaySubscriberList && typeof read.state === 'string' && states.has(read.state as RelaySubscriberState) ? read.state as RelaySubscriberState : undefined;
   const seconds = Number(response.headers.get('retry-after'));
   return { status: response.status, code, state, ...(Number.isFinite(seconds) && seconds > 0 ? { retryAfterSeconds: seconds } : {}) };
 }

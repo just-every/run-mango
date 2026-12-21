@@ -2,7 +2,7 @@
 import { createMailSender } from '@/vendor/base/mail/index.mjs';
 import { ProviderTransportError, type AppConfig, type SenderAdapter } from '@/core/shared/platform';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
-import { logRelayRefusal, relaySubscriberStatus, requestRelayConfirmation, type RelayAnswer } from './rer-subscribers';
+import { RelayUnsubscribed, logRelayRefusal, relaySubscriberStatus, requestRelayConfirmation, type RelayAnswer } from './rer-subscribers';
 
 /** The owner-actionable causes the relay names (platform business.md); any other answer keeps the route's own words. */
 function relayCause(answer: RelayAnswer, otherwise: string) {
@@ -33,7 +33,7 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
     }
   };
   /** A Business tool's relay key (mail.sender gave MAIL_SUBSCRIBE_SITE_KEY) mails a visitor only through the relay's
-   * subscriber route: the relay sends its own confirmation and link, and the Cron reads back whether it was confirmed. */
+   * subscriber route: the relay sends its own confirmation and link, and Cron watches list state for withdrawals only. */
   async function requestSubscriberConfirmation(request: Parameters<SenderAdapter['send']>[0]) {
     if (!request.subscriberCheck) return refuse('subscribers/confirm', {}, 'relay_subscriber_check_missing',
       'The relay confirms only a request from the visitor\'s own signup form with its Turnstile check; this confirmation did not come from one.');
@@ -43,6 +43,10 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
     // A row already confirmed gets no new mail from the relay, so a fresh confirmation cannot be proved for it.
     if (before.state === 'confirmed') return refuse('subscribers/status', before, 'relay_subscriber_already_confirmed',
       'The relay already lists this address as confirmed and sends it no new confirmation, so Mango cannot record a fresh one.');
+    if (before.state === 'unsubscribed') {
+      logRelayRefusal('subscribers/status', before, 'The relay lists this address as unsubscribed.');
+      throw new RelayUnsubscribed();
+    }
     const answer = await reach('subscribers/confirm', () => requestRelayConfirmation(relay, request.to, request.subscriberCheck!));
     // The relay stores and mails only after its own checks pass, so a 5xx carrying its code (subscriber_check_unavailable)
     // mailed nothing and is a refusal. A codeless 5xx can be an edge page after the relay mailed (a 502 or 504): like no
@@ -86,7 +90,7 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
         ...(request.content.html ? { html: request.content.html } : {}),
       });
       if (result.status === 'rejected' || result.status === 'rate_limited') logRelayRefusal('send', { code: result.code ?? undefined },
-        result.status === 'rejected' ? 'The relay refused a confirmation sent through MAIL_RELAY_URL. A Business tool\'s relay key mails only the owner there; deploy mail.sender\'s MAIL_SUBSCRIBE_SITE_KEY so visitors are confirmed through the relay\'s subscriber route.' : 'The relay rate-limited a confirmation.');
+        result.status === 'rejected' ? 'The relay refused a confirmation sent through MAIL_RELAY_URL. A Business tool\'s relay key mails only the owner there. Its subscriber route can request mail but cannot prove a click for this signup.' : 'The relay rate-limited a confirmation.');
       if (result.status === 'rejected' || result.status === 'rate_limited') throw new ProviderTransportError({
         outcome: 'known-not-accepted', permanent: result.status === 'rejected', code: result.code,
         detail: 'RER mail could not send this email. Check the Managed mail connection in RER.', retryAfterSeconds,

@@ -1,3 +1,4 @@
+import { withoutRelayRequest } from './relay-evidence'
 import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import { hmacSha256 } from '@/core/platform/crypto'
@@ -57,7 +58,7 @@ const snapshot = `WITH restrictions AS (
   SELECT x.id, x.contact_id, x.occurred_at, x.confirmed_at, x.brand_or_legal_sender, x.message_category
   FROM consent_evidence seed
   JOIN consent_evidence x ON x.contact_id=seed.contact_id AND x.destination=seed.destination AND x.channel='email'
-  WHERE seed.id=?1 AND x.confirmation_required=1 AND x.confirmed_at BETWEEN x.occurred_at AND ?6
+  WHERE seed.id=?1 AND x.confirmation_required=1 AND ${withoutRelayRequest('x')} AND x.confirmed_at BETWEEN x.occurred_at AND ?6
     AND trim(x.brand_or_legal_sender)<>'' AND trim(x.message_category)<>''
     AND trim(x.frequency_disclosure)<>'' AND trim(x.destination_jurisdiction)<>''
     AND trim(x.capture_source)<>'' AND trim(x.capture_method) NOT IN ('','incumbent-held')

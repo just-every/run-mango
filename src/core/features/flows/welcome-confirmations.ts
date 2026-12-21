@@ -1,3 +1,5 @@
+import { withoutRelayRequest } from '../audience/relay-evidence';
+
 // A positive, first-ever newsletter confirmation from the native form is
 // the trigger. Re-read the evidence, including after missed Cron slots. No
 // signup payload, import timestamp or externally supplied event can enroll.
@@ -12,7 +14,7 @@ export function confirmations(guard: string, page: number) {
   JOIN contact_email_addresses address ON address.contact_id=e.contact_id AND address.email=e.destination
   JOIN contacts ct ON ct.id=e.contact_id AND ct.merge_lock IS NULL
   JOIN first_node f ON f.sender_name=e.brand_or_legal_sender
-  WHERE e.channel='email' AND e.message_category='newsletter' AND e.confirmation_required=1
+  WHERE e.channel='email' AND e.message_category='newsletter' AND e.confirmation_required=1 AND ${withoutRelayRequest()}
     AND e.confirmed_at>f.started_at AND e.confirmed_at<f.ends_at AND e.confirmed_at<=?
     AND (EXISTS(SELECT 1 FROM signup_form_captures capture
         WHERE capture.evidence_id=e.id AND capture.confirmed_at=e.confirmed_at

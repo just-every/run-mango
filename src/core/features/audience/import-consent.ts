@@ -1,3 +1,4 @@
+import { relayPrefix, evidenceOffset } from './relay-evidence';
 import type { AudienceSnapshot, NativeRow } from './import-types';
 
 /** The person's latest consent for this address that they confirmed through Mango (a
@@ -8,6 +9,10 @@ import type { AudienceSnapshot, NativeRow } from './import-types';
 export function newerConfirmedConsent(before: AudienceSnapshot | undefined, email: string, optOuts: NativeRow[], channel: string = 'email') {
   if (!before) return undefined;
   const confirmed = new Set(before.tables.consent_confirmations.filter(row => row.channel === channel && row.confirmed_at !== null).map(row => row.consent_evidence_id));
+  for (const row of before.tables.contact_history) {
+    if (row.kind === 'confirmation-relay-requested' && typeof row.id === 'string' && row.id.startsWith(relayPrefix))
+      confirmed.delete(row.id.slice(evidenceOffset));
+  }
   const latest = before.tables.consent_evidence
     .filter(row => row.channel === channel && row.destination === email && row.confirmed_at !== null && confirmed.has(row.id))
     .sort((a, b) => Number(b.occurred_at) - Number(a.occurred_at))[0];

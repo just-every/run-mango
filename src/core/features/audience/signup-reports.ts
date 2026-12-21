@@ -1,8 +1,10 @@
+import { withoutRelayRequest } from './relay-evidence';
+
 /** Company numbers (platform mail-relay.md "Numbers"): with MAIL_PROVIDER=rer each confirmed email opt-in is reported to the
  * Business once, as `site.confirmed_signup`, through `new URL('events', MAIL_RELAY_URL)`. The consent records are the outbox:
  * one cursor row (migration 0120) marks the last record the relay accepted, so a refused, paused or failed report is sent
  * again on a later tick with the same key. The key is a hash of the contact id, so a contact's re-confirmation or second
- * list repeats it and the relay answers 200 duplicate. Only a completed Mango confirmation (including a relay read-back) qualifies.
+ * list repeats it and the relay answers 200 duplicate. Only a completed Mango confirmation qualifies.
  * New writers save one UTC day with the first confirmation. Absence means legacy wire bytes, even for a later list.
  * An imported time alone is never a confirmation. No address, list or contact id leaves Mango. */
 export type SignupReportRelay = { apiKey: string; relayUrl: string };
@@ -39,7 +41,7 @@ export async function reportConfirmedSignups(db: D1Database, relay: SignupReport
   const { results } = await db.prepare(`SELECT e.id, e.contact_id AS contactId, e.confirmed_at AS at, d.source_day AS sourceDay
     FROM consent_evidence e LEFT JOIN signup_report_days d ON d.contact_id=e.contact_id
     WHERE e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at>=? AND e.confirmed_at<=?
-      AND (e.confirmed_at>? OR e.id>?)
+      AND (e.confirmed_at>? OR e.id>?) AND ${withoutRelayRequest()}
       AND EXISTS (SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=e.id
         AND c.channel='email' AND c.confirmed_at IS NOT NULL)
     ORDER BY e.confirmed_at, e.id LIMIT ${reportsPerTick}`).bind(cursor.at, through, cursor.at, cursor.id)

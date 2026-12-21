@@ -2,6 +2,7 @@ import {test, expect} from '@playwright/test';
 import {providerEdge} from './edge';
 import {eventSigner} from './sendgrid-events';
 import {installation, json, sender} from './harness';
+import {relayConsent} from './relay-consent.mjs';
 import {signupReports} from './signup-reports';
 import {signupReportRestart} from './signup-report-restart.mjs';
 import {walk0 as section0} from "./managed-mail.flow";
@@ -11,7 +12,7 @@ test("[SEND-001][SEND-008][OPER-001] managed access mail and owner marketing mai
   await section0({browser} as any, info);
 });
 
-test("[SEND-001] a Business tool's relay key confirms a visitor through the relay's subscriber route", async () => {
+test("[SEND-001] a Business tool's relay list cannot confirm a request and its opt-out restricts email", async () => {
   test.setTimeout(600000);
   const edge = await providerEdge(), site = await installation(edge, eventSigner(), {managed:'tool'});
   try {
@@ -44,11 +45,37 @@ test("[SEND-001] a Business tool's relay key confirms a visitor through the rela
     await site.control('/_golive/cron');
     expect(await state()).toBe('pending');
     expect(edge.relayEvents.calls).toHaveLength(0);
-    // The visitor presses Confirm on the relay's page; the next Cron tick reads it back.
+    // A carry can look exactly like a click. Even repeated reads confer no authority.
     edge.relaySubscribers.states.set(`${confirm.body.list}:visitor@example.test`, 'confirmed');
     await site.control('/_golive/cron');
+    expect(await state()).toBe('pending');
+    await site.control('/_golive/clock', {advanceMs: 86_400_000});
+    await site.control('/_golive/cron');
+    expect(await state()).toBe('pending');
+    expect(await site.rows('SELECT confirmed_at FROM consent_confirmations WHERE confirmed_at IS NOT NULL')).toEqual([]);
+    expect(edge.relayEvents.calls).toHaveLength(0);
+  } finally { await site.runtime.close(); await edge.close(); }
+  await relayConsent();
+});
+
+async function localConfirmationRetry() {
+  const edge = await providerEdge(), site = await installation(edge, eventSigner(), {managed:'none'});
+  try {
+    const cookie = await site.open();
+    await json(await site.call('/api/settings/sender', {method:'PUT', cookie, body:sender}), 200);
+    const {disclosure} = await json(await site.call('/subscribe/info'), 200);
+    const email = 'visitor@example.test';
+    expect((await site.call('/subscribe', {method:'POST', headers:{'CF-Connecting-IP':'198.51.100.31'},
+      body:{email, consent:true, disclosure}})).status).toBe(202);
+    const link = new URL(/https:\/\/\S+\/consent\/confirm\/\S+/.exec(edge.relaySends.at(-1)!.body.text)![0]);
+    const confirm = () => site.call(link.pathname, {method:'POST', body:{confirm:true}});
+    expect((await site.call(link.pathname)).status).toBe(200);
+    const state = async () => (await site.rows("SELECT email_status FROM contacts WHERE email='visitor@example.test'"))[0].email_status;
+    expect(await state()).toBe('pending');
+    expect((await confirm()).status).toBe(200);
+    expect((await confirm()).status).toBe(410);
     expect(await state()).toBe('subscribed');
-    // Retry on a later UTC day. The date belongs to the completed read-back.
+    // Retry on a later UTC day. The date belongs to the completed local confirmation.
     const [{confirmed_at}] = await site.rows('SELECT confirmed_at FROM consent_confirmations WHERE confirmed_at IS NOT NULL');
     const day = new Date(confirmed_at).toISOString().slice(0, 10);
     await site.control('/_golive/clock', {advanceMs: 86_400_000});
@@ -64,8 +91,11 @@ test("[SEND-001] a Business tool's relay key confirms a visitor through the rela
     expect(recorded).toEqual({authorization: 'Bearer managed-relay-test-key',
       body: {type: 'site.confirmed_signup', source_day: day, idempotency_key: expect.stringMatching(/^optin-[A-Za-z0-9_-]{43}$/)}});
   } finally { await site.runtime.close(); await edge.close(); }
-});
+}
 
-test('[CONT-009][CONT-010] managed signup reports keep the first UTC confirmation across retries and lists', signupReports);
+test('[CONT-009][CONT-010] managed signup reports keep the first UTC confirmation across retries and lists', async () => {
+  await localConfirmationRetry();
+  await signupReports();
+});
 
 test('[CONT-009] the built Worker resumes legacy and dated signup reports after lost acknowledgements', signupReportRestart);

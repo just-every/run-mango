@@ -4,7 +4,7 @@ import {loadWooCommerce} from '@/core/features/store/woocommerce/connection';
 import { runScheduled } from './scheduled';
 import { dispatchDocuments } from './document-dispatch';
 import { createApp, createAppServices } from './app';
-import { syncRelayConfirmations } from '@/core/features/audience/relay-confirmations';
+import { syncRelayWithdrawals } from '@/core/features/audience/relay-confirmations';
 import { reportConfirmedSignups } from '@/core/features/audience/signup-reports';
 import type { AppBindings } from '@/core/shared/platform';
 import { createProductionPlatform } from '@/core/platform/runtime';
@@ -24,13 +24,13 @@ async function lifecycleRuntime(environment: AppBindings) {
   return createAppServices(platform).lifecycleRuntime;
 }
 
-/** Reads back visitor confirmations RER's relay mailed (a Business tool's relay key only); restore mode reads nothing. */
-async function runRelayConfirmations(environment: AppBindings) {
+/** Checks for withdrawals on relay requests (a Business tool's relay key only); restore mode reads nothing. */
+async function runRelayWithdrawals(environment: AppBindings) {
   if (environment.MANGO_RESTORE_MODE === '1') return;
   const platform = platformFor(environment), relay = platform.config.authMail;
   if (!relay?.subscribeSiteKey) return;
   const {audienceService} = createAppServices(platform);
-  await syncRelayConfirmations(environment.DB, {apiKey: relay.apiKey, relayUrl: relay.relayUrl}, (id, now) => audienceService.confirmRelayConsent(id, now));
+  await syncRelayWithdrawals(environment.DB, {apiKey: relay.apiKey, relayUrl: relay.relayUrl}, audienceService.reconcileRelayOptOut);
 }
 
 /** Reports confirmed opt-ins to the Business as company numbers (MAIL_PROVIDER=rer only); restore mode reports nothing. */
@@ -75,7 +75,7 @@ return {
     executionContext.waitUntil(Promise.allSettled([
       runScheduled(controller, environment, lifecycleRuntime),
       runScheduledReports(controller, environment, platformFor),
-      runRelayConfirmations(environment),
+      runRelayWithdrawals(environment),
       runSignupReports(environment, controller.scheduledTime),
     ]).then(results => {
       const failure = results.find(result => result.status === 'rejected');
