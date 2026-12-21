@@ -67,7 +67,7 @@ function ArchiveContent({ archive }: { archive: ArchiveImport }) {
 /** Each archive move-in: progress, its reconciliation report, imported history and undo. */
 export function AudienceArchiveImports({ archives, older, busyId, actionsBusy = false, onUndo, onContinue }: Props) {
   const [confirming, setConfirming] = useState<string>();
-  if (!archives.length) return null;
+  if (!archives.length && !older.hasMore) return null;
   return (
     <section className="panel audience-import-jobs" aria-labelledby="archive-imports-title">
       <div className="section-heading"><div><p className="eyebrow">Account exports</p><h2 id="archive-imports-title">Archive imports</h2></div></div>
