@@ -20,9 +20,16 @@ type Snapshot = Anchor & {
 const anchor = `json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
   e.contact_id contact, a.id address, e.destination, e.brand_or_legal_sender sender,
   e.message_category topic, (SELECT count(*) FROM contact_merges WHERE survivor_contact_id=c.id) merges`
+// The first signed policy and native settings can arrive independently.
+// Require both bindings in the same snapshot at issuance and on every read.
 const source = `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
   JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=e.destination
-  JOIN bs_settings b ON b.singleton=1 AND b.stopped=0 AND json_extract(b.document,'$.business') IS NOT NULL
+  JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
+  JOIN agent_door_state d ON d.id=1
+    AND json_extract(d.envelope,'$.business')=json_extract(b.document,'$.business')
+    AND json_extract(d.envelope,'$.iss')=?3 AND json_extract(b.document,'$.iss')=?3
+    AND json_extract(d.envelope,'$.sub')=?4 AND json_extract(b.document,'$.sub')=?4
+    AND json_extract(d.envelope,'$.aud')=?5 AND json_extract(b.document,'$.aud')=?5
   WHERE e.id=?1 AND e.channel='email' AND trim(e.brand_or_legal_sender)<>'' AND trim(e.message_category)<>''
   AND NOT EXISTS(SELECT 1 FROM audience_erasures WHERE state='pending')`
 
@@ -36,7 +43,7 @@ const snapshot = `WITH restrictions AS (
   SELECT x.id, x.contact_id, x.occurred_at, x.confirmed_at, x.brand_or_legal_sender, x.message_category
   FROM consent_evidence seed
   JOIN consent_evidence x ON x.contact_id=seed.contact_id AND x.destination=seed.destination AND x.channel='email'
-  WHERE seed.id=?1 AND x.confirmation_required=1 AND x.confirmed_at BETWEEN x.occurred_at AND ?3
+  WHERE seed.id=?1 AND x.confirmation_required=1 AND x.confirmed_at BETWEEN x.occurred_at AND ?6
     AND trim(x.brand_or_legal_sender)<>'' AND trim(x.message_category)<>''
     AND trim(x.frequency_disclosure)<>'' AND trim(x.destination_jurisdiction)<>''
     AND trim(x.capture_source)<>'' AND trim(x.capture_method) NOT IN ('','incumbent-held')
@@ -52,7 +59,7 @@ SELECT ${anchor}, c.email_status contactStatus, a.channel_status addressStatus,
        WHEN c.email_status='suppressed' THEN c.email_status_at END statusAt,
   (SELECT occurred_at FROM subscriber_topic_opt_outs WHERE contact_id=c.id
     AND sender=e.brand_or_legal_sender AND topic=e.message_category) topicAt,
-  (SELECT paused_until FROM subscriber_preferences WHERE contact_id=c.id AND paused_until>?3) pausedUntil,
+  (SELECT paused_until FROM subscriber_preferences WHERE contact_id=c.id AND paused_until>?6) pausedUntil,
   (SELECT max(occurred_at) FROM restrictions WHERE reason<>'erasure-opt-out' AND recipient
     AND NOT EXISTS (SELECT 1 FROM verified WHERE verified.occurred_at>restrictions.occurred_at)
     AND NOT EXISTS (SELECT 1 FROM contact_suppressions s WHERE s.destination_hash=?2 AND s.channel='email'
@@ -75,7 +82,8 @@ const purpose = (installation: Installation, sponsor: string, agent: string, lis
 export function preferenceEvidence(db: D1Database, dependencies: () => AudienceDependencies) {
   return {
     async issue(installation: Installation, sponsor: string, agent: string, contact: string, evidence: string) {
-      const row = await db.prepare(`SELECT ${anchor} ${source} AND c.id=?2`).bind(evidence, contact).first<Anchor>()
+      const row = await db.prepare(`SELECT ${anchor} ${source} AND c.id=?2`)
+        .bind(evidence, contact, installation.issuer, installation.id, installation.origin).first<Anchor>()
       if (!row) return null
       const { contactHashSalt, publicTokens } = dependencies()
       const list_ref = await hmacSha256(contactHashSalt, JSON.stringify(['email-list', installation, row.business, sponsor, agent, row.sender, row.topic]))
@@ -91,7 +99,8 @@ export function preferenceEvidence(db: D1Database, dependencies: () => AudienceD
       const claims = await publicTokens.verifyPublicToken(reference, purpose(installation, sponsor, agent, list))
       if (!claims) return null
       const [evidence, binding, hash] = JSON.parse(claims.id) as [string, string, string]
-      const row = await db.prepare(snapshot).bind(evidence, hash, now).first<Snapshot>()
+      const row = await db.prepare(snapshot)
+        .bind(evidence, hash, installation.issuer, installation.id, installation.origin, now).first<Snapshot>()
       if (!row || binding !== await identity(row) || hash !== await sha256(`${contactHashSalt}:${row.destination}`)) return null
       return project(row, now)
     },
