@@ -5,19 +5,22 @@ import type { NewsletterDesk } from './newsletter-desk'
 import { revisionInput } from './newsletter-evidence'
 
 const scope = 'reports:comparison'
+// One default history page. Each revision can return 11 groups (total,
+// sample, eight variants and remainder), in both text and structured JSON.
+const maxRevisions = 5
 
 export const issueComparison = (desk: () => NewsletterDesk,
   retain: (scope: string, current: () => Promise<boolean>) => void) => defineTool({
   name: 'mango.issues.compare',
   title: 'Compare newsletter handoffs',
-  description: 'Pass revisions with one or two campaign_id and revision_id pairs for approved single emails. Compare frozen targets, first checks, attempts, refusals and accepted recipients by sample, variant and remainder. Aggregate counts and UTC times only.',
+  description: `Pass 1 to ${maxRevisions} distinct campaign_id and revision_id pairs in revisions for approved single emails. One snapshot in request order, with null for each unmatched pair. Compare frozen targets, first checks, attempts, refusals and accepted recipients by sample, variant and remainder. Aggregate counts and UTC times only.`,
   scope,
   readOnly: true,
   classes: ['standard'],
   clauses: ['AUD-004', 'AUD-005', 'AUD-007', 'SEND-004', 'EXP-001', 'SURFACE-007'],
   inputSchema: {
     type: 'object',
-    properties: { revisions: { type: 'array', items: revisionInput, minItems: 1, maxItems: 2, uniqueItems: true } },
+    properties: { revisions: { type: 'array', items: revisionInput, minItems: 1, maxItems: maxRevisions, uniqueItems: true } },
     required: ['revisions'],
     additionalProperties: false,
   },
@@ -25,7 +28,7 @@ export const issueComparison = (desk: () => NewsletterDesk,
     type: 'object', required: ['as_of', 'revisions', 'note'], additionalProperties: false,
     properties: {
       as_of: { type: 'string', format: 'date-time' },
-      revisions: { type: 'array', items: { type: ['object', 'null'] }, minItems: 1, maxItems: 2 },
+      revisions: { type: 'array', items: { type: ['object', 'null'] }, minItems: 1, maxItems: maxRevisions },
       note: { type: 'string' },
     },
   },
