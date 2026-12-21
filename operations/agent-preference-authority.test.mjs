@@ -328,7 +328,7 @@ async function checkTraceReturn(t, previous) {
     return async () => (await call(form_receipt, { requestState: pending.result.requestState })).result.structuredContent.status;
   };
   const status = async form_receipt => (await approve(form_receipt))();
-  const epochStep = async () => (await database()).prepare('UPDATE signup_trace_epoch SET epoch=epoch+1 WHERE id=1').run();
+  const epochStep = async () => (await database()).prepare('INSERT INTO signup_trace_epoch(id,epoch) VALUES(1,1) ON CONFLICT(id) DO UPDATE SET epoch=epoch+1').run();
   const recorded = async () => JSON.stringify((await (await database()).prepare('SELECT * FROM signup_form_uses ORDER BY id').all()).results);
   // An open .38 that issues a view: its own view, an earlier view and an earlier approval all become unknown.
   const approvedClean = await view();

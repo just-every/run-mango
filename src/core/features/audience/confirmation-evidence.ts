@@ -40,11 +40,12 @@ const capture = `SELECT ${anchor}, e.capture_method method, e.occurred_at captur
 // names it in any mode. Then require exactly one recorded POST and one capture,
 // counting captures whose evidence link was severed on erasure. An earlier
 // Worker leaves views with no epoch, and the epoch advances after any return,
-// so older or ambiguous views stay unknown. Repeat the same check inside every
+// and only views issued here after restore qualify. Repeat inside every
 // disclosure snapshot, including approved collection.
 const oneForm = `SELECT f.id FROM signup_form_views v JOIN signup_form_captures f ON f.view_id=v.id
   WHERE v.receipt=? AND v.page=? AND f.page=v.page AND f.device=v.device AND f.source=v.source
-    AND v.trace_epoch=(SELECT epoch FROM signup_trace_epoch WHERE id=1)
+    AND v.id>COALESCE((SELECT last_view_id FROM signup_trace_restore WHERE id=1),0)
+    AND v.trace_epoch=COALESCE((SELECT epoch FROM signup_trace_epoch WHERE id=1),0)
     AND NOT EXISTS (SELECT 1 FROM signup_form_captures other WHERE other.view_id=v.id AND other.id<>f.id)
     AND (SELECT count(*) FROM signup_form_uses u WHERE u.view_id=v.id)=1`
 

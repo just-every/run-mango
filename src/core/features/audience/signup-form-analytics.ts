@@ -45,7 +45,7 @@ export async function recordSignupFormView(db: D1Database, request: Request, con
   const view = await db.prepare(`INSERT INTO signup_form_views(receipt,experiment,ordinal,variant,device,page,source,viewed_at,trace_epoch)
     SELECT ?,?,COALESCE(last.ordinal,0)+1,
       CASE WHEN ? = '' THEN 'a' WHEN last.ordinal % 2 = 1 THEN CASE last.variant WHEN 'a' THEN 'b' ELSE 'a' END
-           WHEN (random() & 1)=0 THEN 'a' ELSE 'b' END,?,?,?,?,(SELECT epoch FROM signup_trace_epoch WHERE id=1)
+           WHEN (random() & 1)=0 THEN 'a' ELSE 'b' END,?,?,?,?,COALESCE((SELECT epoch FROM signup_trace_epoch WHERE id=1),0)
     FROM (SELECT 1) LEFT JOIN (
       SELECT ordinal,variant FROM signup_form_views WHERE experiment=? ORDER BY ordinal DESC LIMIT 1
     ) last ON 1=1 RETURNING variant`)

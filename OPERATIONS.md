@@ -402,19 +402,29 @@ authority files, current storage through 0130 including 0093 before 0127,
 bindings, audit, usage, receipts, capture links, form views, recorded
 form POSTs, the trace epoch, hourly form counts, restrictions, erasures
 and retirements. Migration 0130 adds `signup_form_uses`,
-`signup_trace_epoch`, a nullable `signup_form_views.trace_epoch` and one
-trigger. Signed .38 runs on it unchanged. A view .38 issues has no epoch,
-and the trigger then advances the epoch. But .38 records nothing for a
-POST on an older view, not even a hidden-field 202. Never drop, rewind or
-backfill these tables.
+`signup_trace_epoch`, a nullable `signup_form_views.trace_epoch` and
+`signup_trace_restore`. Until the first advance the epoch is zero and the
+counter table is empty. Signed .38 runs on this schema unchanged. A view
+it issues has no epoch and triggers an advance. A hidden-field 202 on an
+older view can leave no record of its use. Never drop, rewind or backfill
+these tables.
+
+A Mango archive carries the views, captures, uses and epoch exactly. At
+publication a second trigger records the greatest imported view ID in
+`signup_trace_restore` on the destination alone. A delegated read can
+only use a later view, even if the archive includes an approval and a
+matching epoch. Before reopening, verify that `last_view_id` equals
+`COALESCE(MAX(id),0)` from `signup_form_views` on a newly restored 0130
+store. An older store upgraded after restore has only NULL epochs on its
+old views. Keep ingress closed if either check fails.
 
 Advance the trace epoch on every return to this Worker and after any
 restore, even if isolation held. Do it once, after only this Worker
 serves and before reopening MCP, signup or held collection.
 
 ```sql
-SELECT epoch FROM signup_trace_epoch WHERE id=1;
-UPDATE signup_trace_epoch SET epoch=epoch+1 WHERE id=1;
+SELECT COALESCE((SELECT epoch FROM signup_trace_epoch WHERE id=1),0) AS epoch;
+INSERT INTO signup_trace_epoch(id,epoch) VALUES(1,1) ON CONFLICT(id) DO UPDATE SET epoch=epoch+1;
 SELECT epoch FROM signup_trace_epoch WHERE id=1;
 ```
 

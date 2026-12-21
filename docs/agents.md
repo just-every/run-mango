@@ -246,7 +246,8 @@ Views shown before this check existed and views an earlier Worker issued
 stay unknown. When an earlier Worker issues a view, every earlier view
 becomes unknown too. An earlier Worker can also answer a POST on an older
 view and leave no record, so the operator advances the trace epoch on every
-return and restore. Every view shown before that stays unknown, including
+return and restore. Mango also marks restored views as ineligible when
+the import commits. All earlier views stay unknown, including
 an approved read not yet collected. A view shown after the return works
 without any further step. Never pick the latest, switch the flag to probe,
 request a replacement view, search by address or replay the signup.
