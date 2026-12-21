@@ -19,7 +19,7 @@ import { audienceCounts, presetFor, readArchiveParts, reviewArchive, type Archiv
 import { csvRows } from '@/core/features/audience/csv';
 import type { ImportFile } from '@/core/features/audience/import-types';
 import { undoContent, writeContent } from './archive-drafts';
-import { ArchiveRefused, sha256Hex } from './zip-reader';
+import { ArchiveRefused, readZip, sha256Hex } from './zip-reader';
 
 export class ArchiveReviewStale extends Error {}
 export type ArchiveRecord = {
@@ -188,6 +188,12 @@ export function createArchiveService(platform: Platform) {
     },
 
     read: record,
+    async originalReport(archive: ArchiveRecord, path: string, ordinal: number) {
+      if (archive.state !== 'applied') return null;
+      const zip = await readZip(await custody(archive), name => name === path);
+      const entry = zip.entries[ordinal];
+      return entry?.path === path ? entry : null;
+    },
     async list() {
       return (await db.prepare('SELECT * FROM move_in_archives ORDER BY created_at DESC LIMIT 50').all<ArchiveRecord>()).results;
     },

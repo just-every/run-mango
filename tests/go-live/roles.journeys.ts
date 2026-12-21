@@ -48,6 +48,7 @@ test('[BASE-ACCESS-001][OPER-001][OPER-002][PUB-005][FORM-008][FORM-010][INT-004
       ['PUT','/api/settings/subscriber-preferences',['owner','admin']],
       ['POST','/api/flows/absent/activate',['owner','admin','manager']],
       ['POST','/api/audience/import-preview',['owner','admin']],
+      ['POST','/api/audience/archives/absent/newsletter-overlap',['owner','admin']],
       ['GET','/api/audience/export',['owner','admin']],
       ['GET','/api/activity',['owner','admin']],
       ['PATCH',`/api/contacts/${contact}/email-time-zone`,['owner','admin','manager','author']],

@@ -1148,7 +1148,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "26be7badf0bb4d6e17ae0dd0a8169f5d3be9963fc6449fe0a23ebd3eef8587be",
+      "sha256": "c118aae0342c626c4ad08d529a03d51187fb66845ea5ce9a541d44f13ad53130",
       "executable": false
     },
     "docs/newsletter-segments.md": {
@@ -6224,7 +6224,7 @@
       "executable": false
     },
     "src/core/features/move-in/archive-service.ts": {
-      "sha256": "febdc0b023b232f9b7e16c321e05eea2c14d507023697f2a7f64a001619165ec",
+      "sha256": "ffcf3e2f4cf2d78414fc557a499eab711cc5722d5d043f79da1cd893041f749a",
       "executable": false
     },
     "src/core/features/move-in/brevo-completion.ts": {
@@ -6275,6 +6275,10 @@
       "sha256": "9bd927ddcefdfc5efa149c57ff3a0d48fd1957f7d462be7cd54bbb6a2b4283d8",
       "executable": false
     },
+    "src/core/features/move-in/outside-overlap.ts": {
+      "sha256": "1a30ca322e6f176a5506d01948775c05e1d7f55b9bb5b3f80cc06e6c2695a95c",
+      "executable": false
+    },
     "src/core/features/move-in/restriction-connections.ts": {
       "sha256": "eb9d333b6d3ca9dce7c325d46357bf71ae53ad6d1f2825c17b7ddf6a4799e44a",
       "executable": false
@@ -6288,7 +6292,7 @@
       "executable": false
     },
     "src/core/features/move-in/routes.ts": {
-      "sha256": "2df69b608ef6737a9d520416daed97a5f334a1b6bc25d08f2991008555053370",
+      "sha256": "bd401a5bad705c445ed12caba4b75aca3bf591d41020bab28eb858162d48ec0b",
       "executable": false
     },
     "src/core/features/move-in/schema.ts": {
@@ -10335,6 +10339,10 @@
       "sha256": "83b3b642863f79a03c68098ead7335522a31f4113a907b9916674bfd3d10aa7e",
       "executable": false
     },
+    "tests/campaign-results/outside-overlap.journeys.ts": {
+      "sha256": "a980e1f93a5f8b75cc734a42268665ac7a7a0c168da7d4b1a935dfe6da604eea",
+      "executable": false
+    },
     "tests/campaign-results/overview-fixture.ts": {
       "sha256": "f51de8741f9d485cc55c1ea603b5f8527bb6c8d5a2c92a89a8a3b870d99483d5",
       "executable": false
@@ -10928,7 +10936,7 @@
       "executable": false
     },
     "tests/go-live/roles.journeys.ts": {
-      "sha256": "7a9ebfabc080959e6f4ce8f5648e99748cdd6b5671dfdd42e7ec691671cb115f",
+      "sha256": "ef1650eabee04c54244211df9f4ccfdd8a1d62d6be569d36ea62bd83d0b75495",
       "executable": false
     },
     "tests/go-live/saved-report-journey.ts": {

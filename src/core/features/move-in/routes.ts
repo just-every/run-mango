@@ -13,6 +13,8 @@ import { normalizeConsent } from './archive-review';
 import { ArchiveReviewStale, createArchiveService, type ArchiveRecord } from './archive-service';
 import { archiveReport } from './archive-report';
 import { copyHistory } from './archive-drafts';
+import { hasPermission } from '@/core/features/auth/permissions';
+import { outsideOverlap, overlapInput } from './outside-overlap';
 import { ArchiveRefused } from './zip-reader';
 
 type RouteContext = Context<{ Variables: AuthVariables }>;
@@ -101,6 +103,24 @@ export function createMoveInRoutes(platform: Platform) {
       const archive = await service[action](context.req.param('id'), context.get('operator').id, context.req.raw);
       return archive ? context.json({ archive: await view(archive, context) }) : context.json({ error: 'not_found' }, 404);
     } catch (error) { return context.json({ error: 'archive_conflict', ...importConflict(error, action) }, 409); }
+  });
+  routes.post('/audience/archives/:id/newsletter-overlap', async context => {
+    const operator = context.get('operator');
+    if (!hasPermission(operator.role, 'audience.import') || !hasPermission(operator.role, 'report.read'))
+      return context.json({ error: 'forbidden' }, 403);
+    const parsed = overlapInput.safeParse(await context.req.json().catch(() => null));
+    const id = context.req.param('id');
+    if (!parsed.success || !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id) || new URL(context.req.url).search)
+      return context.json({ error: 'invalid_request' }, 400);
+    // Never return parser diagnostics, filenames or original rows.
+    const result = await outsideOverlap(platform, context.req.raw, operator.id, id, parsed.data, async (path, ordinal) => {
+      const archive = await read(context);
+      if (!archive || archive.state !== 'applied' || archive.sha256 !== parsed.data.archiveSha256) return null;
+      const visible = await view(archive, context);
+      if (!visible || (archive.audience_stream && visible.progress.audience?.state !== 'completed')) return null;
+      return service.originalReport(archive, path, ordinal);
+    }).catch(() => null);
+    return context.json(result ?? { status: 'unavailable', matchedRecipients: null });
   });
   routes.get('/audience/archives/:id/report', async context => {
     const archive = await read(context);
