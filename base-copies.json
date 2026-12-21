@@ -3798,9 +3798,9 @@
     {
       "path": "src/vendor/base/mail/package.json",
       "originPath": "modules/mail/package.json",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
       "files": {
-        "src/vendor/base/mail/package.json": "b6e2d1e285c44deffbec6ae94ab67599d8dda0aaa548066c415ec94418ffbd30"
+        "src/vendor/base/mail/package.json": "02accbd24c710047cab06463766f2f42574ce881011ee78bcfc3b5fd7b61f153"
       },
       "modes": {
         "src/vendor/base/mail/package.json": "100644"
@@ -3809,9 +3809,9 @@
     {
       "path": "src/vendor/base/mail/pnpm-lock.yaml",
       "originPath": "modules/mail/pnpm-lock.yaml",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
       "files": {
-        "src/vendor/base/mail/pnpm-lock.yaml": "4b8846fd11bb799afabcb07e44e9a3297086144ef18521fcfc458718233941e6"
+        "src/vendor/base/mail/pnpm-lock.yaml": "69a94c76edcf685dcb6b62bf092c22ad5f8786d4d402383e9ae9197d7fafa2f3"
       },
       "modes": {
         "src/vendor/base/mail/pnpm-lock.yaml": "100644"
