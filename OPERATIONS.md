@@ -278,7 +278,7 @@ contacts to fill them.
 
 ### Newsletter comparisons and return to v0.5.36
 
-Candidate prepared 2026-12-21 02:18:27 UTC. Keep rer 0.2.262 paired with
+Comparison update prepared 2026-12-21 02:43:20 UTC. Keep rer 0.2.262 paired with
 the existing door and revocation copies. There is no migration after 0127.
 Use the [manager guide](docs/agents.md#compare-competing-newsletters) for
 the independent read scope and the limits of retained evidence. This read
@@ -304,7 +304,11 @@ retry old approvals to regain access.
 For a local rehearsal, save the complete .36 production dist outside the
 checkout before building .37. With the pinned tools and synthetic storage,
 run the following from the candidate root. The first journey waits for a
-real retry and cutoff. Only the loopback edge checks for duplicate destinations.
+real retry and cutoff. The competing issues journey uses the local sender
+rate to reconcile during pacing. Only the loopback edge checks for duplicate
+destinations. In the retained evidence drill, check the same approval and
+first attempt window after delivery on .36 and processing on .37. The
+observation time advances and the counts can change without a new attempt.
 
 ```sh
 pnpm run test:campaign-results agent-comparison agent-revisions

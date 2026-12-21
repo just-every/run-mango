@@ -99,6 +99,11 @@ async function verifyTransport(site, upgrade?, rollback?) {
     unknown_outcomes: 2, outcomes_complete: true, handoff_unknown: 2, accepted_unknown: 1, unknown_without_acceptance: 1,
     accepted_recipients: 1, accepted_after_pass: 1, accepted_without_check: 0 }
   await expect.poll(read).toMatchObject({ ...ids(issue), total: observed })
+  const original = await read()
+  const denied = await site.call(compare, args, 'reports:eligibility reports:read')
+  expect(error(denied)).toBe('insufficient_scope')
+  expect(denied.result?.structuredContent).toBeUndefined()
+  expect(JSON.stringify(denied.body)).not.toMatch(/first_attempt_window|accepted_recipients|handoff_unknown/)
   const send = i => site.marketing().find(row => row.to === readers[i])
   if (rollback) { await rollback(); await absent() }
   await site.notify(send(0), ['delivered', 'delivered'])
@@ -110,17 +115,21 @@ async function verifyTransport(site, upgrade?, rollback?) {
   expect((await site.send(schedule)).result.structuredContent).toEqual(receipt)
   const final = { attempts: 3, accepted_recipients: 2, delivered: 1, delivered_without_recorded_acceptance: 0,
     handoff_unknown: 0, accepted_unknown: 0, refusals: 1 }
-  expect(await read()).toMatchObject({ total: final })
+  expect(await read()).toMatchObject({ approved_at: original.approved_at,
+    total: { ...final, first_attempt_window: original.total.first_attempt_window } })
   const db = await site.database('DB')
   const { results } = await db.prepare('SELECT id,contact_id,contact_identity_key FROM recipient_steps WHERE revision_id=?')
     .bind(issue.revision_id).all()
   const serialized = JSON.stringify(await read())
+  expect(serialized).not.toMatch(/@|Synthetic provider rejection|mango_handoff_key|provider_message_id/)
   expect(results.some(row => Object.values(row).some(value => serialized.includes(String(value))))).toBe(false)
   const { contacts } = await site.api('/api/contacts/search?address=' + encodeURIComponent(readers[0]))
   let { receipt: erased } = await site.api('/api/contacts/' + contacts[0].id, 'DELETE')
   while (erased.state === 'pending') erased = (await site.api('/api/audience/erasures/' + erased.reference + '/resume', 'POST')).receipt
   expect(erased.state).toBe('complete')
-  expect(await read()).toMatchObject({ total: { ...final, outcomes_complete: false, outcome_gaps: 1 } })
+  const redacted = await read()
+  expect(redacted).toMatchObject({ total: { ...final, outcomes_complete: false, outcome_gaps: 1 } })
+  expect(results.some(row => Object.values(row).some(value => JSON.stringify(redacted).includes(String(value))))).toBe(false)
   expect(site.edge.behavior.attempts.length - before).toBe(3)
 }
 
@@ -139,9 +148,11 @@ test('[SEND-004][AUD-005] seven attempts reach six recipients on one approved re
     const first = { frozen: 6, eligible_at_first_check: 6, attempted: 6, refusals: 1, failed: 0 }
     await expect.poll(total, { timeout: 20000 }).toMatchObject({ ...first,
       queued: 1, attempts: 6, accepted_recipients: 5, accepted_after_refusal: 0 })
+    const window = (await total()).first_attempt_window
+    expect(Date.parse(window.earliest)).toBeLessThan(Date.parse(window.latest))
     await expect.poll(async () => { await site.tick(); return total() },
       { intervals: [5000], timeout: 85000 }).toMatchObject({ ...first,
-      queued: 0, attempts: 7, recorded_outcomes: 7, outcomes_complete: true,
+      queued: 0, attempts: 7, first_attempt_window: window, recorded_outcomes: 7, outcomes_complete: true,
       retried: 1, accepted_recipients: 6, accepted_after_refusal: 1, handoff_unknown: 0 })
     await site.reopen()
     expect((await site.send(schedule)).result.structuredContent).toEqual(receipt)
@@ -149,4 +160,76 @@ test('[SEND-004][AUD-005] seven attempts reach six recipients on one approved re
     expect(behavior.attempts.length - before).toBe(7)
     expect(site.marketing().map(send => send.to).sort()).toEqual(readers)
   })
+})
+
+test('[AUD-004][AUD-007][SEND-006] competing issues use the evidence available before or after pacing', async () => {
+  for (const timing of ['after acceptance', 'during pacing', 'ID-less 202']) {
+    await test.step(timing, () => newsletter([readers[0]], async site => {
+      const paced = timing === 'during pacing'
+      const idless = timing === 'ID-less 202'
+      const first = await site.draft()
+      if (idless) site.edge.omitMessageIdFor(readers[0])
+      else site.edge.loseResponseFor(readers[0])
+      const before = site.edge.behavior.attempts.length
+      const read = async (...issues) => {
+        const start = Date.now()
+        const result = await site.tool(compare, { revisions: issues.map(ids) }, access)
+        expect(Date.parse(result.as_of)).toBeGreaterThanOrEqual(start)
+        expect(Date.parse(result.as_of)).toBeLessThanOrEqual(Date.now())
+        expect(result.note).toMatch(/first check times.*unknown/i)
+        expect(result.note).toMatch(/outcomes.*approval.*attempt.*unknown/i)
+        return result.revisions
+      }
+      expect((await site.send(commit(first))).result.structuredContent.scheduled).toBe(true)
+      const initial = { frozen: 1, eligible_at_first_check: 1, attempts: 1, refusals: 0,
+        accepted_recipients: Number(idless), delivered: 0, handoff_unknown: 1,
+        accepted_unknown: Number(idless), unknown_without_acceptance: Number(!idless), unknown_outcomes: 1 }
+      await expect.poll(async () => { await site.tick(); return read(first) }, { timeout: 20000 })
+        .toMatchObject([{ total: initial }])
+      const [send] = site.marketing()
+      if (!idless) site.edge.restoreResponseFor(readers[0])
+      const [snapshot] = await read(first)
+      const { approved_at, total: { first_attempt_window } } = snapshot
+      expect(first_attempt_window.earliest).toBe(first_attempt_window.latest)
+      expect(Date.parse(approved_at)).toBeLessThanOrEqual(Date.parse(first_attempt_window.earliest))
+      expect(Date.parse(first_attempt_window.latest)).toBeLessThanOrEqual(send.at)
+      const second = await site.draft({ subject: 'A competing newsletter' })
+      if (idless) {
+        expect(second).toMatchObject({ eligible_recipients: 0, audience: { excluded_count: 1 } })
+        expect((await site.send(commit(second))).result.structuredContent.scheduled).toBe(false)
+        expect(await read(first, second)).toMatchObject([{ total: initial }, null])
+      } else {
+        expect((await site.send(commit(second))).result.structuredContent).toMatchObject({ scheduled: true, recipients: 1 })
+        const pair = () => read(first, second)
+        const secondPass = { frozen: 1, eligible_at_first_check: 1, attempts: Number(!paced),
+          accepted_recipients: Number(!paced), frequency_exclusions: 0, queued: Number(paced), handoff_unknown: 0 }
+        await expect.poll(pair, { timeout: 20000 }).toMatchObject([{ total: initial }, { total: secondPass }])
+        const [a, b] = await pair()
+        expect(a).toEqual(snapshot)
+        if (paced) {
+          expect(b.total.first_attempt_window).toBeNull()
+          expect(site.edge.behavior.attempts.length - before).toBe(1)
+        } else {
+          const attempts = site.edge.behavior.attempts.slice(before)
+          expect(attempts).toHaveLength(2)
+          expect(Date.parse(b.total.first_attempt_window.earliest)).toBeGreaterThanOrEqual(send.at)
+          expect(Date.parse(b.total.first_attempt_window.latest)).toBeLessThanOrEqual(attempts[1].at)
+          expect(attempts[1].at - attempts[0].at).toBeLessThan(86400000)
+        }
+        const delivered = { ...initial, unknown_outcomes: 0, first_attempt_window, delivered: 1, delivered_without_recorded_acceptance: 1,
+          handoff_unknown: 0, unknown_without_acceptance: 0 }
+        await site.notify(send, ['delivered'])
+        expect(await pair()).toMatchObject([{ approved_at, total: delivered }, b])
+        await site.notify(send, ['processed'])
+        const settled = { ...delivered, accepted_recipients: 1, delivered_without_recorded_acceptance: 0 }
+        const other = paced ? { total: { ...secondPass, frequency_exclusions: 1, skipped: 1,
+          queued: 0, first_attempt_window: null } } : b
+        await expect.poll(async () => { await site.tick(); return pair() }, { timeout: 20000 })
+          .toMatchObject([{ approved_at, total: settled }, other])
+      }
+      expect(site.edge.behavior.attempts.length - before).toBe(paced || idless ? 1 : 2)
+      await site.stop()
+      expect(await site.status(compare, { revisions: [ids(first), ids(second)] }, access)).toBe(401)
+    }, { emailRate: timing === 'during pacing' ? 12 : 120 }))
+  }
 })

@@ -10,7 +10,7 @@ export const sendScope = 'campaigns:send'
 export const fresh = () => ({ idempotency_key: crypto.randomUUID() })
 export const error = answer => answer.result?._meta?.['com.runeditrun/error']?.code ?? answer.body?.error?.data?.code
 
-export async function newsletter(readers: string[], journey, installation = {}) {
+export async function newsletter(readers: string[], journey, installation: Parameters<typeof agentInstallation>[2] = {}) {
   const edge = await providerEdge()
   let site
   try {
@@ -28,7 +28,7 @@ export async function newsletter(readers: string[], journey, installation = {}) 
     await api('/api/settings/sender/confirmation', 'POST', {})
     await confirm(/https:\/\/\S+\/sender-check\/\S+/)
     const signup = async (email: string) => {
-      await wait(650)
+      await wait(60000 / (installation.emailRate ?? 120) + 150)
       const { disclosure } = await api('/subscribe/info')
       const { receipt } = await api('/subscribe/info', 'POST', { embedded: false, medium: 'social' })
       await api('/subscribe', 'POST', { email, consent: true, disclosure, formReceipt: receipt })

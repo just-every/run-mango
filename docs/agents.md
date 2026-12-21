@@ -872,7 +872,14 @@ requires approval, follow [Collect an approved result](#collect-an-approved-resu
 with the same arguments and requestState. A successful retry reads current
 evidence. Stop on a pause or withdrawal. A comparison cannot release a hold.
 
-- **Frozen target.** `at_approval` is the saved email count. `approval_frequency`
+Read `as_of` as the UTC completion time of this read. The pair comes from
+one database batch. Save successive answers if you need to compare what was
+visible at different reads. A later provider event can refer to an earlier
+handoff. Its event time cannot tell you when Mango learned of it. The
+acceptance and delivery evidence available at an earlier approval, eligibility
+decision or attempt is unknown from this report.
+
+- **Frozen target.** `approved_at` dates the revision approval. `at_approval` is the saved email count. `approval_frequency`
   counts frequency exclusions in that approval snapshot. They may overlap
   other reasons. Inspect `total`, then `subject_test.sample`, its zero-based
   `variants` and the `remainder`. These are the original assignments. Each
@@ -883,14 +890,19 @@ evidence. Stop on a pause or withdrawal. A comparison cannot release a hold.
   `passed`, `permission`, `membership` and `other`. Only complete checks give
   `eligible_at_first_check`. A skip can occur before a check. A retry can
   fail frequency protection after a pass. `frequency_exclusions` counts
-  recorded frequency skips at dispatch and overlaps `skipped`.
+  recorded frequency skips at dispatch and overlaps `skipped`. The exact
+  check time is unknown. Local pacing can preserve a pass while deferring
+  the request. A later frequency skip can leave one pass and zero attempts.
 - **Attempts.** `attempted` counts recipients with a positive counter,
   `retried` those with more than one, and `attempts` includes every counted
   attempt. `refusals` counts explicit provider rejections, even on a later
   successful retry. `accepted_after_refusal` counts retried recipients with
   both rejection and acceptance evidence. `failed` is a current state and
   includes unconfirmed outcomes. Never subtract acceptance from attempts
-  to calculate refusals.
+  to calculate refusals. In each group, `first_attempt_window.earliest` and
+  `.latest` bound the first counted starts in UTC. They exclude retry times.
+  The window is null for zero attempts, incomplete coverage or a missing
+  first start. These clocks do not date the decision or provider response.
 - **Coverage.** `recorded_outcomes` counts retained provider attempt records
   with a result. `unknown_outcomes` counts explicit uncertain results among
   them. Later evidence can update a result. `outcome_gaps` counts rows where
@@ -908,6 +920,14 @@ evidence. Stop on a pause or withdrawal. A comparison cannot release a hold.
   confirms delivery. `delivered_without_recorded_acceptance` counts deliveries
   that still lack acceptance evidence. Reconcile uncertainty with
   the owner and never treat a count as permission to retry.
+
+For one frozen recipient a lost response can leave zero accepted, zero
+delivered and one uncertain (`handoff_unknown`). A second issue may be
+accepted within 24 hours. Late delivery changes the first counts to 0/1/0.
+A later processed event changes them to 1/1/0. Neither read rewrites the
+second issue’s first check. If reconciliation arrives during pacing, the
+second issue may instead skip for frequency. A 202 without a message ID
+already counts as accepted for frequency protection while still uncertain.
 
 For example, an issue freezes six and the sample reaches three. During the
 wait a second issue excludes three at approval and reaches three after four

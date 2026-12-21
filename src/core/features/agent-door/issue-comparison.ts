@@ -6,7 +6,7 @@ import { revisionInput } from './newsletter-evidence'
 export const issueComparison = (desk: () => NewsletterDesk) => defineTool({
   name: 'mango.issues.compare',
   title: 'Compare newsletter handoffs',
-  description: 'Pass revisions with one or two campaign_id and revision_id pairs for approved single emails. Compare frozen targets, first checks, attempts, refusals and accepted recipients by sample, variant and remainder. Counts only.',
+  description: 'Pass revisions with one or two campaign_id and revision_id pairs for approved single emails. Compare frozen targets, first checks, attempts, refusals and accepted recipients by sample, variant and remainder. Aggregate counts and UTC times only.',
   scope: 'reports:comparison',
   readOnly: true,
   classes: ['standard'],
@@ -22,8 +22,14 @@ export const issueComparison = (desk: () => NewsletterDesk) => defineTool({
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
   async run(args) {
     const revisions = await newsletterComparison(desk().services.database, args.revisions as Issue[])
-    return { result: { revisions, note: 'In request order. Null revision means no matching approved single email. Null counts mean incomplete evidence. '
-      + 'First checks can precede retries and frequency skips. Attempts include retries. Refusals require recorded rejection. Check outcome_gaps before interpreting zeros. '
-      + 'An ID-less acceptance can also be handoff_unknown. Only delivered confirms delivery. Never add revisions for unique reach, infer overlap or authorize a resend.' } }
+    return { result: {
+      as_of: new Date().toISOString(),
+      revisions,
+      note: 'In request order. Null revision means no matching approved single email. Null counts mean incomplete evidence. '
+        + 'as_of is read completion (UTC). Acceptance, delivery and uncertainty reflect retained evidence then, including late reconciliation. '
+        + 'Which outcomes were known at approval, first check or attempt is unknown. First check times are unknown. '
+        + 'first_attempt_window bounds recorded first attempt starts, excluding retries, and is null if absent or incomplete. '
+        + 'First checks can precede retries and frequency skips. Attempts include retries. Refusals require recorded rejection. Check outcome_gaps before interpreting zeros. '
+        + 'An ID-less acceptance can also be handoff_unknown. Only delivered confirms delivery. Never add revisions for unique reach, infer overlap or authorize a resend.' } }
   },
 })

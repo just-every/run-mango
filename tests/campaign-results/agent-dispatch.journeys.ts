@@ -100,9 +100,9 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
   })
 })
 
-for (const change of ['Business Stop', 'agent revocation', 'consent revocation']) {
-  test('[SEND-001][SURFACE-006] ' + change + ' in flight preserves one acceptance and fences every later attempt', async () => {
-    await newsletter(['first@example.test', 'second@example.test'], async site => {
+test('[SEND-001][SURFACE-006] Business Stop and revocations in flight preserve one acceptance and fence later attempts', async () => {
+  for (const change of ['Business Stop', 'agent revocation', 'consent revocation']) {
+    await test.step(change, () => newsletter(['first@example.test', 'second@example.test'], async site => {
       const draft = await site.draft()
       const { campaign_id } = draft
       const args = commit(await site.review(campaign_id))
@@ -150,9 +150,9 @@ for (const change of ['Business Stop', 'agent revocation', 'consent revocation']
       expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 0, recordedAcceptances: 1,
         unknown: 1, atDispatch: null })
       expect(site.edge.behavior.attempts.length - before).toBe(1)
-    })
-  })
-}
+    }))
+  }
+})
 
 test('[CAMP-005][OPER-005] pausing agents holds their schedule without changing native approval or attribution', async () => {
   await newsletter(['reader@example.test'], async site => {
@@ -221,7 +221,12 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
   })
 })
 
-test('[CAMP-009][SEND-008] a rate rejection after cancellation settles without a retry', async () => {
+test('[CAMP-009][SEND-008][SEND-006] cancellation on either side of refusal stops retries but preserves late evidence', async () => {
+  await test.step('cancel while the rate rejection is in flight', cancelBeforeRefusal)
+  await test.step('cancel after refusal alongside opt-out and uncertain acceptance', cancelAfterRefusal)
+})
+
+async function cancelBeforeRefusal() {
   await newsletter(['paced@example.test'], async site => {
     const other = await site.draft({ send_at: sendTime(Date.now() + 86400000).slice(0, 10) + 'T10:00' })
     expect((await site.send(commit(other))).result.structuredContent.scheduled).toBe(true)
@@ -257,9 +262,9 @@ test('[CAMP-009][SEND-008] a rate rejection after cancellation settles without a
       results: { revision_id: other.revision_id, queued: 1, cancellation_skips: 0 } })
     expect(behavior.attempts.slice(before).map(a => a.status)).toEqual([429])
   })
-})
+}
 
-test('[CAMP-009][SEND-006] cancellation after refusal separates opt-out, uncertain acceptance and late events', async () => {
+async function cancelAfterRefusal() {
   const readers = ['left', 'paced', 'limited', 'accepted', 'missing', 'lost'].map(name => name + '@example.test')
   await newsletter(readers, async site => {
     const { edge, queues } = site
@@ -301,4 +306,4 @@ test('[CAMP-009][SEND-006] cancellation after refusal separates opt-out, uncerta
     expect(await step()).toMatchObject({ ...checks, pending: 0, recordedAcceptances: 3 })
     expect(edge.behavior.attempts.slice(before).map(a => a.to).sort()).toEqual(readers.slice(1).sort())
   })
-})
+}

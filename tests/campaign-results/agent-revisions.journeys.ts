@@ -86,7 +86,7 @@ test('[RESULT-001][CAMP-007][SURFACE-007] page approved replacements after cance
     // No attempt ledger or first check survives for this historical row.
     // The newer, multi-step schedule cannot substitute for the requested send.
     expect(await compare()).toMatchObject([{ revision_id: second, active: false, version: 2,
-      total: { eligible_at_first_check: null, checked: 0, attempts: 2, outcome_gaps: 1,
+      total: { eligible_at_first_check: null, checked: 0, attempts: 2, first_attempt_window: null, outcome_gaps: 1,
         outcomes_complete: false, refusals: 0, handoff_unknown: 1, accepted_recipients: 0 } }, null])
     const old = () => page({ before_version: latest.next_before_version })
     const prior = { revision_id: second, active: false, attempts: 2, attempted: 1, recipients: 1,

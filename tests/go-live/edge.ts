@@ -165,5 +165,6 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   return { origin: `http://127.0.0.1:${address.port}`, dkimKey: keys[0], sends, relaySends, relaySubscribers, relayEvents, unexpected,behavior,sms,resend,domainSetup,stripe,
     omitMessageIdFor: (address: string) => omitMessageId.add(address),
     loseResponseFor: (address: string) => lost.add(address),
+    restoreResponseFor: (address: string) => lost.delete(address),
     close: () => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }) };
 }

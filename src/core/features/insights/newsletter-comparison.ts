@@ -15,7 +15,7 @@ const query = `
       AND outcome IN ('accepted','rejected','unknown','failed')
     GROUP BY recipient_step_id
   )
-  SELECT v.version, v.id=c.active_revision_id active, v.subject_test_ends_at IS NOT NULL testing,
+  SELECT v.version, v.approved_at, v.id=c.active_revision_id active, v.subject_test_ends_at IS NOT NULL testing,
     d.subject_test_result_json IS NOT NULL decided, r.subject_test_variant variant,
     CASE WHEN ac.eligible_contact_count=ac.recipient_step_count THEN ac.eligible_contact_count END target,
     CASE WHEN json_valid(f.exclusions) THEN CASE
@@ -30,6 +30,9 @@ const query = `
     count(*) FILTER (WHERE r.transport_disposition='skipped' AND r.skip_reason='frequency-window') frequency_exclusions,
     count(*) FILTER (WHERE r.transport_disposition='skipped') skipped,
     count(*) FILTER (WHERE r.transport_disposition='queued') queued,
+    min(r.first_attempt_at) FILTER (WHERE r.attempt_count>0) earliest,
+    max(r.first_attempt_at) FILTER (WHERE r.attempt_count>0) latest,
+    count(r.first_attempt_at) FILTER (WHERE r.attempt_count>0) timed,
     count(*) FILTER (WHERE r.attempt_count>0) attempted,
     count(*) FILTER (WHERE r.attempt_count>1) retried,
     count(*) FILTER (WHERE r.provider_accepted_at IS NOT NULL AND r.attempt_count>1 AND p.refused>0) accepted_after_refusal,
@@ -71,19 +74,30 @@ const counts = ['retained', 'checked', 'passed', 'permission', 'membership', 'ot
   'accepted_after_pass', 'accepted_without_check', 'delivered', 'delivered_without_recorded_acceptance'] as const
 
 type Bucket = Record<typeof counts[number], number> & {
+  approved_at: number | null
+  earliest: number | null; latest: number | null; timed: number
   version: number; active: number; testing: number; decided: number
   variant: number | null; target: number | null; approval_frequency: number | null
 }
 
 function comparison(issue: Issue, rows: Bucket[]) {
   if (!rows.length) return null
-  const { version, active, testing, decided, target, approval_frequency } = rows[0]
+  const { version, approved_at, active, testing, decided, target, approval_frequency } = rows[0]
   const intact = target !== null && rows.reduce((sum, row) => sum + row.retained, 0) === target
   // Single-step approvals enforce one row per frozen recipient. Each belongs
   // to exactly one bucket, even after erasure. Never sum across revisions.
   function totals(group: Bucket[]) {
     const values = Object.fromEntries(counts.map(key => [key, group.reduce((n, row) => n + row[key], 0)]))
+    // Only the first counted attempt per row has a durable start time.
+    // Pacing can clear that time while retaining a first eligibility pass.
+    const timed = group.filter(row => row.timed > 0)
+    const complete = intact && values.attempted > 0 &&
+      timed.reduce((n, row) => n + row.timed, 0) === values.attempted
     return {
+      first_attempt_window: complete ? {
+        earliest: new Date(Math.min(...timed.map(row => row.earliest!))).toISOString(),
+        latest: new Date(Math.max(...timed.map(row => row.latest!))).toISOString(),
+      } : null,
       ...values, frozen: intact ? values.retained : null,
       eligible_at_first_check: intact && values.checked === values.retained ? values.passed : null,
       outcomes_complete: intact && values.outcome_gaps === 0,
@@ -92,6 +106,7 @@ function comparison(issue: Issue, rows: Bucket[]) {
   const sample = rows.filter(row => row.variant !== null)
   const remainder = rows.filter(row => row.variant === null)
   return {
+    approved_at: approved_at === null ? null : new Date(approved_at).toISOString(),
     campaign_id: issue.campaign_id, revision_id: issue.revision_id, version, active: Boolean(active), at_approval: target, approval_frequency,
     total: totals(rows),
     subject_test: testing ? {
