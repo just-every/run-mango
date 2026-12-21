@@ -84,6 +84,11 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
     expect(JSON.stringify(await report(campaign_id))).not.toMatch(/atDispatch|dispatch_eligibility|recordedAcceptances|membership|permission/)
     const comparison = async () => (await site.tool('mango.issues.eligibility', { campaign_id, revision_id }, 'reports:eligibility')).evidence
     expect(await comparison()).toEqual(counts)
+    const frozen = async () => (await site.tool('mango.issues.compare',
+      { revisions: [{ campaign_id, revision_id }] }, 'reports:comparison')).revisions[0].total
+    const observed = { frozen: 4, checked: 4, eligible_at_first_check: 2, membership: 1, permission: 1,
+      skipped: 2, attempted: 2, attempts: 2, accepted_recipients: 1, refusals: 1 }
+    await expect.poll(frozen).toMatchObject(observed)
     const [accepted] = site.marketing()
     expect(accepted.body.content.some(part => part.value.includes('Peaches at the market today.'))).toBe(true)
     let { receipt: erasure } = await api('/api/contacts/' + ids[3], 'DELETE')
@@ -93,6 +98,7 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
     await site.tick()
     expect(await evidence(current)).toEqual(counts)
     expect(await comparison()).toEqual(counts)
+    expect(await frozen()).toMatchObject({ ...observed, outcome_gaps: 1 })
     expect((await report(campaign_id)).results).toMatchObject(totals)
     expect((await send(args)).result.structuredContent).toEqual(receipt)
     expect(site.edge.behavior.attempts.slice(attempts).map(row => row.to).sort()).toEqual(readers.slice(3))
@@ -100,9 +106,9 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
   })
 })
 
-for (const change of ['Business Stop', 'agent revocation', 'consent revocation']) {
-  test('[SEND-001][SURFACE-006] ' + change + ' in flight preserves one acceptance and fences every later attempt', async () => {
-    await newsletter(['first@example.test', 'second@example.test'], async site => {
+test('[SEND-001][SURFACE-006] Business Stop and revocations in flight preserve one acceptance and fence later attempts', async () => {
+  for (const change of ['Business Stop', 'agent revocation', 'consent revocation']) {
+    await test.step(change, () => newsletter(['first@example.test', 'second@example.test'], async site => {
       const draft = await site.draft()
       const { campaign_id } = draft
       const args = commit(await site.review(campaign_id))
@@ -150,9 +156,9 @@ for (const change of ['Business Stop', 'agent revocation', 'consent revocation']
       expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 0, recordedAcceptances: 1,
         unknown: 1, atDispatch: null })
       expect(site.edge.behavior.attempts.length - before).toBe(1)
-    })
-  })
-}
+    }))
+  }
+})
 
 test('[CAMP-005][OPER-005] pausing agents holds their schedule without changing native approval or attribution', async () => {
   await newsletter(['reader@example.test'], async site => {

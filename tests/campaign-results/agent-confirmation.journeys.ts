@@ -4,6 +4,7 @@ import { automatic, formDesk, publication } from './form-journey'
 import { withWorkerBuilds } from './worker-builds'
 
 const name = 'mango.subscribers.confirmation', scope = 'confirmations:read'
+const trace = 'mango.subscribers.trace', traceScope = 'confirmations:trace'
 const legacy = 'forms:read forms:measure preferences:read reports:read reports:eligibility'
 const unavailable = { status: 'unavailable' }
 
@@ -31,7 +32,21 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     expect(welcome.revisions[0].graph).toEqual(graph)
   }
   const discover = async () => (await site.tools(scope)).map(tool => tool.name)
-  if (upgrade) expect(await discover()).toEqual([])
+  // The earlier signed build is .37 (no confirmation read) or .38 (pair read,
+  // no trace). Take its read from the scopes that build itself publishes, and
+  // require exactly that tool list and no trace before upgrade and after return.
+  const earlierBuild = async () => {
+    const response = await site.request(site.origin + '/.well-known/oauth-protected-resource/mcp')
+    expect(response.status).toBe(200)
+    const { scopes_supported } = await response.json()
+    expect(scopes_supported).toEqual(expect.arrayContaining(['forms:read', 'campaigns:read']))
+    expect(scopes_supported).not.toContain(traceScope)
+    expect((await site.tools(traceScope)).map(tool => tool.name)).toEqual([])
+    const tools = scopes_supported.includes(scope) ? [name] : []
+    expect(await discover()).toEqual(tools)
+    return tools
+  }
+  const earlier = upgrade ? await earlierBuild() : undefined
   if (page) {
     await desk.tool('draft', desk.create)
     await desk.tool('publish', publication(await desk.review()))
@@ -39,9 +54,23 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   const url = page ? desk.pageUrl : site.origin + '/subscribe'
   const { disclosure } = page ? (await desk.info()).info : await site.api('/subscribe/info')
   const headers = { Origin:site.origin, 'Content-Type':'application/json', 'CF-Connecting-IP':'192.0.2.77' }
-  const submit = async (email, target = url, copy = disclosure) => {
+  // A company intake can keep just these fields from the public form exchange.
+  // Use a fresh view for every POST, including the uncaptured repeat.
+  const selectors: {form_receipt: string; embedded: boolean}[] = []
+  const view = async (embedded = false) => {
+    const response = await site.request(site.origin + '/subscribe/info', {method:'POST', headers,
+      body:JSON.stringify({embedded, medium:embedded ? 'social' : 'email'})})
+    expect(response.status).toBe(201)
+    const { receipt } = await response.json()
+    const selector = {form_receipt:receipt, embedded}
+    selectors.push(selector)
+    return selector
+  }
+  const inspect = selector => site.tool(trace, selector, traceScope)
+  const submit = async (email, target = url, copy = disclosure, selector?) => {
+    const formReceipt = page ? undefined : (selector ?? await view()).form_receipt
     const response = await site.request(target, { method:'POST', headers, body:JSON.stringify({
-      email, consent:true, disclosure:copy, 'cf-turnstile-response':crypto.randomUUID(),
+      email, consent:true, disclosure:copy, formReceipt, 'cf-turnstile-response':crypto.randomUUID(),
     }) })
     expect(response.status).toBe(202)
     expect(await response.json()).toEqual({status:'confirmation-required'})
@@ -87,6 +116,28 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     expect(forms.find(form => form.page === '/subscribe')).toMatchObject({
       submissions:5, captures:4, confirmation_requests:4, confirmations:0,
     })
+  }
+  const [originalView, deferredView, refusedView, duplicateView, lostView] = selectors
+  // The earlier Worker recorded no POST per view, so its views stay unknown.
+  const historical = !page && Boolean(upgrade)
+  if (!page) {
+    expect((await site.tools(traceScope)).map(tool => tool.name)).toEqual([trace])
+    for (const grant of [scope, legacy, scope + ' ' + legacy]) {
+      expect(await site.status(trace, originalView, grant)).toBe(403)
+    }
+    expect(await site.status(name, originalView, traceScope)).toBe(403)
+    for (const args of [{email:accepted}, {form_receipt:accepted, embedded:false},
+      {form_receipt:[originalView.form_receipt], embedded:false}, {form_receipt:originalView.form_receipt}]) {
+      withheld(await site.call(trace,args,traceScope),'invalid_arguments')
+    }
+    expect(await inspect(duplicateView)).toEqual(unavailable)
+    expect(await inspect({...originalView, embedded:true})).toEqual(unavailable)
+    expect(await inspect({...originalView, form_receipt:crypto.randomUUID()})).toEqual(unavailable)
+    for (const [args, outcome, attempts] of [[originalView,'accepted',1],[deferredView,'deferred',0],
+      [refusedView,'rejected',1],[lostView,'uncertain',1]]) {
+      expect(await inspect(args)).toMatchObject(historical ? unavailable
+        : {status:'available', surface:'subscribe', transport:outcome, attempts, confirmed_at:null})
+    }
   }
   // A second page can receive a repeat without acquiring the first page's request.
   const other = page ? await formDesk(site, 'summer-days') : null
@@ -147,6 +198,12 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     expect(Object.keys(result).sort()).toEqual(['acceptance_recorded_at','as_of','attempt_started_at','attempts',
       'captured_at','confirmed_at','deferred_at','note','requested_at','status','surface','transport'])
   }
+  if (!page) {
+    withheld(await site.call(trace,first,traceScope),'invalid_arguments')
+    withheld(await site.call(name,originalView,scope),'invalid_arguments')
+    const evidence = await read(first)
+    expect(await inspect(originalView)).toEqual(historical ? unavailable : {...evidence, as_of:expect.any(String)})
+  }
   expect(await site.status(name, first, legacy)).toBe(403)
   expect(error(await site.call(name, {email:accepted}, scope))).toBe('invalid_arguments')
   expect((await read({...first, email:rejected})).transport).toBe('accepted')
@@ -163,11 +220,16 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   await site.waitForHandoff()
   // The network edge already has this request. Mango still has only a
   // prepared cost and authorization, so claiming even one attempt is unsafe.
+  if (!page) await site.api('/api/audience/signup','PUT',{
+    frequencyDisclosure:'Occasional newsletters', embedOrigins:['https://shop.example.test'],
+  })
+  const newView = page ? undefined : await view(true)
   const gate = site.edge.behavior.holdTransactionalResponse()
-  const resubmission = other ? submit(accepted, other.pageUrl, otherCopy) : submit(accepted)
+  const resubmission = other ? submit(accepted, other.pageUrl, otherCopy) : submit(accepted, url, disclosure, newView)
   let again
   try {
     await gate.arrived
+    if (!page) expect(await inspect(newView)).toMatchObject({transport:'unknown', attempts:null, confirmed_at:null})
     again = await pair(accepted,'confirmation',2)
     expect(await read(again)).toMatchObject({transport:'unknown', attempts:null, confirmed_at:null,
       attempt_started_at:null, acceptance_recorded_at:null})
@@ -178,6 +240,11 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   expect(await read(again)).toMatchObject({transport:'accepted', attempts:1, confirmed_at:null})
   const original = await read(first)
   expect(original.confirmed_at).toEqual(expect.any(String))
+  if (!page) {
+    expect(await inspect(originalView)).toEqual(historical ? unavailable : {...original, as_of:expect.any(String)})
+    expect(await inspect(newView)).toEqual({...await read(again), as_of:expect.any(String)})
+    expect(await inspect({...newView, embedded:false})).toEqual(unavailable)
+  }
   expect(await read({...again, list_ref:first.list_ref})).toEqual(unavailable)
   expect(Date.parse((await read(again)).captured_at)).toBeGreaterThan(Date.parse(original.confirmed_at))
   if (other) {
@@ -188,6 +255,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   await site.optOut(accepted)
   expect(await confirm(site.edge.sends.at(-1))).not.toBe(200)
   expect((await read(again)).confirmed_at).toBeNull()
+  if (!page) expect((await inspect(newView)).confirmed_at).toBeNull()
   await site.policy([automatic, {id:'hold',class:'sensitive',do:'approval',approver:['sponsor'],wait:'PT1H'}])
   const access = await site.revocable(scope)
   const held = await access.call(name,third)
@@ -204,11 +272,13 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   expect(originalReceipt.decision_id === held.decision.id).toBe(true)
   expect(error(await site.call(name,first,scope,state))).toBe('invalid_arguments')
   expect(error(await site.call(name,third,scope,state,crypto.randomUUID()))).toBe('approval_authority_lost')
+  const continued = page || historical ? undefined : await approvedTrace(site, lostView, refusedView)
   expect(await confirm(late)).toBe(200)
   await site.reopen()
   const after = await resume()
   expect(after.result.structuredContent).toMatchObject({transport:'uncertain',confirmed_at:expect.any(String),acceptance_recorded_at:null})
   expect(after.result._meta[receiptKey]).toEqual(originalReceipt)
+  if (continued) await continued(after.result.structuredContent)
   // The lost-response request crosses a UTC reporting boundary. The earlier
   // submission cohort can change without moving the confirmation into it.
   const boundary = after.result.structuredContent.confirmed_at
@@ -234,12 +304,15 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   withheld(await resume(),'approval_authority_lost')
   await site.policy([automatic, {id:'deny',class:'sensitive',do:'blocked'}])
   expect(error(await site.call(name,third,scope))).toBe('policy_blocked')
+  if (!page) withheld(await site.call(trace,lostView,traceScope),'policy_blocked')
   await site.policy([automatic, {id:'inspect',class:'sensitive',do:'review'}])
   expect((await site.call(name,third,scope)).decision.disposition).toBe('review')
+  if (!page) expect((await site.call(trace,lostView,traceScope)).decision.disposition).toBe('review')
   const audit = await site.person('/agents/api/audit?class=sensitive')
   expect(audit.differs_from_policy).toBe(0)
   expect(audit.rows.some(row => row.tool === name && row.decision === 'review')).toBe(true)
-  const privateTerms = [accepted, rejected, lost, paced, 'attempt_started_at', 'acceptance_recorded_at',
+  if (!page) expect(audit.rows.some(row => row.tool === trace && row.decision === 'review')).toBe(true)
+  const privateTerms = [...selectors.map(item => item.form_receipt), accepted, rejected, lost, paced, 'attempt_started_at', 'acceptance_recorded_at',
     'confirmed_at', 'consent-confirmation:', ...[first,second,third,again,pacedPair].flatMap(args => Object.values(args))]
   for (const table of ['audit','events','approvals','calls','reviews','usage','relay']) {
     const db = await site.database('DB')
@@ -268,7 +341,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   await retained()
   if (rollback) {
     await rollback()
-    expect(await discover()).toEqual([])
+    expect(await earlierBuild()).toEqual(earlier)
     await retained()
     await upgrade()
     expect(await discover()).toEqual([name])
@@ -282,7 +355,11 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   expect(await read(first)).toEqual(unavailable)
   expect(await read(again)).toEqual(unavailable)
   expect(await site.tool('mango.subscribers.preference',withdrawn,'preferences:read')).toEqual(unavailable)
-  if (!page) await importedHistory(site, reader, contact, counts)
+  if (!page) {
+    expect(await inspect(originalView)).toEqual(unavailable)
+    expect(await inspect(newView)).toEqual(unavailable)
+    await importedHistory(site, reader, contact, counts)
+  }
   // A new approval is still live when the Business stops or withdraws consent.
   await site.policy([automatic, {id:'hold',class:'sensitive',do:'approval',approver:['sponsor'],wait:'PT1H'}])
   const pending = await site.call(name,second,scope)
@@ -290,6 +367,12 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   expect((await site.decide(pending)).body.approval.state).toBe('executed')
   const retry = () => site.call(name,second,scope,pending.result.requestState)
   expect((await retry()).result.structuredContent.transport).toBe('rejected')
+  const active = page ? undefined : await site.call(trace,refusedView,traceScope)
+  if (active) {
+    expect((await site.decide(active)).body.approval.state).toBe('executed')
+    expect((await site.call(trace,refusedView,traceScope,active.result.requestState)).result.structuredContent)
+      .toMatchObject(historical ? unavailable : {transport:'rejected'})
+  }
   if (page) await site.stop()
   else await site.revokeConsent()
   await site.reopen()
@@ -297,6 +380,8 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   withheld(await retry(),'unauthenticated')
   expect(await site.status('mango.subscribers.preference',withdrawn,'preferences:read')).toBe(401)
   if (!page) {
+    withheld(await site.call(trace,refusedView,traceScope),'unauthenticated')
+    withheld(await site.call(trace,refusedView,traceScope,active.result.requestState),'unauthenticated')
     const renewed = crypto.randomUUID()
     const authorized = async args => {
       const request = await site.call(name,args,scope,undefined,renewed)
@@ -310,6 +395,39 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     expect(await authorized(reissued)).toMatchObject({transport:'rejected',attempts:1})
   }
   expect(attempts()).toBe(baseline + 4)
+}
+
+async function approvedTrace(site, selector, other) {
+  const access = await site.revocable(traceScope)
+  const held = await access.call(trace,selector)
+  expect(held.result.resultType).toBe('input_required')
+  expect(held.result.structuredContent).toBeUndefined()
+  const state = held.result.requestState
+  const decision = await site.decide(held)
+  expect(decision.body.approval.state).toBe('executed')
+  const resume = () => site.call(trace,selector,traceScope,state)
+  const before = await resume()
+  expect(before.result.structuredContent).toMatchObject({transport:'uncertain',confirmed_at:null})
+  const key = 'com.runeditrun/receipt', receipt = before.result._meta[key]
+  expect(receipt.decision_id === held.decision.id).toBe(true)
+  const retained = JSON.stringify([held.body, decision.body, receipt])
+  expect(retained.includes(selector.form_receipt)).toBe(false)
+  expect(retained).not.toMatch(/attempt_started_at|confirmed_at|consent-confirmation:/)
+  withheld(await site.call(trace,other,traceScope,state),'invalid_arguments')
+  withheld(await site.call(trace,selector,traceScope,state,undefined,crypto.randomUUID()),'invalid_arguments')
+  withheld(await site.call(trace,selector,traceScope,state,crypto.randomUUID()),'approval_authority_lost')
+  withheld(await site.call(trace,selector,scope,state),'insufficient_scope')
+  return async evidence => {
+    const poll = await site.revocable(traceScope)
+    const after = await poll.call(trace,selector,state)
+    expect(after.result.structuredContent).toEqual({...evidence,as_of:expect.any(String)})
+    expect(after.result._meta[key]).toEqual(receipt)
+    await poll.revoke()
+    withheld(await poll.call(trace,selector,state),'unauthenticated')
+    expect((await resume()).result._meta[key]).toEqual(receipt)
+    await access.revoke()
+    withheld(await resume(),'approval_authority_lost')
+  }
 }
 
 // A list can carry an earlier platform's confirmation time. It cannot

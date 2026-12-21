@@ -1,3 +1,4 @@
+import { checkWelcomeOverlap } from './fixtures/welcome-overlap.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { autonomousPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs';
@@ -81,6 +82,7 @@ test('equal newsletter totals cannot distinguish two private sender/topic choice
   assert.equal(retired.status, 401);
   withheld(retired, second, 'unauthenticated');
   assert.equal((await c.personRequest(path(id, id + '-second'))).status, 404);
+  await checkWelcomeOverlap(t);
 });
 
 test('an operator withdrawal supersedes confirmation and erasure closes the reference', async t => {

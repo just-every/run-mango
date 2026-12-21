@@ -78,6 +78,393 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Combined read checks on 0.5.39
+
+The individual rehearsals below used separate synthetic stores and
+different revisions. Some deliberately leave old credentials live or
+omit invalidation to check what a code switch alone can expose. Never
+use those controls as installation instructions. Follow
+[recovery for v0.5.39](OPERATIONS.md#recovery-for-v0539) for all three
+reads, including withdrawal and epoch advance before ingress or
+collection after every restore and return.
+
+On one disposable store, register the manager and issue a confirmation
+pair on .38. Apply only the final 0130 after 0127 and verify the pair
+still answers while the old form receipt remains unavailable. With a
+fresh signup, check each of the four grants separately. Only its own
+tool should appear. Try each other tool with that grant and check for
+refusal without evidence. Neither owner pair should work for the other
+read. Withdraw all four, isolate the .38 inspection and matched return,
+verify withdrawal and advance the epoch. Check the old approval and
+selector stay closed. A fresh view under fresh authority should work
+without another handoff. Check Stop and count the original attempts.
+
+## Held newsletter and welcome review on 0.5.38
+
+Local replay at 2026-12-21T13:13:10Z (`date -u`). The annotated v0.5.38 tag resolves
+to `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`, tree
+`c49cd810f95767c5da68ff72858eccc7f7f704d3`. Git reported no tag
+signature. This checks identity by object ID only. The only inputs
+beyond that parent were the sibling changes from
+`cloud/mk-observation-mango-3` (`2918e3772a14d7b9f633f79837d144d3bb9a845c`)
+and `cloud/mk-overlap-mango-3` (`39baa0083d8e15ab097671b32df92c252b2fff12`).
+Each has exactly that parent. The separate drill notes below record
+their individual runs. Use the [combined example](docs/agents.md#review-a-held-newsletter-alongside-welcome-mail)
+and keep both reads private and independent.
+
+### Reports timing and coverage
+
+The following CI times come from the supplied job observations.
+Git contains no job logs to authenticate them independently.
+
+- Run 50787093783, job 156730919453, started at 11:13:20Z. The 59
+  cases started on two workers at 11:13:57Z. The last printed result
+  was #58 welcome-safety at 11:26:34Z. Performance and results were
+  outstanding at cancellation at 11:28:32Z, 15m12s from job start.
+  Test numbers indicate launch order, so #58 does not prove 58 passes.
+- Run 50785500596, job 156726214090, reported 60 passes in 14.4m
+  with the same two files finishing late. The job exceeded 15 minutes.
+  A Playwright wall excludes job setup and cleanup.
+
+On this four-CPU Cloud host, the base pair started four Vite development
+servers across the two reports, tracking and cost fixtures. Repeated
+full navigations loaded development modules. Compile those same entries
+in private directories with the move-in build helper and serve their
+bundled Workers and assets. Keep per-installation bindings, real D1,
+queue settings and all browser contexts. Only compiled output is reused
+across the go-live isolation, source, wrong-authority, import and restart
+checks. The restored store still reopens through its original migration path.
+
+| Two-worker local measurement | Performance | Results | Wall |
+| --- | ---: | ---: | ---: |
+| Base focused pair | 4.1m | 3.6m | 309s |
+| Combined focused pair with compiled fixtures | 2.1m | 2.1m | 150s |
+| First combined reports shard | 123.139s | 116.853s | 881.326s |
+| Paired delegation windows | 141.657s | 125.480s | 853.238s |
+| Focused pair after settlement check | 2.2m | 1.9m | 162s |
+| Paired delegation windows and retry waits after settlement check | 145.912s | 130.234s | 838.893s |
+
+Attempt times overlap. The focused pair retained the same 54 screenshot
+names and unchanged journey assertions including accessibility, exports,
+attribution, privacy and erasure. The first shard included a concurrent
+typecheck and isolated Node rehearsals during some agent tests. The
+delegation file accounted for 388.514s. Four independent authority
+changes each waited through a real subject window. Pair their waits in
+named steps, each with its own installation, signer, network edge, real
+cutoff, restart, checks and cleanup. Await both outcomes before reporting
+failure. List loss, pacing and ID-less acceptance separately so all three
+can be run individually. Delegation fell to 250.025s on the second run.
+The two seven-attempt comparisons also waited independently for a real
+retry after a 429. Overlap those waits on different installations with
+separate evidence files. Keep cancellation before and after refusal as
+separate cases. Each shard run used 59 cases, 24 files, two workers and
+no Playwright retries. Every assertion-bearing line from both siblings'
+tests and operations files was retained. These are local timings only.
+The CI wall still depends on runner load, setup and cleanup.
+
+An intervening attempt ended red after 778s with 58 passes. The SMS
+cross-channel assertion read `handoff-unknown` while expecting acceptance.
+The old fixture could return as soon as a row left the queue. The Worker
+writes that disposition before calling the edge and releases the lease
+when recording the outcome. The failed read didn't capture lease state,
+so its exact ordering is unknown. The fixture now checks for outstanding
+leased handoffs in the existing settlement poll. It still returns a lost
+response as unknown once the lease clears. The polling interval, deadline,
+Cron call, attempts and final acceptance assertion are unchanged.
+The table includes only completed green runs. The last shard passed all
+59 cases with 249.709s in delegation and 236.489s in comparison.
+The focused pair saved 147s (48%) against the base. Adding the supplied
+37s startup to the last shard leaves roughly 24s for other job costs.
+This is an estimate, and some launch time may overlap.
+
+### Reproduce the combined run
+
+Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.265. Install frozen and
+build the clean parent before the candidate. Keep the whole parent dist
+outside the checkout. Use a separate external `MANGO_TEST_WORK_DIR` for
+each run and keep the evidence private. Run the focused pair on both
+builds. Run the following remaining checks on the candidate only.
+
+```sh
+corepack pnpm@10.12.4 run test:campaign-results performance.journeys.ts results.journeys.ts --workers=2
+node scripts/verification/run.mjs --stage campaign-results
+corepack pnpm@10.12.4 exec playwright test --config tests/go-live/playwright.config.js go-live.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results agent-comparison.journeys.ts welcome-limits.journeys.ts -g 'retained evidence|ordinary campaign'
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test --test-concurrency=1 operations/agent-comparison.test.mjs operations/agent-overlap.rehearsal.mjs operations/agent-preference-authority.test.mjs operations/agent-policy.rehearsal.mjs
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+node scripts/verification/test-budget.mjs
+```
+
+The retained runs used the clean parent on populated synthetic storage.
+The newsletter drill kept the approved revision, attempt history and
+receipt across an isolated inspection and return. The separate welcome
+drill checked the original associations and clocks, retirement and
+unknown history. The stopped policy and authority checks retained signed
+settings before policy, audit, usage and receipts. For an actual undo,
+follow both the [newsletter](OPERATIONS.md#isolated-return-after-enabling-newsletter-comparisons)
+and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
+isolation procedures together. Block both reads and issuance, drain
+writers and queues, reconcile outstanding transport, discard the private
+pairs and preserve storage. Return only a matched build with live
+authority rechecked. Never replay work to discover what happened.
+
+The built go-live journey passed newest-first ordering, the metric tie
+and the complete wrong-authority and restore checks. The installed
+agent door passed 4,028/4,028 points. The budget listed 184 Playwright
+cases and ran all 16 Node tests (200/200). These results cover local
+Workers with test network edges. They establish no hosted timing,
+provider behavior, inbox delivery or permission to send.
+
+## Newsletter comparison evidence
+
+The public comparison source `7738d7e96a3ad1cd9f6cf02b1e0f3a3bdfd8767a`
+has one parent, `49aa1d46e70ed0fa8aafaf9686dbf2bdc80eada7`. Apply only
+its reporting work to `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`
+(tree `c49cd810f95767c5da68ff72858eccc7f7f704d3`, parent
+`2cc806cd69a6706b2381526e468e6e34e5f336f7`). Build that 0.5.38
+parent first and retain its complete dist outside the checkout.
+Keep the version, rer 0.2.265 and bridge, #986 policy inputs, #984 checks
+with audit and the signed settings before policy order. Apply migrations
+in order including 0093 before 0127.
+
+Use Node 22.20.0, pnpm 10.12.4 and disposable local storage. Outbound
+provider calls terminate at local synthetic network edges. Scope the
+saved build to the commands that explicitly select it. Give each run
+a distinct absolute `MANGO_TEST_WORK_DIR` outside the checkout to retain
+both sets of results. Keep the mode-0600 `*-decisions.jsonl` and
+`*-transport.json` files private. Each uses its own copy's clock.
+The first records UTC `as_of` and the action time. The second separates
+scripts, request and response times, and signup submissions including
+those with no observed arrival.
+
+```sh
+corepack pnpm@10.12.4 install --frozen-lockfile
+corepack pnpm@10.12.4 run build
+corepack pnpm@10.12.4 run typecheck
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+corepack pnpm@10.12.4 run test:campaign-results agent-comparison.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results agent-comparison.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results agent-comparison -g 'retained evidence'
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test operations/agent-comparison.test.mjs
+corepack pnpm@10.12.4 run test:campaign-results agent-schedule agent-dispatch agent-revisions agent-subject-settlement welcome-limits welcome-safety agent-confirmation -g 'daily limits|Business Stop and revocations|rate rejection after cancellation|cancellation after refusal|same proposal|page approved replacements|late evidence follows|ordinary campaign|uncertain transport|distinguish confirmation'
+```
+
+### Changed expectations and observations
+
+Local Worker evidence checked at 2026-12-21T11:04:53Z (`date -u`).
+On the observation sibling, the four comparison cases passed with fresh storage and with the retained
+switch in the three-reader case. The 11 focused related journeys passed,
+including both orders of competing newsletter and welcome work. The
+installed conformance command passed 3,887 of 3,887 points. A polling
+withdrawal or pending erasure at the final reread audit withheld the
+result and receipt. With unchanged authority a late delivery changed the
+approved read and preserved its original receipt.
+
+These separate synthetic copies produced the following private records.
+A script entry describes a planned response or a signed event sequence.
+The edge column counts all observed mail requests including the sender
+check and confirmations. It cannot measure unique reach.
+
+| Copy | Decision snapshots | Script entries | Edge requests |
+| --- | ---: | ---: | ---: |
+| Subject sample and competing issue | 3 | 1 | 14 |
+| Retry | 2 | 1 | 14 |
+| Lost reply | 4 | 3 | 3 |
+| ID-less 202 | 2 | 1 | 3 |
+| Paced pass | 5 | 3 | 3 |
+| Retained three-reader issue and signup probes | 4 | 4 | 10 |
+
+- The [worked comparison](docs/agents.md#compare-competing-newsletters)
+  takes a real two-minute subject window. The second issue records three
+  acceptances in four attempts. The first issue retains six assignments,
+  three sample passes and three remainder frequency exits. A separate
+  six-reader issue needs seven attempts after one 429. The retry leaves
+  the first-attempt window unchanged. Never combine the two installations.
+- The original comparison expected another handoff after a lost reply.
+  With the [current frequency rule](#newsletter-and-welcome-frequency)
+  an unresolved attempt fences a new approval. A 202 without an ID counts
+  as both accepted and uncertain. For the pacing case, freeze the competing
+  issue first. Its first pass survives local pacing. Pause it, lose the
+  other reply and resume. Expect one frequency skip and zero attempts on
+  the paced issue, even after late processing. Use the existing
+  `handoffsPerMinute` fixture option. The earlier `emailRate` option
+  would silently leave the default rate on this parent.
+- For each synthetic installation keep the private UTC decision snapshots
+  separate from the scripted outcomes and edge observations. The fixtures
+  record the sender check, signup confirmations, real request arrivals
+  and edge outcomes. The three-reader copy starts with three attempts,
+  one refusal, two uncertain outcomes and one recorded acceptance. Signed
+  delivery adds one delivery without recording acceptance. Duplicate
+  processed events leave two acceptances and zero uncertain steps.
+  Erasure leaves one outcome gap.
+  Separate signup probes return identical 202 and pending state across
+  acceptance, pacing, repeat, rejection and loss. Only independently
+  authorized confirmation reads inspect one request.
+- Discovery on the populated synthetic parent omits the tool. The forward
+  switch preserves first checks. After settlement hold both queues and
+  inspect only native owner eligibility on the parent. Return and compare
+  steps, facts, consent, approvals, usage, audit, receipts and edge totals.
+  In the separate stopped installation an ingress allowlist admits only
+  the owner's landing page inventory and returns 503 for MCP and signup.
+  Verify Stop and the retained signed heads and withdrawals on return.
+  See [isolated recovery](OPERATIONS.md#isolated-return-after-enabling-newsletter-comparisons)
+  before any actual undo. The online compatibility probe with unresolved
+  history is for disposable data only.
+
+The budget check listed 184 Playwright cases and passed 16 Node tests
+(200/200). On the observation sibling the two sets of three Stop and revocation cases and the two
+cancellation orderings used named steps within their respective
+journeys. Each step still starts a separate installation. These five
+freed slots cover the four comparison cases and one authority test.
+Keep the existing timeouts and budget.
+
+### Diagnostic boundaries
+
+The installed 0.2.265 agent door validates 400 static points. The recorded
+vendored validator checks 365 on the same manifest. The 35 additional
+points all validate policy measures, including one standard unit for
+`issues-compare`. Use the installed command for conformance and offline
+Base verification for copy integrity. The latter cannot substitute for
+running the built Worker.
+
+Verify 50762225742, authoring job 156646571426, reported fixture SQL
+exit 1. The design-generation spec uses a separate Vite installation and
+`tests/campaign-authoring/browser-runtime.mjs`. Its Wrangler subprocess
+opens the same local SQLite file as the running Worker. It already retries
+only the specific unparsed internal-error reference, up to five attempts.
+Other exits propagate directly. Exit 1 alone cannot identify the statement
+or confirm contention. The Git-only investigation had no job stderr.
+The focused local run completed all four phases in 9.5 minutes. The
+fixture logs showed no such error. No authoring or verifier change.
+
+```sh
+MANGO_MAIN_STANDALONE=1 corepack pnpm@10.12.4 exec playwright test tests/campaign-authoring/design-generation.spec.ts --workers=1
+```
+
+The reported retained timeout did not reproduce with the pinned tools,
+a child reaper and a separately saved parent dist. The original transport
+case took 56 seconds here. The subject window, real retry and Worker
+switches take wall time. Run the retained case separately and keep the
+installed rate option and persisted pacing clock. Record the failing
+step before attributing any timeout to storage or transport. In the
+expanded drill the new paced address initially matched the search suffix
+of another synthetic address. Distinct addresses preserve the single-row
+assertion and leave the native search unchanged.
+
+No local check establishes inbox delivery, absence of contact, identity,
+permission, overlap, the time of a first eligibility check, live provider
+behavior or hosted isolation. A later snapshot cannot reconstruct what a
+decision maker knew. Record each observation privately when acting.
+
+## Delegated form receipts
+
+Local rehearsal started on the signed .38 tree
+`c49cd810f95767c5da68ff72858eccc7f7f704d3` from
+`fc571af5bc8d05bcb5229ef4163d696e9c2822fd`. Evidence recorded
+2026-12-21T12:28:36Z (`date -u`). Recorded POSTs per view were added
+on `f9a775802b9f20c355b895924e8299300abdef49`, evidence recorded
+2026-12-21T13:02:59Z (`date -u`). View provenance replaced hourly counts
+on `653e9467ec841475f725dfe3b87c1b2e7323e2a3`, evidence recorded
+2026-12-21T13:52:39Z (`date -u`). Save each clean build outside the checkout.
+Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.265 for every build.
+Keep #984, #986 and the pinned bridge unchanged. 0130 is the only new
+migration. 0128 and 0129 stay unused.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run typecheck
+pnpm run test:campaign-results agent-confirmation.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed38/dist node --test operations/agent-preference-authority.test.mjs operations/agent-discovery.test.mjs
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+node scripts/edition-authoring/cli.mjs verify-base --offline
+pnpm run integration:check
+pnpm run check --profile first-party
+node scripts/verification/test-budget.mjs
+node src/base/contract-docs.mjs check
+pnpm run source:check
+git diff --cached --check
+```
+
+Use the retained signed .38 build for the Node command above. Run the
+campaign command three times: without `MANGO_PREVIOUS_DIST`, then with it
+naming signed .38 and then signed .37 `aced785645c01432c243f8eacc640aa8266feb6c`.
+Each earlier build must list exactly the confirmation read its own
+published scopes declare and no trace, before upgrade and after return.
+Signed settings precede policy. Only test network edges see synthetic
+requests.
+
+The [manager example](docs/agents.md#with-a-known-form-receipt) uses
+anonymous form views and a separately scoped MCP call. Five hosted
+submissions with identical 202 bodies gave four captures, three handoffs
+and zero campaign steps. One handoff was accepted, one rejected and one
+uncertain. The deferred request had zero attempts. The repeated submission
+had no linked capture. A new embedded view after withdrawal gave a fifth
+request and fourth handoff. It stayed unknown while the response was held,
+then showed acceptance without carrying over the first confirmation.
+The earlier request still showed its own confirmation. A late confirmation
+on the uncertain request changed the approved reread after restart while
+the decision receipt stayed identical. The separate published-page
+journey retained its pair checks.
+
+Before recorded POSTs, the built Worker at `f9a77580` answered with the
+only capture when one view served a capture and a silent 202. Hourly
+counts at `653e9467` closed ordinary repeats but not view provenance. Its
+built Worker still disclosed the only capture after a kiosk POST and a
+hosted capture on one view, in either order. It did the same after signed
+.38 issued a view, answered a hidden-field 202 on it and the candidate
+captured. A view shown before the undo, given a .38 hidden-field 202 and
+then captured, was also disclosed, as was an approval granted before the
+undo and collected after it. With view provenance all of these were
+unavailable. Pending repeats and hidden-field 202s in both orders, the
+same reader twice and kiosk toggles were unavailable. A single-use view
+and a view shown after the return were available.
+
+On disposable D1 the Node drill covers the pending repeat in both orders,
+the same-reader repeat, a kiosk POST before a capture, a silent POST after
+approval and a POST committed at disclosure. A view shared by two captures
+stayed unavailable after one was erased. Conflicting form and consent
+confirmation times also returned unavailable. The Worker made no
+confirmation handoff for any trace or silent POST. The Node drill timed
+Pause, a source mismatch and each credential retirement at audit using
+temporary triggers. Refusals withheld the answer and receipt. Changing the
+client, consent or selector could not collect a prior approval. The seven
+agent stores retained no form receipt or private transport fields. Late
+refusals may leave decision and usage records. No check can recall a
+dispatched answer or detect an undelivered withdrawal or changes after the
+final relevant snapshot.
+
+During [isolated return](OPERATIONS.md#isolate-delegated-confirmation-reads-and-return-to-v0538)
+only the native landing-page inventory passed ingress. Collection and
+signup returned 503. On the candidate the same live approval gave the same
+receipt without another charge. Recorded POSTs, views, captures and hourly
+counts were unchanged across the isolated switch. On a separate
+installation signed .38 then served openly. It issued a view and answered
+hidden-field 202s on that view and on an earlier view, adding no recorded
+POST. After the return, captures on both views were unavailable, and so
+was an approved read granted before the undo. A fresh view was available.
+A second open .38 leg issued no view and answered one hidden-field 202 on
+an earlier view. Nothing recorded it. After the documented epoch step that
+view and an earlier approval were unavailable, and a fresh view was
+available. Removing only the epoch condition disclosed the .38 view's
+capture. Upgrading the campaign journeys from signed .38 and from signed
+.37, with a return on the 0130 schema, left every view the earlier build
+served unavailable. The separate stopped installation retained the signed
+heads, authority, usage, audit and signup history across the switch. Fresh
+and approved traces remained closed under Stop.
+
+Both campaign cases and all four focused Node tests passed. The installed
+agent door passed 3,942 of 3,942 points. The deployment specification
+validated 146 migrations with 0093 at position 93, 0127 at 145 and 0130
+at 146.
+The unchanged budget counted 185 Playwright cases and ran 15 Node tests
+with 15 passes and no skips (200/200).
+The built hosted form at 1440 and 390 pixels showed that an intake keeps
+the receipt from its own view exchange. One view with one POST was
+available. The form reused its view to retry after a lost reply, and that
+view was unavailable. These local checks cannot establish hosted
+isolation, real delivery or the identity of a visitor.
+
 ## Signup confirmation evidence and return to the intake Worker
 
 Local Worker drill recorded at 2026-12-21T09:34:45Z (`date -u`). The
@@ -709,6 +1096,136 @@ The rehearsal switches .34 → .33 → .34 on one D1 through 0125 with no
 migration. An opt-out on .33 must survive the return, as must Pause,
 audit and withdrawal. See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0533).
 This local drill provides no hosted recovery or provider evidence.
+
+## Private welcome timing
+
+Local evidence at 2026-12-21T10:57:53Z (`date -u`). Both builds and typecheck
+passed. The focused run passed eight Worker journeys and the separate
+go-live journey, including restore. The retained campaign, three authority
+checks and two policy checks passed with the saved 0.5.38 build.
+The budget stayed at 200/200 with 185 Playwright cases listed and all
+15 Node tests passed. Only the selected browser journeys ran.
+
+Both the original read `75afc7f1e86901e0a57bba18f354e994fe445ec6`
+and the 0.5.38 cut `fc571af5bc8d05bcb5229ef4163d696e9c2822fd` have
+the single parent `2cc806cd69a6706b2381526e468e6e34e5f336f7`.
+Retain the clean cut's built `dist` outside the checkout. Verify its
+source tree `c49cd810f95767c5da68ff72858eccc7f7f704d3`. Apply just the
+read's delta from the common parent to that cut. Keep its 0.5.38
+metadata and regenerate the lock last. The application and agent manifest
+match the original read. Preserve
+[#984 and its audit dependency](#paired-reads-on-the-0536-baseline),
+[#986](#exact-policy-intake), the separate confirmation read, rer 0.2.265,
+the restore bridge and migration order through 0093 and 0127.
+
+Use Node 22.20.0 and pnpm 10.12.4 for the frozen install and both builds.
+Use populated synthetic storage and the loopback provider edge only.
+Set `MANGO_PREVIOUS_DIST` just for the indicated compatibility exercises.
+The earlier confirmation upgrade drill requires a different parent.
+
+```sh
+corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts welcome-safety.journeys.ts welcome-controls.journeys.ts agent-confirmation.journeys.ts agent-form-policy.journeys.ts -g 'ordinary campaign|uncertain transport|opt-out, provider suppression|changes after enqueue|external and monetary ceilings|distinguish confirmation handoffs|Pause, resume and Business Stop' --workers=1
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts -g 'ordinary campaign' --workers=1
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test --test-concurrency=1 operations/agent-overlap.rehearsal.mjs operations/agent-preference-authority.test.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test --test-concurrency=1 operations/agent-policy.rehearsal.mjs
+corepack pnpm@10.12.4 exec playwright test --config tests/go-live/playwright.config.js go-live.journeys.ts --workers=1
+node scripts/verification/test-budget.mjs
+```
+
+The [worked comparison](docs/agents.md#check-one-reader-against-a-welcome-step)
+extends the equal-totals preference journey on a separate installation.
+The fixture populates activation, campaign and copy rows without running
+activation or delivery. The step report counted two queued copies, both
+preferences stayed identical and confirmed, and the unordered times stayed
+the same. With the plan fixed on A for 60 seconds, swapping +15 and +75
+seconds reversed the answer. Only the original reader association resolves
+the difference. A fresh pair under the same authority returned A's +75
+seconds. A new consent with its own valid pair returned empty, unknown
+history. Mixed pairs, another reader on an approved retry, and attempts
+to use confirmation or preference access could not reveal the schedule.
+
+The [cutoff example](docs/agents.md#when-the-due-time-and-provider-acceptance-disagree)
+uses two further populated stores. At the cutoff each step-two report
+has one queued copy, one unknown handoff and zero acceptances. In each
+later state there are two acceptances and zero deliveries. Swapping the
+histories reverses both answers for the original planned reader. The
+−45 s copy has one attempt with a lost acknowledgment. Only the later
+state includes the +17.9 s occurrence, recorded 30 seconds after the
+cutoff. The +36.7 s copy goes from queued to one attempt with +269.6 s
+acceptance. These are synthetic history times. The built Worker dates
+each MCP answer independently. The fixture checks the returned `as_of`
+against each request and preserves the first observation separately.
+
+In the existing lost-response journey, read step two around the signed
+`processed` callback. Before the callback both due fields were null.
+After it, only the projection showed acceptance plus 24 hours. The next
+Cron stored that time and a deadline six hours later. Attempts remained
+zero. The first step still had no recorded handoff or delivery time.
+The approved issue retained two readers at approval, one eligible at
+dispatch and one acceptance. No extra network request reached the edge.
+
+In a separate series the reader saw the lost attempt survive retirement.
+The signed acceptance left delivery unknown. A signed delivery then supplied
+the independent delivery clock. Duplicate events left one attempt and the
+retired child stayed skipped. In another series, a signed complaint showed
+up on the original copy, a separate preference read confirmed suppression,
+and the next copy exited with zero attempts. A previously working pair for
+an erased contact became unavailable after restart.
+
+The native routes require matching signed settings before policy. Retire
+access with disposable D1 triggers at admission and final audit. A copy
+change on approved return withheld the result and receipt. The next read
+under the same receipt saw the updated timer. Retiring the polling
+credential at return also withheld the receipt. A current poll recovered
+it until the original grant was withdrawn. Check Pause, Stop, opt-out
+with retained delivery facts, erasure, signed withdrawal, suppression and
+the absence of private results in door storage. A failed lookup marked
+`outcome-unconfirmed` remained uncertain. Never replay to settle a gap.
+
+For [isolated undo and return](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
+the parent served only the allowlisted native inspection. Issuance and MCP
+returned 503. Recipient rows, signed heads, audit, approvals, usage, runs
+and facts matched on return. Retired access stayed closed and a new pair
+worked under current authority. In the separate retained campaign drill,
+both queues were held during the native inspection. The candidate returned
+the original approval receipt and only the two original issue attempts
+reached the edge. Never switch real work with queued or uncertain copies.
+
+### Independent correction to the Insights order expectation
+
+Verify run `50780481522`, campaigns job `156707871387`, reported the
+failure at `tests/go-live/go-live.flow.ts:105`. The old check assumed
+acceptance always appeared first. The [Insights repository](src/core/features/insights/repository.ts)
+lists the latest observation per campaign, provider and outcome, newest
+first with metric ascending on a tie. The individual campaign timeline
+is a different view ordered by occurrence ascending.
+
+The SendGrid adapter dates acceptance in milliseconds. The subsequent
+handoff write can cross a second boundary. The signed test event uses
+that handoff time truncated to whole seconds. Its observation can thus
+precede, match or follow acceptance. The built Worker check in
+`tests/go-live/insights-order.ts` uses all three cases in one store.
+
+| Accepted UTC | Delivered UTC | Expected metric order |
+| --- | --- | --- |
+| 12:01:06.001 | 12:01:06.000 | accepted, delivered |
+| 12:01:04.999 | 12:01:05.000 | delivered, accepted |
+| 12:01:04.000 | 12:01:04.000 | accepted, delivered |
+
+Each row in the table represents one campaign with one acceptance and
+one delivery. The go-live journey independently derives its two exact
+expected rows from the recorded acceptance and the signed event input.
+Compare the service response in its returned order, including IDs,
+source, timestamps and counts. Preserve the attribution, before/after
+storage and result comparisons, callback replay, archive round trip,
+destination authority and restore checks. No service or dispatch order
+changed.
+
+### Scope of the evidence
+
+These drills cannot prove hosted isolation, live provider behavior, inbox
+receipt, every interleaving or recall of a returned result. Expiry was
+checked at issuance without waiting 24 hours.
 
 ## Paired reads on the 0.5.36 baseline
 

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { sender } from '../go-live/harness'
-import { commit, error, fresh, newsletter, schedule, sendScope } from './agent-newsletter'
+import { commit, error, fresh, independentSteps, newsletter, schedule, sendScope } from './agent-newsletter'
 import { delegate, delegated, enable, experiment, plan, scope } from './delegation'
 
 const readers = ['first', 'second', 'third', 'fourth'].map(name => name + '@example.test')
@@ -129,45 +129,51 @@ test('[EXP-001][CAMP-004] whole-run limit, independent approval, edited variants
   })
 })
 
-for (const change of ['Stop', 'revocation', 'withdrawal', 'sender change']) {
-  test('[SEND-001][EXP-001] ' + change + ' between autonomous sample and winner fences the remainder', async () => {
-    await newsletter(readers, async site => {
-      await enable(site, false)
-      const current = await experiment(site)
-      const { campaign_id } = current
-      const args = delegated(current)
-      const receipt = await site.tool(delegate, args, scope)
-      expect(receipt).toMatchObject({ decision: 'autonomous', scheduled: true })
-      await site.tick()
-      const read = () => site.owner(campaign_id)
-      await expect.poll(() => site.marketing().length, { timeout: 20000 }).toBe(2)
-      const cutoff = (await read()).revision.subjectTestEndsAt
-      if (change === 'Stop') await site.stop()
-      if (change === 'revocation') await site.revokeConsent()
-      if (change === 'withdrawal') await enable(site, false, false)
-      if (change === 'sender change') await site.api('/api/settings/sender', 'PUT', {
-        ...sender, physicalAddress: '1 Example Lane, Brisbane QLD 4000, Australia',
-      })
-      await site.reopen()
-      if (change === 'Stop' || change === 'revocation') {
-        expect(await site.status(delegate, args, scope)).toBe(401)
-      } else {
-        const available = (await site.tools(scope)).map(tool => tool.name)
-        expect(available).toEqual(change === 'withdrawal' ? [] : [delegate])
-        expect(await site.tool(delegate, args, scope)).toEqual(receipt)
-      }
-      await untilCutoff(cutoff)
-      await site.tick()
-      await expect.poll(async () => (await read()).results.steps[0].pauses, { timeout: 20000 })
-        .toContainEqual(expect.objectContaining({ reason: 'agent-authority', resumedAt: null }))
-      const db = await site.database('DB')
-      expect(await db.prepare('SELECT subject_test_result_json decision FROM step_dispatches WHERE revision_id=?')
-        .bind(current.revision_id).first()).toEqual({ decision: null })
-      await site.api('/api/campaigns/' + campaign_id + '/cancel', 'POST', {})
-      await site.reopen()
-      await site.tick()
-      expect(site.marketing()).toHaveLength(2)
+// Each installation still waits through its own full subject window. Overlap
+// two clocks per case and drain both installations even if one step rejects.
+for (const changes of [['Stop', 'revocation'], ['withdrawal', 'sender change']]) {
+  test('[SEND-001][EXP-001] ' + changes.join(' or ') + ' between autonomous sample and winner fences the remainder', async () => {
+    await independentSteps(changes.map(change => [change, () => checkRemainderFence(change)]))
+  })
+}
+
+function checkRemainderFence(change: string) {
+  return newsletter(readers, async site => {
+    await enable(site, false)
+    const current = await experiment(site)
+    const { campaign_id } = current
+    const args = delegated(current)
+    const receipt = await site.tool(delegate, args, scope)
+    expect(receipt).toMatchObject({ decision: 'autonomous', scheduled: true })
+    await site.tick()
+    const read = () => site.owner(campaign_id)
+    await expect.poll(() => site.marketing().length, { timeout: 20000 }).toBe(2)
+    const cutoff = (await read()).revision.subjectTestEndsAt
+    if (change === 'Stop') await site.stop()
+    if (change === 'revocation') await site.revokeConsent()
+    if (change === 'withdrawal') await enable(site, false, false)
+    if (change === 'sender change') await site.api('/api/settings/sender', 'PUT', {
+      ...sender, physicalAddress: '1 Example Lane, Brisbane QLD 4000, Australia',
     })
+    await site.reopen()
+    if (change === 'Stop' || change === 'revocation') {
+      expect(await site.status(delegate, args, scope)).toBe(401)
+    } else {
+      const available = (await site.tools(scope)).map(tool => tool.name)
+      expect(available).toEqual(change === 'withdrawal' ? [] : [delegate])
+      expect(await site.tool(delegate, args, scope)).toEqual(receipt)
+    }
+    await untilCutoff(cutoff)
+    await site.tick()
+    await expect.poll(async () => (await read()).results.steps[0].pauses, { timeout: 20000 })
+      .toContainEqual(expect.objectContaining({ reason: 'agent-authority', resumedAt: null }))
+    const db = await site.database('DB')
+    expect(await db.prepare('SELECT subject_test_result_json decision FROM step_dispatches WHERE revision_id=?')
+      .bind(current.revision_id).first()).toEqual({ decision: null })
+    await site.api('/api/campaigns/' + campaign_id + '/cancel', 'POST', {})
+    await site.reopen()
+    await site.tick()
+    expect(site.marketing()).toHaveLength(2)
   })
 }
 

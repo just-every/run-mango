@@ -4,7 +4,33 @@ import type { NewsletterDesk } from './newsletter-desk'
 
 const instant = { type: 'string', format: 'date-time' }
 const optionalTime = { anyOf: [instant, { type: 'null' }] }
-const reads = {
+const copyFields = {
+  revision_in_snapshot: { type: 'integer' }, version: { type: 'integer' }, step: { type: 'integer' },
+  run_state: { enum: ['live', 'paused', 'retired'] }, attempts: { type: 'integer' },
+  disposition: { enum: ['queued', 'handoff-unknown', 'handed-off', 'accepted', 'delivered', 'bounced', 'skipped', 'failed'] },
+  projected_due_at: optionalTime, outcome_unconfirmed: { type: 'boolean' },
+  due_at: optionalTime, next_attempt_at: optionalTime, deadline_at: instant, first_attempt_at: optionalTime,
+  handoff_started_at: optionalTime, handed_off_at: optionalTime, provider_accepted_at: optionalTime,
+  delivered_at: optionalTime, suppressed_at: optionalTime, message_unsubscribed_at: optionalTime,
+  bounced_at: optionalTime, complained_at: optionalTime, terminal_at: optionalTime, updated_at: instant,
+}
+const welcomeCopy = { type: 'object', properties: copyFields, required: Object.keys(copyFields), additionalProperties: false }
+
+const paired = {
+  welcome: {
+    name: 'mango.subscribers.welcome',
+    title: 'Inspect one known subscriber’s welcome timing',
+    description: 'Use welcome:read with a separate owner-issued welcome pair for the original manager and reader. Compare queued due_at with your private UTC window. Projected times are estimates. Revision ordinals apply only within this snapshot.',
+    scope: 'welcome:read',
+    clauses: ['FLOW-013', 'SURFACE-007'],
+    summary: 'Read recorded welcome copies for one newsletter reader',
+    kind: 'subscriber_welcome',
+    note: 'Only recorded copies under this authority. Missing history is unknown. Scheduled times prove no handoff. An attempt may be uncertain. Acceptance proves no delivery. No permission to send or retry.',
+    fields: {
+      channel: { const: 'email' }, history: { enum: ['observed', 'unknown'] },
+      truncated: { type: 'boolean' }, copies: { type: 'array', maxItems: 100, items: welcomeCopy },
+    },
+  },
   preference: {
     name: 'mango.subscribers.preference',
     title: 'Check one known subscriber’s email preference',
@@ -47,17 +73,42 @@ const reads = {
   },
 }
 
+const reads = {
+  ...paired,
+  trace: {
+    ...paired.confirmation,
+    name: 'mango.subscribers.trace',
+    title: 'Trace one known newsletter form confirmation',
+    description: 'Use explicit confirmations:trace for one /subscribe formReceipt already held from signup. Pass it as form_receipt with the original embedded flag. Missing or ambiguous evidence stays unknown. No address lookup, delivery proof or resend.',
+    scope: 'confirmations:trace',
+    clauses: ['FORM-001', 'SURFACE-007'],
+    summary: 'Trace one signup confirmation by form receipt',
+    fields: { ...paired.confirmation.fields, surface: { const: 'subscribe' } },
+  },
+}
+type Selector = { list: string; subscriber: string } | { receipt: string; embedded: boolean }
+
 export function subscriberEvidence(desk: () => NewsletterDesk, installation: Platform['agentInstallation'], key: keyof typeof reads,
   retain: (scope: string, current: () => Promise<boolean>) => void) {
   const { name, title, description, scope, clauses, kind, note, summary, fields } = reads[key]
-  const references = new WeakMap<object, { list: string; subscriber: string }>()
+  const references = new WeakMap<object, Selector>()
   return defineTool({
     name, title, description, scope, clauses,
     readOnly: true,
     classes: ['sensitive'],
-    inputSchema: {
+    inputSchema: key === 'trace' ? {
       type: 'object',
       properties: {
+        form_receipt: { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' },
+        embedded: { type: 'boolean' },
+      },
+      required: ['form_receipt', 'embedded'],
+      additionalProperties: false,
+    } : {
+      type: 'object',
+      properties: {
+        // The shared door ignores undeclared fields. Reject address input explicitly.
+        ...(key === 'welcome' ? { email: false, address: false } : {}),
         list_ref: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
         subscriber_ref: { type: 'string', maxLength: 2048, pattern: '^[A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}[.][A-Za-z0-9_-]{43}$' },
       },
@@ -78,9 +129,15 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
     summary: () => ({ items: [summary] }),
     classify(args) {
       // The door binds requestState to the original input digest first. It saves
-      // these working arguments on hold, so retain the pair only in this request.
-      // Reclassification after a wait must preserve that in-memory pair.
-      if (typeof args.list_ref === 'string' && typeof args.subscriber_ref === 'string') {
+      // these working arguments on hold, so retain selectors only in this request.
+      // Reclassification after a wait must preserve that selector.
+      if (key === 'trace') {
+        if (typeof args.form_receipt === 'string' && typeof args.embedded === 'boolean') {
+          references.set(args, { receipt: args.form_receipt, embedded: args.embedded })
+          delete args.form_receipt
+          delete args.embedded
+        }
+      } else if (typeof args.list_ref === 'string' && typeof args.subscriber_ref === 'string') {
         references.set(args, { list: args.list_ref, subscriber: args.subscriber_ref })
         delete args.list_ref
         delete args.subscriber_ref
@@ -90,14 +147,15 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
     async run(args, ctx) {
       // The person approval endpoint persists its execution receipt. Leave the
       // private read to the freshly authorized MCP continuation with requestState.
-      const pair = references.get(args)
-      if (!pair) return { result: { status: 'resume_required' } }
+      const selector = references.get(args)
+      if (!selector) return { result: { status: 'resume_required' } }
       if (ctx.door !== 'mcp' || !installation || !ctx.clientId || !ctx.consent) return { result: { status: 'unavailable' } }
       const reader = { sponsor: ctx.person.id, agent: ctx.agent.id, client: ctx.clientId, consent: ctx.consent }
       const audience = desk().services.audienceService
-      const service = key === 'confirmation' ? audience.confirmationEvidence : audience.preferenceEvidence
-      const answer = await service.read(
-        installation, reader, pair.list, pair.subscriber, ctx.now())
+      const service = key === 'trace' ? audience.confirmationEvidence : audience[`${key}Evidence`]
+      const answer = 'receipt' in selector
+        ? await audience.confirmationEvidence.trace(installation, reader, selector.receipt, selector.embedded, ctx.now())
+        : await service.read(installation, reader, selector.list, selector.subscriber, ctx.now())
       if (!answer) return { result: { status: 'unavailable' } }
       retain(scope, answer.current)
       return { result: { status: 'available', ...answer.evidence, note } }

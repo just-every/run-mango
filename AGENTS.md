@@ -192,17 +192,26 @@ For a known subscriber use [the paired reference handoff](docs/agents.md#check-o
 and `mango.subscribers.preference` with explicit `preferences:read`.
 Keep both references private. Never infer permission from the answer.
 For [one signup confirmation](docs/agents.md#trace-one-signup-confirmation)
-use `mango.subscribers.confirmation`, explicit `confirmations:read` and a
-separate owner-issued confirmation pair. Report unknown when evidence is
-missing. Never retry mail from this read.
+from a known single-use form view, use `mango.subscribers.trace` with
+explicit `confirmations:trace`, the original `formReceipt` and embedded flag.
+For an owner-selected capture use `mango.subscribers.confirmation`, explicit
+`confirmations:read` and a separate owner-issued confirmation pair.
+Keep selectors private. Report unknown on ambiguity or missing evidence.
+Never retry mail from either read.
 For a [newsletter signup page](docs/agents.md#open-a-newsletter-signup-page),
 use `mango.forms.draft`, `mango.forms.review` and `mango.forms.publish`.
 Verify the returned URL anonymously. Use `mango.forms.measure` for confirmed
 signups by form and `mango.forms.unpublish` to retire that publication.
 Use `mango.forms.report` with `forms:read` for signup counts and
 `mango.issues.eligibility` with `reports:eligibility` for first checks.
+For [competing newsletters](docs/agents.md#compare-competing-newsletters),
+use `mango.issues.compare` with separate `reports:comparison` and exact
+revision pairs. Check coverage and never infer overlap or resend safety.
 Use `mango.issues.cancel` with `campaigns:cancel` for your own schedule.
 Check the exact revision and reconcile handoffs before a correction.
+For a [held newsletter and welcome review](docs/agents.md#review-a-held-newsletter-alongside-welcome-mail)
+use the separate `mango.subscribers.welcome` read with `welcome:read` and
+fresh owner welcome references. Never join the results or infer permission.
 For a [welcome series](docs/agents.md#manage-a-welcome-series), use
 `mango.flows.draft`, `preview`, `activate`, `report` and `pause` under the
 separate flow scopes and owner limits. Check the exact version, tracking

@@ -32,8 +32,10 @@ export async function portabilityRuntime({ restore = false, key = privateKey, be
       const statements = sqlStatements(await readFile(`migrations/core/${file}`, 'utf8'));
       if (statements.length) await db.batch(statements.map(sql => db.prepare(sql)));
     }
+    // As in the go-live harness, don't reuse loopback sockets across long
+    // transfers and workerd restarts. Each call still makes a single request.
     const call = (path, { method = 'GET', cookie, body, origin: requestOrigin = origin } = {}) => fetch(origin + path, {
-      method, redirect: 'manual', headers: { Origin: requestOrigin, ...(cookie ? { Cookie: cookie } : {}),
+      method, redirect: 'manual', headers: { Connection: 'close', Origin: requestOrigin, ...(cookie ? { Cookie: cookie } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const response = await call('/auth/bootstrap', { method: 'POST', body: { token: privateKey, displayName: 'Owner' } });

@@ -1,3 +1,4 @@
+import { buildFixture } from '../support/build-fixture.mjs';
 import {recipientMethodJourney} from './recipient-method-journey';
 import {expect, type Page, type TestInfo} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -13,7 +14,8 @@ import {parseCsv} from '../../src/core/features/audience/csv';
 export async function prepareTrackingJourney() {
   const commerce = performanceCommerce(), edge = await providerEdge(commerce);
   try {
-    const site = await installation(edge, eventSigner(), {commerce: true, sms: true, providerKey: 'synthetic-mango-1'});
+    const site = await installation(edge, eventSigner(), {builtWorker: await buildFixture('tracking', './tests/go-live/worker.ts', true),
+      commerce: true, sms: true, providerKey: 'synthetic-mango-1'});
     let closing: Promise<void> | undefined;
     return {commerce, edge, site, close: () => closing ??= (async () => {try {await site.runtime.close();} finally {await edge.close();}})()};
   } catch (error) {await edge.close(); throw error;}

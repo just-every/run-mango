@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { waitForMailBudget } from './cost-base-mail-proof'
 import { providerEdge } from '../go-live/edge'
@@ -10,6 +10,15 @@ export const schedule = 'mango.issues.schedule'
 export const sendScope = 'campaigns:send'
 export const fresh = () => ({ idempotency_key: crypto.randomUUID() })
 export const error = answer => answer.result?._meta?.['com.runeditrun/error']?.code ?? answer.body?.error?.data?.code
+
+// For independent installations with real cutoff or retry waits. Never let
+// a failed step end the test while its sibling is still using its Worker.
+export async function independentSteps(steps: [string, () => Promise<void>][]) {
+  const results = await Promise.allSettled(steps.map(([title, run]) => test.step(title, run)))
+  const errors = results.flatMap(result => result.status === 'rejected' ? [result.reason] : [])
+  if (errors.length === 1) throw errors[0]
+  if (errors.length) throw new AggregateError(errors, 'Independent newsletter checks failed')
+}
 
 export async function newsletter(readers: string[], journey, installation = {}) {
   const edge = await providerEdge()

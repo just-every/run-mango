@@ -34,9 +34,26 @@ const capture = `SELECT ${anchor}, e.capture_method method, e.occurred_at captur
   AND ((e.capture_method='landing-page' AND landing.page_id IS NOT NULL AND form.id IS NULL)
     OR (e.capture_method='hosted-signup-form' AND form.confirmation_required=1 AND landing.page_id IS NULL))`
 
+// A view can be reused, and a repeat or refusal answers 202 without a
+// capture. Counts cannot prove one POST, so require provenance: the view was
+// issued in the current trace epoch, when this Worker records every POST that
+// names it in any mode. Then require exactly one recorded POST and one capture,
+// counting captures whose evidence link was severed on erasure. An earlier
+// Worker leaves views with no epoch, and the epoch advances after any return,
+// and only views issued here after restore qualify. Repeat inside every
+// disclosure snapshot, including approved collection.
+const oneForm = `SELECT f.id FROM signup_form_views v JOIN signup_form_captures f ON f.view_id=v.id
+  WHERE v.receipt=? AND v.page=? AND f.page=v.page AND f.device=v.device AND f.source=v.source
+    AND v.id>COALESCE((SELECT last_view_id FROM signup_trace_restore WHERE id=1),0)
+    AND v.trace_epoch=COALESCE((SELECT epoch FROM signup_trace_epoch WHERE id=1),0)
+    AND NOT EXISTS (SELECT 1 FROM signup_form_captures other WHERE other.view_id=v.id AND other.id<>f.id)
+    AND (SELECT count(*) FROM signup_form_uses u WHERE u.view_id=v.id)=1`
+
+const attemptDigest = (hex: string) => base64UrlEncode(Uint8Array.from(hex.match(/../g)!, byte => parseInt(byte, 16)))
+
 // The ledger stores SHA-256 in hex. The email cost writer uses base64url
 // of those same bytes. Match the complete provider-qualified attempt key.
-const snapshot = `WITH selected AS (${capture}), costs AS (
+const snapshot = (guard = '') => `WITH selected AS (${capture} ${guard}), costs AS (
   SELECT outcome, occurred_at FROM external_cost_facts
   WHERE campaign_id IS NULL AND recipient_step_id IS NULL AND operation='confirmation-handoff' AND model_or_channel='email'
     AND id='handoff:'||provider||':consent-confirmation:'||?2||':attempt:'||substr(id,-36)
@@ -62,18 +79,36 @@ export function confirmationEvidence(db: D1Database, dependencies: () => Audienc
       if (row.requestHash !== await sha256(`${contactHashSalt}:signup-email:${row.destination}`)) return null
       const list_ref = base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)))
       const expires = new Date(Date.now() + 86_400_000)
-      const digest = base64UrlEncode(Uint8Array.from(row.digest.match(/../g)!, byte => parseInt(byte, 16)))
+      const digest = attemptDigest(row.digest)
       const id = JSON.stringify([evidence, await binding(row), digest, expires.valueOf()])
       const subscriber_ref = await publicTokens.issuePublicToken(id, await purpose(site, reader, list_ref), expires)
       if (JSON.stringify(await select.first()) !== JSON.stringify(row) || Date.now() >= expires.valueOf()) return null
       return { list_ref, subscriber_ref, expires_at: expires.toISOString() }
+    },
+    async trace(site: Installation, reader: Reader, receipt: string, embedded: boolean, now: number) {
+      const page = embedded ? 'Embedded /subscribe' : '/subscribe'
+      // Resolve only the request and cost key. Never filter by destination.
+      const request = await db.prepare(`SELECT f.evidence_id evidence, q.token_digest digest
+        FROM signup_form_captures f JOIN consent_confirmations q ON q.id=f.evidence_id||'_confirmation'
+        WHERE f.id=(${oneForm})`).bind(receipt, page).first<{ evidence: string; digest: string }>()
+      if (!request || !/^[a-f0-9]{64}$/.test(request.digest)) return null
+      const select = db.prepare(snapshot(`AND form.id=(${oneForm}) AND e.capture_source=?
+        AND e.occurred_at >= (SELECT viewed_at FROM signup_form_views WHERE id=form.view_id)
+        AND form.confirmed_at IS e.confirmed_at AND q.confirmed_at IS e.confirmed_at
+        AND q.sent_at BETWEEN e.occurred_at AND ?6 AND q.token_digest=?`))
+        .bind(request.evidence, attemptDigest(request.digest), ...parameters(site, reader, now),
+          receipt, page, new URL('/subscribe', site.origin).href, request.digest)
+      const row = await select.first<Facts>()
+      if (!row || row.requestHash !== await sha256(`${dependencies().contactHashSalt}:signup-email:${row.destination}`)) return null
+      const current = async () => JSON.stringify(await select.first()) === JSON.stringify(row)
+      return { evidence: project(row, now), current }
     },
     async read(site: Installation, reader: Reader, list: string, reference: string, now: number) {
       const { publicTokens, contactHashSalt } = dependencies()
       const claims = await publicTokens.verifyPublicToken(reference, await purpose(site, reader, list))
       if (!claims) return null
       const [evidence, expected, digest, expires] = JSON.parse(claims.id)
-      const select = db.prepare(snapshot).bind(evidence, digest, ...parameters(site, reader, now))
+      const select = db.prepare(snapshot()).bind(evidence, digest, ...parameters(site, reader, now))
       const row = await select.first<Facts>()
       if (!row || expected !== await binding(row)
         || row.requestHash !== await sha256(`${contactHashSalt}:signup-email:${row.destination}`)) return null

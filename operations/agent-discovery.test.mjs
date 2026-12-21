@@ -74,6 +74,15 @@ test('the built Worker rechecks owner choices and the sponsor of the same Busine
   assert.deepEqual(await list(both), [schedule, status]);
   assert.equal((await c.tool(status, {}, both)).result.structuredContent.ownerClaimed, true);
 
+  const trace = await grant('confirmations:trace');
+  assert.deepEqual(await list(await grant('confirmations:read')), ['mango.subscribers.confirmation']);
+  assert.deepEqual(await list(trace), ['mango.subscribers.trace']);
+  const [tool] = (await c.mcp('tools/list', {}, trace)).result.tools;
+  assert.deepEqual(tool._meta['com.runeditrun/classes'], ['sensitive']);
+  assert.equal(tool.annotations.readOnlyHint, true);
+  assert.deepEqual(tool.inputSchema.required, ['form_receipt', 'embedded']);
+  assert.match(tool.description, /formReceipt/);
+  assert.match((await c.mcp('server/discover', {}, trace)).result.instructions, /mango\.subscribers\.trace.*confirmations:trace/);
   const reporting = await grant('reports:read');
   const report = 'mango.newsletter.report';
   const history = () => c.tool(report, { campaign_id, history_only: true }, reporting);
@@ -102,6 +111,7 @@ test('the built Worker rechecks owner choices and the sponsor of the same Busine
     assert.equal((await c.mcp('tools/list', {}, both)).status, 401);
     assert.equal((await c.tool(status, {}, both)).status, 401);
     assert.equal((await history()).status, 401);
+    assert.equal((await c.mcp('tools/list', {}, trace)).status, 401);
   }
   assert.equal((await records()).commitments, 0);
   assert.equal((await records()).steps, 0);

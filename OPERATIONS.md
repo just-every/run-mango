@@ -312,6 +312,68 @@ confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements on the matched return build before
 controlled reopening. Never replay, expand scope or rewind storage.
 
+### Recovery for v0.5.39
+
+Use the three procedures below together for this release, even if you
+only enabled one read. Older version pairs describe earlier upgrades.
+The only undo target is adjacent signed .38 with proven secret inheritance
+under [hosted recovery](#hosted-worker-recovery). Never redeploy an old
+checkout. Preserve a private backup, journal and receipt. Apply
+`0130_signup_form_uses.sql` once after 0127. Leave 0128 and 0129 reserved.
+Keep 0130 and the migration ledger through undo and return.
+
+Pause admission, producers, schedules and both queues. Externally close
+affected reads and writes at all origins and ingress even under Stop.
+Authenticated owners can still see native contacts, drafts and Activity.
+Drain both queues, readers, writers, consumers, leases and retries without
+purging. Withdraw affected delegations, retire outstanding access, pages
+and welcome work, and reconcile approvals and handoffs privately to zero
+active, queued or uncertain work. Never mix schedulers. Keep reporting,
+paid reads and affected actions held. Preserve data, controls, bindings,
+exclusions, original bodies, keys, cursors, decisions, receipts and ledgers.
+Never replay, rewind or backfill.
+
+After **every restore and every return**, even if isolated, withdraw
+affected access again, verify withdrawals and retirements against live
+authority and discard selectors. Before opening any ingress or collection,
+complete the [restore boundary and epoch checks](#isolate-delegated-confirmation-reads-and-return-to-v0538).
+Verify matching signed settings before policy. Keep Stop and Pause in
+force. Require a fresh decision before reopening. If any check fails,
+keep the serving version isolated.
+
+### Isolated return after enabling newsletter comparisons
+
+The [comparison read](docs/agents.md#compare-competing-newsletters) adds
+one optional reporting scope and no migration. For an undo use the
+matched 0.5.38 parent `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`.
+Keep rer 0.2.265, the corresponding restore bridge, Base copies and audit
+implementation together. Preserve 0093 before 0127. Follow
+[hosted recovery](#hosted-worker-recovery) for any hosted change.
+
+1. Close public and private ingress and the direct origin. Stop admission,
+   Cron, writers and both consumers. Drain requests, leases and retries.
+   Settle held reads, withdraw comparison access and reconcile each
+   outstanding handoff privately. Require no active, queued or unresolved
+   work. If reconciliation is incomplete, keep the serving build isolated.
+   Retain a protected backup and the decision snapshots and separate
+   transport timelines for this copy. Stop alone cannot isolate a Worker.
+2. Replace only the matched Worker and its configuration, declaration,
+   guide and source lock. Permit the reviewed native owner inspection only.
+   Leave MCP, signup, approvals and background work closed. Preserve
+   current D1, assets, queues, receipts, usage, audit, settings, policy,
+   Stop, consent, suppressions, erasures, withdrawals and provider facts.
+   Never replay an operation or rewind data to undo a read.
+3. Drain that Worker before returning the complete comparison build.
+   Complete [withdrawal and epoch advance](#recovery-for-v0539).
+   Verify one serving version, the signed settings and policy heads in
+   that order, current native authority, holds, retirements, ledger and
+   queue state. Compare the original revision and first attempts with
+   the inventory. Reopen only with owner approval. Rediscover the read
+   under fresh, separate authorization. Leave missing evidence unknown.
+
+See the [local comparison drill](VERIFYING.md#newsletter-comparison-evidence)
+for the distinct compatibility and isolation checks.
+
 ### Migration and Worker return
 
 Back up the stopped installation and apply migrations in order through
@@ -380,6 +442,64 @@ facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
 
+### Isolate delegated confirmation reads and return to v0.5.38
+
+For [one known form receipt](docs/agents.md#with-a-known-form-receipt),
+withdraw `confirmations:trace` through Business and retire outstanding
+access. Stop collecting held reads and reconcile decisions privately.
+Discard case selectors. Existing confirmation pairs remain a separate
+authority. Withdraw that access too before undo. A policy change alone
+cannot recall a response already disclosed.
+
+Follow [hosted recovery](#hosted-worker-recovery) before any change.
+Close all ingress including direct origins, drain reads, writers, Cron
+and both queue consumers and reconcile outstanding handoffs. Keep the
+serving build isolated if any work is unresolved. Only allow the named
+owner inspection on the isolated signed .38 Worker. Keep MCP, signup,
+reference issuance and dispatch closed even under Stop. Never mix builds,
+rewind D1, retry signup or resubmit mail.
+
+Retain rer 0.2.265, its restore bridge, the exact policy and paired
+authority files, current storage through 0130 including 0093 before 0127,
+bindings, audit, usage, receipts, capture links, form views, recorded
+form POSTs, the trace epoch, hourly form counts, restrictions, erasures
+and retirements. Migration 0130 adds `signup_form_uses`,
+`signup_trace_epoch`, a nullable `signup_form_views.trace_epoch` and
+`signup_trace_restore`. Until the first advance the epoch is zero and the
+counter table is empty. Signed .38 runs on this schema unchanged. A view
+it issues has no epoch and triggers an advance. A hidden-field 202 on an
+older view can leave no record of its use. Never drop, rewind or backfill
+these tables.
+
+A Mango archive carries the views, captures, uses and epoch exactly. At
+publication a second trigger records the greatest imported view ID in
+`signup_trace_restore` on the destination alone. A delegated read can
+only use a later view, even if the archive includes an approval and a
+matching epoch. Before reopening, verify that `last_view_id` equals
+`COALESCE(MAX(id),0)` from `signup_form_views` on a newly restored 0130
+store. An older store upgraded after restore has only NULL epochs on its
+old views. Keep ingress closed if either check fails.
+
+Withdraw affected access again, verify withdrawal and discard selectors.
+Advance the trace epoch on every return to this Worker and after any
+restore, even if isolation held. Do it once, after only this Worker
+serves and before reopening any ingress, signup or held collection.
+Never advance on a fresh target before import.
+
+```sql
+SELECT COALESCE((SELECT epoch FROM signup_trace_epoch WHERE id=1),0) AS epoch;
+INSERT INTO signup_trace_epoch(id,epoch) VALUES(1,1) ON CONFLICT(id) DO UPDATE SET epoch=epoch+1;
+SELECT epoch FROM signup_trace_epoch WHERE id=1;
+```
+
+The last value must be higher than the first. Every view shown before
+then stays unknown, including approved reads not yet collected. Views
+shown afterwards trace without any further step. Do not repair older
+views. On return verify signed settings before policy, Stop and
+withdrawals, ledger counts and foreign keys. Check fresh authority before
+any approved reopening. A stopped installation must remain stopped. See the
+[local return drill](VERIFYING.md#delegated-form-receipts).
+
 ### Isolated return from v0.5.38 to v0.5.37
 
 Use only [supported hosted recovery](#hosted-worker-recovery) to adjacent
@@ -432,6 +552,38 @@ the same head and original receipts and charges. Repeat the [local
 checks](VERIFYING.md#exact-policy-intake) on disposable data. Reload
 clients and reopen only reconciled paths with owner approval. Follow
 [Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+
+### Undo and return for private welcome timing
+
+The [reader timing check](docs/agents.md#check-one-reader-against-a-welcome-step)
+adds a sensitive read and an owner reference route without a migration.
+Keep all existing grants, including `confirmations:read`, separate. Require
+matching signed settings before policy and explicit `welcome:read` access.
+Check the native owner, agent, client and consent.
+Neither a fresh pair nor an approval can revive withdrawn authority.
+Keep the exact policy input and audit dependencies, rer 0.2.265, the
+restore bridge and the existing 0093 repair before 0127. Follow the
+[lost-response checks](#a-lost-newsletter-or-welcome-response) even if
+no matching copy is visible under this consent. This read leaves signup
+pages, schedules and limits unchanged.
+
+For a local code undo retain the exact 0.5.38 parent `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`
+and both matched builds. Block reads and issuance externally, stop admission,
+settle outstanding approvals and reviews, withdraw access, discard pairs
+and apply the [0.5.39 recovery checks](#recovery-for-v0539).
+Keep a private backup and the matching erasure journal. The parent lacks this
+read and can still dispatch work. Keep only an explicitly reviewed native
+inspection open. Never use this local exercise as hosted recovery authority.
+Follow [Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+
+Return the candidate with its matched manifest, documentation, deployment
+spec and source lock. Complete [withdrawal and epoch advance](#recovery-for-v0539). Keep the same storage, receipts, frozen audiences,
+retirements, restrictions, erasure records, signup pages, queues and audit.
+Do not rewind, replay, reauthorize automatically or widen another grant.
+Verify that old instances have drained, histories agree and withdrawals,
+Pause and Stop still hold before admitting traffic. Recheck discovery,
+authority and native references. Require a new pair for a new task. A code
+switch alone cannot revoke an unexpired reference.
 
 ### Paired reads and isolated return to v0.5.36
 

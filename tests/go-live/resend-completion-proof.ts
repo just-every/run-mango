@@ -35,6 +35,9 @@ export async function proveResendCompletion({site,cookie,page,campaign,expected,
     return {stepId,counts};
   };
   const {stepId,counts}=await read();
+  // Leave a live polling page before replacing the session: its poll during the empty
+  // cookie jar is answered 401, and that sign-in redirect would abort the page.goto below.
+  await page.goto('about:blank');
   await page.context().clearCookies();
   await page.context().addCookies([{name:cookie.split('=')[0],value:cookie.split('=')[1],url:site.runtime.url}]);
   await page.goto(`${site.runtime.url}/app/campaigns/${campaign.campaignId}/scheduled`);
