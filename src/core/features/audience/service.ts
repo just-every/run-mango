@@ -1,3 +1,4 @@
+import { welcomeEvidence } from './welcome-readers';
 import { confirmationEvidence } from './confirmation-evidence';
 import { preferenceEvidence } from './preference-evidence';
 import type { LandingCapture } from './landing-pages/authority';
@@ -704,7 +705,7 @@ export function createAudienceService(
     issueUnsubscribeToken,
     confirmationEvidence: confirmationEvidence(repository.preferenceDatabase, requiredDependencies),
     preferenceEvidence: preferenceEvidence(repository.preferenceDatabase, requiredDependencies),
-    welcomeEvidence: preferenceEvidence(repository.preferenceDatabase, requiredDependencies, 'welcome'),
+    welcomeEvidence: welcomeEvidence(repository.preferenceDatabase, requiredDependencies),
     preferences: createPreferenceCenter(repository.preferenceDatabase, repository, dependencies),
     issueMarketingUnsubscribe,
     previewUnsubscribeToken,

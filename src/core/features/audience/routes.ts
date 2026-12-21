@@ -63,6 +63,31 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     try {return context.json(await service.previewMerge(parsed.data.survivorContactId,parsed.data.mergedContactId));}
     catch(error) {return context.json({error:'contact_merge_failed',detail:error instanceof Error?error.message:'Unable to preview merge.'},409);}
   });
+  const identifier = z.string().min(1).max(200).regex(/\S/).refine(value => !value.includes('\0'));
+  const manager = z.object({ agent_id: identifier, client_id: identifier, consent: identifier }).strict();
+  routes.put('/settings/welcome-readers', async context => {
+    context.header('Cache-Control', 'private, no-store');
+    const owner = context.get('operator');
+    const installation = platform.agentInstallation;
+    if (owner.role !== 'owner' || !installation) return context.json({ error: 'forbidden' }, 403);
+    const selection = z.object({
+      sender: z.string().min(1).max(200),
+      readers: z.array(z.string().trim().toLowerCase().max(320).email()).min(1).max(100)
+        .refine(values => new Set(values).size === values.length),
+    }).strict().nullable();
+    const input = manager.extend({ selection }).safeParse(await context.req.json().catch(() => null));
+    if (!input.success) return context.json({ error: 'invalid_request' }, 400);
+    const { agent_id, client_id, consent } = input.data;
+    const reader = { sponsor: owner.id, agent: agent_id, client: client_id, consent };
+    try {
+      const session = await senderWriteAuthority(platform, context.req.raw, owner.id);
+      const result = await service.welcomeEvidence.delegate(installation, reader, session, input.data.selection);
+      return result ? context.json(result) : context.json({ error: 'unavailable' }, 404);
+    } catch (error) {
+      if (error instanceof SenderAuthorityChanged) return context.json({ error: 'unauthenticated' }, 401);
+      throw error;
+    }
+  });
   for (const kind of ['preference', 'confirmation', 'welcome'] as const) routes.get(`/contacts/:id/${kind}-reference/:evidence`, async context => {
     const owner = context.get('operator');
     const installation = platform.agentInstallation;
@@ -70,8 +95,7 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     const id = z.string().regex(/^[A-Za-z0-9_:-]{1,200}$/);
     const parsed = readParams(context, z.object({ id, evidence: id }));
     if ('error' in parsed) return parsed.error;
-    const identifier = z.string().min(1).max(200).regex(/\S/);
-    const agent = z.object({ agent_id: identifier, client_id: identifier, consent: identifier }).strict().safeParse(context.req.query());
+    const agent = manager.safeParse(context.req.query());
     if (!agent.success) return context.json({ error: 'invalid_agent' }, 400);
     const reader = { sponsor: owner.id, agent: agent.data.agent_id, client: agent.data.client_id, consent: agent.data.consent };
     const session = await senderWriteAuthority(platform, context.req.raw, owner.id).catch(error => {

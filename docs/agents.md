@@ -358,38 +358,102 @@ Before proposing email for one known reader, keep the plan and time
 window private. A welcome report counts copies across readers. A current
 list preference cannot tell you when step two is due.
 
-1. Obtain explicit owner delegation for `welcome:read`. Check
-   `tools/list` for `mango.subscribers.welcome`. Policy evaluates one
-   sensitive `subscriber_welcome` read. Existing grants including
-   `preferences:read`, `confirmations:read` and `flows:read` cannot substitute.
-   No sending grant is needed. The owner follows the
-   [known subscriber checks](#check-one-known-subscriber) on the original
-   newsletter email record, then requests a separate pair in the signed-in
-   owner session.
+### Delegate known readers once
+
+1. Grant the manager’s agent explicit `welcome:read` through Business for
+   this installation. Check `tools/list` for `mango.subscribers.welcome`.
+   Each call reads one reader and incurs its own sensitive
+   `subscriber_welcome` decision and audit. Autonomous policy needs no
+   approval. Review, approval, limits and blocks still apply. No sending
+   or activation grant is needed to read.
+2. Agree privately on the order of the known readers, for example A then B.
+   The signed-in owner checks the agent and sponsor in
+   `GET /agents/api/agents`, the client and consent IDs from Business and
+   the exact newsletter sender. Use one same-origin request with the
+   native owner session. Only this owner request takes email addresses.
+   The following examples use synthetic records.
 
    ```http
-   GET /api/contacts/CONTACT/welcome-reference/EVIDENCE?agent_id=AGENT&client_id=CLIENT&consent=CONSENT
-   ```
+   PUT /api/settings/welcome-readers
+   Content-Type: application/json
 
-2. Keep both fresh values together in memory for this one task. The
-   installation, Business, sponsor, agent, client, consent, contact,
-   destination and sender/topic must match. Both values change on reissue.
-   Never substitute a preference or confirmation pair, an address, a name
-   or a pair from another installation. Call MCP `tools/call` with these parameters.
-
-   ```json
    {
-     "name": "mango.subscribers.welcome",
-     "arguments": {"list_ref": "<welcome list ref>", "subscriber_ref": "<welcome subscriber ref>"}
+     "agent_id": "AGENT",
+     "client_id": "CLIENT",
+     "consent": "CONSENT",
+     "selection": {
+       "sender": "Orchard",
+       "readers": ["a@example.test", "b@example.test"]
+     }
    }
    ```
 
-3. Associate the response with that exact request and the owner's original
-   selection. For a hold use the original pair and `requestState` after
-   approval. A new pair needs its own decision. Only `available` supplies
-   a snapshot. Pause, Stop, withdrawal, mismatched authority, expiration,
-   pending erasure and `unavailable` all mean stop. References expire
-   after 24 hours. Collecting an approved read can show newer facts under the same receipt.
+   Supply 1–100 distinct addresses. Mango trims and lowercases them. Each
+   must resolve to exactly one current confirmed email consent for that
+   sender and the newsletter category. Missing or ambiguous evidence,
+   opt-out, pause or suppression prevents the whole change. No contact
+   search or per-reader reference request is needed. A successful response
+   contains only `{"welcome_ref":"<private value>"}`. Give this one value
+   privately to that manager. Keep the order and reference out of logs.
+3. The owner can sign out. With current Business access the manager calls
+   MCP `tools/call` once for A, once for B and again for A later. Substitute
+   the same private value each time. Positions start at 1 and only have
+   meaning inside this exact delegation.
+
+   ```json
+   {"name":"mango.subscribers.welcome","arguments":{"welcome_ref":"<private value>","position":1}}
+   ```
+
+   ```json
+   {"name":"mango.subscribers.welcome","arguments":{"welcome_ref":"<private value>","position":2}}
+   ```
+
+   ```json
+   {"name":"mango.subscribers.welcome","arguments":{"welcome_ref":"<private value>","position":1}}
+   ```
+
+   The selection has no 24-hour expiry. Renew short-lived Business access
+   under the same installation, Business, sponsor, agent, client and
+   consent. There is no list operation. Never try positions to identify a
+   person, send an address to MCP or use the reference in another tool.
+   Treat a lost association as unknown.
+4. Only `available` supplies evidence. If policy holds a read, [collect it
+   after approval](#collect-an-approved-result) with the identical
+   arguments and original `requestState`. Both the original authority and
+   the polling credential must still hold. A retry can show newer facts
+   under the same receipt. Stop on refusal, Pause, Stop, withdrawal,
+   retirement of access, pending erasure or `unavailable`. Neither an
+   approval nor a new credential restores a withdrawn selection.
+
+### Replace or withdraw the selection
+
+A successful PUT replaces the whole selection for that manager and
+invalidates the previous reference, even with the same reader order.
+A rejected PUT leaves the previous selection unchanged. To withdraw,
+the owner sends the same PUT with this body.
+
+```json
+{"agent_id":"AGENT","client_id":"CLIENT","consent":"CONSENT","selection":null}
+```
+
+Expect `{"withdrawn":true}`. Discard old selectors and outstanding
+continuations. Also withdraw Business access when the job ends.
+Withdrawal cannot recall evidence already disclosed. Opt-out, suppression
+or erasure removes the affected position without moving anyone else.
+Reconfirmation cannot refill it. The owner must deliberately replace the
+selection for any new access. Business Stop removes the whole set.
+
+Before the first successful PUT for that manager, the original
+`GET /api/contacts/CONTACT/welcome-reference/EVIDENCE?agent_id=AGENT&client_id=CLIENT&consent=CONSENT`
+and MCP arguments `list_ref` and `subscriber_ref` still cover at most one
+reader for 24 hours under the current consent checks. They never become a
+set. The PUT closes that path for this manager, including held reads, even
+after withdrawal. Never mix the two argument forms. Preference,
+confirmation, form trace, flow reports and newsletter comparison retain
+their independent scopes and inputs. No evidence grants permission to
+send, schedule, activate or retry.
+
+### Compare a recorded step with a private window
 
 For example, plan email for reader A during
 `[2026-12-22T10:00:00Z, 2026-12-22T10:01:00Z)`. Compare UTC `due_at`
@@ -423,15 +487,15 @@ Keep the plan for A fixed in the following two synthetic snapshots.
 | First | 10:00:15Z | 10:01:15Z | 2 | Yes |
 | Swapped | 10:01:15Z | 10:00:15Z | 2 | No |
 
-Both readers have the same confirmed preference in each example. Only A's
-own pair is needed for A's decision. The two unlabeled times are identical
+Both readers have the same confirmed preference in each example. Use A’s original
+position for A’s decision. The two unlabeled times are identical
 across snapshots. If the original association is lost, report unknown.
 Keep each copy's `revision_in_snapshot` and `step` together. The ordinal
 distinguishes revisions within this answer only. `version` tracks changes to that run. Never match ordinals across
-answers. Only the same agent, sponsor and consent's recorded activations
+answers. Only the same agent, sponsor, client and consent’s recorded activations
 for that Business and email list are covered. A paused or retired run can
 retain timers and history. Even a live queue may be held or blocked.
-A new consent needs its own owner-issued pair. A valid pair can return
+A new Business consent needs its own selection. A valid position can return
 `history: "unknown"` with no copies under that consent while a step exists
 under the original authority. Never infer a clear window or seek another
 reader to fill the gap. `observed` covers just the returned copies.
@@ -482,8 +546,8 @@ decision time in the owner's restricted record. Keep the original request
 association by a one-use local label, the proposed channel and UTC window,
 each answer's own `as_of`, relevant copy clocks, state, gaps and decision.
 Minimize retention and honor withdrawal and erasure. Otherwise discard
-after use. Never save credentials, pairs, addresses or a reusable reader
-map. Do not join records across installations. Mango saves no plan or
+after use. Keep credentials, references, addresses and reader maps out
+of the evidence record. Do not join records across installations. Mango saves no plan or
 snapshot for this read. Private policy, usage, approval and audit metadata
 can remain. A later read cannot reconstruct what the manager knew then.
 
@@ -1194,7 +1258,7 @@ For example, the proposed minute for A is 10:00:00 through just before
    attempts. Record that distinction. The remainder's eligibility is
    unknown. These totals cannot place A in either group.
 2. [Check A's welcome timing](#check-one-reader-against-a-welcome-step)
-   under `welcome:read` with a fresh owner pair. A live queued copy due
+   under `welcome:read` using A’s original position and `welcome_ref`. A live queued copy due
    at 10:00:15Z overlaps the plan. At 10:01:15Z that copy falls outside
    the minute, even if the aggregate totals match. A projection alone
    leaves the recorded schedule unknown.

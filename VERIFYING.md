@@ -1097,6 +1097,44 @@ migration. An opt-out on .33 must survive the return, as must Pause,
 audit and withdrawal. See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0533).
 This local drill provides no hosted recovery or provider evidence.
 
+## Named welcome readers
+
+Use the [one-delegation calls](docs/agents.md#delegate-known-readers-once)
+against the built Worker. Keep an unmodified build of
+`e00c5f2c51aa057161744845893bc5d990a428c2` outside the checkout for
+the [isolated return](OPERATIONS.md#undo-and-return-for-private-welcome-timing).
+Use synthetic data only. From the candidate root after the frozen
+install, build and typecheck, run the following focused checks.
+
+```sh
+node --test --test-concurrency=1 operations/agent-preference.test.mjs operations/agent-preference-authority.test.mjs operations/agent-discovery.test.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test operations/agent-overlap.rehearsal.mjs
+corepack pnpm@10.12.4 run test:campaign-results welcome-safety.journeys.ts -g 'opt-out, provider suppression|uncertain transport' --workers=1
+```
+
+The equal-totals journey applies 0131 to a populated 0130 store.
+The cutoff cases replace two owner reference requests with one selection,
+sign the owner out and reuse the same access for both observations of
+both readers. Require zero approvals under standing policy. Keep the
+swapped clocks, lost acknowledgment and late occurrence checks below.
+A third reader with recorded synthetic history stays outside the selection,
+even with a previously working pair. A new policy revision can invalidate
+an approval, so withdraw an unrelated consent at the same revision to
+check that the unaffected reader can still collect.
+
+Two earlier expectations below are deliberately replaced. Opt-out no
+longer leaves the delivered copy visible in the welcome read. After
+complaint suppression, even the complaint and skipped child are withheld.
+Check the native facts, aggregate exits and separately authorized
+preference instead. Verify withdrawal at final audit, lost authority,
+Stop, erasure, replacement and a return without resurrecting old access.
+The original single-reader observations below describe the earlier build.
+
+At 2026-12-21T16:10:57Z (UTC), the local isolated return and the two
+loopback Worker journeys above passed. The case inventory listed 184
+Playwright cases and counted 16 Node declarations, 200 of 200. This
+inventory did not execute unrelated Node tests or browser journeys.
+
 ## Private welcome timing
 
 Local evidence at 2026-12-21T10:57:53Z (`date -u`). Both builds and typecheck

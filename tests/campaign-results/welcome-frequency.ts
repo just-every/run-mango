@@ -90,28 +90,34 @@ export async function newsletterFirst() {
   })
 }
 
-export async function welcomeReader(site, email: string) {
+export async function separateReference(site, email: string, kind: 'preference' | 'confirmation') {
   const {contacts} = await site.api('/api/contacts/search?address='+encodeURIComponent(email))
   expect(contacts).toHaveLength(1)
   const path = '/api/contacts/'+contacts[0].id
   const {consent} = await site.api(path)
   expect(consent).toHaveLength(1)
-  const reference = async (kind: string) => {
-    const {list_ref,subscriber_ref} = await site.api(path+'/'+kind+'-reference/'+consent[0].id+'?'+new URLSearchParams(site.reader))
-    return {list_ref,subscriber_ref}
-  }
+  const {list_ref,subscriber_ref} = await site.api(path+'/'+kind+'-reference/'+consent[0].id+'?'+new URLSearchParams(site.reader))
+  return {list_ref,subscriber_ref}
+}
+
+export async function welcomeReaders(site, readers: string[]) {
   const tool = 'mango.subscribers.welcome', scope = 'welcome:read'
-  const pair = await reference('welcome')
-  const snapshot = async () => {
-    const before = Date.now()
-    const result = await site.tool(tool,pair,scope)
-    if (result.status === 'available') {
-      expect(Date.parse(result.as_of)).toBeGreaterThanOrEqual(before)
-      expect(Date.parse(result.as_of)).toBeLessThanOrEqual(Date.now())
+  const {sender} = await site.api('/subscribe/info')
+  const {welcome_ref} = await site.api('/api/settings/welcome-readers','PUT',{...site.reader,selection:{sender,readers}})
+  const call = await site.delegate(scope)
+  return readers.map((_,index) => {
+    const args = {welcome_ref,position:index+1}
+    const snapshot = async () => {
+      const before = Date.now()
+      const result = (await call(tool,args)).result.structuredContent
+      if (result.status === 'available') {
+        expect(Date.parse(result.as_of)).toBeGreaterThanOrEqual(before)
+        expect(Date.parse(result.as_of)).toBeLessThanOrEqual(Date.now())
+      }
+      return result
     }
-    return result
-  }
-  return {reference, tool, scope, pair, snapshot}
+    return {tool,scope,args,snapshot}
+  })
 }
 
 export async function welcomeFirst() {
@@ -167,12 +173,12 @@ export async function welcomeFirst() {
     expect(Date.now()-first.at).toBeLessThan(day)
     // Check the same reader across the late callback and the next Cron.
     // Neither a lost response nor a signed fact writes the child's schedule.
-    const {reference, tool, scope, pair, snapshot} = await welcomeReader(site,email)
-    const confirmation = await reference('confirmation')
-    expect(await site.status(tool,pair,'confirmations:read')).toBe(403)
+    const confirmation = await separateReference(site,email,'confirmation')
+    const [{tool,scope,args:selector,snapshot}] = await welcomeReaders(site,[email])
+    expect(await site.status(tool,selector,'confirmations:read')).toBe(403)
     expect(await site.status('mango.subscribers.confirmation',confirmation,scope)).toBe(403)
     expect(await site.tool(tool,confirmation,scope)).toEqual({status:'unavailable'})
-    expect(await site.tool('mango.subscribers.confirmation',pair,'confirmations:read')).toEqual({status:'unavailable'})
+    expect(error(await site.call('mango.subscribers.confirmation',selector,'confirmations:read'))).toBe('invalid_arguments')
     const inspect = async () => {
       const result = await snapshot()
       expect(result).toMatchObject({status:'available',history:'observed',channel:'email',truncated:false})

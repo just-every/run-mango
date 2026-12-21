@@ -2,7 +2,7 @@
 // Keep the original keys inside the read fence. A revision number below
 // is local to one response, never a join key for another reader.
 export const welcomeSnapshot = (anchor: string, source: string) => `
-  WITH known AS (SELECT ${anchor} ${source} AND a.email=?2),
+  WITH known AS (SELECT ${anchor} ${source}),
   copies AS (
     SELECT w.revision_id flow, w.version, w.state, w.decision_id, n.position, n.delay_hours, p.id copy,
       CASE WHEN p.transport_disposition='failed' AND p.last_error_code='outcome-unconfirmed'
@@ -24,6 +24,7 @@ export const welcomeSnapshot = (anchor: string, source: string) => `
       AND json_extract(choice.detail_json,'$.business')=k.business
     JOIN agent_door_audit activation ON activation.id=w.decision_id AND activation.agent=?8
       AND json_extract(activation.row,'$.sponsor.id')=?7 AND json_extract(activation.row,'$.consent')=?9
+      AND json_extract(activation.row,'$.door')='mcp' AND json_extract(activation.row,'$.client_id')=?
       AND json_extract(activation.row,'$.tool')='mango.flows.activate'
       AND json_extract(activation.row,'$.outcome')='done'
       AND json_extract(activation.row,'$.resource.kind')='flow-revision'

@@ -555,35 +555,52 @@ clients and reopen only reconciled paths with owner approval. Follow
 
 ### Undo and return for private welcome timing
 
-The [reader timing check](docs/agents.md#check-one-reader-against-a-welcome-step)
-adds a sensitive read and an owner reference route without a migration.
-Keep all existing grants, including `confirmations:read`, separate. Require
-matching signed settings before policy and explicit `welcome:read` access.
-Check the native owner, agent, client and consent.
-Neither a fresh pair nor an approval can revive withdrawn authority.
-Keep the exact policy input and audit dependencies, rer 0.2.265, the
-restore bridge and the existing 0093 repair before 0127. Follow the
-[lost-response checks](#a-lost-newsletter-or-welcome-response) even if
-no matching copy is visible under this consent. This read leaves signup
-pages, schedules and limits unchanged.
+The [named reader handoff](docs/agents.md#delegate-known-readers-once)
+requires additive migration `0131_welcome_readers.sql` after unchanged
+0130. Leave 0128 and 0129 reserved. Drain earlier Workers before enabling
+the new PUT. The migration starts empty and converts no pairs, approvals,
+flow limits or Business scopes. Require matching signed settings before
+policy, the paired native owner and explicit `welcome:read`. Each read
+checks the same installation, Business, sponsor, agent, client, consent,
+newsletter sender, destination, original consent and activation.
+Missing activation provenance stays unknown. Retired series can retain
+history. A retired credential cannot collect it.
 
-For a local code undo retain the exact 0.5.38 parent `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`
-and both matched builds. Block reads and issuance externally, stop admission,
-settle outstanding approvals and reviews, withdraw access, discard pairs
-and apply the [0.5.39 recovery checks](#recovery-for-v0539).
-Keep a private backup and the matching erasure journal. The parent lacks this
-read and can still dispatch work. Keep only an explicitly reviewed native
-inspection open. Never use this local exercise as hosted recovery authority.
-Follow [Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+To end a task, [withdraw the selection](docs/agents.md#replace-or-withdraw-the-selection)
+and withdraw Business access. A replacement rotates the reference.
+The local `welcome_readers` rows link positions to native records and
+are excluded from portable archives. Erasure cascades through the
+consent and address links. A `welcome.readers` setting event records
+the owner, time, scoped manager digest and count (zero on withdrawal).
+Keep that audit marker. It closes the old pair path for that manager.
+Stop clears selections. Neither a restart nor a policy approval reissues
+a reference. Check the [lost-response procedure](#a-lost-newsletter-or-welcome-response)
+even if the read has no matching history.
 
-Return the candidate with its matched manifest, documentation, deployment
-spec and source lock. Complete [withdrawal and epoch advance](#recovery-for-v0539). Keep the same storage, receipts, frozen audiences,
-retirements, restrictions, erasure records, signup pages, queues and audit.
-Do not rewind, replay, reauthorize automatically or widen another grant.
-Verify that old instances have drained, histories agree and withdrawals,
-Pause and Stop still hold before admitting traffic. Recheck discovery,
-authority and native references. Require a new pair for a new task. A code
-switch alone cannot revoke an unexpired reference.
+For a local code undo to `e00c5f2c51aa057161744845893bc5d990a428c2`,
+retain both matched builds and the current private backup and erasure
+journal. Apply the [0.5.39 recovery checks](#recovery-for-v0539).
+Isolate every ingress and origin, including MCP, native issuance, settings,
+approvals, retries and background activity. Drain workers and reconcile
+pending activity. Withdraw selections and affected Business consents,
+retire access and discard references before switching. Verify zero rows
+in `welcome_readers`. Keep storage through 0131. The older Worker still
+understands pairs and can dispatch. It cannot enforce the new selection
+or its withdrawal marker. Permit only reviewed native inspection while
+isolated. Follow [Hosted Worker recovery](#hosted-worker-recovery) for any
+hosted action.
+
+Return the matched candidate, manifest, deployment spec, documentation
+and source lock together. After every restore or return, repeat withdrawal
+and the [trace epoch procedure](#recovery-for-v0539) before admitting
+traffic. Keep current data, erasures, restrictions, retirements, receipts,
+queues, schedules, limits, audit and Stop. Never rewind or replay.
+Verify a single serving version, foreign keys, empty reader selections,
+signed authority, withdrawals and refused old collections. Require a
+new deliberate delegation under fresh authority before resuming.
+For the earlier single-reader release, the original local undo target
+was `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`, which lacks this read.
+Keep rer 0.2.265, the restore bridge and the existing 0093 repair before 0127.
 
 ### Paired reads and isolated return to v0.5.36
 

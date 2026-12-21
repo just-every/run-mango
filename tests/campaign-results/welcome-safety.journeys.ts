@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fresh, newsletter } from './agent-newsletter'
 import { advance, control, enable, limits, messages, preview, report, save, start } from './welcome'
-import { welcomeFirst, welcomeReader } from './welcome-frequency'
+import { separateReference, welcomeFirst, welcomeReaders } from './welcome-frequency'
 
 test('[FLOW-009] opt-out, provider suppression and erasure between steps exit the series', async () => {
   await newsletter([],async site=>{
@@ -19,14 +19,21 @@ test('[FLOW-009] opt-out, provider suppression and erasure between steps exit th
     const sends = site.marketing()
     expect(sends.some(send=>send.to===readers[3])).toBe(false)
     await site.tick()
-    const complaint = await welcomeReader(site,readers[1])
-    const preference = await complaint.reference('preference')
-    const erased = await welcomeReader(site,readers[2])
+    const preference = await separateReference(site,readers[1],'preference')
+    const [leaving,complaint,erased] = await welcomeReaders(site,readers.slice(0,3))
+    expect((await complaint.snapshot()).copies[0]).toMatchObject({attempts:1,disposition:'accepted'})
     expect((await erased.snapshot()).copies[0]).toMatchObject({attempts:1,disposition:'accepted'})
     await site.optOut(readers[0])
     await site.notify(sends.find(s=>s.to===readers[1]),['spamreport'])
     const occurred = new Date(Math.floor(sends.find(s=>s.to===readers[1]).at/1000)*1000).toISOString()
-    expect((await complaint.snapshot()).copies[0]).toMatchObject({complained_at:occurred,delivered_at:null,attempts:1})
+    // Consent loss now withholds even the previously visible copy history.
+    expect(await leaving.snapshot()).toEqual({status:'unavailable'})
+    expect(await complaint.snapshot()).toEqual({status:'unavailable'})
+    expect((await erased.snapshot()).copies[0]).toMatchObject({attempts:1,disposition:'accepted'})
+    const db = await site.database('DB')
+    const copy = await db.prepare('SELECT complained_at,delivered_at,attempt_count FROM recipient_steps WHERE destination=? AND attempt_count=1')
+      .bind(readers[1]).first()
+    expect(copy).toMatchObject({complained_at:Date.parse(occurred),delivered_at:null,attempt_count:1})
     expect((await site.tool('mango.subscribers.preference',preference,'preferences:read')).suppression)
       .toEqual({source:'email_suppression',at:occurred})
     const {contacts} = await site.api('/api/contacts/search?address='+encodeURIComponent(readers[2]))
@@ -35,12 +42,16 @@ test('[FLOW-009] opt-out, provider suppression and erasure between steps exit th
     expect(receipt.state).toBe('complete')
     await site.reopen()
     expect(await erased.snapshot()).toEqual({status:'unavailable'})
+    expect(await (await site.database('DB')).prepare('SELECT count(*) n FROM welcome_readers').first('n')).toBe(0)
     await advance(site)
     await site.tick()
     await expect.poll(async ()=>(await read()).steps,{timeout:20000}).toMatchObject([
       {accepted:3,complained:1},{skipped:3,queued:0,erased:1,permission_exits:2},
     ])
-    expect((await complaint.snapshot()).copies[1]).toMatchObject({disposition:'skipped',attempts:0,provider_accepted_at:null})
+    expect(await complaint.snapshot()).toEqual({status:'unavailable'})
+    const next = await (await site.database('DB')).prepare('SELECT transport_disposition,attempt_count,provider_accepted_at FROM recipient_steps WHERE destination=? AND attempt_count=0')
+      .bind(readers[1]).first()
+    expect(next).toMatchObject({transport_disposition:'skipped',attempt_count:0,provider_accepted_at:null})
     expect(site.marketing()).toHaveLength(3)
   })
 })
@@ -59,7 +70,7 @@ test('[FLOW-010][AUD-005] uncertain transport survives retirement, late signed f
     await site.tick()
     await expect.poll(async ()=>(await read()).steps[0],{timeout:30000}).toMatchObject({handoff_unknown:1,accepted:0})
     await expect.poll(()=>site.marketing().length).toBe(1)
-    const {snapshot} = await welcomeReader(site,email)
+    const [{snapshot}] = await welcomeReaders(site,[email])
     expect((await snapshot()).copies[0]).toMatchObject({run_state:'live',disposition:'handoff-unknown',
       attempts:1,provider_accepted_at:null,delivered_at:null})
     expect(await control(site,revision_id,1,'retire')).toMatchObject({applied:true})

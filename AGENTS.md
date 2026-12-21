@@ -211,7 +211,8 @@ Use `mango.issues.cancel` with `campaigns:cancel` for your own schedule.
 Check the exact revision and reconcile handoffs before a correction.
 For a [held newsletter and welcome review](docs/agents.md#review-a-held-newsletter-alongside-welcome-mail)
 use the separate `mango.subscribers.welcome` read with `welcome:read` and
-fresh owner welcome references. Never join the results or infer permission.
+the owner’s `welcome_ref` and one original reader position. Reuse the
+delegation for later checks. Never join the results or infer permission.
 For a [welcome series](docs/agents.md#manage-a-welcome-series), use
 `mango.flows.draft`, `preview`, `activate`, `report` and `pause` under the
 separate flow scopes and owner limits. Check the exact version, tracking

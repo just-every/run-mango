@@ -5,8 +5,8 @@ import { queueInstallation } from './agent-queues.mjs';
 
 export const name = 'mango.subscribers.preference', scope = 'preferences:read';
 export const at = Date.UTC(2026, 8, 1);
-export async function site(t) {
-  const installation = await queueInstallation(t);
+export async function site(t, options) {
+  const installation = await queueInstallation(t, options);
   const { protocol: c, database } = installation;
   const db = await database();
   await c.adopt(autonomousPolicy());
@@ -29,7 +29,7 @@ export async function site(t) {
     assert.ok(Date.parse(expires_at) > Date.now());
     return { subscriber_ref, list_ref };
   };
-  const add = async (id, confirmed = at) => {
+  const seed = async (id, confirmed = at) => {
     const email = id + '@example.test';
     await db.batch([
       db.prepare(`INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at)
@@ -43,9 +43,9 @@ export async function site(t) {
         VALUES (?,?,'email',?,?,'Bulletin','weekly','US','import','private-source','private-text','v1',?,1,?,?,?)`)
         .bind(sender === 'Orchard' ? id : id + '-second', id, email, sender, at, confirmed, at, at)),
     ]);
-    return pair(id);
   };
-  return { ...installation, c, grant, list, call, read, path, pair, add };
+  const add = async (id, confirmed) => { await seed(id, confirmed); return pair(id); };
+  return { ...installation, seed, c, grant, list, call, read, path, pair, add };
 }
 
 export function privateFree(value, pair) {
