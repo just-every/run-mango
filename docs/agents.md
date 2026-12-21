@@ -15,6 +15,24 @@ request fresh access through `rer business call app.access` for the same
 installation and needed scopes. Stop on denial or revocation. Never issue
 your own grant, extend expiry or substitute an owner session.
 
+## Check a policy limit
+
+Reload open `/agents` tabs after the Worker update. A local owner can
+edit the policy document there. For a paired installation use Business.
+Check the original JSON in the editor and at the signer before parsing,
+displaying, hashing or sending it. An old client can round first. Mango
+cannot recover those digits or infer monetary units from the receipt.
+
+Use exact nonnegative safe integers in the existing units and currency.
+For example, a money rule with `"seed":"mango"` and
+`"max_per_day":{"amount":250e-1,"currency":"USD"}` means exactly 25
+in those units. The same check applies to `max.amount`. Duplicate decoded
+names and fractions that round to an integer fail. On a refusal check
+the indicated field against the original record. Keep affected approvals,
+actions and paid reads on hold while the owner resolves any doubt.
+Do not round, convert, reissue or retry to get a decision. A policy
+receipt confirms adoption only. Native checks and consent still apply.
+
 ## Available tools
 
 Use `tools/list` with the current Business credential. Mango checks the

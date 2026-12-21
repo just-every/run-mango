@@ -331,6 +331,37 @@ facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
 
+### Exact policy input and isolated undo
+
+Rebuild the Worker with the three [policy input files](src/vendor/base/agent-door/ADOPTING.md#preserve-exact-policy-limits)
+together. No CLI, schema, accounting or unit change is needed. Reload all
+open editors. Verify original text at every client and signer as described
+in [Check a policy limit](docs/agents.md#check-a-policy-limit). An earlier
+client may already have rounded a number or discarded a duplicate. A
+valid signature cannot prove what the owner originally entered.
+
+Hold affected approvals, actions and paid reads until the owner reconciles
+the original limits, currency, usage, signed revision and adoption receipt.
+Keep original evidence private. Never convert, round, reissue, widen
+authority or replay work. For paired installations keep signed settings
+before policy and the identity and sequence checks below.
+
+Before undo, drain requests, schedulers, retries and consumers. Isolate
+at every ingress and the origin outside the Worker. Pause and Stop alone
+cannot protect policy intake on an older build. Keep a protected backup.
+Return only the matched parent Worker, configuration, copy records and
+source lock under isolation. Allow only reviewed native inspection.
+Block editor and policy traffic, MCP, approvals and background work.
+Retain current D1, assets, settings, Stop, heads, withdrawals, exclusions,
+erasures, queues, history, usage and receipts. Never rewind storage.
+
+Drain that build before restoring the fixed set together. Verify a single
+serving version, pairing, native authority, withdrawals, Pause and Stop,
+the same head and original receipts and charges. Repeat the [local
+checks](VERIFYING.md#exact-policy-intake) on disposable data. Reload
+clients and reopen only reconciled paths with owner approval. Follow
+[Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+
 ### Paired reads and isolated return to v0.5.36
 
 Keep affected reads private at the origin and every ingress, even under

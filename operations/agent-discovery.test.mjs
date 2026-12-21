@@ -4,6 +4,7 @@ import { accessToken, autonomousPolicy, policyEnvelope } from '../src/vendor/bas
 import { errorCode } from '../src/vendor/base/agent-door/conformance/protocol.mjs';
 import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople } from '../src/vendor/base/agent-door/index.ts';
 import { setupStatus } from '../src/core/features/agent-door/setup-status.ts';
+import { checkPolicyInputs } from './agent-policy-input.mjs';
 import { queueInstallation } from './fixtures/agent-queues.mjs';
 
 const schedule = 'mango.issues.schedule', delegate = 'mango.issues.delegate';
@@ -105,6 +106,7 @@ test('the built Worker rechecks owner choices and the sponsor of the same Busine
   assert.equal((await records()).commitments, 0);
   assert.equal((await records()).steps, 0);
   await checkSettingsAndPause(t);
+  await checkPolicyInputs(t);
 });
 
 // Mango declares only core capabilities. Exercise the recorded module's SSE

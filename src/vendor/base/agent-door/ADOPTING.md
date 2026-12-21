@@ -181,6 +181,34 @@ Preserve local adaptations. To undo, restore the previous files, guide and
 copy record together. Old labels can overstate completion. No database
 restore or replay is needed.
 
+## Preserve exact policy limits
+
+Refresh `policy-store.ts`, `policy-input.ts` and `page-style.ts` together
+and rebuild the Worker. No migration is needed for this change. Reload
+open policy editors before saving. Installing the CLI alone leaves the
+Worker unchanged.
+
+Keep the original JSON through local editing and signed delivery. The
+door checks for duplicate member names after decoding escapes. Each
+numeric limit must represent a nonnegative safe integer exactly. For
+example, `250e-1` and `25` give the same canonical amount. A fraction
+that rounds to 25 fails even when the revision digest matches 25.
+The adoption receipt still identifies the entire original compact JWS.
+
+Check the original input at every editor and signer before showing a
+limit, calculating a digest or serializing the document. A receiver
+cannot recover digits lost upstream or establish the units of an old
+limit from a digest. Keep custom monetary units and accounting together
+when adapting this check.
+
+On a disposable store, try both `max.amount` and `max_per_day.amount`
+through the local editor and signed delivery. Use a seed for daily
+limits. A rejected change must leave the current policy in place.
+If its source is uncertain, isolate affected reads and writes while
+reconciling the original records. To undo, restore the prior Worker
+and matching copy records together in isolation. Keep the store,
+withdrawals, usage and receipts intact.
+
 ## Display money on reviews and approvals
 
 For older copies, check that `pages.ts` displays both policy facts and the

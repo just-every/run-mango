@@ -16,7 +16,7 @@ const miniflare = createRequire(require.resolve('wrangler/package.json'))('minif
 
 // The conformance host deliberately excludes protocol tables from fixture writes.
 // Use a disposable D1 of our own for the other people's synthetic queue history.
-export async function queueInstallation(t, { through = '9999' } = {}) {
+export async function queueInstallation(t, { through = '9999', localPolicy = false } = {}) {
   const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'));
   const claim = JSON.parse(await readFile('rer-setup.json', 'utf8')).steps.find(step => step.type === 'owner-claim');
   const [native] = await verificationSponsors(process.cwd(), surface.verification);
@@ -37,6 +37,7 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
         const target = new URL(url.pathname + url.search, '${origin}');
         const forwarded = new Request(target, request);
         forwarded.headers.set('Host', target.host);
+        if (env.LOCAL_EDITOR && request.headers.get('Origin') === url.origin) forwarded.headers.set('Origin', target.origin);
         return env.APP.fetch(forwarded);
       } }`,
     }, { name: 'app',
@@ -51,7 +52,7 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
       outboundService() { outbound++; throw new Error('Unexpected outbound request'); },
     }],
   };
-  const options = miniflare.convertV4MiniflareOptions(fixture);
+  let options = miniflare.convertV4MiniflareOptions(fixture);
   const worker = new miniflare.Miniflare(options);
   t.after(async () => {
     await worker.dispose();
@@ -88,7 +89,15 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
     });
     assert.equal((await response.json()).rev, rev);
   }
-  await applySettings(1);
+  if (localPolicy) {
+    // Retain the authenticated native owner, with no paired Business bindings.
+    fixture.workers[0].bindings = { LOCAL_EDITOR: true };
+    const app = fixture.workers[1];
+    app.bindings = Object.fromEntries(Object.entries(app.bindings).filter(([name]) =>
+      !name.startsWith('RER_OWNER_CLAIM_') && name !== 'RER_BUSINESS_TRUST'));
+    options = miniflare.convertV4MiniflareOptions(fixture);
+    await worker.setOptions(options);
+  } else await applySettings(1);
   // Model retained D1 under a different installation configuration. Both
   // settings deliveries go through the signed receiver at increasing revisions.
   async function mismatchedSettings(rev) {
@@ -120,7 +129,7 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
   }
   const destinationHash = destination => createHash('sha256')
     .update(salt + ':' + destination).digest('hex');
-  return { protocol, database, applySettings, mismatchedSettings, trust, migrate, returnTo, destinationHash, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
+  return { protocol, localOrigin: (await worker.ready).origin, database, applySettings, mismatchedSettings, trust, migrate, returnTo, destinationHash, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
 }
 
 // Change both the sponsor and the named reviewer. A sponsor can read an

@@ -635,3 +635,73 @@ changes between checks, undelivered withdrawals and already dispatched
 responses cannot be recalled. Local tests do not establish hosted timing
 or protection on an older Worker. Follow the
 [isolation and return procedure](OPERATIONS.md#paired-reads-and-isolated-return-to-v0536).
+
+## Exact policy intake
+
+Local evidence recorded at 2026-12-21T09:11:03Z on the direct parent
+`aced785645c01432c243f8eacc640aa8266feb6c` and the rebuilt candidate.
+Retain the clean parent dist separately before rebuilding. Use Node
+22.20.0, pnpm 10.12.4 and the unchanged rer 0.2.265 on both.
+
+Compared public Base `modules/agent-door` at
+`1435e2eb2884e97153e736e4d038c153f3d0a8d8` (#984) with
+`a4296239a5b7a8d19e17061349beafafc770cedb` (#986). The store,
+new input reader and adoption notes are exact. Compared the editor
+against its own `8f6d62fa569828ad87d1a920e490cfd1cd3a4f39` origin.
+Kept all three Mango messages about checking the original request,
+decision and native record. The other adaptations, pairing guard and
+mixed read checks stay in place. Upstream test files stay outside the copy.
+
+Run from Mango with local Chromium and disposable storage. Supply the
+retained dist only to this rehearsal.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run typecheck
+node --test --test-name-pattern='built Worker rechecks' operations/agent-discovery.test.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test operations/agent-policy.rehearsal.mjs
+node scripts/verification/test-budget.mjs
+pnpm run check --profile first-party
+pnpm run integration:check
+node src/base/contract-docs.mjs check
+pnpm run source:check
+git diff --cached --check
+```
+
+For a local owner, PUT this raw body to `/agents/api/policy` with the
+native session and same origin. For a paired installation deliver signed
+settings first. Put the document in the signed envelope with the matching
+canonical revision digest. POST `{"policy":"<compact JWS>"}` to
+`/api/rer/agent-policy`. Keep the actual bytes private.
+
+```json
+{"document":{"schema":"rer-agent-policy/1","catalogue":"rer-agent-classes/1","rules":[
+  {"id":"limit","class":"money","seed":"mango","do":"blocked","max_per_day":{"amount":250e-1,"currency":"USD"}},
+  {"id":"all","class":"*","do":"approval","approver":["sponsor"],"wait":"PT1H"}
+],"reviewers":["sponsor"],"spend":{"none":true}}}
+```
+
+* Both inputs accepted exactly 25 written as `250e-1`, also `0`, `1`
+  and `8589934592` for both `max` and `max_per_day`. Each successful
+  signed response and owner head identified the SHA-256 of the entire
+  original compact JWS.
+* Replace the amount token with `1e-400`, `1.0000000000000000001` or
+  `8589934591.9999999`, or use `"amount":9,"amou\u006et":25`.
+  The isolated parent accepted all four daily examples on both paths
+  (200). The candidate returned 400 `policy_document_invalid` at
+  `$.rules[0].max_per_day.amount` or `$.rules[0].max.amount`, even
+  with a revision digest matching the rounded or last value. No adoption
+  header appeared. The saved document, revision, signed head, prior receipt,
+  events, approvals, calls, usage and audit remained unchanged. The signed
+  check included a pending draft approval.
+* Local Chromium submitted the original textarea bytes inside the document
+  wrapper for all four daily refusals and the exact exponent control.
+  During [isolated undo](OPERATIONS.md#exact-policy-input-and-isolated-undo)
+  the parent served only the designated native inspection. The editor,
+  policy inputs and MCP returned 503 at ingress. On return the signed head
+  matched. Collecting the approved draft with its original idempotency key
+  yielded the same result and receipt with one campaign and one charge.
+
+These synthetic Worker checks cannot establish what an earlier client
+discarded, prove hosted isolation or exercise real signers and providers.
