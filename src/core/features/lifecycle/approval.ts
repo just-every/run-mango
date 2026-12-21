@@ -7,6 +7,7 @@ import { smsPolicyAuthority } from '@/core/features/sms/content';
 import { createTestSender } from './test-send';
 import { createProposalRepository } from '@/core/features/proposals/repository';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
+import { marketingFrequencyWindowMs } from './policies';
 import { evaluateApproval } from './evaluate-approval';
 import { campaignClaimProjection } from '@/core/features/campaigns/campaign-claim-projection';
 import type { ApprovalCheck, LifecycleRepository } from './repository';
@@ -150,7 +151,8 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
         now,
         mailProvider:runtime.platform.config.mailProvider,
         reputationSince:now.getTime()-runtime.platform.config.deliverabilityReportingWindowDays*86400000,
-      reconciliationWindowMs: {
+        emailFrequencyWindowMs: marketingFrequencyWindowMs('email', runtime.platform.config),
+        reconciliationWindowMs: {
           email: checkResult.mailCapabilities.reconciliationWindowMs,
           sms: checkResult.smsCapabilities?.reconciliationWindowMs ?? 0,
         },

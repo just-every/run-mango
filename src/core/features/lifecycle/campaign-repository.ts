@@ -1,3 +1,4 @@
+import { emailFrequencyConflict } from './marketing-history';
 import {savedSenderRevisionGuard} from '../settings/sender-persistence';
 import {approvalPolicyEnabled, campaignDraftForReview, separateCampaignApprover} from '../auth/campaign-approval-policy';
 import {subjectTestEnd, subjectTestSchema} from '@/core/features/campaigns/subject-test';
@@ -247,6 +248,7 @@ export function createCampaignLifecycleRepository(database: Database) {
       schedule: ReturnType<typeof planRecipientLocalSteps>['schedule'];
       audienceSummary?: {incumbentHeldCount?:number;noHistoryCount?:number;dormancyIncludedCount?:number;openOnlyCount?:number;candidateCount: number; exclusions: Record<string, number>; personalisationUsage?: PersonalisationUsage[]};
       now: Date;
+      emailFrequencyWindowMs: number;
       reconciliationWindowMs: Partial<Record<Channel, number>>;
       sourceGeneration?:number;
       mailProvider?:string;
@@ -301,6 +303,8 @@ export function createCampaignLifecycleRepository(database: Database) {
                AND EXISTS(SELECT 1 FROM audience_source_authority WHERE id=1 AND generation=?)
                AND COALESCE((SELECT enabled FROM open_tracking_settings WHERE id=1),0)=?
                AND COALESCE((SELECT generation FROM open_tracking_settings WHERE id=1),0)=?
+               AND ${needsSender ? `NOT EXISTS (SELECT 1 FROM recipient_steps history
+                 WHERE history.contact_id IN (SELECT value FROM json_each(?)) AND ${emailFrequencyConflict})` : '1'}
                AND ${needsSender?reputationGuard('r',input.reputationSince??nowMs-30*86400000):'1'}
                AND ${needsSender?providerHoldGuard(input.mailProvider??'resend','r'):'1'}
                AND ${needsSms?providerHoldGuard('mobile-message','r',"'sms'"):'1'}
@@ -328,6 +332,7 @@ export function createCampaignLifecycleRepository(database: Database) {
           input.sourceGeneration??null,
           Number(input.openTracking.enabled),
           input.openTracking.generation,
+          ...(needsSender ? [JSON.stringify(candidates.filter(c => c.channels.email).map(c => c.contactId)), nowMs, input.emailFrequencyWindowMs] : []),
           Math.max(nowMs,authorityTime),
           ...(input.welcome ? [input.welcome.flowId, agent!.executionId] : agent ? [agent.audienceId, agent.delegationId ?? null, ...installationValues(input.installation), agent.executionId, agent.id, operatorId] : []),
         ),

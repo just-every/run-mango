@@ -6,13 +6,13 @@ import type {LifecycleRuntime} from './types';
 /** The same current source, consent and frequency view drives dispatch and ETA. */
 export function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date) {
   const rules=parseStructuredRules(envelope.inclusionRuleJson,envelope.exclusionRulesJson);
-  return repository.lastMarketingAt(envelope.recipient.contactId,envelope.recipient.channel).then(lastMarketingAt=>runtime.audience.recheckHandoffEligibility({
+  return repository.readMarketingHistory(envelope.recipient.contactId,envelope.recipient.channel).then(history=>runtime.audience.recheckHandoffEligibility({
     campaignId: envelope.recipient.campaignId,
     dormancyPolicyJson:envelope.dormancyPolicyJson,
     preferenceCampaign:envelope.revision,
     contactId:envelope.recipient.contactId,channel:envelope.recipient.channel,sourceTypes:envelope.sourceTypes,
     productIds:rules.ok?productIdsFromRules(rules.inclusion,rules.exclusions):undefined,
     inclusionRule:rules.ok?rules.inclusion:undefined,exclusionRules:rules.ok?rules.exclusions:undefined,
-    now,lastMarketingAt,frequencyWindowMs:marketingFrequencyWindowMs(envelope.recipient.channel,runtime.platform.config),
+    now,...history,frequencyWindowMs:marketingFrequencyWindowMs(envelope.recipient.channel,runtime.platform.config),
   }));
 }

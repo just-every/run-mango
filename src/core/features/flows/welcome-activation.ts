@@ -2,6 +2,7 @@ import type { Platform } from '@/core/shared/platform'
 import type { LifecycleRepository } from '../lifecycle/repository'
 import type { CampaignRevisionSnapshot } from '../lifecycle/types'
 import type { IssueCommitment } from '../lifecycle/issue-commitment'
+import { marketingFrequencyWindowMs } from '../lifecycle/policies'
 import { digestJson } from '../lifecycle/digest'
 import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { latestWelcome, sameManager, validNodes } from './welcome-authority'
@@ -66,6 +67,7 @@ export async function activateWelcome(platform: Platform, repository: LifecycleR
       revisionDigest:await digestJson([plan.digest,revision,snapshot.steps,snapshot.links]),
       operatorId:sponsor, agent, welcome:{flowId:id,batch},
       idempotencyKey:`welcome:${agent.executionId}:${revision.id}`, now:new Date(now),
+      emailFrequencyWindowMs:marketingFrequencyWindowMs('email',platform.config),
       candidates:[], schedule:new Map(), reconciliationWindowMs:{email:reconciliation},
       mailProvider:platform.config.mailProvider,
       reputationSince:now-platform.config.deliverabilityReportingWindowDays*86400000,

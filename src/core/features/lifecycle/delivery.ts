@@ -21,6 +21,7 @@ import { ProviderTransportError } from '@/core/shared/platform';
 
 import { sha256 } from './digest';
 import { parseDeliveryRequest, prepareDeliveryRequest, serializeDeliveryRequest } from './message-renderer';
+import { marketingFrequencyWindowMs } from './policies';
 import {recheckDeliveryEligibility} from './delivery-eligibility';
 
 import type { LifecycleRepository } from './repository';
@@ -218,7 +219,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     const credential = claimed.channel === 'email' ? config.mailProviderApiKey
       : config.modules.sms.enabled ? config.modules.sms.config.providerApiKey : '';
     if (!await repository.markHandoffUnknown(
-      claimed.id, claimed.leaseToken, new Date(), inspection?.lease,
+      claimed.id, claimed.leaseToken, new Date(), marketingFrequencyWindowMs('email', config), inspection?.lease,
       claimed.outboundRequestJson ?? serializeDeliveryRequest(request), capabilities.provider,
       capabilities.reconciliationWindowMs, Date.now() - config.deliverabilityReportingWindowDays * 86400000,
       await sha256(`${config.contactHashSalt}:${request.to}`), finalEligibility.sourceGeneration,
@@ -230,6 +231,15 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       if (await agentHold(claimed.revisionId, claimed.channel, new Date())) {
         await repository.deferRecipient(claimed.id, claimed.leaseToken, new Date(Date.now()+60000), 'agent-authority', new Date());
         return 'agent-hold';
+      }
+      // If another email won the race, record the live exclusion. Do not
+      // turn a frequency exit into an authority retry.
+      if (claimed.channel === 'email') {
+        const current = await recheck(beforeClaim, new Date());
+        if (!current.eligible && (current.reason === 'frequency-window' || current.reason === 'recipient-frequency-window')) {
+          await handleIneligible(current);
+          return;
+        }
       }
       await repository.deferRecipient(claimed.id, claimed.leaseToken,
         new Date(Date.now() + runtime.platform.config.providerReconciliationIntervalMinutes * 60_000),

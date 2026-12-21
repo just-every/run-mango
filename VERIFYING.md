@@ -172,6 +172,98 @@ These local observations cannot prove hosted isolation, inbox delivery,
 a visitor's identity, real provider behavior or what an upstream client
 discarded. The 24-hour expiry is checked at issuance without waiting a day.
 
+## Newsletter and welcome frequency
+
+Local drill at 2026-12-21T10:02:17Z (`date -u`). Fetched and checked the following
+parents before building with Node 22.20.0, pnpm 10.12.4 and rer 0.2.265.
+
+- Signed 0.5.37 is `aced785645c01432c243f8eacc640aa8266feb6c`. Keep its
+  complete dist outside the candidate checkout.
+- The policy intake child `8bc24c7c45c48ff76a2ae76cc08cefa2a0318343`
+  leads to the evidence parent `89781a98d2aa577aa12b0a930ee5d7bd099eaa9d`.
+- Only the frequency work from `ca4d35bd1b12a7aef46452acdd4aa8f84357cb8e`
+  on signed .37 belongs on that evidence parent. Keep its policy, audit,
+  confirmation and restore files intact, along with the release metadata.
+
+Apply the original frequency journeys to the built evidence parent for
+the negative control. Repeat on the rebuilt candidate. Set the saved
+dist only for the compatibility commands.
+
+```sh
+corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts welcome-safety.journeys.ts --workers=2 -g 'ordinary campaign|uncertain transport'
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed37/dist corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts -g 'ordinary campaign'
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed37/dist corepack pnpm@10.12.4 run test:campaign-results agent-confirmation.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed37/dist node --test --test-concurrency=1 operations/agent-policy.rehearsal.mjs operations/agent-preference-authority.test.mjs operations/agent-discovery.test.mjs
+```
+
+Use disposable installations with signed settings before policy, public
+signup confirmation, native owner requests, MCP, Cron and both queues.
+The sealed loopback edge records the request and drops the response.
+Before any signed event, require a released lease, one attempt, no facts
+and null handoff, acceptance and delivery times.
+
+1. Pause the series with `mango.flows.pause`, confirm three readers and
+   call `mango.issues.schedule` on the saved review. Two responses were
+   lost and one request got a definite 400. Post a signed `processed` for
+   one loss. Restart, preview and resume. The evidence parent sent a
+   welcome to the unresolved reader too. The candidate sent only to the
+   refused reader and recorded two frequency exits. A duplicate acceptance
+   for the other loss left both exits closed. Cancelling an untouched
+   future approval consumed no frequency.
+2. Pause an approved two-reader issue and lose a welcome response. Call
+   `mango.issues.review` on a later draft during the request and after
+   restart. The parent sent the approved issue to both. The candidate
+   counted one eligible, refused the stale review and froze one on fresh
+   approval. Resuming the original issue kept two at approval, one eligible
+   at dispatch and one recorded acceptance. A late signed acceptance
+   changed only the welcome. Its occurrence preceded observation and
+   neither handoff nor delivery was inferred.
+3. Release both jobs together and invoke two scheduler callbacks. Check
+   for one attempt and one terminal frequency skip. Age only synthetic
+   attempt and deadline clocks past lookup and restart. Review still
+   excludes. A signed delivery from two days earlier restores eligibility
+   until the reader selects seven days via the preference page.
+
+Email policy currently returns 24 hours. Approval and final writes bind
+the same runtime value as the checks around claim and apply the longer
+reader interval. On populated D1 the shared SQL predicate excludes one
+millisecond before the limit and permits equality. Also bind 48 hours,
+then compare seven days against shorter and longer windows. These are
+predicate checks. There is no new owner setting. The journeys cannot
+time HTTP to one millisecond, force every D1 interleaving or establish
+live provider behavior, capacity or hosted isolation.
+
+### Retained .37 inspection
+
+In `welcome-history.ts`, age an accepted issue by two days. Approve
+another issue through the sponsor and lose that response. On the same
+storage switch to the candidate or restart it. The older timestamp
+cannot conceal the loss at review or on welcome dispatch. Verify a
+frequency exit followed by an earlier-step exit. Settle the original
+issue with signed events, withdraw welcome limits and require no queued
+or unknown steps and no unretired runs. Hold both queues. Inspect only
+the owner's eligibility result on .37. Return to the candidate and
+compare step clocks, approvals, facts, costs, calls, usage and audit
+before releasing. Collect the exact sponsor receipt and confirm just
+two original issue requests across the drill.
+
+Separately, the stopped authority and policy rehearsals enforce an
+external ingress allowlist on .37. Only the named native inspection
+passes. Check 503 on blocked traffic, unchanged signed heads and retained
+evidence, withdrawal and Stop. Repeat both signup surfaces and the
+[original editor and Worker input checks](#exact-policy-intake).
+The two negative controls failed on the evidence parent with the extra
+edge requests described above. Both passed on the candidate, including
+the retained run. The focused signup, authority, receipt, suppression,
+erasure, spending and frozen audience journeys passed. The budget runner
+listed 185 Playwright cases and ran 15 Node tests (200/200). The extra
+frequency scenarios share the existing frequency and uncertainty journeys.
+
+Online compatibility probes and switching forward with an unresolved
+send are for synthetic storage only. For actual recovery follow
+[operator reconciliation](OPERATIONS.md#a-lost-newsletter-or-welcome-response).
+Never replay work, widen access or rewind storage.
+
 ## Delegated welcome and retained Worker return
 
 Use Node 22.20.0 and pnpm 10.12.4. Install frozen and build with

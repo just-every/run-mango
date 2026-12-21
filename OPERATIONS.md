@@ -263,6 +263,55 @@ returns counts only.
   A passing check can still lead to a refusal or an uncertain outcome.
   Provider evidence can arrive later.
 
+### A lost newsletter or welcome response
+
+1. Check the original issue revision or welcome run and the provider used
+   for that attempt. A passed dispatch check or a started request can
+   coexist with zero recorded acceptances and zero deliveries. A lost
+   response can mean the provider took the message. Never retry it, change
+   providers or make a replacement send to find out.
+2. Check signed events and the original connection's supported lookup.
+   Preserve receipts, request identities, clocks, consent and suppression
+   records. A matching acceptance can arrive after delivery. Either can
+   arrive after cancellation or retirement. Leave missing times unknown.
+   Escalate gaps to the owner and keep unresolved work isolated. Never
+   manufacture a timestamp, clear a fence or edit a recipient row.
+3. For the same retained contact, newsletter review and both dispatch
+   paths exclude an unresolved email with no known occurrence. This
+   includes an expired lookup marked `outcome-unconfirmed`. The 24-hour
+   window, campaign expiry and provider lookup deadline cannot clear that
+   uncertainty. A definite refusal without submission leaves no such
+   reservation. A recorded handoff, provider acceptance or delivery
+   supplies the occurrence in that order of preference. Apply the ordinary
+   window and any longer reader interval from that occurrence. A 202
+   without a message ID can record acceptance while tracking remains
+   uncertain. Only separate delivery evidence confirms delivery.
+4. Recheck the original counts. For an issue frozen at two, one frequency
+   exit and one eligible reader give `atDispatch: 1` and one `other`
+   exclusion. The welcome report counts a frequency exit under
+   `frequency_exits`. Neither proves an acceptance. Late facts update the
+   original step only. Never expand a frozen audience or reopen an exit.
+   A new review still needs current permission and all existing approvals.
+
+Protection uses retained email steps under the same contact ID. It cannot
+recover missing attempts, link erased identities or see sends outside Mango.
+After a merge it sees nonqueued steps moved to the survivor. It cannot
+associate rows still under another ID by comparing destinations. Counts
+alone cannot identify the affected readers. Do not combine private
+reports to reconstruct them.
+
+Before any Worker change follow [hosted recovery](#hosted-worker-recovery)
+and [isolated undo](#exact-policy-input-and-isolated-undo). Earlier builds
+including the signed .37 Worker can miss an unknown send. Never mix writers.
+Keep ingress, agent reads, Cron, dispatch and both queue consumers isolated
+through undo and return. If uncertainty remains, stop on the serving build.
+Keep the matching rer 0.2.265 and restore bridge. Preserve current storage
+through 0127, including 0093’s unsubscribe field, original receipts and all
+authority and erasure history. Keep signup evidence private and withdraw
+confirmation access before undo. Stop alone cannot isolate an older build.
+Recheck the ledger and retirements on the matched return build before
+controlled reopening. Never replay, expand scope or rewind storage.
+
 ### Migration and Worker return
 
 Back up the stopped installation and apply migrations in order through
