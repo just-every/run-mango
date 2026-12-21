@@ -19,6 +19,7 @@ import { readParams } from '@/core/api/input';
 import { readJson } from '@/core/api/input';
 
 import type { createAudienceService } from './service';
+import { welcomeReaderLimit } from './welcome-readers';
 import { readContactTimeline } from './contact-timeline';
 import { isIanaTimeZone } from '@/core/features/lifecycle/schedule';
 import { recordActivity } from '@/core/features/auth/activity-record';
@@ -72,7 +73,7 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     if (owner.role !== 'owner' || !installation) return context.json({ error: 'forbidden' }, 403);
     const selection = z.object({
       sender: z.string().min(1).max(200),
-      readers: z.array(z.string().trim().toLowerCase().max(320).email()).min(1).max(100)
+      readers: z.array(z.string().trim().toLowerCase().max(320).email()).min(1).max(welcomeReaderLimit)
         .refine(values => new Set(values).size === values.length),
     }).strict().nullable();
     const input = manager.extend({ selection }).safeParse(await context.req.json().catch(() => null));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { autonomousPolicy, heldPolicy } from '../../src/vendor/base/agent-door/conformance/crypto.mjs';
 import { revocableAccess } from './agent-queues.mjs';
-import { checkStores, site, withheld as checkWithheld } from './preferences.mjs';
+import { at, checkStores, site, withheld as checkWithheld } from './preferences.mjs';
 
 const tool = 'mango.subscribers.welcome', scope = 'welcome:read';
 const readers = ['private-reader', 'other-reader'];
@@ -191,6 +191,8 @@ export async function checkWelcomeOverlap(t) {
   assert.deepEqual(await list(access), [tool]);
   const [welcome] = (await c.mcp('tools/list', {}, access)).result.tools;
   assert.deepEqual(welcome.inputSchema.required, ['welcome_ref', 'position']);
+  assert.deepEqual(welcome.inputSchema.properties.position, { type: 'integer', minimum: 1, maximum: 4000 });
+  assert.equal(welcome.outputSchema.oneOf.find(schema => schema.properties.copies).properties.copies.maxItems, 100);
   assert.equal(welcome.annotations.readOnlyHint, true);
   assert.deepEqual(welcome._meta['com.runeditrun/classes'], ['sensitive']);
   const call = (args, options = {}) => c.tool(tool, args, { ...access, ...options });
@@ -406,14 +408,34 @@ export async function checkWelcomeOverlap(t) {
   }
 }
 
+// Fill the selection in three set writes. Only the three marked positions
+// have welcome history. The unselected control also has a recorded copy.
+async function fullSelection(db) {
+  const ids = Array.from({ length: 3997 }, (_, i) => 'bulk-' + i);
+  const insert = sql => db.prepare(sql + ' FROM json_each(?1)').bind(JSON.stringify(ids), at);
+  await db.batch([
+    insert(`INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at)
+      SELECT value,value||'@example.test','Private Reader','subscribed','non-subscribed',?2,?2`),
+    insert(`INSERT INTO contact_email_addresses(id,contact_id,email,channel_status,created_at,updated_at)
+      SELECT value,value,value||'@example.test','subscribed',?2,?2`),
+    insert(`INSERT INTO consent_evidence(id,contact_id,channel,destination,brand_or_legal_sender,message_category,
+      frequency_disclosure,destination_jurisdiction,capture_method,capture_source,consent_text,consent_version,
+      occurred_at,confirmation_required,confirmed_at,created_at,updated_at)
+      SELECT value,value,'email',value||'@example.test','Orchard','newsletter','weekly','US','import',
+        'private-source','private-text','v1',?2,1,?2,?2,?2`),
+  ]);
+  const ordered = [readers[0], ...ids.slice(0, 98), 'boundary', readers[1], ...ids.slice(98)];
+  return { ...selection, readers: ordered.map(id => id + '@example.test') };
+}
+
 async function checkNamedReaders(t) {
   const { c, seed, database, grant, path, pair: preferencePair, destinationHash, migrate, restart, stop } =
     await site(t, { through: '0127' });
   const start = Date.now() + 60000;
-  const members = [...readers, 'unnamed'];
+  const members = [...readers, 'unnamed', 'boundary'];
   for (const id of members) await seed(id);
   await seed('pending', null);
-  await populate(await database(), c, start, { offsets: [15000, 75000, 45000], members });
+  await populate(await database(), c, start, { offsets: [15000, 75000, 45000, 90000], members });
   await migrate('0130');
   await migrate('0131');
   const pairPath = path('unnamed').replace('preference-reference', 'welcome-reference');
@@ -427,7 +449,7 @@ async function checkNamedReaders(t) {
     const answer = await call(args, options);
     assert.equal(answer.result?.isError, false);
     const result = answer.result.structuredContent;
-    assert.ok(![...members, '@', 'Orchard', 'welcome_ref', '"position"', 'current-', 'activation-', args.welcome_ref]
+    assert.ok(![...members, '@', 'bulk-', 'Orchard', 'welcome_ref', '"position"', '"readers"', 'current-', 'activation-', args.welcome_ref]
       .filter(Boolean).some(value => JSON.stringify(result).includes(value)), 'private welcome field escaped');
     return result;
   };
@@ -437,9 +459,45 @@ async function checkNamedReaders(t) {
   withheld(await call(pair), pair, 'invalid_arguments');
   assert.equal(await (await database()).prepare('SELECT count(*) n FROM agent_door_approvals').first('n'), 0);
   await c.adopt(autonomousPolicy());
+  const due = async args => (await read(args)).copies[1].due_at;
+
+  const store = await database();
+  const full = await fullSelection(store);
+  const large = await delegate(c, full);
+  const clocks = () => Promise.all([1, 100, 101].map(position => due(large(position))));
+  const expected = [15000, 90000, 75000].map(offset => iso(start + offset));
+  assert.deepEqual(await clocks(), expected);
+  assert.equal(await due(large(1)), expected[0]);
+  assert.equal((await read(large(4000))).history, 'unknown');
+  withheld(await call(large(4001)), large(4001), 'invalid_arguments');
+
+  // Reject even a bad final element without auditing or replacing the prefix.
+  for (const [batch, status] of [
+    [[...full.readers, 'unnamed@example.test'], 400],
+    [[...full.readers.slice(0, -1), ' PRIVATE-READER@example.test '], 400],
+    [[...full.readers.slice(0, -1), 'pending@example.test'], 404],
+  ]) assert.equal((await c.personRequest(route, delegation(c, { ...full, readers: batch }))).status, status);
+  assert.deepEqual(await clocks(), expected);
+  assert.equal((await read(large(4000))).history, 'unknown');
+  assert.equal(await store.prepare('SELECT count(*) n FROM welcome_readers').first('n'), 4000);
+
+  await store.prepare("INSERT INTO subscriber_topic_opt_outs VALUES ('boundary','Orchard','newsletter',1)").run();
+  await store.prepare("DELETE FROM subscriber_topic_opt_outs WHERE contact_id='boundary'").run();
+  await unavailable(large(100));
+  assert.equal(await due(large(101)), expected[2]);
+  const single = await delegate(c, { ...selection, readers: [selection.readers[1]] });
+  for (const position of [1, 100, 101, 4000]) await unavailable(large(position));
+  assert.equal(await due(single(1)), expected[2]);
+  const withdrawal = await c.personRequest(route, delegation(c, null));
+  assert.equal(withdrawal.status, 200);
+  assert.deepEqual(await withdrawal.json(), { withdrawn: true });
+  await unavailable(single(1));
+  const audit = await store.prepare(`SELECT detail_json FROM lifecycle_audit_entries
+    WHERE action='welcome.readers' ORDER BY rowid`).all();
+  assert.deepEqual(audit.results.map(row => JSON.parse(row.detail_json)), [{ readers: 4000 }, { readers: 1 }, { readers: 0 }]);
+
   const select = await delegate(c);
   const a = select(1), b = select(2);
-  const due = async args => (await read(args)).copies[1].due_at;
   assert.equal(await due(a), iso(start + 15000));
   assert.equal(await due(b), iso(start + 75000));
   await unavailable(select(3));
@@ -548,7 +606,7 @@ async function checkNamedReaders(t) {
   withheld(await call(current(2), last), final, 'unauthenticated');
   withheld(await call(current(2)), final, 'unauthenticated');
   assert.equal(await (await database()).prepare('SELECT count(*) n FROM welcome_readers').first('n'), 0);
-  for (const ref of [renewed, third, current]) await checkStores(await database(), secretOf(ref(1)), tool);
+  for (const ref of [large, single, renewed, third, current]) await checkStores(await database(), secretOf(ref(1)), tool);
 }
 
 // A separate, fully settled store for the signed .38 inspection. The timing

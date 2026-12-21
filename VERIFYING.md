@@ -1139,10 +1139,31 @@ The equal-totals journey starts with populated storage through 0127 and
 applies 0130 then 0131. Before the first PUT, require the former owner
 issuance path to return 404 and the retired pair input to fail under
 standing and held policies. No pair can start or collect a welcome read.
-Refuse mixed selectors, foreign grants and addresses. Keep a third reader
-with history outside the selection. After one owner PUT and sign-out,
-read A, B and A with renewed access under the same delegation. Require
-one selection audit and zero approvals under standing policy.
+Refuse mixed selectors, foreign grants and addresses. Keep a reader with
+history outside the selection. In the sign-out cases, read A, B and A with
+renewed access under the same delegation. Require one selection audit and
+zero approvals under standing policy.
+
+In the same journey, select 4,000 readers once. Compare distinct step-two
+times at positions 1, 100 and 101 concurrently, then repeat 1. Confirm
+position 4,000 has unknown history. Reject a 4,001st address, a normalized
+duplicate and a final unconfirmed reader. Check the original reference,
+positions and row count again. Turn the newsletter topic off and back on
+for reader 100. Position 100 must stay empty while 101 keeps its time.
+Replace the selection with reader 101 alone and withdraw it. Expect only
+three setting events with counts 4,000, 1 and 0.
+
+Local synthetic measurements on 2026-12-21 UTC used the built Worker and
+Miniflare D1. At 18:31 the base Worker returned 400 for 101 readers.
+Selecting 100 and then one returned 200 twice but closed the first reference.
+For 1,000 of 4,000 contacts, lifting the cap alone took 2,897 ms. Starting
+from the input array and looking up each destination by index took 130 ms.
+At 18:33, selecting 4,000 of 10,000 contacts with 320-character addresses
+took 309 ms and replacing them in reverse order took 298 ms. These are
+single local observations. The maximum email and hash array fits in one
+1,628,001-byte binding under [D1’s 2 MB value limit](https://developers.cloudflare.com/d1/platform/limits/).
+The insert uses 15 parameters regardless of the selection size. The
+100-copy history limit applies separately to each read.
 
 In the native preference center, turn newsletter off and back on. Collect
 A's approved read during the withdrawal and after reversal. For B do both

@@ -1,5 +1,6 @@
 import type { Platform } from '@/core/shared/platform'
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
+import { welcomeReaderLimit } from '../audience/welcome-readers'
 import type { NewsletterDesk } from './newsletter-desk'
 
 const instant = { type: 'string', format: 'date-time' }
@@ -111,7 +112,7 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
       type: 'object',
       properties: {
         welcome_ref: { type: 'string', pattern: '^wr_[A-Za-z0-9_-]{43}$' },
-        position: { type: 'integer', minimum: 1, maximum: 100 },
+        position: { type: 'integer', minimum: 1, maximum: welcomeReaderLimit },
         // The shared door drops undeclared fields. Reject mixed selectors explicitly.
         email: false, address: false, list_ref: false, subscriber_ref: false,
       },

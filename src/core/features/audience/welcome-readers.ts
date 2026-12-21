@@ -7,6 +7,11 @@ import { recipientOptOutSql } from './public-resubscribe-policy'
 import type { AudienceDependencies } from './service'
 import { welcomeProjection, welcomeSnapshot, type WelcomeCopy } from './welcome-evidence'
 
+// One D1 string binding for the entire selection. At 320 ASCII bytes per
+// normalized email plus a 64-byte hex digest and JSON, 4,000 take 1,628,001
+// bytes, below D1's 2 MB value limit. https://developers.cloudflare.com/d1/platform/limits/
+export const welcomeReaderLimit = 4_000
+
 const managerId = (site: Installation, r: Reader) =>
   sha256(JSON.stringify(['mango.welcome.readers', site, r.sponsor, r.agent, r.client, r.consent]))
 
@@ -44,10 +49,14 @@ export function welcomeEvidence(db: D1Database, dependencies: () => AudienceDepe
         const named = await Promise.all(selection.readers.map(async email => ({ email, hash: await hash(email) })))
         // One set operation. Require exactly one match at every position before
         // replacing anything. The owner session and policy are live at insertion.
+        // Drive the indexed destination lookup from the ordered input. A plain
+        // JOIN can rescan the entire JSON array for every consent in the store.
+        const source = evidenceSource('', 'e.brand_or_legal_sender=?2',
+          "json_each(?1) named CROSS JOIN consent_evidence e ON e.destination=json_extract(named.value,'$.email')")
         writes.push(db.prepare(`WITH matches AS MATERIALIZED (
           SELECT named.key+1 position, json_extract(b.document,'$.business') business,
             e.id evidence, c.id contact, a.id address, json_extract(named.value,'$.hash') destination_hash
-          ${evidenceSource("JOIN json_each(?1) named ON json_extract(named.value,'$.email')=a.email", 'e.brand_or_legal_sender=?2')}
+          ${source}
           AND ${consenting("json_extract(named.value,'$.hash')")} AND ${senderWriteGuard}
           GROUP BY named.key HAVING count(*)=1)
           INSERT INTO welcome_readers(manager,grant_digest,position,business,evidence_id,contact_id,address_id,destination_hash)

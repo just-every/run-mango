@@ -26,7 +26,8 @@ export const anchor = `b.owner_id subject, json_extract(b.document,'$.business')
   e.message_category topic, (SELECT count(*) FROM contact_merges WHERE survivor_contact_id=c.id) merges`
 // Signed settings precede policy. Either document can change during a request.
 // Require both bindings in the same snapshot at issuance and on every read.
-export const evidenceSource = (joins = '', selection = 'e.id=?1') => `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
+export const evidenceSource = (joins = '', selection = 'e.id=?1', from = 'consent_evidence e') => `
+  FROM ${from} JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
   JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=e.destination
   JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
   JOIN agent_door_agents g ON g.id=?8 AND g.sponsor=?7 AND g.revoked=0

@@ -366,12 +366,34 @@ list preference cannot tell you when step two is due.
    `subscriber_welcome` decision and audit. Autonomous policy needs no
    approval. Review, approval, limits and blocks still apply. No sending
    or activation grant is needed to read.
-2. Agree privately on the order of the known readers, for example A then B.
+2. **Prepare the complete selection before sending it.** Each successful
+   PUT replaces **all** readers for this manager and immediately invalidates
+   the previous reference, even for an identical selection. A second PUT
+   never appends. For 101 readers, send all 101 together. Sending 100 and
+   then one leaves only the last reader.
+
+   Choose 1–4,000 distinct addresses for one newsletter sender. Mango
+   trims and lowercases them before checking for duplicates. Each must
+   match exactly one current confirmed newsletter email consent for that
+   sender. A duplicate, invalid address, missing or ambiguous match,
+   opt-out, pause or suppression rejects the whole selection. Mango rejects
+   oversized selections in full. A rejected request leaves the previous
+   selection intact.
+
+   At 4,000, adding someone requires choosing whom to remove and submitting
+   the entire revised selection. If you need more, narrow the task or finish
+   the first review before deliberately replacing it. Include every reader
+   the manager needs at the same time in one request.
+
+   Agree privately on a fixed order using labels such as A and B. Number
+   them from 1 in the exact array order. Save that mapping with the returned
+   reference. Never reorder the mapping or close gaps after opt-out. Start
+   a new mapping for each replacement. Only the owner handles addresses.
+
    The signed-in owner checks the agent and sponsor in
    `GET /agents/api/agents`, the client and consent IDs from Business and
    the exact newsletter sender. Use one same-origin request with the
-   native owner session. Only this owner request takes email addresses.
-   The following examples use synthetic records.
+   native owner session. This synthetic example selects A then B.
 
    ```http
    PUT /api/settings/welcome-readers
@@ -388,17 +410,17 @@ list preference cannot tell you when step two is due.
    }
    ```
 
-   Supply 1–100 distinct addresses. Mango trims and lowercases them. Each
-   must resolve to exactly one current confirmed email consent for that
-   sender and the newsletter category. Missing or ambiguous evidence,
-   opt-out, pause or suppression prevents the whole change. No contact
-   search or per-reader reference request is needed. A successful response
-   contains only `{"welcome_ref":"<private value>"}`. Give this one value
-   privately to that manager. Keep the order and reference out of logs.
+   No contact search or per-reader reference request is needed.
+   A successful response contains only `{"welcome_ref":"<private value>"}`.
+   Give the reference and agreed positions privately to that manager.
+   Keep the order and reference out of logs.
 3. The owner can sign out. With current Business access the manager calls
    MCP `tools/call` once for A, once for B and again for A later. Substitute
    the same private value each time. Positions start at 1 and only have
-   meaning inside this exact delegation.
+   meaning inside this exact delegation. A single selection of 101 readers
+   supports calls at positions 1, 100, 101 and 1 again with the same reference.
+   Each read returns at most 100 copies for that reader. `truncated: true`
+   means earlier copies were omitted.
 
    ```json
    {"name":"mango.subscribers.welcome","arguments":{"welcome_ref":"<private value>","position":1}}
