@@ -333,10 +333,16 @@ paused work to check containment. Do not do that during a real cutover.
 
 ### Paired reads and isolated return to v0.5.36
 
-Before switching Workers, isolate all ingress including MCP, agent pages,
+Keep affected reads private at the origin and every ingress, even under
+Pause or Stop and through return. Native contacts, history, drafts and
+decisions can remain visible. Before switching Workers, isolate MCP, agent pages,
 reference issuance, approval decisions, retries, relay pulls and scheduled
 work. Drain old instances, active reads, approval executions, jobs and
-queue consumers. Reconcile uncertain effects against native records. Keep
+queue consumers. Pause admission and inventory both queues. Reconcile
+uncertain handoffs with signed evidence and settle outstanding reviews.
+Withdraw and retire welcome work on the serving build. Require both
+welcome counts above and active, queued and unresolved work to be zero.
+If anything remains uncertain, keep the serving Worker isolated. Keep
 a protected backup and the original 0.5.36 build, source and matching
 configuration. Preserve current D1 through 0127, signup pages, welcome drafts and runs, assets,
 binding identities, audit, usage, receipts, exclusions, consent, erasure
@@ -353,7 +359,11 @@ expiry does not expire the applied document. Policy expiry still applies.
 Stop retains the document and mapping for signed controls. A resume does
 not grant access, restore withdrawn approvals or imply subscriber consent.
 
-For code undo keep the old Worker **isolated**. It lacks the new checks
+For code undo use only supported recovery to the adjacent signed .36
+Worker with its matching rer 0.2.265 and copy records. Preserve queue
+history, original bodies, keys, cursors, enforcement, withdrawals and
+retirements. Do not run an old restore on an unsupported archive.
+Keep the old Worker **isolated**. It lacks the new checks
 and could accept earlier reference pairs. Allow only an explicitly reviewed
 native inspection behind maintenance controls. Keep agent and public
 traffic, writers and background work closed. Do not rewind storage, replay

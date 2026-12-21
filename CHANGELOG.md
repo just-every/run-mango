@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.37 — 2026-12-21
+
+Mango checks Business authority again before returning a read. Deliver matching signed settings before policy. The owner must issue new subscriber references for the specific agent, client and consent. Earlier pairs no longer work. Collecting a completed schedule can return the same receipt without a second charge. Shared delivery pacing now accounts for provider response time.
+
+Follow OPERATIONS.md for hosted recovery and isolated return to v0.5.36. No new migration. Keep rer 0.2.265 and current data through 0127. Isolate affected reads externally even under Stop. Pause, drain both queues and reconcile decisions and uncertain handoffs before switching. Preserve restrictions, withdrawals, retirements, receipts and all ledgers. Never replay delivery.
+
 ## 0.5.36 — 2026-12-21
 
 A delegated manager can draft, preview, activate, measure and pause one welcome series for new confirmed newsletter signups. The owner sets contact, attempt, price and tracking limits. Company review holds delivery.

@@ -95,7 +95,13 @@ export const walk2 = async({page})=>{
     const emails=Array.from({length:10},(_,i)=>`paced-${i}@example.test`);
     for(const email of emails)await confirmedContact(site,edge,cookie,email,email);
     const [confirmation]=await site.rows('SELECT next_at,updated_at FROM provider_pacing');
-    expect(confirmation.updated_at).toBeGreaterThanOrEqual(edge.sends.at(-1)!.at);
+    // Check settlement after the matching response on the Worker's clock.
+    // The independent edge clock measures all arrival gaps below.
+    const {lastSendResponse}=await site.control('/_golive/clock');
+    expect(lastSendResponse.messageId).toBe(edge.sends.at(-1)!.messageId);
+    expect(confirmation.updated_at).toBeGreaterThanOrEqual(lastSendResponse.at);
+    const [reservation]=await site.rows('SELECT MAX(reserved_at) AS at FROM provider_pacing_reservations');
+    expect(confirmation.updated_at).toBeGreaterThan(reservation.at);
     // Hold only the initial dispatch clock: one real pacing slot can be used,
     // leaving both campaigns with queued work regardless of runner speed.
     const clock=await site.control('/_golive/clock',{hold:true});

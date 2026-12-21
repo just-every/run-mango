@@ -35,6 +35,7 @@ type Bindings = LocalAppBindings & { GO_LIVE_EXTRA_HOSTS?: string; GO_LIVE_EDGE_
 // Observations only: each count is recorded after the actual production consumer returns.
 const completedQueues=new Map<string,string[]>();
 const network = globalThis.fetch;
+let lastSendResponse: { messageId: string | null; at: number } | undefined;
 let edge = '';
 let extraHosts: string[] = [];
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -44,8 +45,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (fixture) return fixture;
   if (!['links.example.test', 'api.stripe.com', 'relay.example.test', 'api.sendgrid.com', 'api.resend.com', 'cloudflare-dns.com','mango-test.myshopify.com','api.mobilemessage.com.au','shop.example.test','partner.example','redirect.example','via.example','myshop.com','shop.myshop.com','myshop.com.evil.example'].includes(url.hostname) && !extraHosts.includes(url.hostname)) throw new Error(`Unexpected network call: ${url.origin}`);
   const headers = new Headers(request.headers); headers.set('X-Edge-Original-Url', url.href);
-  return network(new URL(url.pathname + url.search, edge), { method: request.method, headers, redirect:request.redirect,
+  const response = await network(new URL(url.pathname + url.search, edge), { method: request.method, headers, redirect:request.redirect,
     body: ['GET', 'HEAD'].includes(request.method) ? undefined : await request.arrayBuffer(), signal: request.signal });
+  if (url.hostname === 'api.sendgrid.com' && url.pathname === '/v3/mail/send')
+    lastSendResponse = { messageId: response.headers.get('X-Message-Id'), at: Date.now() };
+  return response;
 }) as typeof fetch;
 
 function receiver(bindings: Bindings) {
@@ -105,7 +109,7 @@ async function control(request: Request, bindings: Bindings) {
   const path=new URL(request.url).pathname;
   if(path==='/_golive/clock') {
     const body=await request.json() as {advanceMs?:number;hold?:boolean};
-    return Response.json(advanceClock(body.advanceMs,body.hold));
+    return Response.json({...advanceClock(body.advanceMs,body.hold), lastSendResponse});
   }
   if(path==='/_golive/barrier') {
     const body=await request.json() as {action:'arm'|'release'|'status';point:'step-start'|'approval'|'handoff'|'click-index'|'outage-pause'|'sms-frequency';identity:string};

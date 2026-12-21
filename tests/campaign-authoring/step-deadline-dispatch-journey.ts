@@ -76,21 +76,34 @@ export async function stepDeadlineDispatchJourney(browser: Browser, info: TestIn
       progress('campaigns approved');
       const rows = await site.rows(`SELECT r.id,r.destination FROM recipient_steps r JOIN campaign_steps s ON s.id=r.step_id WHERE r.revision_id='${partial.revisionId}' AND s.sequence=1 ORDER BY r.created_at,r.rowid`);
       expect(rows).toHaveLength(emails.length);
-      if (channel === 'email') {edge.loseResponseFor(rows[1].destination);edge.behavior.delayMarketingResponses(2000);}
-      await site.control('/_golive/barrier',{action:'arm',point:'handoff',identity:rows.at(-1)!.id});
+      if (channel === 'email') edge.loseResponseFor(rows[1].destination);
+      await site.control('/_golive/barrier',{action:'arm',point:'handoff',identity:rows[1].id});
       const marketing = () => channel==='email'
         ? edge.sends.filter(send=>send.body.headers?.['List-Unsubscribe'])
         : edge.sms.sends.filter(send=>send.body.ignore_unsubscribes===false);
       await to(due);
-      await site.control('/_golive/cron');
-      // Leave the provider's response outstanding while time moves, rather
-      // than changing any application result or recipient disposition.
       if (channel === 'email') {
-        await expect.poll(()=>marketing().length,{timeout:60000}).toBe(1);
-        await to(due+5000);
-        await expect.poll(()=>marketing().length,{timeout:60000}).toBe(2);
-        await to(due+10000);
-      }
+        // Move time while each request is outstanding. The first response
+        // starts a new pacing interval before the second handoff can run.
+        const first = edge.behavior.holdMarketingResponse();
+        try {
+          await site.control('/_golive/cron');
+          await expect.poll(()=>marketing().length,{timeout:60000}).toBe(1);
+          await to(due+5000);
+        } finally { first(); }
+        await expect.poll(async()=>(await site.control('/_golive/barrier',{action:'status'}))?.waiting,{timeout:60000}).toBe(true);
+        const [settled] = await site.rows('SELECT updated_at,next_at FROM provider_pacing');
+        expect(settled.updated_at).toBe(clock.now);
+        expect(settled.next_at).toBeGreaterThan(clock.now);
+        await pace();
+        const second = edge.behavior.holdMarketingResponse();
+        try {
+          await site.control('/_golive/barrier',{action:'release'});
+          await site.control('/_golive/barrier',{action:'arm',point:'handoff',identity:rows[2].id});
+          await expect.poll(()=>marketing().length,{timeout:60000}).toBe(2);
+          await to(due+10000);
+        } finally { second(); }
+      } else await site.control('/_golive/cron');
       await expect.poll(async()=>(await site.control('/_golive/barrier',{action:'status'}))?.waiting,{timeout:60000}).toBe(true);
       progress('partial handoff barrier reached');
       const sentCount = channel==='email'?2:1;

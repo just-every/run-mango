@@ -600,8 +600,10 @@ Run the shared pacing journey in `tests/go-live/delivery.journeys.ts`.
 The old reservation timestamp included time spent getting to the network,
 which could shorten the next measured gap. A response now extends the
 current slot from observation while preserving the atomic rolling budget.
-Check the confirmation deadline against the local HTTP edge and the
-campaign interval across restart. Resume the held clock at its last value
+Match the final confirmation response ID to the loopback edge. Check
+the persisted update against response arrival on the Worker clock and
+require an advance from reservation. Measure every arrival gap independently
+on the edge clock, including across restart. Resume the held clock at its last value
 so time before the held handoff cannot consume the next interval. Keep
 the edge gap assertion and the separate open-screen checks. A restart
 during an outstanding request can retain only the original reservation.
