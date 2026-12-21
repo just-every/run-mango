@@ -40,10 +40,12 @@ export async function recordSignupFormView(db: D1Database, request: Request, con
   const {device, page, source} = dimensions(request, context);
   const receipt = crypto.randomUUID();
   const experiment = customHeading ? '' : signupCopyTest.id;
-  const view = await db.prepare(`INSERT INTO signup_form_views(receipt,experiment,ordinal,variant,device,page,source,viewed_at)
+  // Stamp the current trace epoch in the same statement. A trace accepts only
+  // views from that epoch, each of whose POSTs this Worker records.
+  const view = await db.prepare(`INSERT INTO signup_form_views(receipt,experiment,ordinal,variant,device,page,source,viewed_at,trace_epoch)
     SELECT ?,?,COALESCE(last.ordinal,0)+1,
       CASE WHEN ? = '' THEN 'a' WHEN last.ordinal % 2 = 1 THEN CASE last.variant WHEN 'a' THEN 'b' ELSE 'a' END
-           WHEN (random() & 1)=0 THEN 'a' ELSE 'b' END,?,?,?,?
+           WHEN (random() & 1)=0 THEN 'a' ELSE 'b' END,?,?,?,?,(SELECT epoch FROM signup_trace_epoch WHERE id=1)
     FROM (SELECT 1) LEFT JOIN (
       SELECT ordinal,variant FROM signup_form_views WHERE experiment=? ORDER BY ordinal DESC LIMIT 1
     ) last ON 1=1 RETURNING variant`)
@@ -65,13 +67,15 @@ export function signupFormEvent(db: D1Database, attribution: SignupFormAttributi
     DO UPDATE SET count=count+1`).bind(Math.floor(now/3_600_000),device,page,source,view?.experiment ?? '',view?.variant ?? '',kind);
 }
 
-/** Record one POST that named a view and can still answer 202 or capture.
- * A counted submission commits with its hourly event so a trace can detect
- * view-attributed POSTs that an earlier Worker left unrecorded. */
-export function signupFormUse(db: D1Database, attribution: SignupFormAttribution, now: number, submission: boolean) {
-  const use = attribution.view ? [db.prepare('INSERT INTO signup_form_uses(view_id,hour,submission) VALUES(?,?,?)')
-    .bind(attribution.view.id, Math.floor(now/3_600_000), submission ? 1 : 0)] : [];
-  return submission ? [signupFormEvent(db, attribution, 'submission', now), ...use] : use;
+/** The view a POST names, in any mode, so each such POST can be recorded. */
+export async function signupFormViewId(db: D1Database, receipt: unknown) {
+  const parsed = receiptSchema.safeParse(receipt);
+  return parsed.success ? await db.prepare('SELECT id FROM signup_form_views WHERE receipt=?').bind(parsed.data).first<number>('id') ?? undefined : undefined;
+}
+
+/** Record one POST that named a view and can still answer 202 or capture. */
+export function signupFormUse(db: D1Database, viewId: number) {
+  return db.prepare('INSERT INTO signup_form_uses(view_id) VALUES(?)').bind(viewId);
 }
 
 export function signupFormCapture(db: D1Database, attribution: SignupFormAttribution, evidenceId: string, now: number) {

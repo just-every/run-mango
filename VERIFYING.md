@@ -85,7 +85,9 @@ Local rehearsal started on the signed .38 tree
 `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`. Evidence recorded
 2026-12-21T12:28:36Z (`date -u`). Recorded POSTs per view were added
 on `f9a775802b9f20c355b895924e8299300abdef49`, evidence recorded
-2026-12-21T13:02:59Z (`date -u`). Save each clean build outside the checkout.
+2026-12-21T13:02:59Z (`date -u`). View provenance replaced hourly counts
+on `653e9467ec841475f725dfe3b87c1b2e7323e2a3`, evidence recorded
+2026-12-21T13:52:39Z (`date -u`). Save each clean build outside the checkout.
 Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.265 for every build.
 Keep #984, #986 and the pinned bridge unchanged. 0130 is the only new
 migration. 0128 and 0129 stay unused.
@@ -106,10 +108,13 @@ pnpm run source:check
 git diff --cached --check
 ```
 
-Use the retained .38 build only for the Node command above. For the
-campaign command, `MANGO_PREVIOUS_DIST` must name the signed .37 build
-`aced785645c01432c243f8eacc640aa8266feb6c`. Signed settings precede
-policy. Only test network edges see synthetic requests.
+Use the retained signed .38 build for the Node command above. Run the
+campaign command three times: without `MANGO_PREVIOUS_DIST`, then with it
+naming signed .38 and then signed .37 `aced785645c01432c243f8eacc640aa8266feb6c`.
+Each earlier build must list exactly the confirmation read its own
+published scopes declare and no trace, before upgrade and after return.
+Signed settings precede policy. Only test network edges see synthetic
+requests.
 
 The [manager example](docs/agents.md#with-a-known-form-receipt) uses
 anonymous form views and a separately scoped MCP call. Five hosted
@@ -125,35 +130,50 @@ the decision receipt stayed identical. The separate published-page
 journey retained its pair checks.
 
 Before recorded POSTs, the built Worker at `f9a77580` answered with the
-only capture when one view served a capture and a silent 202. That held
-for a pending repeat after a capture, a capture after a pending repeat,
-a filled hidden field before a capture and the same reader twice. With
-recorded POSTs all four were unavailable and a single-use view was
-still available. On disposable D1 the same Node drill covers both orders,
-the same-reader repeat, a silent POST after approval, a POST committed at
-disclosure and the signed .38 gap. The Worker made no confirmation
-handoff for any trace or silent POST. A view shared by two captures
-stayed unavailable after one was erased. Conflicting form and consent confirmation times also
-returned unavailable. The Node drill timed Pause, a source mismatch and each
-credential retirement at audit using temporary triggers. Refusals withheld
-the answer and receipt. Changing the client, consent or selector could
-not collect a prior approval. The seven agent stores retained no form
-receipt or private transport fields. Late refusals may leave decision and
-usage records. No check can recall a dispatched answer or detect an
-undelivered withdrawal or changes after the final relevant snapshot.
+only capture when one view served a capture and a silent 202. Hourly
+counts at `653e9467` closed ordinary repeats but not view provenance. Its
+built Worker still disclosed the only capture after a kiosk POST and a
+hosted capture on one view, in either order. It did the same after signed
+.38 issued a view, answered a hidden-field 202 on it and the candidate
+captured. A view shown before the undo, given a .38 hidden-field 202 and
+then captured, was also disclosed, as was an approval granted before the
+undo and collected after it. With view provenance all of these were
+unavailable. Pending repeats and hidden-field 202s in both orders, the
+same reader twice and kiosk toggles were unavailable. A single-use view
+and a view shown after the return were available.
+
+On disposable D1 the Node drill covers the pending repeat in both orders,
+the same-reader repeat, a kiosk POST before a capture, a silent POST after
+approval and a POST committed at disclosure. A view shared by two captures
+stayed unavailable after one was erased. Conflicting form and consent
+confirmation times also returned unavailable. The Worker made no
+confirmation handoff for any trace or silent POST. The Node drill timed
+Pause, a source mismatch and each credential retirement at audit using
+temporary triggers. Refusals withheld the answer and receipt. Changing the
+client, consent or selector could not collect a prior approval. The seven
+agent stores retained no form receipt or private transport fields. Late
+refusals may leave decision and usage records. No check can recall a
+dispatched answer or detect an undelivered withdrawal or changes after the
+final relevant snapshot.
 
 During [isolated return](OPERATIONS.md#isolate-delegated-confirmation-reads-and-return-to-v0538)
 only the native landing-page inventory passed ingress. Collection and
 signup returned 503. On the candidate the same live approval gave the same
 receipt without another charge. Recorded POSTs, views, captures and hourly
-counts were unchanged across the isolated switch. Signed .38 then served
-one silent POST on a recorded view and added no recorded POST. After the
-return that view was unavailable and a view with another source stayed
-available. Without the hourly comparison the same drill disclosed the
-earlier handoff. Upgrading the campaign journeys from signed .37, with a
-.37 return on the 0130 schema, left every view .37 served unavailable. The separate stopped installation retained
-the signed heads, authority, usage, audit and signup history across the
-switch. Fresh and approved traces remained closed under Stop.
+counts were unchanged across the isolated switch. On a separate
+installation signed .38 then served openly. It issued a view and answered
+hidden-field 202s on that view and on an earlier view, adding no recorded
+POST. After the return, captures on both views were unavailable, and so
+was an approved read granted before the undo. A fresh view was available.
+A second open .38 leg issued no view and answered one hidden-field 202 on
+an earlier view. Nothing recorded it. After the documented epoch step that
+view and an earlier approval were unavailable, and a fresh view was
+available. Removing only the epoch condition disclosed the .38 view's
+capture. Upgrading the campaign journeys from signed .38 and from signed
+.37, with a return on the 0130 schema, left every view the earlier build
+served unavailable. The separate stopped installation retained the signed
+heads, authority, usage, audit and signup history across the switch. Fresh
+and approved traces remained closed under Stop.
 
 Both campaign cases and all four focused Node tests passed. The installed
 agent door passed 3,942 of 3,942 points. The deployment specification

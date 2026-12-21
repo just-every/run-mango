@@ -400,14 +400,30 @@ rewind D1, retry signup or resubmit mail.
 Retain rer 0.2.265, its restore bridge, the exact policy and paired
 authority files, current storage through 0130 including 0093 before 0127,
 bindings, audit, usage, receipts, capture links, form views, recorded
-form POSTs, hourly form counts, restrictions, erasures and retirements.
-Migration 0130 only adds `signup_form_uses`. Signed .38 ignores it, so
-never drop, rewind or backfill it. If .38 served any public form POST,
-views sharing that hour's page, device, source and copy stay unknown
-after the return. Do not repair them. On return verify signed settings
-before policy, Stop and withdrawals, ledger counts and foreign keys.
-Check fresh authority before any approved reopening. A stopped
-installation must remain stopped. See the
+form POSTs, the trace epoch, hourly form counts, restrictions, erasures
+and retirements. Migration 0130 adds `signup_form_uses`,
+`signup_trace_epoch`, a nullable `signup_form_views.trace_epoch` and one
+trigger. Signed .38 runs on it unchanged. A view .38 issues has no epoch,
+and the trigger then advances the epoch. But .38 records nothing for a
+POST on an older view, not even a hidden-field 202. Never drop, rewind or
+backfill these tables.
+
+Advance the trace epoch on every return to this Worker and after any
+restore, even if isolation held. Do it once, after only this Worker
+serves and before reopening MCP, signup or held collection.
+
+```sql
+SELECT epoch FROM signup_trace_epoch WHERE id=1;
+UPDATE signup_trace_epoch SET epoch=epoch+1 WHERE id=1;
+SELECT epoch FROM signup_trace_epoch WHERE id=1;
+```
+
+The last value must be higher than the first. Every view shown before
+then stays unknown, including approved reads not yet collected. Views
+shown afterwards trace without any further step. Do not repair older
+views. On return verify signed settings before policy, Stop and
+withdrawals, ledger counts and foreign keys. Check fresh authority before
+any approved reopening. A stopped installation must remain stopped. See the
 [local return drill](VERIFYING.md#delegated-form-receipts).
 
 ### Isolated return from v0.5.38 to v0.5.37

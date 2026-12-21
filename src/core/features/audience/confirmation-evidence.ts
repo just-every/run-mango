@@ -35,21 +35,18 @@ const capture = `SELECT ${anchor}, e.capture_method method, e.occurred_at captur
     OR (e.capture_method='hosted-signup-form' AND form.confirmation_required=1 AND landing.page_id IS NULL))`
 
 // A view can be reused, and a repeat or refusal answers 202 without a
-// capture. Require exactly one recorded POST and one capture for the view,
-// counting captures whose evidence link was severed on erasure. Each recorded
-// submission commits with its hourly event. Any event bucket for this view's
-// dimensions since it was shown that exceeds the recorded POSTs includes one
-// an earlier Worker did not record, so this view stays unknown. Repeat the
-// same check inside every disclosure snapshot, including approved collection.
+// capture. Counts cannot prove one POST, so require provenance: the view was
+// issued in the current trace epoch, when this Worker records every POST that
+// names it in any mode. Then require exactly one recorded POST and one capture,
+// counting captures whose evidence link was severed on erasure. An earlier
+// Worker leaves views with no epoch, and the epoch advances after any return,
+// so older or ambiguous views stay unknown. Repeat the same check inside every
+// disclosure snapshot, including approved collection.
 const oneForm = `SELECT f.id FROM signup_form_views v JOIN signup_form_captures f ON f.view_id=v.id
   WHERE v.receipt=? AND v.page=? AND f.page=v.page AND f.device=v.device AND f.source=v.source
+    AND v.trace_epoch=(SELECT epoch FROM signup_trace_epoch WHERE id=1)
     AND NOT EXISTS (SELECT 1 FROM signup_form_captures other WHERE other.view_id=v.id AND other.id<>f.id)
-    AND (SELECT count(*) FROM signup_form_uses u WHERE u.view_id=v.id)=1
-    AND NOT EXISTS (SELECT 1 FROM signup_form_events e WHERE e.kind='submission' AND e.hour>=v.viewed_at/3600000
-      AND e.device=v.device AND e.page=v.page AND e.source=v.source AND e.experiment=v.experiment AND e.variant=v.variant
-      AND e.count<>(SELECT count(*) FROM signup_form_uses u JOIN signup_form_views w ON w.id=u.view_id
-        WHERE u.submission=1 AND u.hour=e.hour AND w.device=e.device AND w.page=e.page AND w.source=e.source
-          AND w.experiment=e.experiment AND w.variant=e.variant))`
+    AND (SELECT count(*) FROM signup_form_uses u WHERE u.view_id=v.id)=1`
 
 const attemptDigest = (hex: string) => base64UrlEncode(Uint8Array.from(hex.match(/../g)!, byte => parseInt(byte, 16)))
 

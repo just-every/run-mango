@@ -32,7 +32,21 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     expect(welcome.revisions[0].graph).toEqual(graph)
   }
   const discover = async () => (await site.tools(scope)).map(tool => tool.name)
-  if (upgrade) expect(await discover()).toEqual([])
+  // The earlier signed build is .37 (no confirmation read) or .38 (pair read,
+  // no trace). Take its read from the scopes that build itself publishes, and
+  // require exactly that tool list and no trace before upgrade and after return.
+  const earlierBuild = async () => {
+    const response = await site.request(site.origin + '/.well-known/oauth-protected-resource/mcp')
+    expect(response.status).toBe(200)
+    const { scopes_supported } = await response.json()
+    expect(scopes_supported).toEqual(expect.arrayContaining(['forms:read', 'campaigns:read']))
+    expect(scopes_supported).not.toContain(traceScope)
+    expect((await site.tools(traceScope)).map(tool => tool.name)).toEqual([])
+    const tools = scopes_supported.includes(scope) ? [name] : []
+    expect(await discover()).toEqual(tools)
+    return tools
+  }
+  const earlier = upgrade ? await earlierBuild() : undefined
   if (page) {
     await desk.tool('draft', desk.create)
     await desk.tool('publish', publication(await desk.review()))
@@ -327,7 +341,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   await retained()
   if (rollback) {
     await rollback()
-    expect(await discover()).toEqual([])
+    expect(await earlierBuild()).toEqual(earlier)
     await retained()
     await upgrade()
     expect(await discover()).toEqual([name])

@@ -11,7 +11,7 @@ import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings, popupAllowed } from './signup-settings';
 import { signupPopupScript } from './signup-popup-script';
 import { countSignupRefusal, type SignupRefusalReason, isSignupAllowanceRefusal } from './signup-refusals';
-import { recordSignupFormView, signupFormAttribution, signupFormEvent, signupFormUse, signupViewSchema, type SignupFormAttribution } from './signup-form-analytics';
+import { recordSignupFormView, signupFormAttribution, signupFormEvent, signupFormUse, signupFormViewId, signupViewSchema, type SignupFormAttribution } from './signup-form-analytics';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { sha256, ulid } from '@/core/shared/ids';
@@ -205,10 +205,11 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     let body:unknown;
     try {const text=await limitedBody(context.req.raw);body=isJson?JSON.parse(text):Object.fromEntries(new URLSearchParams(text));}
     catch{await badAttempt();return context.json({error:'invalid_signup_body'},400);}
-    if (!page && !popup && !description.kioskEnabled) {
-      const receipt = body && typeof body === 'object' && 'formReceipt' in body ? body.formReceipt : undefined;
-      attribution = await signupFormAttribution(db, context.req.raw, receipt);
-    }
+    const receipt = body && typeof body === 'object' && 'formReceipt' in body ? body.formReceipt : undefined;
+    if (!page && !popup && !description.kioskEnabled) attribution = await signupFormAttribution(db, context.req.raw, receipt);
+    // Report attribution stays hosted-only. A trace still needs every POST that
+    // names a known view, including kiosk, popup and landing modes.
+    const formView = attribution ? attribution.view?.id : await signupFormViewId(db, receipt);
     const challenge = body && typeof body === 'object' && 'cf-turnstile-response' in body ? body['cf-turnstile-response'] : undefined;
     // Mango verifies its own widget's token; RER's relay verifies its widget's token when it takes the confirmation.
     const subscriberCheck=relaySubscriberCheck(platform,challenge,ip);
@@ -220,15 +221,15 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     if(subscriberCheck===null||(challenged&&!await verifySignupChallenge(platform,challenge,ip,db))){await badAttempt();return context.json({error:'verification_failed',detail:'Complete the verification and try again.'},400);}
     if (body && typeof body === 'object' && 'website' in body && body.website) {
       await badAttempt();
-      const use = attribution ? signupFormUse(db, attribution, Date.now(), false) : [];
-      if (use.length) await db.batch(use);
+      if (formView !== undefined) await signupFormUse(db, formView).run();
       return success();
     }
     const parsed = (page?.id.startsWith('form_') ? managedSignup : signup).safeParse(body);
     if (!parsed.success) {await badAttempt();return context.json({ error: 'invalid_signup', detail: 'A valid email and affirmative consent are required.', fields: parsed.error.flatten().fieldErrors }, 400);}
     if(parsed.data.disclosure!==description.disclosure){await badAttempt();return context.json({error:'signup_disclosure_changed',detail:'The newsletter details changed. Reload the form and review your consent before subscribing.'},409);}
     // Every later 202 or capture follows this point, so the view records each POST.
-    if (attribution) await db.batch(signupFormUse(db, attribution, Date.now(), true));
+    const counted = [...attribution ? [signupFormEvent(db, attribution, 'submission')] : [], ...formView !== undefined ? [signupFormUse(db, formView)] : []];
+    if (counted.length) await db.batch(counted);
     const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});
     if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
     const email=parsed.data.email;

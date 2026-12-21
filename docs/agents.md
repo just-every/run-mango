@@ -230,26 +230,30 @@ use the separate pair procedure below. Neither scope includes the other.
 }
 ```
 
-A form receipt identifies a view, not a person. A pending repeat or a
-refusal answers the same 202 without a capture, so one view can serve a
-case with a handoff and a case without one. Mango records every POST that
-names the view and could answer 202, with no address. It answers only
-when the view has exactly one recorded POST and exactly one newsletter
-capture, counting even detached links. Otherwise the answer is unknown,
-whichever case you hold and in either order, even after approval. Mango
-does not rely on anyone remembering how a view was used.
+A form receipt identifies a view, not a person. A pending repeat, a
+refusal or a filled hidden field answers the same 202 without a capture,
+so one view can serve a case with a handoff and a case without one. Counts
+cannot prove a single POST, so Mango needs provenance. It answers only for
+a view issued in the current trace epoch. This Worker records every POST
+that names such a view, in hosted, embedded, kiosk, popup and landing
+modes, with no address. The view also needs exactly one recorded POST and
+exactly one newsletter capture, counting even detached links. Otherwise
+the answer is unknown, whichever case you hold and in either order, even
+after approval. Mango does not rely on anyone remembering how a view was
+used.
 
-Mango recorded no POST before this check existed, and an earlier Worker
-serving after it records none either. The hourly form count then exceeds
-the recorded POSTs, so every view with the same page, device, source and
-copy shown before or during that hour stays unknown, even after a return
-to this Worker. A new view after withdrawal must use its own receipt.
-Never pick the latest, switch the flag to probe, request a replacement
-view, search by address or replay the signup. Missing, reused, mismatched
-or erased evidence means unknown. Published pages, kiosks, popups, single
-opt-in without a confirmation request and unmeasured forms have no such
-trace. An intake never forwards a submission with the hidden `website`
-field filled. An earlier Worker leaves no count for one.
+Views shown before this check existed and views an earlier Worker issued
+stay unknown. When an earlier Worker issues a view, every earlier view
+becomes unknown too. An earlier Worker can also answer a POST on an older
+view and leave no record, so the operator advances the trace epoch on every
+return and restore. Every view shown before that stays unknown, including
+an approved read not yet collected. A view shown after the return works
+without any further step. Never pick the latest, switch the flag to probe,
+request a replacement view, search by address or replay the signup.
+Missing, reused, mismatched or erased evidence means unknown. Published
+pages, kiosks, popups, single opt-in without a confirmation request and
+unmeasured forms have no such trace. An intake never forwards a submission
+with the hidden `website` field filled.
 
 On a hold, [collect the approved read](#collect-an-approved-result) with
 the identical arguments and `requestState`. The approval stores no selector
