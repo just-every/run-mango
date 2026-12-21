@@ -201,6 +201,9 @@ Verify the returned URL anonymously. Use `mango.forms.measure` for confirmed
 signups by form and `mango.forms.unpublish` to retire that publication.
 Use `mango.forms.report` with `forms:read` for signup counts and
 `mango.issues.eligibility` with `reports:eligibility` for first checks.
+For [competing newsletters](docs/agents.md#compare-competing-newsletters),
+use `mango.issues.compare` with separate `reports:comparison` and exact
+revision pairs. Check coverage and never infer overlap or resend safety.
 Use `mango.issues.cancel` with `campaigns:cancel` for your own schedule.
 Check the exact revision and reconcile handoffs before a correction.
 For a [welcome series](docs/agents.md#manage-a-welcome-series), use

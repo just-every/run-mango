@@ -78,6 +78,147 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Newsletter comparison evidence
+
+The public comparison source `7738d7e96a3ad1cd9f6cf02b1e0f3a3bdfd8767a`
+has one parent, `49aa1d46e70ed0fa8aafaf9686dbf2bdc80eada7`. Apply only
+its reporting work to `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`
+(tree `c49cd810f95767c5da68ff72858eccc7f7f704d3`, parent
+`2cc806cd69a6706b2381526e468e6e34e5f336f7`). Build that 0.5.38
+parent first and retain its complete dist outside the checkout.
+Keep the version, rer 0.2.265 and bridge, #986 policy inputs, #984 checks
+with audit and the signed settings before policy order. Apply migrations
+in order including 0093 before 0127.
+
+Use Node 22.20.0, pnpm 10.12.4 and disposable local storage. Outbound
+provider calls terminate at local synthetic network edges. Scope the
+saved build to the commands that explicitly select it. Give each run
+a distinct absolute `MANGO_TEST_WORK_DIR` outside the checkout to retain
+both sets of results. Keep the mode-0600 `*-decisions.jsonl` and
+`*-transport.json` files private. Each uses its own copy's clock.
+The first records UTC `as_of` and the action time. The second separates
+scripts, request and response times, and signup submissions including
+those with no observed arrival.
+
+```sh
+corepack pnpm@10.12.4 install --frozen-lockfile
+corepack pnpm@10.12.4 run build
+corepack pnpm@10.12.4 run typecheck
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+corepack pnpm@10.12.4 run test:campaign-results agent-comparison.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results agent-comparison.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results agent-comparison -g 'retained evidence'
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test operations/agent-comparison.test.mjs
+corepack pnpm@10.12.4 run test:campaign-results agent-schedule agent-dispatch agent-revisions agent-subject-settlement welcome-limits welcome-safety agent-confirmation -g 'daily limits|Business Stop and revocations|cancellation on either|same proposal|page approved replacements|late evidence follows|ordinary campaign|uncertain transport|distinguish confirmation'
+```
+
+### Changed expectations and observations
+
+Local Worker evidence checked at 2026-12-21T11:04:53Z (`date -u`).
+The four comparison cases passed with fresh storage and with the retained
+switch in the three-reader case. The 11 focused related journeys passed,
+including both orders of competing newsletter and welcome work. The
+installed conformance command passed 3,887 of 3,887 points. A polling
+withdrawal or pending erasure at the final reread audit withheld the
+result and receipt. With unchanged authority a late delivery changed the
+approved read and preserved its original receipt.
+
+These separate synthetic copies produced the following private records.
+A script entry describes a planned response or a signed event sequence.
+The edge column counts all observed mail requests including the sender
+check and confirmations. It cannot measure unique reach.
+
+| Copy | Decision snapshots | Script entries | Edge requests |
+| --- | ---: | ---: | ---: |
+| Subject sample and competing issue | 3 | 1 | 14 |
+| Retry | 2 | 1 | 14 |
+| Lost reply | 4 | 3 | 3 |
+| ID-less 202 | 2 | 1 | 3 |
+| Paced pass | 5 | 3 | 3 |
+| Retained three-reader issue and signup probes | 4 | 4 | 10 |
+
+- The [worked comparison](docs/agents.md#compare-competing-newsletters)
+  takes a real two-minute subject window. The second issue records three
+  acceptances in four attempts. The first issue retains six assignments,
+  three sample passes and three remainder frequency exits. A separate
+  six-reader issue needs seven attempts after one 429. The retry leaves
+  the first-attempt window unchanged. Never combine the two installations.
+- The original comparison expected another handoff after a lost reply.
+  With the [current frequency rule](#newsletter-and-welcome-frequency)
+  an unresolved attempt fences a new approval. A 202 without an ID counts
+  as both accepted and uncertain. For the pacing case, freeze the competing
+  issue first. Its first pass survives local pacing. Pause it, lose the
+  other reply and resume. Expect one frequency skip and zero attempts on
+  the paced issue, even after late processing. Use the existing
+  `handoffsPerMinute` fixture option. The earlier `emailRate` option
+  would silently leave the default rate on this parent.
+- For each synthetic installation keep the private UTC decision snapshots
+  separate from the scripted outcomes and edge observations. The fixtures
+  record the sender check, signup confirmations, real request arrivals
+  and edge outcomes. The three-reader copy starts with three attempts,
+  one refusal, two uncertain outcomes and one recorded acceptance. Signed
+  delivery adds one delivery without recording acceptance. Duplicate
+  processed events leave two acceptances and zero uncertain steps.
+  Erasure leaves one outcome gap.
+  Separate signup probes return identical 202 and pending state across
+  acceptance, pacing, repeat, rejection and loss. Only independently
+  authorized confirmation reads inspect one request.
+- Discovery on the populated synthetic parent omits the tool. The forward
+  switch preserves first checks. After settlement hold both queues and
+  inspect only native owner eligibility on the parent. Return and compare
+  steps, facts, consent, approvals, usage, audit, receipts and edge totals.
+  In the separate stopped installation an ingress allowlist admits only
+  the owner's landing page inventory and returns 503 for MCP and signup.
+  Verify Stop and the retained signed heads and withdrawals on return.
+  See [isolated recovery](OPERATIONS.md#isolated-return-after-enabling-newsletter-comparisons)
+  before any actual undo. The online compatibility probe with unresolved
+  history is for disposable data only.
+
+The budget check listed 184 Playwright cases and passed 16 Node tests
+(200/200). The two sets of three Stop and revocation cases and the two
+cancellation orderings now use named steps within their respective
+journeys. Each step still starts a separate installation. These five
+freed slots cover the four comparison cases and one authority test.
+Keep the existing timeouts and budget.
+
+### Diagnostic boundaries
+
+The installed 0.2.265 agent door validates 400 static points. The recorded
+vendored validator checks 365 on the same manifest. The 35 additional
+points all validate policy measures, including one standard unit for
+`issues-compare`. Use the installed command for conformance and offline
+Base verification for copy integrity. The latter cannot substitute for
+running the built Worker.
+
+Verify 50762225742, authoring job 156646571426, reported fixture SQL
+exit 1. The design-generation spec uses a separate Vite installation and
+`tests/campaign-authoring/browser-runtime.mjs`. Its Wrangler subprocess
+opens the same local SQLite file as the running Worker. It already retries
+only the specific unparsed internal-error reference, up to five attempts.
+Other exits propagate directly. Exit 1 alone cannot identify the statement
+or confirm contention. The Git-only investigation had no job stderr.
+The focused local run completed all four phases in 9.5 minutes. The
+fixture logs showed no such error. No authoring or verifier change.
+
+```sh
+MANGO_MAIN_STANDALONE=1 corepack pnpm@10.12.4 exec playwright test tests/campaign-authoring/design-generation.spec.ts --workers=1
+```
+
+The reported retained timeout did not reproduce with the pinned tools,
+a child reaper and a separately saved parent dist. The original transport
+case took 56 seconds here. The subject window, real retry and Worker
+switches take wall time. Run the retained case separately and keep the
+installed rate option and persisted pacing clock. Record the failing
+step before attributing any timeout to storage or transport. In the
+expanded drill the new paced address initially matched the search suffix
+of another synthetic address. Distinct addresses preserve the single-row
+assertion and leave the native search unchanged.
+
+No local check establishes inbox delivery, absence of contact, identity,
+permission, overlap, the time of a first eligibility check, live provider
+behavior or hosted isolation. A later snapshot cannot reconstruct what a
+decision maker knew. Record each observation privately when acting.
+
 ## Signup confirmation evidence and return to the intake Worker
 
 Local Worker drill recorded at 2026-12-21T09:34:45Z (`date -u`). The

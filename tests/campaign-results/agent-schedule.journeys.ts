@@ -258,9 +258,9 @@ test('[SEND-001][SURFACE-002] a policy change during handoff preserves the first
   })
 })
 
-for (const stop of ['Business Stop', 'consent revoked', 'agent revoked']) {
-  test('[SEND-001][SURFACE-006] ' + stop + ' after scheduling holds due work and the owner can cancel it', async () => {
-    await newsletter(['held@example.test'], async site => {
+test('[SEND-001][SURFACE-006] Business Stop and revocations hold due work for owner cancellation', async () => {
+  for (const stop of ['Business Stop', 'consent revoked', 'agent revoked']) {
+    await test.step(stop, () => newsletter(['held@example.test'], async site => {
       const draft = await site.draft()
       const { campaign_id } = draft
       site.queues.hold()
@@ -283,6 +283,6 @@ for (const stop of ['Business Stop', 'consent revoked', 'agent revoked']) {
         { disposition: 'skipped', reason: 'campaign-cancelled', count: 1 },
       ])
       expect(site.marketing()).toHaveLength(0)
-    })
-  })
-}
+    }))
+  }
+})
