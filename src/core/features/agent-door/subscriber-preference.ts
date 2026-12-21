@@ -11,7 +11,7 @@ export function subscriberPreference(desk: () => NewsletterDesk, installation?: 
   return defineTool({
     name: 'mango.subscribers.preference',
     title: 'Check one known subscriber’s email preference',
-    description: 'Use preferences:read with the paired list_ref and subscriber_ref from an owner-authorized native email consent record. Current evidence only. No address lookup, recipient attribution or permission to send.',
+    description: 'Use preferences:read with the paired list_ref and subscriber_ref from an owner-authorized native email consent record. Ordinary pairs expire in 24 hours. Only a separate owner-issued continued pair works later with fresh Business access under the same consent. Current evidence only. No address lookup, recipient attribution or permission to send.',
     scope: 'preferences:read',
     readOnly: true,
     classes: ['sensitive'],
@@ -20,7 +20,7 @@ export function subscriberPreference(desk: () => NewsletterDesk, installation?: 
       type: 'object',
       properties: {
         list_ref: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
-        subscriber_ref: { type: 'string', maxLength: 2048, pattern: '^[A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}[.][A-Za-z0-9_-]{43}$' },
+        subscriber_ref: { type: 'string', maxLength: 2048, pattern: '^([A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}|continued[.][a-f0-9-]{36})[.][A-Za-z0-9_-]{43}$' },
       },
       required: ['list_ref', 'subscriber_ref'],
       additionalProperties: false,
@@ -70,7 +70,7 @@ export function subscriberPreference(desk: () => NewsletterDesk, installation?: 
       if (!pair) return { result: { status: 'resume_required' } }
       // .262 rechecks saved Business authority before an approved reread.
       const evidence = ctx.door === 'mcp' && installation && ctx.consent && await desk().services.audienceService.preferenceEvidence.read(
-        installation, ctx.person.id, ctx.agent.id, pair.list, pair.subscriber, ctx.now())
+        installation, ctx.person.id, ctx.agent.id, pair.list, pair.subscriber, ctx.now(), ctx.consent)
       return { result: evidence ? { status: 'available', ...evidence, note } : { status: 'unavailable' } }
     },
   })

@@ -93,11 +93,25 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
     person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() });
   const trust = { issuer, installationId, appOrigin: origin, publicKeys: { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) } };
   // The return drills replace only the built Worker on this same installation.
-  async function returnTo(build, { onlyRead } = {}) {
+  async function returnTo(build, { onlyRead, advanceMs } = {}) {
     const server = resolve(build, 'server');
     const previous = JSON.parse(await readFile(resolve(server, 'wrangler.json'), 'utf8'));
     const modules = await productionModules(resolve(server, previous.main),
       previous.rules.map(({ type, globs }) => ({ type, include: globs })), miniflare);
+    // Change only the test isolate's wall clock and synthetic issuer clock.
+    if (advanceMs) {
+      assert.ok(Number.isSafeInteger(advanceMs));
+      protocol.now = () => Date.now() + advanceMs;
+      modules.modules.unshift({ type: 'ESModule', path: resolve(server, 'clock.mjs'), contents: `
+        export { default } from './${previous.main}';
+        export * from './${previous.main}';
+        const RealDate = Date;
+        globalThis.Date = class extends RealDate {
+          static now() { return RealDate.now() + ${advanceMs}; }
+          constructor(...args) { super(...(args.length ? args : [RealDate.now() + ${advanceMs}])); }
+        };
+      ` });
+    }
     // Model an external maintenance boundary. No door request reaches the
     // returned Worker when only the named native evidence read is allowed.
     const workers = fixture.workers.map(w => {

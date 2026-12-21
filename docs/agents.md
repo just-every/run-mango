@@ -146,6 +146,55 @@ After a lost reply, those inputs can return the same receipt with different
 current evidence. A fresh call can incur another policy decision. Stop on
 refusal, Pause, Stop or withdrawal. Discard the pair when the job ends.
 
+### Continue checking the same record
+
+Suppose the manager will check Orchard’s Bulletin again tomorrow. Leave
+continued access off for a single task. The ordinary pair still expires
+after 24 hours, even with autonomous policy.
+
+1. Complete the ordinary read above. Give the sponsoring owner its decision
+   ID from `_meta["com.runeditrun/decision"].id`. Check the agent and decision
+   at `/agents`. Mango uses a completed preference decision from the last
+   24 hours under the current policy revision to identify the Business
+   consent. For an approved read, act before the approval expires.
+   The audit omits the subscriber, so the owner must select the
+   exact record independently.
+2. In Audience open that contact. Under **Consent evidence** verify the
+   destination, Orchard and Bulletin. Choose **Manage continued preference
+   access** on that email record. Check the agent ID and sponsor, enter
+   the decision ID and select **Allow continued access for this record**.
+   Share the new pair privately with just that agent. Close the control to
+   clear it. Keep both fields together in approved private storage, outside
+   work history, prompts, URLs and logs. Never retain the bearer.
+3. Tomorrow request fresh `app.access` under that same Business consent
+   for this installation and `preferences:read`. Repeat the same MCP call
+   above using the new pair. Autonomous policy needs no owner session.
+   A review or hold still follows current policy. If yesterday’s confirmation
+   is now an email opt-out, report the withdrawal and time. Do not send,
+   resubscribe or infer who acted. Stop on refusal or unavailable evidence.
+4. Reopen the control for this agent to check the choice or **Withdraw
+   continued access**. Withdrawal invalidates this continued pair, including
+   approved retries. Ordinary pairs keep their original expiry. Revoke
+   Business access to end all reads under that consent. A replacement grant
+   needs a new owner choice and pair. Inspect Activity for
+   `preference.continued` and `preference.ended` by agent and revision.
+   The agent door separately audits each read.
+
+The equivalent signed-in owner endpoint is
+`/api/contacts/CONTACT/preference-access/EVIDENCE?agent_id=AGENT`.
+GET returns the sender, category, `continued`, `revision` and, when off,
+a private `selection`. POST JSON to the same path with the checked values.
+
+```json
+{"action":"continue","revision":"none","selection":"<selection>","decision_id":"<decision ID>"}
+```
+
+Use `none` only on the first grant. Keep the returned revision for
+`{"action":"withdraw","revision":"<current revision>"}`. Retry a lost
+reply with the identical body. A duplicate cannot replace the current
+choice. On conflict inspect again. If the pair was lost and the original
+request is unavailable, withdraw before making another choice.
+
 ## Check signups and workload
 
 Call `mango.forms.report` with `{}` to compare recorded hosted and embedded

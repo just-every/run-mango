@@ -246,6 +246,28 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Continued preferences and return to v0.5.34
+
+Keep rer 0.2.262. Apply additive `0128_preference_access.sql` before the
+new Worker. No existing pair opts in. One current binding per evidence
+row, sponsor and agent records the Business consent and generation.
+The references and read results stay out of activity and approval history.
+See [the manager handoff](docs/agents.md#continue-checking-the-same-record).
+
+Before rollback, pause agents, drain requests, settle reviews and reject
+pending reads. Withdraw continued choices in the contact controls, revoke
+their Business consents and discard pairs. Check Activity and the door
+audit. Finish erasures, quiesce writers and queues, and preserve a private
+backup. Follow [Hosted Worker recovery](#hosted-worker-recovery) for
+hosted changes. Return the .34 Worker, guide, manifest and lock together
+with one writer. Keep 0128 and current storage, including revocations,
+decisions, usage, suppressions and consent. Never rewind the database.
+The .34 tool rejects the continued format and retains ordinary expiry.
+A code switch alone leaves unwithdrawn choices in storage. While on .34
+use Business revocation to retire access. On return verify Pause, audit
+and withdrawals, refresh discovery and require a new choice for any
+retired handoff before resuming. Never replay delivery.
+
 ### Subscriber preferences and return to v0.5.33
 
 Version 0.5.34 adds one scoped sensitive read and the owner’s

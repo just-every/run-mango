@@ -1,3 +1,4 @@
+import { preferenceAccess } from './preference-access';
 import {propertyDefinitions} from './properties/read';
 import { audiencePropertyColumns } from './properties/columns';
 import {validatePropertyFields,editContactProperties} from './properties/write';
@@ -32,6 +33,7 @@ const merge = z.object({ survivorContactId: z.string().min(1), mergedContactId: 
 export function createAudienceRoutes(service: ReturnType<typeof createAudienceService>, database: D1Database, platform:Platform, environment:AppBindings) {
   const erasure=createContactErasure(database,platform.config.contactHashSalt,{ASSETS_BUCKET:environment.ASSETS_BUCKET});
   const routes = new Hono<{Variables:AuthVariables}>();
+  preferenceAccess(routes, database, platform);
 
   routes.get('/audience', async context => {
     const contacts = await service.list();
@@ -91,7 +93,8 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     const smsServices=(await database.prepare('SELECT id,purpose,state,reason,provider_message_id,created_at,updated_at FROM sms_service_messages WHERE contact_id=? ORDER BY created_at DESC LIMIT 100').bind(parsed.data.id).all()).results;
     const timeline=await readContactTimeline(database,parsed.data.id,detail);
     const profile=await (await import('./contact-profile')).readContactProfile(platform,parsed.data.id);
-    return context.json({...detail,profile,timeline,campaignHistory,importObservations,smsServices,consent:detail.consent.map(evidence=>({...evidence,captureIp:metadata.find(row=>row.id===evidence.id)?.capture_ip ?? null,confirmationIp:metadata.find(row=>row.id===evidence.id)?.confirmation_ip ?? null}))});
+    const access = platform.agentInstallation && context.get('operator').role === 'owner' ? { canDelegatePreference: true } : {};
+    return context.json({...detail,...access,profile,timeline,campaignHistory,importObservations,smsServices,consent:detail.consent.map(evidence=>({...evidence,captureIp:metadata.find(row=>row.id===evidence.id)?.capture_ip ?? null,confirmationIp:metadata.find(row=>row.id===evidence.id)?.confirmation_ip ?? null}))});
   });
   routes.get('/audience/sms-services',async context=>context.json({messages:(await database.prepare('SELECT id,contact_id,purpose,state,reason,provider_message_id,expires_at,next_at,created_at,updated_at FROM sms_service_messages ORDER BY created_at DESC LIMIT 100').all()).results}));
   routes.post('/contacts/consent', async (context) => {

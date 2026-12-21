@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { choice } from './fixtures/continued.mjs';
 import { test } from 'node:test';
 import { at, name, site, withheld } from './fixtures/preferences.mjs';
 
 test('equal newsletter totals cannot distinguish two private sender/topic choices', async t => {
-  const { c, database, grant, list, read, pair, path, add, call, destinationHash } = await site(t);
+  const home = await site(t);
+  const { c, database, grant, list, read, pair, path, add, call, destinationHash } = home;
   const db = await database();
   const id = 'private-reader';
   const inventory = await c.personJson('/agents/api/agents');
@@ -69,13 +71,25 @@ test('equal newsletter totals cannot distinguish two private sender/topic choice
     .bind(id, id, at, at + 1, at, at, at).run();
   assert.equal((await read(first)).preference.source, 'mango_reconfirmation');
   assert.equal((await read(second)).preference.state, 'unknown');
+  const owner = await choice(home);
+  const original = await call(first);
+  const continued = await owner.enable(original.decision.id);
+  const pendingChoice = await choice(home, 'pending-reader');
+  await db.prepare("UPDATE consent_evidence SET message_category='Renamed' WHERE id=?").bind('pending-reader').run();
+  assert.equal((await pendingChoice.post(pendingChoice.request(original.decision.id))).status, 409);
   await db.prepare("UPDATE consent_evidence SET message_category='Renamed' WHERE id=?").bind(id).run();
   assert.deepEqual(await read(first), { status: 'unavailable' });
+  assert.deepEqual(await read(continued.args), { status: 'unavailable' });
+  await db.prepare("UPDATE consent_evidence SET message_category='Bulletin' WHERE id=?").bind(id).run();
+  assert.deepEqual(await read(continued.args), { status: 'unavailable' });
+  const live = await (await choice(home)).enable((await call(first)).decision.id);
   const until = Date.now() + 3600000;
   await db.prepare('UPDATE subscriber_preferences SET paused_until=? WHERE contact_id=?').bind(until, id).run();
   assert.equal((await read(second)).paused_until, new Date(until).toISOString());
   const revoke = await c.personRequest('/agents/api/agents/' + c.agentId + '/revoke', { method: 'POST', body: '{}' });
   assert.equal(revoke.status, 200);
+  withheld(await call(live.args), live.args, 'unauthenticated');
+  assert.equal(await db.prepare('SELECT ended FROM preference_access WHERE evidence=?').bind(id).first('ended'), 'agent');
   const retired = await call(second);
   assert.equal(retired.status, 401);
   withheld(retired, second, 'unauthenticated');
@@ -83,9 +97,11 @@ test('equal newsletter totals cannot distinguish two private sender/topic choice
 });
 
 test('an operator withdrawal supersedes confirmation and erasure closes the reference', async t => {
-  const { c, add, read, path } = await site(t);
+  const home = await site(t);
+  const { c, add, read, path } = home;
   const id = 'private-reader', args = await add(id);
   assert.equal((await read(args)).preference.state, 'confirmed_subscription');
+  const continued = await (await choice(home)).enable((await home.call(args)).decision.id);
   const contact = '/api/contacts/' + id;
   const withdrawal = await c.personRequest(contact + '/opt-out', { method: 'POST', body: '{"channel":"email"}' });
   assert.equal(withdrawal.status, 200);
@@ -95,6 +111,7 @@ test('an operator withdrawal supersedes confirmation and erasure closes the refe
   assert.ok(Number.isFinite(Date.parse(preference.at)));
   const erase = await c.personRequest(contact, { method: 'DELETE' });
   assert.equal(erase.status, 202);
+  assert.deepEqual(await read(continued.args), { status: 'unavailable' });
   let { receipt } = await erase.json();
   assert.deepEqual(await read(args), { status: 'unavailable' });
   for (let i = 0; i < 600 && receipt.state === 'pending'; i++) {
@@ -103,6 +120,8 @@ test('an operator withdrawal supersedes confirmation and erasure closes the refe
     assert.equal(response.status, receipt.state === 'complete' ? 200 : 202);
   }
   assert.equal(receipt.state, 'complete');
+  assert.deepEqual(await read(continued.args), { status: 'unavailable' });
+  assert.equal(await (await home.database()).prepare('SELECT count(*) n FROM preference_access').first('n'), 0);
   assert.deepEqual(await read(args), { status: 'unavailable' });
   assert.equal((await c.personRequest(path(id))).status, 404);
 });
@@ -118,6 +137,9 @@ test('identical records and agent IDs stay separate across installations and own
   assert.equal((await away.read(foreign)).preference.state, 'confirmed_subscription');
   assert.deepEqual(await away.read(local), { status: 'unavailable' });
   assert.deepEqual(await home.read({ ...local, subscriber_ref: foreign.subscriber_ref }), { status: 'unavailable' });
+
+  const continued = await (await choice(home)).enable((await home.call(local)).decision.id);
+  assert.deepEqual(await away.read(continued.args), { status: 'unavailable' });
 
   // Introduce a second synthetic owner, then remove the original sponsor's
   // product authority through the desk while the same grant is still current.
@@ -141,4 +163,6 @@ test('identical records and agent IDs stay separate across installations and own
   const denied = await home.call(local, grant);
   assert.equal(denied.status, 401);
   withheld(denied, local, 'unauthenticated');
+  withheld(await home.call(continued.args, grant), continued.args, 'unauthenticated');
+  assert.equal(await (await home.database()).prepare('SELECT ended FROM preference_access').first('ended'), 'role');
 });

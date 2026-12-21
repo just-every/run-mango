@@ -5,7 +5,7 @@ import { recipientOptOutSql, recipientSuppressionSql } from './public-resubscrib
 import type { AudienceDependencies } from './service'
 
 type Installation = NonNullable<Platform['agentInstallation']>
-type Anchor = {
+export type Anchor = {
   business: string; created: number; recorded: number
   contact: string; address: string; destination: string; sender: string; topic: string; merges: number
 }
@@ -17,12 +17,12 @@ type Snapshot = Anchor & {
 
 // The same sender and category as the preference center. Never follow a merge,
 // resolve a detached address or fall back to a segment's display name.
-const anchor = `json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
+export const anchor = `json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
   e.contact_id contact, a.id address, e.destination, e.brand_or_legal_sender sender,
   e.message_category topic, (SELECT count(*) FROM contact_merges WHERE survivor_contact_id=c.id) merges`
 // The first signed policy and native settings can arrive independently.
 // Require both bindings in the same snapshot at issuance and on every read.
-const source = `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
+export const source = `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
   JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=e.destination
   JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
   JOIN agent_door_state d ON d.id=1
@@ -72,12 +72,23 @@ SELECT ${anchor}, c.email_status contactStatus, a.channel_status addressStatus,
       OR NOT EXISTS (SELECT 1 FROM verified WHERE verified.id=x.id))) confirmedAt
   ${source}`
 
-const identity = (row: Anchor) => sha256(JSON.stringify([
+export const identity = (row: Anchor) => sha256(JSON.stringify([
   row.business, row.contact, row.created, row.address, row.destination, row.sender, row.topic, row.recorded, row.merges,
 ]))
 const instant = (ms: number) => new Date(ms).toISOString()
 const purpose = (installation: Installation, sponsor: string, agent: string, list: string) =>
   JSON.stringify(['mango.preference.v1', installation, sponsor, agent, list])
+
+// A continued handoff is an opaque locator with a separate domain. Neither
+// half of an ordinary handoff participates in it, even for the same list.
+export async function continuedPair(secret: string, installation: Installation, sponsor: string, agent: string,
+  consent: string, locator: string, evidence: string, row: Anchor) {
+  const list_ref = await hmacSha256(secret, JSON.stringify([
+    'continued-list', installation, row.business, sponsor, agent, consent, locator, row.sender, row.topic,
+  ]))
+  const proof = await hmacSha256(secret, JSON.stringify(['continued-reader', list_ref, evidence, await identity(row)]))
+  return { list_ref, subscriber_ref: 'continued.' + locator + '.' + proof }
+}
 
 export function preferenceEvidence(db: D1Database, dependencies: () => AudienceDependencies) {
   return {
@@ -94,8 +105,24 @@ export function preferenceEvidence(db: D1Database, dependencies: () => AudienceD
       return { list_ref, subscriber_ref, expires_at: expires.toISOString() }
     },
 
-    async read(installation: Installation, sponsor: string, agent: string, list: string, reference: string, now: number) {
+    async read(installation: Installation, sponsor: string, agent: string, list: string, reference: string, now: number, consent: string) {
       const { publicTokens, contactHashSalt } = dependencies()
+      if (reference.startsWith('continued.')) {
+        const locator = reference.split('.')[1]
+        const selection = await db.prepare(`SELECT g.evidence,e.destination FROM preference_access g
+          JOIN consent_evidence e ON e.id=g.evidence
+          WHERE g.locator=? AND g.sponsor=? AND g.agent=? AND g.consent=? AND g.ended IS NULL`)
+          .bind(locator, sponsor, agent, consent).first<{ evidence: string; destination: string }>()
+        if (!selection) return null
+        const hash = await sha256(contactHashSalt + ':' + selection.destination)
+        const row = await db.prepare(snapshot + ` AND e.destination=?7 AND EXISTS (
+          SELECT 1 FROM preference_access g WHERE g.evidence=e.id AND g.locator=?8 AND g.ended IS NULL)`)
+          .bind(selection.evidence, hash, installation.issuer, installation.id, installation.origin, now,
+            selection.destination, locator).first<Snapshot>()
+        if (!row) return null
+        const expected = await continuedPair(contactHashSalt, installation, sponsor, agent, consent, locator, selection.evidence, row)
+        return list === expected.list_ref && reference === expected.subscriber_ref ? project(row, now) : null
+      }
       const claims = await publicTokens.verifyPublicToken(reference, purpose(installation, sponsor, agent, list))
       if (!claims) return null
       const [evidence, binding, hash] = JSON.parse(claims.id) as [string, string, string]

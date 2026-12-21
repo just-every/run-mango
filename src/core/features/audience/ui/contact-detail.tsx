@@ -21,6 +21,7 @@ import type { ContactProfile } from '../contact-profile';
 
 type ContactDetail = {
   masked?:boolean;
+  canDelegatePreference?: boolean;
   profile?:ContactProfile;
   emails:Array<{id:string;email:string;channelStatus:string}>;
   smsServices?:Array<{id:string;purpose:string;state:string;reason:string|null;provider_message_id:string|null;created_at:number}>;
@@ -77,7 +78,7 @@ function ContactPage() {
           {data.contact.emailStatus === 'subscribed' ? <Can permission="form.manage"><ContactReferralLink key={id} id={id} /></Can> : null}
           <Can permission="report.read"><ContactRetention contactId={id} /></Can>
           <Can permission="contact.privacy-request"><ContactSupport contactId={id} reload={reload}/></Can>
-          <ContactConsentEvidencePanel consent={data.consent} observations={data.importObservations} restricted={data.masked} />
+          <ContactConsentEvidencePanel ownerContact={data.canDelegatePreference ? data.contact.id : undefined} consent={data.consent} observations={data.importObservations} restricted={data.masked} />
           {data.smsServices?.length?<section className="panel"><h2>SMS confirmations and service replies</h2><p className="muted-copy">Queued messages wait for permitted windows. A message the provider has not confirmed is never sent twice.</p>{data.smsServices.map(message=><article key={message.id}><strong>{titleCase(message.purpose)}</strong><p>{titleCase(message.state)}{message.reason?` · ${titleCase(message.reason)}`:''}</p><small>{formatDate(new Date(message.created_at).toISOString())}{message.provider_message_id?` · Provider receipt ${message.provider_message_id}`:''}</small></article>)}</section>:null}
         </div>
         <section className="panel timeline" aria-labelledby="timeline-title">

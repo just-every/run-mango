@@ -1,3 +1,4 @@
+import { PreferenceAccess } from './preference-access';
 import { titleCase } from '@/core/app/client/lib/format';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 
@@ -43,7 +44,8 @@ function ConfirmationState({ evidence }: { evidence: ContactConsentEvidence }) {
   return <span className={`audience-import-status audience-import-status--${style}`}>{value}</span>;
 }
 
-export function ContactConsentEvidencePanel({ consent, observations, restricted=false }: {
+export function ContactConsentEvidencePanel({ consent, observations, ownerContact, restricted=false }: {
+  ownerContact?: string;
   consent: ContactConsentEvidence[];
   observations: ContactImportObservation[];
   restricted?: boolean;
@@ -78,6 +80,9 @@ export function ContactConsentEvidencePanel({ consent, observations, restricted=
                   <div><dt>Confirmation IP</dt><dd>{restricted?'Restricted':evidence.confirmationIp || 'Not recorded'}</dd></div>
                   <div className="contact-evidence-fields__wide"><dt>Affirmative text</dt><dd>{evidence.consentText}</dd></div>
                 </dl>
+                {ownerContact && evidence.channel === 'email' && <PreferenceAccess
+                  key={JSON.stringify([ownerContact, evidence.id, evidence.brandOrLegalSender, evidence.messageCategory])}
+                  contact={ownerContact} evidence={evidence} />}
               </article>
             ))}
           </div>

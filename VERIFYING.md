@@ -412,3 +412,28 @@ The rehearsal switches .34 → .33 → .34 on one D1 through 0125 with no
 migration. An opt-out on .33 must survive the return, as must Pause,
 audit and withdrawal. See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0533).
 This local drill provides no hosted recovery or provider evidence.
+
+## Continued preferences and return to v0.5.34
+
+Prepared 2026-12-21 05:35:17 UTC (`date -u`). Save the unmodified built
+`dist` from `007114628961ba3ffebf08b32cfbdb83986ecaab` outside the checkout.
+Use Node 22.20.0, pnpm 10.12.4, rer 0.2.262 and the frozen install for
+both builds. Run the following from the candidate.
+
+```sh
+pnpm build
+pnpm run typecheck
+pnpm run integration:check
+pnpm run source:check
+node --test --test-concurrency=2 operations/agent-{continued,preference,preference-authority,discovery}.test.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/v034/dist node --test operations/agent-continued.rehearsal.mjs
+git diff --cached --check
+```
+
+The synthetic issuer and Worker clock advance 25 hours after the owner
+session is discarded. The old bearer must fail, the ordinary pair must
+expire and the continued pair must show the intervening opt-out with
+fresh access. The rehearsal starts on .34 through 0125, applies 0128
+and switches built Workers on one D1. A withdrawn pair and a consent
+revoked on .34 must both stay closed on return. This proves local behavior
+only. See [rollback](OPERATIONS.md#continued-preferences-and-return-to-v0534).

@@ -5,10 +5,9 @@ import { queueInstallation } from './agent-queues.mjs';
 
 export const name = 'mango.subscribers.preference', scope = 'preferences:read';
 export const at = Date.UTC(2026, 8, 1);
-export async function site(t) {
-  const installation = await queueInstallation(t);
+export async function site(t, options) {
+  const installation = await queueInstallation(t, options);
   const { protocol: c, database } = installation;
-  const db = await database();
   await c.adopt(autonomousPolicy());
   const grant = async (changes = {}) => ({ token: await accessToken(c, { scope, ...changes }) });
   const list = async options => (await c.mcp('tools/list', {}, options ?? await grant())).result.tools.map(tool => tool.name);
@@ -29,6 +28,7 @@ export async function site(t) {
     return { subscriber_ref, list_ref };
   };
   const add = async (id, confirmed = at) => {
+    const db = await database();
     const email = id + '@example.test';
     await db.batch([
       db.prepare(`INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at)
