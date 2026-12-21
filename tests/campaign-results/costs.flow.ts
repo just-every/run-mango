@@ -1,3 +1,4 @@
+import { buildFixture } from '../support/build-fixture.mjs';
 const width = 1440;
 import AxeBuilder from '@axe-core/playwright';
 import {openPage} from '../support/navigation';
@@ -30,7 +31,8 @@ export const walk0 = async ({page,request}) => {
 
   await proveCampaignCostFailure();
   await proveOperationalMailCosts();
-  const runtime=await authoringRuntime({suite:'external-costs',fixtureWorker:'tests/campaign-results/cost-worker.ts'});
+  const builtWorker = await buildFixture('external-costs', './tests/campaign-results/cost-worker.ts');
+  const runtime = await authoringRuntime({suite:'external-costs', builtWorker});
   try {
     const control={ 'X-Test-Token':runtime.token };
     const opened=await request.post(`${runtime.url}/_costs/open`,{headers:control});expect(opened.status()).toBe(200);

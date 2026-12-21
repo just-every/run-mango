@@ -83,9 +83,11 @@ delegated path for an eligible issue.
 | `mango.issues.discard` | `campaigns:write` | Discards an unscheduled draft | standard | CAMP-001, CAMP-002, SURFACE-002 |
 | `mango.forms.report` | `forms:read` | Read only | standard | FORM-001, SURFACE-007 |
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
+| `mango.issues.compare` | `reports:comparison` | Read only | standard | AUD-004, AUD-005, AUD-007, SEND-004, EXP-001, SURFACE-007 |
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 | `mango.subscribers.preference` | `preferences:read` | Read only | sensitive | CONT-004, CONT-006, CONT-016, SURFACE-007 |
 | `mango.subscribers.confirmation` | `confirmations:read` | Read only | sensitive | FORM-001, FORM-004, SURFACE-007 |
+| `mango.subscribers.welcome` | `welcome:read` | Read only | sensitive | FLOW-013, SURFACE-007 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
 | `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -271,6 +273,141 @@ request-to-handoff record and matching transport receipt would be needed
 to resolve a gap. Delivery requires separate delivery evidence. Repeated
 visitor activity needs its own linked intake history. Mango neither queries
 external archives nor reconstructs missing history from current state.
+
+## Check one reader against a welcome step
+
+Before proposing email for one known reader, keep the plan and time
+window private. A welcome report counts copies across readers. A current
+list preference cannot tell you when step two is due.
+
+1. Obtain explicit owner delegation for `welcome:read`. Check
+   `tools/list` for `mango.subscribers.welcome`. Policy evaluates one
+   sensitive `subscriber_welcome` read. Existing grants including
+   `preferences:read`, `confirmations:read` and `flows:read` cannot substitute.
+   No sending grant is needed. The owner follows the
+   [known subscriber checks](#check-one-known-subscriber) on the original
+   newsletter email record, then requests a separate pair in the signed-in
+   owner session.
+
+   ```http
+   GET /api/contacts/CONTACT/welcome-reference/EVIDENCE?agent_id=AGENT&client_id=CLIENT&consent=CONSENT
+   ```
+
+2. Keep both fresh values together in memory for this one task. The
+   installation, Business, sponsor, agent, client, consent, contact,
+   destination and sender/topic must match. Both values change on reissue.
+   Never substitute a preference or confirmation pair, an address, a name
+   or a pair from another installation. Call MCP `tools/call` with these parameters.
+
+   ```json
+   {
+     "name": "mango.subscribers.welcome",
+     "arguments": {"list_ref": "<welcome list ref>", "subscriber_ref": "<welcome subscriber ref>"}
+   }
+   ```
+
+3. Associate the response with that exact request and the owner's original
+   selection. For a hold use the original pair and `requestState` after
+   approval. A new pair needs its own decision. Only `available` supplies
+   a snapshot. Pause, Stop, withdrawal, mismatched authority, expiration,
+   pending erasure and `unavailable` all mean stop. References expire
+   after 24 hours. Collecting an approved read can show newer facts under the same receipt.
+
+For example, plan email for reader A during
+`[2026-12-22T10:00:00Z, 2026-12-22T10:01:00Z)`. Compare UTC `due_at`
+for each `queued` email on a live run with the inclusive start and
+exclusive end. Inspect `deadline_at` and `next_attempt_at` separately.
+The latter can move on retry. Check the recorded deadline even if the
+timer lies inside the proposed window. Do not send the plan to the tool.
+
+For a two-step series with a 24-hour wait, the same read can change
+between a lost response, a signed provider callback and Cron. In this
+example the callback arrives late and records acceptance at 10:00:15 UTC
+the day before the proposed email. Mango has no handoff timestamp.
+
+| Observation | Step 2 `projected_due_at` | Step 2 `due_at` | Step 2 attempts |
+| --- | --- | --- | --- |
+| First outcome unknown | null | null | 0 |
+| Acceptance recorded, before Cron | 10:00:15Z | null | 0 |
+| Cron stored the schedule | null | 10:00:15Z | 0 |
+
+A waiting step on a live run can show a projection when the previous
+step was accepted or delivered. Mango adds the saved delay to the handoff
+time if recorded, otherwise to acceptance, then delivery if both are missing.
+Treat the projection as a possible conflict pending a fresh read. Only the stored `due_at` answers
+the scheduled-time question. A waiting step's hard deadline supplies
+neither a due time nor a retry time.
+
+Keep the plan for A fixed in the following two synthetic snapshots.
+
+| Synthetic snapshot | A, step 2 due | B, step 2 due | Queued | A in window |
+| --- | --- | --- | --- | --- |
+| First | 10:00:15Z | 10:01:15Z | 2 | Yes |
+| Swapped | 10:01:15Z | 10:00:15Z | 2 | No |
+
+Both readers have the same confirmed preference in each example. Only A's
+own pair is needed for A's decision. The two unlabeled times are identical
+across snapshots. If the original association is lost, report unknown.
+Keep each copy's `revision_in_snapshot` and `step` together. The ordinal
+distinguishes revisions within this answer only. `version` tracks changes to that run. Never match ordinals across
+answers. Only the same agent, sponsor and consent's recorded activations
+for that Business and email list are covered. A paused or retired run can
+retain timers and history. Even a live queue may be held or blocked.
+A new consent needs its own owner-issued pair. A valid pair can return
+`history: "unknown"` with no copies under that consent while a step exists
+under the original authority. Never infer a clear window or seek another
+reader to fill the gap. `observed` covers just the returned copies.
+
+### When the due time and provider acceptance disagree
+
+Consider a second synthetic plan on 20 December 2026, from 10:00:00.100
+UTC inclusive to 10:01:00.100 UTC exclusive. Keep the owner's original
+selection for each request. Take a dated snapshot at the cutoff and a
+separate observation at 10:05 UTC. Preserve the actual `as_of` of each
+answer. All times below are UTC on the same date.
+
+| Private selection | Step 2 recorded due | At cutoff | Acceptance visible by 10:05 | Total attempts | Delivery |
+| --- | --- | --- | --- | --- | --- |
+| A | 09:59:15.100 (−45 s) | One attempt, acknowledgment lost, outcome unknown | 10:00:18.000 (+17.9 s) | 1 | Unknown |
+| B | 10:00:36.800 (+36.7 s) | Queued, zero attempts | 10:04:29.700 (+269.6 s) | 1 | Unknown |
+
+A was due outside the minute. The late provider fact puts acceptance
+inside it. Keep A's cutoff answer unknown and `handed_off_at` null.
+B was due inside the minute and accepted later. B's recorded handoff
+was 10:04:29.701. Only a separate delivery fact could establish delivery.
+Neither copy warrants a retry. A subsequent read cannot fill in a missing
+cutoff observation. Never join the two answers by timing, position or
+totals to recover a lost association.
+
+Swap those two histories while keeping the plan fixed on A. The same
+report still counts one queued and one uncertain copy at cutoff, then
+two acceptances with no observed deliveries. Now A was due inside the
+window and accepted outside it. The current preference and the totals
+cannot distinguish the two cases.
+
+Check `attempts`, `first_attempt_at` and `handoff_started_at` separately
+from `handed_off_at`, `provider_accepted_at` and `delivered_at`.
+A recorded start can precede network work. Reconcile `handoff-unknown`
+and failed lookups with `outcome_unconfirmed: true` privately without
+replay. An expired lookup cannot settle a lost response. Acceptance
+proves no delivery. Suppression, complaint, bounce and
+unsubscribe clocks belong to the individual copy. Check current restrictions
+with a separately authorized preference read. Neither read establishes
+permission, frequency eligibility, receipt by a person or actual delivery
+time in advance. Missing clocks, empty results, other channels, omitted
+records and earlier states remain unknown. At most 100 copies appear,
+newest runs first. Check `truncated`. A negative comparison covers only
+the observed due times.
+
+If authorized to retain evidence, capture only the necessary facts at
+decision time in the owner's restricted record. Keep the original request
+association by a one-use local label, the proposed channel and UTC window,
+each answer's own `as_of`, relevant copy clocks, state, gaps and decision.
+Minimize retention and honor withdrawal and erasure. Otherwise discard
+after use. Never save credentials, pairs, addresses or a reusable reader
+map. Do not join records across installations. Mango saves no plan or
+snapshot for this read. Private policy, usage, approval and audit metadata
+can remain. A later read cannot reconstruct what the manager knew then.
 
 ## Open a newsletter signup page
 
@@ -966,6 +1103,168 @@ an uncertain 202 with recorded acceptance. A null comparison means no
 approved email evidence for those IDs. Keep partial observations separate.
 Historical gaps stay unknown. No recipient lookup or identity is available
 through this tool.
+
+## Review a held newsletter alongside welcome mail
+
+Keep the newsletter on hold while checking two separate questions.
+For example, the proposed minute for A is 10:00:00 through just before
+10:01:00 UTC on 22 December 2026.
+
+1. [Compare the approved revision](#compare-competing-newsletters) under
+   `reports:comparison`. Suppose three sample copies have recorded
+   acceptance and three remainder copies have no first check and no
+   attempts. Record that distinction. The remainder's eligibility is
+   unknown. These totals cannot place A in either group.
+2. [Check A's welcome timing](#check-one-reader-against-a-welcome-step)
+   under `welcome:read` with a fresh owner pair. A live queued copy due
+   at 10:00:15Z overlaps the plan. At 10:01:15Z that copy falls outside
+   the minute, even if the aggregate totals match. A projection alone
+   leaves the recorded schedule unknown.
+3. Give the owner both findings separately. Keep each answer's UTC
+   `as_of`, the decision time and the original copy context private.
+   There is no common snapshot or reader lookup across the two answers.
+   Never save a reference as a reader identifier. Keep transport
+   observations separate and append later evidence without rewriting
+   the earlier decision. If a read closes or history is missing, say
+   which question remains unanswered.
+
+Neither answer authorizes release. Eligibility, clicks, opens and public
+202 responses establish neither permission nor delivery. Reconcile lost
+responses before any separate decision about sending.
+
+## Compare competing newsletters
+
+Request `reports:comparison` separately for the paired installation. Check
+`tools/list` for `mango.issues.compare`. Existing reporting, eligibility and
+sending scopes do not include this read. Use the exact IDs from the schedule
+receipts or, with separate access, from `revision_history`. Call `tools/call`
+during the subject wait and again after the cutoff or late provider events.
+
+```json
+{
+  "name": "mango.issues.compare",
+  "arguments": {
+    "revisions": [
+      { "campaign_id": "<first campaign>", "revision_id": "<tested revision>" },
+      { "campaign_id": "<second campaign>", "revision_id": "<competing revision>" }
+    ]
+  }
+}
+```
+
+Supply one or two distinct pairs. The response lists `revisions` in that
+order. Confirm the IDs, version and whether each revision is still active.
+A null entry means no matching approved single-step newsletter. Drafts,
+welcome flows and multi-step campaigns are outside this read. If the company
+requires approval, follow [Collect an approved result](#collect-an-approved-result)
+with the same arguments and requestState. A successful retry reads current
+evidence. Stop on a pause or withdrawal. A comparison cannot release a hold.
+
+Read `as_of` as the UTC completion time of this read. The pair comes from
+one database batch. **At each decision**, capture the exact ordered pairs,
+versions, UTC `as_of`, returned counts, gaps and decision time in the
+company’s private review record. Keep each snapshot separately. If the
+decision predates the first capture, mark what was visible then unknown. A later provider event can refer to an earlier
+handoff. Its event time cannot tell you when Mango learned of it. The
+acceptance and delivery evidence available at an earlier approval, eligibility
+decision or attempt is unknown from this report.
+
+- **Frozen target.** `approved_at` dates the revision approval. `at_approval` is the saved email count. `approval_frequency`
+  counts frequency exclusions in that approval snapshot. They may overlap
+  other reasons. Inspect `total`, then `subject_test.sample`, its zero-based
+  `variants` and the `remainder`. These are the original assignments. Each
+  group reports `retained` rows and a `frozen` count only if the saved target
+  and retained population agree. `waiting_for_winner` counts queued remainder
+  rows awaiting a decision. Check the schedule report for holds.
+- **First check.** Compare `checked` with `frozen`. The observed checks are
+  `passed`, `permission`, `membership` and `other`. Only complete checks give
+  `eligible_at_first_check`. A skip can occur before a check. A retry can
+  fail frequency protection after a pass. `frequency_exclusions` counts
+  recorded frequency skips at dispatch and overlaps `skipped`. The exact
+  check time is unknown. Local pacing can preserve a pass while deferring
+  the request. A later frequency skip can leave one pass and zero attempts.
+- **Attempts.** `attempted` counts recipients with a positive counter,
+  `retried` those with more than one, and `attempts` includes every counted
+  attempt. `refusals` counts explicit provider rejections, even on a later
+  successful retry. `accepted_after_refusal` counts retried recipients with
+  both rejection and acceptance evidence. `failed` is a current state and
+  includes unconfirmed outcomes. Never subtract acceptance from attempts
+  to calculate refusals. In each group, `first_attempt_window.earliest` and
+  `.latest` bound the first counted starts in UTC. They exclude retry times.
+  The window is null for zero attempts, incomplete coverage or a missing
+  first start. These clocks do not date the decision or provider response.
+- **Coverage.** `recorded_outcomes` counts retained provider attempt records
+  with a result. `unknown_outcomes` counts explicit uncertain results among
+  them. Later evidence can update a result. `outcome_gaps` counts rows where
+  outcome records and attempts disagree. `outcomes_complete` requires an
+  intact population and matching counts on every row. It can be false
+  during settlement, after erasure or for older sends. Zero means none
+  recorded. Leave missing evidence unknown.
+- **Acceptance.** `accepted_recipients` counts unique frozen recipients with
+  an acceptance timestamp within that revision. Check `accepted_after_pass`
+  and `accepted_without_check` for direct evidence of a first pass or a
+  missing check on those rows. An ID-less 202 counts in
+  both acceptance and `handoff_unknown`. See `accepted_unknown` for that
+  overlap and `unknown_without_acceptance` for uncertain rows without an
+  acceptance timestamp. A lost reply leaves acceptance unresolved.
+  `delivered` counts retained delivery events. `delivered_without_recorded_acceptance` counts deliveries
+  that still lack acceptance evidence. Reconcile uncertainty with
+  the owner and never treat a count as permission to retry.
+
+For one frozen recipient a lost response can leave zero accepted, zero
+delivered and one uncertain (`handoff_unknown`). Mango excludes an
+unresolved email on the same retained contact at the next review and
+dispatch. Waiting 24 hours does not resolve it. If a second issue passed
+its first check before the loss and waited for pacing, it can retain one
+pass, record one frequency skip and make zero attempts. Late delivery
+changes the first issue’s counts to 0/1/0. A later processed event changes
+them to 1/1/0. Neither event reopens the skip. A 202 without a message ID
+already counts as accepted for frequency protection while still uncertain.
+The shared frequency rule also applies between newsletters and welcome
+email in either order. Keep unresolved outcomes open for the owner.
+
+Here is a worked comparison from two separately scheduled issues. The
+sample has two assignments to variant 0 and one to variant 1. Read the
+first two rows during the wait and the last two after the cutoff.
+
+| Group at observation | Frozen | Eligible at first check | Attempts | Refusals | Accepted | Frequency skips |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First issue, sample | 3 | 3 | 3 | 0 | 3 | 0 |
+| First issue, waiting remainder | 3 | unknown | 0 | 0 | 0 | 0 |
+| Competing issue | 3 | 3 | 4 | 1 | 3 | 0 |
+| First issue, settled remainder | 3 | 0 | 0 | 0 | 0 | 3 |
+
+The competing issue also reports three frequency exclusions **at approval**.
+One 429 followed by acceptance explains the fourth attempt there.
+These counts explain seven attempts across the two issues.
+They cannot establish which readers overlapped or which send caused a skip.
+Never sum revision counts for unique reach or use this report as an audience.
+
+### Private transport chronology
+
+Keep a separate UTC timeline **for each installation** from independently
+authorized transport evidence. Never transfer a script, observation or
+decision to another copy. Record the source, observation time, request kind and count,
+response or loss, and when each later signed fact became available. Include
+sender checks and signup confirmation requests, which consume pacing slots
+without counting as newsletter attempts. In a synthetic rehearsal record
+the edge script before running it (for example, one 429 then success, a
+dropped reply or a 202 without an ID). Record actual arrivals and responses
+separately. A script alone cannot establish that a request arrived.
+
+Five signup submissions can all return HTTP 202 with
+`confirmation-required` and leave four pending captures. The edge can
+accept the first confirmation, see no arrival for a paced signup or
+duplicate, reject another with 400 and accept the last while losing its
+reply. The public response cannot distinguish these cases. An edge’s
+planned 202 does not prove Mango saw it. For one known request use only
+the [separate confirmation handoff](#trace-one-signup-confirmation) with
+`confirmations:read`. Comparison access cannot read that evidence.
+
+Keep the timeline and snapshots private. Do not join counts to recipient
+records or across issues. Never infer permission, delivery, recipient
+identity or absence of contact. Leave discrepancies open for owner review.
+Never resend or submit another signup to find out what happened.
 
 ## Stop or undo queued work
 

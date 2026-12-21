@@ -312,6 +312,38 @@ confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements on the matched return build before
 controlled reopening. Never replay, expand scope or rewind storage.
 
+### Isolated return after enabling newsletter comparisons
+
+The [comparison read](docs/agents.md#compare-competing-newsletters) adds
+one optional reporting scope and no migration. For an undo use the
+matched 0.5.38 parent `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`.
+Keep rer 0.2.265, the corresponding restore bridge, Base copies and audit
+implementation together. Preserve 0093 before 0127. Follow
+[hosted recovery](#hosted-worker-recovery) for any hosted change.
+
+1. Close public and private ingress and the direct origin. Stop admission,
+   Cron, writers and both consumers. Drain requests, leases and retries.
+   Settle held reads, withdraw comparison access and reconcile each
+   outstanding handoff privately. Require no active, queued or unresolved
+   work. If reconciliation is incomplete, keep the serving build isolated.
+   Retain a protected backup and the decision snapshots and separate
+   transport timelines for this copy. Stop alone cannot isolate a Worker.
+2. Replace only the matched Worker and its configuration, declaration,
+   guide and source lock. Permit the reviewed native owner inspection only.
+   Leave MCP, signup, approvals and background work closed. Preserve
+   current D1, assets, queues, receipts, usage, audit, settings, policy,
+   Stop, consent, suppressions, erasures, withdrawals and provider facts.
+   Never replay an operation or rewind data to undo a read.
+3. Drain that Worker before returning the complete comparison build.
+   Verify one serving version, the signed settings and policy heads in
+   that order, current native authority, holds, retirements, ledger and
+   queue state. Compare the original revision and first attempts with
+   the inventory. Reopen only with owner approval. Rediscover the read
+   under fresh, separate authorization. Leave missing evidence unknown.
+
+See the [local comparison drill](VERIFYING.md#newsletter-comparison-evidence)
+for the distinct compatibility and isolation checks.
+
 ### Migration and Worker return
 
 Back up the stopped installation and apply migrations in order through
@@ -432,6 +464,38 @@ the same head and original receipts and charges. Repeat the [local
 checks](VERIFYING.md#exact-policy-intake) on disposable data. Reload
 clients and reopen only reconciled paths with owner approval. Follow
 [Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+
+### Undo and return for private welcome timing
+
+The [reader timing check](docs/agents.md#check-one-reader-against-a-welcome-step)
+adds a sensitive read and an owner reference route without a migration.
+Keep all existing grants, including `confirmations:read`, separate. Require
+matching signed settings before policy and explicit `welcome:read` access.
+Check the native owner, agent, client and consent.
+Neither a fresh pair nor an approval can revive withdrawn authority.
+Keep the exact policy input and audit dependencies, rer 0.2.265, the
+restore bridge and the existing 0093 repair before 0127. Follow the
+[lost-response checks](#a-lost-newsletter-or-welcome-response) even if
+no matching copy is visible under this consent. This read leaves signup
+pages, schedules and limits unchanged.
+
+For a local code undo retain the exact 0.5.38 parent `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`
+and both matched builds. Block reads and issuance externally, stop admission,
+settle outstanding approvals and reviews, withdraw access, discard pairs
+and apply the [0.5.38 isolation and drain checks](#isolated-return-from-v0538-to-v0537).
+Keep a private backup and the matching erasure journal. The parent lacks this
+read and can still dispatch work. Keep only an explicitly reviewed native
+inspection open. Never use this local exercise as hosted recovery authority.
+Follow [Hosted Worker recovery](#hosted-worker-recovery) for any hosted action.
+
+Return the candidate with its matched manifest, documentation, deployment
+spec and source lock. Keep the same storage, receipts, frozen audiences,
+retirements, restrictions, erasure records, signup pages, queues and audit.
+Do not rewind, replay, reauthorize automatically or widen another grant.
+Verify that old instances have drained, histories agree and withdrawals,
+Pause and Stop still hold before admitting traffic. Recheck discovery,
+authority and native references. Require a new pair for a new task. A code
+switch alone cannot revoke an unexpired reference.
 
 ### Paired reads and isolated return to v0.5.36
 

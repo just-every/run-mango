@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fresh, newsletter } from './agent-newsletter'
 import { advance, control, enable, limits, messages, preview, report, save, start } from './welcome'
-import { welcomeFirst } from './welcome-frequency'
+import { welcomeFirst, welcomeReader } from './welcome-frequency'
 
 test('[FLOW-009] opt-out, provider suppression and erasure between steps exit the series', async () => {
   await newsletter([],async site=>{
@@ -19,18 +19,28 @@ test('[FLOW-009] opt-out, provider suppression and erasure between steps exit th
     const sends = site.marketing()
     expect(sends.some(send=>send.to===readers[3])).toBe(false)
     await site.tick()
+    const complaint = await welcomeReader(site,readers[1])
+    const preference = await complaint.reference('preference')
+    const erased = await welcomeReader(site,readers[2])
+    expect((await erased.snapshot()).copies[0]).toMatchObject({attempts:1,disposition:'accepted'})
     await site.optOut(readers[0])
     await site.notify(sends.find(s=>s.to===readers[1]),['spamreport'])
+    const occurred = new Date(Math.floor(sends.find(s=>s.to===readers[1]).at/1000)*1000).toISOString()
+    expect((await complaint.snapshot()).copies[0]).toMatchObject({complained_at:occurred,delivered_at:null,attempts:1})
+    expect((await site.tool('mango.subscribers.preference',preference,'preferences:read')).suppression)
+      .toEqual({source:'email_suppression',at:occurred})
     const {contacts} = await site.api('/api/contacts/search?address='+encodeURIComponent(readers[2]))
     let {receipt} = await site.api('/api/contacts/'+contacts[0].id,'DELETE')
     while (receipt.state==='pending') receipt = (await site.api('/api/audience/erasures/'+receipt.reference+'/resume','POST')).receipt
     expect(receipt.state).toBe('complete')
     await site.reopen()
+    expect(await erased.snapshot()).toEqual({status:'unavailable'})
     await advance(site)
     await site.tick()
     await expect.poll(async ()=>(await read()).steps,{timeout:20000}).toMatchObject([
       {accepted:3,complained:1},{skipped:3,queued:0,erased:1,permission_exits:2},
     ])
+    expect((await complaint.snapshot()).copies[1]).toMatchObject({disposition:'skipped',attempts:0,provider_accepted_at:null})
     expect(site.marketing()).toHaveLength(3)
   })
 })
@@ -49,18 +59,30 @@ test('[FLOW-010][AUD-005] uncertain transport survives retirement, late signed f
     await site.tick()
     await expect.poll(async ()=>(await read()).steps[0],{timeout:30000}).toMatchObject({handoff_unknown:1,accepted:0})
     await expect.poll(()=>site.marketing().length).toBe(1)
+    const {snapshot} = await welcomeReader(site,email)
+    expect((await snapshot()).copies[0]).toMatchObject({run_state:'live',disposition:'handoff-unknown',
+      attempts:1,provider_accepted_at:null,delivered_at:null})
     expect(await control(site,revision_id,1,'retire')).toMatchObject({applied:true})
     await site.reopen()
     await site.tick()
     expect((await start(site,args)).result.structuredContent).toEqual(receipt)
     expect((await read()).steps).toMatchObject([{handoff_unknown:1},{retired:1}])
     const [attempt] = site.marketing()
+    const accepted = new Date(Math.floor(attempt.at/1000)*1000).toISOString()
+    expect((await snapshot()).copies).toMatchObject([
+      {run_state:'retired',disposition:'handoff-unknown',attempts:1},
+      {run_state:'retired',disposition:'skipped',attempts:0,projected_due_at:null},
+    ])
     await site.notify(attempt,['processed'])
+    expect((await snapshot()).copies[0]).toMatchObject({run_state:'retired',attempts:1,
+      handed_off_at:null,provider_accepted_at:accepted,delivered_at:null})
     expect((await read()).steps[0]).toMatchObject({accepted:1,handoff_unknown:0,delivered:0})
     await site.notify(attempt,['processed','delivered'])
     await site.notify(attempt,['delivered'])
     await site.tick()
     expect(await read()).toMatchObject({state:'retired',steps:[{delivered:1,accepted:1},{retired:1}]})
+    expect((await snapshot()).copies[0]).toMatchObject({run_state:'retired',attempts:1,
+      handed_off_at:null,provider_accepted_at:accepted,delivered_at:accepted})
     expect(site.marketing()).toHaveLength(1)
   })
   await test.step('A lost welcome response fences an approved issue',welcomeFirst)

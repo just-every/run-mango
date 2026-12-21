@@ -158,6 +158,13 @@
       ]
     },
     {
+      "name": "mango.issues.compare",
+      "scope": "reports:comparison",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["AUD-004", "AUD-005", "AUD-007", "SEND-004", "EXP-001", "SURFACE-007"]
+    },
+    {
       "name": "mango.issues.cancel",
       "scope": "campaigns:cancel",
       "readOnly": false,
@@ -182,6 +189,13 @@
       "readOnly": true,
       "classes": ["sensitive"],
       "clauses": ["FORM-001", "FORM-004", "SURFACE-007"]
+    },
+    {
+      "name": "mango.subscribers.welcome",
+      "scope": "welcome:read",
+      "readOnly": true,
+      "classes": ["sensitive"],
+      "clauses": ["FLOW-013", "SURFACE-007"]
     },
     {
       "name": "mango.forms.draft",
@@ -334,6 +348,15 @@
       "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "signup_confirmation" } }]
     },
     {
+      "id": "unavailable-welcome",
+      "tool": "mango.subscribers.welcome",
+      "args": {
+        "list_ref": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "subscriber_ref": "BBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+      },
+      "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "subscriber_welcome" } }]
+    },
+    {
       "id": "newsletter-report",
       "tool": "mango.newsletter.report",
       "args": {
@@ -465,6 +488,17 @@
           }
         }
       ]
+    },
+    {
+      "id": "issues-compare",
+      "tool": "mango.issues.compare",
+      "args": {
+        "revisions": [{
+          "campaign_id": { "$from": "draft-issue", "pointer": "/campaign_id" },
+          "revision_id": { "$from": "draft-issue", "pointer": "/revision_id" }
+        }]
+      },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
       "id": "issues-cancel",

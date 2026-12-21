@@ -1,16 +1,18 @@
+import { buildFixture } from '../support/build-fixture.mjs';
 const width = 1440;
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkInsightsOrder, insight } from './insights-order';
 import { providerEdge } from './edge';
 import { event, eventSigner } from './sendgrid-events';
 import { decodeProviderReference } from '../../src/core/shared/provider-reference';
 import { localSessionCookieName } from '../support/local-session';
 import { openPage, reloadPage } from '../support/navigation';
 import { archiveRows, importContacts, transfer } from './restore';
-import { approve, availableTransport, confirmedContact, dispatch, draftCampaign, installation, json, rule, sender, signedPost, type Installation } from './harness';
+import { approve, availableTransport, confirmedContact, dispatch, draftCampaign, installation as startInstallation, json, rule, sender, signedPost, type Installation } from './harness';
 
 // One installation runs the whole go-live sequence: confirmed contacts, an
 // approved campaign handed to SendGrid, signed delivery facts, one-click
@@ -31,6 +33,12 @@ const screens = async (page: Page, url: string, name: string, info: { outputPath
   return page.locator('main').innerText();
 };
 
+// Reuse only the compiled module graph across isolation, source, wrong
+// authority, restore and restart. Pass state and migration options intact.
+let build: Promise<string> | undefined;
+const installation: typeof startInstallation = async (edge, signer, options = {}) =>
+  startInstallation(edge, signer, { ...options, builtWorker: await (build ??= buildFixture('go-live', './tests/go-live/worker.ts', true)) });
+
 const edgeServer = providerEdge(), signer = eventSigner();
 let site: Installation, cookie = '';
 const state: Record<string, any> = {};
@@ -40,7 +48,9 @@ test.afterAll(async () => { await site?.runtime.close(); await (await edgeServer
 /** A populated marketing history stays unchanged by an authorized test, while
  * the same subscribed destination remains available for ordinary approval. */
 export const walkTestIsolation = async ({ page }: { page: Page }, info: { outputPath(name: string): string }) => {
-  const edge = await edgeServer, isolated = await installation(edge, signer);
+  const edge = await edgeServer;
+  await test.step('Insights orders unequal observations newest first and breaks ties by metric', () => checkInsightsOrder(edge, signer));
+  const isolated = await installation(edge, signer);
   try {
     const clock = await isolated.control('/_golive/clock');
     const todayNoon = Date.parse(new Date(clock.now).toISOString().slice(0, 10)) + 12 * 3600_000;
@@ -101,11 +111,16 @@ export const walkTestIsolation = async ({ page }: { page: Page }, info: { output
     const beforeResults = await results(), beforeStored = await stored();
     expect(beforeStored.attribution).toEqual([expect.objectContaining({ id: attributionId, campaign_id: previous.campaignId,
       recipient_step_id: prior.id, gross_amount_minor: 4200, refund_amount_minor: 200, currency: 'USD' })]);
-    expect(beforeStored.delivery).toEqual([expect.objectContaining({ recipient_step_id: prior.id, kind: 'delivered', provider_message_id: priorMessage.messageId })]);
-    expect(beforeResults.marketing).toEqual([
-      expect.objectContaining({ campaignId: previous.campaignId, metric: 'accepted', value: 1 }),
-      expect.objectContaining({ campaignId: previous.campaignId, metric: 'delivered', value: 1 }),
-    ]);
+    // The adapter records acceptance before handoff persistence. A signed
+    // event uses whole seconds, so it can fall on either side or tie.
+    const acceptedAt = prior.provider_accepted_at, deliveredAt = Math.floor(prior.handed_off_at / 1000) * 1000;
+    expect(acceptedAt).toBeGreaterThanOrEqual(previousDue.getTime());
+    expect(acceptedAt).toBeLessThanOrEqual(prior.handed_off_at);
+    expect(beforeStored.delivery).toEqual([expect.objectContaining({ recipient_step_id: prior.id, kind: 'delivered',
+      provider_message_id: priorMessage.messageId, provider: 'sendgrid', provider_occurred_at: deliveredAt })]);
+    const acceptance = insight(previous.campaignId, 'accepted', acceptedAt);
+    const delivery = insight(previous.campaignId, 'delivered', deliveredAt);
+    expect(beforeResults.marketing).toEqual(deliveredAt > acceptedAt ? [delivery, acceptance] : [acceptance, delivery]);
     expect(beforeResults.campaigns[0]).toMatchObject({ outcomes: { handedOff: 1, accepted: 1, delivered: 1 }, attribution: {
       orders: 1, revenueByCurrency: [{ currency: 'USD', orders: 1, grossAmountMinor: 4200, reversedAmountMinor: 200, amountMinor: 4000 }],
       events: [expect.objectContaining({ orderSourceRecordId: 'synthetic-mango-805', recipientStepId: prior.id })] } });

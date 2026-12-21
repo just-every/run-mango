@@ -87,9 +87,12 @@ export async function dispatch(site: Installation, campaignId: string, due: Date
   let deliveryState:unknown;
   try {
     await expect.poll(async () => {
-      const rows=await site.rows(`SELECT id,transport_disposition,skip_reason,last_error_code,last_error_detail,next_attempt_at,lease_expires_at FROM recipient_steps WHERE campaign_id='${campaignId}'${step}`);
+      const rows=await site.rows(`SELECT id,transport_disposition,skip_reason,last_error_code,last_error_detail,next_attempt_at,lease_expires_at,lease_token IS NOT NULL AS leased FROM recipient_steps WHERE campaign_id='${campaignId}'${step}`);
       deliveryState=rows;
-      return rows.filter(row=>row.transport_disposition==='queued').length;
+      // The claim records handoff-unknown before the network call. Wait for
+      // settlement, including a lost reply, without polling for acceptance.
+      return rows.filter(row => row.transport_disposition === 'queued' ||
+        (row.transport_disposition === 'handoff-unknown' && row.leased)).length;
     },{ timeout: 60000, intervals: [250] }).toBe(0);
   } catch(error) {throw new Error(`Native delivery did not settle: ${JSON.stringify(deliveryState)}`,{cause:error});}
   return site.rows(`SELECT id, destination AS email, transport_disposition, skip_reason, provider_message_id FROM recipient_steps

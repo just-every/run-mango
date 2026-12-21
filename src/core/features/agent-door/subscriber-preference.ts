@@ -4,7 +4,33 @@ import type { NewsletterDesk } from './newsletter-desk'
 
 const instant = { type: 'string', format: 'date-time' }
 const optionalTime = { anyOf: [instant, { type: 'null' }] }
+const copyFields = {
+  revision_in_snapshot: { type: 'integer' }, version: { type: 'integer' }, step: { type: 'integer' },
+  run_state: { enum: ['live', 'paused', 'retired'] }, attempts: { type: 'integer' },
+  disposition: { enum: ['queued', 'handoff-unknown', 'handed-off', 'accepted', 'delivered', 'bounced', 'skipped', 'failed'] },
+  projected_due_at: optionalTime, outcome_unconfirmed: { type: 'boolean' },
+  due_at: optionalTime, next_attempt_at: optionalTime, deadline_at: instant, first_attempt_at: optionalTime,
+  handoff_started_at: optionalTime, handed_off_at: optionalTime, provider_accepted_at: optionalTime,
+  delivered_at: optionalTime, suppressed_at: optionalTime, message_unsubscribed_at: optionalTime,
+  bounced_at: optionalTime, complained_at: optionalTime, terminal_at: optionalTime, updated_at: instant,
+}
+const welcomeCopy = { type: 'object', properties: copyFields, required: Object.keys(copyFields), additionalProperties: false }
+
 const reads = {
+  welcome: {
+    name: 'mango.subscribers.welcome',
+    title: 'Inspect one known subscriber’s welcome timing',
+    description: 'Use welcome:read with a separate owner-issued welcome pair for the original manager and reader. Compare queued due_at with your private UTC window. Projected times are estimates. Revision ordinals apply only within this snapshot.',
+    scope: 'welcome:read',
+    clauses: ['FLOW-013', 'SURFACE-007'],
+    summary: 'Read recorded welcome copies for one newsletter reader',
+    kind: 'subscriber_welcome',
+    note: 'Only recorded copies under this authority. Missing history is unknown. Scheduled times prove no handoff. An attempt may be uncertain. Acceptance proves no delivery. No permission to send or retry.',
+    fields: {
+      channel: { const: 'email' }, history: { enum: ['observed', 'unknown'] },
+      truncated: { type: 'boolean' }, copies: { type: 'array', maxItems: 100, items: welcomeCopy },
+    },
+  },
   preference: {
     name: 'mango.subscribers.preference',
     title: 'Check one known subscriber’s email preference',
@@ -58,6 +84,8 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
     inputSchema: {
       type: 'object',
       properties: {
+        // The shared door ignores undeclared fields. Reject address input explicitly.
+        ...(key === 'welcome' ? { email: false, address: false } : {}),
         list_ref: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
         subscriber_ref: { type: 'string', maxLength: 2048, pattern: '^[A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}[.][A-Za-z0-9_-]{43}$' },
       },
@@ -95,7 +123,7 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
       if (ctx.door !== 'mcp' || !installation || !ctx.clientId || !ctx.consent) return { result: { status: 'unavailable' } }
       const reader = { sponsor: ctx.person.id, agent: ctx.agent.id, client: ctx.clientId, consent: ctx.consent }
       const audience = desk().services.audienceService
-      const service = key === 'confirmation' ? audience.confirmationEvidence : audience.preferenceEvidence
+      const service = audience[`${key}Evidence`]
       const answer = await service.read(
         installation, reader, pair.list, pair.subscriber, ctx.now())
       if (!answer) return { result: { status: 'unavailable' } }
