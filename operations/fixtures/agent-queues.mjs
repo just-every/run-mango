@@ -16,7 +16,7 @@ const miniflare = createRequire(require.resolve('wrangler/package.json'))('minif
 
 // The conformance host deliberately excludes protocol tables from fixture writes.
 // Use a disposable D1 of our own for the other people's synthetic queue history.
-export async function queueInstallation(t, { through = '9999', localPolicy = false } = {}) {
+export async function queueInstallation(t, { through = '9999', localPolicy = false, signupChallenge } = {}) {
   const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'));
   const claim = JSON.parse(await readFile('rer-setup.json', 'utf8')).steps.find(step => step.type === 'owner-claim');
   const [native] = await verificationSponsors(process.cwd(), surface.verification);
@@ -49,7 +49,12 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
         SESSION_SECRET: randomUUID(), CONTACT_HASH_SALT: salt, INSTALLATION_KEY: randomUUID(),
         MAIL_PROVIDER: 'none',
       },
-      outboundService() { outbound++; throw new Error('Unexpected outbound request'); },
+      outboundService(request) {
+        if (signupChallenge && request.url === 'https://challenges.cloudflare.com/turnstile/v0/siteverify')
+          return signupChallenge.fetch(request);
+        outbound++;
+        throw new Error('Unexpected outbound request');
+      },
     }],
   };
   let options = miniflare.convertV4MiniflareOptions(fixture);

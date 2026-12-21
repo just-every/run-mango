@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { autonomousPolicy, heldPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs';
-import { revocableAccess } from './fixtures/agent-queues.mjs';
+import signupChallenge from '../tests/agent-challenge.mjs';
+import { accessToken, autonomousPolicy, heldPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs';
+import { queueInstallation, revocableAccess } from './fixtures/agent-queues.mjs';
 import { at, checkStores, name, privateFree, scope, site, withheld } from './fixtures/preferences.mjs';
 
 const receipt = 'com.runeditrun/receipt';
@@ -118,18 +119,24 @@ test('rejection and retirement withhold evidence and receipts on retained retrie
   assert.equal(await db.prepare('SELECT count(*) n FROM agent_door_usage').first('n'), 1);
   await checkStores(db, args);
   await checkRetirementAtReturn(t);
+  await checkConfirmationAuthority(t);
 });
 
 // Losing either credential at the audit of a reread strips the fresh result and original receipt. Use a fresh installation.
 async function checkRetirementAtReturn(t) {
   const { c, add, database, call, grant } = await site(t);
   const args = await add('private-reader');
+  await retireBoth({ c, database, call, grant }, args, result =>
+    assert.equal(result.preference.state, 'confirmed_subscription'));
+}
+
+async function retireBoth({ c, database, call, grant }, args, check) {
   await c.adopt(heldPolicy());
   const pending = await call(args);
   assert.equal((await c.decideApproval(pending)).body.approval.state, 'executed');
   const retry = { requestState: pending.result.requestState };
   const first = await call(args, retry);
-  assert.equal(first.result.structuredContent.preference.state, 'confirmed_subscription');
+  check(first.result.structuredContent);
   assert.ok(first.result._meta[receipt].id);
   const db = await database();
   // Schedule just the retirement row at the audit boundary. The production
@@ -151,9 +158,87 @@ async function checkRetirementAtReturn(t) {
   };
   await retireDuringReturn('poll', { jti: 'local-poll', exp: Math.floor(Date.now() / 1000) + 240 }, 'unauthenticated');
   const recovered = await call(args, retry);
-  assert.equal(recovered.result.structuredContent.preference.state, 'confirmed_subscription');
+  check(recovered.result.structuredContent);
   assert.deepEqual(recovered.result._meta[receipt], first.result._meta[receipt]);
   await retireDuringReturn('original', {}, 'approval_authority_lost');
   withheld(await call(args, retry), args, 'approval_authority_lost');
   assert.equal(await db.prepare('SELECT count(*) n FROM agent_door_access_revocations').first('n'), 2);
+}
+
+// Use a separate built installation for deterministic interleavings. The
+// disposable queue fixture permits triggers and has no mail provider.
+async function checkConfirmationAuthority(t) {
+  const { protocol: c, database, mismatchedSettings, applySettings, returnTo, restart } = await queueInstallation(t, { signupChallenge });
+  await c.adopt(autonomousPolicy());
+  const sender = { displayName: 'Garden', fromEmail: 'news@example.test', replyToEmail: 'reply@example.test',
+    physicalAddress: '12 Market Lane, Brisbane QLD 4000, Australia' };
+  assert.equal((await c.personRequest('/api/settings/sender', { method: 'PUT', body: JSON.stringify(sender) })).status, 200);
+  const email = 'private-reader@example.test';
+  const { disclosure } = await (await c.request('/subscribe/info')).json();
+  const signup = await c.request('/subscribe', { method: 'POST',
+    headers: { Origin: c.origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.77' },
+    body: JSON.stringify({ email, consent: true, disclosure, 'cf-turnstile-response': crypto.randomUUID() }) });
+  assert.equal(signup.status, 202);
+  const { contacts } = await c.personJson('/api/contacts/search?address=' + encodeURIComponent(email));
+  const path = '/api/contacts/' + contacts[0].id;
+  const { consent } = await c.personJson(path);
+  const issue = () => c.personRequest(path + '/confirmation-reference/' + consent[0].id + '?' +
+    new URLSearchParams({ agent_id: c.agentId, client_id: 'rer-agent-conformance', consent: c.consent }));
+  const grant = async changes => ({ token: await accessToken(c, { scope: 'confirmations:read', ...changes }) });
+  assert.deepEqual((await c.mcp('tools/list', {}, await grant())).result.tools.map(tool => tool.name),
+    ['mango.subscribers.confirmation']);
+  const response = await issue();
+  assert.equal(response.status, 200);
+  const { list_ref, subscriber_ref } = await response.json();
+  const args = { list_ref, subscriber_ref };
+  const call = async (pair, options) => c.tool('mango.subscribers.confirmation', pair, { ...await grant(), ...options });
+  await mismatchedSettings(2);
+  assert.equal((await issue()).status, 404);
+  withheld(await call(args), args, 'unauthenticated');
+  await applySettings(3);
+  const db = await database();
+  for (const [event, outcome, code] of [['INSERT', 'running', 'agents_paused'], ['UPDATE', 'done', 'insufficient_scope']]) {
+    await db.prepare(`CREATE TRIGGER pause_confirmation AFTER ${event} ON agent_door_audit
+      WHEN json_extract(NEW.row,'$.tool')='mango.subscribers.confirmation' AND json_extract(NEW.row,'$.outcome')='${outcome}'
+      BEGIN UPDATE agent_door_state SET local_paused=1 WHERE id=1; END`).run();
+    withheld(await call(args), args, code);
+    await db.prepare('DROP TRIGGER pause_confirmation').run();
+    assert.equal(await db.prepare("SELECT json_extract(row,'$.outcome') outcome FROM agent_door_audit ORDER BY sequence DESC LIMIT 1").first('outcome'), 'refused');
+    assert.equal((await c.personRequest('/agents/api/pause', { method: 'POST', body: '{"paused":false}' })).status, 200);
+  }
+  await retireBoth({ c, database, grant, call }, args, result => {
+    assert.equal(result.status, 'available');
+    assert.equal(result.surface, 'subscribe');
+    assert.equal(result.confirmed_at, null);
+  });
+  await checkStores(db, args, 'mango.subscribers.confirmation');
+
+  await applySettings(4, true);
+  withheld(await call(args), args, 'unauthenticated');
+  assert.equal((await issue()).status, 404);
+  const previous = process.env.MANGO_PREVIOUS_DIST;
+  if (previous) {
+    // Test the external maintenance boundary separately from discovery on a
+    // disposable, online parent. Only the named native inspection may pass.
+    const inspect = '/api/audience/landing-pages';
+    const pages = await c.personJson(inspect);
+    const retained = async () => {
+      const d1 = await database();
+      const tables = ['bs_settings', 'agent_door_state', 'agent_door_access_revocations', 'agent_door_usage',
+        'agent_door_approvals', 'agent_door_audit', 'consent_evidence', 'consent_confirmations',
+        'contact_history', 'external_cost_facts', 'recipient_steps'];
+      return JSON.stringify(await Promise.all(tables.map(async table =>
+        (await d1.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()).results)));
+    };
+    const before = await retained();
+    await returnTo(previous, { onlyRead: inspect });
+    assert.deepEqual(await c.personJson(inspect), pages);
+    assert.equal((await issue()).status, 503);
+    assert.equal((await call(args)).status, 503);
+    assert.equal((await c.request('/subscribe', { method: 'POST' })).status, 503);
+    await restart();
+    assert.ok(await retained() === before, 'Stopped evidence changed across isolated undo');
+    withheld(await call(args), args, 'unauthenticated');
+    assert.equal((await issue()).status, 404);
+  }
 }

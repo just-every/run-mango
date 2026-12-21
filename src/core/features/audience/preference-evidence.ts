@@ -6,9 +6,9 @@ import { senderWriteGuard, type SenderWriteAuthority } from '../settings/sender-
 import { effectiveRole } from '../auth/product-roles'
 import type { AudienceDependencies } from './service'
 
-type Installation = NonNullable<Platform['agentInstallation']>
-type Reader = { sponsor: string; agent: string; client: string; consent: string }
-type Anchor = {
+export type Installation = NonNullable<Platform['agentInstallation']>
+export type Reader = { sponsor: string; agent: string; client: string; consent: string }
+export type Anchor = {
   subject: string
   business: string; created: number; recorded: number
   contact: string; address: string; destination: string; sender: string; topic: string; merges: number
@@ -21,12 +21,12 @@ type Snapshot = Anchor & {
 
 // The same sender and category as the preference center. Never follow a merge,
 // resolve a detached address or fall back to a segment's display name.
-const anchor = `b.owner_id subject, json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
+export const anchor = `b.owner_id subject, json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
   e.contact_id contact, a.id address, e.destination, e.brand_or_legal_sender sender,
   e.message_category topic, (SELECT count(*) FROM contact_merges WHERE survivor_contact_id=c.id) merges`
 // Signed settings precede policy. Either document can change during a request.
 // Require both bindings in the same snapshot at issuance and on every read.
-const source = `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
+export const evidenceSource = (joins = '') => `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
   JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=e.destination
   JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
   JOIN agent_door_agents g ON g.id=?8 AND g.sponsor=?7 AND g.revoked=0
@@ -41,6 +41,7 @@ const source = `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND
     AND json_extract(d.envelope,'$.iss')=?3 AND json_extract(b.document,'$.iss')=?3
     AND json_extract(d.envelope,'$.sub')=?4 AND json_extract(b.document,'$.sub')=?4
     AND json_extract(d.envelope,'$.aud')=?5 AND json_extract(b.document,'$.aud')=?5
+  ${joins}
   WHERE ${effectiveRole}='owner' AND b.owner_id=json_extract(b.document,'$.owner_id')
     AND n.id=(SELECT o.id FROM oa_operators o LEFT JOIN oa_bootstrap boot ON boot.claim_id=o.id
       WHERE o.role='owner' ORDER BY boot.claim_id IS NULL,o.created_at,o.id LIMIT 1)
@@ -84,21 +85,22 @@ SELECT ${anchor}, c.email_status contactStatus, a.channel_status addressStatus,
     WHERE x.brand_or_legal_sender=e.brand_or_legal_sender AND x.message_category=e.message_category
     AND NOT EXISTS (SELECT 1 FROM restrictions WHERE NOT recipient OR occurred_at>=x.occurred_at
       OR NOT EXISTS (SELECT 1 FROM verified WHERE verified.id=x.id))) confirmedAt
-  ${source}`
+  ${evidenceSource()}`
 
-const identity = (row: Anchor) => sha256(JSON.stringify([
+export const identity = (row: Anchor) => sha256(JSON.stringify([
   row.business, row.subject, row.contact, row.created, row.address, row.destination, row.sender, row.topic, row.recorded, row.merges,
 ]))
 const instant = (ms: number) => new Date(ms).toISOString()
 const purpose = (installation: Installation, reader: Reader, list: string) =>
   sha256(JSON.stringify(['mango.preference.v2', installation, reader.sponsor, reader.agent, reader.client, reader.consent, list]))
 
+export const parameters = (site: Installation, reader: Reader, now: number) =>
+  [site.issuer, site.id, site.origin, now, reader.sponsor, reader.agent, reader.consent]
+
 export function preferenceEvidence(db: D1Database, dependencies: () => AudienceDependencies) {
-  const parameters = (site: Installation, reader: Reader, now: number) =>
-    [site.issuer, site.id, site.origin, now, reader.sponsor, reader.agent, reader.consent]
   return {
     async issue(installation: Installation, reader: Reader, contact: string, evidence: string, session: SenderWriteAuthority) {
-      const select = db.prepare(`SELECT ${anchor} ${source} AND c.id=?2 AND ${senderWriteGuard}`)
+      const select = db.prepare(`SELECT ${anchor} ${evidenceSource()} AND c.id=?2 AND ${senderWriteGuard}`)
         .bind(evidence, contact, ...parameters(installation, reader, Date.now()), session.sessionId, reader.sponsor, session.version, Date.now())
       const row = await select.first<Anchor>()
       if (!row) return null

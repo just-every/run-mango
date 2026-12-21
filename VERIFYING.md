@@ -78,6 +78,100 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Signup confirmation evidence and return to the intake Worker
+
+Local Worker drill recorded at 2026-12-21T09:34:45Z (`date -u`). The
+intake parent `8bc24c7c45c48ff76a2ae76cc08cefa2a0318343` and confirmation
+source `c13392b6b4900520334dbfbee33d956114a67073` each have one parent,
+`aced785645c01432c243f8eacc640aa8266feb6c` (0.5.37). Save the complete
+intake build outside the checkout before building the candidate. Keep
+rer 0.2.265, the [paired read and audit files](#paired-reads-on-the-0536-baseline),
+the [three exact input files](#exact-policy-intake), editor adaptations and
+copy records together. Both builds already enforce exact policy intake.
+
+Run from the seed root with the pinned toolchain and local Chromium.
+Scope the saved intake dist to these commands only.
+
+```sh
+pnpm run test:campaign-results agent-confirmation.journeys.ts
+pnpm run test:campaign-results agent-form-policy.journeys.ts agent-forms.journeys.ts agent-control.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/intake/dist pnpm run test:campaign-results agent-confirmation.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/intake/dist node --test operations/agent-preference-authority.test.mjs operations/agent-policy.rehearsal.mjs operations/agent-discovery.test.mjs
+node scripts/verification/test-budget.mjs
+```
+
+### Public responses and private observations
+
+Use the [owner handoff and worked calls](docs/agents.md#trace-one-signup-confirmation).
+On each of `/subscribe` and a published page the first five POSTs returned
+HTTP 202 with `{"status":"confirmation-required"}`. A repeat after rejection
+left four pending captures, three calls at the synthetic mail edge and no
+campaign steps. Only these two cases use 20 handoffs per minute to give
+the second POST three seconds to reach the pacing guard.
+
+| Local observation | Private transport | Attempts |
+| --- | --- | ---: |
+| Recorded acceptance | accepted | 1 |
+| Definite refusal | rejected | 1 |
+| Response lost | uncertain | 1 |
+| Paced before handoff | deferred | 0 |
+| Response still held at the edge | unknown | null |
+
+The held response belonged to a new request after withdrawal. Releasing
+it changed unknown to accepted. A later withdrawal fenced that link.
+On two published pages, a pending repeat on B added no capture there.
+After the new request, A retained one confirmation and B had one capture
+with zero confirmations. Mixing the two pairs returned unavailable.
+
+A late affirmative POST on the lost-response request left transport
+uncertain. The approved reread returned a fresh confirmation timestamp
+and the original receipt. Splitting at that timestamp gave one earlier
+confirmation and a confirmation rate of 2/4 for submissions as of the read. The second
+window had one confirmation and no submissions. The imported control
+contributed one carried confirmation time, zero Mango link confirmations
+and no owner confirmation reference (404). List carry alone cannot prove
+a fresh confirmation. None of these facts establishes delivery or consent.
+
+### Authority and retained storage
+
+The intake Worker listed no tool for `confirmations:read`. The candidate
+listed only `mango.subscribers.confirmation` for that scope. Form, report
+and preference scopes alone returned 403. A mismatched installation
+blocked issuance and use. Changed agent, client, consent or reference
+pairs could not retrieve evidence. A renewed consent required a fresh
+owner pair. Erasure closed both capture references and the preference
+pair. Pause at admission or final audit and retirement of either original
+or polling access at reread withheld private results and receipts.
+Stop and signed withdrawal blocked fresh and approved reads after restart.
+The three publication closure cases still run with independent installations
+as named steps in one test, making room for the two handoff journeys.
+The budget runner listed 185 Playwright cases and ran 15 Node tests
+(200/200). The pinned agent door passed 3,801 of 3,801 points.
+
+The disposable compatibility drill switches intake → candidate → intake
+→ candidate on populated D1. Discovery changes with the Worker. Check
+five confirmation requests, four total signup handoffs, retained opt-out,
+closed publication, retired access, welcome draft, zero enrollments and
+foreign keys. Preserve 0093's unsubscribe field before 0127. No migration,
+backfill or mail replay is required.
+
+For an actual undo, drain all traffic, jobs and writers, settle or reject
+held reads, withdraw the scope and discard pairs. Follow the
+[isolation procedure](OPERATIONS.md#exact-policy-input-and-isolated-undo)
+with the intake parent. Keep Stop, signed settings before policy, original
+receipts, erasures, exclusions and current storage. Never rewind, widen
+access or replay work. The separate stopped drill allowed only the named
+native page inspection. Ingress refused issuance, MCP and signup with 503.
+On return the signed heads, retirements, approvals, usage, audit, consent,
+history, cost facts and steps matched the stopped snapshot. Verify a
+single serving build and fresh authority before reopening. The policy
+drill also checked both inputs and the original editor bytes, then collected
+one draft with its original receipt and one charge after isolation.
+
+These local observations cannot prove hosted isolation, inbox delivery,
+a visitor's identity, real provider behavior or what an upstream client
+discarded. The 24-hour expiry is checked at issuance without waiting a day.
+
 ## Delegated welcome and retained Worker return
 
 Use Node 22.20.0 and pnpm 10.12.4. Install frozen and build with

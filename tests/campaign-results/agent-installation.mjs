@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 // Use the pinned rer conformance host, owner claim and signed Business protocol
 // with the built Worker. Only outbound network requests go to the loopback edge.
-export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false } = {}) {
+export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false, handoffsPerMinute = 120 } = {}) {
   const root = process.cwd()
   const rer = path => import(pathToFileURL(root + '/node_modules/@runeditrun/rer/' + path + '.mjs').href)
   const { serveHosted } = await rer('cli/hosted-output')
@@ -31,7 +31,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       ...ownerBindings(keys, { claim, native, email }),
       MAIL_PROVIDER: 'sendgrid', MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID(),
       MAIL_WEBHOOK_SECRET: webhook.publicKey, MAIL_WEBHOOK_ID: 'go-live-webhook',
-      MANGO_EMAIL_HANDOFFS_PER_MINUTE: '120', MANGO_ALLOWED_LINK_HOSTS: 'shop.example.test',
+      MANGO_EMAIL_HANDOFFS_PER_MINUTE: String(handoffsPerMinute), MANGO_ALLOWED_LINK_HOSTS: 'shop.example.test',
     },
     async outboundService(req) {
       if (challenge && new URL(req.url).origin === 'https://challenges.cloudflare.com') return challengeEdge.fetch(req)
@@ -88,6 +88,12 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     return {
       ...owner,
       stop: () => pairBusiness(2, { detached: true }),
+      reader: { agent_id: protocol.agentId, client_id: 'rer-agent-conformance', consent: protocol.consent },
+      async revocable(scope) {
+        const { revocableAccess } = await import('../../operations/fixtures/agent-queues.mjs')
+        const { grant, revoke } = await revocableAccess(protocol, scope)
+        return { revoke, call: (name, args, requestState) => protocol.tool(name, args, { ...grant, requestState }) }
+      },
       async delegate(scope) {
         const grant = { token: await accessToken(protocol, { scope }) }
         return (name, args) => protocol.tool(name, args, grant)
@@ -96,8 +102,8 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
         const grant = scope ? { token: await accessToken(protocol, { scope }) } : {}
         return (await protocol.mcp('tools/list', {}, grant)).result.tools
       },
-      async call(name, args, scope) {
-        const answer = await protocol.tool(name, args, { token: await accessToken(protocol, { scope }) })
+      async call(name, args, scope, requestState, consent = protocol.consent, client_id = 'rer-agent-conformance') {
+        const answer = await protocol.tool(name, args, { requestState, token: await accessToken(protocol, { scope, consent, client_id }) })
         assert.ok(!/@|\/consent\/confirm|shop\.example\.test|\/l\/|Synthetic provider rejection/.test(JSON.stringify(answer.result)))
         return answer
       },
