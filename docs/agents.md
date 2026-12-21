@@ -67,6 +67,7 @@ delegated path for an eligible issue.
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 | `mango.subscribers.preference` | `preferences:read` | Read only | sensitive | CONT-004, CONT-006, CONT-016, SURFACE-007 |
+| `mango.subscribers.confirmation` | `confirmations:read` | Read only | sensitive | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
 | `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -156,6 +157,74 @@ access and decision must still be valid, even if the pair has time left.
 After a lost reply, those inputs can return the same receipt with different
 current evidence. A fresh call can incur another policy decision. Stop on
 refusal, Pause, Stop or withdrawal. Discard the pair when the job ends.
+
+## Trace one signup confirmation
+
+A hosted form and a published newsletter page both answered HTTP 202.
+Both contacts are pending. Neither has a campaign step. To answer a
+manager asking what happened to one confirmation, start with that exact
+capture. The response and current subscription state cannot answer it.
+
+1. Obtain separate Business access for `confirmations:read` and check
+   `tools/list` for `mango.subscribers.confirmation`. Company policy
+   evaluates one sensitive record of kind `signup_confirmation`.
+   Preference, form and report scopes give no transport access.
+2. The signed-in owner [checks the agent and known email consent row](#check-one-known-subscriber).
+   Select the requested signup by its capture time and source. For a
+   resubmission, verify which request the manager means. Stop if ambiguous.
+   Request `GET /api/contacts/CONTACT/confirmation-reference/EVIDENCE?agent_id=AGENT`
+   privately with URL-encoded IDs. Give only the two returned references to
+   that agent. The pair expires in 24 hours, is specific to this request
+   and cannot be exchanged with a preference pair. Keep it out of logs.
+3. Call MCP `tools/call` with the pair in memory.
+
+```json
+{
+  "name": "mango.subscribers.confirmation",
+  "arguments": {
+    "list_ref": "<list_ref>",
+    "subscriber_ref": "<subscriber_ref>"
+  }
+}
+```
+
+On a hold, [collect the approved read](#collect-an-approved-result) with
+the original pair and `requestState`. A replay reads fresh evidence under
+live authority. Stop on access loss, Pause, Stop or withdrawal. Discard
+the pair when finished.
+
+For `available`, quote the UTC `as_of`, `surface`, `captured_at` and
+`requested_at`. The request time records creation of a confirmation.
+`attempt_started_at` dates the start of Mango's handoff work. It cannot
+date the provider's response. All null fields mean unknown.
+
+| Transport | Attempts | What the record proves |
+| --- | ---: | --- |
+| `accepted` | 1 | The transport accepted the handoff. Use `acceptance_recorded_at` only when Mango recorded that acknowledgment. |
+| `rejected` | 1 | A definite rejection was recorded for this attempt. |
+| `uncertain` | 1 | Mango attempted the handoff and could not establish acceptance. A response can be lost after acceptance. |
+| `deferred` | 0 | A preflight deferral at `deferred_at` prevented handoff. Nothing was queued for resend. |
+| `unknown` | null | Missing, incomplete or conflicting evidence. Preparation or authorization alone cannot establish an attempt. |
+
+For example, report “Requested at 09:00 UTC. One attempt started at
+09:00 UTC. Acceptance unknown. Mango recorded confirmation at 09:17 UTC.”
+A later matching `confirmed_at` stands independently of the transport
+outcome. It cannot prove inbox delivery, who clicked, current consent or
+past eligibility. A later unsubscribe leaves history intact. Never resend
+or change eligibility on this evidence.
+
+A repeat while pending can return 202 without creating a second request,
+even after rejection. A fresh capture after withdrawal has its own history.
+Form submissions, confirmation requests, attempts, confirmations and distinct
+confirmed addresses count different things. None counts unique people.
+Never subtract these totals to infer failed deliveries.
+
+Report unknown on refusal, `unavailable`, erasure or missing linkage. Do
+not search for substitutes. An independently authorized, contemporaneous
+request-to-handoff record and matching transport receipt would be needed
+to resolve a gap. Delivery requires separate delivery evidence. Repeated
+visitor activity needs its own linked intake history. Mango neither queries
+external archives nor reconstructs missing history from current state.
 
 ## Open a newsletter signup page
 

@@ -4,8 +4,8 @@ import { hmacSha256 } from '@/core/platform/crypto'
 import { recipientOptOutSql, recipientSuppressionSql } from './public-resubscribe-policy'
 import type { AudienceDependencies } from './service'
 
-type Installation = NonNullable<Platform['agentInstallation']>
-type Anchor = {
+export type Installation = NonNullable<Platform['agentInstallation']>
+export type Anchor = {
   business: string; created: number; recorded: number
   contact: string; address: string; destination: string; sender: string; topic: string; merges: number
 }
@@ -17,12 +17,12 @@ type Snapshot = Anchor & {
 
 // The same sender and category as the preference center. Never follow a merge,
 // resolve a detached address or fall back to a segment's display name.
-const anchor = `json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
+export const anchor = `json_extract(b.document,'$.business') business, c.created_at created, e.created_at recorded,
   e.contact_id contact, a.id address, e.destination, e.brand_or_legal_sender sender,
   e.message_category topic, (SELECT count(*) FROM contact_merges WHERE survivor_contact_id=c.id) merges`
 // The first signed policy and native settings can arrive independently.
 // Require both bindings in the same snapshot at issuance and on every read.
-const source = `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
+export const evidenceSource = (joins = '') => `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND c.merge_lock IS NULL
   JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=e.destination
   JOIN bs_settings b ON b.singleton=1 AND b.stopped=0
   JOIN agent_door_state d ON d.id=1
@@ -30,8 +30,11 @@ const source = `FROM consent_evidence e JOIN contacts c ON c.id=e.contact_id AND
     AND json_extract(d.envelope,'$.iss')=?3 AND json_extract(b.document,'$.iss')=?3
     AND json_extract(d.envelope,'$.sub')=?4 AND json_extract(b.document,'$.sub')=?4
     AND json_extract(d.envelope,'$.aud')=?5 AND json_extract(b.document,'$.aud')=?5
+  ${joins}
   WHERE e.id=?1 AND e.channel='email' AND trim(e.brand_or_legal_sender)<>'' AND trim(e.message_category)<>''
   AND NOT EXISTS(SELECT 1 FROM audience_erasures WHERE state='pending')`
+
+const source = evidenceSource()
 
 // Read all current restrictions and the latest affirmative confirmation in one snapshot.
 // As in newerConfirmedConsent, only a later Mango-confirmed capture can
@@ -72,7 +75,7 @@ SELECT ${anchor}, c.email_status contactStatus, a.channel_status addressStatus,
       OR NOT EXISTS (SELECT 1 FROM verified WHERE verified.id=x.id))) confirmedAt
   ${source}`
 
-const identity = (row: Anchor) => sha256(JSON.stringify([
+export const identity = (row: Anchor) => sha256(JSON.stringify([
   row.business, row.contact, row.created, row.address, row.destination, row.sender, row.topic, row.recorded, row.merges,
 ]))
 const instant = (ms: number) => new Date(ms).toISOString()

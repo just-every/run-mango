@@ -88,6 +88,11 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     return {
       ...owner,
       stop: () => pairBusiness(2, { detached: true }),
+      async revocable(scope) {
+        const { revocableAccess } = await import('../../operations/fixtures/agent-queues.mjs')
+        const { grant, revoke } = await revocableAccess(protocol, scope)
+        return { revoke, call: (name, args) => protocol.tool(name, args, grant) }
+      },
       async delegate(scope) {
         const grant = { token: await accessToken(protocol, { scope }) }
         return (name, args) => protocol.tool(name, args, grant)
@@ -96,8 +101,8 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
         const grant = scope ? { token: await accessToken(protocol, { scope }) } : {}
         return (await protocol.mcp('tools/list', {}, grant)).result.tools
       },
-      async call(name, args, scope) {
-        const answer = await protocol.tool(name, args, { token: await accessToken(protocol, { scope }) })
+      async call(name, args, scope, requestState, consent = protocol.consent) {
+        const answer = await protocol.tool(name, args, { requestState, token: await accessToken(protocol, { scope, consent }) })
         assert.ok(!/@|\/consent\/confirm|shop\.example\.test|\/l\/|Synthetic provider rejection/.test(JSON.stringify(answer.result)))
         return answer
       },

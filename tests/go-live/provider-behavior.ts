@@ -4,6 +4,7 @@ import { EventEmitter, once } from 'node:events';
 export function providerBehavior() {
   const arrivals = new EventEmitter();
   let health=200,marketingDelay=0;
+  let transactionalResponse: Promise<void> | undefined;
   let marketingResponse: Promise<void> | undefined;
   const refusals=new Map<string,{status:number;retryAfter?:number;remaining:number}>();
   const requests:Array<{method:string;path:string;at:number}>=[];
@@ -17,8 +18,17 @@ export function providerBehavior() {
       marketingResponse = new Promise<void>(resolve => { release = resolve; });
       return () => { marketingResponse = undefined; release(); };
     },
+    holdTransactionalResponse() {
+      const arrived = once(arrivals, 'transactional', { signal: AbortSignal.timeout(20_000) });
+      let release!: () => void;
+      transactionalResponse = new Promise<void>(resolve => { release = resolve; });
+      return { arrived, release() { transactionalResponse = undefined; release(); } };
+    },
     async responseDelay(marketing:boolean) {
-      if (!marketing) return;
+      if (!marketing) {
+        arrivals.emit('transactional');
+        return transactionalResponse;
+      }
       arrivals.emit('marketing');
       if (marketingResponse) await marketingResponse;
       if (marketingDelay) await new Promise(resolve => setTimeout(resolve,marketingDelay));

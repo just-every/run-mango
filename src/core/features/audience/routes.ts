@@ -63,7 +63,7 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     try {return context.json(await service.previewMerge(parsed.data.survivorContactId,parsed.data.mergedContactId));}
     catch(error) {return context.json({error:'contact_merge_failed',detail:error instanceof Error?error.message:'Unable to preview merge.'},409);}
   });
-  routes.get('/contacts/:id/preference-reference/:evidence', async context => {
+  for (const kind of ['preference', 'confirmation'] as const) routes.get(`/contacts/:id/${kind}-reference/:evidence`, async context => {
     const owner = context.get('operator');
     const installation = platform.agentInstallation;
     if (owner.role !== 'owner' || !installation) return context.json({ error: 'forbidden' }, 403);
@@ -75,7 +75,8 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     const active = await database.prepare('SELECT 1 FROM agent_door_agents WHERE id=? AND sponsor=? AND revoked=0')
       .bind(agent.data.agent_id, owner.id).first();
     if (!active) return context.json({ error: 'unavailable' }, 404);
-    const pair = await service.preferenceEvidence.issue(installation, owner.id, agent.data.agent_id, parsed.data.id, parsed.data.evidence);
+    const reader = kind === 'confirmation' ? service.confirmationEvidence : service.preferenceEvidence;
+    const pair = await reader.issue(installation, owner.id, agent.data.agent_id, parsed.data.id, parsed.data.evidence);
     context.header('Cache-Control', 'private, no-store');
     return pair ? context.json(pair) : context.json({ error: 'unavailable' }, 404);
   });

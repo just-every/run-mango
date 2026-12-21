@@ -4,18 +4,56 @@ import type { NewsletterDesk } from './newsletter-desk'
 
 const instant = { type: 'string', format: 'date-time' }
 const optionalTime = { anyOf: [instant, { type: 'null' }] }
-const note = 'Current recorded evidence only. A missing block proves nothing. No permission, delivery, past eligibility or personal attribution follows.'
-
-export function subscriberPreference(desk: () => NewsletterDesk, installation?: Platform['agentInstallation']) {
-  const references = new WeakMap<object, { list: string; subscriber: string }>()
-  return defineTool({
+const reads = {
+  preference: {
     name: 'mango.subscribers.preference',
     title: 'Check one known subscriber’s email preference',
     description: 'Use preferences:read with the paired list_ref and subscriber_ref from an owner-authorized native email consent record. Current evidence only. No address lookup, recipient attribution or permission to send.',
     scope: 'preferences:read',
+    clauses: ['CONT-004', 'CONT-006', 'CONT-016', 'SURFACE-007'],
+    summary: 'Read current evidence for one email list preference',
+    kind: 'subscriber_preference',
+    note: 'Current recorded evidence only. A missing block proves nothing. No permission, delivery, past eligibility or personal attribution follows.',
+    fields: {
+      preference: {
+        type: 'object', required: ['state', 'source', 'at'], additionalProperties: false,
+        properties: {
+          state: { enum: ['unsubscribed', 'confirmed_subscription', 'unknown'] },
+          source: { enum: ['sender_topic', 'email_opt_out', 'confirmation_required_consent', 'mango_reconfirmation', null] },
+          at: optionalTime,
+        },
+      },
+      suppression: {
+        type: ['object', 'null'], required: ['source', 'at'], additionalProperties: false,
+        properties: { source: { enum: ['email_suppression', 'channel_status'] }, at: optionalTime },
+      },
+      other_restriction: { type: 'boolean' }, paused_until: optionalTime,
+    },
+  },
+  confirmation: {
+    name: 'mango.subscribers.confirmation',
+    title: 'Inspect one signup confirmation handoff',
+    description: 'Use confirmations:read and a separate owner confirmation-reference pair for one newsletter capture. If unavailable, report unknown. Resolving gaps requires independently authorized history. No delivery proof or resend.',
+    scope: 'confirmations:read',
+    clauses: ['FORM-001', 'FORM-004', 'SURFACE-007'],
+    summary: 'Read one signup confirmation handoff',
+    kind: 'signup_confirmation',
+    note: 'One retained request. Attempts count handoffs. People and delivery are unknown. Null means unknown. Acceptance grants no permission. For gaps require independently authorized transport or confirmation history. Never retry from this read.',
+    fields: {
+      surface: { enum: ['subscribe', 'published_page'] }, captured_at: optionalTime, requested_at: optionalTime,
+      transport: { enum: ['accepted', 'rejected', 'uncertain', 'deferred', 'unknown'] }, attempts: { enum: [0, 1, null] },
+      attempt_started_at: optionalTime, acceptance_recorded_at: optionalTime, deferred_at: optionalTime, confirmed_at: optionalTime,
+    },
+  },
+}
+
+export function subscriberEvidence(desk: () => NewsletterDesk, installation: Platform['agentInstallation'], key: keyof typeof reads) {
+  const { name, title, description, scope, clauses, kind, note, summary, fields } = reads[key]
+  const references = new WeakMap<object, { list: string; subscriber: string }>()
+  return defineTool({
+    name, title, description, scope, clauses,
     readOnly: true,
     classes: ['sensitive'],
-    clauses: ['CONT-004', 'CONT-006', 'CONT-016', 'SURFACE-007'],
     inputSchema: {
       type: 'object',
       properties: {
@@ -30,28 +68,13 @@ export function subscriberPreference(desk: () => NewsletterDesk, installation?: 
       oneOf: [
         { required: ['status'], properties: { status: { enum: ['resume_required', 'unavailable'] } }, additionalProperties: false },
         {
-          required: ['status', 'as_of', 'preference', 'suppression', 'other_restriction', 'paused_until', 'note'],
-          properties: {
-            status: { const: 'available' }, as_of: instant, note: { const: note },
-            preference: {
-              type: 'object', required: ['state', 'source', 'at'], additionalProperties: false,
-              properties: {
-                state: { enum: ['unsubscribed', 'confirmed_subscription', 'unknown'] },
-                source: { enum: ['sender_topic', 'email_opt_out', 'confirmation_required_consent', 'mango_reconfirmation', null] },
-                at: optionalTime,
-              },
-            },
-            suppression: {
-              type: ['object', 'null'], required: ['source', 'at'], additionalProperties: false,
-              properties: { source: { enum: ['email_suppression', 'channel_status'] }, at: optionalTime },
-            },
-            other_restriction: { type: 'boolean' }, paused_until: optionalTime,
-          },
+          required: ['status', 'as_of', ...Object.keys(fields), 'note'],
+          properties: { status: { const: 'available' }, as_of: instant, note: { const: note }, ...fields },
           additionalProperties: false,
         },
       ],
     },
-    summary: () => ({ items: ['Read current evidence for one email list preference'] }),
+    summary: () => ({ items: [summary] }),
     classify(args) {
       // The door binds requestState to the original input digest first. It saves
       // these working arguments on hold, so retain the pair only in this request.
@@ -61,15 +84,17 @@ export function subscriberPreference(desk: () => NewsletterDesk, installation?: 
         delete args.list_ref
         delete args.subscriber_ref
       }
-      return [{ class: 'sensitive', facts: { measure: 1, kind: 'subscriber_preference' } }]
+      return [{ class: 'sensitive', facts: { measure: 1, kind } }]
     },
     async run(args, ctx) {
       // The person approval endpoint persists its execution receipt. Leave the
       // private read to the freshly authorized MCP continuation with requestState.
       const pair = references.get(args)
       if (!pair) return { result: { status: 'resume_required' } }
-      // .262 rechecks saved Business authority before an approved reread.
-      const evidence = ctx.door === 'mcp' && installation && ctx.consent && await desk().services.audienceService.preferenceEvidence.read(
+      if (ctx.door !== 'mcp' || !installation || !ctx.consent) return { result: { status: 'unavailable' } }
+      const audience = desk().services.audienceService
+      const reader = key === 'confirmation' ? audience.confirmationEvidence : audience.preferenceEvidence
+      const evidence = await reader.read(
         installation, ctx.person.id, ctx.agent.id, pair.list, pair.subscriber, ctx.now())
       return { result: evidence ? { status: 'available', ...evidence, note } : { status: 'unavailable' } }
     },

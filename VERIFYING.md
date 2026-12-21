@@ -78,6 +78,37 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Signup confirmation evidence and return to .36
+
+Local Worker drill, 2026-12-21 08:07:19 UTC (`date -u`). Save the complete
+unmodified `dist` from `49aa1d46e70ed0fa8aafaf9686dbf2bdc80eada7`
+outside the checkout before building this change. Both builds use rer
+0.2.265 and the same schema through 0127. Run the second command with
+that saved path only for this journey.
+
+```sh
+pnpm run test:campaign-results agent-confirmation.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/v036/dist pnpm run test:campaign-results agent-confirmation.journeys.ts
+```
+
+The drill submits to `/subscribe` and a published page in separate synthetic
+installations. Five HTTP 202 responses include one pending repeat after
+rejection. Expect four captures still pending, no campaign steps and three
+calls at the mail edge. Check acceptance, definite rejection, lost response
+and preflight deferral against [the private read](docs/agents.md#trace-one-signup-confirmation).
+Hold the resubmission response at the edge to see unknown coverage before
+settlement. Check that withdrawal fences its link and a different late
+confirmation leaves the uncertain handoff unchanged.
+
+On the same populated storage, switch from .36 to the candidate, back to
+.36 and forward again. Check discovery, retained withdrawal and confirmation
+facts, retired access, closed publication and unchanged edge counts. No
+migration, reconstruction or mail replay is needed. The read uses existing
+facts and the normal private decision records. Before returning to .36,
+resolve or reject held reads, withdraw the new scope and discard the pairs.
+Preserve current data and erasures. This local drill supplies no hosted
+recovery or delivery proof.
+
 ## Delegated welcome and retained Worker return
 
 Use Node 22.20.0 and pnpm 10.12.4. Install frozen and build with
