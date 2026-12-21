@@ -1,12 +1,12 @@
 import {Hono} from 'hono';
 import type {AuthVariables} from '@/core/features/auth/routes';
 import type {Platform} from '@/core/shared/platform';
-import {activityStatement} from '@/core/features/auth/activity-record';
+import {saveFlowDraft} from './drafts';
 import {starterComposition,starterTemplates} from '../campaigns/starter-templates';
 import {loadBrandKit} from '../settings/brand-kit-store';
-import {graphSchema,validateGraph} from './graph';
+import {welcomeSettingsRoutes} from './welcome-settings';
 import {readFlowStarterLibrary} from './starter-library';
-/** Draft custody only. No activation, enrolment, scheduling or transport door. */
+/** Saving a graph never enrolls a subscriber. */
 export function flowDraftRoutes(platform:Platform) {
   const db=platform.database.$client, routes=new Hono<{Variables:AuthVariables}>();
   routes.get('/flow-drafts/starters', async c => c.json(await readFlowStarterLibrary(db)));
@@ -20,13 +20,11 @@ export function flowDraftRoutes(platform:Platform) {
   });
   routes.get('/flow-drafts',async c=>c.json({revisions:(await db.prepare('SELECT * FROM flow_draft_revisions ORDER BY created_at DESC,id DESC LIMIT 100').all()).results.map(row=>({...row,graph:JSON.parse(String(row.graph_json))}))}));
   routes.post('/flow-drafts',async c=>{
-    const input=graphSchema.safeParse(await c.req.json().catch(()=>null));
-    if(!input.success)return c.json({error:'invalid_flow_graph'},400);
-    const errors=validateGraph(input.data);if(errors.length)return c.json({error:'flow_validation',errors},422);
-    const id=crypto.randomUUID(),now=Date.now(),actor=c.get('operator').id;
-    await db.batch([db.prepare('INSERT INTO flow_draft_revisions(id,name,graph_json,created_by,created_at) VALUES(?,?,?,?,?)').bind(id,input.data.name,JSON.stringify(input.data),actor,now),
-      activityStatement(db,{key:crypto.randomUUID(),action:'flow-draft-saved',entityType:'flow',entityId:id,actorId:actor,detail:{state:'draft'},at:now})]);
-    return c.json({id,revisionId:id,state:'draft'},201);
+    const result=await saveFlowDraft(db,await c.req.json().catch(()=>null),{id:c.get('operator').id});
+    if ('error' in result) return c.json(result,result.error==='flow_validation'?422:400);
+    const {id,revisionId,state}=result;
+    return c.json({id,revisionId,state},201);
   });
+  routes.route('/',welcomeSettingsRoutes(platform));
   return routes;
 }

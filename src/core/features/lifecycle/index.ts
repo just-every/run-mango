@@ -1,3 +1,4 @@
+import {scheduleWelcome} from '../flows/welcome-scheduler';
 import {advanceBulkJob,sweepBulkJobs} from '@/core/features/audience/bulk/jobs';
 import {advisorySizeOptions} from './advisory-size-options';
 import {expireAttestations} from '../move-in/incumbent-attestation';
@@ -88,6 +89,7 @@ export async function runLifecycleCron(_event: unknown, runtime: LifecycleRuntim
   const pending=await pendingErasure(runtime.platform.database.$client);if(pending){await continueErasure(runtime.platform,pending.reference);return 'blocked-erasure' as const;}
   return withErasureWriteFence(runtime.platform.database.$client,async()=>{
   const now = new Date();
+  await scheduleWelcome(runtime.platform,now.getTime());
   await repository.expireDueRecipients(now);
   await expireAttestations(runtime.platform.database.$client,now.getTime());
   // Dispatch due steps before optional source synchronization and reconciliation.

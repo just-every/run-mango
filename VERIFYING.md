@@ -74,6 +74,48 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Delegated welcome and retained Worker return
+
+Local rehearsal dated 2026-12-21 UTC. Use the pinned Node and pnpm, a
+frozen install and a production build from
+`e9a98cb1542788b1c040fbf53e091df96c97a4ee`. Keep that build's complete
+`dist` outside the checkout as `MANGO_PREVIOUS_DIST`. From the candidate
+root, with that absolute path exported, run the focused checks below.
+
+```sh
+pnpm run build
+pnpm run typecheck
+pnpm run integration:check
+pnpm run test:campaign-results welcome
+pnpm exec playwright test --config tests/campaign-results/welcome.config.js
+pnpm run test:campaign-results agent-dispatch.journeys.ts agent-control.journeys.ts agent-schedule.journeys.ts
+node --test operations/agent-discovery.test.mjs operations/agent-queues.test.mjs
+pnpm exec node node_modules/@runeditrun/rer/cli/agent-door.mjs
+pnpm run source:check
+git diff --check
+```
+
+The welcome journeys use the pinned local Worker, synthetic D1 and Queues,
+the native owner and paired Business protocol, public signup, signed mail
+events and a loopback provider edge. The runner starts no browser. The
+two-message proof checks the saved subjects and bodies, the exact scheduled
+24-hour gap and one handoff each across restart and repeat callbacks.
+Only disposable timestamps advance the wait and the 30-day end. An
+independent campaign consumes the shared frequency window. The other
+journeys cover exact review, scope and price, assignment of the native
+actor, admission and daily limits, queue holds, withdrawal, retirement,
+tracking, late evidence, a contact merge after enrollment, erasure and
+permission exits. A missing provider
+price stays unknown.
+
+The separate return rehearsal saves a native starter under the earlier
+Worker and switches builds against the same retained database and additive
+schema. Check the old Worker cannot release paused work, the delivery
+receipt survives, and retirement remains effective after a second return.
+Follow [the reversal procedure](OPERATIONS.md#welcome-activation-and-return-to-the-pre-welcome-worker) for an actual
+cutover. The drill does not establish live provider behavior, billing,
+capacity, browser presentation or hosted recovery.
+
 ## Newsletter scheduling and Worker return
 
 Build the reporting baseline (draft receipts and unchanged migration 0123)

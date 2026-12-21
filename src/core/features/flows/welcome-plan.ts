@@ -1,0 +1,119 @@
+import type { Platform } from '@/core/shared/platform'
+import { normalizeAuthoredContent } from '../campaigns/authoring-content'
+import { newsletterInclusionRuleJson } from '../campaigns/create-draft'
+import { messageRendererVersion } from '../campaigns/message-content'
+import { campaignApprovalPolicy } from '../auth/campaign-approval-policy'
+import { installationDormancyPolicy } from '../audience/dormancy-policy'
+import { openTrackingSettings } from '../insights/open-tracking'
+import { loadAnalyticsPolicy } from '../settings/analytics-settings'
+import { loadSenderSettings } from '../settings/sender-persistence'
+import { digestJson } from '../lifecycle/digest'
+import { runApprovalChecks } from '../lifecycle/checks'
+import type { LifecycleRepository } from '../lifecycle/repository'
+import type { CampaignRevisionSnapshot } from '../lifecycle/types'
+import { graphSchema, validateGraph, type FlowGraph } from './graph'
+import { readDraft } from './drafts'
+import { flowStarters } from './starters'
+import { welcomeSettings } from './welcome-settings'
+
+export const day = 86400000
+export const lifetime = 30 * day
+export const windowMs = 6 * 3600000
+
+// Interpret the saved edges, never array order or a human label. Other
+// native and imported graphs remain editable but cannot run through here.
+function emails(graph: FlowGraph) {
+  if (graph.trigger !== flowStarters[0].graph.trigger || graph.goalEvent || graph.relevanceDays
+    || validateGraph(graph).length) return
+  const nodes = new Map(graph.nodes.map(node => [node.id,node]))
+  let node = graph.nodes.find(n => n.kind === 'trigger')
+  const result = []
+  while (node && node.next.length === 1 && result.length < 4) {
+    let delay = 0
+    node = nodes.get(node.next[0])
+    if (result.length) {
+      if (node?.kind !== 'delay' || !node.delayHours || node.delayHours < 24 || node.delayHours > 168) return
+      delay = node.delayHours
+      node = node.next.length === 1 ? nodes.get(node.next[0]) : undefined
+    }
+    if (node?.kind !== 'email' || !node.email) return
+    const { subject, preheader, html, text } = node.email
+    if (/[\r\n]/.test(subject + preheader) || preheader.length > 250 || html.includes('data-mango-catalog')) return
+    const content = normalizeAuthoredContent({ emailBody: html })
+    if ((content.links?.length ?? 0) > 20) return
+    const plain = text.trim() ? text + (text.includes('{{physical_address}}') ? '' : '\n\n{{physical_address}}')
+      + (text.includes('{{unsubscribe_url}}') ? '' : '\nUnsubscribe ({{unsubscribe_url}})') : content.emailText!
+    result.push({ delay, subject, preheader: preheader || subject,
+      html: content.emailBody!, text: plain, links: content.links ?? [] })
+    if (node.next.length === 1 && nodes.get(node.next[0])?.kind === 'exit') return result
+  }
+}
+
+export async function welcomePlan(platform: Platform, id: string, contacts: number, clicks: boolean) {
+  const db = platform.database.$client
+  const saved = await readDraft(db,id)
+  if (!saved) return
+  const graph = graphSchema.safeParse(JSON.parse(saved.graph_json))
+  if (!graph.success) return
+  let messages
+  try { messages = emails(graph.data) } catch { return }
+  if (!messages) return
+  const [settings, sender, opens, analytics, dormancy, policy, edit, run] = await Promise.all([
+    welcomeSettings(platform), loadSenderSettings(platform), openTrackingSettings(db), loadAnalyticsPolicy(db),
+    installationDormancyPolicy(db), campaignApprovalPolicy(db),
+    db.prepare('SELECT 1 FROM welcome_edits WHERE previous_id=?').bind(id).first(),
+    db.prepare(`SELECT revision_id,version,state,review_digest,ends_at FROM welcome_runs
+      WHERE revision_id=? OR state<>'retired' ORDER BY revision_id=? DESC LIMIT 1`).bind(id,id)
+      .first<{revision_id:string;version:number;state:string;review_digest:string;ends_at:number}>(),
+  ])
+  const limit = settings.limits
+  const exposure = contacts * messages.length
+  const amount = limit ? exposure * 6 * limit.usdCentsPerAttempt : null
+  const digest = await digestJson([messageRendererVersion,saved.stamp,messages,sender,opens,analytics,dormancy,
+    settings,contacts,clicks,lifetime,windowMs,newsletterInclusionRuleJson,platform.config.allowedLinkHosts])
+  const version = run?.revision_id === id ? run.version : 0
+  const blockers: string[] = []
+  if (!limit) blockers.push('owner_delegation_required')
+  if (limit && contacts > limit.maxContacts) blockers.push('contact_limit')
+  if (clicks && !limit?.allowClicks) blockers.push('tracking_not_delegated')
+  if (policy.enabled) blockers.push('campaign.separate-approval')
+  if (edit) blockers.push('superseded')
+  if (run && (!version || run.state !== 'paused')) blockers.push(version ? run.state : 'welcome_in_use')
+  if (version && run?.review_digest !== digest) blockers.push('activation_changed')
+  const review = { revision_id:id, max_contacts:contacts, tracking_enabled:clicks, version,
+    review_digest:await digestJson([digest,version]) }
+  return { saved, name:graph.data.name, messages, sender, opens, analytics, dormancy, settings, blockers, digest,
+    exposure, amount, review, provider:settings.provider }
+}
+export type WelcomePlan = NonNullable<Awaited<ReturnType<typeof welcomePlan>>>
+
+export async function checkWelcome(plan: WelcomePlan, platform: Platform, repository: LifecycleRepository) {
+  const { sender, messages, review } = plan
+  const now = new Date()
+  const nodes = []
+  for (const [index, message] of messages.entries()) {
+    const campaignId = crypto.randomUUID(), id = crypto.randomUUID()
+    const snapshot: CampaignRevisionSnapshot = {
+      campaign: {id:campaignId,state:'draft',activeRevisionId:id,updatedAt:now},
+      revision: {
+        id, campaignId, version:1, name:plan.name + ' · ' + (index+1), state:'draft',
+        emailSubject:message.subject, preheader:message.preheader, emailBody:message.html, emailText:message.text,
+        fromEmail:sender.fromEmail, senderName:sender.displayName, physicalAddress:sender.physicalAddress,
+        replyToEmail:sender.replyToEmail, smsBody:'', smsSender:'', messageCategory:'newsletter',
+        audienceRule:'New confirmed newsletter signup', inclusionRuleJson:newsletterInclusionRuleJson,
+        exclusionRulesJson:'[]', sourceTypesJson:'[]', dormancyPolicyJson:JSON.stringify(plan.dormancy),
+        utmPolicyJson:JSON.stringify(plan.analytics), trackingEnabled:review.tracking_enabled,
+        preferenceLinkEnabled:true, lastEditorOperatorId:null, updatedAt:now,
+      },
+      steps:[{id:crypto.randomUUID(),sequence:1,timezone:'UTC',channel:'email',scheduleMode:'fixed',
+        scheduledAt:now,sendByAt:new Date(+now+windowMs),whyThisTime:'Welcome after confirmation or prior handoff'}],
+      links:message.links.map((link,i) => ({...link,id:crypto.randomUUID(),sequence:i+1})),
+    }
+    const checked = await runApprovalChecks({snapshot, candidates:[], platform, repository, now, recipientLocalSchedule:new Map()})
+    const blockers = checked.checks.filter(check => check.blocking).map(check => check.kind)
+    if (!checked.senderLease) blockers.push('sender_evidence_missing')
+    nodes.push({ snapshot, delay:message.delay, blockers, lease:checked.senderLease,
+      reconciliation:checked.mailCapabilities.reconciliationWindowMs })
+  }
+  return nodes
+}

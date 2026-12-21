@@ -40,7 +40,7 @@ async function selection(work: NewsletterDesk, delegated: boolean, args: Record<
 
 // An approved call retains its original operation ID but executes under a
 // separate audit row. Bind the native approval to that exact execution.
-async function execution(ctx: ToolContext, tool: string) {
+export async function execution(ctx: ToolContext, tool: string) {
   const row = await ctx.db.prepare(`SELECT id, json_extract(row,'$.decision') decision,
     json_extract(evidence,'$.document.reviewers') reviewers,
     json_type(evidence,'$.document.spend.caps') caps FROM agent_door_audit WHERE agent=?

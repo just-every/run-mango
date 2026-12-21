@@ -2,8 +2,9 @@
 
 Pair Mango through your Business as the installation owner. Connect your agent
 to `/mcp` on your Mango installation using its Business-issued credential, with
-only the scopes of the tools it needs. Sending requires a separate
-`campaigns:send` or `campaigns:delegate` grant for the selected tool. Draft access alone cannot schedule mail.
+only the scopes of the tools it needs. Scheduling an issue requires a separate
+`campaigns:send` or `campaigns:delegate` grant. A [welcome series](#manage-a-welcome-series)
+requires its own flow scopes and owner limits. Draft access alone cannot schedule mail.
 The endpoint returns HTTP 401 and a
 protected-resource metadata challenge until the client presents a valid
 credential. Review grants, policy and the audit trail at `/agents` while signed
@@ -63,6 +64,11 @@ delegated path for an eligible issue.
 | `mango.forms.report` | `forms:read` | Read only | standard | FORM-001, SURFACE-007 |
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
+| `mango.flows.draft` | `flows:write` | Save a native welcome draft | standard | FLOW-001, FLOW-012, FLOW-015, SURFACE-002 |
+| `mango.flows.preview` | `flows:read` | Check one saved revision | standard | FLOW-008, MSG-007, SURFACE-007 |
+| `mango.flows.activate` | `flows:activate` | Activate or resume a bounded welcome | commitment, external, live, money | FLOW-008, FLOW-009, SURFACE-005, SURFACE-006 |
+| `mango.flows.report` | `flows:read` | Reconcile counts | standard | FLOW-010, FLOW-013, SURFACE-007 |
+| `mango.flows.pause` | `flows:pause` | Pause or retire your series | live | FLOW-011, SURFACE-006 |
 
 <!-- Tool table generated from agent-surface.json. -->
 
@@ -86,6 +92,113 @@ Mango imposes no list-size subscription tier. Each import review still
 holds at most 50,000 rows. Worker and database resources, company recipient
 limits, frequency, sender checks and provider pacing still constrain sends.
 Do not split a send to bypass a policy limit.
+
+## Manage a welcome series
+
+The marketing manager can welcome **new, confirmed newsletter subscribers**
+without access to reader records. Use the Business grant at `/mcp`. Request
+`flows:write flows:read flows:activate flows:pause` for the complete job,
+or only the scopes needed. Check `tools/list` again after any change.
+Issue, form and reporting grants do not authorize these tools.
+
+### Set the boundary once
+
+The paired owner verifies the sender and chooses **Flows → Delegate welcome
+sending**. Set a subscriber ceiling per series, a shared attempt ceiling per
+UTC day, a maximum price in whole USD cents per attempt, and whether clicks
+may be tracked. Check the provider terms first. Zero explicitly attests a
+no-charge route. Leave delegation off if cost is unknown. A changed provider
+connection needs a fresh owner decision. The owner controls privacy-sensitive
+open estimates separately. A native two-person approval requirement blocks
+agent activation.
+
+The Business decides each write. An autonomous decision allows operation
+without individual review clicks. A policy requiring approval returns
+`input_required`. Wait for the authorized person at `/agents`. A review
+decision holds delivery until the named reviewer marks it reviewed there.
+A flag holds subsequent work. Review undo retires that activation. Welcome
+mail always waits for required review, including when ordinary issues allow
+retrospective review.
+
+### Work through one series
+
+1. Call `mango.flows.draft` with a fresh `idempotency_key` and
+   `{"name":"Garden welcome"}` for the native two-email starter. For custom
+   copy use this input with your fresh key added.
+
+   ```json
+   {
+     "name": "Garden welcome",
+     "messages": [
+       {"delay_hours":0,"subject":"Welcome","preheader":"What to expect","html":"<p>Welcome to our garden.</p>"},
+       {"delay_hours":24,"subject":"Next steps","preheader":"Growing herbs","html":"<p>Here are your planting tips.</p>"}
+     ]
+   }
+   ```
+
+   Use one to four emails. Start at zero and wait 24 to 168 whole hours
+   between messages. Mango generates plain text and manages the footer.
+   Save the returned `revision_id` and `draft_stamp`. An edit uses a new key,
+   the new draft input, the old ID as `previous_id` and its stamp. That
+   supersedes the earlier preview. A running series keeps its frozen content.
+   Native drafts can still be saved and opened in Flows. Only the linear
+   welcome graph with an exit can activate here.
+
+2. Call `mango.flows.preview` with the saved `revision_id`, `max_contacts: 4`
+   and `tracking_enabled: false`. Read the copy, waits, per-email blockers,
+   open estimates, analytics tags, price, limits and advisory `authority`.
+   The preview reserves nothing. Do not proceed if a blocker remains.
+   No address or subscriber link is needed.
+
+   For this example, two emails to four new readers reserve eight external
+   deliveries with new counterparties and one live change. At one USD cent
+   per attempt, six possible attempts per email give a maximum commitment of
+   48 cents to the existing provider. A positive price also invokes the
+   money policy for that amount. Per-call and daily limits apply at admission.
+   Mango refuses `spend.caps` because this door cannot enforce provider billing.
+   Do not divide requests to evade a limit.
+
+3. Copy the entire `activation` object unchanged to `mango.flows.activate`
+   and add a fresh `idempotency_key`. Check `activated`, `operation_id`,
+   `version` and `delivery`. A stale review requires a new preview. If the
+   reply is lost, keep the original arguments and key. A retry can recover
+   the original receipt, even after a later pause. Current policy can also
+   refuse the retry. Reconcile the saved revision and the decision at
+   `/agents` before considering any further write.
+
+4. Call `mango.flows.report` with only `revision_id`. Check the current
+   version, pending approvals, review state, `authority_current`, daily
+   attempts and waiting confirmations. Each step counts enrolled, queued,
+   waiting on the previous step, accepted, delivered, uncertain and skipped
+   work. Check channel holds and exits. Acceptance can overlap delivery.
+   Unique human clickers exclude classified automation. Image loads are
+   estimates. Erasure can remove engagement and cost evidence. Costs are
+   grouped by currency in millionths of a unit. Unpriced or uncertain facts
+   are not proof of zero cost. Never retry an unknown handoff to find out
+   whether it succeeded. Wait for reconciliation or escalate to the owner.
+
+5. Call `mango.flows.pause` with `revision_id`, the reported `version`,
+   `action: "pause"` and a fresh key under the same Business, manager, sponsor
+   and consent. Check `applied` and read the report
+   again. Pause retains queued work and new confirmation evidence. Time
+   windows continue. To resume, preview the same revision with the same
+   limits and tracking choice and activate its new version. Resume requires
+   a fresh decision on the full exposure and keeps the original capacity
+   and end time. To replace a series, use `action: "retire"` first. Retirement
+   is permanent. There is no automatic migration or resend of old work.
+
+Only one series can be live or paused. Its 30 days include waits. The
+scheduler looks for a first newsletter signup submitted and confirmed
+through the native form after activation. Earlier, unconfirmed, imported
+and returning subscriptions cannot start a new path. The first window is
+six hours from confirmation. Each later window is six hours from its due
+time after the prior successful handoff. A missed window or an ineligible
+step ends that path. The shared 24-hour marketing frequency rule, sender,
+permission, suppression, reputation and provider pacing checks still apply.
+Even a local pacing deferral can consume a daily attempt. Stop, revocation,
+expired authority or a changed policy holds future work. The owner can
+withdraw and retire the series from Flows. Neither pause nor retirement can
+recall a handoff already in progress.
 
 ## Draft for a signup source
 

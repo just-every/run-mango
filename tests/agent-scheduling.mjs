@@ -10,5 +10,12 @@ export default async function prepare({ phase, request, origin, cookie }) {
   })
   assert.equal(response.status, 200)
   assert.equal((await response.json()).delegation.retrospective, true)
+  const welcome = await request(origin + '/api/settings/welcome', {
+    method: 'PUT', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expectedId: 'disabled', limits: {
+      maxContacts: 2, dailyAttempts: 4, usdCentsPerAttempt: 1, allowClicks: false,
+    } }),
+  })
+  assert.equal(welcome.status, 200)
   return {}
 }

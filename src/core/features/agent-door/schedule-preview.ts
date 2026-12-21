@@ -55,19 +55,25 @@ export async function schedulePreview(rt: Runtime, ctx: ToolContext, campaign: s
   delegated: boolean, retrospective: boolean) {
   const scope = delegated ? 'campaigns:delegate' : 'campaigns:send'
   const classes = scheduleClasses(campaign, recipients ?? 0)
+  return decisionPreview(rt,ctx,classes,scope,delegated ? 'mango.issues.delegate' : 'mango.issues.schedule',
+    delegated,retrospective,recipients !== null)
+}
+
+export async function decisionPreview(rt: Runtime, ctx: ToolContext, classes: ClassAndFacts[], scope: string,
+  tool: string, checkReviewer: boolean, retrospective = false, known = true) {
   const state = await policyState(rt)
   const refusal = policyRefusal(rt, state, classes.map(item => item.class))
   const document = state.document
   const disposition = !state.business || !ctx.consent ? 'paired_business_required'
-    : refusal ? refusal.code : !document || recipients === null ? 'unknown'
+    : refusal ? refusal.code : !document || !known ? 'unknown'
     : document.spend && 'caps' in document.spend ? 'spend_caps_not_enforced'
     : decide({ document, revision: state.revision,
         call: { seed: rt.options.seed, specialist: ctx.agent.specialist ?? null, agent: ctx.agent.id, classes },
         usageToday: usageToday(await usage(rt, document, { person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes] })),
       }).result
-  const reviewer = disposition !== 'review' || !delegated || await canReview(rt, ctx, document?.reviewers ?? [])
-  return { tool: delegated ? 'mango.issues.delegate' : 'mango.issues.schedule', required_scope: scope,
-    scope_present: ctx.scopes.includes(scope), disposition, reviewer_available: disposition === 'review' && delegated ? reviewer : null,
+  const reviewer = disposition !== 'review' || !checkReviewer || await canReview(rt, ctx, document?.reviewers ?? [])
+  return { tool, required_scope: scope,
+    scope_present: ctx.scopes.includes(scope), disposition, reviewer_available: disposition === 'review' && checkReviewer ? reviewer : null,
     policy_revision: state.revision,
     review_mode: disposition === 'review' ? retrospective ? 'retrospective' : 'pre_send' : null,
     requires_approval: disposition === 'approval', reserved: false }

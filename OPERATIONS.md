@@ -333,6 +333,39 @@ identities. On the forward return, compare the same campaign and revision
 IDs with [the two-build drill](VERIFYING.md#revision-history-and-worker-return).
 No reapproval, backfill or new grant is needed.
 
+### Welcome activation and return to the pre-welcome Worker
+
+The [manager guide](docs/agents.md#manage-a-welcome-series) covers the
+Business scopes, limits, approval and review holds. The owner uses **Flows →
+Delegate welcome sending**. The native owner session can also read
+`GET /api/settings/welcome` and submit `PUT /api/settings/welcome` with the
+returned `id` as `expectedId` and a complete `limits` object. Its fields are
+`maxContacts` (1–10,000), `dailyAttempts` (1–40,000), `usdCentsPerAttempt`
+(0–10,000) and `allowClicks` (boolean). A stale setting returns 409.
+Changing limits retires the current commitment. To withdraw, send
+`limits: null` or use **Withdraw and retire**. Restoring the same choices
+cannot reactivate a retired revision. Verify the flow and operator events
+in Activity and the Business decision, review and operation at `/agents`.
+
+For a reversal to `e9a98cb1542788b1c040fbf53e091df96c97a4ee`, follow
+[Hosted Worker recovery](#hosted-worker-recovery) first. Pause new agent
+activity and inventory the active revision, queued work, outstanding
+approvals, reviews, accepted handoffs, unknown outcomes and both queues.
+Withdraw the welcome delegation before switching builds. A flow pause alone
+is temporary. Reconcile signed evidence with the original provider and
+resolve uncertainties before replacement. Preserve the store, migration
+0124, native drafts, activity, decision ledger, limits history, recipient
+steps and provider facts. Never clear leases, delete receipts or roll back
+the database to make a send appear pending again.
+
+The older Worker reads the drafts but lacks the welcome tools and cannot
+authorize these agent handoffs. It can still process delayed provider
+facts. On return, compare the same revision, activation operation and step
+counts against the inventory. Confirm retirement and inspect any late
+facts before enabling fresh limits. A new series needs its own preview
+and activation. The local negative rehearsal deliberately switches with
+paused work to check containment. Do not do that during a real cutover.
+
 ### Delegated email and return to v0.5.26
 
 Keep public migration 0123 and the existing store. In Settings under
