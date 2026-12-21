@@ -65,11 +65,86 @@ delegated path for an eligible issue.
 | `mango.forms.report` | `forms:read` | Read only | standard | FORM-001, SURFACE-007 |
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
+| `mango.subscribers.preference` | `preferences:read` | Read only | sensitive | CONT-004, CONT-006, CONT-016, SURFACE-007 |
 
 <!-- Tool table generated from agent-surface.json. -->
 
 See [Prepare a newsletter audience](newsletter-segments.md) for one manager
 grant, a worked segment, copied draft rules, consent checks and reversal.
+
+## Check one known subscriber
+
+Suppose two senders each call their newsletter *Bulletin*. A manager needs
+to know whether the existing record for Orchard’s Bulletin carries a
+withdrawal. Even identical signup or delivery totals tell you nothing
+about this record. `mango.newsletter.report` and `mango.audiences.list`
+offer counts and previews. Neither resolves an individual choice.
+Identify the list by the email sender and message category on the native
+consent record. Saved segments, campaign audiences, public preference
+links and names cannot identify it.
+
+1. The owner grants the manager’s company agent only `preferences:read`
+   for this installation. Use the paired Business access flow above and
+   check `tools/list` for `mango.subscribers.preference`. Reporting and
+   campaign grants alone cannot use it. Policy evaluates one `sensitive`
+   record of kind `subscriber_preference`. Autonomous policy needs no
+   further click. Review and prior approval still apply where configured.
+2. In an existing signed-in session, the owner checks the agent ID and
+   sponsor in `GET /agents/api/agents`. Open the already known contact
+   with `GET /api/contacts/CONTACT`. In `consent`, verify the intended
+   email destination, `brandOrLegalSender` (Orchard) and `messageCategory`
+   (Bulletin). Use that row’s `id` as EVIDENCE. If the contact, destination
+   or list is uncertain, stop. Only the owner makes these native requests.
+   Never ask for the owner’s session, a signup token or an address to try.
+3. In that same session request
+   `GET /api/contacts/CONTACT/preference-reference/EVIDENCE?agent_id=AGENT`
+   with URL-encoded native IDs. Pass only the returned `list_ref` and
+   `subscriber_ref` privately to that agent for this task. Keep the pair
+   together and out of logs. It expires at `expires_at` after 24 hours.
+   It binds the installation, Business, owner, agent, address record and
+   sender/topic. It grants no access on its own.
+4. With current Business access call MCP `tools/call` with these parameters,
+   substituting the pair in memory.
+
+```json
+{
+  "name": "mango.subscribers.preference",
+  "arguments": {
+    "list_ref": "<list_ref>",
+    "subscriber_ref": "<subscriber_ref>"
+  }
+}
+```
+
+For `status: available`, report the facts at `as_of` (UTC).
+
+| Evidence | What the manager can say |
+| --- | --- |
+| `preference.state = unsubscribed` | A `sender_topic` withdrawal applies to Orchard’s Bulletin, or an `email_opt_out` applies across email for that destination. Use the recorded `at` time. An operator or import can record an email opt-out. Avoid naming an actor. |
+| `suppression` present | The destination suppression ledger or channel status records a block. It can coexist with a withdrawal. The cause and actor remain private. |
+| `confirmed_subscription` | Mango holds a confirmation time for this exact email list on a confirmation-required record. This can be a confirmation time carried in from an import. Only a later matching Mango confirmation (`mango_reconfirmation`) can establish this state over a retained withdrawal. |
+| `unknown` | Evidence is missing, pending, single opt-in, restricted or otherwise insufficient. Check `other_restriction` and any active `paused_until` separately. |
+
+For example, `unknown` with `suppression.source = email_suppression` means
+“Email is suppressed. I can’t establish a list choice.” A null suppression
+does not establish consent. Neither membership, a count, a delivery nor
+this read establishes permission to send, historic eligibility, recipient
+attribution or who personally made a choice. This tool cannot change a
+contact, send, search by address, export or match people between accounts.
+Without an attached email consent row there is no reference, even if a
+detached suppression survives. SMS, frequency eligibility and historical
+reconstruction are outside this read.
+
+An expired, mismatched, erased or stale reference returns `unavailable`
+without confirming existence. Pending erasure closes reads. Never replace
+missing evidence with a guess. On a hold, wait for the owner’s decision at
+`/agents`. The approval summary names the task without identifying the
+subscriber. Approval records no answer. [Collect the approved result](#collect-an-approved-result)
+with the same pair and `requestState` under the same grant. The original
+access and decision must still be valid, even if the pair has time left.
+After a lost reply, those inputs can return the same receipt with different
+current evidence. A fresh call can incur another policy decision. Stop on
+refusal, Pause, Stop or withdrawal. Discard the pair when the job ends.
 
 ## Check signups and workload
 

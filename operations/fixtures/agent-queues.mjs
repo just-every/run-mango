@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -26,6 +26,7 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
   const config = JSON.parse(await readFile('dist/server/wrangler.json', 'utf8'));
   const rules = config.rules.map(({ type, globs }) => ({ type, include: globs }));
   let outbound = 0;
+  const salt = randomUUID();
   const fixture = {
     host: '127.0.0.1', port: 0, cf: false,
     workers: [{ name: 'ingress', modules: true, serviceBindings: { APP: 'app' },
@@ -44,7 +45,7 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
       d1Databases: ['DB'], r2Buckets: ['ASSETS_BUCKET'], queueProducers: { MANGO_JOBS: 'local-jobs' },
       bindings: {
         ...config.vars, ...ownerBindings(keys, { claim, native, email }), MANGO_PUBLIC_BASE_URL: origin,
-        SESSION_SECRET: randomUUID(), CONTACT_HASH_SALT: randomUUID(), INSTALLATION_KEY: randomUUID(),
+        SESSION_SECRET: randomUUID(), CONTACT_HASH_SALT: salt, INSTALLATION_KEY: randomUUID(),
         MAIL_PROVIDER: 'none',
       },
       outboundService() { outbound++; throw new Error('Unexpected outbound request'); },
@@ -91,7 +92,7 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
   const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
     person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() });
   const trust = { issuer, installationId, appOrigin: origin, publicKeys: { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) } };
-  // The segment return drill replaces only the built Worker on this same installation.
+  // The return drills replace only the built Worker on this same installation.
   async function returnTo(build, { onlyRead } = {}) {
     const server = resolve(build, 'server');
     const previous = JSON.parse(await readFile(resolve(server, 'wrangler.json'), 'utf8'));
@@ -106,7 +107,9 @@ export async function queueInstallation(t, { through = '9999' } = {}) {
     });
     await worker.setOptions(miniflare.convertV4MiniflareOptions({ ...fixture, workers }));
   }
-  return { protocol, database, trust, migrate, returnTo, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
+  const destinationHash = destination => createHash('sha256')
+    .update(salt + ':' + destination).digest('hex');
+  return { protocol, database, trust, migrate, returnTo, destinationHash, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
 }
 
 // Change both the sponsor and the named reviewer. A sponsor can read an
@@ -122,9 +125,9 @@ export async function otherPeople(db, queue, source) {
 }
 
 // Retire the exact short-lived synthetic grant through the public receiver.
-export async function revocableAccess(c) {
+export async function revocableAccess(c, scope) {
   const jti = randomUUID(), iat = seconds(), exp = iat + 240;
-  const grant = { token: await accessToken(c, { jti, iat, exp }) };
+  const grant = { token: await accessToken(c, { jti, iat, exp, ...(scope ? { scope } : {}) }) };
   async function revoke() {
     const revocation = await signJws(c.signer.privateKey, c.signer.kid, 'rer-agent-access-revocation+jwt', {
       iss: c.signer.issuer, aud: c.origin, installation_id: c.signer.installationId, business: c.business,

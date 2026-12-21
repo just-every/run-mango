@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.34 — 2026-12-21
+
+With explicit preferences:read access, use mango.subscribers.preference to check a known subscriber’s current email list evidence. The owner provides an expiring pair for one agent and sender/topic. A suppression alone cannot establish a personal choice. No result authorizes sending.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.33. No migration follows 0125. Withdraw the new grant, settle holds and reviews, pause agents and quiesce work. Return the Worker, manifest, guide and lock together. Keep current storage, restrictions, erasures, decisions, withdrawals and queues. Never replay delivery.
+
 ## 0.5.33 — 2026-12-21
 
 After approval, repeat the exact request with its original key for a change or requestState for a read. A successful retry returns the original receipt. Reads check access and fetch current data again. Pending and refused calls withhold report values and receipts.

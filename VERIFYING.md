@@ -371,3 +371,40 @@ review versions and rollback of a stale discard. The return drill runs
 allows only one native evidence read through an isolated .32 ingress under
 Stop. See OPERATIONS.md before any real cutover. These local tests do not
 establish hosted isolation, provider behavior or production recovery.
+
+## Subscriber preferences and return to v0.5.33
+
+Candidate preparation, 2026-12-21 01:05:36 UTC (`date -u`). Save the
+unmodified production `dist` from `c7e5bbfd7f1af7da342ed53895d534a5e8273ac0`
+outside the checkout first. Use Node 22.20.0, pnpm 10.12.4, frozen install
+and `pnpm run build` for both Workers. Keep rer 0.2.262 with its door
+and revocation copies. From .34 run the installed conformance entry point
+and the focused journeys against the built Worker.
+
+```sh
+pnpm run typecheck
+pnpm run integration:check
+pnpm run source:check
+pnpm run check --profile first-party
+node src/base/contract-docs.mjs check
+diff -qr node_modules/@runeditrun/rer/modules/agent-door/conformance src/vendor/base/agent-door/conformance
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+node --test --test-concurrency=2 operations/agent-{preference,preference-authority,discovery,queues,segments,receipts}.test.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/v033/dist node --test operations/agent-preference.rehearsal.mjs
+git diff --cached --check
+```
+
+The conformance fixture uses an unavailable pair. The preference journeys
+obtain real opaque pairs from native owner routes on synthetic installations
+and call MCP using signed Business access. Outbound requests fail the
+fixture. Compare identical totals with different sender/topic withdrawals,
+missing confirmations, suppression and erasure. Check held and refused
+responses, approval and review records, events, usage and audit after
+restart. An approved retry must see a new suppression under the original
+receipt without consuming a second use. Retiring the original access must
+close the retry even with refreshed access.
+
+The rehearsal switches .34 → .33 → .34 on one D1 through 0125 with no
+migration. An opt-out on .33 must survive the return, as must Pause,
+audit and withdrawal. See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0533).
+This local drill provides no hosted recovery or provider evidence.
