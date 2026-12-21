@@ -48,7 +48,7 @@ export default async function verifySignupAudience({ request, origin, cookie, to
     const delay = Number(due) - Date.now()
     if (delay > 0) await new Promise(resolve => setTimeout(resolve, Math.ceil(delay) + 20))
     const prior = mail.read().length
-    const submitted = await http('/subscribe', 'POST', { email, consent: true, disclosure, formReceipt: receipt })
+    const submitted = await http('/subscribe', 'POST', { email, consent: true, disclosure, formReceipt: receipt, 'cf-turnstile-response': randomUUID() })
     assert.equal(submitted.status, 202)
     await submitted.body?.cancel()
     assert.equal(mail.read().length, prior + 1)

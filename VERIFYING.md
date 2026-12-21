@@ -74,6 +74,47 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Delegated signup pages and Worker return
+
+Candidate preparation, 2026-12-21 01:27:03 UTC (`date -u`). Use Node
+22.20.0, pnpm 10.12.4 and rer 0.2.262 with the matching door and
+revocation copies. Save the unmodified production `dist` from
+`ed4044c63e27b2168c0d7551672d7a949b8723ab` outside the checkout.
+Use the frozen install and production build for both Workers.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run typecheck
+pnpm run integration:check
+pnpm run source:check
+pnpm run check --profile first-party
+node src/base/contract-docs.mjs check
+diff -qr node_modules/@runeditrun/rer/modules/agent-door/conformance src/vendor/base/agent-door/conformance
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+pnpm run test:campaign-results agent-forms.journeys.ts agent-form-policy.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/previous/dist node --test operations/agent-forms.rehearsal.mjs
+MANGO_PREVIOUS_DIST=/absolute/path/to/previous/dist pnpm exec playwright test --config tests/campaign-results/forms.config.js
+git diff --cached --check
+```
+
+Start with no readers, a synthetic paired Business and a verified test
+sender. The HTTP journeys use the built Worker and isolated storage. Only
+network edges answer for providers. Compare discovery, decisions, receipts,
+audit, anonymous reads and stale disclosures. Check one distinct signup
+after two affirmative confirmations and three handoff cost facts including
+a withdrawn request. Confirm suppression blocks mail and erasure removes
+linked evidence. Verify a shared image still serves the second page.
+
+The migration drill starts on 0125 with staff data and retired access.
+Apply 0126 once and retain it across .35 → .34 → .35. Check integrity
+and foreign keys on a restored SQLite copy. The HTTP drills use the same
+storage throughout each switch. Before the return, exercise review Undo
+after a subscriber opt-out and owner retirement after Business withdrawal.
+Require 404 for anonymous GET, /info and POST on all three legs, retained
+opt-out and counts, and no new mail. See [return precautions](OPERATIONS.md#delegated-signup-pages-across-worker-versions).
+These local checks provide no browser, live delivery or hosted recovery evidence.
+
 ## Newsletter scheduling and Worker return
 
 Build the reporting baseline (draft receipts and unchanged migration 0123)

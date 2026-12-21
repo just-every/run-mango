@@ -29,6 +29,7 @@ import { signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubs
 import { activeSignupGuide } from './signup-guides';
 
 const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional(), referral: z.unknown().optional() });
+const managedSignup = signup.extend({ list: z.literal('newsletter').optional(), 'cf-turnstile-response': z.string().optional() }).strict();
 export function signupDescription(platform: Platform, frequencyDisclosure = 'Occasional newsletters') {
   const sender = platform.config.mailSender.displayName;
   const consentText=`I agree to receive email newsletters from ${sender}. I can unsubscribe at any time.`;
@@ -63,7 +64,7 @@ async function landingSignupDescription(platform: Platform, page: LandingPage) {
   const relayKey = relaySubscribeSiteKey(platform);
   return {
     ...description,
-    disclosure: JSON.stringify({ disclosure: description.disclosure, landingPage: page.id }),
+    disclosure: JSON.stringify({ disclosure: description.disclosure, landingPage: page.id, ...(page.id.startsWith('form_') ? {publishedAt:page.publishedAt} : {}) }),
     kioskEnabled: false,
     kioskDeviceLabel: '',
     challengeEnabled: Boolean(page.challengeEnabled),
@@ -136,7 +137,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const slug = landingSlug.safeParse(context.req.param('slug'));
     if (!slug.success) return missing(context);
     if (!await landingReadAllowed(context,platform)) return rateLimitedRead(context);
-    const page = await findPublishedLandingPage(db,slug.data);
+    const page = await findPublishedLandingPage(db,slug.data,platform.agentInstallation);
     if (!page) return missing(context);
     const origin = signupOrigin(platform,context.req.url);
     const image = await platform.blobs.head(campaignAssetKey(page.imageSha256));
@@ -161,7 +162,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const origin = context.req.header('Origin');
     if (origin && origin !== signupOrigin(platform,context.req.url)) return context.json({error:'invalid_origin'},403);
     const slug = landingSlug.safeParse(context.req.param('slug'));
-    const page = slug.success ? await findPublishedLandingPage(db,slug.data) : null;
+    const page = slug.success ? await findPublishedLandingPage(db,slug.data,platform.agentInstallation) : null;
     return page ? capture(context,page) : missing(context);
   });
 
@@ -218,7 +219,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     }
     if(subscriberCheck===null||(challenged&&!await verifySignupChallenge(platform,challenge,ip,db))){await badAttempt();return context.json({error:'verification_failed',detail:'Complete the verification and try again.'},400);}
     if (body && typeof body === 'object' && 'website' in body && body.website) {await badAttempt();return success();}
-    const parsed = signup.safeParse(body);
+    const parsed = (page?.id.startsWith('form_') ? managedSignup : signup).safeParse(body);
     if (!parsed.success) {await badAttempt();return context.json({ error: 'invalid_signup', detail: 'A valid email and affirmative consent are required.', fields: parsed.error.flatten().fieldErrors }, 400);}
     if(parsed.data.disclosure!==description.disclosure){await badAttempt();return context.json({error:'signup_disclosure_changed',detail:'The newsletter details changed. Reload the form and review your consent before subscribing.'},409);}
     if (attribution) await signupFormEvent(db, attribution, 'submission').run();
@@ -255,7 +256,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
         brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
         destinationJurisdiction: 'Not provided', captureMethod: page ? 'landing-page' : popup ? 'exit-intent-popup' : description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:captureUrl.toString(),
         captureIp: ip, ...(subscriberCheck?{subscriberCheck}:{}), consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
-        confirmationRequired, referral, signupGuideId: guide?.id, optInPolicy:{mode:optIn,landingPageId:page?.id}, idempotencyKey: evidenceId }, new Date(now), attribution);
+        confirmationRequired, referral, signupGuideId: guide?.id, optInPolicy:{mode:optIn,landingPage:page && {id:page.id,publishedAt:page.publishedAt,site:platform.agentInstallation}}, idempotencyKey: evidenceId }, new Date(now), attribution);
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {

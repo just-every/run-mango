@@ -31,5 +31,6 @@ export type LandingPage = Omit<z.infer<typeof landingInput>, 'challengeEnabled'>
   id: string;
   hasDownload: number;
   challengeEnabled: number;
+  publishedAt: number;
   unpublishedAt: number | null;
 };

@@ -66,6 +66,11 @@ delegated path for an eligible issue.
 | `mango.issues.eligibility` | `reports:eligibility` | Read only | standard | AUD-005, AUD-007, SURFACE-007 |
 | `mango.issues.cancel` | `campaigns:cancel` | Stops remaining deliveries on your schedule | live | CAMP-009, SURFACE-006 |
 | `mango.subscribers.preference` | `preferences:read` | Read only | sensitive | CONT-004, CONT-006, CONT-016, SURFACE-007 |
+| `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
+| `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
+| `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
+| `mango.forms.measure` | `forms:measure` | Read only | standard | FORM-005, REPORT-005, SURFACE-007 |
+| `mango.forms.unpublish` | `forms:unpublish` | Retires the exact public page | live | FORM-004, SURFACE-006 |
 
 <!-- Tool table generated from agent-surface.json. -->
 
@@ -145,6 +150,94 @@ access and decision must still be valid, even if the pair has time left.
 After a lost reply, those inputs can return the same receipt with different
 current evidence. A fresh call can incur another policy decision. Stop on
 refusal, Pause, Stop or withdrawal. Discard the pair when the job ends.
+
+## Open a newsletter signup page
+
+An empty list can collect its first subscriber. Use the same marketing
+agent, sponsor and Business throughout. Discover the five page scopes above
+with `tools/list`. Request only the ones needed for this job. Existing
+`forms:read` covers the separate hosted and embedded report. The owner
+controls the sender, postal address, provider and visitor verification.
+
+For an orchard event, send these MCP `tools/call` parameters. Supply a
+fresh `idempotency_key` for each new write. Replace the image placeholder
+with an approved public JPEG, PNG, GIF or WebP encoded as raw base64
+(up to 96 KiB before encoding), or supply `image_sha256` for a public Mango
+image instead. Use only public-safe copy and an HTTPS privacy link.
+Each side of the image may be up to 4096 pixels. An existing image must
+already have a native asset record and stored bytes. Use its known hash
+only with permission to reuse it. These scopes cannot browse the library,
+replace the bytes or revoke a shared media URL. Even a private draft can
+refer to bytes already public elsewhere. Keep personal data out of images,
+metadata and copy.
+
+```json
+{
+  "name": "mango.forms.draft",
+  "arguments": {
+    "list": "newsletter", "slug": "orchard-days", "template": "event",
+    "title": "Orchard days", "description": "Get our orchard newsletter.",
+    "privacy_url": "https://orchard.example.test/privacy",
+    "image_base64": "<approved image>", "idempotency_key": "<first save>"
+  }
+}
+```
+
+1. Read `structuredContent`. Save `form_id` and `revision_id`. For a revision,
+   repeat the draft with both IDs, the same slug, a new key and the full
+   fields, changing the title to “Spring orchard days”. Omit both image
+   fields to retain the image. Templates are `event`, `waitlist`, `launch`
+   and `giveaway`. Each sets its own button. A save leaves any live page alone.
+2. Call `mango.forms.review` with `{"list":"newsletter","slug":"orchard-days"}`
+   or use `form_id` in place of the slug. Check the latest copy, action,
+   privacy link, image hash, frequency, consent text and proposed URL.
+   Resolve blockers with the owner. Use the latest saved revision and digest
+   together. A changed review needs a fresh decision.
+
+```json
+{
+  "name": "mango.forms.publish",
+  "arguments": {
+    "list": "newsletter", "form_id": "<form_id>", "revision_id": "<revision_id>",
+    "review_digest": "<review_digest>", "idempotency_key": "<publish>"
+  }
+}
+```
+
+3. The Business can allow publication directly, require approval before
+   publication, request retrospective review or refuse it. For
+   `input_required`, await the decision at `/agents` and [collect the approved result](#collect-an-approved-result). A review can be
+   flagged to hold the page or undone to retire that exact publication.
+   Publication sends no mail. Visitors must pass verification and confirm
+   by email even if hosted signup uses single opt-in. Each confirmation
+   request can incur normal mail costs and uses native signup allowances.
+   Publication refuses a Business spend cap that Mango cannot enforce.
+4. Read the form again. Require `state` equal to `published` and
+   `published_revision_id` equal to the intended revision. Fetch `public_url`
+   anonymously. Check HTTP 200, title, description, action, privacy link and
+   consent. GET the same URL with `/info` appended and compare `page.url`,
+   image and disclosure. Share the verified URL. Never submit someone’s
+   address to test it. For an edit, repeat steps 1–4 on the same form.
+   An older open page will ask visitors to reload before consenting.
+5. Call `mango.forms.measure` with `{"list":"newsletter","form_id":"<form_id>"}`.
+   Across retained revisions, `captures` counts recorded requests and
+   `pending` counts unconfirmed, unexpired challenges. A visitor must
+   affirmatively confirm. `confirmations` counts events and
+   `confirmed_signups` counts distinct confirmed addresses. A later opt-out
+   or suppression can overlap that history. Erasure removes linked evidence.
+   These aggregates never establish permission to send.
+6. To stop intake, review again. Call `mango.forms.unpublish` with
+   `list`, `form_id`, the **published_revision_id** as `revision_id` and
+   a new `idempotency_key`. Verify `retired`, null `public_url`, HTTP 404
+   and retained measurements. The slug stays closed. Shared images remain
+   public and a confirmation already handed off cannot be recalled.
+
+After a lost reply, reuse the exact original arguments and key. Reconcile
+the receipt against fresh review and public reads. A prior receipt can
+outlive its page. Pause temporarily hides delegated pages. Stop, revoked
+authority or a changed policy can also hold them. After a policy revision,
+review a fresh save under current authority before republishing. The owner
+can always retire a held page in **Audience → Signup landing pages**.
 
 ## Check signups and workload
 

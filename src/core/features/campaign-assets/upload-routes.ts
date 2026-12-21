@@ -12,8 +12,18 @@ const assetSources = ['upload', 'design-import'];
 /** Room for the multipart boundary and part headers around one image. */
 const multipartOverhead = 16_384;
 
-async function hex(bytes: Uint8Array<ArrayBuffer>) {
+export async function imageDigest(bytes: Uint8Array<ArrayBuffer>) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function validateCampaignImage(bytes: Uint8Array) {
+  if (!bytes.byteLength) return { error: 'empty_upload', status: 400 } as const;
+  const header = readImageHeader(bytes);
+  if (!header || !campaignAssetLimits.contentTypes.includes(header.contentType)) return { error: 'unsupported_media_type', status: 415 } as const;
+  const max = campaignAssetLimits.maxPixelsPerSide;
+  if (header.width < 1 || header.height < 1 || header.width > max || header.height > max) return { error: 'invalid_dimensions', status: 422 } as const;
+  if (!completeImage(bytes, header.contentType)) return { error: 'truncated_image', status: 400 } as const;
+  return header;
 }
 
 const describe = (asset: CampaignAsset, publicBaseUrl: URL) => ({
@@ -39,13 +49,9 @@ export function createCampaignAssetRoutes(db: D1Database, blobs: BlobStore, publ
     if ('error' in part) return context.json({ error: part.error }, 400);
     if (part.file.size > campaignAssetLimits.maxBytes) return context.json({ error: 'payload_too_large' }, 413);
     const bytes = new Uint8Array(await part.file.arrayBuffer());
-    if (!bytes.byteLength) return context.json({ error: 'empty_upload' }, 400);
-    const header = readImageHeader(bytes);
-    if (!header || !campaignAssetLimits.contentTypes.includes(header.contentType)) return context.json({ error: 'unsupported_media_type' }, 415);
-    const max = campaignAssetLimits.maxPixelsPerSide;
-    if (header.width < 1 || header.height < 1 || header.width > max || header.height > max) return context.json({ error: 'invalid_dimensions' }, 422);
-    if (!completeImage(bytes, header.contentType)) return context.json({ error: 'truncated_image' }, 400);
-    const sha256 = await hex(bytes), key = campaignAssetKey(sha256);
+    const header = validateCampaignImage(bytes);
+    if ('error' in header) return context.json({ error: header.error }, header.status);
+    const sha256 = await imageDigest(bytes), key = campaignAssetKey(sha256);
     // The key is the content hash: an existing object already holds exactly these bytes.
     if (!await blobs.head(key)) await blobs.put(key, bytes, { httpMetadata: { contentType: header.contentType } });
     const { asset, created } = await recordCampaignAsset(db, {

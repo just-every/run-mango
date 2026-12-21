@@ -1,14 +1,17 @@
+import type { Platform } from '@/core/shared/platform';
+import { installation, visibleLanding } from './authority';
 import { type LandingPage } from './model';
 
 const fields = `id,slug,template,title,description,privacy_url AS privacyUrl,image_sha256 AS imageSha256,
-  has_download AS hasDownload,challenge_enabled AS challengeEnabled,unpublished_at AS unpublishedAt`;
+  has_download AS hasDownload,challenge_enabled AS challengeEnabled,published_at AS publishedAt,unpublished_at AS unpublishedAt`;
 
-export async function listLandingPages(db: D1Database) {
-  return (await db.prepare(`SELECT ${fields} FROM signup_landing_pages ORDER BY published_at DESC,id DESC`).all<LandingPage>()).results;
+export async function listLandingPages(db: D1Database, site: Platform['agentInstallation']) {
+  return (await db.prepare(`SELECT ${fields}, (${visibleLanding}) AS visible FROM signup_landing_pages p ORDER BY published_at DESC,id DESC`)
+    .bind(...installation(site)).all<LandingPage & {visible:number}>()).results;
 }
 
-export function findPublishedLandingPage(db: D1Database, slug: string) {
-  return db.prepare(`SELECT ${fields} FROM signup_landing_pages WHERE slug=? AND unpublished_at IS NULL`).bind(slug).first<LandingPage>();
+export function findPublishedLandingPage(db: D1Database, slug: string, site: Platform['agentInstallation']) {
+  return db.prepare(`SELECT ${fields} FROM signup_landing_pages p WHERE slug=? AND ${visibleLanding}`).bind(slug,...installation(site)).first<LandingPage>();
 }
 
 /** Match the original signup and the currently confirmed email. A later opt-out,

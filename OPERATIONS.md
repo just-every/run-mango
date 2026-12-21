@@ -52,6 +52,36 @@ This supersedes earlier Mango rollback instructions, including those in signed r
 
 Discarded campaigns stay cancelled. A Worker return must never rewind campaign history or replay sends. Local restore drills in an empty checkout are separate.
 
+#### Delegated signup pages across Worker versions
+
+Apply 0126 once after 0125 for v0.5.35. Preserve the private revisions and
+lookup indexes on return to v0.5.34. Keep the existing landing pages,
+assets, captures, consent, audit, review and retry records through recovery.
+The earlier Worker serves ordinary landing
+pages but cannot enforce Business holds on a delegated page.
+
+Before a return, close admission, withdraw the form delegation, reconcile
+all approvals and reviews, drain in-flight writes and **unpublish every
+delegated page including held pages**. Use the exact publication’s review
+undo at `/agents` or the owner’s
+**Audience → Signup landing pages → Unpublish**. Pause alone is insufficient.
+Check each public URL and its `/info` for HTTP 404. Repeat after each
+switch before reopening traffic. Images at `/media/` are shared and remain
+public after removal. The following query must return zero before the
+earlier Worker can serve traffic.
+
+```sql
+SELECT count(*) FROM signup_landing_pages
+WHERE id GLOB 'form_*' AND unpublished_at IS NULL;
+```
+
+Keep the current Worker if any check fails. Follow the hosted recovery rules
+above. Avoid mixed serving versions. Keep already issued confirmations,
+charges and withdrawals intact. On return to the newer Worker, rediscover
+tools with current grants, read back the retained review and form counts,
+and verify removed pages remain closed. Never replay publication or mail to
+reconstruct history. Use a fresh slug and review for a replacement.
+
 #### Managed signup reports across Worker versions
 
 With `MAIL_PROVIDER=rer`, the minute job posts `site.confirmed_signup` to the
