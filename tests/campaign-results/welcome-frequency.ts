@@ -141,8 +141,49 @@ export async function welcomeFirst() {
     const evidence = await site.evidence(issue)
     expect(evidence).toMatchObject({atApproval:2,steps:[{atDispatch:1,observed:{eligible:1,other:1},recordedAcceptances:1}]})
     expect(Date.now()-first.at).toBeLessThan(day)
+    // Check the same reader across the late callback and the next Cron.
+    // Neither a lost response nor a signed fact writes the child's schedule.
+    const {contacts} = await site.api('/api/contacts/search?address='+encodeURIComponent(email))
+    expect(contacts).toHaveLength(1)
+    const path = '/api/contacts/'+contacts[0].id
+    const {consent} = await site.api(path)
+    expect(consent).toHaveLength(1)
+    const reference = async kind => {
+      const {list_ref,subscriber_ref} = await site.api(path+'/'+kind+'-reference/'+consent[0].id+'?'+new URLSearchParams(site.reader))
+      return {list_ref,subscriber_ref}
+    }
+    const tool = 'mango.subscribers.welcome', scope = 'welcome:read'
+    const pair = await reference('welcome')
+    const confirmation = await reference('confirmation')
+    expect(await site.status(tool,pair,'confirmations:read')).toBe(403)
+    expect(await site.status('mango.subscribers.confirmation',confirmation,scope)).toBe(403)
+    expect(await site.tool(tool,confirmation,scope)).toEqual({status:'unavailable'})
+    expect(await site.tool('mango.subscribers.confirmation',pair,'confirmations:read')).toEqual({status:'unavailable'})
+    const inspect = async () => {
+      const result = await site.tool(tool,pair,scope)
+      expect(result).toMatchObject({status:'available',history:'observed',channel:'email',truncated:false})
+      expect(result.copies).toHaveLength(2)
+      return result.copies
+    }
+    const waiting = {step:2,disposition:'queued',attempts:0,due_at:null,next_attempt_at:null,projected_due_at:null,
+      first_attempt_at:null,handed_off_at:null,provider_accepted_at:null,delivered_at:null}
+    const beforeCallback = await inspect()
+    expect(beforeCallback).toMatchObject([
+      {step:1,disposition:'handoff-unknown',attempts:1,first_attempt_at:expect.any(String),handoff_started_at:expect.any(String),
+        handed_off_at:null,provider_accepted_at:null,delivered_at:null},waiting,
+    ])
     await site.notify(first,['processed'])
+    const accepted = Math.floor(first.at/1000)*1000
+    const due = new Date(accepted+day).toISOString()
+    const afterCallback = await inspect()
+    expect(afterCallback[0]).toMatchObject({attempts:1,handed_off_at:null,provider_accepted_at:new Date(accepted).toISOString(),delivered_at:null})
+    expect(afterCallback[1]).toEqual({...beforeCallback[1],projected_due_at:due})
+    expect((await read()).steps[1]).toMatchObject({queued:1,awaiting_prior:1})
     await site.tick()
+    const afterCron = await inspect()
+    expect(afterCron[1]).toMatchObject({...waiting,due_at:due,next_attempt_at:due,
+      deadline_at:new Date(accepted+day+6*3600000).toISOString()})
+    expect((await read()).steps[1]).toMatchObject({queued:1,awaiting_prior:0})
     expect((await read()).steps[0]).toMatchObject({handed_off:0,accepted:1,delivered:0,handoff_unknown:0})
     expect(await site.evidence(issue)).toEqual(evidence)
     const db = await site.database('DB')

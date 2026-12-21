@@ -710,6 +710,74 @@ migration. An opt-out on .33 must survive the return, as must Pause,
 audit and withdrawal. See [return precautions](OPERATIONS.md#subscriber-preferences-and-return-to-v0533).
 This local drill provides no hosted recovery or provider evidence.
 
+## Private welcome timing
+
+Local evidence at 2026-12-21T10:27:34Z (`date -u`). All eight selected
+Worker journeys, the retained campaign run and three Node checks passed.
+The budget runner counted 200/200 with 185 Playwright cases listed and
+15 Node tests passed. The overlap checks extend the existing equal-totals
+and lost-response journeys without removing any assertions.
+
+Retain the built `dist` of parent `2cc806cd69a6706b2381526e468e6e34e5f336f7` outside the
+checkout. Port the changes from `aced785645c01432c243f8eacc640aa8266feb6c`
+to `8026f9bb8a56cc9523fb588bd8430e5005da8048` onto that parent. Preserve
+[#984 and its audit dependency](#paired-reads-on-the-0536-baseline),
+[#986](#exact-policy-intake), the separate confirmation read, rer 0.2.265,
+the restore bridge and migration order through 0093 and 0127.
+
+Use Node 22.20.0 and pnpm 10.12.4 for the frozen install and both builds.
+Use populated synthetic storage and the loopback provider edge only.
+Set `MANGO_PREVIOUS_DIST` just for the indicated compatibility exercises.
+The earlier confirmation upgrade drill requires a different parent.
+
+```sh
+corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts welcome-safety.journeys.ts welcome-controls.journeys.ts agent-confirmation.journeys.ts agent-form-policy.journeys.ts -g 'ordinary campaign|uncertain transport|opt-out, provider suppression|changes after enqueue|external and monetary ceilings|distinguish confirmation handoffs|Pause, resume and Business Stop' --workers=2
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts -g 'ordinary campaign' --workers=1
+MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test --test-concurrency=1 operations/agent-overlap.rehearsal.mjs operations/agent-preference-authority.test.mjs
+node scripts/verification/test-budget.mjs
+```
+
+The [worked comparison](docs/agents.md#check-one-reader-against-a-welcome-step)
+extends the equal-totals preference journey on a separate installation.
+The fixture populates activation, campaign and copy rows without running
+activation or delivery. The step report counted two queued copies, both
+preferences stayed identical and confirmed, and the unordered times stayed
+the same. With the plan fixed on A for 60 seconds, swapping +15 and +75
+seconds reversed the answer. Only the original reader association resolves
+the difference. A fresh pair under the same authority returned A's +75
+seconds. A new consent with its own valid pair returned empty, unknown
+history. Mixed pairs, another reader on an approved retry, and attempts
+to use confirmation or preference access could not reveal the schedule.
+
+In the existing lost-response journey, read step two around the signed
+`processed` callback. Before the callback both due fields were null.
+After it, only the projection showed acceptance plus 24 hours. The next
+Cron stored that time and a deadline six hours later. Attempts remained
+zero. The first step still had no recorded handoff or delivery time.
+The approved issue retained two readers at approval, one eligible at
+dispatch and one acceptance. No extra network request reached the edge.
+
+The native routes require matching signed settings before policy. Retire
+access with disposable D1 triggers at admission and final audit. A copy
+change on approved return withheld the result and receipt. The next read
+under the same receipt saw the updated timer. Check Pause, Stop, opt-out
+with retained delivery facts, erasure, signed withdrawal, suppression and
+the absence of private results in door storage. A failed lookup marked
+`outcome-unconfirmed` remained uncertain. Never replay to settle a gap.
+
+For [isolated undo and return](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
+the parent served only the allowlisted native inspection. Issuance and MCP
+returned 503. Recipient rows, signed heads, audit, approvals, usage, runs
+and facts matched on return. Retired access stayed closed and a new pair
+worked under current authority. In the separate retained campaign drill,
+both queues were held during the native inspection. The candidate returned
+the original approval receipt and only the two original issue attempts
+reached the edge. Never switch real work with queued or uncertain copies.
+
+These drills cannot prove hosted isolation, live provider
+behavior, inbox receipt, every interleaving or recall of a returned result.
+Expiry was checked at issuance without waiting 24 hours.
+
 ## Paired reads on the 0.5.36 baseline
 
 Local rehearsal recorded at 2026-12-21T08:03:32Z, starting from
