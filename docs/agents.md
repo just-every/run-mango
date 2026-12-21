@@ -440,18 +440,15 @@ Expect `{"withdrawn":true}`. Discard old selectors and outstanding
 continuations. Also withdraw Business access when the job ends.
 Withdrawal cannot recall evidence already disclosed. Opt-out, suppression
 or erasure removes the affected position without moving anyone else.
-Reconfirmation cannot refill it. The owner must deliberately replace the
-selection for any new access. Business Stop removes the whole set.
+Turning the newsletter topic back on or confirming again cannot refill it,
+even if nobody checked during the withdrawal. This also applies to approved
+reads awaiting collection. Only a deliberate new selection can restore
+access. Business Stop removes the whole set.
 
-Before the first successful PUT for that manager, the original
-`GET /api/contacts/CONTACT/welcome-reference/EVIDENCE?agent_id=AGENT&client_id=CLIENT&consent=CONSENT`
-and MCP arguments `list_ref` and `subscriber_ref` still cover at most one
-reader for 24 hours under the current consent checks. They never become a
-set. The PUT closes that path for this manager, including held reads, even
-after withdrawal. Never mix the two argument forms. Preference,
-confirmation, form trace, flow reports and newsletter comparison retain
-their independent scopes and inputs. No evidence grants permission to
-send, schedule, activate or retry.
+The unpublished welcome pair was retired, including held collections.
+Discard any such pair. Preference, confirmation, form trace, flow reports
+and newsletter comparison retain their independent scopes and inputs.
+No evidence grants permission to send, schedule, activate or retry.
 
 ### Compare a recorded step with a private window
 

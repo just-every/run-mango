@@ -177,7 +177,7 @@ export async function welcomeFirst() {
     const [{tool,scope,args:selector,snapshot}] = await welcomeReaders(site,[email])
     expect(await site.status(tool,selector,'confirmations:read')).toBe(403)
     expect(await site.status('mango.subscribers.confirmation',confirmation,scope)).toBe(403)
-    expect(await site.tool(tool,confirmation,scope)).toEqual({status:'unavailable'})
+    expect(error(await site.call(tool,confirmation,scope))).toBe('invalid_arguments')
     expect(error(await site.call('mango.subscribers.confirmation',selector,'confirmations:read'))).toBe('invalid_arguments')
     const inspect = async () => {
       const result = await snapshot()

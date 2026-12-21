@@ -16,11 +16,11 @@ const copyFields = {
 }
 const welcomeCopy = { type: 'object', properties: copyFields, required: Object.keys(copyFields), additionalProperties: false }
 
-const paired = {
+const subscriberReads = {
   welcome: {
     name: 'mango.subscribers.welcome',
     title: 'Inspect one known subscriber’s welcome timing',
-    description: 'Use welcome:read with welcome_ref and one original reader position (1-based). Reuse the delegation for later checks. Legacy pairs work only before switching. Compare queued due_at with your private UTC window. Projected times are estimates. Revision ordinals apply only within this snapshot.',
+    description: 'Use welcome:read with welcome_ref and one original reader position (1-based). Reuse the delegation for later checks. Compare queued due_at with your private UTC window. Projected times are estimates. Revision ordinals apply only within this snapshot.',
     scope: 'welcome:read',
     clauses: ['FLOW-013', 'SURFACE-007'],
     summary: 'Read recorded welcome copies for one newsletter reader',
@@ -74,19 +74,22 @@ const paired = {
 }
 
 const reads = {
-  ...paired,
+  ...subscriberReads,
   trace: {
-    ...paired.confirmation,
+    ...subscriberReads.confirmation,
     name: 'mango.subscribers.trace',
     title: 'Trace one known newsletter form confirmation',
     description: 'Use explicit confirmations:trace for one /subscribe formReceipt already held from signup. Pass it as form_receipt with the original embedded flag. Missing or ambiguous evidence stays unknown. No address lookup, delivery proof or resend.',
     scope: 'confirmations:trace',
     clauses: ['FORM-001', 'SURFACE-007'],
     summary: 'Trace one signup confirmation by form receipt',
-    fields: { ...paired.confirmation.fields, surface: { const: 'subscribe' } },
+    fields: { ...subscriberReads.confirmation.fields, surface: { const: 'subscribe' } },
   },
 }
-type Selector = { welcome: string; position: number } | { list: string; subscriber: string } | { receipt: string; embedded: boolean }
+type Selector =
+  | { welcome: string; position: number }
+  | { kind: 'preference' | 'confirmation'; list: string; subscriber: string }
+  | { receipt: string; embedded: boolean }
 
 export function subscriberEvidence(desk: () => NewsletterDesk, installation: Platform['agentInstallation'], key: keyof typeof reads,
   retain: (scope: string, current: () => Promise<boolean>) => void) {
@@ -104,22 +107,23 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
       },
       required: ['form_receipt', 'embedded'],
       additionalProperties: false,
+    } : key === 'welcome' ? {
+      type: 'object',
+      properties: {
+        welcome_ref: { type: 'string', pattern: '^wr_[A-Za-z0-9_-]{43}$' },
+        position: { type: 'integer', minimum: 1, maximum: 100 },
+        // The shared door drops undeclared fields. Reject mixed selectors explicitly.
+        email: false, address: false, list_ref: false, subscriber_ref: false,
+      },
+      required: ['welcome_ref', 'position'],
+      additionalProperties: false,
     } : {
       type: 'object',
       properties: {
-        // The shared door ignores undeclared fields. Reject address input explicitly.
-        ...(key === 'welcome' ? {
-          email: false, address: false,
-          welcome_ref: { type: 'string', pattern: '^wr_[A-Za-z0-9_-]{43}$' },
-          position: { type: 'integer', minimum: 1, maximum: 100 },
-        } : {}),
         list_ref: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
         subscriber_ref: { type: 'string', maxLength: 2048, pattern: '^[A-Za-z0-9_-]{16}[.][A-Za-z0-9_-]{64,}[.][A-Za-z0-9_-]{43}$' },
       },
-      ...(key === 'welcome' ? { oneOf: [
-        { required: ['welcome_ref', 'position'], properties: { list_ref: false, subscriber_ref: false } },
-        { required: ['list_ref', 'subscriber_ref'], properties: { welcome_ref: false, position: false } },
-      ] } : { required: ['list_ref', 'subscriber_ref'] }),
+      required: ['list_ref', 'subscriber_ref'],
       additionalProperties: false,
     },
     outputSchema: {
@@ -144,12 +148,14 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
           delete args.form_receipt
           delete args.embedded
         }
-      } else if (key === 'welcome' && typeof args.welcome_ref === 'string' && typeof args.position === 'number') {
-        references.set(args, { welcome: args.welcome_ref, position: args.position })
-        delete args.welcome_ref
-        delete args.position
+      } else if (key === 'welcome') {
+        if (typeof args.welcome_ref === 'string' && typeof args.position === 'number') {
+          references.set(args, { welcome: args.welcome_ref, position: args.position })
+          delete args.welcome_ref
+          delete args.position
+        }
       } else if (typeof args.list_ref === 'string' && typeof args.subscriber_ref === 'string') {
-        references.set(args, { list: args.list_ref, subscriber: args.subscriber_ref })
+        references.set(args, { kind: key, list: args.list_ref, subscriber: args.subscriber_ref })
         delete args.list_ref
         delete args.subscriber_ref
       }
@@ -163,12 +169,11 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
       if (ctx.door !== 'mcp' || !installation || !ctx.clientId || !ctx.consent) return { result: { status: 'unavailable' } }
       const reader = { sponsor: ctx.person.id, agent: ctx.agent.id, client: ctx.clientId, consent: ctx.consent }
       const audience = desk().services.audienceService
-      const service = key === 'trace' ? audience.confirmationEvidence : audience[`${key}Evidence`]
       const answer = 'receipt' in selector
         ? await audience.confirmationEvidence.trace(installation, reader, selector.receipt, selector.embedded, ctx.now())
         : 'welcome' in selector
         ? await audience.welcomeEvidence.named(installation, reader, selector.welcome, selector.position, ctx.now())
-        : await service.read(installation, reader, selector.list, selector.subscriber, ctx.now())
+        : await audience[`${selector.kind}Evidence`].read(installation, reader, selector.list, selector.subscriber, ctx.now())
       if (!answer) return { result: { status: 'unavailable' } }
       retain(scope, answer.current)
       return { result: { status: 'available', ...answer.evidence, note } }

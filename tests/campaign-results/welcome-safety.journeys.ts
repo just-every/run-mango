@@ -1,8 +1,67 @@
 import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
+import { automatic } from './form-journey'
 import { fresh, newsletter } from './agent-newsletter'
 import { advance, control, enable, limits, messages, preview, report, save, start } from './welcome'
-import { separateReference, welcomeFirst, welcomeReaders } from './welcome-frequency'
+import { separateReference, series, welcomeFirst, welcomeReaders } from './welcome-frequency'
+
+async function firstCopies(site, readers: string[], read) {
+  for (const email of readers) await site.signup(email)
+  await wait(650)
+  await site.tick()
+  await expect.poll(async ()=>(await read()).steps[0],{timeout:30000}).toMatchObject({accepted:3,enrolled:3})
+  return site.marketing()
+}
+
+// Use the recipient's real preference form and the original approved reads.
+// A collects during withdrawal. B makes no read until after reversal.
+async function topicWithdrawal(site) {
+  const {revision_id, read} = await series(site)
+  const readers = ['during','after','unchanged'].map(id=>id+'@example.test')
+  const sends = await firstCopies(site,readers,read)
+  // Changing the policy invalidates a live activation. Check retained copies
+  // on this separate installation after retiring the series.
+  expect((await control(site,revision_id,1,'retire')).applied).toBe(true)
+  const selected = await welcomeReaders(site,readers)
+  for (const reader of selected) expect((await reader.snapshot()).copies[0].disposition).toBe('accepted')
+  await site.policy([automatic, {id:'hold',class:'sensitive',do:'approval',approver:['sponsor'],wait:'PT1H'}])
+  const collect = []
+  for (const {tool,args,scope} of selected) {
+    const pending = await site.call(tool,args,scope)
+    expect(pending.result.resultType).toBe('input_required')
+    expect((await site.decide(pending)).body.approval.state).toBe('executed')
+    const retry = async () => (await site.call(tool,args,scope,pending.result.requestState)).result.structuredContent
+    collect.push(retry)
+  }
+  expect((await collect[0]()).copies[0].disposition).toBe('accepted')
+  for (const [index, email] of readers.slice(0,2).entries()) {
+    const html = sends.find(send=>send.to===email).body.content.find(part=>part.type==='text/html').value
+    const link = html.match(/href="(https:\/\/[^"]+\/preferences\/[^"]+)"/)[1]
+    for (const choice of ['no','yes']) {
+      const page = await (await site.request(link)).text()
+      const revision = page.match(/name="revision" value="([^"]*)"/)[1]
+      const settingsRevision = page.match(/name="settingsRevision" value="([^"]*)"/)[1]
+      const response = await site.request(link,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({revision,settingsRevision,action:'save',pause:'0','topic:newsletter':choice}).toString()})
+      expect(response.status).toBe(200)
+      await response.body?.cancel()
+      if (choice==='no' && index===0) {
+        expect(await collect[0]()).toEqual({status:'unavailable'})
+        expect((await collect[2]()).copies[0].disposition).toBe('accepted')
+      }
+    }
+    expect(await collect[index]()).toEqual({status:'unavailable'})
+    expect((await collect[2]()).copies[0].disposition).toBe('accepted')
+  }
+  await site.policy([automatic])
+  await site.reopen()
+  for (const reader of selected.slice(0,2)) expect(await reader.snapshot()).toEqual({status:'unavailable'})
+  expect((await selected[2].snapshot()).copies[0].disposition).toBe('accepted')
+  const replacement = await welcomeReaders(site,readers)
+  for (const reader of replacement) expect((await reader.snapshot()).copies[0].disposition).toBe('accepted')
+  for (const reader of selected) expect(await reader.snapshot()).toEqual({status:'unavailable'})
+  expect(site.marketing()).toHaveLength(3)
+}
 
 test('[FLOW-009] opt-out, provider suppression and erasure between steps exit the series', async () => {
   await newsletter([],async site=>{
@@ -12,15 +71,12 @@ test('[FLOW-009] opt-out, provider suppression and erasure between steps exit th
     const check = await preview(site,revision_id,{max_contacts:3})
     expect((await start(site,{...check.activation,...fresh()})).result.structuredContent.activated).toBe(true)
     const readers = ['leave','complaint','erase','over'].map(n=>n+'@example.test')
-    for (const email of readers) await site.signup(email)
-    await wait(650)
-    await site.tick()
-    await expect.poll(async ()=>(await read()).steps[0],{timeout:30000}).toMatchObject({accepted:3,enrolled:3})
-    const sends = site.marketing()
+    const sends = await firstCopies(site,readers,read)
     expect(sends.some(send=>send.to===readers[3])).toBe(false)
     await site.tick()
     const preference = await separateReference(site,readers[1],'preference')
     const [leaving,complaint,erased] = await welcomeReaders(site,readers.slice(0,3))
+    expect((await leaving.snapshot()).copies[0]).toMatchObject({attempts:1,disposition:'accepted'})
     expect((await complaint.snapshot()).copies[0]).toMatchObject({attempts:1,disposition:'accepted'})
     expect((await erased.snapshot()).copies[0]).toMatchObject({attempts:1,disposition:'accepted'})
     await site.optOut(readers[0])
@@ -54,6 +110,7 @@ test('[FLOW-009] opt-out, provider suppression and erasure between steps exit th
     expect(next).toMatchObject({transport_disposition:'skipped',attempt_count:0,provider_accepted_at:null})
     expect(site.marketing()).toHaveLength(3)
   })
+  await newsletter([],topicWithdrawal)
 })
 
 test('[FLOW-010][AUD-005] uncertain transport survives retirement, late signed facts and duplicate callbacks', async () => {

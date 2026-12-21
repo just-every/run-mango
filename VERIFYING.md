@@ -88,18 +88,33 @@ use those controls as installation instructions. Follow
 reads, including withdrawal and epoch advance before ingress or
 collection after every restore and return.
 
-On one disposable store, register the manager and issue a confirmation
-pair on .38. Apply only the final 0130 after 0127 and verify the pair
-still answers while the old form receipt remains unavailable. With a
-fresh signup, check each of the four grants separately. Only its own
-tool should appear. Try each other tool with that grant and check for
-refusal without evidence. Neither owner pair should work for the other
-read. Withdraw all four, isolate the .38 inspection and matched return,
-verify withdrawal and advance the epoch. Check the old approval and
-selector stay closed. A fresh view under fresh authority should work
-without another handoff. Check Stop and count the original attempts.
+Use the signed v0.5.38 predecessor
+`fc571af5bc8d05bcb5229ef4163d696e9c2822fd` directly. It has no welcome
+read. Keep rer 0.2.265, the restore bridge, 0093 before 0127 and the
+0128/0129 holes. On one disposable store, register the manager and issue
+a confirmation pair on .38. Apply unchanged `0130_signup_form_uses.sql`
+then `0131_welcome_readers.sql` once each. Verify the pair still answers,
+old views have NULL epochs, the old form receipt stays unavailable
+and no reader selection exists.
 
-## Held newsletter and welcome review on 0.5.38
+With a fresh signup, check the four grants for comparison, welcome,
+confirmation and trace separately. Only the corresponding tool should
+appear. Try each other tool with that grant and require refusal without
+evidence. Keep the preference pair separate too. Follow the
+[named reader checks](#named-welcome-readers). Withdraw all four grants
+and the selection, drain to zero active, queued or uncertain work and
+isolate .38 for native owner inspection only. Follow
+[hosted recovery](OPERATIONS.md#hosted-worker-recovery) before any
+hosted action. Repeat withdrawal, verify empty selections and advance
+the epoch on the matched .39 Worker after every restore and return,
+before ingress or collection. Verify old approvals and selectors stay
+closed. Under fresh authority check a fresh view without another
+handoff. Verify Stop and count the original attempts.
+
+## Earlier held newsletter and welcome experiment based on 0.5.38
+
+The combined .39 checks above govern updates and recovery. The earlier
+measurements below include unpublished work absent from signed .38.
 
 Local replay at 2026-12-21T13:13:10Z (`date -u`). The annotated v0.5.38 tag resolves
 to `fc571af5bc8d05bcb5229ef4163d696e9c2822fd`, tree
@@ -204,9 +219,10 @@ settings before policy, audit, usage and receipts. For an actual undo,
 follow both the [newsletter](OPERATIONS.md#isolated-return-after-enabling-newsletter-comparisons)
 and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
-writers and queues, reconcile outstanding transport, discard the private
-pairs and preserve storage. Return only a matched build with live
-authority rechecked. Never replay work to discover what happened.
+writers and queues, reconcile outstanding transport, withdraw selections,
+discard private selectors and preserve storage. Complete the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0539) on the
+matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
 and the complete wrong-authority and restore checks. The installed
@@ -367,8 +383,9 @@ on `f9a775802b9f20c355b895924e8299300abdef49`, evidence recorded
 on `653e9467ec841475f725dfe3b87c1b2e7323e2a3`, evidence recorded
 2026-12-21T13:52:39Z (`date -u`). Save each clean build outside the checkout.
 Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.265 for every build.
-Keep #984, #986 and the pinned bridge unchanged. 0130 is the only new
-migration. 0128 and 0129 stay unused.
+Keep #984, #986 and the pinned bridge unchanged. This earlier trace-only
+rehearsal added 0130. The combined .39 update also applies 0131 after
+0130. Leave 0128 and 0129 unused.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -1100,75 +1117,72 @@ This local drill provides no hosted recovery or provider evidence.
 ## Named welcome readers
 
 Use the [one-delegation calls](docs/agents.md#delegate-known-readers-once)
-against the built Worker. Keep an unmodified build of
-`e00c5f2c51aa057161744845893bc5d990a428c2` outside the checkout for
+against the built .39 Worker. Keep the unmodified signed .38 build
+(`fc571af5bc8d05bcb5229ef4163d696e9c2822fd`, tree
+`c49cd810f95767c5da68ff72858eccc7f7f704d3`) outside the checkout for
 the [isolated return](OPERATIONS.md#undo-and-return-for-private-welcome-timing).
-Use synthetic data only. From the candidate root after the frozen
-install, build and typecheck, run the following focused checks.
+Keep [#984 and its audit dependency](#paired-reads-on-the-0536-baseline),
+[#986](#exact-policy-intake), the separate confirmation read, rer 0.2.265
+and the restore bridge. Use Node 22.20.0 and pnpm 10.12.4 for the frozen
+install and both builds. Use only synthetic data and loopback network
+edges. Set `MANGO_PREVIOUS_DIST` only for the indicated return drill.
 
 ```sh
+corepack pnpm@10.12.4 run build
+corepack pnpm@10.12.4 run typecheck
 node --test --test-concurrency=1 operations/agent-preference.test.mjs operations/agent-preference-authority.test.mjs operations/agent-discovery.test.mjs
-MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test operations/agent-overlap.rehearsal.mjs
-corepack pnpm@10.12.4 run test:campaign-results welcome-safety.journeys.ts -g 'opt-out, provider suppression|uncertain transport' --workers=1
+corepack pnpm@10.12.4 run test:campaign-results welcome-safety.journeys.ts welcome-limits.journeys.ts agent-confirmation.journeys.ts -g 'opt-out, provider suppression|uncertain transport|ordinary campaign|distinguish confirmation handoffs' --workers=1
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed38/dist node --test operations/agent-overlap.rehearsal.mjs
 ```
 
-The equal-totals journey applies 0131 to a populated 0130 store.
-The cutoff cases replace two owner reference requests with one selection,
-sign the owner out and reuse the same access for both observations of
-both readers. Require zero approvals under standing policy. Keep the
-swapped clocks, lost acknowledgment and late occurrence checks below.
-A third reader with recorded synthetic history stays outside the selection,
-even with a previously working pair. A new policy revision can invalidate
-an approval, so withdraw an unrelated consent at the same revision to
-check that the unaffected reader can still collect.
+The equal-totals journey starts with populated storage through 0127 and
+applies 0130 then 0131. Before the first PUT, require the former owner
+issuance path to return 404 and the retired pair input to fail under
+standing and held policies. No pair can start or collect a welcome read.
+Refuse mixed selectors, foreign grants and addresses. Keep a third reader
+with history outside the selection. After one owner PUT and sign-out,
+read A, B and A with renewed access under the same delegation. Require
+one selection audit and zero approvals under standing policy.
 
-Two earlier expectations below are deliberately replaced. Opt-out no
-longer leaves the delivered copy visible in the welcome read. After
-complaint suppression, even the complaint and skipped child are withheld.
-Check the native facts, aggregate exits and separately authorized
-preference instead. Verify withdrawal at final audit, lost authority,
-Stop, erasure, replacement and a return without resurrecting old access.
-The original single-reader observations below describe the earlier build.
+In the native preference center, turn newsletter off and back on. Collect
+A's approved read during the withdrawal and after reversal. For B do both
+changes without an intervening read. Both positions must stay unavailable
+on approval collection and after restart. A third selected reader stays
+available. A deliberate replacement admits all three again under a new
+reference. Check that all original positions stay unavailable.
+Also withdraw during final audit, change a sender and restore it, and
+withdraw a separate Business consent at the same policy revision so the
+unaffected manager's approval can still be collected.
 
-At 2026-12-21T16:10:57Z (UTC), the local isolated return and the two
-loopback Worker journeys above passed. The case inventory listed 184
-Playwright cases and counted 16 Node declarations, 200 of 200. This
-inventory did not execute unrelated Node tests or browser journeys.
+Local synthetic check at 2026-12-21T16:51:57Z (`date -u`). All seven
+focused Node cases and five loopback Worker cases above passed.
+A separate compatibility check used the unpublished `98bb0155` build
+to create two welcome pairs on disposable storage. One approved read
+showed three copies before the change. The other awaited approval.
+With the corrected Worker and no selection, the former issuance route
+returned 404. Neither the approved retry nor the read approved after
+the switch disclosed evidence. A new named selection showed the three
+copies and the old pair remained refused. This negative control uses
+test data only and is never an installation or recovery step.
 
-## Private welcome timing
+Inventory listed 184 Playwright cases and counted 16 Node declarations
+(200/200). A candidate-only run checked the isolation and return fixture.
+Browser journeys and the signed .38 return drill remain separate checks.
 
-Local evidence at 2026-12-21T10:57:53Z (`date -u`). Both builds and typecheck
-passed. The focused run passed eight Worker journeys and the separate
-go-live journey, including restore. The retained campaign, three authority
-checks and two policy checks passed with the saved 0.5.38 build.
-The budget stayed at 200/200 with 185 Playwright cases listed and all
-15 Node tests passed. Only the selected browser journeys ran.
-
-Both the original read `75afc7f1e86901e0a57bba18f354e994fe445ec6`
-and the 0.5.38 cut `fc571af5bc8d05bcb5229ef4163d696e9c2822fd` have
-the single parent `2cc806cd69a6706b2381526e468e6e34e5f336f7`.
-Retain the clean cut's built `dist` outside the checkout. Verify its
-source tree `c49cd810f95767c5da68ff72858eccc7f7f704d3`. Apply just the
-read's delta from the common parent to that cut. Keep its 0.5.38
-metadata and regenerate the lock last. The application and agent manifest
-match the original read. Preserve
-[#984 and its audit dependency](#paired-reads-on-the-0536-baseline),
-[#986](#exact-policy-intake), the separate confirmation read, rer 0.2.265,
-the restore bridge and migration order through 0093 and 0127.
-
-Use Node 22.20.0 and pnpm 10.12.4 for the frozen install and both builds.
-Use populated synthetic storage and the loopback provider edge only.
-Set `MANGO_PREVIOUS_DIST` just for the indicated compatibility exercises.
-The earlier confirmation upgrade drill requires a different parent.
+For the wider local checks, retain the separate policy, campaign,
+authority, browser and restore coverage. Use the same clean .38 build
+only for the indicated commands. The earlier confirmation upgrade drill
+uses a different predecessor.
 
 ```sh
-corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts welcome-safety.journeys.ts welcome-controls.journeys.ts agent-confirmation.journeys.ts agent-form-policy.journeys.ts -g 'ordinary campaign|uncertain transport|opt-out, provider suppression|changes after enqueue|external and monetary ceilings|distinguish confirmation handoffs|Pause, resume and Business Stop' --workers=1
-MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts -g 'ordinary campaign' --workers=1
-MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test --test-concurrency=1 operations/agent-overlap.rehearsal.mjs operations/agent-preference-authority.test.mjs
-MANGO_PREVIOUS_DIST=/absolute/path/to/parent/dist node --test --test-concurrency=1 operations/agent-policy.rehearsal.mjs
+corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts welcome-controls.journeys.ts agent-form-policy.journeys.ts -g 'changes after enqueue|external and monetary ceilings|Pause, resume and Business Stop' --workers=1
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed38/dist corepack pnpm@10.12.4 run test:campaign-results welcome-limits.journeys.ts -g 'ordinary campaign' --workers=1
+MANGO_PREVIOUS_DIST=/absolute/path/to/signed38/dist node --test --test-concurrency=1 operations/agent-preference-authority.test.mjs operations/agent-policy.rehearsal.mjs
 corepack pnpm@10.12.4 exec playwright test --config tests/go-live/playwright.config.js go-live.journeys.ts --workers=1
 node scripts/verification/test-budget.mjs
 ```
+
+## Private welcome timing
 
 The [worked comparison](docs/agents.md#check-one-reader-against-a-welcome-step)
 extends the equal-totals preference journey on a separate installation.
@@ -1177,10 +1191,10 @@ activation or delivery. The step report counted two queued copies, both
 preferences stayed identical and confirmed, and the unordered times stayed
 the same. With the plan fixed on A for 60 seconds, swapping +15 and +75
 seconds reversed the answer. Only the original reader association resolves
-the difference. A fresh pair under the same authority returned A's +75
-seconds. A new consent with its own valid pair returned empty, unknown
-history. Mixed pairs, another reader on an approved retry, and attempts
-to use confirmation or preference access could not reveal the schedule.
+the difference. A fresh selection rotates the whole reference. A different
+consent with its own selection has unknown history without matching
+activation. Another position on an approved retry and attempts to use
+confirmation or preference access must reveal no schedule.
 
 The [cutoff example](docs/agents.md#when-the-due-time-and-provider-acceptance-disagree)
 uses two further populated stores. At the cutoff each step-two report
@@ -1205,10 +1219,11 @@ dispatch and one acceptance. No extra network request reached the edge.
 In a separate series the reader saw the lost attempt survive retirement.
 The signed acceptance left delivery unknown. A signed delivery then supplied
 the independent delivery clock. Duplicate events left one attempt and the
-retired child stayed skipped. In another series, a signed complaint showed
-up on the original copy, a separate preference read confirmed suppression,
-and the next copy exited with zero attempts. A previously working pair for
-an erased contact became unavailable after restart.
+retired child stayed skipped. Opt-out and complaint suppression now
+withhold even previously visible welcome history. Verify complaints on
+the native copy, suppression through the independent preference read and
+the next step's zero attempts and exit. An erased reader's position must
+remain unavailable after restart.
 
 The native routes require matching signed settings before policy. Retire
 access with disposable D1 triggers at admission and final audit. A copy
@@ -1221,13 +1236,17 @@ the absence of private results in door storage. A failed lookup marked
 `outcome-unconfirmed` remained uncertain. Never replay to settle a gap.
 
 For [isolated undo and return](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
-the parent served only the allowlisted native inspection. Issuance and MCP
-returned 503. Recipient rows, signed heads, audit, approvals, usage, runs
-and facts matched on return. Retired access stayed closed and a new pair
-worked under current authority. In the separate retained campaign drill,
-both queues were held during the native inspection. The candidate returned
-the original approval receipt and only the two original issue attempts
-reached the edge. Never switch real work with queued or uncertain copies.
+use a separate settled store. Retire the original access, withdraw the
+selection and Business consent and check zero outstanding work. Allow
+only the native draft inspection on .38. Require 503 for signup, issuance,
+selection, MCP and collection. Compare recipient clocks, signed heads,
+audit, approvals, usage, runs and facts on the isolated .39 return.
+Advance and verify the epoch before reopening. Repeat withdrawal and
+check old collections and access stay closed. A new selection under a
+different consent must have unknown history. Never switch real work
+with queued or uncertain copies. The separate retained campaign drill
+holds both queues during inspection and checks the original approval
+receipt and two original issue attempts.
 
 ### Independent correction to the Insights order expectation
 
@@ -1262,8 +1281,8 @@ changed.
 ### Scope of the evidence
 
 These drills cannot prove hosted isolation, live provider behavior, inbox
-receipt, every interleaving or recall of a returned result. Expiry was
-checked at issuance without waiting 24 hours.
+receipt, every interleaving or recall of a returned result. A named
+selection survives renewal of short-lived access under the same authority.
 
 ## Paired reads on the 0.5.36 baseline
 

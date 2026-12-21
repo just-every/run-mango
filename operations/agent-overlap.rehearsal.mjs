@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkWelcomeOverlap } from './fixtures/welcome-overlap.mjs';
+import { checkWelcomeOverlap, checkWelcomeReturn } from './fixtures/welcome-overlap.mjs';
 
-test('isolated return to the exact pre-delegation Worker retains reader clocks and retirement', async t => {
+test('isolated return to signed v0.5.38 retains reader clocks and retirement', async t => {
   const previous = process.env.MANGO_PREVIOUS_DIST;
-  assert.ok(previous, 'Supply the unmodified e00c5f2c dist');
-  await checkWelcomeOverlap(t, previous);
+  assert.ok(previous, 'Supply the unmodified signed v0.5.38 dist (fc571af5bc8d05bcb5229ef4163d696e9c2822fd)');
+  await checkWelcomeOverlap(t);
+  await checkWelcomeReturn(t, previous);
 });

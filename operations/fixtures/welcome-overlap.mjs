@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import { autonomousPolicy, heldPolicy } from '../../src/vendor/base/agent-door/conformance/crypto.mjs';
 import { revocableAccess } from './agent-queues.mjs';
-import { checkStores, site, withheld } from './preferences.mjs';
+import { checkStores, site, withheld as checkWithheld } from './preferences.mjs';
 
 const tool = 'mango.subscribers.welcome', scope = 'welcome:read';
 const readers = ['private-reader', 'other-reader'];
 const iso = ms => new Date(ms).toISOString();
+// A position is a small integer that also occurs in ordinary audit fields.
+const secretOf = ({ position, ...fields }) => fields;
+const withheld = (answer, args, code) =>
+  checkWithheld(answer, secretOf(args), code);
 const day = 86400000, windowMs = 6 * 3600000;
 
 // Populated history only. Neither activate a series nor run the scheduler.
-async function populate(db, c, start, offsets = [15_000, 75_000], members = readers) {
+async function populate(db, c, start, { offsets = [15_000, 75_000], members = readers, settled = false } = {}) {
   const at = start - day - 60_000, end = at + 30 * day;
   const owner = await db.prepare('SELECT sponsor FROM agent_door_agents WHERE id=?').bind(c.agentId).first('sponsor');
   const sql = (query, ...args) => db.prepare(query).bind(...args);
@@ -27,12 +31,12 @@ async function populate(db, c, start, offsets = [15_000, 75_000], members = read
         decision, iso(at), c.agentId, JSON.stringify({ door: 'mcp', client_id: 'rer-agent-conformance', consent: c.consent, sponsor: { id: owner },
           tool: 'mango.flows.activate', scopes: ['flows:activate'], outcome: 'done', resource: { kind: 'flow-revision', id: flow } })),
       sql(`INSERT INTO welcome_runs VALUES (?,?,'choice','digest',?,1,10,100,0,?,?)`,
-        flow, decision, old ? 'retired' : 'live', old ? at - day : at, end));
+        flow, decision, old || settled ? 'retired' : 'live', old ? at - day : at, end));
     for (const step of old ? [1] : [1, 2]) {
       const key = flow + '-' + step;
       writes.push(
         sql('INSERT INTO campaigns(id,state,active_revision_id,created_at,updated_at) VALUES (?,?,?,?,?)',
-          key, old ? 'cancelled' : 'scheduled', key, at, at),
+          key, old || settled ? 'cancelled' : 'scheduled', key, at, at),
         sql(`INSERT INTO campaign_revisions(id,campaign_id,version,state,name,email_subject,email_body,email_text,
           sms_body,sender_name,from_email,created_at,updated_at,message_category)
           VALUES (?,?,1,'approved','Private','Private','','','','Orchard','from@example.test',?,?,'newsletter')`, key, key, at, at),
@@ -40,17 +44,17 @@ async function populate(db, c, start, offsets = [15_000, 75_000], members = read
           VALUES (?,?,1,'email','UTC',?,?,?,?)`, key, key, at, end, at, at),
         sql('INSERT INTO welcome_nodes VALUES (?,?,?,?,?)', key, flow, step, step === 1 ? 0 : 24, day));
       for (const [index, id] of members.entries()) {
-        const queued = step === 2, copy = key + '-' + id;
-        const due = start + offsets[index] - (old ? 2 * day : queued ? 0 : day);
+        const queued = step === 2 && !settled, unknown = old && !settled, copy = key + '-' + id;
+        const due = start + offsets[index] - (old ? 2 * day : step === 2 ? 0 : day);
         writes.push(sql(`INSERT INTO recipient_steps
           (id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,destination,idempotency_key,
            transport_disposition,attempt_count,scheduled_at,next_attempt_at,send_by_at,first_attempt_at,
            handoff_started_at,handed_off_at,provider_accepted_at,delivered_at,suppressed_at,created_at,updated_at)
           VALUES (?,?,?,?,?,?,'email',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           copy, key, key, key, id, id, id + '@example.test', copy,
-          queued ? 'queued' : old ? 'handoff-unknown' : 'delivered', queued ? 0 : 1, due, queued ? due : null,
-          due + windowMs, queued ? null : due, old ? due + 1 : null, old || queued ? null : due,
-          old || queued ? null : due + 2, old || queued ? null : due + 3, old ? due + 4 : null, at, at));
+          queued ? 'queued' : unknown ? 'handoff-unknown' : 'delivered', queued ? 0 : 1, due, queued ? due : null,
+          due + windowMs, queued ? null : due, unknown ? due + 1 : null, unknown || queued ? null : due,
+          unknown || queued ? null : due + 2, unknown || queued ? null : due + 3, unknown ? due + 4 : null, at, at));
       }
     }
   }
@@ -83,10 +87,10 @@ async function checkCutoff(t, earlyIndex) {
   const start = Date.parse('2026-12-20T10:00:00.100Z');
   const cutoff = start + 60_000;
   for (const id of readers) await seed(id);
-  await populate(db, c, start, readers.map((_, i) => i === earlyIndex ? -45_000 : 36_700));
+  await populate(db, c, start, { offsets: readers.map((_, i) => i === earlyIndex ? -45_000 : 36_700) });
   const reporting = await grant({ scope: 'flows:read' });
   const totals = async () => (await c.tool('mango.flows.report', { revision_id: 'current' }, reporting)).result.structuredContent.steps;
-  const access = await grant({ scope });
+  let access = await grant({ scope });
   const select = await delegate(c);
   assert.equal((await c.personRequest('/api/auth/signout', { method: 'POST', body: '{}' })).status, 204);
   assert.equal((await c.personRequest(route, delegation(c))).status, 401);
@@ -105,7 +109,12 @@ async function checkCutoff(t, earlyIndex) {
   });
   const lateIndex = 1 - earlyIndex;
   const copy = i => 'current-2-' + readers[i];
-  const observe = async () => Promise.all(inspect.map(read => read()));
+  const observe = async () => {
+    const a = await inspect[0](), b = await inspect[1]();
+    access = await grant({ scope });
+    assert.deepEqual((await inspect[0]()).step, a.step);
+    return [a, b];
+  };
   // Only the earlier copy crossed the handoff fence. No acknowledgment
   // or provider event had reached the store when the plan closed.
   await db.prepare(`UPDATE recipient_steps SET transport_disposition='handoff-unknown',
@@ -159,8 +168,8 @@ async function checkCutoff(t, earlyIndex) {
   return { before, after, plannedReader: [inPlan(atClose[0].step.due_at), inPlan(later[0].step.provider_accepted_at)] };
 }
 
-export async function checkWelcomeOverlap(t, previous) {
-  await checkNamedReaders(t, previous);
+export async function checkWelcomeOverlap(t) {
+  await checkNamedReaders(t);
   // Keep the proposed recipient fixed. Compare only aggregate reports
   // across the two fixtures. Each decision keeps its original position.
   const first = await checkCutoff(t, 0), second = await checkCutoff(t, 1);
@@ -168,28 +177,22 @@ export async function checkWelcomeOverlap(t, previous) {
   assert.deepEqual(first.after, second.after);
   assert.deepEqual(first.plannedReader, [false, true]);
   assert.deepEqual(second.plannedReader, [true, false]);
-  const { c, database, list, grant, path, pair, read, add, restart, returnTo, mismatchedSettings, applySettings } = await site(t);
+  const { c, database, list, grant, call: preferenceCall, pair, read, seed, restart, mismatchedSettings, applySettings } = await site(t);
   const start = Math.ceil(Date.now()/60000)*60000 + 3600000;
-  for (const id of readers) await add(id);
+  for (const id of readers) await seed(id);
   await populate(await database(), c, start);
-  const issue = id => path(id).replace('preference-reference', 'welcome-reference');
-  const refs = async (id, consent = c.consent) => {
-    const issued = Date.now();
-    const response = await c.personRequest(issue(id).replace(c.consent, consent));
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get('cache-control'), /no-store/);
-    const { list_ref, subscriber_ref, expires_at } = await response.json();
-    assert.ok(Date.parse(expires_at) >= issued + day && Date.parse(expires_at) <= Date.now() + day);
-    return { list_ref, subscriber_ref };
-  };
-  assert.equal((await c.request(issue(readers[0]))).status, 401);
-  assert.equal((await c.personRequest(issue(readers[0]).replace('/private-reader/', '/other-reader/'))).status, 404);
-  const [a, b] = await Promise.all(readers.map(id => refs(id)));
+  assert.equal((await c.request(route, delegation(c))).status, 401);
+  const select = await delegate(c);
+  let a = select(1), b = select(2);
   const prefs = await Promise.all(readers.map(id => pair(id)));
   const legacy = await grant({ scope: c.surface.tools.map(t => t.scope).filter(value => value !== scope).join(' ') });
   assert.ok(!(await list(legacy)).includes(tool));
   const access = await grant({ scope });
   assert.deepEqual(await list(access), [tool]);
+  const [welcome] = (await c.mcp('tools/list', {}, access)).result.tools;
+  assert.deepEqual(welcome.inputSchema.required, ['welcome_ref', 'position']);
+  assert.equal(welcome.annotations.readOnlyHint, true);
+  assert.deepEqual(welcome._meta['com.runeditrun/classes'], ['sensitive']);
   const call = (args, options = {}) => c.tool(tool, args, { ...access, ...options });
   const inspect = async args => {
     const answer = await call(args);
@@ -201,25 +204,27 @@ export async function checkWelcomeOverlap(t, previous) {
     withheld(await call({ ...a, ...extra }), a, 'invalid_arguments');
     withheld(await call(extra), a, 'invalid_arguments');
   }
-  assert.deepEqual(await read(a), { status: 'unavailable' });
-  for (const args of [prefs[0], { ...a, list_ref: b.list_ref }]) assert.deepEqual(await inspect(args), { status: 'unavailable' });
+  withheld(await preferenceCall(a), a, 'invalid_arguments');
+  for (const args of [prefs[0], { ...a, list_ref: prefs[1].list_ref }, { ...b, subscriber_ref: prefs[0].subscriber_ref }])
+    withheld(await call(args), args, 'invalid_arguments');
   for (const changes of [{ client_id: 'other' }, { consent: crypto.randomUUID() },
     { act: { sub: crypto.randomUUID(), name: 'Other', specialist: 'marketing' } }]) {
     assert.deepEqual((await call(a, await grant({ scope, ...changes }))).result.structuredContent, { status: 'unavailable' });
   }
-  // A different consent can receive a valid pair. Its empty history
+  // A different consent can receive its own selection. Its empty history
   // says nothing about the original manager's scheduled work.
   const changed = crypto.randomUUID();
   const otherConsent = await grant({ scope, consent: changed });
-  const changedPair = await refs(readers[0], changed);
-  const unknown = (await call(changedPair, otherConsent)).result.structuredContent;
+  const independent = await delegate(c, selection, changed);
+  const changedReader = independent(1);
+  const unknown = (await call(changedReader, otherConsent)).result.structuredContent;
   assert.equal(unknown.status, 'available');
   assert.equal(unknown.history, 'unknown');
   assert.deepEqual(unknown.copies, []);
-  assert.deepEqual(await inspect(changedPair), { status: 'unavailable' });
+  assert.deepEqual(await inspect(changedReader), { status: 'unavailable' });
   await mismatchedSettings(2);
   withheld(await call(a), a, 'unauthenticated');
-  assert.equal((await c.personRequest(issue(readers[0]))).status, 404);
+  assert.equal((await c.personRequest(route, delegation(c))).status, 404);
   await applySettings(3);
   const db = await database();
   const totals = async () => (await c.tool('mango.flows.report', { revision_id: 'current' }, legacy)).result.structuredContent.steps;
@@ -237,7 +242,7 @@ export async function checkWelcomeOverlap(t, previous) {
     assert.equal(result.history, 'observed');
     assert.equal(result.truncated, false);
     assert.equal(iso(Date.parse(result.as_of)), result.as_of);
-    assert.ok(![...Object.values(args), ...readers, '@', 'current-', 'earlier', 'Orchard', 'activation-', 'digest']
+    assert.ok(![args.welcome_ref, ...readers, '@', 'current-', 'earlier', 'Orchard', 'activation-', 'digest']
       .some(value => JSON.stringify(result).includes(value)));
     const [first, next, old] = result.copies;
     assert.deepEqual(result.copies.map(r => [r.revision_in_snapshot, r.step, r.run_state, r.disposition]),
@@ -274,10 +279,15 @@ export async function checkWelcomeOverlap(t, previous) {
   assert.deepEqual(await unassigned(), withoutLabels);
   assert.equal(await overlap(a, 75000), false);
   assert.equal(await overlap(b, 15000), true);
-  const fresh = await refs(readers[0]);
-  assert.ok(fresh.list_ref !== a.list_ref && fresh.subscriber_ref !== a.subscriber_ref);
-  assert.deepEqual(await inspect({ ...fresh, list_ref: a.list_ref }), { status: 'unavailable' });
-  assert.equal(await overlap(fresh, 75000), false);
+  // A replacement rotates both positions, even if their order is unchanged.
+  const replaced = a;
+  const fresh = await delegate(c);
+  assert.ok(fresh(1).welcome_ref !== a.welcome_ref);
+  assert.deepEqual(await inspect(a), { status: 'unavailable' });
+  assert.deepEqual(await inspect(b), { status: 'unavailable' });
+  a = fresh(1);
+  b = fresh(2);
+  assert.equal(await overlap(a, 75000), false);
   // Preserve a null schedule independently of the inert wake-up time.
   await db.prepare("UPDATE recipient_steps SET scheduled_at=NULL WHERE id='current-2-other-reader'").run();
   const waiting = (await inspect(b)).copies[1];
@@ -303,7 +313,7 @@ export async function checkWelcomeOverlap(t, previous) {
   withheld(pending, a);
   assert.equal((await c.decideApproval(pending)).body.approval.state, 'executed');
   const retry = { requestState: pending.result.requestState };
-  withheld(await call(fresh, retry), fresh, 'invalid_arguments');
+  withheld(await call(replaced, retry), replaced, 'invalid_arguments');
   withheld(await call(b, retry), b, 'invalid_arguments');
   const originalRead = (await call(a, retry)).result;
   const receiptKey = 'com.runeditrun/receipt';
@@ -335,31 +345,6 @@ export async function checkWelcomeOverlap(t, previous) {
   await restart();
   withheld(await call(a, retry), a, 'approval_authority_lost');
   await c.adopt(autonomousPolicy());
-  if (previous) {
-    const rows = async () => (await (await database()).prepare('SELECT * FROM recipient_steps ORDER BY id').all()).results;
-    const retained = await rows();
-    const ledger = async () => {
-      const tables = ['bs_settings', 'agent_door_state', 'agent_door_access_revocations', 'agent_door_approvals',
-        'agent_door_audit', 'agent_door_usage', 'consent_evidence', 'welcome_runs', 'welcome_nodes', 'delivery_facts'];
-      const d1 = await database();
-      const results = await d1.batch(tables.map(table => d1.prepare('SELECT * FROM ' + table + ' ORDER BY rowid')));
-      return JSON.stringify(results.map(result => result.results));
-    };
-    const saved = await ledger();
-    const flows = '/api/flow-drafts';
-    const drafts = await c.personJson(flows);
-    assert.equal(drafts.revisions.length, 2);
-    await returnTo(previous, { onlyRead: flows });
-    assert.deepEqual(await c.personJson(flows), drafts);
-    assert.equal((await c.personRequest(issue(readers[0]))).status, 503);
-    assert.equal((await call(a)).status, 503);
-    await restart();
-    assert.deepEqual(await rows(), retained);
-    assert.ok(await ledger() === saved, 'Authority, history or receipts changed on isolated return');
-    assert.deepEqual(await c.personJson(flows), drafts);
-    withheld(await call(a, retired.grant), a, 'unauthenticated');
-    assert.equal(await overlap(await refs(readers[0]), 75000), false);
-  }
   const current = await database();
   // Time a synthetic credential retirement at admission and again at return.
   // Production credential guards and retirement triggers remain in place.
@@ -398,21 +383,22 @@ export async function checkWelcomeOverlap(t, previous) {
     assert.equal(response.status, receipt.state === 'complete' ? 200 : 202);
   }
   assert.equal(receipt.state, 'complete');
-  assert.deepEqual(await inspect(fresh), { status: 'unavailable' });
-  assert.equal((await c.personRequest(issue(readers[0]))).status, 404);
+  assert.deepEqual(await inspect(a), { status: 'unavailable' });
+  assert.equal((await c.personRequest(route, delegation(c))).status, 404);
   await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } });
   withheld(await call(b), b, 'unauthenticated');
-  assert.equal((await c.personRequest(issue(readers[1]))).status, 404);
-  // Stop also closes the independently issued, still-current pair.
-  assert.equal((await call(changedPair, otherConsent)).result.structuredContent.status, 'unavailable');
-  const remaining = await refs(readers[1], changed);
+  const onlyB = { ...selection, readers: [selection.readers[1]] };
+  assert.equal((await c.personRequest(route, delegation(c, onlyB))).status, 404);
+  // Stop also closes the independent, still-current second position.
+  assert.equal((await call(changedReader, otherConsent)).result.structuredContent.status, 'unavailable');
+  const remaining = independent(2);
   assert.equal((await call(remaining, otherConsent)).result.structuredContent.history, 'unknown');
   await applySettings(4, true);
   await restart();
   withheld(await call(remaining, otherConsent), remaining, 'unauthenticated');
-  assert.equal((await c.personRequest(issue(readers[1]).replace(c.consent, changed))).status, 404);
-  await checkStores(await database(), a, tool);
-  const privateFields = [a, b, fresh, changedPair, remaining].flatMap(args => Object.values(args));
+  assert.equal((await c.personRequest(route, delegation(c, onlyB, changed))).status, 404);
+  await checkStores(await database(), secretOf(a), tool);
+  const privateFields = [a, b, replaced, changedReader, remaining].map(args => args.welcome_ref);
   privateFields.push('due_at', iso(start + 75000), ...readers);
   for (const table of ['audit','approvals','reviews','events','calls','relay','usage']) {
     const saved = JSON.stringify((await (await database()).prepare('SELECT * FROM agent_door_' + table).all()).results);
@@ -420,18 +406,21 @@ export async function checkWelcomeOverlap(t, previous) {
   }
 }
 
-async function checkNamedReaders(t, previous) {
-  const { c, seed, database, grant, path, destinationHash, migrate, returnTo, restart, stop } =
-    await site(t, { through: '0130' });
+async function checkNamedReaders(t) {
+  const { c, seed, database, grant, path, pair: preferencePair, destinationHash, migrate, restart, stop } =
+    await site(t, { through: '0127' });
   const start = Date.now() + 60000;
   const members = [...readers, 'unnamed'];
   for (const id of members) await seed(id);
   await seed('pending', null);
-  await populate(await database(), c, start, [15000, 75000, 45000], members);
-  await migrate();
+  await populate(await database(), c, start, { offsets: [15000, 75000, 45000], members });
+  await migrate('0130');
+  await migrate('0131');
   const pairPath = path('unnamed').replace('preference-reference', 'welcome-reference');
-  const { list_ref, subscriber_ref } = await c.personJson(pairPath);
-  const pair = { list_ref, subscriber_ref };
+  // Retired before publication. Even a manager with no selection cannot
+  // issue a welcome pair or submit a well-formed pair from another read.
+  assert.equal((await c.personRequest(pairPath)).status, 404);
+  const pair = await preferencePair('unnamed');
   const access = await grant({ scope });
   const call = (args, options) => c.tool(tool, args, { ...access, ...options });
   const read = async (args, options) => {
@@ -443,22 +432,26 @@ async function checkNamedReaders(t, previous) {
     return result;
   };
   const unavailable = async (args, options) => assert.deepEqual(await read(args, options), { status: 'unavailable' });
-  assert.equal((await read(pair)).copies[1].due_at, iso(start + 45000));
+  withheld(await call(pair), pair, 'invalid_arguments');
+  await c.adopt(heldPolicy());
+  withheld(await call(pair), pair, 'invalid_arguments');
+  assert.equal(await (await database()).prepare('SELECT count(*) n FROM agent_door_approvals').first('n'), 0);
+  await c.adopt(autonomousPolicy());
   const select = await delegate(c);
-  const a = select(1), b = select(2), secret = { welcome_ref: a.welcome_ref };
+  const a = select(1), b = select(2);
   const due = async args => (await read(args)).copies[1].due_at;
   assert.equal(await due(a), iso(start + 15000));
   assert.equal(await due(b), iso(start + 75000));
   await unavailable(select(3));
-  await unavailable(pair);
+  withheld(await call(pair), pair, 'invalid_arguments');
   assert.equal((await c.personRequest(pairPath)).status, 404);
   for (const extra of [{ email: 'unnamed@example.test' }, pair, { position: 0 }, { position: 1.5 }])
-    withheld(await call({ ...a, ...extra }), secret, 'invalid_arguments');
+    withheld(await call({ ...a, ...extra }), { ...a, ...extra }, 'invalid_arguments');
   for (const change of [{ client_id: 'another' }, { consent: crypto.randomUUID() },
     { act: { sub: crypto.randomUUID(), name: 'Other', specialist: 'marketing' } }])
     await unavailable(a, await grant({ scope, ...change }));
   withheld(await call(a, await grant({ scope: 'preferences:read confirmations:read confirmations:trace reports:comparison' })),
-    secret, 'insufficient_scope');
+    a, 'insufficient_scope');
   for (const [named, status] of [
     [{ ...selection, readers: [...selection.readers, 'pending@example.test'] }, 404],
     [{ ...selection, readers: [...selection.readers, 'PRIVATE-READER@example.test'] }, 400],
@@ -476,18 +469,20 @@ async function checkNamedReaders(t, previous) {
   await c.adopt(heldPolicy());
   const approve = async (args, options) => {
     const pending = await call(args, options);
-    withheld(pending, { welcome_ref: args.welcome_ref });
+    withheld(pending, args);
     assert.equal((await c.decideApproval(pending)).body.approval.state, 'executed');
     return { requestState: pending.result.requestState };
   };
   const first = await approve(a), second = await approve(b);
-  withheld(await call(b, first), secret, 'invalid_arguments');
+  withheld(await call(pair, first), pair, 'invalid_arguments');
+  withheld(await call({ ...a, ...pair }, first), { ...a, ...pair }, 'invalid_arguments');
+  withheld(await call(b, first), b, 'invalid_arguments');
   assert.equal((await read(a, first)).copies[1].due_at, iso(start + 15000));
   // Withdraw one reader between projection and final audit of a collection.
   await db.prepare(`CREATE TRIGGER withdraw_reader AFTER INSERT ON agent_door_audit
     WHEN json_extract(NEW.row,'$.outcome')='replayed' AND json_extract(NEW.row,'$.tool')='${tool}'
     BEGIN INSERT INTO subscriber_topic_opt_outs VALUES ('private-reader','Orchard','newsletter',1); END`).run();
-  withheld(await call(a, first), secret, 'insufficient_scope');
+  withheld(await call(a, first), a, 'insufficient_scope');
   await db.prepare('DROP TRIGGER withdraw_reader').run();
   await unavailable(a, first);
   await db.prepare("DELETE FROM subscriber_topic_opt_outs WHERE contact_id='private-reader'").run();
@@ -506,23 +501,19 @@ async function checkNamedReaders(t, previous) {
   const retired = await revocableAccess(c, scope);
   const retiredHold = await approve(renewed(1), retired.grant);
   await retired.revoke();
-  withheld(await call(renewed(1), retiredHold), { welcome_ref: renewed(1).welcome_ref }, 'approval_authority_lost');
+  withheld(await call(renewed(1), retiredHold), renewed(1), 'approval_authority_lost');
   const held = await approve(renewed(2));
   assert.equal((await c.personRequest(route, delegation(c, null))).status, 200);
   await unavailable(renewed(2), held);
   await c.adopt(autonomousPolicy());
-  await unavailable(pair);
+  withheld(await call(pair), pair, 'invalid_arguments');
   await unavailable(renewed(1));
-  await checkStores(db, secret, tool);
-  if (previous) {
-    await returnTo(previous, { onlyRead: '/api/flow-drafts' });
-    assert.equal((await c.personRequest(route, delegation(c))).status, 503);
-    assert.equal((await call(renewed(1))).status, 503);
-    await restart();
-    await unavailable(renewed(1));
-    await unavailable(pair);
-  }
+  await checkStores(db, secretOf(a), tool);
+  // Only a deliberate selection can now expose the third reader's clock.
+  const third = await delegate(c, { ...selection, readers: ['unnamed@example.test'] });
+  assert.equal(await due(third(1)), iso(start + 45000));
   const replacement = await delegate(c);
+  await unavailable(third(1));
   // A changed sender cannot retarget this member, even if the old text returns.
   const live = await database();
   await live.batch(['Other', 'Orchard'].map(sender =>
@@ -536,6 +527,7 @@ async function checkNamedReaders(t, previous) {
   const out = await c.personRequest('/api/contacts/private-reader/opt-out', { method: 'POST', body: '{"channel":"email"}' });
   assert.equal(out.status, 200);
   await unavailable(current(1));
+  assert.equal((await c.personRequest(route, delegation(c))).status, 404);
   assert.equal(await due(current(2)), iso(start + 75000));
   await c.adopt(heldPolicy());
   const last = await approve(current(2));
@@ -547,14 +539,92 @@ async function checkNamedReaders(t, previous) {
   const otherHold = await approve(other, otherAccess);
   assert.equal((await read(other, { ...otherAccess, ...otherHold })).history, 'unknown');
   await c.adopt(c.document, { revision: c.revision, revoked: { agents: [], consents: [consent] } });
-  withheld(await call(other, { ...otherAccess, ...otherHold }), { welcome_ref: other.welcome_ref }, 'unauthenticated');
+  withheld(await call(other, { ...otherAccess, ...otherHold }), other, 'unauthenticated');
   assert.equal((await c.personRequest(route, delegation(c, onlyB, consent))).status, 404);
   assert.equal((await read(current(2), last)).copies[1].due_at, iso(start + 75000));
   await stop();
   await restart();
-  const final = { welcome_ref: current(2).welcome_ref };
+  const final = current(2);
   withheld(await call(current(2), last), final, 'unauthenticated');
   withheld(await call(current(2)), final, 'unauthenticated');
   assert.equal(await (await database()).prepare('SELECT count(*) n FROM welcome_readers').first('n'), 0);
-  for (const ref of [renewed, current]) await checkStores(await database(), { welcome_ref: ref(1).welcome_ref }, tool);
+  for (const ref of [renewed, third, current]) await checkStores(await database(), secretOf(ref(1)), tool);
+}
+
+// A separate, fully settled store for the signed .38 inspection. The timing
+// cases above deliberately contain unresolved work and must never be switched.
+export async function checkWelcomeReturn(t, previous) {
+  const { c, database, seed, grant, path, pair, read, migrate, returnTo, restart } =
+    await site(t, { through: '0127' });
+  const start = Date.now() - day;
+  for (const id of readers) await seed(id);
+  await populate(await database(), c, start, { offsets: [75000, 15000], settled: true });
+  const preference = await pair(readers[0]);
+  await migrate('0130');
+  await migrate('0131');
+  assert.equal((await read(preference)).preference.state, 'confirmed_subscription');
+  const select = await delegate(c);
+  const a = select(1);
+  const access = await revocableAccess(c, scope);
+  const call = options => c.tool(tool, a, { ...access.grant, ...options });
+  await c.adopt(heldPolicy());
+  const pending = await call();
+  withheld(pending, a);
+  assert.equal((await c.decideApproval(pending)).body.approval.state, 'executed');
+  const retry = { requestState: pending.result.requestState };
+  assert.equal((await call(retry)).result.structuredContent.copies[1].due_at, iso(start + 75000));
+  const withdraw = async () => {
+    assert.equal((await c.personRequest(route, delegation(c, null))).status, 200);
+    assert.equal(await (await database()).prepare('SELECT count(*) n FROM welcome_readers').first('n'), 0);
+  };
+  await withdraw();
+  assert.deepEqual((await call(retry)).result.structuredContent, { status: 'unavailable' });
+  await access.revoke();
+  await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } });
+  const flows = '/api/flow-drafts';
+  const drafts = await c.personJson(flows);
+  assert.equal(drafts.revisions.length, 2);
+  const ledger = async () => {
+    const tables = ['bs_settings', 'agent_door_state', 'agent_door_access_revocations', 'agent_door_approvals',
+      'agent_door_audit', 'agent_door_usage', 'consent_evidence', 'welcome_runs', 'welcome_nodes', 'delivery_facts',
+      'recipient_steps', 'lifecycle_audit_entries', 'welcome_readers', 'signup_form_views', 'signup_form_uses'];
+    const db = await database();
+    assert.equal(await db.prepare("SELECT count(*) n FROM welcome_runs WHERE state<>'retired'").first('n'), 0);
+    assert.equal(await db.prepare("SELECT count(*) n FROM recipient_steps WHERE transport_disposition IN ('queued','handoff-unknown')").first('n'), 0);
+    assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
+    const results = await db.batch(tables.map(table => db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid')));
+    return JSON.stringify(results.map(result => result.results));
+  };
+  const saved = await ledger();
+  await returnTo(previous, { onlyRead: flows });
+  assert.deepEqual(await c.personJson(flows), drafts);
+  assert.equal((await c.personRequest(path(readers[0]).replace('preference-reference', 'welcome-reference'))).status, 503);
+  assert.equal((await c.personRequest(route, delegation(c))).status, 503);
+  assert.equal((await c.request('/subscribe')).status, 503);
+  assert.equal((await call()).status, 503);
+  assert.equal((await call(retry)).status, 503);
+  await returnTo('dist', { onlyRead: flows });
+  assert.ok(await ledger() === saved, 'Authority, history or receipts changed on isolated return');
+  assert.deepEqual(await c.personJson(flows), drafts);
+  const db = await database();
+  const epoch = () => db.prepare('SELECT COALESCE((SELECT epoch FROM signup_trace_epoch WHERE id=1),0) n').first('n');
+  const before = await epoch();
+  await db.prepare('INSERT INTO signup_trace_epoch(id,epoch) VALUES(1,1) ON CONFLICT(id) DO UPDATE SET epoch=epoch+1').run();
+  assert.equal(await epoch(), before + 1);
+  assert.equal((await call(retry)).status, 503);
+  // Only the test owner can reach this loopback fixture during maintenance.
+  await restart();
+  await withdraw();
+  withheld(await call(), a, 'unauthenticated');
+  withheld(await call({ ...retry, ...await grant({ scope }) }), a, 'unauthenticated');
+  assert.equal((await c.personRequest(route, delegation(c))).status, 404);
+  const consent = crypto.randomUUID();
+  const fresh = await grant({ scope, consent });
+  assert.deepEqual((await call(fresh)).result.structuredContent, { status: 'unavailable' });
+  const replacement = await delegate(c, selection, consent);
+  // Fresh authority cannot inherit the withdrawn manager's activation.
+  const result = (await c.tool(tool, replacement(1), fresh)).result.structuredContent;
+  assert.equal(result.status, 'available');
+  assert.equal(result.history, 'unknown');
+  assert.deepEqual(result.copies, []);
 }

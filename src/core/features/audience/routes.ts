@@ -88,7 +88,7 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
       throw error;
     }
   });
-  for (const kind of ['preference', 'confirmation', 'welcome'] as const) routes.get(`/contacts/:id/${kind}-reference/:evidence`, async context => {
+  for (const kind of ['preference', 'confirmation'] as const) routes.get(`/contacts/:id/${kind}-reference/:evidence`, async context => {
     const owner = context.get('operator');
     const installation = platform.agentInstallation;
     if (owner.role !== 'owner' || !installation) return context.json({ error: 'forbidden' }, 403);

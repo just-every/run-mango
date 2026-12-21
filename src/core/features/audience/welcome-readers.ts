@@ -2,15 +2,13 @@ import { base64UrlEncode } from '@/core/platform/crypto'
 import { sha256 } from '@/core/shared/ids'
 import { effectiveRole } from '../auth/product-roles'
 import { senderWriteGuard, type SenderWriteAuthority } from '../settings/sender-authority'
-import { anchor, confirmedCapture, evidenceSource, identity, parameters, type Anchor, type Installation, type Reader } from './preference-evidence'
+import { anchor, confirmedCapture, evidenceSource, parameters, type Anchor, type Installation, type Reader } from './preference-evidence'
 import { recipientOptOutSql } from './public-resubscribe-policy'
 import type { AudienceDependencies } from './service'
 import { welcomeProjection, welcomeSnapshot, type WelcomeCopy } from './welcome-evidence'
 
 const managerId = (site: Installation, r: Reader) =>
   sha256(JSON.stringify(['mango.welcome.readers', site, r.sponsor, r.agent, r.client, r.consent]))
-const pairPurpose = (site: Installation, r: Reader, list: string) =>
-  sha256(JSON.stringify(['mango.welcome.v1', site, r.sponsor, r.agent, r.client, r.consent, list]))
 
 // Require this capture's affirmative evidence. A different capture, list or
 // address cannot supply the confirmation. Only a later native confirmation
@@ -27,36 +25,12 @@ const consenting = (hash: string) => `
       SELECT 1 FROM consent_confirmations proof WHERE proof.consent_evidence_id=e.id
         AND proof.contact_id=c.id AND proof.channel='email' AND proof.confirmed_at=e.confirmed_at)))`
 
-// Moving a manager to named readers permanently closes the old pair path,
-// including outstanding approvals. The marker survives withdrawal and restore.
-const legacy = `NOT EXISTS (SELECT 1 FROM lifecycle_audit_entries
-  WHERE entity_type='setting' AND entity_id=?10 AND action='welcome.readers')`
-const legacySource = `${evidenceSource()} AND ${legacy} AND ${consenting('?2')}`
 const member = evidenceSource(`JOIN welcome_readers m ON m.evidence_id=e.id AND m.contact_id=c.id
   AND m.address_id=a.id AND m.business=json_extract(b.document,'$.business')`,
   'm.grant_digest=?1 AND m.position=?2') + ' AND ' + consenting('m.destination_hash')
 
 export function welcomeEvidence(db: D1Database, dependencies: () => AudienceDependencies) {
   const hash = (email: string) => sha256(`${dependencies().contactHashSalt}:${email}`)
-
-  async function observe(source: string, args: (string | number)[], client: string, now: number,
-    pair?: { binding: string; expires: number }) {
-    const select = db.prepare(`SELECT ${anchor}, e.id evidence, e.confirmed_at confirmed,
-      ${pair ? '?2' : 'm.destination_hash'} AS destinationHash ${source}`).bind(...args)
-    const query = db.prepare(welcomeSnapshot(anchor, source)).bind(...args, client)
-    // Check even empty history in the same transaction as membership, then
-    // repeat the entire snapshot through collection and the final audit.
-    const capture = async () => {
-      const [known, copies] = await db.batch([select, query])
-      return { row: known.results[0] as (Anchor & { destinationHash: string }) | undefined, rows: copies.results as WelcomeCopy[] }
-    }
-    const saved = await capture()
-    if (!saved.row || saved.row.destinationHash !== await hash(saved.row.destination)) return null
-    if (pair && (pair.binding !== await identity(saved.row) || Date.now() >= pair.expires)) return null
-    const current = async () => JSON.stringify(await capture()) === JSON.stringify(saved)
-      && (!pair || Date.now() < pair.expires)
-    return { evidence: welcomeProjection(saved.rows, now), current }
-  }
 
   return {
     async delegate(site: Installation, reader: Reader, session: SenderWriteAuthority,
@@ -101,34 +75,20 @@ export function welcomeEvidence(db: D1Database, dependencies: () => AudienceDepe
 
     async named(site: Installation, reader: Reader, reference: string, position: number, now: number) {
       const digest = await sha256(JSON.stringify([await managerId(site, reader), reference]))
-      return observe(member, [digest, position, ...parameters(site, reader, now)], reader.client, now)
-    },
-
-    async issue(site: Installation, reader: Reader, contact: string, evidence: string, session: SenderWriteAuthority) {
-      const destination = await db.prepare("SELECT destination FROM consent_evidence WHERE id=? AND contact_id=? AND channel='email'")
-        .bind(evidence, contact).first<string>('destination')
-      if (!destination) return null
-      const digest = await hash(destination)
-      const select = db.prepare(`SELECT ${anchor} ${legacySource} AND c.id=? AND a.email=? AND ${senderWriteGuard}`)
-        .bind(evidence, digest, ...parameters(site, reader, Date.now()), await managerId(site, reader),
-          contact, destination, session.sessionId, reader.sponsor, session.version, Date.now())
-      const row = await select.first<Anchor>()
-      if (!row) return null
-      const list_ref = base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)))
-      const expires = new Date(Date.now() + 86_400_000)
-      const id = JSON.stringify([evidence, await identity(row), digest, expires.valueOf()])
-      const subscriber_ref = await dependencies().publicTokens.issuePublicToken(id, await pairPurpose(site, reader, list_ref), expires)
-      if (JSON.stringify(await select.first()) !== JSON.stringify(row) || Date.now() >= expires.valueOf()) return null
-      return { list_ref, subscriber_ref, expires_at: expires.toISOString() }
-    },
-
-    async read(site: Installation, reader: Reader, list: string, reference: string, now: number) {
-      const claims = await dependencies().publicTokens.verifyPublicToken(reference, await pairPurpose(site, reader, list))
-      if (!claims) return null
-      const [evidence, binding, destination, expires] = JSON.parse(claims.id) as [string, string, string, number]
-      return observe(legacySource,
-        [evidence, destination, ...parameters(site, reader, now), await managerId(site, reader)],
-        reader.client, now, { binding, expires })
+      const args = [digest, position, ...parameters(site, reader, now)]
+      const select = db.prepare(`SELECT ${anchor}, e.id evidence, e.confirmed_at confirmed,
+        m.destination_hash AS destinationHash ${member}`).bind(...args)
+      const query = db.prepare(welcomeSnapshot(anchor, member)).bind(...args, reader.client)
+      // Check even empty history in the same transaction as membership, then
+      // repeat the entire snapshot through collection and the final audit.
+      const capture = async () => {
+        const [known, copies] = await db.batch([select, query])
+        return { row: known.results[0] as (Anchor & { destinationHash: string }) | undefined, rows: copies.results as WelcomeCopy[] }
+      }
+      const saved = await capture()
+      if (!saved.row || saved.row.destinationHash !== await hash(saved.row.destination)) return null
+      const current = async () => JSON.stringify(await capture()) === JSON.stringify(saved)
+      return { evidence: welcomeProjection(saved.rows, now), current }
     },
   }
 }

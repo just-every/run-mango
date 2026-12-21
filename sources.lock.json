@@ -1032,7 +1032,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "bdc440e0e2153bbb564031e578093545b10acb90bad38fb91b7b3ab7ec230821",
+      "sha256": "2012ae7a005ed82f4f43e6a6bc9dd73c6969bd1a4d64a432193e0e927d9c6fcc",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1076,7 +1076,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "305fe9ccda4e6687327a4d2826b337f94cd323daa91bfcfe15a847a6ccb71057",
+      "sha256": "7f4feacbe3d486d0a89cc1ea36d4ab3a64db9e4f1c25da8a15170513049cd0bc",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -1844,7 +1844,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "9bdca7177c72f2aed0b5247505235165f7146be5317b66d6cd23ea8e78eb3664",
+      "sha256": "5fda87163cef4064673882bd1ed2332290e99d1fe4d25eaa82d57fbfda59bc36",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "operations/agent-overlap.rehearsal.mjs": {
-      "sha256": "655a096a0433f8cf7659acc4ead9d4740d8756cc1a29cf6e0221e859f2bd56e6",
+      "sha256": "68c03460173bb9efba10b4bb829817479814d89ff533b910ce8ad900beb1cefd",
       "executable": false
     },
     "operations/agent-policy-input.mjs": {
@@ -1936,7 +1936,7 @@
       "executable": false
     },
     "operations/fixtures/welcome-overlap.mjs": {
-      "sha256": "6b667fe52c589fec9699efa6805e73e56b37a829c0775297911fbf748bbf801f",
+      "sha256": "125a1f0ee3422e05544380b0b09f5ea156ab3f8ef033a98b222534adb86e4b0c",
       "executable": false
     },
     "operations/mail-off.test.mjs": {
@@ -2044,7 +2044,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "6743d212bd8eaaa6aca947d930f90e4c08be048ef0690a5d5c16ec1cd9770659",
+      "sha256": "ccf67709d71faaedd88c374b15e2681caf22e7fd06a7c8c446b496935a1b97cd",
       "executable": false
     },
     "RENDERING.md": {
@@ -3492,7 +3492,7 @@
       "executable": false
     },
     "src/core/features/agent-door/subscriber-preference.ts": {
-      "sha256": "7b7ac3aa58e04e3277b54d2c196be77bbebf42f40045ce824ce04828fbe1c699",
+      "sha256": "6d84028a367cd6bfa7efccaeddfff145eddcee2a3324fa1744939906a88c04c5",
       "executable": false
     },
     "src/core/features/agent-door/welcome-live.ts": {
@@ -4044,7 +4044,7 @@
       "executable": false
     },
     "src/core/features/audience/routes.ts": {
-      "sha256": "80871f6693c01efdb097ff7fd56bf1fddb696c4c2f8171205ef6dd3680cbdef8",
+      "sha256": "34833ca34ad796fa7647bfc14b587212a77df8531094c14f2db0ea3b030f8a29",
       "executable": false
     },
     "src/core/features/audience/rule-matcher.ts": {
@@ -4352,7 +4352,7 @@
       "executable": false
     },
     "src/core/features/audience/welcome-readers.ts": {
-      "sha256": "a1820ca30ad99e5b7058ee1c1f1d41c3f9f2b2f728303b3f4c707cbd06d33331",
+      "sha256": "89e0d0932c2ee38e72db9f92627074e00a83b039b0c7180b673e973f0c33ee1c",
       "executable": false
     },
     "src/core/features/auth/activity-query.ts": {
@@ -10432,7 +10432,7 @@
       "executable": false
     },
     "tests/campaign-results/welcome-frequency.ts": {
-      "sha256": "9b5dd156efaf091f5c12e2bc3967e5b6fb1397c2ee545c247c93e1491d73589a",
+      "sha256": "daa7ede4f5b598e810d7a58a7eb9145b4c6eda34341e8d07414917a648c5ec2e",
       "executable": false
     },
     "tests/campaign-results/welcome-history.ts": {
@@ -10448,7 +10448,7 @@
       "executable": false
     },
     "tests/campaign-results/welcome-safety.journeys.ts": {
-      "sha256": "21b7f3f16034d9a2d403cd89f3fc15abe5f2a23d2bbd151d98d0f69baddf7be3",
+      "sha256": "91b73b902458ccbc8e5ffefbd8156faacc7638b2d5f67de4986053b5149aff23",
       "executable": false
     },
     "tests/campaign-results/welcome.config.js": {
@@ -11600,7 +11600,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "0e494f01295cf524baf8c9dd078ac78af6de41f0bdcd4bd5bbb899a420531e63",
+      "sha256": "3d38fa1101d5c6e17477edc305395ef15b2ed1e05e3bbf0b3d0da991d69afcbb",
       "executable": false
     },
     "vite.config.ts": {
