@@ -24,7 +24,9 @@ In **Audience → Signup landing pages**, choose a lead magnet, waitlist, giveaw
 
 Publish and open the link shown in Audience. The page uses your saved sender identity and newsletter frequency. It opens at `/join/<slug>` on your deployment's public origin. If Cloudflare serves your Worker on a custom domain, configure that HTTPS origin as Mango's `MANGO_PUBLIC_BASE_URL`. Set up the verification widget for the same hostname. Verification is enabled by default. An Owner or Admin can explicitly turn it off while publishing.
 
-The visitor accepts the newsletter disclosure and confirms by email. Mango records the landing-page URL as the consent source. If you attached a PDF, the confirmation result links to it during the confirmation link's validity period. **Unpublish** closes both the signup page and access to its download. To publish revised content, choose a new slug.
+The visitor accepts the newsletter disclosure and confirms by email. Mango records the landing-page URL as the consent source. If you attached a PDF, the confirmation result links to it during the confirmation link's validity period. **Unpublish** closes both the signup page and access to its download. For a replacement after removal, choose a new slug.
+
+A [delegated manager](agents.md#open-a-newsletter-signup-page) can revise a live page they created and publish that revision under company policy. These pages require visitor verification and email confirmation. A page marked **on hold** is unavailable to visitors. Use **Unpublish** to retire it permanently, including while the agent is paused.
 
 ## What a visitor sees
 
