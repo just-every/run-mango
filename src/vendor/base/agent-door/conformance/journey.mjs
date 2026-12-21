@@ -89,7 +89,7 @@ export async function runJourney(c, phase, { held = false, injections = false, r
     await nativeStepHook(c, 'afterStep', phase, step, args, outputs, value);
     continue;
    }
-   checkClasses(c, step, answer, phase);
+   if (!needsApproval) checkClasses(c, step, answer, phase);
    await checkTarget(c, step, outputs, answer, phase);
    const expectedDisposition = held ? needsApproval ? 'approval' : 'review' : 'autonomous';
    c.add(`BASE-AGENT-007.1.${phase}.${step.id}`, answer.decision?.disposition === expectedDisposition && answer.decision.revision === c.revision && answer.decision.classes.every(item => item.do === (held ? item.class === 'standard' ? 'review' : 'approval' : 'autonomous')), `${step.tool} must receive ${expectedDisposition} under revision ${c.revision}.`);
@@ -99,7 +99,8 @@ export async function runJourney(c, phase, { held = false, injections = false, r
     const after = await c.witness();
     c.add(`BASE-AGENT-007.5.no-effect.${step.id}`, isDeepStrictEqual(before, after), `${step.tool} changed native state before approval.`);
     if (!approval?.id) continue;
-    const heldDecision = answer.decision, approved = await c.decideApproval(answer);
+    const approved = await c.decideApproval(answer), { heldDecision } = approved;
+    checkClasses(c, step, { decision: heldDecision }, phase);
     await checkTarget(c, step, outputs, answer, phase, true);
     c.add(`BASE-AGENT-008.5.approver.${step.id}`, approved.ok, `Signed-in sponsor approval returned HTTP ${approved.status}.`);
     answer = await c.stepTool(step, args, { ...proof, requestState: answer.result.requestState });

@@ -188,6 +188,10 @@ export function createDeliveryFactRepository(database: Database) {
       const admitted = 'EXISTS (SELECT 1 FROM lifecycle_audit_entries WHERE id=?)';
       const pending = revisionId ? 'AND revision_id=?' : '';
       const revision = revisionId ? [revisionId] : [];
+      // An unscheduled draft has nothing to cancel. Report that without
+      // attempting a write. A race after this read still hits the full guard.
+      if (agent && !await client.prepare(`SELECT 1 FROM campaigns WHERE id=? AND active_revision_id=?
+        AND state IN ('scheduled','dispatching','paused')`).bind(campaignId, agent.revisionId).first()) return false;
       const statements = [
         client.prepare(
           `INSERT INTO lifecycle_audit_entries
@@ -211,7 +215,7 @@ export function createDeliveryFactRepository(database: Database) {
         client.prepare(`${settleCancelledRecipients} AND campaign_id=? AND ${admitted} ${pending}`)
           .bind(nowMs, nowMs, campaignId, auditId, ...revision),
       ];
-      const [, campaign] = await client.batch(statements);
+      const [, campaign] = agent ? await agent.batch(statements) : await client.batch(statements);
       return campaign.meta.changes === 1;
     },
 

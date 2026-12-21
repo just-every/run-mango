@@ -15,6 +15,7 @@
           "src/core",
           "agent-surface.json",
           "src/vendor/base/agent-door",
+          "src/vendor/base/agent-access-revocation",
           "src/vendor/base/business-settings",
           "src/vendor/foundation",
           "tests/agent-owner.mjs",

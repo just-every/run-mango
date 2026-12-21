@@ -1,3 +1,4 @@
+import { nativeBatch } from './native-batch'
 import { defineTool, ToolRefusal, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
 import { agentDelegation } from '../auth/agent-delegation'
 import { schedulableAudience, scheduleClasses, testPreview } from './schedule-preview'
@@ -122,7 +123,7 @@ export function issueSchedule(desk: () => NewsletterDesk, delegated = false) {
       const result = await desk().approval.approve({
         campaignId: selected.campaign_id, revisionId: selected.revision_id, savedAt: selected.saved_at,
         operatorId: ctx.person.id, idempotencyKey: `agent-schedule:${id}`,
-        agent: { id: ctx.agent.id, name: ctx.agent.name, operationId: ctx.operationId, executionId: id,
+        agent: { batch: nativeBatch(ctx), id: ctx.agent.id, name: ctx.agent.name, operationId: ctx.operationId, executionId: id,
           delegationId: selected.delegation_id, reviewMode: reviewMode ?? undefined,
           approvedBy: ctx.approvers.map(person => person.id), audienceId: selected.audience_id, reviewDigest: args.review_digest as string },
       })

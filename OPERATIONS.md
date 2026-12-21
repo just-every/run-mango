@@ -246,6 +246,47 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Agent receipts and return to v0.5.32
+
+Upgrade the CLI, lockfile, Worker, access revocation handler and migration
+inventory as a unit. Before changing versions, close admission **outside**
+the Worker. Block MCP, approvals, review actions, subscriptions, embedded
+callers and read retries on every origin. Drain old instances, jobs and
+in-flight decisions. Quiesce queues and record late withdrawals and provider
+evidence for reconciliation. Keep the signed source, exact version pair,
+bindings, settings and a tested private backup with the erasure journal.
+Match outstanding operations against Activity, both decision queues, native
+receipts, frozen recipients and handoff records. A missing response does
+not establish that a write failed. Leave uncertain work closed.
+
+On a disposable restore of .32, verify the migration ledger through 0123,
+including installer grants (0117) and access revocations (0121). Confirm
+the review table lacks `version`. Apply `0124_agent_review_version.sql`
+(Base 0051) once, then `0125_agent_saved_authority.sql` (0052) once.
+Existing marks start at version zero. Discard old snapshots. Check the
+Stop, withdrawal, retirement, policy and terminal cleanup triggers before
+opening the new Worker. The intervening Base 0050 belongs to Business
+opens, which this edition does not adopt. Do not reapply fresh-schema SQL.
+Existing unbound Business holds close as `approval_unbound` and interrupted
+executions without results become uncertain. Never supply missing authority,
+reset a claim, revive a hold, replay a write or reconstruct an earlier receipt.
+A new grant cannot replace a retired original. Keep saved authority private,
+including in backups. Preserve later denials through expiry across restore.
+Reconcile revocations and erasures before reopening any path.
+
+For a return follow [Hosted Worker recovery](#hosted-worker-recovery).
+Drain again. Keep current storage, migrations, queues, policy, usage,
+review versions, approvals, erasure history, restrictions, segment copies,
+test assignments and receipts. Never rewind schema or restore stale data.
+The retained .32 Worker neither advances review versions nor enforces these
+bindings. Keep its door isolated externally **even under Stop**. A person
+can still reach decisions independently of agent admission. Allow only
+verified compatible native reads during the return, with jobs and writers
+off. If isolation, version pairing, secret inheritance or compatibility is
+unproven, preserve the serving installation and correct forward. Resume only
+on a matched Worker after checking denial records, authority and native
+outcomes. Never repeat a send to resolve uncertainty.
+
 ### Delegated segments and return to v0.5.31
 
 The [manager guide](docs/newsletter-segments.md) covers reversal of one

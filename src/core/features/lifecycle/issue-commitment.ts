@@ -1,3 +1,4 @@
+import type { NativeBatch } from '../agent-door/native-batch'
 import { sha256 } from './digest'
 import { messageRendererVersion } from '../campaigns/message-content'
 import type { CampaignRevisionSnapshot, FrozenCandidate } from './types'
@@ -14,6 +15,7 @@ export function issueReviewDigest(snapshot: CampaignRevisionSnapshot, candidates
 }
 
 export type IssueCommitment = {
+  batch: NativeBatch
   id: string
   name: string
   operationId: string

@@ -71,8 +71,16 @@ export async function createDraft(database: Database, composition: DraftComposit
       timezone:step.timezone,scheduleMode:step.scheduleMode,scheduledAt:new Date(step.scheduledAt),sendByAt:new Date(step.sendByAt),whyThisTime:step.whyThisTime,timingOrigin:'operator',createdAt:now,updatedAt:now})),
     ...(parsed.links ?? []).map((link,index) => database.insert(campaignRevisionLinks).values({id:ulid(),revisionId,sequence:index+1,...link,createdAt:now,updatedAt:now})),
     ...(save ? [(await receiptInsert(database, save, revision, parsed.steps ?? [], null)).statement] : []),
-    ...alongside({campaignId,revisionId,createdAt:now}),
   ];
-  await database.batch(statements as [typeof statements[0], ...typeof statements]);
+  const extra = alongside({campaignId,revisionId,createdAt:now});
+  if (save) {
+    if (extra.length) throw new Error('Agent drafts cannot include unrelated writes');
+    await save.batch(statements.map(statement => {
+      const { sql, params } = statement.toSQL();
+      return database.$client.prepare(sql).bind(...params);
+    }));
+    return { campaignId, revisionId };
+  }
+  await database.batch([...statements, ...extra] as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   return {campaignId,revisionId};
 }

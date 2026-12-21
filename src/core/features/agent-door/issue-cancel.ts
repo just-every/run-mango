@@ -1,3 +1,4 @@
+import { nativeBatch } from './native-batch'
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 import { revisionInput } from './newsletter-evidence.ts'
 import type { NewsletterDesk } from './newsletter-desk.ts'
@@ -24,7 +25,7 @@ export const issueCancel = (desk: () => NewsletterDesk) => defineTool({
     const work = desk()
     const campaignId = args.campaign_id as string, revisionId = args.revision_id as string
     const cancelled = await work.repository.cancelCampaign(campaignId, ctx.agent.id, new Date(ctx.now()), {
-      revisionId, operationId: ctx.operationId, sponsor: ctx.person.id,
+      batch: nativeBatch(ctx), revisionId, operationId: ctx.operationId, sponsor: ctx.person.id,
       installation: work.services.lifecycleRuntime.platform.agentInstallation,
     })
     return { result: { campaign_id: campaignId, revision_id: revisionId, cancelled,

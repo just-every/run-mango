@@ -157,9 +157,12 @@ export async function consentRevocationPhase(c) {
  await c.adopt(autonomousPolicy());
  await c.prepare('consent');
  const before = await c.witness();
- await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } });
+ const consent = randomUUID(), token = await accessToken(c, { consent });
+ const admitted = await c.mcp('tools/list', {}, { token });
+ c.add('BASE-AGENT-004.consent-admitted', admitted.status === 200, 'The consent must work before withdrawal.');
+ await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [consent] } });
  const step = c.surface.journey[0];
- const refused = await c.tool(step.tool, c.args(step, new Map(), { unresolved: true }));
+ const refused = await c.tool(step.tool, c.args(step, new Map(), { unresolved: true }), { token, consent });
  c.add('BASE-AGENT-004.consent-revoked', refused.status === 401, 'A revoked originating consent must refuse the next authenticated call.');
  await c.adopt(autonomousPolicy());
  c.add('BASE-AGENT-004.consent-no-effect', isDeepStrictEqual(before, await c.witness()), 'A call under revoked consent changed native state.');

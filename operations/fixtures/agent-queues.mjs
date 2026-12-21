@@ -8,7 +8,7 @@ import { HOSTED_ORIGIN as origin } from '../../node_modules/@runeditrun/rer/cli/
 import { bootstrapOwner, ownerBindings, ownerClaim, ownerKeys, ownerSession } from '../../node_modules/@runeditrun/rer/cli/hosted-owner.mjs';
 import { verificationSponsors } from '../../node_modules/@runeditrun/rer/cli/agent-sponsors.mjs';
 import { createProtocol } from '../../src/vendor/base/agent-door/conformance/protocol.mjs';
-import { seconds, signJws } from '../../src/vendor/base/agent-door/conformance/crypto.mjs';
+import { accessToken, seconds, signJws } from '../../src/vendor/base/agent-door/conformance/crypto.mjs';
 import { sqlStatements } from '../sql-statements.mjs';
 
 const require = createRequire(import.meta.url);
@@ -16,7 +16,7 @@ const miniflare = createRequire(require.resolve('wrangler/package.json'))('minif
 
 // The conformance host deliberately excludes protocol tables from fixture writes.
 // Use a disposable D1 of our own for the other people's synthetic queue history.
-export async function queueInstallation(t) {
+export async function queueInstallation(t, { through = '9999' } = {}) {
   const surface = JSON.parse(await readFile('agent-surface.json', 'utf8'));
   const claim = JSON.parse(await readFile('rer-setup.json', 'utf8')).steps.find(step => step.type === 'owner-claim');
   const [native] = await verificationSponsors(process.cwd(), surface.verification);
@@ -31,6 +31,8 @@ export async function queueInstallation(t) {
     workers: [{ name: 'ingress', modules: true, serviceBindings: { APP: 'app' },
       script: `export default { fetch(request, env) {
         const url = new URL(request.url);
+        if (env.ONLY_READ && (request.method !== 'GET' || url.pathname !== env.ONLY_READ || url.search))
+          return new Response('Isolated', { status: 503 });
         const target = new URL(url.pathname + url.search, '${origin}');
         const forwarded = new Request(target, request);
         forwarded.headers.set('Host', target.host);
@@ -55,11 +57,16 @@ export async function queueInstallation(t) {
     assert.equal(outbound, 0);
   });
   const database = () => worker.getD1Database('DB', 'app');
-  const db = await database();
-  for (const file of (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort()) {
-    const statements = sqlStatements(await readFile('migrations/core/' + file, 'utf8'));
-    if (statements.length) await db.batch(statements.map(sql => db.prepare(sql)));
+  const migrations = (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort();
+  async function migrate(limit = '9999') {
+    const db = await database();
+    while (migrations.length && migrations[0].slice(0, 4) <= limit) {
+      const statements = sqlStatements(await readFile('migrations/core/' + migrations[0], 'utf8'));
+      if (statements.length) await db.batch(statements.map(sql => db.prepare(sql)));
+      migrations.shift();
+    }
   }
+  await migrate(through);
   const request = (url, init) => {
     assert.equal(new URL(url).origin, origin);
     return worker.dispatchFetch(url, { redirect: 'manual', ...init });
@@ -85,15 +92,21 @@ export async function queueInstallation(t) {
     person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() });
   const trust = { issuer, installationId, appOrigin: origin, publicKeys: { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) } };
   // The segment return drill replaces only the built Worker on this same installation.
-  async function returnTo(build) {
+  async function returnTo(build, { onlyRead } = {}) {
     const server = resolve(build, 'server');
     const previous = JSON.parse(await readFile(resolve(server, 'wrangler.json'), 'utf8'));
     const modules = await productionModules(resolve(server, previous.main),
       previous.rules.map(({ type, globs }) => ({ type, include: globs })), miniflare);
-    const workers = fixture.workers.map(w => w.name === 'app' ? { ...w, ...modules } : w);
+    // Model an external maintenance boundary. No door request reaches the
+    // returned Worker when only the named native evidence read is allowed.
+    const workers = fixture.workers.map(w => {
+      if (w.name === 'app') return { ...w, ...modules };
+      if (!onlyRead) return w;
+      return { ...w, bindings: { ONLY_READ: onlyRead } };
+    });
     await worker.setOptions(miniflare.convertV4MiniflareOptions({ ...fixture, workers }));
   }
-  return { protocol, database, trust, returnTo, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
+  return { protocol, database, trust, migrate, returnTo, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
 }
 
 // Change both the sponsor and the named reviewer. A sponsor can read an
@@ -106,4 +119,21 @@ export async function otherPeople(db, queue, source) {
       '$.${refs}',json_array('person:other-'||n),'$.summary.items',json_array('hidden-summary'))
     FROM agent_door_${queue},seq WHERE id=?`).bind(source).run();
   assert.equal(result.meta.changes, 400);
+}
+
+// Retire the exact short-lived synthetic grant through the public receiver.
+export async function revocableAccess(c) {
+  const jti = randomUUID(), iat = seconds(), exp = iat + 240;
+  const grant = { token: await accessToken(c, { jti, iat, exp }) };
+  async function revoke() {
+    const revocation = await signJws(c.signer.privateKey, c.signer.kid, 'rer-agent-access-revocation+jwt', {
+      iss: c.signer.issuer, aud: c.origin, installation_id: c.signer.installationId, business: c.business,
+      token_id: jti, token_exp: exp, iat, exp,
+    });
+    const response = await c.request('/api/rer/agent-access/revoke', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revocation }) });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).revoked, true);
+  }
+  return { grant, revoke };
 }

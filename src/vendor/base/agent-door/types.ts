@@ -20,6 +20,8 @@ export interface PeopleAdapter {
   /** Reads the durable Business stop state; see README.md, Wire and authority, for the stop contract.
    * The subject mapping in sponsor() must survive a stop so signed policy remains adoptable. */
   businessStopped(): Promise<boolean>
+  /** Trusted SQL predicate against this door's D1, required for approvalBatch. */
+  businessRunningSql?: string
 }
 export interface Trust { issuer: string; installationId: string; appOrigin: string; publicKeys: Record<string, JsonWebKey> }
 export interface ClassAndFacts { class: ClassId; facts: ClassFacts }
@@ -35,6 +37,8 @@ export interface ToolContext {
   readonly nativeProof?: Readonly<{ kind: string; reference: string }>
   readonly actor: { readonly agent: Readonly<PreparedBy['agent']>; readonly for: Readonly<PreparedBy['for']>; readonly label: string }
   readonly seed: string; readonly origin: string; readonly door: 'mcp' | 'embedded'
+  /** During a saved Business mutation only. First write must affect exactly one row. */
+  readonly approvalBatch?: (effect: D1PreparedStatement, dependents?: D1PreparedStatement[]) => Promise<D1Result[]>
   readonly approvers: readonly Readonly<{ id: string; name: string }>[]
   readonly now: () => number
   readonly emit: (type: string, uri: string, data?: Record<string, unknown>) => void

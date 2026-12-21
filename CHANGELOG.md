@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.33 — 2026-12-21
+
+After approval, repeat the exact request with its original key for a change or requestState for a read. A successful retry returns the original receipt. Reads check access and fetch current data again. Pending and refused calls withhold report values and receipts.
+
+Follow OPERATIONS.md for hosted recovery and return to v0.5.32. Close admission, drain all writers, reconcile holds and back up current state. Apply 0124 then 0125 once. Never rebind or replay closed work. Keep the old door isolated externally even under Stop. Preserve migrations, withdrawals, reviews, erasures and frozen assignments. Correct forward if incompatible.
+
 ## 0.5.32 — 2026-12-21
 
 Managers can preview, save, edit, retire and reverse dynamic newsletter segments. Copy a specific revision into a private draft. Later rule changes leave approved audiences, subject test samples and remainders intact. Existing consent and delivery checks still apply.

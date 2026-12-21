@@ -10,7 +10,8 @@ import { canonical } from './policy/document.ts'
 import { durationSeconds } from './policy/document.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
-import { openApproval, approvalReplay } from './approvals.ts'
+import { businessHold, checkApproval } from './saved-authority.ts'
+import { openApproval, approvalReplay, type SavedApproval } from './approvals.ts'
 import { openReview } from './reviews.ts'
 import { appendEvents } from './events.ts'
 import { acquireDecision, releaseDecision, startExecution, startPending } from './counting.ts'
@@ -111,11 +112,13 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (tool.authority === 'none' && row.ignored_arguments.length) return refuse('undeclared_arguments', { arguments: row.ignored_arguments })
     let previous: { outcome: string | null; decision_id: string } | undefined
     const requestDigest = await digest({ name, arguments: declared, ...(principal.clientId === undefined ? {} : { client_id: principal.clientId }) })
+    let approvedRead: SavedApproval | undefined
     if (tool.readOnly && requestState !== undefined) {
       if (typeof requestState !== 'string') return refuse('invalid_arguments', { field: 'requestState', reason: 'invalid' })
       const pending = await rt.options.db.prepare("SELECT saved FROM agent_door_approvals WHERE json_extract(saved,'$.result.requestState')=?").bind(requestState).first<{ saved: string }>()
       const saved = pending ? JSON.parse(pending.saved) : null
       if (!saved || saved.principal.person.id !== principal.person.id || saved.principal.agent.id !== principal.agent.id || saved.tool !== name || saved.digest !== requestDigest) return refuse('invalid_arguments', { field: 'requestState', reason: 'not this call\'s' })
+      approvedRead = saved
       previous = { outcome: JSON.stringify(saved.result), decision_id: saved.decision_id }
     }
     if (key !== null) {
@@ -133,6 +136,19 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       return refuse('invalid_arguments', invalid === undefined ? undefined : { field: invalid, reason: missing ? 'missing' : 'invalid' })
     }
     const cached = previous?.outcome ? await approvalReplay(rt, JSON.parse(previous.outcome)) : undefined
+    // A successful read replay performs a new native read. The polling
+    // credential cannot supply authority missing from the original hold.
+    const reread = approvedRead && cached?.outcome === 'done'
+      ? { id: approvedRead.result.approval!.id, saved: approvedRead, seq: state.seq, reread: true } : undefined
+    if (reread && businessHold(reread.saved)) {
+      await checkApproval(rt, reread)
+      const original = reread.saved.principal
+      if (principal.source !== 'business' || principal.consent !== original.consent) return refuse('approval_authority_lost')
+      if (original.scopes.some(scope => !principal.scopes.includes(scope))) return refuse('insufficient_scope')
+      principal = { ...principal, scopes: [...original.scopes] }
+      row.scopes = [...principal.scopes]
+      ctx = context(rt, principal, door, [], approvers)
+    }
     // Completed mutations retain their effect evidence after preparation is
     // consumed. Native classification must still admit the current sponsor.
     const completed = !tool.readOnly && cached?.outcome === 'done'
@@ -237,7 +253,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
           readApprovers.push({ id: person.id, name: person.name })
         }
         await releaseDecision(rt, row.id); locked = false
-        const fresh = await runTool(rt, tool, args, { ...principal, operationId: row.operation_id }, { outcome: 'refused', decision: meta }, door, readApprovers, row.id)
+        const fresh = await runTool(rt, tool, args, { ...principal, operationId: row.operation_id }, { outcome: 'refused', decision: meta }, door, readApprovers, row.id, reread)
         if (fresh.result.outcome !== 'done') { result = fresh.result; return { result } }
         result = { ...cached, ...fresh.result }
       } else result = { ...cached, decision: { ...meta, id: row.id } }
@@ -250,11 +266,12 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     const claim = claimKey === null ? undefined : { key: claimKey, digest: requestDigest }
     if (principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent)) return refuse('consent_revoked')
     if (decision.result === 'approval') {
+      if (rt.admission?.businessAuthority && rt.admission.seq !== state.seq) return refuse('approval_evidence_changed')
       await startPending(rt, row, principal, state, evidence, claim)
       owned = key !== null
       result = await openApproval(rt, { decision_id: row.id, revision: state.revision, tool: name, args, digest: requestDigest, key, claimKey,
-        classes, principal, summary: savedSummary, summary_sha256, approvers: decision.approvers!, expires_at: new Date(rt.now() + durationSeconds(decision.wait)! * 1000).toISOString(), door, evidence,
-        result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) })
+        classes, principal, businessAuthority: rt.admission?.businessAuthority, summary: savedSummary, summary_sha256, approvers: decision.approvers!, expires_at: new Date(rt.now() + durationSeconds(decision.wait)! * 1000).toISOString(), door, evidence,
+        result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, state.seq)
       if (result.outcome !== 'pending') return { result }
       effected = true
       await saveCall(rt, principal, claimKey, result)

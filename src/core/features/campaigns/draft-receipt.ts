@@ -1,3 +1,4 @@
+import type { NativeBatch } from '../agent-door/native-batch'
 import { desc, eq, and, sql } from 'drizzle-orm';
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { Database } from '@/core/platform/db/client';
@@ -6,6 +7,7 @@ import type { campaignRevisions, campaignSteps } from './campaign-schema';
 import type { DraftStep } from './draft-composition';
 
 export type AgentSave = {
+  batch: NativeBatch;
   id: string; operationId: string; agentId: string; agent: string; audienceId?: string;
 };
 type Proposal = typeof campaignRevisions.$inferInsert;

@@ -1,16 +1,17 @@
+import type { NativeBatch } from '../agent-door/native-batch'
 import { ulid } from '@/core/shared/ids';
 
 export const draftDiscardConflict = 'Only the current draft of an unscheduled campaign without a booked sponsor can be discarded.';
 
 /** Retain the saved content and close its approval path in the same write. */
 export async function discardDraft(db: D1Database, campaignId: string, revision: { revisionId: string; savedAt: number },
-  actor: { type: 'operator' | 'agent'; id: string }) {
+  actor: { type: 'operator' | 'agent'; id: string }, batch: NativeBatch = db.batch.bind(db)) {
   const { revisionId, savedAt } = revision;
   const time = Date.now();
   const auditId = ulid(time);
   const key = `draft.discarded:${revisionId}`;
   const wroteDiscard = 'EXISTS (SELECT 1 FROM lifecycle_audit_entries WHERE id = ?)';
-  const [, , , , , , receipt] = await db.batch([
+  const [, , , , , , receipt] = await batch([
     db.prepare(`INSERT INTO lifecycle_audit_entries
       (id, operation_key, entity_type, entity_id, action, actor_type, actor_id, detail_json, occurred_at, created_at)
       SELECT ?, ?, 'campaign', c.id, 'draft.discarded', ?, ?, json_object('revisionId', r.id, 'savedAt', r.updated_at, 'name', r.name), ?, ?

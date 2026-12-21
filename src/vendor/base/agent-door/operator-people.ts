@@ -16,6 +16,8 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
   return {
     person: read,
     businessStopped: stopped,
+    businessRunningSql: `EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)
+      AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='agent_door_approval_stop')`,
     // The subject mapping outlives a stop, so signed policy naming Business people is still adopted and Pause applies.
     // The door, not this mapping, ends Business admission and Business refs (businessStopped).
     async sponsor({ sub }) {

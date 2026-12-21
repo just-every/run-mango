@@ -212,6 +212,23 @@ approval requirement on the Decision Desk.
   further handoffs. An unchanged policy can be renewed. An expired send
   window is never extended.
 
+## Collect an approved result
+
+Wait for the named person to decide at the supplied link. Approval can start
+the tool immediately. To collect the result under current access, use a new
+JSON-RPC ID with the exact tool and arguments. For a change keep the original
+`idempotency_key`. For a read pass the original `requestState` alongside
+`arguments`. Keep both private. A successful approved call returns
+`_meta["com.runeditrun/receipt"]`. Match its `approval_id` and `decision_id`
+to the request. The retry has its own decision. Report data is read afresh,
+so the count can change while the receipt stays the same.
+
+Pending and refused responses withhold report values and receipts. Do not
+infer an earlier effect from a refusal. Stop on withdrawal, Pause or Stop.
+Ask the owner to reconcile expired, unbound, executing or uncertain work
+in Activity and the native record. Never start another change to obtain a
+receipt. A successful tool result can still describe a hold or no change.
+
 ## Resolve a missing schedule reply
 
 **First attempt refused before execution.** Report the block and stop.

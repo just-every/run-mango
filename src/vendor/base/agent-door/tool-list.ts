@@ -2,7 +2,8 @@ import { answered } from './policy/document.ts'
 import { policyRefusal } from './policy-store.ts'
 import { hasToolScope } from './principal.ts'
 import type { PolicyState, Principal, Runtime, ToolContext, ToolDefinition } from './types.ts'
-import { rpcError, type Rpc } from './wire.ts'
+import { describeTool } from './registry.ts'
+import { cache, rpcError, rpcResult, type Rpc } from './wire.ts'
 
 export type DiscoveryPrincipal = Pick<ToolContext, 'person' | 'agent' | 'scopes' | 'consent' | 'clientId'> & Readonly<Pick<Principal, 'source'>>
 
@@ -14,9 +15,28 @@ declare module './types.ts' {
   }
 }
 
-/** Only the seed can narrow this principal's view further. Never use it for calls. */
+export async function toolList(rt: Runtime, state: PolicyState, principal: Principal, rpc: Rpc): Promise<Response> {
+  const refusal = policyRefusal(rt, state, [])
+  const expired = refusal?.code === 'policy_unavailable' && principal.source === 'business'
+  // Disclose a lapse only when it alone hides the list. Never describe a stale tool.
+  const tools = refusal && !expired ? [] : await visibleTools(rt, state, principal)
+  if (!tools) return listingFailed(rpc)
+  if (expired && tools.length) return rpcError(rpc.id, -32000, {
+    code: 'policy_unavailable',
+    message: "This app's copy of the Business policy expired. More grants or import changes won't help.",
+    next: 'Wait for a fresh signed policy from the Business. Then retry tools/list if your held grant is still valid.',
+  }, 200)
+  return rpcResult(rpc, { ...cache, tools: tools.map(describeTool) })
+}
+
+/** Subscriptions can only observe names under current policy. */
 export async function listedTools(rt: Runtime, state: PolicyState, principal: Principal): Promise<ToolDefinition[] | null> {
   if (policyRefusal(rt, state, [])) return []
+  return visibleTools(rt, state, principal)
+}
+
+/** Only the seed can narrow this principal's view further. Never use it for calls. */
+async function visibleTools(rt: Runtime, state: PolicyState, principal: Principal): Promise<ToolDefinition[] | null> {
   const candidates = rt.tools.filter(tool => tool.exposure !== 'invoke' && hasToolScope(principal, tool) && tool.classes.every(cls => answered(state.document, cls)))
   if (rt.options.filterTools === undefined || !candidates.length) return candidates
 

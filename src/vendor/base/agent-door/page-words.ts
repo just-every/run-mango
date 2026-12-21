@@ -1,11 +1,11 @@
-import { isClass, type ClassId } from './policy/catalogue.ts'
+import { classDefinition, isClass, type ClassId } from './policy/catalogue.ts'
 import { scopeFields, type Disposition, type PolicyDocument } from './policy/document.ts'
 import { savedTool } from './resource-tool.ts'
-import type { ClassAndFacts, Runtime } from './types.ts'
+import type { ClassAndFacts, Runtime, ToolDefinition } from './types.ts'
 
 /** Owner wording for the person pages: names and sentences in place of ids, codes and JSON. */
 const classLabels: Record<ClassId, string> = {
-  standard: 'Everyday work', external: 'Sending outside the company', money: 'Moving money', commitment: 'Commitments',
+  standard: 'Everyday work', external: 'Sending outside the company', money: 'Financial actions', commitment: 'Commitments',
   accounts: 'Provider accounts', gated: 'Steps a person completes', access: 'Access changes', security: 'Security settings',
   destructive: 'Deleting information', sensitive: 'Sensitive information', live: 'Running services',
 }
@@ -14,12 +14,17 @@ const decisions: Record<string, string> = { autonomous: 'Allowed', review: 'Allo
 const reasons: Record<string, string> = {
   agents_paused: 'agents were paused', policy_unset: 'no policy answer yet', policy_unavailable: 'the Business policy expired',
   policy_blocked: 'the policy blocks it', insufficient_scope: 'outside its permissions', approval_required: 'it needs approval',
+  approval_unbound: 'the original Business authorization is missing', approval_authority_lost: 'the original Business authorization ended',
   approval_rejected: 'it was declined', approval_expired: 'the request expired', approval_evidence_changed: 'the facts or policy changed first',
   consent_revoked: 'its access was withdrawn', sponsor_unavailable: 'the person it works for is unavailable', self_escalation: 'it would widen its own access',
   narrowing_contract_violation: 'it would widen access', revision_conflict: 'the record changed first', rate_limited: 'too many requests',
   tool_not_found: 'the action no longer exists', capability_not_declared: 'this app does not offer it', resource_unavailable: 'the record is unavailable',
   execution_failed: 'it failed', decision_busy: 'another decision was running', budget_exhausted: 'the spend cap is used up', unauthenticated: 'it was not signed in',
 }
+export const classHelp = (cls: ClassId) => cls === 'money'
+  ? 'Includes payments and any other actions this app classifies as money.'
+  : classDefinition(cls).when
+
 const measures: Record<string, [string, string]> = {
   items: ['item', 'items'], recipients: ['recipient', 'recipients'], calls: ['call', 'calls'], people: ['person', 'people'], records: ['record', 'records'],
 }
@@ -39,20 +44,59 @@ export function actionName(rt: Runtime, tool: string, resource?: unknown): strin
   return found?.title || words(tool.replace(/^[^./]+[./]/, ''))
 }
 
+// A policy measure and a summary amount can use different units. Only declare
+// a unit when it holds for the tool's entire history, including pending work.
+type Units = Record<string, 'minor' | 'major'>
+export type MoneyDisplay = { money?: Units; commitment?: Units; summary?: Units }
+type DisplayTool = ToolDefinition & { moneyDisplay?: MoneyDisplay }
+export function withMoneyDisplay<T extends Pick<ToolDefinition, 'name'>>(tool: T, moneyDisplay: MoneyDisplay) {
+  return { ...tool, moneyDisplay }
+}
+export function moneyDisplay(rt: Runtime, name: string): MoneyDisplay | undefined {
+  const tool: DisplayTool | undefined = rt.tools.find(tool => tool.name === name)
+  return tool?.moneyDisplay
+}
+
+// A three-letter policy code alone proves neither the currency nor the scale.
+// NumberFormat silently assumes two places for an unknown currency.
+const currencies = new Set(Intl.supportedValuesOf?.('currency'))
+export function amountText(value: number, currency?: string, units?: Units): string {
+  const code = typeof currency === 'string' && currency ? currency : 'currency unknown'
+  if (!Number.isFinite(value)) return `Amount unavailable (${code})`
+  const unit = currencies.has(code) && units?.[code]
+  if ((unit !== 'minor' && unit !== 'major') || Math.abs(value) > Number.MAX_SAFE_INTEGER || (unit === 'minor' && !Number.isInteger(value))) {
+    return `Recorded value ${value} (${code}, unit unknown)`
+  }
+  const format = new Intl.NumberFormat('en', { style: 'currency', currency: code, currencyDisplay: 'code' })
+  const digits = format.resolvedOptions().maximumFractionDigits!
+  // Pass the exact decimal to Intl. Floating-point division loses cents near MAX_SAFE_INTEGER.
+  if (unit === 'minor') return format.format(`${value}e-${digits}` as Intl.StringNumericLiteral)
+  if (Number(value.toFixed(digits)) !== value) return `${code} ${value}`
+  return format.format(value)
+}
+
 /** The measure and facts of one class: "1 item, a new counterparty". */
-export function measureText({ class: cls, facts }: ClassAndFacts): string {
+export function measureText({ class: cls, facts }: ClassAndFacts, display?: MoneyDisplay): string {
+  if (!facts) return 'No details recorded'
   const parts: string[] = []
-  const unit = isClass(cls) ? measureOf(cls) : undefined
-  if (unit === 'amount' || unit === 'value') parts.push(`${facts.measure.toLocaleString('en')}${facts.currency ? ` ${facts.currency}` : ''}`)
-  else if (unit) parts.push(`${facts.measure.toLocaleString('en')} ${measures[unit][facts.measure === 1 ? 0 : 1]}`)
+  const unit = isClass(cls) ? classDefinition(cls).measure : undefined
+  if (cls === 'money' || cls === 'commitment') {
+    const valid = Number.isSafeInteger(facts.measure) && facts.measure >= 0
+    const units = valid ? display?.[cls] : undefined
+    const amount = amountText(facts.measure, facts.currency, units)
+    // Limits compare the recorded integer, which can differ from the rounded summary.
+    const scale = facts.currency && currencies.has(facts.currency) && units?.[facts.currency]
+    parts.push(scale === 'minor' || scale === 'major'
+      ? `Policy amount ${amount} (${facts.measure.toLocaleString('en')} ${scale} ${facts.measure === 1 ? 'unit' : 'units'})`
+      : amount)
+  } else if (unit) parts.push(`${facts.measure.toLocaleString('en')} ${measures[unit][facts.measure === 1 ? 0 : 1]}`)
   if (facts.counterparty) parts.push(counterparties[facts.counterparty] ?? facts.counterparty)
   if (facts.direction) parts.push(facts.direction === 'widens' ? 'gives access' : 'removes access')
   for (const key of ['provider', 'step', 'setting', 'kind', 'service'] as const) if (facts[key]) parts.push(`${key} ${facts[key]}`)
   return parts.join(', ')
 }
 /** "Everyday work: 1 item". */
-export const factsSentence = (entry: ClassAndFacts) => [className(entry.class), measureText(entry)].filter(Boolean).join(': ')
-const measureOf = (cls: ClassId) => ({ standard: 'items', external: 'recipients', money: 'amount', commitment: 'value', accounts: 'calls', gated: 'calls', access: 'people', security: 'calls', destructive: 'items', sensitive: 'records', live: 'calls' } as const)[cls]
+export const factsSentence = (entry: ClassAndFacts, display?: MoneyDisplay) => [className(entry.class), measureText(entry, display)].filter(Boolean).join(': ')
 
 /** Who may decide: "The owner", "An editor", a named person, or the agent's sponsor. */
 export async function approverNames(rt: Runtime, refs: readonly string[]): Promise<string> {

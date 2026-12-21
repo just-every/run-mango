@@ -1,3 +1,5 @@
+import { runApprovedMutation } from './approval-stages.ts'
+import { businessHold, checkApproval, type ApprovalExecution } from './saved-authority.ts'
 import { businessRunning } from './business-state.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS, captureFence } from './erasure.ts'
@@ -11,6 +13,7 @@ import { classDefinition } from './policy/catalogue.ts'
 import { removeUsage } from './counting.ts'
 import { policyState } from './policy-store.ts'
 import { nativeTarget } from './target.ts'
+import { runWithBearer } from './native-write.ts'
 import { nativeProof } from './native-proof.ts'
 import { narrowPrincipal } from './principal.ts'
 import { continuationItem } from './operation.ts'
@@ -45,7 +48,7 @@ export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Prin
   if (revoked(state, saved)) return null
   return person?.active && person.id === saved.person.id && !agent?.revoked ? narrowPrincipal(rt, { ...saved, person }) : null
 }
-export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
+export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, execution?: ApprovalExecution): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
   const effects: Effect[] = []
   try {
     if (await businessEnded(rt, principal)) throw refused('sponsor_unavailable')
@@ -58,18 +61,23 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     principal = await nativeProof(rt, tool, args, principal, principal.nativeProof?.reference)
     if (await continuationItem(tool, args, context(rt, principal, door, [], approvers), principal.operationId) !== principal.continuationItemId) throw refused('operation_mismatch')
     await captureFence(rt, tool.name, args, context(rt, principal, door, effects, approvers))
-    const value = await tool.run(args, context(rt, principal, door, effects, approvers))
+    const ctx = context(rt, principal, door, effects, approvers)
+    if (execution) await checkApproval(rt, execution)
+    if (execution) execution.dispatched = true
+    const run = (context: ToolContext) => runWithBearer(rt, principal, tool, args, context, execution?.saved.businessAuthority)
+    const value = execution && !tool.readOnly && businessHold(execution.saved)
+      ? await runApprovedMutation(rt, execution, ctx, run) : await run(ctx)
     if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
     return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted }, effects, undo: value.undo }
   } catch (cause) {
-    if (cause instanceof ToolRefusal) { await removeUsage(rt, usageId); return { result: { ...result, outcome: 'refused', code: cause.code, fields: cause.details, message: cause.message }, effects: [] } }
+    if (cause instanceof ToolRefusal && !execution?.committed) { await removeUsage(rt, usageId); return { result: { ...result, outcome: 'refused', code: cause.code, fields: cause.details, message: cause.message }, effects: [] } }
     throw cause
   }
 }
 export async function saveCall(rt: Runtime, principal: Principal, key: string | null, result: CallResult) {
   if (key === null) return
   const stored = await retire(rt.options.db, result)
-  await rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?`)
+  await rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?${result.outcome === 'pending' ? " AND state='running'" : ''}`)
     .bind(result.outcome, stored.value, result.outcome === 'pending' ? null : rt.now() + REPLAY_WINDOW_MS, principal.agent.id, key).run()
 }
 
@@ -86,7 +94,7 @@ export function undoContext(rt: Runtime, person: Principal['person'], door: Tool
 export async function summary(tool: ToolDefinition, args: Record<string, unknown>, ctx: ToolContext, target?: NativeTarget | null): Promise<ApprovalDisplaySummary> {
   target = target === undefined ? await nativeTarget(tool, args, ctx) : target
   const attribution = target ? { nativeTarget: target } : {}
-  if (tool.readOnly) return { ...(tool.name === 'resources/read' ? { uri: String(args.uri) } : { arguments: args }), ...attribution }
+  if (tool.readOnly && tool.summary === undefined) return { ...(tool.name === 'resources/read' ? { uri: String(args.uri) } : { arguments: args }), ...attribution }
   const value = await tool.summary!(args, ctx)
   const schema = { type: 'object', additionalProperties: false, properties: {
     target: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, name: { type: 'string' }, email: { type: 'string' } } },

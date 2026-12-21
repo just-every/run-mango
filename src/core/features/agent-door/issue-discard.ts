@@ -1,3 +1,4 @@
+import { nativeBatch } from './native-batch'
 import { discardDraft, draftDiscardConflict } from '@/core/features/campaigns/discard-draft'
 import { defineTool, ToolRefusal, type AnswerEntry } from '../../../vendor/base/agent-door/index.ts'
 
@@ -31,7 +32,7 @@ export const issueDiscard = defineTool({
   async run(args, ctx) {
     const campaignId = args.campaign_id as string
     const discarded = await discardDraft(ctx.db, campaignId, {revisionId: args.revision_id as string, savedAt: args.saved_at as number},
-      {type: 'agent', id: ctx.agent.id})
+      {type: 'agent', id: ctx.agent.id}, nativeBatch(ctx))
     if (!discarded) throw new ToolRefusal('draft_not_discardable', draftDiscardConflict)
     return { result: { campaign_id: campaignId, state: 'cancelled', discarded: true } }
   },

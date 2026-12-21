@@ -49,7 +49,7 @@ export async function audit(rt: Runtime, row: AuditRow, evidence?: Evidence) {
 }
 export function outcomeRow(row: AuditRow, result: import('./types.ts').CallResult) {
   if (result.decision) recordDecision(row, result.decision)
-  if (row.outcome !== 'replayed' && row.outcome !== 'failed') row.outcome = result.code === 'output_invalid' || result.code === 'execution_failed' ? 'failed' : result.outcome
+  if (row.outcome !== 'replayed' && row.outcome !== 'failed') row.outcome = result.code === 'output_invalid' || result.code === 'execution_failed' || result.code === 'approval_uncertain' ? 'failed' : result.outcome
   if (row.outcome === 'done' && result.resources) {
     row.resources = result.resources.map(link => link.uri).filter(uri => typeof uri === 'string')
     row.resource_count = row.resources.length

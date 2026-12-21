@@ -1,3 +1,4 @@
+import { nativeBatch } from './native-batch'
 import { z } from 'zod'
 import { subjectTestSchema } from '../campaigns/subject-test'
 import { productConfig } from '@/ext/config'
@@ -114,7 +115,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
       const draft = composition(args, ctx.agent.name, audience ?? {})
       await work.loadSender()
       let campaignId: string
-      const save = { id: crypto.randomUUID(), agent: ctx.agent.name, agentId: ctx.agent.id, operationId: ctx.operationId, audienceId }
+      const save = { batch: nativeBatch(ctx), id: crypto.randomUUID(), agent: ctx.agent.name, agentId: ctx.agent.id, operationId: ctx.operationId, audienceId }
       if (typeof args.campaign_id === 'string') {
         const editable = await work.services.campaignService.campaignDetail(args.campaign_id, true)
         if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No editable draft matches this campaign_id. Check its history with the owner.')

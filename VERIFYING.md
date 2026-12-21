@@ -316,3 +316,58 @@ edge fixtures receive signup and sender confirmations.
 These checks cannot prove production capacity, hosted recovery, the next
 integrated release, real permissions, Cron latency or provider delivery.
 The offline Base check covers recorded bytes.
+
+## Approved receipts and return to v0.5.32
+
+Candidate preparation, 2026-12-21 00:50:09 UTC (`date -u`).
+Save an unmodified production build of Mango
+`d2bc0df600bd49258b2735992e5c95a61c837151` outside the checkout. Use the
+pinned Node 22.20.0 and pnpm 10.12.4 for both builds. The candidate takes
+`@runeditrun/rer@0.2.262` (npm tarball SHA-256
+`152e875591ad7f33c04b2039752db351be82cf5014455c72f97c05a2f8386f35`)
+and the recorded door and revocation files from Base `rer-v0.2.262`,
+peeled to `8f6d62fa569828ad87d1a920e490cfd1cd3a4f39`. The copy record
+also identifies unchanged 0107, 0108 and 0111 against the reference
+migrations and 0109 against Base's preserved 0.2.93 schema snapshot.
+These comparisons establish byte identity only. The only new SQL to apply
+is 0124 followed by 0125.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run build
+pnpm run typecheck
+pnpm run integration:check
+pnpm run source:check
+node scripts/edition-authoring/cli.mjs verify-base --base /absolute/path/to/base
+pnpm run check --profile first-party
+node src/base/contract-docs.mjs check
+diff -qr node_modules/@runeditrun/rer/modules/agent-door/conformance src/vendor/base/agent-door/conformance
+node node_modules/@runeditrun/rer/cli/agent-door.mjs
+node --test operations/agent-{discovery,queues,segments,receipts}.test.mjs
+pnpm run test:campaign-results agent-receipts.journeys.ts agent-subject-draft.journeys.ts agent-segments.journeys.ts agent-segment-subject.journeys.ts
+MANGO_PREVIOUS_DIST=/absolute/path/to/original/dist node --test operations/agent-door-return.mjs
+git diff --cached --check
+```
+
+The installed `cli/lifecycle.mjs` dispatches to `cli/agent-door.mjs` and
+the package's `modules/agent-door/conformance/index.mjs`. Check all 37
+conformance files against the public revision and the vendored directory.
+The HTTP campaign fixture also uses the package. The queue fixture uses
+the vendored protocol. In each, the person supplies the held facts by
+class for receipt comparison. Audit checks compare refused calls with
+empty agent facts and retained owner evidence. The built Worker imports
+`src/core/features/agent-door/index.ts` and the sibling vendor copies.
+Check `dist/server/index.js` for the revocation path, saved approval
+trigger guard and Mango's native authority check.
+
+The local journeys use disposable D1, synthetic signed requests and only
+loopback provider edges. A report changes from zero issues to one under
+the same receipt. A draft no longer available to review must give a
+value-free refusal on every retry. Compare the four-reader approval with
+its frozen two-reader sample and remainder, and the separate seven-reader
+block with owner Activity. Check usage, event classes, approval withdrawal,
+review versions and rollback of a stale discard. The return drill runs
+.32 on schema 0123, applies 0124 then 0125 to the populated database and
+allows only one native evidence read through an isolated .32 ingress under
+Stop. See OPERATIONS.md before any real cutover. These local tests do not
+establish hosted isolation, provider behavior or production recovery.

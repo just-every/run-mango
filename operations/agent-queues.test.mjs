@@ -190,7 +190,9 @@ test('the owner can reach and decide older agent work past two private windows i
   assert.deepEqual(written.results, saved.map(email_subject => ({ email_subject, state: 'draft' })));
   for (const queue of queues) {
     const row = await retained.prepare(`SELECT count(*) n FROM agent_door_${queue}
-      WHERE id LIKE 'hidden-%' AND state=?`).bind(queue === 'approvals' ? 'pending' : 'open').first();
+      WHERE id LIKE 'hidden-%' AND ${queue === 'approvals'
+        ? "state='refused' AND json_extract(result,'$.code')='sponsor_unavailable' AND json_extract(saved,'$.businessAuthority') IS NULL"
+        : "state='open' AND version=0"}`).first();
     assert.equal(row.n, 400);
   }
 });

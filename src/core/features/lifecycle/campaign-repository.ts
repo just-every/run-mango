@@ -516,7 +516,8 @@ export function createCampaignLifecycleRepository(database: Database) {
           }), ...(needsSender ? [input.senderLease!.id] : []), authorityTime, authorityTime, ...approvalGuardValues(),
         ),
       );
-      await client.batch(statements);
+      if (agent) await agent.batch(statements);
+      else await client.batch(statements);
       const approval = await client.prepare(
         `SELECT * FROM campaign_approval_requests
          WHERE idempotency_key = ? AND campaign_id = ? AND revision_id = ? AND revision_digest = ?

@@ -29,10 +29,16 @@ export function discovery(rt: Runtime) {
   return { ...cache, supportedVersions: versions, capabilities: doorCapabilities(rt), instructions: `${rt.options.name}: ${rt.options.instructions ?? `tools for the ${rt.options.specialist} specialist.`} Act for the sponsoring person under their company policy; people decide approvals at the supplied URL.`,
     _meta: { 'com.runeditrun/capabilities': capabilitySet(rt.options.capabilities), 'io.modelcontextprotocol/serverInfo': { name: rt.options.name, version: rt.options.version ?? '1' }, 'com.runeditrun/limits': rt.options.limits, 'com.runeditrun/notTools': rt.options.notTools ?? [] } }
 }
+// Classification can read the report before admission. Only a completed call
+// releases its facts. Keep the full decision for saved approvals and audit.
+export function agentDecision({ outcome, decision }: CallResult) {
+  if (!decision || outcome === 'done') return decision
+  return { ...decision, classes: decision.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action, facts: {} })) }
+}
 export function toolResult(result: CallResult, answer: Said | null, version: string, clientCapabilities: unknown) {
-  const meta: Record<string, unknown> = { 'com.runeditrun/decision': result.decision }
+  const meta: Record<string, unknown> = { 'com.runeditrun/decision': agentDecision(result) }
   if (result.review) meta['com.runeditrun/review'] = result.review
-  if (result.receipt) meta['com.runeditrun/receipt'] = result.receipt
+  if (result.outcome === 'done' && result.receipt) meta['com.runeditrun/receipt'] = result.receipt
   if (result.untrusted) meta['com.runeditrun/untrusted'] = true
   if (result.outcome === 'pending' && version === '2026-07-28') {
     meta['com.runeditrun/approval'] = result.approval

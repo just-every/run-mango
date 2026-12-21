@@ -1,3 +1,4 @@
+import { approvalState } from './approvals.ts'
 import { businessRunning } from './business-state.ts'
 import { verifyJws } from './credentials.ts'
 import { error, json } from './errors.ts'
@@ -45,7 +46,7 @@ function project(record: FeedRow, now: number) {
   return { ...common, outcome: row.outcome, code: row.code && /^[a-z][a-z0-9_]{0,63}$/.test(row.code) ? row.code : null,
     revision: row.revision, consent: row.consent, execution_of: row.decision_id, replay_of: row.replay_of,
     approval: record.approval_state === null ? null : {
-      state: record.approval_state === 'executing' ? 'pending' : record.approval_state === 'pending' && now >= Date.parse(record.expires_at!) ? 'expired' : record.approval_state,
+      state: approvalState(record.approval_state!, record.expires_at!, now),
       expires_at: record.expires_at,
     }, review: record.review_state === null ? null : { state: record.review_state },
     resources, resource_count: Math.max(resources.length, row.tool === 'resources/read' ? links.length : row.resource_count ?? links.length) }

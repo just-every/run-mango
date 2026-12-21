@@ -82,6 +82,10 @@ export function createProtocol(context) {
   const valid = approval?.id === handle.id && approval.decision_id === pending.decision?.id && approval.revision === pending.decision?.revision && /^[a-f0-9]{64}$/.test(approval.summary_sha256);
   context.add(`BASE-AGENT-008.5.summary.${handle.id}`, valid, 'The person approval must expose its exact decision, revision and summary SHA-256.');
   if (!valid) throw new Error('Cannot decide an approval without its exact summary evidence');
+  // Only the person sees the held facts. Join them by class for the exact receipt and execution checks.
+  const heldDecision = { ...pending.decision, classes: pending.decision.classes.map(item => ({
+   ...item, facts: approval.classes.find(entry => entry.class === item.class)?.facts,
+  })) };
   const before = action === 'approve' ? await beforeDestruction(context, approval.tool) : undefined;
   const response = await context.personRequest(`${path}/${action}`, { method: 'POST', body: JSON.stringify({ revision: approval.revision, summary_sha256: approval.summary_sha256 }) });
   const body = await responseBody(response);
@@ -91,16 +95,18 @@ export function createProtocol(context) {
    context.calls.push({ kind: 'approval/execute', name: approval.tool, decision: structuredClone(pending.decision), approvalId: handle.id, erasure, auditId: erasure.id });
   }
   if (response.ok && action === 'approve' && approval.state === 'pending' && ['executed', 'refused'].includes(body.approval?.state)) context.calls.push({
-   kind: 'approval/execute', name: approval.tool, decision: structuredClone(pending.decision), approvalId: handle.id, principal: pending.principal,
+   kind: 'approval/execute', name: approval.tool, decision: heldDecision, approvalId: handle.id, principal: pending.principal,
    state: body.approval.state, code: body.approval.code ?? null,
   });
-  return { ok: response.ok, status: response.status, body, erasure };
+  return { ok: response.ok, status: response.status, body, erasure, heldDecision };
  };
  context.mcp = async (method, params = {}, options = {}) => {
   const client = options.client === undefined ? undefined : context.clients.get(options.client);
   if (options.client !== undefined && !client) throw new Error('A required native client fixture is unavailable');
   const { token = client?.token ?? await accessToken(context), version = VERSION, headers = {}, track = true } = options;
-  const principal = client && options.token === undefined ? { agent: client.agent, clientId: client.clientId, consent: null, sponsor: context.sponsor.id } : undefined;
+  const principal = client && options.token === undefined ? { agent: client.agent, clientId: client.clientId, consent: null, sponsor: context.sponsor.id }
+   : options.consent ? { agent: { id: context.agentId, name: 'Agent door conformance', specialist: context.surface.specialist },
+    clientId: 'rer-agent-conformance', consent: options.consent, sponsor: context.sponsor.id } : undefined;
   const id = ++requestId, name = method === 'resources/read' ? params.uri : params.name;
   const before = method === 'tools/call' ? await beforeDestruction(context, name) : undefined;
   const response = await context.request('/mcp', { method: 'POST', headers: {
@@ -163,7 +169,7 @@ export function createProtocol(context) {
   try { await renewing; } finally { renewing = undefined; }
  };
  context.adopt = async (document, options = {}) => {
-  const signed = await policyEnvelope(context, document, options);
+  const signed = await policyEnvelope(context, document, { revoked: context.adoptedPolicy?.revoked, ...options });
   const body = await postPolicy(signed);
   context.seq = signed.payload.seq; context.revision = signed.payload.revision; context.document = document;
   const actualClasses = body.door?.classes;

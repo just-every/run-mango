@@ -1,5 +1,5 @@
 import type { AgentEvent, Principal, Runtime } from './types.ts'
-import { authenticate } from './credentials.ts'
+import { authenticate, type Admission } from './credentials.ts'
 import { decide } from './policy/decide.ts'
 import { eventVisible } from './events.ts'
 import { livePrincipal } from './execution.ts'
@@ -44,7 +44,9 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
       const tick = async () => {
         if (stopped) return
         try {
-          const state = await policyState(rt), authenticated = await authenticate(rt.options, request, state.business)
+          const state = await policyState(rt), admission: Admission = { ...state }
+          const authenticated = await authenticate(rt.options, request, state.business, admission)
+          if (admission.policyBehind) return close()
           const person = authenticated && await livePrincipal(rt, authenticated)
           if (!person || policyRefusal(rt, state, ['standard']) || rt.now() - started >= subscriptionLifetimeMs) return close()
           const decision = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: person.agent.specialist ?? null, agent: person.agent.id, classes: [{ class: 'standard', facts: { measure: 1 } }] }, usageToday: () => 0 })

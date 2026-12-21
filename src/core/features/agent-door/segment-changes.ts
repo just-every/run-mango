@@ -1,3 +1,4 @@
+import { nativeBatch } from './native-batch'
 import { sha256, stableJson, ulid } from '@/core/shared/ids'
 import type { Platform } from '@/core/shared/platform'
 import { ToolRefusal, type ToolContext, type UndoContext } from '../../../vendor/base/agent-door/index.ts'
@@ -62,7 +63,8 @@ export async function changeSegment(platform: Platform, ctx: ToolContext | UndoC
     const action = !current ? 'retired' : expected ? 'edited' : prior ? 'restored' : 'created'
     const operation = 'operationId' in ctx ? ctx.operationId : revision
     const authority = segmentAuthority(platform, ctx, steward.business, prior?.id)
-    const [written] = await db.batch([
+    const batch = ctx.agent ? nativeBatch(ctx) : db.batch.bind(db)
+    const [written] = await batch([
       segmentWrite(db, id, next, at, { authority,
         ...(expected ? { expected } : { creator: 'agent:' + steward.agent, restoreReceipt: prior?.revision }) }),
       db.prepare(`INSERT INTO lifecycle_audit_entries

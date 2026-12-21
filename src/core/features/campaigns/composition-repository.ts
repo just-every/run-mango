@@ -287,6 +287,9 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         prepare(`INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)
           SELECT ?,?,'campaign-revision',?,'draft.saved','operator',?,json_object('campaignId',?),?,? WHERE ${guard}`,
           operation, operation, id, actorId, storedRevision.campaignId, updatedAt.getTime(), updatedAt.getTime());
+        // The one-row guarded audit insert admits the edit before any
+        // invalidations. Keep revision update and receipt adjacent.
+        if (save) statements.unshift(statements.pop()!);
       }
       if(composition.designTemplateKey&&actorId) {
         const source={...storedRevision,...composition};
@@ -317,7 +320,8 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
           SELECT ?,?,?,?,?,? WHERE changes() = 1`,
           bookingId, storedRevision.campaignId, id, sponsorship.booking.sponsorName, sponsorship.actorId, updatedAt.getTime());
       }
-      const results = await database.$client.batch(statements);
+      if (save && !actorId) throw new Error('Agent draft requires an editor');
+      const results = save ? await save.batch(statements) : await database.$client.batch(statements);
       const updateResult = results[updateIndex];
       if (!updateResult?.meta.changes) {
         if (sponsorship) {

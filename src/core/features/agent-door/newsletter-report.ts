@@ -93,6 +93,9 @@ export function newsletterReport(desk: () => NewsletterDesk) {
       additionalProperties: false,
     },
     outputSchema: { type: 'object' },
+    // The approval history can outlive access to the list and its report.
+    summary: args => ({ items: [args.history_only ? 'Read newsletter revision history'
+      : args.campaign_id ? 'Read an issue report' : 'Read newsletter performance and signup cohorts'] }),
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
     async run(args) {
       const work = desk()

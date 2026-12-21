@@ -1,3 +1,4 @@
+import type { NativeBatch } from '../agent-door/native-batch'
 import { latestDelegation } from '../auth/agent-delegation'
 import { effectiveRole } from '../auth/product-roles'
 import { approvalPolicyEnabled } from '../auth/campaign-approval-policy'
@@ -102,6 +103,7 @@ export async function scheduledAgent(platform: Platform, revisionId: string) {
 // Cancellation has its own live decision. Match the original schedule to
 // the same Business, sponsor, agent and revision even after a policy change.
 export type AgentCancellation = {
+  batch: NativeBatch
   revisionId: string
   sponsor: string
   operationId: string
