@@ -1248,7 +1248,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "a69e3642a2d70c5216462db5ab78f5f6e1873ff6d3b76f267874501665707d58",
+      "sha256": "6fd6e607b165b8ffc24b047eaeee12743b6c0af5e1543b5fde9968e6c02cb0c1",
       "executable": false
     },
     "migrations/core/0000_source_syncs.sql": {
@@ -1848,11 +1848,11 @@
       "executable": false
     },
     "migrations/core/0134_company_mail.sql": {
-      "sha256": "5da5532955012114c8663df8ea9d6fb4d144163b463fc30dd9531895049b8e21",
+      "sha256": "e0091ef1c3dda4d8569730a239994eb05489ba638d2c98f2aa84479f8384c311",
       "executable": false
     },
     "migrations/core/0136_merged_paid_subscriptions.sql": {
-      "sha256": "6f87519f69b20132da7385f192091b40ff3a5ab44f76f16d7ff80f3bdb640c7c",
+      "sha256": "f7b1017f0c00912962288c12d3034a33cea1a2adfc1d1fd11d293896a559af8d",
       "executable": false
     },
     "OPERATIONS.json": {

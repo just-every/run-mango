@@ -29,8 +29,10 @@ CREATE INDEX company_mail_addresses_opt_out_checked ON company_mail_addresses(op
 CREATE INDEX contact_email_addresses_stopped ON contact_email_addresses(channel_status_at)
   WHERE channel_status IN ('unsubscribed','suppressed');
 -- What the relay took for one recipient, and what it later said became of it.
+-- Mango never deletes a recipient step. A cascade from one would make the restore
+-- of a backup from before 0093 refuse that file's backfill of recipient_steps.
 CREATE TABLE company_mail_sends (
-  recipient_step_id TEXT PRIMARY KEY NOT NULL REFERENCES recipient_steps(id) ON DELETE CASCADE,
+  recipient_step_id TEXT PRIMARY KEY NOT NULL REFERENCES recipient_steps(id),
   address_id TEXT REFERENCES contact_email_addresses(id) ON DELETE CASCADE,
   route TEXT NOT NULL CHECK(route IN ('outside','list')),
   message_key TEXT NOT NULL,
