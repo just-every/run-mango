@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { sender } from '../go-live/harness'
 import { commit, error, fresh, newsletter, schedule, sendScope, sendTime, independentSteps } from './agent-newsletter'
+import { answerReaders } from './agent-readers'
 
 const automatic = { id: 'all', class: '*', do: 'autonomous' }
 const approval = { id: 'sign', class: 'commitment', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }
@@ -368,9 +369,9 @@ test('[SEND-001][SURFACE-002] a policy change during handoff preserves the first
   })
 })
 
-test('[SEND-001][SURFACE-006] Business Stop and revocations hold due work for owner cancellation', async () => {
+test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] Business Stop and revocations hold due work for owner cancellation, and readers’ letters to an agent decide who gets the next issue', async () => {
   const changes = ['Business Stop', 'consent revoked', 'agent revoked']
-  await independentSteps(changes.map(stop => [
+  await independentSteps([...changes.map((stop): [string, () => Promise<void>] => [
     stop, () => newsletter(['held@example.test'], async site => {
       const draft = await site.draft()
       const { campaign_id } = draft
@@ -395,5 +396,5 @@ test('[SEND-001][SURFACE-006] Business Stop and revocations hold due work for ow
       ])
       expect(site.marketing()).toHaveLength(0)
     }),
-  ]))
+  ]), ['an agent finishes readers’ letters', answerReaders]])
 })

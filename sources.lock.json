@@ -1076,7 +1076,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "fb66ac1f0080b9e145a89373af1a4a8d2296b73201152a6aa094c793bb98677b",
+      "sha256": "2f471411abefc79f3214fbb85e4f57431cdb4291173a45a0f6604d7b38b52919",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -3500,11 +3500,11 @@
       "executable": false
     },
     "src/core/features/agent-door/reader-requests.ts": {
-      "sha256": "6452b9c118385019712ef3ef480dcc2046c99a022338b57e743ccdc6babc0b27",
+      "sha256": "1ecc174370c9f6ed4067839cf3d3998ca440feb1a46281427f8a1431e9124026",
       "executable": false
     },
     "src/core/features/agent-door/reader-status.ts": {
-      "sha256": "3fe8317ed3150523a902cda1d6864fe97281bc430c2389ec2d86235d6fee6148",
+      "sha256": "58936022e42d79b6a8735697eb44e2b86f4c1d41c94e55f739c9d289b5b0e8af",
       "executable": false
     },
     "src/core/features/agent-door/revision-history.ts": {
@@ -3680,7 +3680,7 @@
       "executable": false
     },
     "src/core/features/audience/confirmation-mail.ts": {
-      "sha256": "42b600a84772b4701f92c57b688a883aa3f5bc824abc701065ef9b524eb356d5",
+      "sha256": "12c01fd2f51ab9e664ed2ff87d5b74742b461fc2bd67ebbfdfc1597de3d54b59",
       "executable": false
     },
     "src/core/features/audience/confirmation-resume.ts": {
@@ -10499,8 +10499,8 @@
       "sha256": "79efe3c67d9fd324037916edf9aee9757b0e05fe2956f504dcba8ce388d80aeb",
       "executable": false
     },
-    "tests/campaign-results/agent-readers.journeys.ts": {
-      "sha256": "643d9e42cf2ebba83089dda358cf8e1401603325a4d4299dde0cacfcab9f37a2",
+    "tests/campaign-results/agent-readers.ts": {
+      "sha256": "e76828c45d47b724b8d7b27aabe229fb512bc74d6c75ffbc58c7de19b2da385d",
       "executable": false
     },
     "tests/campaign-results/agent-receipts.journeys.ts": {
@@ -10512,7 +10512,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-schedule.journeys.ts": {
-      "sha256": "00c943bbd6d2e72b3ef4d0fcda221f8468a9a30729bc6971187557389d9b54b5",
+      "sha256": "f893a7a0b5ad815c9715f9ad935814df2cb4e5053aa02ba7b1e2811af427086a",
       "executable": false
     },
     "tests/campaign-results/agent-segment-subject.journeys.ts": {
