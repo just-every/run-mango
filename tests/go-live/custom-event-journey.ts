@@ -41,8 +41,10 @@ export async function proveCustomEvents(site:Installation,cookie:string,contactI
   await expect(client.track({...event,contactId:'unknown-contact',idempotencyKey:'website:unknown:one'})).rejects.toMatchObject({message:'contact_not_found',status:404});
   expect(await site.count('contacts')).toBe(before);
   // Exhaust this key's own public read allowance; no database counter is edited.
+  // It holds 60 calls in one clock minute, so the whole burst has to fall inside one.
+  const left=60000-Date.now()%60000;if(left<30000)await new Promise(resolve=>setTimeout(resolve,left+100));
   const requests=await Promise.all(Array.from({length:65},()=>site.call('/api/integrations/v1/segments',{headers:{Authorization:`Bearer ${key.token}`}})));
-  const limited=requests.filter(r=>r.status===429);expect(limited.length).toBeGreaterThan(0);expect(requests.every(r=>[200,429].includes(r.status))).toBe(true);
+  const limited=requests.filter(r=>r.status===429);expect(limited.length).toBeGreaterThanOrEqual(5);expect(requests.every(r=>[200,429].includes(r.status))).toBe(true);
   expect(await limited[0].json()).toEqual({error:'rate_limited'});expect(Number(limited[0].headers.get('Retry-After'))).toBeGreaterThan(0);
   const other=await json(await site.call('/api/settings/integrations',{method:'POST',cookie,body:{name:'Independent reader',scopes:['contacts:read']}}),201);
   expect((await site.call('/api/integrations/v1/segments',{headers:{Authorization:`Bearer ${other.token}`}})).status).toBe(200);

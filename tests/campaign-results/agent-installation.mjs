@@ -99,6 +99,8 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     await protocol.adopt(autonomousPolicy())
     return {
       ...owner,
+      // The Worker's time, also after advance().
+      now,
       // Move everyone forward together and sign the person in again. Nothing waits.
       async advance(ms) {
         assert.ok(moved, 'This installation was not built with a movable clock')

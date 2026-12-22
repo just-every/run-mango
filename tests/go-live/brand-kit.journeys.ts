@@ -93,6 +93,8 @@ test('[BUILD-003] review storefront branding, start an email template and preser
     ]));
     await expect(page.getByRole('region',{name:'Link host sources'})).toContainText(new URL(social).hostname);
     await expect(page.getByLabel('Allowed newsletter link hosts')).toHaveValue(new RegExp(new URL(social).hostname));
+    // The page now shows what the save refreshed. The refresh must not take the answer away.
+    expect(await panel.getByRole('status').allTextContents()).toEqual(['Brand kit saved.']);
 
     await json(await site.call('/api/settings/sender',{method:'PUT',cookie,body:sender}),200);
     await site.control('/_golive/sender-evidence');

@@ -46,7 +46,7 @@ export async function newsletter(readers: string[], journey, installation = {}) 
     await checkSender()
     // Confirmation and marketing handoffs share the installation's clock.
     // A deferred public signup still returns success and sends no link.
-    const waitForHandoff = async () => waitForMailBudget(await site.database('DB'))
+    const waitForHandoff = async () => waitForMailBudget(await site.database('DB'), site.now)
     const subscribe = async (email: string) => {
       await waitForHandoff()
       const { disclosure } = await api('/subscribe/info')

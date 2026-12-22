@@ -2,10 +2,11 @@ import { expect } from '@playwright/test';
 import { createBaseMailSender } from '../../src/core/platform/adapters/base-mail';
 import type { Database } from '../../src/core/platform/db/client';
 
-/** Wait once for the real persisted shared budget; never retry a provider send. */
-export async function waitForMailBudget(db:D1Database) {
+/** Wait once for the real persisted shared budget; never retry a provider send. The budget is kept in the Worker's
+ * time, so a caller that moved the Worker's clock passes that clock. */
+export async function waitForMailBudget(db:D1Database,now:()=>number=Date.now) {
   const row=await db.prepare('SELECT MAX(next_at) AS due FROM provider_pacing').first<{due:number|null}>();
-  const delay=Math.ceil(Number(row?.due??0)-Date.now());
+  const delay=Math.ceil(Number(row?.due??0)-now());
   if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay));
 }
 
