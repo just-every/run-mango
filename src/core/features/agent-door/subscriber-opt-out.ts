@@ -4,7 +4,7 @@ import type { NewsletterDesk } from './newsletter-desk'
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 
 /** How the reader asked. Codes only, so a call can never store the reader's own words. */
-const asked = {
+export const asked = {
   email: 'The reader asked by email',
   support: 'The reader asked in a support message',
   phone: 'The reader asked by phone',

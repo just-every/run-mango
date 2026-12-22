@@ -97,7 +97,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (verb === 'PATCH' && /^\/api\/contacts\/[^/]+\/email-time-zone$/.test(p)) return 'contact.subscribe';
   if (p === '/api/contacts/consent' && verb === 'POST') return 'contact.subscribe';
   if (/^\/api\/contacts\/[^/]+$/.test(p) && verb === 'DELETE') return 'contact.erase';
-  if (/^\/api\/contacts\/merge(?:-preview)?$/.test(p)) return 'settings.manage';
+  if (/^\/api\/contacts\/merge(?:-preview)?$/.test(p) || /^\/api\/contacts\/address-changes\/[^/]+$/.test(p)) return 'settings.manage';
   if (/^\/api\/audience\/sms-services$/.test(p)) return 'contact.unmasked';
 
   if (/^\/api\/insights(?:\/(?:open-tracking|attribution-policy|retention|deliverability|list-growth|campaign-performance|signup-forms))?$/.test(p)) {

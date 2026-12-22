@@ -38,7 +38,7 @@ export async function reportConfirmedSignups(db: D1Database, relay: SignupReport
   const through = Math.min(now - settleMs, Date.now());
   const { results } = await db.prepare(`SELECT e.id, e.contact_id AS contactId, e.confirmed_at AS at, d.source_day AS sourceDay
     FROM consent_evidence e LEFT JOIN signup_report_days d ON d.contact_id=e.contact_id
-    WHERE e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at>=? AND e.confirmed_at<=?
+    WHERE e.channel='email' AND e.confirmation_required=1 AND e.capture_method<>'address-change' AND e.confirmed_at>=? AND e.confirmed_at<=?
       AND (e.confirmed_at>? OR e.id>?)
       AND EXISTS (SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=e.id
         AND c.channel='email' AND c.confirmed_at IS NOT NULL)

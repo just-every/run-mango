@@ -9,7 +9,7 @@ export const mergeTagStatement = (db: D1Database, survivor: string, merged: stri
 /** Records of the person that deleting the merged contact would strand or remove. */
 export function mergeRecordStatements(db: D1Database, survivor: string, merged: string) {
   return [
-    ...['paid_subscriptions', 'operator_privacy_requests', 'woocommerce_flow_enrollments', 'integration_events', 'integration_suppression_sources']
+    ...['paid_subscriptions', 'operator_privacy_requests', 'woocommerce_flow_enrollments', 'integration_events', 'integration_suppression_sources', 'reader_address_changes']
       .map(table => db.prepare(`UPDATE ${table} SET contact_id=? WHERE contact_id=?`).bind(survivor, merged)),
     ...segmentStatements(db, survivor, merged),
     ...referralStatements(db, survivor, merged),

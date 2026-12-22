@@ -13,7 +13,7 @@ export const rankedConfirmations = (member = false) => `confirmations AS (
       LEFT JOIN consent_confirmations c ON c.consent_evidence_id=e.id AND c.contact_id=e.contact_id
         AND c.channel='email' AND c.confirmed_at IS NOT NULL
       LEFT JOIN signup_form_captures s ON s.evidence_id=e.id AND s.confirmation_required=1 AND s.confirmed_at=e.confirmed_at
-      WHERE e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at>=? AND e.confirmed_at<?
+      WHERE e.channel='email' AND e.confirmation_required=1 AND e.capture_method<>'address-change' AND e.confirmed_at>=? AND e.confirmed_at<?
         AND ${member ? 'e.message_category=? AND (e.contact_id,e.destination) IN (SELECT value->>0,value->>1 FROM json_each(?))' : '(? IS NULL OR e.message_category=?)'}
     )`
 

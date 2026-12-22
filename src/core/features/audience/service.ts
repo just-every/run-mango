@@ -1,3 +1,4 @@
+import { addressChangeMethod, createAddressChanges } from './address-change';
 import { welcomeEvidence } from './welcome-readers';
 import { confirmationEvidence } from './confirmation-evidence';
 import { preferenceEvidence } from './preference-evidence';
@@ -377,11 +378,16 @@ export function createAudienceService(
     return dispatched;
   }
 
+  const addressChanges = createAddressChanges(repository.preferenceDatabase, repository, {
+    dependencies: requiredDependencies, hash: hashDestination, optOut, merge: mergeContacts,
+  });
+
   /** Sends a public sign-up's recorded confirmation that never left Mango. Nothing is returned when it may not go out now. */
   async function resumeSignupConfirmation(evidenceId: string, site: LandingCapture['site'], now = new Date()) {
     const evidence = await repository.getConsent(evidenceId);
     const contact = evidence && await repository.getContact(evidence.contactId);
     if (!evidence || !contact || evidence.confirmedAt) return undefined;
+    if (evidence.captureMethod === addressChangeMethod) return addressChanges.resume(evidence, await repository.getConfirmationByConsentEvidenceId(evidence.id), now);
     const landingPage = evidence.captureMethod === 'landing-page' ? { ...await repository.landingCapturePage(evidence.id, evidence.occurredAt), site } : undefined;
     const sent = await sendConsentConfirmation({ channel: evidence.channel as Channel, captureMethod: evidence.captureMethod, occurredAt: evidence.occurredAt, optInPolicy: { landingPage } },
       contact, evidence, now, true, true);
@@ -443,6 +449,7 @@ export function createAudienceService(
     if (confirmation.confirmedAt) return { kind: 'already-confirmed' as const };
     const evidence = await repository.getConsent(confirmation.consentEvidenceId);
     if (!evidence || (evidence.channel==='sms'&&evidence.captureMethod==='operator-recorded')) return { kind: 'invalid' as const };
+    if (evidence.captureMethod === addressChangeMethod) return { kind: await addressChanges.preview(evidence, confirmation) ? 'confirmation-required' as const : 'invalid' as const };
     const hash = await hashDestination(evidence.destination);
     const [owner, optOut, suppressed] = await Promise.all([
       confirmation.channel === 'email' ? repository.findContactByEmail(evidence.destination) : repository.findContactByPhone(evidence.destination),
@@ -479,6 +486,11 @@ export function createAudienceService(
     if (confirmation.confirmedAt) return { kind: 'already-confirmed' as const };
     const evidence = await repository.getConsent(confirmation.consentEvidenceId);
     if (!evidence || (evidence.channel==='sms'&&evidence.captureMethod==='operator-recorded')) return { kind: 'invalid' as const };
+    // A reader who moves is already known here, so nothing below welcomes or rewards them again.
+    if (evidence.captureMethod === addressChangeMethod) {
+      const moved = await addressChanges.confirm(evidence, confirmation, now, confirmationIp);
+      return moved ? { kind: 'confirmed' as const, contact: moved } : { kind: 'blocked-by-later-opt-out' as const };
+    }
     const [activeOwner, optOut] = await Promise.all([
       confirmation.channel === 'email' ? repository.findContactByEmail(evidence.destination) : repository.findContactByPhone(evidence.destination),
       repository.getSurvivingOptOut(await hashDestination(evidence.destination), confirmation.channel as Channel),
@@ -729,6 +741,7 @@ export function createAudienceService(
     publicSignupState,
     recordPublicSignupRefusal,
     capturePublicSignup,
+    addressChanges,
     resumeSignupConfirmation,
     confirmRelayConsent,
     previewConsentConfirmation,

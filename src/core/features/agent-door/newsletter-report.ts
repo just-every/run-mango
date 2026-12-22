@@ -13,7 +13,7 @@ const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISO
 
 // Capture sources may contain operator details, filenames and free-form text.
 const methods = new Set(['operator-recorded','api-capture','landing-page','exit-intent-popup','kiosk',
-  'hosted-signup-form','paid-checkout','csv-import','incumbent-held','sample-import'])
+  'hosted-signup-form','paid-checkout','csv-import','incumbent-held','sample-import','reader-request','address-change'])
 
 type Growth = Awaited<ReturnType<typeof listGrowthBetween>>
 

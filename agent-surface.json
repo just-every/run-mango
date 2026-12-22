@@ -219,6 +219,48 @@
       "clauses": ["CONT-004", "CONT-008"]
     },
     {
+      "name": "mango.subscribers.status",
+      "scope": "subscribers:read",
+      "readOnly": true,
+      "classes": ["sensitive"],
+      "clauses": ["CONT-004", "CONT-006", "SURFACE-007"]
+    },
+    {
+      "name": "mango.subscribers.stops",
+      "scope": "subscribers:read",
+      "readOnly": true,
+      "classes": ["sensitive"],
+      "clauses": ["CONT-006", "CONT-027", "SURFACE-007"]
+    },
+    {
+      "name": "mango.subscribers.stop_all",
+      "scope": "subscribers:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CONT-004", "CONT-008", "CONT-013", "CONT-027"]
+    },
+    {
+      "name": "mango.subscribers.signup",
+      "scope": "subscribers:write",
+      "readOnly": false,
+      "classes": ["external"],
+      "clauses": ["FORM-001", "FORM-004", "CONT-008"]
+    },
+    {
+      "name": "mango.subscribers.move_address",
+      "scope": "subscribers:write",
+      "readOnly": false,
+      "classes": ["external"],
+      "clauses": ["CONT-004", "CONT-008", "CONT-013", "FORM-001"]
+    },
+    {
+      "name": "mango.subscribers.set_preferences",
+      "scope": "subscribers:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CONT-004", "CONT-016"]
+    },
+    {
       "name": "mango.forms.draft",
       "scope": "forms:write",
       "readOnly": false,
@@ -431,6 +473,42 @@
       "id": "reader-unsubscribe",
       "tool": "mango.subscribers.unsubscribe",
       "args": { "email": "leaving@example.test", "reason": "email" },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "reader-status",
+      "tool": "mango.subscribers.status",
+      "args": { "email": "asking@example.test" },
+      "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "reader_status" } }]
+    },
+    {
+      "id": "reader-stops",
+      "tool": "mango.subscribers.stops",
+      "args": { "emails": ["asking@example.test", "leaving@example.test"] },
+      "expect": [{ "class": "sensitive", "facts": { "measure": 2, "kind": "reader_stops" } }]
+    },
+    {
+      "id": "reader-stop-all",
+      "tool": "mango.subscribers.stop_all",
+      "args": { "email": "never@example.test", "how": "email", "words": "Never write to me again." },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "reader-signup",
+      "tool": "mango.subscribers.signup",
+      "args": { "email": "joining@example.test", "how": "email", "words": "Please sign me up.", "came_from": "support inbox" },
+      "expect": [{ "class": "external", "facts": { "measure": 1, "counterparty": "new" } }]
+    },
+    {
+      "id": "reader-move",
+      "tool": "mango.subscribers.move_address",
+      "args": { "old_email": "old@example.test", "new_email": "new@example.test", "how": "email", "words": "I have a new address." },
+      "expect": [{ "class": "external", "facts": { "measure": 1, "counterparty": "known" } }]
+    },
+    {
+      "id": "reader-preferences",
+      "tool": "mango.subscribers.set_preferences",
+      "args": { "email": "asking@example.test", "how": "email", "words": "Please pause for a month.", "pause_days": 30 },
       "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
