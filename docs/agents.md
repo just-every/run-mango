@@ -200,13 +200,23 @@ vouch for it. Copy one short sentence into `words`. The owner reads it in the
 reader’s history, and erasing the reader removes it. Mango keeps no words for
 an address it does not know.
 
+When somebody writes from another address and says they are a reader, still
+call `move_address` with the address they really wrote from. It mails nobody
+and puts the question to the owner. Do not tell the sender whether that reader
+exists or pays. Say that the company will answer at the address on the list.
+
 **When the wish is unclear, ask the reader.** Change nothing meanwhile.
+
+**When the owner decides,** nothing else tells them. Send them `contact_url`
+and what you know.
 
 ### Never write to me again
 
 `stop_all` ends all marketing by email and text to every address Mango has
 for that person. It also works for an address Mango does not know. The wish
 stays, as a hash, when the person is erased.
+
+Do not write to confirm it. The person asked for silence.
 
 Mango cannot stop your other tools. Record the stop there yourself. The other
 way round, pass a stop that a CRM received to `stop_all` with its `asked_at`.
@@ -224,7 +234,8 @@ counted by opaque id, so you know there is something left to look for.
 `signup` mails the ordinary confirmation and records where the request came
 from. The person is subscribed only after pressing the link. Tell them so.
 `said_stop` means they left earlier. Mango then mails nothing. Send them
-`signup_url`, because only they can join again. With Run Edit Run as the only
+`signup_url`, because only they can join again. If the answer says
+`signup_page: blocked`, ask the owner first and send no link yet. With Run Edit Run as the only
 mail connection a confirmation needs the reader’s own check on that page, so
 the answer is `reader_must_use_form`.
 
@@ -240,7 +251,9 @@ along, and so does a stop. Mango needs two proofs:
 
 Without the second proof, or when both addresses are already on the list, the
 owner decides on the reader’s page. The answer gives `contact_url`. A yes joins
-two records for good, so it is never yours to give. Until a move is done,
+two records for good, so it is never yours to give. Do not unsubscribe one of
+the two as a shortcut. That records a stop, and a later join would carry it to
+both. Until a move is done,
 issues go to the old address. Call again with a new key to see where it stands.
 It never sends a second mail. The payment provider keeps its own address for
 receipts.
@@ -254,7 +267,8 @@ provider’s decision. `permission: none` means the person never agreed.
 `last_issues` says what became of each of the last five. `delivered` means the
 reader’s mail provider took it, and it may be in spam. `sent_delivery_unknown`
 and `unclear` stay unknown. Mango never sends an issue twice, not even then.
-Give the reader `read_online` when it is set. An unclear outcome does not hold
+Give the reader `read_online` when it is set. It is null when the issue is not
+on the public archive. The owner can then forward a copy by hand. An unclear outcome does not hold
 back later issues beyond the usual pause between two. `next_issue` says what
 would stop the next one and until when.
 
@@ -262,7 +276,8 @@ would stop the next one and until when.
 
 `set_preferences` offers what the reader’s own page offers. Less mail needs
 only their wish. More mail also needs `written_from` to be that address. It
-subscribes nobody and lifts no stop.
+subscribes nobody and lifts no stop. Issues that go out during a pause are not
+sent later.
 
 ## Check one known subscriber
 

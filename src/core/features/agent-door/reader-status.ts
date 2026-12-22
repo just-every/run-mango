@@ -106,7 +106,9 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
   const problems = {
     said_stop,
     mail_failed: undeliverable ? { since: iso(undeliverable.at), says: 'Mail to this address failed, so Mango stopped trying. The reader did not ask for that. A new address helps.' } : null,
-    blocked: blocked ? { since: iso(blocked.at), says: 'The company or its mail provider blocked this address. Only the owner can look into it.' } : null,
+    blocked: blocked ? { since: iso(blocked.at), says: blocked.reason.startsWith('erasure')
+      ? 'Mango erased an earlier record of this person and keeps mail to the address off. That is not a stop the reader asked for here.'
+      : 'The company or its mail provider blocked this address. Only the owner can look into it.' } : null,
   }
   if (!found) return { on_list: false, ...problems, note: said_stop ? 'Mango has no reader at this address, and its stop stands.'
     : 'Mango has no reader at this address. The reader may have used another one. Ask them which address the newsletter goes to.' }

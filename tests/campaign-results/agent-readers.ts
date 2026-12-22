@@ -1,9 +1,10 @@
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { commit, error, fresh, newsletter } from './agent-newsletter'
 
 const read = 'subscribers:read', write = 'subscribers:write'
 
-test('[CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] an agent finishes readers’ letters and the next issue follows every wish', async () => {
+/** An agent finishes readers' letters, and the next issue follows every wish. */
+export async function answerReaders() {
   const [mover, payer, never, twice, first, pauser, stays] = ['mover', 'payer', 'never', 'twice', 'first', 'pauser', 'stays'].map(name => name + '@example.test')
   await newsletter([mover, payer, never, twice, first, pauser, stays], async site => {
     const db = await site.database('DB')
@@ -74,7 +75,7 @@ test('[CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] an agent finishes reade
     // The stop follows the person to a new address, and nobody mails it.
     const quiet = mails()
     expect(await act('move_address', { old_email: never, new_email: 'never.new@example.test', written_from: never, words })).toMatchObject({ status: 'stop_kept' })
-    expect(await act('signup', { email: 'never.new@example.test', words, came_from: 'support inbox' })).toMatchObject({ status: 'said_stop', subscribed: false })
+    expect(await act('signup', { email: 'never.new@example.test', words, came_from: 'support inbox' })).toMatchObject({ status: 'said_stop', subscribed: false, signup_page: 'blocked' })
     expect(mails()).toBe(quiet)
 
     // A sign-up starts with the ordinary confirmation.
@@ -108,4 +109,4 @@ test('[CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] an agent finishes reade
       expect((await db.prepare(`SELECT count(*) n FROM ${table} WHERE instr(${column},?)>0 OR instr(${table === 'contact_history' ? 'contact_id' : 'to_email'},?)>0`).bind(never, id).first()).n).toBe(0)
     expect((await site.tool('mango.subscribers.stops', { emails: [never] }, read)).answers[0].stop.how_far).toBe('everything')
   })
-})
+}

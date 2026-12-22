@@ -7,7 +7,7 @@ import { emailRestrictions, rejoinedSql } from '../audience/reader-standing'
 import { admitSignup, refundSignup } from '../audience/signup-admission'
 import { signupCapacity } from '../audience/signup-capacity'
 import { loadSignupDescription } from '../audience/signup-routes'
-import { confirmationMail } from '../audience/confirmation-mail'
+import { confirmationMail, signupPage } from '../audience/confirmation-mail'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { invalid, standard } from './form-record'
 import { nativeBatch } from './native-batch'
@@ -34,11 +34,10 @@ const findReader = (ctx: ToolContext, email: string) => ctx.db.prepare('SELECT c
 async function keepWords(ctx: ToolContext, email: string, what: string, args: Record<string, unknown>) {
   const kept = await ctx.db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at)
     SELECT ?1,contact_id,'reader-request',?2,?3,?3,?3 FROM contact_email_addresses WHERE email=?4 ON CONFLICT(id) DO NOTHING`)
-    .bind('reader-request:' + ctx.operationId, `${what} ${asked[args.how as Asked]}: “${(args.words as string).trim()}”. Recorded by ${ctx.agent.name}, an agent.`,
+    .bind('reader-request:' + ctx.operationId, `${what} ${asked[args.how as Asked]}: “${(args.words as string).trim()}” Recorded by ${ctx.agent.name}, an agent.`,
       ctx.now(), email).run()
   return kept.meta.changes > 0
 }
-const signupUrl = (platform: Platform) => `${platform.config.publicBaseUrl.origin}/subscribe`
 
 export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) => defineTool({
   name: 'mango.subscribers.stop_all',
@@ -105,31 +104,31 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
   summary: args => ({ target: { name: 'Mail a sign-up confirmation to', email: args.email as string },
     items: [asked[args.how as Asked], 'The person is subscribed only after pressing the link in that mail'] }),
   async run(args, ctx) {
-    const email = address(args.email), { audienceService } = desk().services, form = signupUrl(platform)
+    const email = address(args.email), { audienceService } = desk().services, form = await signupPage(platform)
     const answer = (status: string, note: string, more = {}) => ({ result: { status, subscribed: status === 'already_subscribed', ...more, note } })
     const reader = await findReader(ctx, email), restrictions = await emailRestrictions(ctx.db, await readerHash(platform, email), email)
     const current = await ctx.db.prepare(`SELECT c.email_status contact,a.channel_status address FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id WHERE a.email=?`)
       .bind(email).first<{ contact: string; address: string }>()
     if (restrictions.some(row => row.kind === 'stop') || current?.contact === 'unsubscribed') return answer('said_stop',
-      'This person asked Mango to stop earlier, so Mango does not mail them, not even a confirmation. If they changed their mind, send them signup_url. Only they can join again.', { signup_url: form })
+      'This person asked Mango to stop earlier, so Mango does not mail them, not even a confirmation. If they changed their mind, send them signup_url. Only they can join again.', form)
     if (restrictions.length || current?.contact === 'suppressed') return answer('mail_not_possible',
       'Mail to this address failed before or was blocked. Ask the reader for another address, or the owner to look at the reader’s page.', reader ? { contact_url: contactUrl(platform, reader.id) } : {})
     if (current?.contact === 'subscribed') return current.address === 'subscribed'
       ? answer('already_subscribed', 'This address already gets the newsletter. Read mango.subscribers.status if issues do not arrive.')
       : answer('known_at_another_address', 'Mango knows this address as an earlier one of a reader who now gets the newsletter elsewhere. To move back, use mango.subscribers.move_address.')
     const mail = await confirmationMail(platform)
-    if (mail.byForm) return answer('reader_must_use_form', 'This installation mails a confirmation only after the reader’s own check on the signup page. Send them signup_url.', { signup_url: form })
+    if (mail.byForm) return answer('reader_must_use_form', 'This installation mails a confirmation only after the reader’s own check on the signup page. Send them signup_url.', form)
     if (mail.ask_owner) return answer('mail_not_ready', 'Nothing was sent. Tell the reader the sign-up is not finished.', { ask_owner: mail.ask_owner })
     const salt = platform.config.contactHashSalt, destinationHash = await sha256(`${salt}:signup-email:${email}`)
     const open = await ctx.db.prepare(`SELECT r.status FROM audience_signup_requests r JOIN consent_confirmations p ON p.consent_evidence_id=r.id
       WHERE r.destination_hash=? AND r.status NOT IN ('unsent') AND p.confirmed_at IS NULL AND p.expires_at>? ORDER BY r.created_at DESC LIMIT 1`).bind(destinationHash, ctx.now()).first<{ status: string }>()
     if (open) return answer(open.status === 'failed' ? 'confirmation_unclear' : open.status === 'deferred' ? 'confirmation_waiting' : 'confirmation_already_sent', open.status === 'failed'
       ? 'An earlier confirmation may or may not have arrived. Mango does not send it twice. If the reader has nothing in their inbox or spam, send them signup_url.'
-      : 'A confirmation is already on its way or in the reader’s inbox. Ask them to look in spam. Mango does not send a second one.', { signup_url: form })
+      : 'A confirmation is already on its way or in the reader’s inbox. Ask them to look in spam. Mango does not send a second one.', form)
     await authorize(ctx, 'contact.signup-requested', reader?.id, { how: args.how })
     const capacity = await signupCapacity(ctx.db), id = `reader-request_${ctx.operationId}`
     const admitted = await admitSignup(ctx.db, { id, destinationHash, networkKey: await sha256(`${salt}:signup:${ctx.agent.id}`), kiosk: false, challenged: false, confirmation: true, levels: capacity.levels })
-    if (admitted.kind !== 'accepted') return answer('too_many_confirmations', 'Mango’s limit on confirmations is reached. Nothing was sent. Try again in an hour, or send the reader signup_url.', { signup_url: form })
+    if (admitted.kind !== 'accepted') return answer('too_many_confirmations', 'Mango’s limit on confirmations is reached. Nothing was sent. Try again in an hour, or send the reader signup_url.', form)
     const description = await loadSignupDescription(platform), sender = (await loadSenderSettings(platform)).displayName, now = new Date(admitted.now)
     let status = 'confirmation_sent'
     try {
@@ -153,7 +152,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
     return answer(status, { confirmation_sent: 'The mail provider took the confirmation. The person is not subscribed until they press its link. It works for 30 days.',
       confirmation_waiting: 'The confirmation waits for the sending pace and leaves by itself within a day. The person is not subscribed yet.',
       confirmation_unclear: 'The confirmation may or may not have arrived. Mango does not send it twice. If nothing comes, send the reader signup_url.',
-      confirmation_not_sent: 'The confirmation was refused and not sent. Send the reader signup_url, or ask the owner to check mail.' }[status]!, { signup_url: form })
+      confirmation_not_sent: 'The confirmation was refused and not sent. Send the reader signup_url, or ask the owner to check mail.' }[status]!, form)
   },
 })
 
@@ -214,7 +213,7 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => de
     return { result: { status: noMail ? 'mail_not_ready' : outcome, moved: ['moved', 'already_moved'].includes(outcome),
       ...(noMail ? { ask_owner: mail.ask_owner } : {}), ...(reason && why[reason] ? { why: why[reason] } : {}),
       ...(contactId ? { contact_url: contactUrl(platform, contactId) } : {}),
-      ...(['new_address_said_stop', 'confirmation_unclear', 'confirm_on_form', 'stop_kept'].includes(outcome) && !noMail ? { signup_url: signupUrl(platform) } : {}),
+      ...(['new_address_said_stop', 'confirmation_unclear', 'confirm_on_form', 'stop_kept'].includes(outcome) && !noMail ? await signupPage(platform) : {}),
       note: noMail ? 'Mango cannot mail a confirmation yet, so nothing was moved. Tell the reader it is not done.' : moves[outcome],
       ...(outcome === 'moved' || outcome === 'confirmation_sent' ? { payment_note: 'A payment provider keeps its own address for receipts. Change it there if the reader wants that.' } : {}) } }
   },
