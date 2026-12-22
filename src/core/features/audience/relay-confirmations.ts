@@ -1,4 +1,5 @@
 import { ulid } from '@/core/shared/ids';
+import { settleRelayState } from './confirmation-outcomes';
 import { logRelayRefusal, relaySubscriberStatus, type RelaySubscriberConfig } from '@/core/platform/adapters/rer-subscribers';
 
 /** With a Business tool's relay key, a visitor confirms in RER's relay mail, on the relay's own page (platform business.md
@@ -55,6 +56,7 @@ export async function syncRelayConfirmations(db: D1Database, relay: RelaySubscri
       return { read: pending.length, confirmed };
     }
     if (answer.state === 'confirmed' && (await confirm(row.evidenceId, now)).kind === 'confirmed') confirmed++;
+    else if (answer.state === 'none' || answer.state === 'pending') await settleRelayState(db, row.evidenceId, answer.state, row.requestedAt, at);
   }
   return { read: pending.length, confirmed };
 }

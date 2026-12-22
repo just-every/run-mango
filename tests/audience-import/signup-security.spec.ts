@@ -279,10 +279,14 @@ test('[CONT-027] repeated public requests share the durable UTC destination allo
  const h=await native();try {
   const {contact}=await h.f.services.audienceService.ensureContact({email:'daily-return@example.test'},new Date(Date.now()-2000));
   await h.f.services.audienceService.recordChannelOptOut({contactId:contact.id,channel:'email',reason:'recipient-unsubscribe',occurredAt:new Date(Date.now()-1000)});
+  // One hour, one address, one mail, also for requests at the same moment. Each later request comes after that hour.
+  const nextHour=()=>h.f.db.prepare('UPDATE audience_signup_requests SET created_at=created_at-3600000').run();
   for(let request=0;request<4;request++) {
-   const response=await client(h.f)('daily-return@example.test',`198.51.100.${request+1}`);
-   expect(response.status).toBe(202);expect(await response.json()).toEqual({status:'confirmation-required'});
+   for(const response of await Promise.all([1,2].map(visitor=>client(h.f)('daily-return@example.test',`198.51.${99+visitor}.${request+1}`)))) {
+    expect(response.status).toBe(202);expect(await response.json()).toEqual({status:'confirmation-required'});
+   }
    expect(h.f.outbound).toHaveLength(Math.min(request+1,3));
+   await nextHour();
   }
   const restarted=await h.restart();
   expect((await client(restarted)('daily-return@example.test','198.51.100.10')).status).toBe(202);expect(restarted.outbound).toHaveLength(0);

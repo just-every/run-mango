@@ -88,6 +88,11 @@ export default {
         await createAppServices(platform).audienceService.recordBounce({destination:email,kind,occurredAt:new Date(),providerEventId:`kiosk:${crypto.randomUUID()}`});
         return Response.json({recorded:true});
       }
+      if(path==='/_kiosk/next-hour') {
+        // One hour, one address, one mail: a journey's next request comes after that hour.
+        await bindings.DB.prepare('UPDATE audience_signup_requests SET created_at=created_at-3600000').run();
+        return Response.json({moved:true});
+      }
       if(path==='/_kiosk/rows') {
         const {sql}=await request.json() as {sql:string};
         if(!/^SELECT\s/i.test(sql))return new Response('Read only',{status:400});

@@ -11,6 +11,7 @@ import { campaignSchedulingSettings } from '../auth/campaign-approval-policy'
 import { effectiveRole } from '@/core/features/auth/product-roles'
 import { createBusinessSettings } from '../../../vendor/base/business-settings/index.ts'
 import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople, type AgentDoorOptions, type Trust } from '../../../vendor/base/agent-door/index.ts'
+import { approvalPicture, withApprovalDetail } from './approval-page'
 import { setupStatus } from './setup-status.ts'
 import { mailReadiness } from './mail-readiness'
 import { heldAnswers, withHeldNote, type HeldNote } from './sender-check'
@@ -84,8 +85,8 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     seed: 'mango', name: branding.name, specialist: 'marketing', instructions: instructions(origin), db: platform.database.$client, origin, trust,
     capabilities: CORE_CAPABILITIES,
     tools: [
-      setupStatus(saved => mailReadiness(platform, saved), zoneAnswer(zone)), newsletterZoneChange(zone), newsletterReport(work), issueAudiences(work), segmentPreview(platform, work), manageSegment(platform),
-      issueDraft(work, zone.timeZone), issueReview(work), issueSchedule(work, hold), issueSchedule(work, hold, true), issueCancel(work),
+      setupStatus(platform, saved => mailReadiness(platform, saved), zoneAnswer(zone)), newsletterZoneChange(zone), newsletterReport(work), issueAudiences(work), segmentPreview(platform, work), manageSegment(platform),
+      issueDraft(work, zone.timeZone), issueReview(work), issueSchedule(work, hold, zone.timeZone), issueSchedule(work, hold, zone.timeZone, true), issueCancel(work),
       issueEligibility(work), issueComparison(work, retain), signupReport, issueDiscard,
       subscriberEvidence(work, platform.agentInstallation, 'preference', retain),
       subscriberEvidence(work, platform.agentInstallation, 'confirmation', retain),
@@ -128,6 +129,8 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
       async session(request) { return owner(await native.session(request)) },
     },
   }
+  const shown = await approvalPicture(request, platform, async () => owner(await native.session(request)))
+  if (shown) return shown
   const response = await createAgentDoor(options).handle(request)
-  return response && withHeldNote(response, held)
+  return response && withApprovalDetail(request, await withHeldNote(response, held), platform)
 }

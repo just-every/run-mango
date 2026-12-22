@@ -3,6 +3,7 @@ import {Field,ValidationForm} from '@/core/app/client/ui/validation-form';
 import {StandaloneFrame} from '@/core/app/client/ui/standalone-frame';
 import {SignupChallenge} from './signup-challenge';
 import type {SubscribeInfo} from './subscribe-page';
+import {signupAnswer} from '../signup-answer';
 import {productConfig} from '@/ext/config';
 
 /** A shared device has no visitor identity. Each success unmounts the entire
@@ -26,7 +27,7 @@ export function KioskSignupPage({info}:{info:SubscribeInfo}) {
       {productConfig.signupCopy ? <p>{productConfig.signupCopy.introduction}</p> : null}
       <p>{info.frequencyDisclosure}</p>
       <p className="subscribe-privacy-note">{info.privacyNote}</p>
-      {success?<p role="status">{info.turnstileAction==='subscribe'?'Request received. If this address can get updates, a confirmation email arrives within a few minutes: press Confirm in it.':'Request received. If we send a confirmation email, press Confirm subscription in that email. If none arrives within an hour, sign up again.'} The next visitor can sign up in a moment.</p>
+      {success?<p role="status">{signupAnswer(info)} The next visitor can sign up in a moment.</p>
         :<KioskCapture key={generation} info={info} completed={()=>setSuccess(true)}/>}
     </section>
   }}/>;

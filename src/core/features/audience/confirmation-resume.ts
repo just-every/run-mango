@@ -22,16 +22,17 @@ const claimed = "EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=audien
 /** What became of a sign-up whose confirmation did not complete. The public answer is the same for all of them.
  * - waiting: no email left Mango. The Cron below sends it.
  * - unsent: no email left Mango and none will. The reader may sign up again after an hour.
- * - uncertain: the provider may have it. It is never repeated. */
+ * - uncertain: the provider may have it. It is never repeated.
+ * - known: the provider's own event already said what became of it. */
 export async function settleSignupFailure(db: D1Database, evidenceId: string, error: unknown) {
   const refused = error instanceof ProviderTransportError && error.failure.permanent;
   // The provider certainly did not take it and may take it later.
   if (error instanceof ProviderTransportError && !refused)
     await recordConfirmationDeferral(db, evidenceId, new Date(Date.now() + Math.max(60, error.failure.retryAfterSeconds ?? 0) * 1000));
-  const row = await db.prepare(`UPDATE audience_signup_requests SET status=coalesce(?,CASE WHEN ${claimed} THEN 'failed'
+  const row = await db.prepare(`UPDATE audience_signup_requests SET status=coalesce(?,CASE WHEN status IN ('sent','returned') THEN status WHEN ${claimed} THEN 'failed'
       WHEN EXISTS(SELECT 1 FROM consent_evidence e WHERE e.id=audience_signup_requests.id AND e.confirmation_required=1) THEN 'deferred'
       ELSE 'unsent' END) WHERE id=? RETURNING status`).bind(refused ? 'unsent' : null, evidenceId).first<{ status: string }>();
-  return row?.status === 'deferred' ? 'waiting' : row?.status === 'failed' ? 'uncertain' : 'unsent';
+  return row?.status === 'deferred' ? 'waiting' : row?.status === 'failed' ? 'uncertain' : row?.status === 'unsent' ? 'unsent' : 'known';
 }
 
 type Audience = Pick<ReturnType<typeof createAudienceService>, 'resumeSignupConfirmation' | 'recordPublicSignupRefusal'>;
@@ -64,11 +65,11 @@ export async function resumeSignupConfirmations(platform: Platform, audience: ()
   async function attempt(row: Waiting) {
     try {
       const sent = await service.resumeSignupConfirmation(row.id, platform.agentInstallation);
-      if (sent) await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(row.id).run();
+      if (sent) await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=? AND status<>'returned'").bind(row.id).run();
       else await abandon(row, 'The confirmation was not sent because the address, its permission or the form changed after the sign-up.');
     } catch (error) {
       const outcome = await settleSignupFailure(db, row.id, error);
-      if (outcome !== 'waiting') {
+      if (outcome !== 'waiting' && outcome !== 'known') {
         await count(row);
         await service.recordPublicSignupRefusal(row.email, outcome === 'unsent' ? 'The mail provider refused the confirmation. The reader can sign up again.'
           : 'Confirmation delivery could not be established; no automatic retry.');

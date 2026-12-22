@@ -9,6 +9,7 @@ import { SignupChallenge } from './signup-challenge';
 import { StandaloneFrame } from '@/core/app/client/ui/standalone-frame';
 import { Art } from '@/core/features/site/drawings/Art';
 import { Envelope } from '@/core/features/site/drawings/Envelope';
+import { signupAnswer } from '../signup-answer';
 import { signupCopyTest } from '../signup-copy';
 import { productConfig } from '@/ext/config';
 import { readerSignupAccent } from '@/core/shared/product-config';
@@ -18,6 +19,7 @@ export type SubscribeInfo = {
   kioskEnabled?:boolean;
   kioskDeviceLabel?:string;
   sender: string;
+  replyAddress?: string;
   listName?: string;
   consentText: string;
   frequencyDisclosure: string;
@@ -164,9 +166,7 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }
       });
       if (response.status === 202 && response.data.status === 'confirmation-required') {
         setMessage(sms ? 'Request received. Open the confirmation text and reply as it asks. It arrives during the permitted local hours for your number.' :
-          guide ? 'Request received. If we send a confirmation email, open it and press Confirm subscription to download your guide. If none arrives within an hour, sign up again.' :
-            info.turnstileAction === 'subscribe' ? 'Request received. If this address can get updates, a confirmation email arrives within a few minutes: press Confirm in it.' :
-              'Request received. If we send a confirmation email, press Confirm subscription in that email. If none arrives within an hour, sign up again.');
+          signupAnswer(info, Boolean(guide)));
         if (popupOrigin) window.parent.postMessage('mango:signup-popup:submitted', popupOrigin);
         return;
       }

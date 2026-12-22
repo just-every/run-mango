@@ -106,7 +106,7 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
           await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
           await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
         } else {
-          if(await settleSignupFailure(db,evidenceId,error)==='waiting')return;
+          if(['waiting','known'].includes(await settleSignupFailure(db,evidenceId,error)))return;
           await countSignupRefusal(db,'hosted','delivery-failed');
         }
         await audience.recordPublicSignupRefusal(email,'Paid checkout confirmation could not be established; no automatic retry.');

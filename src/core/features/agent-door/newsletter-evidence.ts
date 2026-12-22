@@ -1,5 +1,6 @@
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 import { campaignEligibility } from '../insights/campaign-eligibility'
+import { confirmationOutcomes } from '../audience/confirmation-outcomes'
 import { signupCapacity } from '../audience/signup-capacity'
 import { signupFormsReport } from '../insights/signup-forms-report'
 import type { NewsletterDesk } from './newsletter-desk.ts'
@@ -36,7 +37,8 @@ export const issueEligibility = (desk: () => NewsletterDesk) => defineTool({
 export const signupReport = defineTool({
   name: 'mango.forms.report',
   title: 'Read newsletter signup counts',
-  description: 'All recorded hosted and embedded /subscribe views, submissions, refusals, captures, confirmations and current signup allowances. Use mango.audiences.list for distinct confirmed opt-ins.',
+  description: 'All recorded hosted and embedded /subscribe views, submissions, refusals, captures, confirmations and current signup allowances. '
+    + 'confirmation_mail counts confirmation emails that failed, whose outcome is unknown or that still wait, with what to do next. Use mango.audiences.list for distinct confirmed opt-ins.',
   scope: 'forms:read',
   readOnly: true,
   classes: ['standard'],
@@ -45,7 +47,14 @@ export const signupReport = defineTool({
   outputSchema: { type: 'object' },
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
   async run(_args, ctx) {
-    const [{ breakdown }, capacity] = await Promise.all([signupFormsReport(ctx.db, ctx.now()), signupCapacity(ctx.db)])
+    const [{ breakdown }, capacity, mail] = await Promise.all([signupFormsReport(ctx.db, ctx.now()), signupCapacity(ctx.db), confirmationOutcomes(ctx.db, ctx.now())])
+    const next = [
+      ...(mail.failed ? ['failed: these readers got no confirmation email. Ask the owner to check the mail provider’s log and Settings → Sending connection for the cause. '
+        + 'They can sign up again. In Audience each one’s contact history says what happened.'] : []),
+      ...(mail.outcome_unknown ? ['outcome_unknown: the email may or may not have arrived, and Mango never sends it twice. Ask the owner to look for “confirmation delivery could not be established” or “answer was lost” in the contact history in Audience '
+        + 'and to check the mail provider’s log. If it never went out and the reader asks, the owner can record their permission under Audience → Add a contact by hand. Do not add or resend for them.'] : []),
+      ...(mail.waiting ? ['waiting: nothing to do. Mango sends these by itself within a day, or counts them as failed.'] : []),
+    ]
     // Project only counts. Never forward stored dimension values or purchase data.
     const forms = ['/subscribe', 'Embedded /subscribe'].map(page => {
       const rows = breakdown.filter(row => row.page === page)
@@ -54,7 +63,8 @@ export const signupReport = defineTool({
       return { page, views: sum('views'), submissions: sum('submissions'), captures: sum('captures'),
         confirmation_requests: sum('confirmationRequests'), confirmations: sum('confirmations'), refusals: sum('refusals') }
     })
-    return { result: { forms, allowances: capacity.levels, confirmations_per_destination_per_day: capacity.destinationPerDay,
-      note: 'Recorded events across all time. Confirmation requests count captures requiring confirmation. These are not distinct subscribers or permission to send.' } }
+    return { result: { forms, confirmation_mail: { ...mail, next }, allowances: capacity.levels, confirmations_per_destination_per_day: capacity.destinationPerDay,
+      note: 'refusals counts signups stopped by an allowance, never mail. confirmation_mail counts addresses by their latest signup, over every public form, page, popup, kiosk and paid checkout. '
+        + 'A later provider event, relay answer or confirmation corrects it. Erased people are left out. Recorded events across all time. Confirmation requests count captures requiring confirmation. These are not distinct subscribers or permission to send.' } }
   },
 })

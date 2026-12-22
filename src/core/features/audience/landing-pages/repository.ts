@@ -1,5 +1,5 @@
 import type { Platform } from '@/core/shared/platform';
-import { installation, visibleLanding } from './authority';
+import { installation, landingHeld, visibleLanding } from './authority';
 import { type LandingPage } from './model';
 
 const fields = `id,slug,template,title,description,privacy_url AS privacyUrl,image_sha256 AS imageSha256,
@@ -12,6 +12,15 @@ export async function listLandingPages(db: D1Database, site: Platform['agentInst
 
 export function findPublishedLandingPage(db: D1Database, slug: string, site: Platform['agentInstallation']) {
   return db.prepare(`SELECT ${fields} FROM signup_landing_pages p WHERE slug=? AND ${visibleLanding}`).bind(slug,...installation(site)).first<LandingPage>();
+}
+
+/** Published pages that are closed for the moment, never one that was withdrawn. */
+export async function heldLandingPages(db: D1Database, site: Platform['agentInstallation'], slug?: string) {
+  return (await db.prepare(`SELECT p.id,p.slug,p.title,${landingHeld} AS reason,
+      (SELECT f.agent_id FROM signup_form_revisions f WHERE f.form_id=p.id AND f.published_at=p.published_at) AS agent
+    FROM signup_landing_pages p WHERE reason IS NOT NULL ${slug === undefined ? '' : 'AND p.slug=?'} ORDER BY p.published_at DESC LIMIT 50`)
+    .bind(...installation(site),...installation(site),...(slug === undefined ? [] : [slug]))
+    .all<{id:string; slug:string; title:string; reason:'paused'|'policy_changed'|'policy_expired'; agent:string|null}>()).results;
 }
 
 /** Match the original signup and the currently confirmed email. A later opt-out,

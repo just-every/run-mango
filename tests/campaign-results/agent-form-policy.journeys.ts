@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { sender } from '../go-live/harness'
 import { error, fresh, independentSteps } from './agent-newsletter'
@@ -19,6 +20,14 @@ test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and c
     await site.policy([automatic,approval])
     const held = await request()
     expect(held.result.resultType).toBe('input_required')
+    // The person sees the picture itself, from this tool. Nobody else does.
+    const picture = '/agents/approvals/' + held.result._meta['com.runeditrun/approval'].id + '/picture'
+    expect(await (await site.read(picture.replace('/picture',''))).text()).toContain('<img src="' + picture + '"')
+    const shown = await site.read(picture)
+    expect(createHash('sha256').update(Buffer.from(await shown.arrayBuffer())).digest('hex')).toBe(current.image_sha256)
+    const stranger = await site.request(site.origin + picture)
+    await stranger.body?.cancel()
+    expect(stranger.status).toBe(404)
     expect((await page()).status).toBe(404)
     const changed = await desk.revise(draft)
     expect((await site.decide(held)).body.approval).toMatchObject({state:'refused',code:'approval_evidence_changed'})
@@ -42,13 +51,23 @@ test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and c
     await site.policy([automatic])
     expect((await review()).state).toBe('held')
     expect((await site.api('/api/audience/landing-pages')).pages[0].held).toBe(true)
-    expect((await page()).status).toBe(404)
+    // The visitor and a search engine read that the page is closed for now. The agent reads which page, why and the way back.
+    const closed = await page()
+    expect([closed.status,closed.headers.get('Retry-After')]).toEqual([503,'3600'])
+    expect(await closed.text()).toContain('Closed for the moment')
+    const held = async () => {
+      const setup = await site.tool('mango.setup.status',{},'setup:read')
+      return [setup.mail.signup_pages,setup.held_signup_pages]
+    }
+    expect(await held()).toEqual(['held',[expect.objectContaining({form_id:changed.form_id,slug:create.slug,reason:'policy_changed',
+      next:expect.stringContaining('mango.forms.publish')})]])
     await desk.revise(changed,'June at the farm')
     const latest = await review()
     const race = await Promise.all([call('publish',publication(latest)),call('publish',publication(latest))])
     expect(race.filter(answer => answer.result.structuredContent?.published_at).length).toBe(1)
     expect(race.map(error)).toContain('approval_evidence_changed')
     expect((await desk.info()).page.title).toBe(latest.title)
+    expect(await held()).toEqual(['ready',[]])
     const staff = new FormData()
     for (const [name, value] of Object.entries({slug:'staff-only',template:'event',title:'Staff event',
       description:'A staff page.',privacyUrl:create.privacy_url,imageSha256:latest.image_sha256})) staff.set(name,String(value))
@@ -57,7 +76,7 @@ test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and c
     await created.body?.cancel()
     expect(error(await call('review',{list:'newsletter',slug:'staff-only'}))).toBe('approval_evidence_changed')
     await site.control('/agents/api/pause',{paused:true})
-    expect((await page()).status).toBe(404)
+    expect((await page()).status).toBe(503)
     const staffPage = await formDesk(site,'staff-only')
     expect((await staffPage.page()).status).toBe(200)
     await site.control('/agents/api/pause',{paused:false})
@@ -110,8 +129,9 @@ async function verifyClosure(change: string) {
     const {disclosure} = (await desk.info()).info
     await site.control('/agents/api/pause',{paused:true})
     expect(error(await desk.call('publish',args))).toBe('agents_paused')
-    expect((await desk.page()).status).toBe(404)
-    expect(await desk.submit('paused@example.test',disclosure)).toBe(404)
+    // A pause ends again. The three changes below do not, so they stay a 404.
+    expect((await desk.page()).status).toBe(503)
+    expect(await desk.submit('paused@example.test',disclosure)).toBe(503)
     await site.control('/agents/api/pause',{paused:false})
     expect((await desk.page()).status).toBe(200)
     if (change === 'Business Stop') await site.stop()

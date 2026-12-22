@@ -26,6 +26,7 @@ import { parseDeliveryRequest, prepareDeliveryRequest } from './message-renderer
 import { marketingFrequencyWindowMs } from './policies';
 import {recheckDeliveryEligibility} from './delivery-eligibility';
 
+import { settleConfirmationFact } from '@/core/features/audience/confirmation-outcomes';
 import type { LifecycleRepository } from './repository';
 import type {
   Channel,
@@ -411,6 +412,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     for (const fact of facts) {
       const persisted=await privateInboxFact(runtime.platform.database.$client,runtime.platform.config.contactHashSalt,provider,channel,fact);
       await repository.recordProviderInboxFact(provider,persisted,new Date(),channel);
+      if (channel === 'email') await settleConfirmationFact(runtime.platform.database.$client, fact);
 
       if (fact.kind === 'sms-reply') {
         const action = String(fact.detail.action ?? '').toLowerCase();

@@ -5,6 +5,7 @@ import { changed, formExecution, formId, formPage, formTarget, list, ownedForm, 
 import type { NewsletterDesk } from './newsletter-desk'
 import { reviewForm } from './form-review'
 import { publicationImage } from './form-image'
+import { cardLines } from './sender-check'
 
 const reference = { list, form_id: formId, revision_id: revisionId }
 const live = (id: string) => ({ class: 'live' as const, facts: { measure: 1, service: 'signup:' + id } })
@@ -43,7 +44,9 @@ export const formPublish = (platform: Platform, desk: () => NewsletterDesk) => d
   async summary(args,ctx) {
     const { review } = await selection(platform,ctx,args)
     return { target: { id: review.revision_id, name: review.title }, items: [
-      review.proposed_url, review.description, review.action, review.privacy_url, 'Image ' + review.image_sha256,
+      review.proposed_url, review.description, review.action, review.privacy_url,
+      // The page under /agents shows this exact picture (approval-page.ts). A request saved by 0.5.44 has the first wording.
+      ...await cardLines(ctx, 'Image ' + review.image_sha256, null), ...await cardLines(ctx, 'Picture ' + review.image_sha256, ', the one the signup page will show'),
       review.consent_text, review.frequency, 'Newsletter double opt-in. Visitor confirmations can incur mail costs.',
       'Review ' + review.review_digest,
     ] }

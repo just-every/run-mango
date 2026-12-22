@@ -75,7 +75,9 @@ export async function confirmationAllowanceJourney(site:ResubscribeSite,browser:
       // This does not advance application time or manufacture a next-day reset.
       await signupCounterWindow(site,'signup-challenged-global');
       let acknowledgment:unknown;
+      const requested=new Map<string,number>();
       for(const [index,kiosk] of modes.entries()) {
+        if(index)await site.control('/_kiosk/next-hour',{});
         const frequencyDisclosure=['Monthly newsletter','Weekly newsletter','Fortnightly newsletter','Occasional newsletter'][index];
         expect((await site.settings({frequencyDisclosure,embedOrigins:[],kioskEnabled:kiosk,kioskDeviceLabel:'Market tablet'})).status).toBe(200);
         const description=await responseJson(await site.call('/subscribe/info'));
@@ -105,7 +107,7 @@ export async function confirmationAllowanceJourney(site:ResubscribeSite,browser:
         expect(submitted.disclosure).toBe(description.disclosure);
         expect(tokens.has(submitted['cf-turnstile-response'])).toBe(false);
         tokens.add(submitted['cf-turnstile-response']);
-        await expect(page.getByRole('status')).toContainText('Request received');
+        await expect(page.getByRole('status')).toContainText(/Request received.*check your spam folder, then write to /);
         if(index===0||index===3)await responseScreens(page,info,`${label}-${index===3?'exhausted':'admitted'}`);
         await page.clock.resume();
         await expectEmailStatus(site,email,'unsubscribed');
@@ -117,7 +119,11 @@ export async function confirmationAllowanceJourney(site:ResubscribeSite,browser:
         expect(after.requests.every(row=>row.status==='sent')).toBe(true);
         expect(after.handoffs.map(row=>row.id)).toEqual(after.confirmations.map(row=>row.id));
         expect(after.handoffs).toHaveLength(Math.min(index+1,3));
-        for(const row of after.requests)expect(Math.floor(row.created_at/86400000)).toBe(counter[0].window);
+        // The hours moved above do not count: each request spent the allowance of the UTC day it was really made.
+        for(const row of after.requests) {
+          if(!requested.has(row.id))requested.set(row.id,row.created_at);
+          expect(Math.floor(requested.get(row.id)!/86400000)).toBe(counter[0].window);
+        }
         const detail=await contactDetail(site,id);
         if(index<3) {
           expect(after.evidence.length).toBe(before.evidence.length+1);

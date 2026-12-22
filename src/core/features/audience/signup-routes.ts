@@ -3,6 +3,7 @@ import { readCapped } from '@/core/api/read-capped';
 import { signupReferral } from './referral-attribution';
 import { loadNewsletterFirstContent } from './first-content';
 import {loadOptInMode} from './opt-in-modes';
+import {publicReplyAddress} from './public-contact';
 import {signupCapacity} from './signup-capacity';
 import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
@@ -24,7 +25,7 @@ import { senderIdentitySchema } from '@/core/features/settings/sender-validation
 const signupsNotOpen = 'This newsletter is not taking signups yet. Please try again soon.';
 import { campaignAssetKey, mediaPath } from '@/core/features/campaign-assets/limits';
 import { landingPath, landingSlug, type LandingPage } from './landing-pages/model';
-import { findPublishedLandingPage } from './landing-pages/repository';
+import { findPublishedLandingPage, heldLandingPages } from './landing-pages/repository';
 import { downloadLandingFile, landingReadAllowed } from './landing-pages/public';
 import { signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relaySubscriberCheck, relayPlainAddress } from './signup-security';
 import { activeSignupGuide } from './signup-guides';
@@ -42,9 +43,9 @@ export async function loadSignupDescription(platform: Platform, {settings, popup
   popup?: boolean;
   includeGuide?: boolean;
 } = {}) {
-  const [loadedSettings, first] = await Promise.all([
+  const [loadedSettings, first, replyAddress] = await Promise.all([
     settings ? Promise.resolve(settings) : loadSignupSettings(platform),
-    loadNewsletterFirstContent(platform.database.$client),
+    loadNewsletterFirstContent(platform.database.$client), publicReplyAddress(platform),
   ]);
   settings = loadedSettings;
   const description:ReturnType<typeof signupDescription>&{turnstileAction?:'subscribe'}=signupDescription(platform,settings.frequencyDisclosure);
@@ -55,16 +56,16 @@ export async function loadSignupDescription(platform: Platform, {settings, popup
   else if (!challengeEnabled) delete description.turnstileSiteKey;
   const kioskEnabled = !popup && settings.kioskEnabled;
   const guide = includeGuide && !popup && !kioskEnabled && !relayKey ? await activeSignupGuide(platform.database.$client) : null;
-  return {...description,listName:first?.listName,guide,sms:popup ? undefined : description.sms,challengeEnabled,kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,
+  return {...description,...(replyAddress ? {replyAddress} : {}),listName:first?.listName,guide,sms:popup ? undefined : description.sms,challengeEnabled,kioskEnabled,kioskDeviceLabel:settings.kioskDeviceLabel,
     disclosure:kioskEnabled ? JSON.stringify({disclosure:description.disclosure,kiosk:true,deviceLabel:settings.kioskDeviceLabel})
       : popup ? JSON.stringify({disclosure:description.disclosure,popup:true}) : guide ? JSON.stringify({disclosure:description.disclosure,guideId:guide.id}) : description.disclosure};
 }
 async function landingSignupDescription(platform: Platform, page: LandingPage) {
-  const settings = await loadSignupSettings(platform);
+  const [settings, replyAddress] = await Promise.all([loadSignupSettings(platform), publicReplyAddress(platform)]);
   const { sms: _sms, turnstileSiteKey, ...description } = signupDescription(platform,settings.frequencyDisclosure);
   const relayKey = relaySubscribeSiteKey(platform);
   return {
-    ...description,
+    ...description, ...(replyAddress ? {replyAddress} : {}),
     disclosure: JSON.stringify({ disclosure: description.disclosure, landingPage: page.id, ...(page.id.startsWith('form_') ? {publishedAt:page.publishedAt} : {}) }),
     kioskEnabled: false,
     kioskDeviceLabel: '',
@@ -130,6 +131,12 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     await next();
   });
   const missing = (context: Context) => context.json({error:'not_found'},404);
+  // A page nobody withdrew says so with a status search engines read as temporary.
+  const closed = async (context: Context, slug: string) => {
+    if (!(await heldLandingPages(db,platform.agentInstallation,slug)).length) return missing(context);
+    context.header('Retry-After','3600');
+    return context.json({error:'page_closed',detail:'This signup page is closed for the moment. Nothing was saved. Please try again later.'},503);
+  };
   const rateLimitedRead = (context: Context) => {
     context.header('Retry-After','60');
     return context.json({error:'rate_limited'},429);
@@ -139,7 +146,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     if (!slug.success) return missing(context);
     if (!await landingReadAllowed(context,platform)) return rateLimitedRead(context);
     const page = await findPublishedLandingPage(db,slug.data,platform.agentInstallation);
-    if (!page) return missing(context);
+    if (!page) return closed(context,slug.data);
     const origin = signupOrigin(platform,context.req.url);
     const image = await platform.blobs.head(campaignAssetKey(page.imageSha256));
     return context.json({
@@ -164,7 +171,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     if (origin && origin !== signupOrigin(platform,context.req.url)) return context.json({error:'invalid_origin'},403);
     const slug = landingSlug.safeParse(context.req.param('slug'));
     const page = slug.success ? await findPublishedLandingPage(db,slug.data,platform.agentInstallation) : null;
-    return page ? capture(context,page) : missing(context);
+    return page ? capture(context,page) : slug.success ? closed(context,slug.data) : missing(context);
   });
 
   async function capture(context: Context, page?: LandingPage) {
@@ -244,7 +251,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     // After an hour, a request whose email certainly never went out no longer stands in for a new one. A waiting email always does.
     // Nothing sends either of them through the relay, so there neither stands in at all.
     const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND (${subscriberCheck?'':"r.created_at>CAST(strftime('%s','now') AS INTEGER)*1000-3600000 OR "}
-        (status!='unsent' AND (status NOT IN (${subscriberCheck?"'failed','deferred'":"'failed'"}) OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation')))) AND
+        (status NOT IN ('unsent','returned') AND (status NOT IN (${subscriberCheck?"'failed','deferred'":"'failed'"}) OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation')))) AND
       (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000))
       ORDER BY status='deferred' DESC LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
     if(prior&&(state!=='resubscribe'||prior.status==='deferred'))return success();
@@ -254,7 +261,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const confirmationRequired=state==='resubscribe'||optIn?.mode!=='single'||Boolean(referral || guide);
     // A relay signup gets its own evidence: a request the relay refused must never stand in for the visitor's next one.
     const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:subscriberCheck?`relay-signup_${ulid()}`:lookupId;
-    const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,levels:capacity.levels});
+    const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,oncePerHour:true,levels:capacity.levels});
     if(reservation.kind==='duplicate')return success();
     if(reservation.kind==='refused'){
       if(reservation.reason==='daily-allowance'){await badAttempt();await refuse('daily-allowance');await service.recordPublicSignupRefusal(email,'Daily confirmation allowance exhausted.');return success();}
@@ -270,11 +277,11 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
         captureIp: ip, ...(subscriberCheck?{subscriberCheck}:{}), consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
         confirmationRequired, referral, signupGuideId: guide?.id, optInPolicy:{mode:optIn,landingPage:page && {id:page.id,publishedAt:page.publishedAt,site:platform.agentInstallation}}, idempotencyKey: evidenceId }, new Date(now), attribution);
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
-      await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
+      await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=? AND status<>'returned'").bind(evidenceId).run();
     } catch (error) {
       if(!subscriberCheck) {
         const outcome=await settleSignupFailure(db,evidenceId,error);
-        if(outcome==='waiting')return success();
+        if(outcome==='waiting'||outcome==='known')return success();
         await refuse('delivery-failed');
         await service.recordPublicSignupRefusal(email,outcome==='unsent'?'The confirmation was refused and not sent. The reader can sign up again after an hour.'
           :'Confirmation delivery could not be established; no automatic retry.');

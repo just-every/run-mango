@@ -6,10 +6,11 @@ import { evaluateAudience } from '../lifecycle/evaluate-audience'
 import { openTrackingSettings } from '../insights/open-tracking'
 import { issueReviewDigest } from '../lifecycle/issue-commitment'
 import type { NewsletterDesk } from './newsletter-desk.ts'
-import { cardWarning, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
+import { localScheduleTime } from '../lifecycle/schedule'
+import { cardLines, cardWarning, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
 
 const changed = () => new ToolRefusal('approval_evidence_changed',
-  'This request failed its revision, audience or authority check. Check any earlier schedule separately.')
+  'This request failed its revision, audience or authority check. It scheduled and sent nothing. Check any earlier schedule separately.')
 const unsupported = () => new ToolRefusal('invalid_arguments',
   'Choose an unscheduled draft with an explicit audience and one fixed email time. Subject tests need mango.issues.delegate. Leave sponsored issues with the owner.')
 
@@ -33,7 +34,7 @@ async function selection(work: NewsletterDesk, delegated: boolean, args: Record<
   if (choice && choice.id !== args.delegation_id) throw changed()
   return { ...(choice ? { delegation_id: choice.id } : {}), delegation_enabled: !choice || (revision.subjectTest ? choice.subjectTests : choice.retrospective),
     retrospective: !!choice?.retrospective,
-    sender_name: revision.senderName,
+    sender_name: revision.senderName, subject: revision.emailSubject,
     subject_test: revision.subjectTest ? testPreview(revision.subjectTest, candidates.length) : null,
     campaign_id: campaignId, revision_id: revisionId, saved_at: revision.updatedAt.getTime(),
     audience_id: draftAudienceId, scheduled_at: step.scheduledAt.toISOString(), send_by: step.sendByAt.toISOString(),
@@ -56,10 +57,11 @@ export async function execution(ctx: ToolContext, tool: string) {
   return row
 }
 
-export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, delegated = false) {
+export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: string, delegated = false) {
   const name = delegated ? 'mango.issues.delegate' : 'mango.issues.schedule'
   // The registry is per request. Delayed approval reclassifies from storage.
-  let selected: Awaited<ReturnType<typeof selection>>
+  let selected: Omit<Awaited<ReturnType<typeof selection>>, 'subject'>, subject: string
+  const clock = (at: string) => localScheduleTime(new Date(at), zone).replace('T', ' ')
   return defineTool({
     name,
     title: delegated ? 'Schedule a delegated email or subject test' : 'Approve and schedule a reviewed newsletter issue',
@@ -91,13 +93,17 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, delega
     },
     async classify(args, _ctx, completed) {
       if (completed) return [...completed]
-      selected = await selection(desk(), delegated, args)
+      const { subject: words, ...facts } = await selection(desk(), delegated, args)
+      subject = words
+      selected = facts
       hold(heldNote(await desk().senderCheck(), Date.parse(selected.send_by)))
       return scheduleClasses(selected.campaign_id, selected.recipients)
     },
     summary: async (args, ctx) => ({
       target: { id: selected.revision_id, name: 'Newsletter email' },
-      items: [desk().reviewUrl(selected.campaign_id), `Saved at ${new Date(selected.saved_at).toISOString()}`,
+      items: [desk().reviewUrl(selected.campaign_id),
+        // A subject test lists its subjects below.
+        ...await cardLines(ctx, 'Subject: ', selected.subject_test ? null : subject), `Saved at ${new Date(selected.saved_at).toISOString()}`,
         `${selected.recipients} eligible readers in ${selected.audience_id}`,
         ...(delegated ? [`Delegation ${selected.delegation_id}. Review ${selected.retrospective ? 'does not delay delivery' : 'holds delivery until marked'}.`] : []),
         ...(selected.subject_test ? [
@@ -107,7 +113,7 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, delega
             `Variant ${index}${index === selected.subject_test!.defaultVariant ? ' (default)' : ''} — ${subject}`),
         ] : []),
         `Click tracking ${selected.tracking_enabled ? 'on' : 'off'}, open estimates ${selected.open_tracking_enabled ? 'on' : 'off'}`,
-        `Send at ${selected.scheduled_at} by ${selected.send_by}`,
+        ...await cardLines(ctx, 'Send at ', `${clock(selected.scheduled_at)} and no later than ${clock(selected.send_by)}, ${zone} time`),
         ...await cardWarning(ctx, desk().senderCheck, Date.parse(selected.send_by)), `Review ${args.review_digest}`],
     }),
     async run(args, ctx) {

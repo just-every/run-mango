@@ -99,8 +99,13 @@ export async function dispatchDocuments(
   }
   const {default: start} = path === '/setup' || path === '/app' || path.startsWith('/app/')
     ? await import('./private-server') : await import('@tanstack/react-start/server-entry');
+  let closed = false;
   const response = await requestPlatform.run(platform, () => requestApi.run(
-    async path => hono.fetch(new Request(new URL(path, url), {headers: request.headers}), environment, executionContext),
+    async path => {
+      const read = await hono.fetch(new Request(new URL(path, url), {headers: request.headers}), environment, executionContext);
+      closed ||= landing && read.status === 503;
+      return read;
+    },
     () => admission ? documentAdmission.run(admission, () => start.fetch(request)) : start.fetch(request),
   ));
   const headers = new Headers(response.headers);
@@ -113,5 +118,7 @@ export async function dispatchDocuments(
   if (landing) headers.set('Referrer-Policy', 'no-referrer');
   if (landing || path === '/subscribe' || path === '/archive' || path.startsWith('/archive/')) headers.set('Cache-Control', 'no-store');
   headers.set('Content-Security-Policy', `frame-src 'self' ${frameOrigin} ${(landing || path === '/subscribe') && platform.config.signupTurnstile ? 'https://challenges.cloudflare.com' : ''}; ${ancestors}object-src 'none'; base-uri 'self'`);
+  // Start renders a page it could read with 200. A closed signup page must say it is temporary, or search engines drop or index it.
+  if (closed) return new Response(response.body, {status: 503, headers});
   return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
 }

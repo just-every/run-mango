@@ -151,6 +151,28 @@ test('[FORM-001][FORM-004][FORM-005] from zero to affirmative signup, withdrawal
     expect((await other.info()).page.imageUrl).toBe(original.page.imageUrl)
     expect((await site.request(original.page.imageUrl)).status).toBe(200)
     expect(await handoffs()).toBe(3)
+    expect((await other.page()).status).toBe(200)
+    // One mail is refused for good and one answer is lost. The visitor reads the same as anyone; the agent reads both apart.
+    const open = await other.info()
+    expect(open.info.replyAddress).toBe('reply@example.test')
+    const mail = async () => {
+      const { forms, confirmation_mail } = await site.tool('mango.forms.report',{},'forms:read')
+      expect(forms.map(form => form.refusals)).toEqual([0,0])
+      expect(JSON.stringify(confirmation_mail)).not.toContain('@')
+      return confirmation_mail
+    }
+    expect(await mail()).toEqual({failed:0,outcome_unknown:0,waiting:0,next:[]})
+    site.edge.behavior.refuse('refused@example.test',400,1)
+    site.edge.loseResponseFor('lost@example.test')
+    for (const email of ['refused@example.test','lost@example.test','lost@example.test']) {
+      await site.waitForHandoff()
+      expect(await other.submit(email,open.info.disclosure)).toBe(202)
+    }
+    const lost = site.edge.sends.filter(send => send.to === 'lost@example.test')
+    expect(lost).toHaveLength(1)
+    expect(await mail()).toMatchObject({failed:1,outcome_unknown:1,waiting:0,next:[expect.stringContaining('failed:'),expect.stringContaining('outcome_unknown:')]})
+    await site.notify(lost[0],['delivered'])
+    expect(await mail()).toMatchObject({failed:1,outcome_unknown:0,next:[expect.stringContaining('failed:')]})
     expect((await site.api('/api/settings/opt-in')).points).toContainEqual(expect.objectContaining({point:'hosted',mode:'single'}))
     expect(site.marketing().length).toBe(0)
   })

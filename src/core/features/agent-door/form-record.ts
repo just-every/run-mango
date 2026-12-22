@@ -10,7 +10,7 @@ export const revisionId = { type: 'string', pattern: '^[A-Z0-9]{26}$' }
 export const slug = { type: 'string', maxLength: 70, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
 export const standard = () => [{ class: 'standard' as const, facts: { measure: 1 } }]
 export const changed = () => new ToolRefusal('approval_evidence_changed',
-  'The form, publication or authority changed. Check your newsletter form with mango.forms.review before any new action.')
+  'The form, publication or authority changed. This attempt changed no page and sent nothing. Check your newsletter form with mango.forms.review before any new action.')
 export const invalid = (message: string) => new ToolRefusal('invalid_arguments', message)
 
 type RecordRow = {

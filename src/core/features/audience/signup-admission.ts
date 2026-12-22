@@ -2,7 +2,7 @@ import {databaseNow,type CapacityLevels} from './signup-capacity';
 import type {SignupRefusalReason} from './signup-refusals';
 
 type Counter={key:string;seconds:number;limit:number;reason:SignupRefusalReason};
-type Input={id:string;destinationHash:string;networkKey:string;kiosk:boolean;challenged:boolean;confirmation:boolean;destinationCounterKey?:string;levels:CapacityLevels};
+type Input={id:string;destinationHash:string;networkKey:string;kiosk:boolean;challenged:boolean;confirmation:boolean;destinationCounterKey?:string;oncePerHour?:boolean;levels:CapacityLevels};
 
 /** The unique request claim and all accepted counters are one D1 transaction.
  * Duplicate losers never reserve capacity; no provider work precedes this claim. */
@@ -30,17 +30,28 @@ export async function signupCapacityRefusal(db:D1Database,input:Input){
   }
 }
 
+/** An address's request of the last hour whose confirmation went out, may have gone out or is about to. Binds the
+ * destination hash. A request that certainly sent nothing, was confirmed or lost its link to a later opt-out is over. */
+const openRequest=`EXISTS(SELECT 1 FROM audience_signup_requests r LEFT JOIN consent_confirmations c ON c.consent_evidence_id=r.id
+  WHERE r.destination_hash=? AND r.created_at>${databaseNow}-3600000 AND r.status NOT IN ('unsent','returned','duplicate')
+    AND (r.status NOT IN ('failed','deferred') OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation'))
+    AND (c.id IS NULL OR (c.confirmed_at IS NULL AND c.expires_at>${databaseNow}))
+    AND NOT EXISTS(SELECT 1 FROM consent_evidence e JOIN contact_email_addresses a ON a.email=e.destination
+      WHERE e.id=r.id AND a.channel_status='unsubscribed' AND a.channel_status_at>=e.occurred_at))`;
+
 export async function admitSignup(db:D1Database,input:Input) {
   const counters=counterPlan(input);
   const window=(seconds:number)=>`CAST((${databaseNow})/${seconds*1000} AS INTEGER)`;
   const available=counters.map(c=>`NOT EXISTS(SELECT 1 FROM oa_limits WHERE key=? AND (window>${window(c.seconds)} OR (window=${window(c.seconds)} AND count>=?)))`).join(' AND ');
   const values=counters.flatMap(c=>[c.key,c.limit]);
+  // Checked inside the claim, so two requests at the same moment cannot both pass.
+  const open=input.oncePerHour?openRequest:'0',openValues=input.oncePerHour?[input.destinationHash]:[];
   const results=await db.batch([
     // Capture the rejection observation before reservation changes the counts.
-    db.prepare(`SELECT EXISTS(SELECT 1 FROM audience_signup_requests WHERE id=?) AS duplicate,${databaseNow} AS now,${counters.map((c,i)=>`EXISTS(SELECT 1 FROM oa_limits WHERE key=? AND (window>${window(c.seconds)} OR (window=${window(c.seconds)} AND count>=?))) AS blocked${i}`).join(',')}`).bind(input.id,...values),
+    db.prepare(`SELECT EXISTS(SELECT 1 FROM audience_signup_requests WHERE id=?) OR ${open} AS duplicate,${databaseNow} AS now,${counters.map((c,i)=>`EXISTS(SELECT 1 FROM oa_limits WHERE key=? AND (window>${window(c.seconds)} OR (window=${window(c.seconds)} AND count>=?))) AS blocked${i}`).join(',')}`).bind(input.id,...openValues,...values),
     db.prepare(`INSERT INTO audience_signup_requests(id,destination_hash,status,created_at)
-      SELECT ?,?,'reserved',${databaseNow} WHERE ${available} ON CONFLICT(id) DO NOTHING RETURNING created_at`)
-      .bind(input.id,input.destinationHash,...values),
+      SELECT ?,?,'reserved',${databaseNow} WHERE NOT ${open} AND ${available} ON CONFLICT(id) DO NOTHING RETURNING created_at`)
+      .bind(input.id,input.destinationHash,...openValues,...values),
     ...counters.map(c=>db.prepare(`INSERT INTO oa_limits(key,window,count)
       SELECT ?,CAST(created_at/${c.seconds*1000} AS INTEGER),1 FROM audience_signup_requests WHERE id=? AND status='reserved'
       ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN oa_limits.window=excluded.window THEN oa_limits.count+1 ELSE 1 END`)
