@@ -2,8 +2,10 @@ import { test, expect } from '@playwright/test'
 import { error, fresh, newsletter } from './agent-newsletter'
 
 import { advance, control, enable, preview, report, save, start } from './welcome'
+import { trialAndWinBack } from './customer-flows'
 
-test('[FLOW-008][FLOW-010] a new confirmation receives both saved messages once across restart and duplicate events',async () => {
+test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a cancelled customer each receive their saved messages once across restart and duplicate events',async () => {
+  await test.step('a trial and a cancelled customer',trialAndWinBack)
   await newsletter(['existing@example.test'],async site=>{
     await enable(site)
     const draft = await save(site)

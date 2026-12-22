@@ -239,7 +239,7 @@ export function createCampaignLifecycleRepository(database: Database) {
       openTracking: {enabled:boolean;generation:number};
       agent?: IssueCommitment;
       // Each node's native approval joins the same transaction as activation.
-      welcome?: {flowId: string; batch: D1PreparedStatement[]};
+      welcome?: {flowId: string; runs: 'welcome_runs' | 'customer_flow_runs'; batch: D1PreparedStatement[]};
       installation?: Platform['agentInstallation'];
       operatorId: string;
       reviewedAt?: number;
@@ -310,7 +310,7 @@ export function createCampaignLifecycleRepository(database: Database) {
                AND ${needsSms?providerHoldGuard('mobile-message','r',"'sms'"):'1'}
                AND (c.proposal_id IS NULL OR EXISTS (SELECT 1 FROM proposals p WHERE p.id=c.proposal_id AND p.state='proposed' AND p.send_by_at>?))
                AND ${input.welcome ? `${savedSenderRevisionGuard('r')} AND NOT ${approvalPolicyEnabled}
-                 AND EXISTS(SELECT 1 FROM welcome_runs WHERE revision_id=? AND decision_id=? AND state='live')`
+                 AND EXISTS(SELECT 1 FROM ${input.welcome.runs} WHERE revision_id=? AND decision_id=? AND state='live')`
                  : agent ? scheduleGuard : '1'}
            )
            ON CONFLICT(idempotency_key) DO NOTHING`,

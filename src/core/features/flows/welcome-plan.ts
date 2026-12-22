@@ -11,7 +11,8 @@ import { digestJson } from '../lifecycle/digest'
 import { runApprovalChecks } from '../lifecycle/checks'
 import type { LifecycleRepository } from '../lifecycle/repository'
 import type { CampaignRevisionSnapshot } from '../lifecycle/types'
-import { graphSchema, validateGraph, type FlowGraph } from './graph'
+import { escapeHtml } from '../campaigns/email-html-policy'
+import { flowDraftLimits, graphSchema, validateGraph, type FlowGraph } from './graph'
 import { readDraft } from './drafts'
 import { flowStarters } from './starters'
 import { welcomeSettings } from './welcome-settings'
@@ -22,22 +23,28 @@ export const windowMs = 6 * 3600000
 
 // Interpret the saved edges, never array order or a human label. Other
 // native and imported graphs remain editable but cannot run through here.
-function emails(graph: FlowGraph) {
-  if (graph.trigger !== flowStarters[0].graph.trigger || graph.goalEvent || graph.relevanceDays
+// A customer flow uses the same line, may wait before its first message and
+// up to a year between messages, and ends each message with the owner's sentence.
+export function emails(graph: FlowGraph, footer?: string) {
+  const customer = graph.customer
+  if ((!customer && graph.trigger !== flowStarters[0].graph.trigger) || graph.goalEvent || graph.relevanceDays
     || validateGraph(graph).length) return
+  const longest = customer ? flowDraftLimits.delayHours : 168
   const nodes = new Map(graph.nodes.map(node => [node.id,node]))
   let node = graph.nodes.find(n => n.kind === 'trigger')
   const result = []
   while (node && node.next.length === 1 && result.length < 4) {
     let delay = 0
     node = nodes.get(node.next[0])
-    if (result.length) {
-      if (node?.kind !== 'delay' || !node.delayHours || node.delayHours < 24 || node.delayHours > 168) return
+    if (result.length || (customer && node?.kind === 'delay')) {
+      if (node?.kind !== 'delay' || !node.delayHours || (result.length && node.delayHours < 24) || node.delayHours > longest) return
       delay = node.delayHours
       node = node.next.length === 1 ? nodes.get(node.next[0]) : undefined
     }
     if (node?.kind !== 'email' || !node.email) return
-    const { subject, preheader, html, text } = node.email
+    const { subject, preheader } = node.email
+    const html = footer ? `${node.email.html}<p>${escapeHtml(footer)}</p>` : node.email.html
+    const text = footer && node.email.text.trim() ? `${node.email.text}\n\n${footer}` : node.email.text
     if (/[\r\n]/.test(subject + preheader) || preheader.length > 250 || html.includes('data-mango-catalog')) return
     const content = normalizeAuthoredContent({ emailBody: html })
     if ((content.links?.length ?? 0) > 20) return
@@ -54,7 +61,7 @@ export async function welcomePlan(platform: Platform, id: string, contacts: numb
   const saved = await readDraft(db,id)
   if (!saved) return
   const graph = graphSchema.safeParse(JSON.parse(saved.graph_json))
-  if (!graph.success) return
+  if (!graph.success || graph.data.customer) return
   let messages
   try { messages = emails(graph.data) } catch { return }
   if (!messages) return
@@ -83,12 +90,15 @@ export async function welcomePlan(platform: Platform, id: string, contacts: numb
   const review = { revision_id:id, max_contacts:contacts, tracking_enabled:clicks, version,
     review_digest:await digestJson([digest,version]) }
   return { saved, name:graph.data.name, messages, sender, opens, analytics, dormancy, settings, blockers, digest,
-    exposure, amount, review, provider:settings.provider }
+    exposure, amount, review, provider:settings.provider,
+    step:{ category:'newsletter', audience:'New confirmed newsletter signup', why:'Welcome after confirmation or prior handoff', windowMs } }
 }
 export type WelcomePlan = NonNullable<Awaited<ReturnType<typeof welcomePlan>>>
 
-export async function checkWelcome(plan: WelcomePlan, platform: Platform, repository: LifecycleRepository) {
-  const { sender, messages, review } = plan
+/** Both kinds of flow freeze and check each message the same way. */
+export type CheckedPlan = Pick<WelcomePlan,'name'|'sender'|'messages'|'review'|'dormancy'|'analytics'|'step'>
+export async function checkWelcome(plan: CheckedPlan, platform: Platform, repository: LifecycleRepository) {
+  const { sender, messages, review, step } = plan
   const now = new Date()
   const nodes = []
   for (const [index, message] of messages.entries()) {
@@ -99,14 +109,14 @@ export async function checkWelcome(plan: WelcomePlan, platform: Platform, reposi
         id, campaignId, version:1, name:plan.name + ' · ' + (index+1), state:'draft',
         emailSubject:message.subject, preheader:message.preheader, emailBody:message.html, emailText:message.text,
         fromEmail:sender.fromEmail, senderName:sender.displayName, physicalAddress:sender.physicalAddress,
-        replyToEmail:sender.replyToEmail, smsBody:'', smsSender:'', messageCategory:'newsletter',
-        audienceRule:'New confirmed newsletter signup', inclusionRuleJson:newsletterInclusionRuleJson,
+        replyToEmail:sender.replyToEmail, smsBody:'', smsSender:'', messageCategory:step.category,
+        audienceRule:step.audience, inclusionRuleJson:newsletterInclusionRuleJson,
         exclusionRulesJson:'[]', sourceTypesJson:'[]', dormancyPolicyJson:JSON.stringify(plan.dormancy),
         utmPolicyJson:JSON.stringify(plan.analytics), trackingEnabled:review.tracking_enabled,
         preferenceLinkEnabled:true, lastEditorOperatorId:null, updatedAt:now,
       },
       steps:[{id:crypto.randomUUID(),sequence:1,timezone:'UTC',channel:'email',scheduleMode:'fixed',
-        scheduledAt:now,sendByAt:new Date(+now+windowMs),whyThisTime:'Welcome after confirmation or prior handoff'}],
+        scheduledAt:now,sendByAt:new Date(+now+step.windowMs),whyThisTime:step.why}],
       links:message.links.map((link,i) => ({...link,id:crypto.randomUUID(),sequence:i+1})),
     }
     const checked = await runApprovalChecks({snapshot, candidates:[], platform, repository, now, recipientLocalSchedule:new Map()})

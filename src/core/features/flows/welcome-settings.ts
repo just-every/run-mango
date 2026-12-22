@@ -8,7 +8,7 @@ import { sha256 } from '../lifecycle/digest'
 import { latestWelcome } from './welcome-authority'
 import { closeWelcome } from './welcome-control'
 
-const limits = z.object({
+export const limits = z.object({
   maxContacts: z.number().int().min(1).max(10000),
   dailyAttempts: z.number().int().min(1).max(40000),
   usdCentsPerAttempt: z.number().int().min(0).max(10000),

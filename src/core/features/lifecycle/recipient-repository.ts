@@ -1,5 +1,6 @@
 import {recipientHandoffGuard} from './recipient-handoff-guard';
 import {installationValues} from './schedule-authority';
+import {flowRunning} from './flow-revisions';
 import type {Platform} from '@/core/shared/platform';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
 import type { SenderLease } from '@/core/features/sender-verification/types';
@@ -156,8 +157,7 @@ export function createRecipientLifecycleRepository(database: Database) {
       if (Number(pending?.count ?? 0) > 0) return false;
       await client.prepare(
         `UPDATE step_dispatches SET state = 'completed', completed_at = ?, estimated_completion_at=NULL, updated_at = ? WHERE step_id = ?
-          AND NOT EXISTS (SELECT 1 FROM welcome_nodes n JOIN welcome_runs w ON w.revision_id=n.flow_id
-            WHERE n.revision_id=step_dispatches.revision_id AND w.state<>'retired')`,
+          AND NOT ${flowRunning('step_dispatches.revision_id')}`,
       ).bind(now.getTime(), now.getTime(), stepId).run();
       return true;
     },
@@ -170,8 +170,7 @@ export function createRecipientLifecycleRepository(database: Database) {
           terminal_at=?,next_attempt_at=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=?
           WHERE transport_disposition='queued' AND send_by_at<=?`).bind(now.getTime(),now.getTime(),now.getTime()),
         client.prepare(`UPDATE step_dispatches SET state='completed',completed_at=?,estimated_completion_at=NULL,updated_at=?
-          WHERE state='dispatching' AND NOT EXISTS(SELECT 1 FROM welcome_nodes n JOIN welcome_runs w
-            ON w.revision_id=n.flow_id WHERE n.revision_id=step_dispatches.revision_id AND w.state<>'retired')
+          WHERE state='dispatching' AND NOT ${flowRunning('step_dispatches.revision_id')}
             AND NOT EXISTS(SELECT 1 FROM recipient_steps r WHERE r.step_id=step_dispatches.step_id
             AND r.transport_disposition IN ('queued','handoff-unknown'))`).bind(now.getTime(),now.getTime()),
       ]);
@@ -296,11 +295,14 @@ export function createRecipientLifecycleRepository(database: Database) {
       ).bind(provider ?? null, providerCredentialDigest??null, now.getTime(),now.getTime(),lookupWindowMs??0,now.getTime()+(lookupWindowMs??0),now.getTime()+(lookupWindowMs??0),provider ?? null, now.getTime(),
         id, leaseToken, now.getTime(), now.getTime(), now.getTime(), emailFrequencyWindowMs,
         requestJson ?? null, ...(senderLease ? leaseValues(senderLease, Date.now()) : []),
-        ...installationValues(installation), ...installationValues(installation), provider??null, providerCredentialDigest??null,sourceGeneration??null,destinationHash)];
+        ...installationValues(installation),
+        // The welcome guard, then the customer guard, each bind the same live connection.
+        ...installationValues(installation), provider??null, providerCredentialDigest??null,
+        ...installationValues(installation), provider??null, providerCredentialDigest??null,sourceGeneration??null,destinationHash)];
       if (senderLease) statements.push(associationStatement(client, senderLease, 'handoff', id, leaseToken, now.getTime(),
         'changes() = 1', []));
       const results = await client.batch(statements);
-      // D1 meta.changes also counts the welcome daily reservation trigger.
+      // D1 meta.changes also counts the flows' daily reservation triggers.
       return results[0].results.length === 1;
     },
 

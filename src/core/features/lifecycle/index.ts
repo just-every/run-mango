@@ -1,4 +1,5 @@
 import {scheduleWelcome} from '../flows/welcome-scheduler';
+import {scheduleCustomerFlows} from '../flows/customer-scheduler';
 import {advanceBulkJob,sweepBulkJobs} from '@/core/features/audience/bulk/jobs';
 import {advisorySizeOptions} from './advisory-size-options';
 import {expireAttestations} from '../move-in/incumbent-attestation';
@@ -90,6 +91,7 @@ export async function runLifecycleCron(_event: unknown, runtime: LifecycleRuntim
   return withErasureWriteFence(runtime.platform.database.$client,async()=>{
   const now = new Date();
   await scheduleWelcome(runtime.platform,now.getTime());
+  await scheduleCustomerFlows(runtime.platform,now.getTime());
   await repository.expireDueRecipients(now);
   await expireAttestations(runtime.platform.database.$client,now.getTime());
   // Dispatch due steps before optional source synchronization and reconciliation.

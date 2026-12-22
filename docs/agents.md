@@ -4,7 +4,8 @@ Pair Mango through your Business as the installation owner. Connect your agent
 to `/mcp` on your Mango installation using its Business-issued credential, with
 only the scopes of the tools it needs. Scheduling an issue requires a separate
 `campaigns:send` or `campaigns:delegate` grant. A [welcome series](#manage-a-welcome-series)
-requires its own flow scopes and owner limits. Draft access alone cannot schedule mail.
+requires its own flow scopes and owner limits. To write to customers because of
+what they did, see [customer flows](#write-to-a-customer-because-of-an-event-or-a-date). Draft access alone cannot schedule mail.
 The endpoint returns HTTP 401 and a
 protected-resource metadata challenge until the client presents a valid
 credential. Review grants, policy and the audit trail at `/agents` while signed
@@ -94,11 +95,12 @@ delegated path for an eligible issue.
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
 | `mango.forms.measure` | `forms:measure` | Read only | standard | FORM-005, REPORT-005, SURFACE-007 |
 | `mango.forms.unpublish` | `forms:unpublish` | Retires the exact public page | live | FORM-004, SURFACE-006 |
-| `mango.flows.draft` | `flows:write` | Save a native welcome draft | standard | FLOW-001, FLOW-012, FLOW-015, SURFACE-002 |
-| `mango.flows.preview` | `flows:read` | Check one saved revision | standard | FLOW-008, MSG-007, SURFACE-007 |
-| `mango.flows.activate` | `flows:activate` | Activate or resume a bounded welcome | commitment, external, live, money | FLOW-008, FLOW-009, SURFACE-005, SURFACE-006 |
+| `mango.flows.options` | `flows:read` | See triggers, dates and owner reasons | standard | FLOW-002, SURFACE-002, SURFACE-007 |
+| `mango.flows.draft` | `flows:write` | Save a welcome or customer flow draft | standard | FLOW-001, FLOW-002, FLOW-004, FLOW-007, FLOW-012, FLOW-015, SURFACE-002 |
+| `mango.flows.preview` | `flows:read` | Check one saved revision and who would get it | standard, sensitive | FLOW-008, MSG-007, SURFACE-007 |
+| `mango.flows.activate` | `flows:activate` | Activate or resume a bounded welcome or customer flow | commitment, external, live, money | FLOW-008, FLOW-009, SURFACE-005, SURFACE-006 |
 | `mango.flows.report` | `flows:read` | Reconcile counts | standard | FLOW-010, FLOW-013, SURFACE-007 |
-| `mango.flows.pause` | `flows:pause` | Pause or retire your series | live | FLOW-011, SURFACE-006 |
+| `mango.flows.pause` | `flows:pause` | Pause or retire your series or flow | live | FLOW-011, SURFACE-006 |
 | `mango.switchon.record` | `campaigns:write` | Records what you would have sent, never sends it | standard | CAMP-002, SURFACE-002 |
 | `mango.switchon.load` | `campaigns:write` | Loads past sends made outside Mango for comparison | standard | CAMP-002, SURFACE-002 |
 | `mango.switchon.read` | `campaigns:read` | Read only | standard | CAMP-002, SURFACE-007 |
@@ -792,6 +794,7 @@ retrospective review.
    and `tracking_enabled: false`. Read the copy, waits, per-email blockers,
    open estimates, analytics tags, price, limits and advisory `authority`.
    The preview reserves nothing. Do not proceed if a blocker remains.
+   `to_resolve` explains each blocker, who can clear it and where.
    No address or subscriber link is needed.
 
    For this example, two emails to four new readers reserve eight external
@@ -853,6 +856,119 @@ Even a local pacing deferral can consume a daily attempt. Stop, revocation,
 expired authority or a changed policy holds future work. The owner can
 withdraw and retire the series from Flows. Neither pause nor retirement can
 recall a handoff already in progress.
+
+## Write to a customer because of an event or a date
+
+A customer flow writes to people your company already deals with. It starts
+from a recorded event (`trial.started`, `trial.ending`, `job.completed`,
+`subscription.canceled`, or another event already recorded here) or from a
+date held on the contact, such as eleven months after `last_service`. It is
+separate from the newsletter: nobody joins it, and no newsletter consent is
+needed or created. Request `flows:write flows:read flows:activate flows:pause`.
+
+### What only the owner can do
+
+The owner opens **Flows → Reasons to write to customers** once and records:
+
+- why the company may write to these people, in the owner's own words
+- who it covers and which events or dates may start a flow
+- one sentence that every message shows the reader
+- the kind of message, the people per flow, the attempts per UTC day and the
+  highest price per attempt. Zero attests a no-charge connection.
+
+An agent can read a reason and rely on it. It cannot record, edit or widen one.
+
+| Who is stopped | Marketing to an existing customer | Service message about something they bought |
+| --- | --- | --- |
+| Suppressed, bounced, complained, erased | Always | Always |
+| Unsubscribed from any customer message | Always | Always |
+| Opt-out recorded by the operator | Always | Always |
+| Newsletter unsubscribe | Always | Only when made after the event the message is about |
+| Newsletter topic opt-out, pause or holdout | Always | No |
+
+A reminder to buy again, an offer or a win-back is marketing. The owner picks
+service only where the law allows a message about something the person bought
+even after a newsletter opt-out. The preview, the owner page and the message
+itself then say that it reaches people who left the newsletter. Both kinds
+carry the newsletter's unsubscribe link and one-click header.
+
+### Work through one flow
+
+1. Call `mango.flows.options` with `{}`. It lists the supported events with
+   the people recorded for each, the date properties, the owner's reasons with
+   their limits, and flows already running. If `reasons` is empty, `next` holds
+   the request to pass to the owner.
+
+2. Call `mango.flows.draft` with a fresh `idempotency_key`. For the last days
+   of a 14-day trial:
+
+   ```json
+   {
+     "name": "Last days of the trial",
+     "trigger": "trial.started",
+     "goal_event": "subscription.created",
+     "messages": [
+       {"delay_hours":264,"subject":"Three days left","preheader":"Your trial","html":"<p>Hello {{displayName | fallback: there}}.</p>"},
+       {"delay_hours":48,"subject":"Last day","preheader":"Your trial","html":"<p>Your trial ends today.</p>"}
+     ]
+   }
+   ```
+
+   The first `delay_hours` counts from the event. Each later one counts from
+   the message before it and is at least 24. Any wait may be up to 8760 hours,
+   a year. For a yearly reminder replace `trigger` with
+   `"date_trigger":{"property":"last_service","months":11,"hour_utc":15}`.
+   A date moved past the end of a month falls on its last day.
+
+   `goal_event` is required: once it is recorded, the person gets nothing
+   more. `goal_lookback_days` also counts a goal recorded that long before the
+   trigger, for example 14 with `trial.ending`. `send_within_hours` (default
+   48) drops a message that could not go out in time. `enroll_days` (default
+   365, at most 730) is how long new events can start the flow. Pass
+   `reason_id` when more than one reason covers the trigger. An unsupported
+   trigger is refused and the supported ones are named. To replace a draft,
+   pass `previous_id` with its `draft_stamp`.
+
+3. Call `mango.flows.preview` with `revision_id`, `max_contacts` and
+   `tracking_enabled`. Read `who` for the people the trigger names now, how
+   many would get it, how many would not by reason, and the first messages per
+   day. `complete` is false when there were too many people to check. Read
+   `reason`, `permission`, `timing`, `stops_on`, `advisories` and the message
+   text. `to_resolve` says what each blocker means, who can clear it and where.
+   `include_people: true` adds up to 50 opaque contact IDs with each outcome.
+   It is a sensitive read under company policy and returns no address.
+
+4. Copy `activation` unchanged to `mango.flows.activate` with a fresh key.
+   Company policy decides as it does for a welcome: act, wait for approval or
+   wait for review. Several customer flows can run at once. A newer draft does
+   not change a running flow.
+
+5. Call `mango.flows.report` with `revision_id` for sends, exits by reason,
+   people not started yet and the owner reason the sends rest on. Call
+   `mango.flows.pause` with the reported `version` to pause or retire. To
+   resume, preview and activate the same revision again.
+
+### What to expect
+
+- A message already due before activation is never sent. Importing years of
+  old events starts only the people whose first message is still ahead.
+- Each person enters a flow once and gets each message at most once. A
+  repeated or older event changes nothing. When a newer event of the same name
+  or a changed date moves the start by a day or more, the rest of that
+  person's old path ends as `trigger-no-longer-true`. To write again the next
+  year, activate a new flow. It skips anyone already written to about the
+  same event.
+- Everything is checked again just before each message: the goal, a reply, the
+  event or date, the reason, permission, limits and Stop.
+- Mango cannot read a mailbox. A reply stops the flow only when your inbox or
+  help desk records an `email.replied` event for that contact. The same is
+  true of the goal: record it promptly.
+- One marketing email per person per 24 hours is shared with the newsletter.
+  A customer message waits for the gap and is dropped if its window ends first.
+- Pause and Stop hold what is waiting. Windows keep running, so a message held
+  past its window is dropped and not sent later.
+- Withdrawing a reason stops its flows for good. A changed mail provider holds
+  them until the owner confirms the connection beside the reason.
 
 ## Draft for a signup source
 

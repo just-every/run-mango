@@ -138,4 +138,6 @@ export const contactErasureTables:ErasureTable[]=[
   ...['switchon_proposals','switchon_needs','switchon_loads','switchon_messages'].map(table=>({table,literal:true,mode:'redact' as const})),
   ...['switchon_people','switchon_copies'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
   {table:'agent_door_approvals',where:s=>({sql:"json_extract(saved,'$.tool')='mango.switchon.load' AND EXISTS(SELECT 1 FROM json_each(?) WHERE instr(lower(saved),lower(value))>0)",params:[JSON.stringify(s.emails)]})},
+  // The owner's own words can name a person. Flow runs and usage hold none.
+  {table:'customer_reasons',literal:true,mode:'redact'},
 ];
