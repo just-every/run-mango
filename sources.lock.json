@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "docs/approval-and-sending.md": {
-      "sha256": "ba0cd2f684908106141ac0b2559f4cd025e53dec9ee90bc71b53351db5edc384",
+      "sha256": "e097e016598aabbe09c32780a3828d401d75d26102ebddca5381f89098034284",
       "executable": false
     },
     "docs/backup-and-export.md": {
@@ -3304,7 +3304,7 @@
       "executable": false
     },
     "src/core/app/client/styles/tables.css": {
-      "sha256": "1ff64c55394710206203851ef12c132342d84be039232e92f2ffcd0019f75eb5",
+      "sha256": "2b7bde981987877f783ebf7346755f9846ea741f7d031fa873550965c7f2779d",
       "executable": false
     },
     "src/core/app/client/ui/disclosure.tsx": {
