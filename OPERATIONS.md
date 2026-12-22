@@ -494,6 +494,15 @@ seen on .43 with the same mail code also holds for it:
   Stripe event names the reader's email. Do not merge paying contacts while
   the older version serves.
 
+A request to schedule an issue or publish a sign-up page that was asked on .45
+is refused on .44 with `approval_evidence_changed`, and nothing runs, because
+its page shows words .44 does not write. Ask again there with a new key. The
+other way round the yes counts. Both were run with the built Workers. On .44 a
+sign-up page advises signing up again, a held page answers 404 and neither
+`confirmation_mail` nor `held_signup_pages` is there. .44 leaves a
+confirmation the provider reported as undelivered in place, so that reader can
+sign up again only after 30 days, or on .45.
+
 While .44 serves, new local times are read in `storeTimezone` from its
 `src/ext/config.ts`, not in the zone the owner chose (from its code, not
 run). Letters already timed keep their moment. A reader whose confirmation

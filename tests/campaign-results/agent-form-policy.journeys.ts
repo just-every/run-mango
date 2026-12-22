@@ -55,11 +55,11 @@ test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and c
     const closed = await page()
     expect([closed.status,closed.headers.get('Retry-After')]).toEqual([503,'3600'])
     expect(await closed.text()).toContain('Closed for the moment')
-    const held = async () => {
+    const heldPages = async () => {
       const setup = await site.tool('mango.setup.status',{},'setup:read')
       return [setup.mail.signup_pages,setup.held_signup_pages]
     }
-    expect(await held()).toEqual(['held',[expect.objectContaining({form_id:changed.form_id,slug:create.slug,reason:'policy_changed',
+    expect(await heldPages()).toEqual(['held',[expect.objectContaining({form_id:changed.form_id,slug:create.slug,reason:'policy_changed',
       next:expect.stringContaining('mango.forms.publish')})]])
     await desk.revise(changed,'June at the farm')
     const latest = await review()
@@ -67,7 +67,7 @@ test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and c
     expect(race.filter(answer => answer.result.structuredContent?.published_at).length).toBe(1)
     expect(race.map(error)).toContain('approval_evidence_changed')
     expect((await desk.info()).page.title).toBe(latest.title)
-    expect(await held()).toEqual(['ready',[]])
+    expect(await heldPages()).toEqual(['ready',[]])
     const staff = new FormData()
     for (const [name, value] of Object.entries({slug:'staff-only',template:'event',title:'Staff event',
       description:'A staff page.',privacyUrl:create.privacy_url,imageSha256:latest.image_sha256})) staff.set(name,String(value))

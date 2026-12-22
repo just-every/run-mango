@@ -639,6 +639,10 @@ can remain. A later read cannot reconstruct what the manager knew then.
    the request to put to the owner in `ask_owner`. `sender_check_unknown`
    means the provider or DNS could not be read, so check again before asking.
    `ready` and `configured` describe settings. They never prove delivery.
+   `signup_pages` is `held` when they are complete but a published page of an
+   agent is closed. `held_signup_pages` names each one with its `reason`
+   (`paused`, `policy_changed` or `policy_expired`), what that means (`says`)
+   and the call that brings it back (`next`).
    `mail.sender_check` says whether the owner's sender check is in force
    (`in_force`), the exact moment it ends (`ends_at`) and how an owner renews
    it, with the link. `local_ends_at` is the same moment in the newsletter's
@@ -760,8 +764,11 @@ metadata and copy.
 
 After a lost reply, reuse the exact original arguments and key. Reconcile
 the receipt against fresh review and public reads. A prior receipt can
-outlive its page. Pause temporarily hides delegated pages. Stop, revoked
-authority or a changed policy can also hold them. After a policy revision,
+outlive its page. Pause, a changed policy or one that was not renewed closes
+delegated pages for the moment, also when the new policy still allows
+everything. The visitor reads that with HTTP 503 and `Retry-After`, and
+`held_signup_pages` in `mango.setup.status` names the page. Stop and revoked
+authority close them with a 404. After a policy revision,
 review a fresh save under current authority before republishing. The owner
 can always retire a held page in **Audience → Signup landing pages**.
 
@@ -772,6 +779,13 @@ form events and read current signup allowances. Global minute and hour
 allowances, network hour allowances and per-destination confirmation
 limits protect intake. The owner can adjust signup allowances in Settings.
 A submission can be refused. A capture can still need confirmation.
+`refusals` counts signups an allowance stopped, never mail.
+`confirmation_mail` counts addresses by their latest signup, without naming
+anyone: `failed` got no confirmation email, `outcome_unknown` may or may not
+have got one, and `waiting` is sent by itself. `next` says what you and the
+owner do. Mango never repeats an email with an unknown outcome. A later
+provider event, relay answer or confirmation corrects the counts. An erased
+person is no longer counted.
 Use `mango.audiences.list` for confirmed opt-ins, then preview an audience
 by passing just `{"audience_id":"newsletter"}` or a saved segment ID.
 Preview uses the current sender and newsletter category. Review the saved

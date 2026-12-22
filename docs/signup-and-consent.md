@@ -26,7 +26,7 @@ Publish and open the link shown in Audience. The page uses your saved sender ide
 
 The visitor accepts the newsletter disclosure and confirms by email. Mango records the landing-page URL as the consent source. If you attached a PDF, the confirmation result links to it during the confirmation link's validity period. **Unpublish** closes both the signup page and access to its download. For a replacement after removal, choose a new slug.
 
-A [delegated manager](agents.md#open-a-newsletter-signup-page) can revise a live page they created and publish that revision under company policy. These pages require visitor verification and email confirmation. A page marked **on hold** is unavailable to visitors. Use **Unpublish** to retire it permanently, including while the agent is paused.
+A [delegated manager](agents.md#open-a-newsletter-signup-page) can revise a live page they created and publish that revision under company policy. These pages require visitor verification and email confirmation. A page marked **on hold** is closed for the moment: agents are paused, or the company policy changed or was not renewed since the page was published. Visitors read that, with HTTP 503, so a search engine takes it as temporary. `mango.setup.status` names the page, the reason and what brings it back. A page that was withdrawn or never existed answers 404. Use **Unpublish** to retire it permanently, including while the agent is paused.
 
 ## What a visitor sees
 
@@ -238,9 +238,23 @@ When the confirmation has waited for a day, or the mail provider refuses it for
 good, Mango stops. The owner sees why in the contact history and a
 `delivery-failed` signup refusal, and the reader can sign up again an hour after
 the first try. The public answer stays the same for every outcome, so it never
-reveals anything about an address. It tells the reader to sign up again if no
-email arrives within an hour. Ambiguous email handoffs retain their claim and
-are never automatically replayed.
+reveals anything about an address. If no email arrives within an hour, it tells
+the reader to check the spam folder and then write to you. It shows your reply
+address, unless that is an address somebody signs in to Mango with or a
+no-reply address. Then it only names your company. Ambiguous email handoffs
+retain their claim and are never automatically replayed. A second signup does
+not send that confirmation again, so the page no longer advises one.
+
+One address gets at most one confirmation an hour, also when somebody who
+unsubscribed earlier signs up twice at the same moment. A request that
+certainly sent nothing does not count.
+
+Your agent reads in `mango.forms.report` how many confirmations failed and how
+many have an unknown outcome. To help one reader, open their contact in
+Audience: the history says what happened. Then look for the email in your mail
+provider's log. If it never went out and the reader asks to join, you can add
+them by hand with their permission. When the provider or the relay reports
+later what became of the email, Mango corrects the count and the history.
 
 Confirmations requested through the API, by an operator or through RER's relay
 are not resent by the Cron. Their caller is told about the refusal.

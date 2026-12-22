@@ -102,6 +102,15 @@ others from the minute Cron and one email each. Through Run Edit Run require
 429 with `Retry-After` for those who met the pace, nothing from the Cron and a
 confirmation when they sign up again (both played by hand on the built Worker).
 
+Refuse one confirmation for good and lose the answer of another. Require the
+same page for both, with whom to write to and no advice to sign up again. In
+`mango.forms.report` require one `failed`, one `outcome_unknown` and no
+refusal, then post the provider's delivered event and require the unknown one
+to go. Sign up a reader who left twice at once and require one email. Adopt a
+new policy that allows everything and require HTTP 503 on the agent's page and
+its name, reason and way back in `mango.setup.status`. On the approval page
+require the picture, the subject and the time with its zone.
+
 Draft an issue that is due after the owner's sender check ends. Require the
 warning for the agent and the same end on the page where the person decides.
 Say yes after that end and require that nothing is scheduled, with the reason
