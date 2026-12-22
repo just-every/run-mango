@@ -496,7 +496,7 @@
     {
       "id": "reader-signup",
       "tool": "mango.subscribers.signup",
-      "args": { "email": "joining@example.test", "how": "email", "words": "Please sign me up.", "came_from": "support inbox" },
+      "args": { "email": "never@example.test", "how": "email", "words": "Please sign me up.", "came_from": "support inbox" },
       "expect": [{ "class": "external", "facts": { "measure": 1, "counterparty": "new" } }]
     },
     {

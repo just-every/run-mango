@@ -137,8 +137,9 @@ export const contactErasureTables:ErasureTable[]=[
   // for approval still carries its rows, so the held request goes with anyone it names.
   ...['switchon_proposals','switchon_needs','switchon_loads','switchon_messages'].map(table=>({table,literal:true,mode:'redact' as const})),
   ...['switchon_people','switchon_copies'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
-  // A held reader request also carries what the reader wrote.
-  {table:'agent_door_approvals',where:s=>({sql:"json_extract(saved,'$.tool') IN ('mango.switchon.load','mango.subscribers.stop_all','mango.subscribers.signup','mango.subscribers.move_address','mango.subscribers.set_preferences') AND EXISTS(SELECT 1 FROM json_each(?) WHERE instr(lower(saved),lower(value))>0)",params:[JSON.stringify(s.emails)]})},
+  // A held reader request carries what the reader wrote, so it goes with the reader it is about.
+  // The person who approved it can be a reader too. Erasing them leaves requests about others in place.
+  {table:'agent_door_approvals',where:s=>({sql:"json_extract(saved,'$.tool')='mango.switchon.load' AND EXISTS(SELECT 1 FROM json_each(?) WHERE instr(lower(saved),lower(value))>0) OR json_extract(saved,'$.tool') IN ('mango.subscribers.stop_all','mango.subscribers.signup','mango.subscribers.move_address','mango.subscribers.set_preferences') AND EXISTS(SELECT 1 FROM json_each(saved,'$.args') a JOIN json_each(?) e ON lower(trim(a.value))=lower(e.value) WHERE a.key IN ('email','old_email','new_email','written_from'))",params:[JSON.stringify(s.emails),JSON.stringify(s.emails)]})},
   // The owner's own words can name a person. Flow runs and usage hold none.
   {table:'customer_reasons',literal:true,mode:'redact'},
   // An agent's held or reviewed opt-out keeps the address it named.
