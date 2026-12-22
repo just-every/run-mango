@@ -6472,7 +6472,7 @@
       "executable": false
     },
     "src/core/features/sender-verification/owner-confirmation.ts": {
-      "sha256": "86874f86962c6577190e3d55373add9c2bb0b83db5939aa3741ce77a063f239b",
+      "sha256": "75c4cabb4e3f92e51bc60879652bfd70258acdee0ff89be75b71a02d630c5065",
       "executable": false
     },
     "src/core/features/sender-verification/qa-inbox-mime.ts": {
@@ -6484,7 +6484,7 @@
       "executable": false
     },
     "src/core/features/sender-verification/README.md": {
-      "sha256": "20784423907b0a359bd65217b2aa4082ff1ee8f61a5f9bf50c98e205053ebbb5",
+      "sha256": "c5f63a04ce4f5075a66609e42bd41d3d3409ceb89afe4e66aec941b52ee79475",
       "executable": false
     },
     "src/core/features/sender-verification/reason-text.ts": {
@@ -6512,7 +6512,7 @@
       "executable": false
     },
     "src/core/features/sender-verification/service.ts": {
-      "sha256": "99e286ff81e70c6ced10e1fe138bb43f60ffe18667e42942a437d165a09e0ea5",
+      "sha256": "d72d906869f6585ba6564f0a02b714c80f5429e6534b2bd8fcc6a3713733fa23",
       "executable": false
     },
     "src/core/features/sender-verification/setup-routes.ts": {
@@ -10828,7 +10828,7 @@
       "executable": false
     },
     "tests/go-live/go-live.flow.ts": {
-      "sha256": "5413ea12d334490190c0352a1f9746935aadaa5906c0691c581043cd7f42aad4",
+      "sha256": "f2495c03e25a5f19df4bfd379d12ac77a96d949c29ddc375094bb8cafcef3e55",
       "executable": false
     },
     "tests/go-live/go-live.journeys.ts": {
