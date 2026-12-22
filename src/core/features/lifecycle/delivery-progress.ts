@@ -14,17 +14,23 @@ export async function nextDispatchDelay(platform:Platform,stepId:string) {
     .bind(now,stepId,now,now).first<{due:number|null}>();
   return row?.due==null?undefined:Math.max(1,Math.ceil((row.due-now)/1000));
 }
+async function paceOf(platform:Platform,channel:Channel) {
+  const config=platform.config,provider=channel==='email'?config.mailProvider??'resend':'mobile-message';
+  const credential=channel==='email'?config.mailProviderApiKey:config.modules.sms.enabled?config.modules.sms.config.providerApiKey:'';
+  const policy=await boundPolicy(config.deliveryPolicies?.[provider],credential),scope=`${provider}:${policy?.account??'installation'}`;
+  const pace=await platform.database.$client.prepare('SELECT next_at FROM provider_pacing WHERE scope=?').bind(scope).first<{next_at:number}>();
+  return {policy,scope,nextAt:pace?.next_at??0};
+}
+/** How long until the sending pace has room for one more message. */
+export const paceWait=async(platform:Platform,channel:Channel)=>Math.max(0,(await paceOf(platform,channel)).nextAt-Date.now());
 export async function refreshDeliveryProgress(runtime:LifecycleRuntime,channel:Channel) {
   const platform=runtime.platform,repository=createLifecycleRepository(platform.database);
   const config=platform.config,db=platform.database.$client,now=Date.now();
-  const provider=channel==='email'?config.mailProvider??'resend':'mobile-message';
-  const credential=channel==='email'?config.mailProviderApiKey:config.modules.sms.enabled?config.modules.sms.config.providerApiKey:'';
-  const policy=await boundPolicy(config.deliveryPolicies?.[provider],credential);
+  const {policy,scope,nextAt}=await paceOf(platform,channel);
   const local=channel==='email'?config.emailHandoffsPerMinute:config.modules.sms.enabled?config.modules.sms.config.handoffsPerMinute:0;
   const rate=Math.min(local,policy?.providerPerMinute??local,policy?.carrierPerMinute??local);
-  const pace=await db.prepare('SELECT next_at FROM provider_pacing WHERE scope=?').bind(`${provider}:${policy?.account??'installation'}`).first<{next_at:number}>();
   const reservations=(await db.prepare('SELECT reserved_at,units FROM provider_pacing_reservations WHERE scope=? AND reserved_at>? ORDER BY reserved_at')
-    .bind(`${provider}:${policy?.account??'installation'}`,now-60000).all<{reserved_at:number;units:number}>()).results;
+    .bind(scope,now-60000).all<{reserved_at:number;units:number}>()).results;
   const backlog=await db.prepare(`SELECT r.id,r.step_id,r.send_by_at,
     MAX(COALESCE(r.next_attempt_at,?),COALESCE(r.scheduled_at,s.scheduled_at)) eligible_at,
     json_extract(r.outbound_request_json,'$.content.text') text
@@ -34,7 +40,7 @@ export async function refreshDeliveryProgress(runtime:LifecycleRuntime,channel:C
     AND c.state IN ('scheduled','dispatching') AND (CASE WHEN r.channel='email' THEN ct.email_status ELSE ct.sms_status END)='subscribed'
     AND NOT EXISTS(SELECT 1 FROM campaign_channel_pauses p WHERE p.campaign_id=r.campaign_id AND p.revision_id=r.revision_id AND p.channel=r.channel AND p.resumed_at IS NULL)
     ORDER BY eligible_at,r.id`).bind(now,channel,now,now).all<{id:string;step_id:string;send_by_at:number;eligible_at:number;text:string|null}>();
-  let cursor=Math.max(now,pace?.next_at??now);
+  let cursor=Math.max(now,nextAt);
   const estimates=new Map<string,number>(),unknownSteps=new Set<string>();
   if(rate>0)for(const row of backlog.results) {
     cursor=Math.max(cursor,row.eligible_at);

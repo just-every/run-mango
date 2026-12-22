@@ -142,7 +142,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         + 'Signed delivery can arrive before processed (delivered_without_recorded_acceptance). Only delivered confirms delivery. Unsubscribes and complaints can overlap it. '
         + 'Zero accepted or no_acceptance means no acceptance recorded. Never infer resend safety. Reconcile uncertain handoffs with the owner. Preview current eligibility separately with mango.audiences.list. '
         + 'Use mango.issues.eligibility with reports:eligibility and both IDs for first checks. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '
-        + 'click_rate divides unique clicked steps by recipient steps and is null unless click_coverage is tracked.'
+        + 'click_rate divides unique clicked steps by recipient steps. With click_coverage erased it leaves out erased_recipients, whose clicks are gone, and covers only the rest. It is null without full evidence for them.'
       return { result: { list, ...recent, signup_cohorts: cohorts, ...(revisions ? { revision_history: revisions } : {}), note } }
     },
   })

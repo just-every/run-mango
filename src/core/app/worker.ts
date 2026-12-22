@@ -7,6 +7,7 @@ import { createApp, createAppServices } from './app';
 import { syncRelayConfirmations } from '@/core/features/audience/relay-confirmations';
 import { reportConfirmedSignups } from '@/core/features/audience/signup-reports';
 import type { AppBindings } from '@/core/shared/platform';
+import { meterStatements } from '@/core/platform/db/statement-meter';
 import { createProductionPlatform } from '@/core/platform/runtime';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
 import { loadLinkHosts } from '@/core/features/settings/link-hosts';
@@ -66,7 +67,9 @@ return {
     const messages = (batch as unknown as LifecycleQueueBatch).messages.filter(message => !acknowledgeHealthProbe(message));
     if (!messages.length) return;
     if (environment.MANGO_RESTORE_MODE === '1') throw new Error('Mango restore maintenance is active; retry the queue later.');
-    return consumeLifecycleQueue({ messages }, await lifecycleRuntime(environment as AppBindings));
+    const meter = meterStatements(environment.DB);
+    const runtime = await lifecycleRuntime({ ...environment as AppBindings, DB: meter.db });
+    return consumeLifecycleQueue({ messages }, { ...runtime, statementsLeft: meter.left });
   },
   scheduled(controller, environment, executionContext) {
     // Both Cron consumers must finish their durable outcomes before this tick

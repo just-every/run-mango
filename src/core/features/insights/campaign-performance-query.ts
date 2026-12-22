@@ -8,7 +8,7 @@ import { sortCampaignPerformance, type CampaignPerformanceFilter, type CampaignP
 type Totals = {
   campaign_id: string; revision_id: string; version: number; name: string; state: string; active_revision: number;
   channel: string; topic: string; scheduled_at: number; last_scheduled_at: number;
-  recipients: number; delivered: number; unsubscribes: number; complaints: number;
+  recipients: number; erased: number; delivered: number; unsubscribes: number; complaints: number;
 };
 type Clicks = { revision_id: string; channel: string; total_clicks: number; unique_clicks: number };
 type Revenue = { revision_id: string; channel: string; currency: string; gross: string; refunded: string };
@@ -42,7 +42,7 @@ export async function campaignPerformance(database: Database, filter: CampaignPe
     query(`SELECT s.campaign_id,s.revision_id,s.version,s.name,s.state,
       s.revision_id=s.active_revision_id active_revision,s.channel,s.topic,
       MIN(s.scheduled_at) scheduled_at,MAX(s.scheduled_at) last_scheduled_at,
-      COUNT(r.id) recipients,
+      COUNT(r.id) recipients,COUNT(CASE WHEN r.destination='' THEN 1 END) erased,
       SUM(CASE WHEN r.transport_disposition='delivered' THEN 1 ELSE 0 END) delivered,
       SUM(CASE WHEN r.complained_at IS NOT NULL THEN 1 ELSE 0 END) complaints,
       SUM(CASE WHEN r.message_unsubscribed_at IS NOT NULL THEN 1 ELSE 0 END) unsubscribes
@@ -70,19 +70,21 @@ export async function campaignPerformance(database: Database, filter: CampaignPe
   }
   const rows: CampaignPerformanceRow[] = totals.results.map(total => {
     const id = key(total.revision_id, total.channel), click = clickGroups.get(id), recipients = Number(total.recipients);
+    // Erasure removed these clicks and opens. Neither side of the rate can count them.
+    const known = recipients - Number(total.erased);
     const revenueByCurrency = [...revenueGroups.get(id) ?? []].sort(([a], [b]) => a.localeCompare(b))
       .map(([currency, value]) => ({ currency, conversions: value.conversions, netAmountMinor: value.net.toString() }));
     return { campaignId: total.campaign_id, revisionId: total.revision_id, revision: total.version, name: total.name,
       state: total.state, activeRevision: Boolean(total.active_revision), channel: total.channel, topic: total.topic,
       scheduledAt: new Date(total.scheduled_at).toISOString(), lastScheduledAt: new Date(total.last_scheduled_at).toISOString(),
-      recipients, delivered: Number(total.delivered), totalClicks: Number(click?.total_clicks ?? 0), uniqueClicks: Number(click?.unique_clicks ?? 0),
-      clickRate: recipients ? Number(click?.unique_clicks ?? 0) / recipients : null,
+      recipients, erased: Number(total.erased), delivered: Number(total.delivered), totalClicks: Number(click?.total_clicks ?? 0), uniqueClicks: Number(click?.unique_clicks ?? 0),
+      clickRate: known ? Number(click?.unique_clicks ?? 0) / known : null,
       unsubscribes: Number(total.unsubscribes), complaints: Number(total.complaints),
       conversions: revenueByCurrency.reduce((count, value) => count + value.conversions, 0), revenueByCurrency,
-      ...(settings.enabled ? { openRateEstimate: total.channel === 'email' && recipients ? Number(openGroups.get(id) ?? 0) / recipients : null } : {}),
+      ...(settings.enabled ? { openRateEstimate: total.channel === 'email' && known ? Number(openGroups.get(id) ?? 0) / known : null } : {}),
     };
   });
   return { attributionPolicy: policy, rows: sortCampaignPerformance(rows, filter), filters: filter, topics: topics.results.map(row => row.topic),
     currencies: [...new Set(revenue.results.map(row => row.currency))].sort(), openEstimatesEnabled: settings.enabled,
-    note: 'One row per saved revision and channel. UTC dates select scheduled steps; all recorded outcomes for those steps are included. Recipients and unique human clicks count recipient-steps, including repeated steps for the same person. Click rate divides unique clicked recipient-steps by recipients. Delivered requires a provider-confirmed delivered disposition. Unsubscribes and complaints overlap delivery. Conversions use the selected attribution metric; net revenue subtracts recorded refunds and cancellations, separated by currency. Revenue per recipient is rounded to four decimal places. No currency conversion. Open-rate estimates divide image-load recipient-steps by email recipients and do not prove reading. Flow and flow-message performance is not available.' };
+    note: 'One row per saved revision and channel. UTC dates select scheduled steps; all recorded outcomes for those steps are included. Recipients and unique human clicks count recipient-steps, including repeated steps for the same person. Click rate divides unique clicked recipient-steps by recipients who were not erased, because erasure removes their clicks and opens. Delivered requires a provider-confirmed delivered disposition. Unsubscribes and complaints overlap delivery. Conversions use the selected attribution metric; net revenue subtracts recorded refunds and cancellations, separated by currency. Revenue per recipient is rounded to four decimal places. No currency conversion. Open-rate estimates divide image-load recipient-steps by email recipients who were not erased and do not prove reading. Flow and flow-message performance is not available.' };
 }

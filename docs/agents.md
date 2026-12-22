@@ -880,7 +880,7 @@ An agent can read a reason and rely on it. It cannot record, edit or widen one.
 | Suppressed, bounced, complained, erased | Always | Always |
 | Unsubscribed from any customer message | Always | Always |
 | Opt-out recorded by the operator | Always | Always |
-| Newsletter unsubscribe | Always | Only when made after the event the message is about |
+| Newsletter unsubscribe | Always | Only when made after the event or held date the message is about |
 | Newsletter topic opt-out, pause or holdout | Always | No |
 
 A reminder to buy again, an offer or a win-back is marketing. The owner picks
@@ -1407,9 +1407,12 @@ still spans campaigns. Its filters never change the issue’s scope.
 - `click_rate` divides recipient steps with a non-automated click by
   `recipients`. Check `click_coverage` before comparing rates. The rate is
   null without full acceptance, enabled tracking, an authored link and
-  evidence of delivery or a human click. Erasure also makes it null because
-  Mango removes click facts while retaining anonymous delivery outcomes.
-  A zero count then describes only the evidence still held.
+  evidence of delivery or a human click. Erasure removes a reader’s clicks
+  and keeps only anonymous delivery outcomes. `click_coverage` is then
+  `erased`, `erased_recipients` counts those steps, and `click_rate` leaves
+  them out of both sides: 71 clicks from 550 recipients with one erased is
+  71 of 549. State the erased number beside the rate. A zero click count
+  describes only the evidence still held.
 
 On the campaign’s schedule and results page the owner can open **Email
 eligibility** for that revision. Compare the eligible count at approval

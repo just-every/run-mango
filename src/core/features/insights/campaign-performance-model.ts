@@ -9,7 +9,7 @@ export type CampaignPerformanceRevenue = { currency: string; conversions: number
 export type CampaignPerformanceRow = {
   campaignId: string; revisionId: string; revision: number; name: string; state: string; activeRevision: boolean;
   channel: string; topic: string; scheduledAt: string; lastScheduledAt: string;
-  recipients: number; delivered: number; totalClicks: number; uniqueClicks: number; clickRate: number | null;
+  recipients: number; erased: number; delivered: number; totalClicks: number; uniqueClicks: number; clickRate: number | null;
   unsubscribes: number; complaints: number; conversions: number; revenueByCurrency: CampaignPerformanceRevenue[];
   openRateEstimate?: number | null;
 };

@@ -26,8 +26,9 @@ export async function knownTriggers(db: D1Database) {
     dates: dates.results.map(({ name, label }) => ({ property: name, label })) }
 }
 
-/** One row per person: the instant that starts their path, and the instant
- * from which a goal event counts: the event itself, or the day after the held date. The latest event wins, so a duplicate or an
+/** One row per person: the instant that starts their path, what it is about (since: the event
+ * itself, or the held date when that is earlier), and the instant from which a goal event counts:
+ * the event itself, or the day after the held date. The latest event wins, so a duplicate or an
  * older event recorded late never opens a second path. A contact date is
  * read as it stands now, with the same precedence as the contact page. */
 export function triggerFacts(rules: CustomerRules, contacts?: string): { sql: string; params: unknown[] } {
@@ -35,13 +36,13 @@ export function triggerFacts(rules: CustomerRules, contacts?: string): { sql: st
   const only = contacts ? 'AND contact_id IN (SELECT value FROM json_each(?))' : ''
   const scope = contacts ? [contacts] : []
   if ('event' in trigger) return {
-    sql: `SELECT a.contact_id,max(a.occurred_at) at,max(a.occurred_at)-${lookback} goal_from FROM source_activities a
+    sql: `SELECT a.contact_id,max(a.occurred_at) at,max(a.occurred_at) since,max(a.occurred_at)-${lookback} goal_from FROM source_activities a
       WHERE a.contact_id IS NOT NULL ${only} AND ${named('a')} GROUP BY a.contact_id`,
     params: [...scope, trigger.event, trigger.event],
   }
   const instant = `unixepoch(min(date(value,'+${trigger.months} months'),date(value,'start of month','+${trigger.months + 1} months','-1 day')),'${trigger.days >= 0 ? '+' : ''}${trigger.days} days')*1000+${trigger.hourUtc * hour}`
   return {
-    sql: `SELECT contact_id,${instant} at,min(unixepoch(value)*1000+${24 * hour},${instant})-${lookback} goal_from FROM (
+    sql: `SELECT contact_id,${instant} at,min(unixepoch(value)*1000,${instant}) since,min(unixepoch(value)*1000+${24 * hour},${instant})-${lookback} goal_from FROM (
       SELECT contact_id,value FROM (
         SELECT contact_id,value,row_number() OVER(PARTITION BY contact_id ORDER BY source DESC,occurred_at DESC,id DESC) latest FROM (
           SELECT contact_id,json_extract(detail,'$.newValue') value,3 source,occurred_at,id FROM contact_history

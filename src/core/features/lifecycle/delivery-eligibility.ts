@@ -6,8 +6,9 @@ import {customerEligibility} from '../flows/customer-scheduler';
 
 /** The same current source, consent and frequency view drives dispatch and ETA. */
 export async function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date) {
-  // A customer flow has the owner's reason instead of a newsletter audience.
+  // Every handoff check starts from the restrictions the previous provider holds now.
   await runtime.synchronizeIncumbent?.();
+  // A customer flow has the owner's reason instead of a newsletter audience.
   const customer=await customerEligibility(runtime.platform,repository,envelope,now);
   if(customer)return customer;
   const rules=parseStructuredRules(envelope.inclusionRuleJson,envelope.exclusionRulesJson);

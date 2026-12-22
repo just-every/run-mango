@@ -95,15 +95,25 @@ test('[SURFACE-005][SEND-001] a scoped agent commits the reviewed issue and foll
     expect([await joined(), await left()]).toEqual([6, 1])
     expect(await period(0, 86400000)).toMatchObject({ status: 'unavailable', net: null, changes: null, subscribed_at_start: null })
 
-    // A list of hundreds reaches a schedule through the same calls.
     const db = await site.database('DB')
     const again = { id: "id||'-'||n", contact_id: "contact_id||'-'||n", email: "n||'-'||email", destination: "n||'-'||destination" }
-    for (const table of ['contacts', 'contact_email_addresses', 'consent_evidence']) {
+    const copy = async (first: number, last: number) => { for (const table of ['contacts', 'contact_email_addresses', 'consent_evidence']) {
       const from = `FROM ${table} WHERE ${table === 'contacts' ? 'id' : 'contact_id'}=(SELECT id FROM contacts WHERE email='outside@example.test')`
       const columns = Object.keys(await db.prepare('SELECT * ' + from).first())
-      await db.prepare(`INSERT INTO ${table}(${columns}) WITH RECURSIVE copies(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM copies WHERE n<600)
+      await db.prepare(`INSERT INTO ${table}(${columns}) WITH RECURSIVE copies(n) AS (SELECT ${first} UNION ALL SELECT n+1 FROM copies WHERE n<${last})
         SELECT ${columns.map(name => again[name] ?? name)} ${from.replace(' WHERE', ' CROSS JOIN copies WHERE')}`).run()
-    }
+    } }
+    // One Worker run has room for a few messages. The next runs send the rest, once each.
+    await copy(1000, 1019)
+    const several = await site.draft({ audience_id: 'newsletter' }), sentBefore = site.marketing().length
+    expect((await site.send(commit(several))).result.structuredContent).toMatchObject({ scheduled: true, recipients: 22 })
+    await site.tick()
+    await expect.poll(async () => (await site.report(several.campaign_id)).results, { timeout: 40000 }).toMatchObject({ accepted: 22, queued: 0, held: 0 })
+    const once = site.marketing().slice(sentBefore).map(row => row.to)
+    expect([once.length, new Set(once).size]).toEqual([22, 22])
+
+    // A list of hundreds reaches a schedule through the same calls.
+    await copy(1, 620)
     const large = await site.draft({ audience_id: 'newsletter', send_at: sendTime(Date.now() + 86400000) })
     const checked = await site.review(large.campaign_id)
     expect(checked.blockers).toEqual([])

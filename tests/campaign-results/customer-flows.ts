@@ -201,6 +201,31 @@ export async function yearlyReminder() {
     expect((await at.report(yearly.revision_id)).exits).toEqual(expect.arrayContaining([
       { position: 2, reason: 'left-customer-messages', people: 1 }, { position: 2, reason: 'goal-recorded', people: 1 }]))
 
+    // A dated service message is about the date itself. Leaving the newsletter
+    // after that date stops it, however long the reminder still has to wait.
+    await site.api('/api/settings/properties', 'POST', { key: 'installed_on', label: 'Installed on', type: 'date', options: [] })
+    const { id: dated } = await site.api(reasons, 'POST', { ...words, kind: 'service', triggers: ['date:installed_on'] })
+    const check = await at.draft({ name: 'Installation check', date_trigger: { property: 'installed_on', months: 11, hour_utc: 0 }, goal_event: 'booking.created',
+      reason_id: dated, messages: [mail('Check your installation', 0)] })
+    for (const [name, days] of [['lea', -1], ['max', 30]] as const) {
+      const contact = await at.customer(name, { installed_on: served }), when = Date.parse(served) + days * day
+      await site.optOut(name + '@example.test')
+      await at.db.prepare("UPDATE surviving_opt_outs SET reason='recipient-unsubscribe',occurred_at=? WHERE reason='operator-recorded-opt-out'").bind(when).run()
+      await at.db.prepare('UPDATE contacts SET email_status_at=? WHERE id=?').bind(when, contact).run()
+      await at.db.prepare('UPDATE contact_email_addresses SET channel_status_at=? WHERE contact_id=?').bind(when, contact).run()
+    }
+    await at.activate(check.revision_id)
+    await at.db.prepare('UPDATE customer_flow_runs SET started_at=started_at-? WHERE revision_id=?').bind(day, check.revision_id).run()
+    expect((await at.preview(check.revision_id)).who).toMatchObject({ would_get_it: 1, would_not: { 'opted-out-since': 1 } })
+    await site.tick()
+    await expect.poll(async () => (await at.report(check.revision_id)).steps[0], { timeout: 20000 }).toMatchObject({ queued: 0, accepted: 1 })
+    expect(at.sent('Check your installation')).toEqual(['lea'])
+    // Their mail provider reports the unsubscribe instead of the link. It ends
+    // these messages too, also for a job that is only done afterwards.
+    await site.notify(site.marketing().find(send => send.to.startsWith('lea')), ['unsubscribe'])
+    await at.event('job.completed', 'lea', Date.now())
+    expect((await at.preview(yearly.revision_id)).who.would_not).toMatchObject({ 'left-customer-messages': 1 })
+
     // The owner withdraws one reason. The other flow waits behind Stop.
     await site.api(`${reasons}/${service.id}`, 'PUT', { action: 'withdraw' })
     expect(await at.report(yearly.revision_id)).toMatchObject({ state: 'retired', reason: { state: 'withdrawn' } })
