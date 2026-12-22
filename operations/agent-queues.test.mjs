@@ -16,7 +16,7 @@ async function checkDiscovery(c) {
     return result.tools.map(tool => tool.name).sort();
   };
   assert.deepEqual(await list('campaigns:send'), ['mango.issues.schedule']);
-  assert.deepEqual(await list('campaigns:write'), ['mango.issues.discard', 'mango.issues.draft']);
+  assert.deepEqual(await list('campaigns:write'), ['mango.issues.discard', 'mango.issues.draft', 'mango.switchon.load', 'mango.switchon.record']);
   assert.deepEqual(await list('campaigns:cancel'), ['mango.issues.cancel']);
   assert.deepEqual(await list('reports:eligibility'), ['mango.issues.eligibility']);
   const denied = await c.tool('mango.issues.schedule', {}, { token: await accessToken(c, { scope: 'campaigns:write' }) });

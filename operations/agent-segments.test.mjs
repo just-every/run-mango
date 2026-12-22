@@ -22,7 +22,7 @@ test('one Business delegation, exact segment changes and retained reversals acro
   const scope = 'segments:read segments:write campaigns:write campaigns:read'
   const manager = await grant(scope)
   const names = async who => (await c.mcp('tools/list', {}, who)).result.tools.map(tool => tool.name)
-  assert.deepEqual(await names(manager), ['mango.audiences.list', 'mango.issues.discard', 'mango.issues.draft', 'mango.issues.review', manage, inspect])
+  assert.deepEqual(await names(manager), ['mango.audiences.list', 'mango.issues.discard', 'mango.issues.draft', 'mango.issues.review', manage, inspect, 'mango.switchon.load', 'mango.switchon.read', 'mango.switchon.record'])
   const change = args => c.tool(manage, args, manager)
   const preview = segment_id => c.tool(inspect, { segment_id }, manager)
   const staff = async () => (await c.personJson('/api/audience/segments')).segments
