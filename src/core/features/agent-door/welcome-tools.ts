@@ -7,6 +7,7 @@ import { customerReport } from '../flows/customer-report'
 import { checkWelcome, welcomePlan, type WelcomePlan } from '../flows/welcome-plan'
 import { welcomeReport } from '../flows/welcome-report'
 import type { NewsletterDesk } from './newsletter-desk'
+import { flowWarning } from './sender-check'
 import type { Platform } from '@/core/shared/platform'
 
 export const revision = { type:'string', pattern:'^[A-Za-z0-9-]{1,100}$' }
@@ -98,7 +99,9 @@ export const welcomePreview = (desk:()=>NewsletterDesk) => defineTool({
     if ('key' in plan) throw changed()
     const nodes = await checkWelcome(plan,work.services.lifecycleRuntime.platform,work.repository)
     const blockers = [...plan.blockers,...nodes.flatMap(n=>n.blockers)]
+    const check = await work.senderCheck()
     return {result:{
+      sender_check:{...check,warning:flowWarning(check,plan.endsAt)},
       authority:await work.welcomeDecision(ctx,welcomeClasses(plan)),
       activation:plan.review, draft_stamp:plan.saved.stamp, blockers, to_resolve:[...new Set(blockers)].map(explainBlocker),
       delegation_id:plan.settings.id, limits:plan.settings.limits, provider:plan.provider ?? null,

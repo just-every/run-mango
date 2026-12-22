@@ -592,6 +592,14 @@ can remain. A later read cannot reconstruct what the manager knew then.
    the request to put to the owner in `ask_owner`. `sender_check_unknown`
    means the provider or DNS could not be read, so check again before asking.
    `ready` and `configured` describe settings. They never prove delivery.
+   `mail.sender_check` says whether the owner's sender check is in force
+   (`in_force`), the exact moment it ends (`ends_at`) and how an owner renews
+   it, with the link. The check lasts at most 30 days, and Mango sends no
+   newsletter after it ends. Ask the owner to renew before you plan an issue
+   past that moment. You cannot renew it yourself. `ends_at` is null when no
+   check is in force, or when a receiving mailbox confirms the sender and
+   Mango reads that evidence again itself. `says` explains which. `in_force`
+   is null when the provider or DNS could not be read.
 2. **Settle the sender name before anyone signs up.** When
    `before_first_signup` is not null, ask the owner to save the name first.
    Readers agree to that exact name. A later change stops newsletters to
@@ -1072,6 +1080,14 @@ An edit or a different set of readers, even at the same count, requires
 another review. Never widen a failed selection to the whole list. A time
 already due can dispatch immediately within its send window.
 
+`sender_check` in the draft, review and schedule answers gives the same end
+date as `mango.setup.status`. Its `warning` is null, or says that the issue
+can go out after the owner's sender check ends. Scheduling is still allowed.
+The issue is then scheduled, and it is not sent unless an owner renews the
+check before the send window closes. Pass the warning and its link to the
+owner. `mango.flows.preview` and `mango.flows.activate` answer the same way
+for a flow.
+
 The adopted policy decides all three effects together. The sign-off is a
 `commitment` on that revision (zero USD contract value for an ordinary
 issue). `external` counts the eligible email recipients with a known
@@ -1109,8 +1125,14 @@ it. Nothing runs after a no, Pause, Business Stop, unpairing, or revocation of
 the asking credential, agent or consent. An issue's yes covers the saved
 revision and the exact eligible readers shown. If they change while it waits,
 the yes answers `approval_evidence_changed` and you ask again. A yes after the
-send window has closed, or after the sender's inbox confirmation has lapsed,
-sends nothing.
+send window has closed, or after the owner's sender check has ended, sends
+nothing. When that check ends before the work is done, the held answer says so
+in its message and in `_meta["com.run-mango/sender-check"]`, and the person
+reads it above the buttons at `/agents`. After such a late yes the collected
+answer has `scheduled: false`, or `activated: false` for a flow. `next` says
+that nothing was sent, why, and where an owner renews the check. After the
+renewal, review again and ask with a new `idempotency_key`. A renewal while a
+request waits does not void the yes.
 
 Wait for the named person to decide at the supplied link. Approval can start
 the tool immediately. To collect the result under current access, use a new

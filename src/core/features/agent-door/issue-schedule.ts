@@ -6,6 +6,7 @@ import { evaluateAudience } from '../lifecycle/evaluate-audience'
 import { openTrackingSettings } from '../insights/open-tracking'
 import { issueReviewDigest } from '../lifecycle/issue-commitment'
 import type { NewsletterDesk } from './newsletter-desk.ts'
+import { cardWarning, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
 
 const changed = () => new ToolRefusal('approval_evidence_changed',
   'This request failed its revision, audience or authority check. Check any earlier schedule separately.')
@@ -55,16 +56,16 @@ export async function execution(ctx: ToolContext, tool: string) {
   return row
 }
 
-export function issueSchedule(desk: () => NewsletterDesk, delegated = false) {
+export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, delegated = false) {
   const name = delegated ? 'mango.issues.delegate' : 'mango.issues.schedule'
   // The registry is per request. Delayed approval reclassifies from storage.
   let selected: Awaited<ReturnType<typeof selection>>
   return defineTool({
     name,
     title: delegated ? 'Schedule a delegated email or subject test' : 'Approve and schedule a reviewed newsletter issue',
-    description: delegated ? 'With campaigns:delegate and explicit owner settings, schedule a saved fixed-time subject test or email with retrospective review enabled. Copy delegation_id and all five schedule fields from mango.issues.review. Policy covers the full audience. Wait for approval at /agents. Do not repeat a request to check its outcome. Follow review and delivery in mango.newsletter.report.'
+    description: delegated ? 'With campaigns:delegate and explicit owner settings, schedule a saved fixed-time subject test or email with retrospective review enabled. Copy delegation_id and all five schedule fields from mango.issues.review. Policy covers the full audience. Wait for approval at /agents. Do not repeat a request to check its outcome. Follow review and delivery in mango.newsletter.report. sender_check gives the end of the sender check and warns when this email goes out after it.'
       : 'Commit one saved, fixed-time email to its explicitly selected audience. Copy campaign_id, revision_id, saved_at, audience.id as audience_id and review_digest from mango.issues.review. '
-      + 'Requires campaigns:send and the company policy decision. Wait for approval at /agents. Do not repeat a request to check its outcome. Check scheduled and blockers, then follow queued, held, accepted, failed and delivered counts with mango.newsletter.report using campaign_id.',
+      + 'Requires campaigns:send and the company policy decision. Wait for approval at /agents. Do not repeat a request to check its outcome. Check scheduled and blockers, then follow queued, held, accepted, failed and delivered counts with mango.newsletter.report using campaign_id. sender_check gives the end of the sender check and warns when this email goes out after it.',
     scope: delegated ? 'campaigns:delegate' : 'campaigns:send',
     readOnly: false,
     classes: ['commitment', 'external', 'live'],
@@ -91,9 +92,10 @@ export function issueSchedule(desk: () => NewsletterDesk, delegated = false) {
     async classify(args, _ctx, completed) {
       if (completed) return [...completed]
       selected = await selection(desk(), delegated, args)
+      hold(heldNote(await desk().senderCheck(), Date.parse(selected.send_by)))
       return scheduleClasses(selected.campaign_id, selected.recipients)
     },
-    summary: args => ({
+    summary: async (args, ctx) => ({
       target: { id: selected.revision_id, name: 'Newsletter email' },
       items: [desk().reviewUrl(selected.campaign_id), `Saved at ${new Date(selected.saved_at).toISOString()}`,
         `${selected.recipients} eligible readers in ${selected.audience_id}`,
@@ -105,7 +107,8 @@ export function issueSchedule(desk: () => NewsletterDesk, delegated = false) {
             `Variant ${index}${index === selected.subject_test!.defaultVariant ? ' (default)' : ''} — ${subject}`),
         ] : []),
         `Click tracking ${selected.tracking_enabled ? 'on' : 'off'}, open estimates ${selected.open_tracking_enabled ? 'on' : 'off'}`,
-        `Send at ${selected.scheduled_at} by ${selected.send_by}`, `Review ${args.review_digest}`],
+        `Send at ${selected.scheduled_at} by ${selected.send_by}`,
+        ...await cardWarning(ctx, desk().senderCheck, Date.parse(selected.send_by)), `Review ${args.review_digest}`],
     }),
     async run(args, ctx) {
       const { id, decision, reviewers } = await execution(ctx, name)
@@ -118,8 +121,15 @@ export function issueSchedule(desk: () => NewsletterDesk, delegated = false) {
       const reviewMode = review ? selected.retrospective ? 'retrospective' : 'pre_send' : null
       const restriction = await desk().scheduleRestriction(selected.campaign_id)
       if (restriction) return { result: { ...selected, scheduled: false, state: 'held', blockers: [restriction.check], next: restriction.says } }
-      if (Date.parse(selected.send_by) <= ctx.now()) return { result: { ...selected, scheduled: false,
-        state: 'held', blockers: ['send_by_expired'], next: 'Save a new send_at and review the issue again.' } }
+      const senderCheck = async (scheduled: boolean) => {
+        const check = await desk().senderCheck()
+        return { ...check, warning: issueWarning(check, selected.scheduled_at, selected.send_by, scheduled) }
+      }
+      if (Date.parse(selected.send_by) <= ctx.now()) {
+        const sender_check = await senderCheck(false), next = 'Save a new send_at and review the issue again.'
+        return { result: { ...selected, sender_check, scheduled: false, state: 'held', blockers: ['send_by_expired'],
+          next: senderBlocked(sender_check, [], ctx, `The send window has closed too. ${next}`) ?? next } }
+      }
       const result = await desk().approval.approve({
         campaignId: selected.campaign_id, revisionId: selected.revision_id, savedAt: selected.saved_at,
         operatorId: ctx.person.id, idempotencyKey: `agent-schedule:${id}`,
@@ -127,15 +137,22 @@ export function issueSchedule(desk: () => NewsletterDesk, delegated = false) {
           delegationId: selected.delegation_id, reviewMode: reviewMode ?? undefined,
           approvedBy: ctx.approvers.map(person => person.id), audienceId: selected.audience_id, reviewDigest: args.review_digest as string },
       })
-      if (result.kind === 'blocked') return { result: { ...selected, scheduled: false, state: 'held',
-        blockers: result.blockers.map(check => check.kind), next: 'Read mango.issues.review for the current checks. Clear blockers before a new request.' } }
+      // Read after approval, which inspected the sender.
+      const sender_check = await senderCheck(result.kind === 'approved')
+      if (result.kind === 'blocked') {
+        const blockers = result.blockers.map(check => check.kind)
+        return { result: { ...selected, sender_check, scheduled: false, state: 'held', blockers,
+          next: senderBlocked(sender_check, blockers, ctx, 'Then read mango.issues.review and ask again with a new idempotency_key.')
+            ?? 'Read mango.issues.review for the current checks. Clear blockers before a new request.' } }
+      }
       if (result.kind !== 'approved') throw changed()
       const wait = reviewMode === 'pre_send'
-      return { result: { ...selected, scheduled: true, state: 'scheduled', operation_id: ctx.operationId,
+      const follow = wait ? 'Handoff waits for a reviewer at /agents. Follow mango.newsletter.report with campaign_id.'
+        : review ? 'Review at /agents. Dispatch does not wait for a mark. Follow mango.newsletter.report.'
+        : 'Check mango.newsletter.report with campaign_id for the current delivery counts.'
+      return { result: { ...selected, sender_check, scheduled: true, state: 'scheduled', operation_id: ctx.operationId,
         decision, review_mode: reviewMode, delivery: wait ? 'awaiting_review' : 'queued',
-        next: wait ? 'Handoff waits for a reviewer at /agents. Follow mango.newsletter.report with campaign_id.'
-          : review ? 'Review at /agents. Dispatch does not wait for a mark. Follow mango.newsletter.report.'
-          : 'Check mango.newsletter.report with campaign_id for the current delivery counts.' },
+        next: sender_check.warning ? `${sender_check.warning} ${follow}` : follow },
         undo: { campaignId: selected.campaign_id, revisionId: selected.revision_id } }
     },
     async undo(saved, ctx) {
