@@ -16,7 +16,7 @@ export async function outsideLoad(db: D1Database, salt: string, input: NewLoad, 
   const personal = new Set(file.rows.map(subjects)).size > maxMessages
   if (personal) notes.push(`There are more than ${maxMessages} different subjects, so each campaign shows only one of them.`)
   const beyond = file.rows.filter(row => input.from !== null && row.at < input.from || input.to !== null && row.at >= input.to).length
-  if (beyond) notes.push(`${beyond} ${beyond === 1 ? 'row was' : 'rows were'} sent outside the dates given for this file. Check the dates.`)
+  if (beyond) notes.push(`${beyond.toLocaleString('en-AU')} ${beyond === 1 ? 'row was' : 'rows were'} sent outside the dates given for this file. Check the dates.`)
   const copies = file.rows.map(row => {
     const name = personal ? row.campaign || row.subject : subjects(row)
     let message = messages.get(name)
