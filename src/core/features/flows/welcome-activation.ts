@@ -31,6 +31,35 @@ function stageNode(db: D1Database, snapshot: CampaignRevisionSnapshot, ends: num
   ]
 }
 
+/** Stages every message of a flow into the activating batch, approved under the
+ * same guard as an issue. The run row must be the first statement. */
+export async function stageMessages(platform: Platform, repository: LifecycleRepository,
+  plan: Pick<WelcomePlan,'digest'|'opens'|'review'>, nodes: Awaited<ReturnType<typeof checkWelcome>>,
+  agent: IssueCommitment, sponsor: string, batch: D1PreparedStatement[], sourceGeneration: number, now: number, ends: number,
+  flow: { runs: 'welcome_runs' | 'customer_flow_runs'; nodes: string; hours: string }) {
+  const db = platform.database.$client, id = plan.review.revision_id
+  for (const [index,node] of nodes.entries()) {
+    const {snapshot,lease,reconciliation,delay} = node, revision = snapshot.revision
+    batch.push(...stageNode(db,snapshot,ends))
+    const approved = await repository.approve({
+      snapshot, senderLease:lease, sourceGeneration, openTracking:plan.opens,
+      revisionDigest:await digestJson([plan.digest,revision,snapshot.steps,snapshot.links]),
+      operatorId:sponsor, agent, welcome:{flowId:id,runs:flow.runs,batch},
+      idempotencyKey:`welcome:${agent.executionId}:${revision.id}`, now:new Date(now),
+      emailFrequencyWindowMs:marketingFrequencyWindowMs('email',platform.config),
+      candidates:[], schedule:new Map(), reconciliationWindowMs:{email:reconciliation},
+      mailProvider:platform.config.mailProvider,
+      reputationSince:now-platform.config.deliverabilityReportingWindowDays*86400000,
+    })
+    if (approved.kind !== 'staged') return false
+    // NOT NULL makes a failed guarded approval abort the whole D1 batch.
+    batch.push(db.prepare(`INSERT INTO ${flow.nodes}(revision_id,flow_id,position,${flow.hours},reconciliation_ms)
+      VALUES((SELECT id FROM campaign_revisions WHERE id=? AND state='approved'),?,?,?,?)`)
+      .bind(revision.id,id,index+1,delay,reconciliation))
+  }
+  return true
+}
+
 export async function activateWelcome(platform: Platform, repository: LifecycleRepository, plan: WelcomePlan,
   nodes: Awaited<ReturnType<typeof checkWelcome>>, agent: IssueCommitment, sponsor: string) {
   const db = platform.database.$client, now = Date.now(), ends = now + lifetime
@@ -59,25 +88,8 @@ export async function activateWelcome(platform: Platform, repository: LifecycleR
         SELECT ?,?,?,?,'live',1,?,?,?,?,? WHERE ${authority}`)
         .bind(id,agent.executionId,plan.settings.id,plan.digest,max_contacts,limits.dailyAttempts,
           plan.opens.generation,now,ends,...proof)]
-  if (!version) for (const [index,node] of nodes.entries()) {
-    const {snapshot,lease,reconciliation,delay} = node, revision = snapshot.revision
-    batch.push(...stageNode(db,snapshot,ends))
-    const approved = await repository.approve({
-      snapshot, senderLease:lease, sourceGeneration:generation, openTracking:plan.opens,
-      revisionDigest:await digestJson([plan.digest,revision,snapshot.steps,snapshot.links]),
-      operatorId:sponsor, agent, welcome:{flowId:id,batch},
-      idempotencyKey:`welcome:${agent.executionId}:${revision.id}`, now:new Date(now),
-      emailFrequencyWindowMs:marketingFrequencyWindowMs('email',platform.config),
-      candidates:[], schedule:new Map(), reconciliationWindowMs:{email:reconciliation},
-      mailProvider:platform.config.mailProvider,
-      reputationSince:now-platform.config.deliverabilityReportingWindowDays*86400000,
-    })
-    if (approved.kind !== 'staged') return false
-    // NOT NULL makes a failed guarded approval abort the whole D1 batch.
-    batch.push(db.prepare(`INSERT INTO welcome_nodes(revision_id,flow_id,position,delay_hours,reconciliation_ms)
-      VALUES((SELECT id FROM campaign_revisions WHERE id=? AND state='approved'),?,?,?,?)`)
-      .bind(revision.id,id,index+1,delay,reconciliation))
-  }
+  if (!version && !await stageMessages(platform,repository,plan,nodes,agent,sponsor,batch,generation,now,ends,
+    {runs:'welcome_runs',nodes:'welcome_nodes',hours:'delay_hours'})) return false
   const detail = {...plan.review,version:version+1,decision:agent.executionId,operation:agent.operationId,
     delegation:plan.settings.id,maximumUsdCents:plan.amount,approvedBy:agent.approvedBy}
   batch.push(db.prepare(`INSERT INTO lifecycle_audit_entries

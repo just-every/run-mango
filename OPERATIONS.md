@@ -508,6 +508,27 @@ facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
 
+### Customer flows and return to an earlier Worker
+
+Migration `0133_customer_flows.sql` only adds tables, triggers and indexes.
+No flow exists until the owner records a reason under **Flows → Reasons to
+write to customers** and a flow is activated. The native owner session can
+also use `GET` and `POST /api/settings/customer-reasons`, and `PUT
+/api/settings/customer-reasons/{id}` with `{"action":"withdraw"}` or
+`{"action":"confirm-connection"}`.
+
+An earlier Worker does not know these flows and cannot recheck them.
+Before returning to one, withdraw every reason. That retires its flows and
+settles waiting messages. Require zero for both counts, then follow
+[Hosted Worker recovery](#hosted-worker-recovery). Keep the tables: they hold
+the record of why each message was sent.
+
+```sql
+SELECT count(*) FROM customer_flow_runs WHERE state <> 'retired';
+SELECT count(*) FROM recipient_steps r JOIN customer_flow_nodes n ON n.revision_id=r.revision_id
+WHERE r.transport_disposition IN ('queued','handoff-unknown');
+```
+
 ### Isolate delegated confirmation reads and return to v0.5.39
 
 For [one known form receipt](docs/agents.md#with-a-known-form-receipt),

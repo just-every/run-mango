@@ -8,10 +8,10 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 39 | 198 | 70 | 307 |
+| Core | 39 | 200 | 68 | 307 |
 | Agent surface | 0 | 0 | 9 | 9 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 39 | 198 | 79 | 316 |
+| Full target | 39 | 200 | 77 | 316 |
 
 Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542bc` (25 October 2026). STORE-006, AUD-002, CAMP-005, CONT-030 and PUB-001 were restored to done, and the AUD-006, CONT-013, DATA-001, DESIGN-004, INT-007 and PUB-006 rows rechecked, from the code and tests at commit `5562157b3f0d16fa007d9853ef957262ffe6d19f` (2 November 2026) by ct judge ct-judge-mango-restore-20261102-0845 against push Verify 41350719203. The CONT-013 row was rechecked from the code and tests at commit `041c8774846492d19701f319d5ba0d1ccfbc8020` (2 November 2026) by ct judge ct-judge-mango-cont013-fix2-20261102-1710 against push Verify 41483647383. BUILD-008 was rechecked from the code and tests at commit `188b2fc8ccc0e6d889873cd34432dd25241e86ff` (4 November 2026), with all five acceptance outcomes exercised by its focused native journey; the status candidate retains those source and test bytes. The INT-007 row was judged done from the code and tests at commit `8d0dd13a2484cc2d4d1fbbfba9a94c11772657fd` (4 November 2026) by ct judge ct-judge-mango-int007-20261104-1930, accepted on landing behind the guarded lander's exact-SHA push Verify. REPORT-004 was exercised through its registered native results journey from the code and tests at commit `797f9ba04919493fb2c5418609243400882f96f8` (4 November 2026); this status candidate retains those source and test bytes. CONT-011 was exercised through its registered segments journey and authenticated merge routes from the code and tests at commit `004a433fa788698e3fb07d64af1a69f78a521a97` (5 November 2026); this status candidate retains those source and test bytes. Recorded SMS states establish merge ordering without claiming SMS transport or carrier registration. AUD-010 was exercised through its native registered segments journey on this cloud candidate, including the audience derivation code saved in commit `9df269d34f008ad08bc4d4d59ae51bbb1cbbb057` (6 November 2026) and the completed condition and display-door proof. The fleet receipt identifies the exact final candidate and its local run; acceptance text and earlier judgments are unchanged. Field proof register: 13 rows; 0 passed, 0 failed, 13 not run.
 
@@ -246,7 +246,7 @@ Core · published · **done** · Rules D-2
 
 **Acceptance.**
 1. Each channel independently represents pending, subscribed, non-subscribed, unsubscribed and suppressed as defined in the [channel-state specification](docs/contract/mechanism.md).
-2. Only subscribed channels are eligible for a marketing send.
+2. Only subscribed channels are eligible for a marketing send. The one exception is an email customer flow resting on an owner’s recorded reason (FLOW-002).
 3. Store activity or consent on one channel never changes the other channel’s state.
 
 **Evidence.** `tests/audience-controls/segments.spec.ts` — “[CONT-002] Channel status — complete acceptance”: independent contact and destination states for both channels; capture and confirmation preserve opposite restrictions; customer sync and signed paid orders preserve state and consent; campaign checks, approval and Queue handoff admit only subscribed channels.; `tests/audience-controls/segments.spec.ts` ([CONT-002] Channel status — complete acceptance)
@@ -621,7 +621,7 @@ Core · published · **done** · Rules D-2
 **Requirement.** Channel consent and suppression take precedence over any audience inclusion.
 
 **Acceptance.**
-1. Pending, non-subscribed, unsubscribed and suppressed contacts are excluded on that channel, regardless of segment membership or an operator-authored inclusion rule.
+1. Pending, non-subscribed, unsubscribed and suppressed contacts are excluded on that channel, regardless of segment membership or an operator-authored inclusion rule. A customer flow (FLOW-002) selects no audience and states its own rule.
 
 **Evidence.** `tests/audience-controls/segments.spec.ts` — “[CONT-008][CONT-017][AUD-001][AUD-002][AUD-005][AUD-007][SEG-001][CONT-011] build and copy a saved segment, freeze recipients and merge identities without widening consent”
 **Gap.** None.
@@ -3017,7 +3017,7 @@ Core · target · **partial** · Cites BASE-ACCESSIBILITY-001 · Rules D-2, D-3
 
 #### FLOW-002 — Triggers
 
-Core · target · **missing** · Rules D-2, D-3
+Core · target · **partial** · Rules D-2, D-3
 
 **Requirement.** Events, dates and source changes start the flow they match and expose its current enrollment state on the contact profile under ct’s CONT-017 routing.
 
@@ -3029,9 +3029,12 @@ Core · target · **missing** · Rules D-2, D-3
 5. Each trigger declares its source capability and cannot activate without it.
 6. Every trigger fixture enrolls only matching contacts once; a one-link click trigger excludes another link’s clicker.
 7. The contact profile shows each active enrollment with its current node and preserves its occurrence/source ordering.
+8. A customer flow starts from a recorded event or a date held on a contact. It needs a reason the owner recorded in their own words, with who it covers, its triggers and its kind: marketing to an existing customer, or a service message about something they bought. Every send traces to that reason, which cannot be edited, only withdrawn.
+9. A reason never creates newsletter consent. Suppression, complaint, hard bounce, erasure and an unsubscribe from a customer message stop both kinds. Any newsletter opt-out stops marketing. A service message can pass only a newsletter opt-out older than its event, and the preview, the owner page and the message itself say so.
+10. An unsupported trigger is refused with the supported ones named. A late, repeated or out-of-order event never sends twice, sends past its window or writes to everyone already due when the flow starts.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/campaign-results/customer-flows.ts`, run by `tests/campaign-results/welcome.journeys.ts` and `tests/campaign-results/welcome-controls.journeys.ts` — trial, win-back and yearly reminder flows for two invented companies on the built Worker
+**Gap.** Newsletter welcomes and email customer flows only. Topic, segment, tag, click, SMS keyword and price triggers, trigger filters and enrollment on the contact profile remain open.
 
 #### FLOW-003 — Entry filters and re-entry
 
@@ -3094,7 +3097,7 @@ Core · target · **missing** · Cites BASE-OPS-003 · Rules D-2, D-3
 
 #### FLOW-007 — Exits and goals
 
-Core · target · **missing** · Rules D-2, D-3
+Core · target · **partial** · Rules D-2, D-3
 
 **Requirement.** Goals and explicit exits stop an enrollment with a readable reason.
 
@@ -3103,8 +3106,8 @@ Core · target · **missing** · Rules D-2, D-3
 2. Every exit retains its reason and time, and a converted contact receives no later message from that enrollment.
 3. An abandoned-checkout contact who orders after message one receives no second message and is counted converted with the order value.
 
-**Evidence.** None.
-**Gap.** not implemented
+**Evidence.** `tests/campaign-results/customer-flows.ts`, run by `tests/campaign-results/welcome.journeys.ts` and `tests/campaign-results/welcome-controls.journeys.ts` — goal event, recorded reply, opt-out and suppression each stop the next message with a named reason
+**Gap.** Customer flows only. Priority between flows, manual removal of one person and order value remain open.
 
 #### FLOW-008 — Reviewed activation
 

@@ -132,4 +132,6 @@ export const contactErasureTables:ErasureTable[]=[
   ...['campaign_recurrences','campaign_recurrence_drafts'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
   {table:'newsletter_sponsorships',literal:true,mode:'redact'},
   {table:'signup_form_revisions',literal:true,mode:'redact'},
+  // The owner's own words can name a person. Flow runs and usage hold none.
+  {table:'customer_reasons',literal:true,mode:'redact'},
 ];

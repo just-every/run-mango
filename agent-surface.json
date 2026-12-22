@@ -240,6 +240,19 @@
       "clauses": ["FORM-004", "SURFACE-006"]
     },
     {
+      "name": "mango.flows.options",
+      "scope": "flows:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "FLOW-002",
+        "SURFACE-002",
+        "SURFACE-007"
+      ]
+    },
+    {
       "name": "mango.flows.draft",
       "scope": "flows:write",
       "readOnly": false,
@@ -248,6 +261,9 @@
       ],
       "clauses": [
         "FLOW-001",
+        "FLOW-002",
+        "FLOW-004",
+        "FLOW-007",
         "FLOW-012",
         "FLOW-015",
         "SURFACE-002"
@@ -258,7 +274,8 @@
       "scope": "flows:read",
       "readOnly": true,
       "classes": [
-        "standard"
+        "standard",
+        "sensitive"
       ],
       "clauses": [
         "FLOW-008",
@@ -628,6 +645,19 @@
       "expect": [{ "class": "live", "facts": { "measure": 1 } }]
     },
     {
+      "id": "flow-options",
+      "tool": "mango.flows.options",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "welcome-draft",
       "tool": "mango.flows.draft",
       "args": {
@@ -658,6 +688,34 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "flow-revision",
+        "id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        }
+      }
+    },
+    {
+      "id": "flow-people",
+      "tool": "mango.flows.preview",
+      "args": {
+        "revision_id": {
+          "$from": "welcome-draft",
+          "pointer": "/revision_id"
+        },
+        "max_contacts": 2,
+        "tracking_enabled": false,
+        "include_people": true
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 50
           }
         }
       ],

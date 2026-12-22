@@ -5,6 +5,7 @@ import {saveFlowDraft} from './drafts';
 import {starterComposition,starterTemplates} from '../campaigns/starter-templates';
 import {loadBrandKit} from '../settings/brand-kit-store';
 import {welcomeSettingsRoutes} from './welcome-settings';
+import {customerReasonRoutes} from './customer-reasons';
 import {readFlowStarterLibrary} from './starter-library';
 /** Saving a graph never enrolls a subscriber. */
 export function flowDraftRoutes(platform:Platform) {
@@ -26,5 +27,6 @@ export function flowDraftRoutes(platform:Platform) {
     return c.json({id,revisionId,state},201);
   });
   routes.route('/',welcomeSettingsRoutes(platform));
+  routes.route('/',customerReasonRoutes(platform));
   return routes;
 }

@@ -1,3 +1,4 @@
+import { flowMessage } from '../lifecycle/flow-revisions'
 import type { Database } from '@/core/platform/db/client'
 import { assertCampaignReportReadable } from './campaign-recipient-query'
 
@@ -63,7 +64,7 @@ const query = `
   LEFT JOIN facts p ON p.recipient_step_id=r.id
   WHERE v.campaign_id=?1 AND v.id=?2 AND (v.state='approved'
     OR (v.state='erasure-invalidated' AND v.approved_at IS NOT NULL))
-    AND NOT EXISTS (SELECT 1 FROM welcome_nodes w WHERE w.revision_id=v.id)
+    AND NOT ${flowMessage('v.id')}
     AND NOT EXISTS (SELECT 1 FROM campaign_steps x WHERE x.revision_id=v.id AND x.id<>s.id)
   GROUP BY r.subject_test_variant ORDER BY r.subject_test_variant`
 

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { error, fresh, newsletter, independentSteps } from './agent-newsletter'
 import { activate, control, enable, limits, pause, preview, report, save, settings, start } from './welcome'
+import { yearlyReminder } from './customer-flows'
 
 async function queued(site) {
   await enable(site)
@@ -15,7 +16,8 @@ async function queued(site) {
   return args
 }
 
-test('[FLOW-011] pause holds the existing queue and preserves new triggers until a fresh decision',async ()=>{
+test('[FLOW-002][FLOW-011] pause holds the existing queue and preserves new triggers until a fresh decision',async ()=>{
+  await test.step('a yearly customer reminder',yearlyReminder)
   await newsletter([],async site=>{
     const args = await queued(site)
     const {revision_id} = args
