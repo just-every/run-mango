@@ -198,6 +198,9 @@ for the review state, held work and the frozen winner before acting.
 For a known subscriber use [the paired reference handoff](docs/agents.md#check-one-known-subscriber)
 and `mango.subscribers.preference` with explicit `preferences:read`.
 Keep both references private. Never infer permission from the answer.
+When a reader asks to stop getting email, use
+[`mango.subscribers.unsubscribe`](docs/agents.md#take-a-reader-off-the-list)
+with `preferences:write`. It works one way and is safe to repeat.
 For [one signup confirmation](docs/agents.md#trace-one-signup-confirmation)
 from a known single-use form view, use `mango.subscribers.trace` with
 explicit `confirmations:trace`, the original `formReceipt` and embedded flag.

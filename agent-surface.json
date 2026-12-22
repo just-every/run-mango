@@ -205,6 +205,13 @@
       "clauses": ["FORM-001", "SURFACE-007"]
     },
     {
+      "name": "mango.subscribers.unsubscribe",
+      "scope": "preferences:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CONT-004", "CONT-008"]
+    },
+    {
       "name": "mango.forms.draft",
       "scope": "forms:write",
       "readOnly": false,
@@ -406,6 +413,12 @@
       "tool": "mango.subscribers.trace",
       "args": { "form_receipt": "00000000-0000-4000-8000-000000000000", "embedded": false },
       "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "signup_confirmation" } }]
+    },
+    {
+      "id": "reader-unsubscribe",
+      "tool": "mango.subscribers.unsubscribe",
+      "args": { "email": "leaving@example.test", "reason": "email" },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
       "id": "newsletter-report",

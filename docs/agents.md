@@ -90,6 +90,7 @@ delegated path for an eligible issue.
 | `mango.subscribers.confirmation` | `confirmations:read` | Read only | sensitive | FORM-001, FORM-004, SURFACE-007 |
 | `mango.subscribers.welcome` | `welcome:read` | Read only | sensitive | FLOW-013, SURFACE-007 |
 | `mango.subscribers.trace` | `confirmations:trace` | Read only | sensitive | FORM-001, SURFACE-007 |
+| `mango.subscribers.unsubscribe` | `preferences:write` | Takes one reader off all marketing email | standard | CONT-004, CONT-008 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
 | `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -113,6 +114,34 @@ For a [handover](newsletter-segments.md#hand-one-segment-to-another-agent),
 the sponsoring owner chooses a second agent’s proposal in Settings.
 Include the current `handover_id` in preview, edit and private draft calls.
 The handover cannot schedule or retire anything.
+
+## Take a reader off the list
+
+A reader writes to the company and asks to stop getting email. Use
+`mango.subscribers.unsubscribe` with `preferences:write`:
+
+```json
+{
+  "name": "mango.subscribers.unsubscribe",
+  "arguments": { "email": "reader@example.test", "reason": "email" }
+}
+```
+
+`reason` says how they asked: `email`, `support`, `phone` or `in_person`.
+Mango records it with the agent in the contact's history, as if the owner
+had recorded the opt-out on the contact's page. The reader gets no more
+marketing email, including issues already scheduled, and customer flows stop
+too. The final check before each send applies it.
+
+It works one way. No input subscribes anybody, changes another channel or
+lifts an opt-out. Only the reader can join again, by signing up and
+confirming. Repeating a call changes nothing. If the reader signed up again
+and asks once more, the new request counts.
+
+The answer is the same whether or not Mango knew the address. An unknown
+address is still kept off later imports, as a hash. If company policy holds
+the call, the owner sees the address on `/agents`. Erasing the contact
+removes it there.
 
 ## Check one known subscriber
 
