@@ -3,8 +3,11 @@ import { fresh, newsletter } from './agent-newsletter'
 import { agentInstallation } from './agent-installation.mjs'
 import { providerEdge } from '../go-live/edge'
 import { eventSigner } from '../go-live/sendgrid-events'
+import { enable } from './welcome'
 
 const hour = 3600000, day = 24 * hour
+const automatic = { id: 'all', class: '*', do: 'autonomous' }
+const sign = { id: 'sign', class: 'money', do: 'approval', approver: ['sponsor'], wait: 'P30D' }
 const reasons = '/api/settings/customer-reasons'
 const limits = { maxContacts: 50, dailyAttempts: 200, usdCentsPerAttempt: 1, allowClicks: false }
 const mail = (subject: string, delay_hours: number) => ({ subject, preheader: 'A short note', html: `<p>${subject} for {{displayName | fallback: there}}.</p>`, delay_hours })
@@ -249,6 +252,29 @@ export async function yearlyReminder() {
   })
 }
 
+/** A person answers for a customer flow the next day. What they were shown still holds. */
+export async function nextDayCustomerYes() {
+  await newsletter([], async site => {
+    const at = await company(site)
+    const { id: reason_id } = await site.api(reasons, 'POST', trialReason)
+    const { revision_id } = await at.draft({ name: 'Win back', trigger: 'subscription.canceled', goal_event: 'subscription.created',
+      reason_id, messages: [mail('Sorry to see you go', 0)] })
+    await site.policy([automatic, sign])
+    const args = { ...(await at.preview(revision_id)).activation, ...fresh() }
+    const start = () => site.call('mango.flows.activate', args, 'flows:activate')
+    const held = await start()
+    expect(held.result.resultType).toBe('input_required')
+    await site.advance(25 * hour)
+    expect((await site.decide(held)).body.approval).toMatchObject({ state: 'executed', summary: {
+      items: expect.arrayContaining([expect.stringMatching(/last possible send at most \d+ days after it is turned on/)]) } })
+    expect((await site.decide(held)).body.approval.state).toBe('executed')
+    const done = (await start()).result.structuredContent
+    expect(done).toMatchObject({ activated: true })
+    expect((await start()).result.structuredContent).toEqual(done)
+    expect(await at.db.prepare('SELECT count(*) n FROM customer_flow_runs').first('n')).toBe(1)
+  }, { movableClock: true })
+}
+
 /** A new installation without a mail provider hears what is missing from a flow preview. */
 export async function missingOnNewInstallation() {
   const edge = await providerEdge(), site = await agentInstallation(edge, eventSigner(), { provider: 'none' })
@@ -264,6 +290,17 @@ export async function missingOnNewInstallation() {
       messages: [{ ...mail('Come back', 0), html: '<p>Come back \udc00\udc00 soon.</p>' }] }))
     expect(customer).toMatchObject({ provider: null, reason: null, who: { named_by_trigger: 0 } })
     expect(customer.to_resolve).toContainEqual(expect.objectContaining({ blocker: 'owner_reason_required', who: 'owner' }))
+    // Welcome limits set, mail still off and a policy that asks a person: the activation
+    // is held. There is no mail provider to name as the payee, so none is shown.
+    await enable(site)
+    await site.policy([automatic, sign])
+    const { activation } = await preview(await draft({}))
+    const held = await site.call('mango.flows.activate', { ...activation, ...fresh() }, 'flows:activate')
+    expect(held.status).toBe(200)
+    expect(held.result?.resultType, JSON.stringify(held.body)).toBe('input_required')
+    const { approval } = await site.person('/agents/api/approvals/' + held.result._meta['com.runeditrun/approval'].id)
+    expect(approval.summary.amount).toMatchObject({ currency: 'USD' })
+    expect(approval.summary).not.toHaveProperty('payee')
   } finally {
     try { await site.close() } finally { await edge.close() }
   }

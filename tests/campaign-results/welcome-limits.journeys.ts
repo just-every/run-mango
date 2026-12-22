@@ -4,10 +4,11 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { commit, error, fresh, newsletter, independentSteps } from './agent-newsletter'
 import { control, enable, limits, preview, report, save, settings, start } from './welcome'
 import { competingJobs, newsletterFirst } from './welcome-frequency'
-import { missingOnNewInstallation } from './customer-flows'
+import { missingOnNewInstallation, nextDayCustomerYes } from './customer-flows'
 
 test('[FLOW-008] native drafts stay inert and spending needs an explicit owner decision',async ()=>{
   await test.step('a new installation hears what is missing',missingOnNewInstallation)
+  await test.step('a customer flow is approved the next day',nextDayCustomerYes)
   await newsletter([],async site=>{
     const {starters} = await site.api('/api/flow-drafts/starters')
     const store = graph => site.api('/api/flow-drafts','POST',graph)

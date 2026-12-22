@@ -163,7 +163,33 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     await site.tick()
     await expect.poll(async () => (await site.report(campaign_id)).results.accepted, { timeout: 30000 }).toBe(1)
     expect(site.marketing().map(row => row.to)).toEqual(['second@example.test'])
-  })
+
+    // The person answers 29 days later. Two yeses and the agent's retries still send it once.
+    // An issue's yes is bound to its exact readers, so use one whose frequency window will not reopen meanwhile.
+    await site.optOut('second@example.test')
+    await site.signup('third@example.test')
+    await site.policy([automatic, { ...approval, wait: 'P30D' }])
+    const due = Math.ceil((Date.now() + 29.25 * 86400000) / 60000) * 60000
+    const month = await site.draft({ send_at: sendTime(due) })
+    const review = await site.review(month.campaign_id)
+    expect(review.eligible_recipients).toBe(1)
+    const later = commit(review)
+    const waiting = await site.send(later)
+    expect(waiting.result.resultType).toBe('input_required')
+    await site.advance(29 * 86400000)
+    const request = 'com.runeditrun/approval'
+    expect((await site.send(later)).result._meta[request].id).toBe(waiting.result._meta[request].id)
+    for (let yes = 0; yes < 2; yes++) expect((await site.decide(waiting)).body.approval.state).toBe('executed')
+    const scheduled = (await site.send(later)).result
+    expect(scheduled.structuredContent).toMatchObject({ scheduled: true, recipients: 1 })
+    expect((await site.send(later)).result._meta['com.runeditrun/receipt']).toEqual(scheduled._meta['com.runeditrun/receipt'])
+    expect(site.marketing()).toHaveLength(1)
+    await site.advance(Math.ceil(0.25 * 86400000) + 120000)
+    await site.tick()
+    await expect.poll(async () => (await site.report(month.campaign_id)).results.accepted, { timeout: 30000 }).toBe(1)
+    await site.tick()
+    expect(site.marketing()).toHaveLength(2)
+  }, { movableClock: true })
 })
 
 test('[SURFACE-006][SEND-001] daily limits cover competing commitments and review holds the queue until marked', async () => {

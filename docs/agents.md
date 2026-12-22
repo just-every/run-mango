@@ -10,8 +10,11 @@ The endpoint returns HTTP 401 and a
 protected-resource metadata challenge until the client presents a valid
 credential. Review grants, policy and the audit trail at `/agents` while signed
 in as the owner. Ask the Business for first permission for each new kind
-of work. Keep its short-lived access credential in memory. The pinned door
-accepts signed Business access for at most 900 seconds. For a later call
+of work. Keep its access credential in memory. Mango accepts signed Business
+access for at most 24 hours (`bearer_max_lifetime_seconds` in the
+protected-resource metadata). A credential that lasts more than 15 minutes
+also ends when the company adopts a newer policy. A request waiting for a
+person [outlives the credential](#collect-an-approved-result). For a later call
 request fresh access through `rer business call app.access` for the same
 installation and needed scopes. Stop on denial or revocation. Never issue
 your own grant, extend expiry or substitute an owner session.
@@ -190,8 +193,9 @@ without confirming existence. Pending erasure closes reads. Never replace
 missing evidence with a guess. On a hold, wait for the owner’s decision at
 `/agents`. The approval summary names the task without identifying the
 subscriber. Approval records no answer. [Collect the approved result](#collect-an-approved-result)
-with the same pair and `requestState` under the same grant. The original
-access and decision must still be valid, even if the pair has time left.
+with the same pair and `requestState` under current access for the same agent,
+while the pair has time left. The consent it was asked under and the decision
+must still be valid.
 After a lost reply, those inputs can return the same receipt with different
 current evidence. A fresh call can incur another policy decision. Stop on
 refusal, Pause, Stop or withdrawal. Discard the pair when the job ends.
@@ -451,7 +455,8 @@ list preference cannot tell you when step two is due.
 4. Only `available` supplies evidence. If policy holds a read, [collect it
    after approval](#collect-an-approved-result) with the identical
    arguments and original `requestState`. Both the original authority and
-   the polling credential must still hold. A retry can show newer facts
+   the polling credential must still hold, though the credential that asked
+   may have expired. A retry can show newer facts
    under the same receipt. Stop on refusal, Pause, Stop, withdrawal,
    retirement of access, pending erasure or `unavailable`. Neither an
    approval nor a new credential restores a withdrawn selection.
@@ -1093,6 +1098,19 @@ approval requirement on the Decision Desk.
   window is never extended.
 
 ## Collect an approved result
+
+A held request waits as long as the company policy gives that approval, for
+example 30 days, however soon the credential that asked expires. The deadline
+is `expires_at` in the request's `com.runeditrun/approval`. Under any current
+access for the same agent, the exact same tool, arguments and key find the same
+request while it waits, then its one receipt. The yes is decided again under
+the policy in force at that moment, so a policy that now forbids the act stops
+it. Nothing runs after a no, Pause, Business Stop, unpairing, or revocation of
+the asking credential, agent or consent. An issue's yes covers the saved
+revision and the exact eligible readers shown. If they change while it waits,
+the yes answers `approval_evidence_changed` and you ask again. A yes after the
+send window has closed, or after the sender's inbox confirmation has lapsed,
+sends nothing.
 
 Wait for the named person to decide at the supplied link. Approval can start
 the tool immediately. To collect the result under current access, use a new

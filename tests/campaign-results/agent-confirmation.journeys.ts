@@ -271,7 +271,8 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   expect(Boolean(originalReceipt.id)).toBe(true)
   expect(originalReceipt.decision_id === held.decision.id).toBe(true)
   expect(error(await site.call(name,first,scope,state))).toBe('invalid_arguments')
-  expect(error(await site.call(name,third,scope,state,crypto.randomUUID()))).toBe('approval_authority_lost')
+  // A later credential carries a consent of its own. It collects the same read under the consent that asked.
+  expect((await site.call(name,third,scope,state,crypto.randomUUID())).result._meta[receiptKey]).toEqual(originalReceipt)
   const continued = page || historical ? undefined : await approvedTrace(site, lostView, refusedView)
   expect(await confirm(late)).toBe(200)
   await site.reopen()
@@ -415,7 +416,7 @@ async function approvedTrace(site, selector, other) {
   expect(retained).not.toMatch(/attempt_started_at|confirmed_at|consent-confirmation:/)
   withheld(await site.call(trace,other,traceScope,state),'invalid_arguments')
   withheld(await site.call(trace,selector,traceScope,state,undefined,crypto.randomUUID()),'invalid_arguments')
-  withheld(await site.call(trace,selector,traceScope,state,crypto.randomUUID()),'approval_authority_lost')
+  expect((await site.call(trace,selector,traceScope,state,crypto.randomUUID())).result._meta[key]).toEqual(receipt)
   withheld(await site.call(trace,selector,scope,state),'insufficient_scope')
   return async evidence => {
     const poll = await site.revocable(traceScope)

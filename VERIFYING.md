@@ -78,24 +78,47 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.43
+## Combined read checks on 0.5.44
 
-Use adjacent signed .42 (`3a3e655f8d7ed8c8e70e31a2929df6b4e109fcaa`)
-for undo. Follow [recovery for v0.5.43](OPERATIONS.md#recovery-for-v0543).
+Use adjacent released .43 (`39375d8d26d54be6b8a8c0def107de311f8a7c0c`)
+for undo. Follow [recovery for v0.5.44](OPERATIONS.md#recovery-for-v0544).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0132 unchanged. Migration 0133 is the only
-addition from .42 and is applied before the new Worker serves.
+migration ledgers through 0133 unchanged. This version adds none.
 
-As an agent start at
+As an agent, ask for something the policy holds and leave it unanswered past
+the credential's life. Answer it and require one run, however often either
+side repeats itself, and the same receipt under a later credential. Require
+nothing after the policy's wait, a no, Pause, Business Stop, unpairing or a
+revoked credential, agent or consent, and a refusal where the policy in force
+forbids the act. The Node test below moves the clock on the built Worker, so
+nothing waits. Then follow the
+[return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543).
+
+The door and access revocation copies are recorded at Base `rer-v0.2.275`,
+commit `f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`. Only that release's change
+to requests waiting for a person was merged. `base-copies.json` lists each file
+that differs from it, with the commit it is compared against. Those
+differences are Mango's own wording and events or an older Base version, such
+as 0.2.273's dropping of held contents, which is not included. The installed
+rer stays 0.2.265 and its door conformance checks the built Worker.
+
+```sh
+pnpm run build
+node --test operations/agent-receipts.test.mjs operations/agent-queues.test.mjs operations/agent-preference-authority.test.mjs
+pnpm run test:campaign-results welcome-limits.journeys.ts agent-schedule.journeys.ts agent-confirmation.journeys.ts
+```
+
+For customer flows, as an agent start at
 [customer flows](docs/agents.md#write-to-a-customer-because-of-an-event-or-a-date)
 with nothing recorded and require the request for an owner reason. Record it
 as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Then follow the
-[return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542).
+Switch on calls no day near it clear. Released .43 has customer flows. The
+[return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
+was the drill for the version that added them.
 
 ```sh
 pnpm run test:campaign-results welcome.journeys.ts welcome-controls.journeys.ts welcome-limits.journeys.ts agent-schedule.journeys.ts
@@ -137,17 +160,17 @@ appear. Try each other tool with that grant and require refusal without
 evidence. Keep the preference pair separate too. Follow the
 [named reader checks](#named-welcome-readers). Withdraw all four grants
 and the selection, drain to zero active, queued or uncertain work and
-isolate .42 for native owner inspection only. Follow
+isolate .43 for native owner inspection only. Follow
 [hosted recovery](OPERATIONS.md#hosted-worker-recovery) before any
 hosted action. Repeat withdrawal, verify empty selections and advance
-the epoch on the matched .43 Worker after every restore and return,
+the epoch on the matched .44 Worker after every restore and return,
 before ingress or collection. Verify old approvals and selectors stay
 closed. Under fresh authority check a fresh view without another
 handoff. Verify Stop and count the original attempts.
 
 ## Earlier held newsletter and welcome experiment based on 0.5.38
 
-The combined .43 checks above govern updates and recovery. The earlier
+The combined .44 checks above govern updates and recovery. The earlier
 measurements below include unpublished work absent from signed .38.
 
 Local replay at 2026-12-21T13:13:10Z (`date -u`). The annotated v0.5.38 tag resolves
@@ -255,7 +278,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0543) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0544) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie

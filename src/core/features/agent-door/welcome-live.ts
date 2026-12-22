@@ -13,6 +13,11 @@ import type { NewsletterDesk } from './newsletter-desk'
 const version = {type:'integer',minimum:0}
 const activation = {...proposed,version,review_digest:digest}
 
+/** A paused flow has a fixed end. A new one is dated only when it is turned on. */
+const lastSend = (plan:CustomerPlan) => plan.review.version
+  ? new Date(plan.endsAt).toISOString().slice(0,10)
+  : `at most ${Math.ceil((plan.endsAt-plan.startedAt)/86_400_000)} days after it is turned on`
+
 const isCustomerFlow = async (db:D1Database, id:string) =>
   !!await db.prepare('SELECT 1 FROM customer_flow_runs WHERE revision_id=?').bind(id).first()
 
@@ -35,9 +40,11 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
     },
     summary:args=>({
       target:{id:plan.review.revision_id,name:(args.version?'Resume ':'Activate ')+('key' in plan?'customer flow':'welcome')},
-      ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},payee:plan.provider} : {}),
+      // A company with mail off has no payee yet. It is left out, never sent empty.
+      ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},...(plan.provider ? {payee:plan.provider} : {})} : {}),
       items:'key' in plan ? [
-        `Up to ${plan.review.max_contacts} customers because of ${plan.key}, until ${plan.rules.goalEvent}, ${plan.exposure} emails, last possible send ${new Date(plan.endsAt).toISOString().slice(0,10)}.`,
+        // A yes can arrive days later, so what it was shown must not move with the clock.
+        `Up to ${plan.review.max_contacts} customers because of ${plan.key}, until ${plan.rules.goalEvent}, ${plan.exposure} emails, last possible send ${lastSend(plan)}.`,
         `${plan.reason?.kind==='service'?'Service messages':'Marketing to customers'}. Owner reason ${plan.reason?.id ?? 'missing'}: ${redact(plan.reason?.words ?? '')}`,
         `Up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,

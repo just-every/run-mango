@@ -6,8 +6,11 @@ import { pathToFileURL } from 'node:url'
 
 // Use the pinned rer conformance host, owner claim and signed Business protocol
 // with the built Worker. Only outbound network requests go to the loopback edge.
-export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false, handoffsPerMinute = 120, provider = 'sendgrid' } = {}) {
+export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false, handoffsPerMinute = 120, provider = 'sendgrid', movableClock = false } = {}) {
   const root = process.cwd()
+  const moved = movableClock ? await (await import('../../operations/fixtures/moved-clock.mjs')).movedClockBuild(root) : undefined
+  let ahead = 0
+  const now = () => Date.now() + ahead
   const rer = path => import(pathToFileURL(root + '/node_modules/@runeditrun/rer/' + path + '.mjs').href)
   const { serveHosted } = await rer('cli/hosted-output')
   const { ownerKeys, ownerBindings, ownerClaim, bootstrapOwner, ownerSession, hostedRequest } = await rer('cli/hosted-owner')
@@ -26,7 +29,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
   const keys = await ownerKeys(root, native, { email, sub })
   const { issuer, installationId, pair, kid, business } = keys
   const hosted = await serveHosted(root, {
-    wrangler, fixturePreparation: true,
+    wrangler: moved?.wrangler ?? wrangler, fixturePreparation: true,
     bindings: {
       ...ownerBindings(keys, { claim, native, email }),
       MAIL_PROVIDER: provider, ...(provider === 'none' ? {} : { MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID() }),
@@ -48,10 +51,14 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     const { cookie } = await ownerSession(bootstrap)
     assert.ok(cookie)
     const { scheduled, queues } = await hosted.preparation()
+    // A restarted Worker starts at the real time again.
+    const moveClock = async () => {
+      if (moved) await (await request(origin + '/__test_clock?ms=' + ahead)).body?.cancel()
+    }
     const owner = {
-      close: hosted.close, request, origin,
+      async close() { try { await hosted.close() } finally { await moved?.remove() } }, request, origin,
       scheduled, queues,
-      async reopen() { await hosted.rebind([]) },
+      async reopen() { await hosted.rebind([]); await moveClock() },
       database: async binding => (await hosted.preparation()).database(binding),
       read: path => request(origin + path, { headers: { Cookie: cookie } }),
       async ownerForm(path, body) {
@@ -68,7 +75,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     }
     if (ownerOnly) return owner
     async function pairBusiness(rev, changes = {}) {
-      const iat = seconds()
+      const iat = seconds(now)
       const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
         v: 1, iss: issuer, aud: origin, sub: installationId, business, email, owner_id: sub,
         jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team: null, ...changes,
@@ -84,9 +91,19 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       return request(url, init)
     }, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
       person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() })
+    protocol.now = now
     await protocol.adopt(autonomousPolicy())
     return {
       ...owner,
+      // Move everyone forward together and sign the person in again. Nothing waits.
+      async advance(ms) {
+        assert.ok(moved, 'This installation was not built with a movable clock')
+        ahead += ms
+        await moveClock()
+        await (await owner.database('DB')).prepare('UPDATE oa_sessions SET expires_at=?').bind(now() + 3600000).run()
+        // The Business renews the policy it last sent, so the Worker's own jobs still hold one.
+        await protocol.adopt(protocol.document, { revision: protocol.revision })
+      },
       stop: () => pairBusiness(2, { detached: true }),
       reader: { agent_id: protocol.agentId, client_id: 'rer-agent-conformance', consent: protocol.consent },
       async revocable(scope) {

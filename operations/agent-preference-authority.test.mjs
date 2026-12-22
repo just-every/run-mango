@@ -39,8 +39,10 @@ test('a held read keeps no reference or outcome, and a lost reply never replays 
   const original = first.result._meta[receipt];
   assert.equal(original.decision_id, pending.decision.id);
   privateFree(original, args);
-  const replacement = await call(args, { ...continuation, ...await grant({ consent: crypto.randomUUID() }) });
-  withheld(replacement, args, 'approval_authority_lost');
+  // A later bearer carries a consent of its own. It collects the same read under the authority that asked.
+  const later = await call(args, { ...continuation, ...await grant({ consent: crypto.randomUUID() }) });
+  assert.deepEqual(later.result._meta[receipt], original);
+  assert.equal(later.result.structuredContent.preference.state, 'confirmed_subscription');
   await restart();
   const db = await database();
   await db.prepare(`INSERT INTO contact_suppressions(id,channel,destination_hash,cause,occurred_at,created_at,updated_at)
@@ -66,6 +68,8 @@ test('a held read keeps no reference or outcome, and a lost reply never replays 
   const withdrawn = await replay();
   assert.equal(withdrawn.status, 401);
   withheld(withdrawn, args, 'unauthenticated');
+  // Withdrawing the original consent closes the read to every later bearer too.
+  withheld(await call(args, { ...continuation, ...await grant({ consent: crypto.randomUUID() }) }), args, 'approval_authority_lost');
   const audit = await c.personJson('/agents/api/audit?class=sensitive');
   assert.ok(audit.rows.some(row => row.tool === name && row.decision === 'review'));
   assert.equal(audit.differs_from_policy, 0);

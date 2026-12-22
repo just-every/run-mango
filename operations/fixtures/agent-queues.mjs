@@ -10,6 +10,7 @@ import { verificationSponsors } from '../../node_modules/@runeditrun/rer/cli/age
 import { createProtocol } from '../../src/vendor/base/agent-door/conformance/protocol.mjs';
 import { accessToken, seconds, signJws } from '../../src/vendor/base/agent-door/conformance/crypto.mjs';
 import { sqlStatements } from '../sql-statements.mjs';
+import { movedClockModules } from './moved-clock.mjs';
 
 const require = createRequire(import.meta.url);
 const miniflare = createRequire(require.resolve('wrangler/package.json'))('miniflare');
@@ -25,8 +26,10 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
   const { issuer, installationId, kid, pair, business } = keys;
   const config = JSON.parse(await readFile('dist/server/wrangler.json', 'utf8'));
   const rules = config.rules.map(({ type, globs }) => ({ type, include: globs }));
-  let outbound = 0;
+  let outbound = 0, ahead = 0;
+  const now = () => Date.now() + ahead;
   const salt = randomUUID();
+  const built = await productionModules(resolve('dist/server', config.main), rules, miniflare);
   const fixture = {
     host: '127.0.0.1', port: 0, cf: false,
     workers: [{ name: 'ingress', modules: true, serviceBindings: { APP: 'app' },
@@ -41,7 +44,7 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
         return env.APP.fetch(forwarded);
       } }`,
     }, { name: 'app',
-      ...await productionModules(resolve('dist/server', config.main), rules, miniflare),
+      ...built,
       compatibilityDate: config.compatibility_date, compatibilityFlags: config.compatibility_flags,
       d1Databases: ['DB'], r2Buckets: ['ASSETS_BUCKET'], queueProducers: { MANGO_JOBS: 'local-jobs' },
       bindings: {
@@ -84,7 +87,7 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
   const { cookie } = await ownerSession(bootstrap);
   assert.ok(cookie);
   async function applySettings(rev, detached = false, subject = installationId) {
-    const iat = seconds();
+    const iat = seconds(now);
     const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
       v: 1, iss: issuer, aud: origin, sub: subject, business, email, owner_id: sub,
       jti: randomUUID(), iat, exp: iat + 300, rev, values: {}, logo: null, team: null, ...(detached ? { detached } : {}),
@@ -117,6 +120,18 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
   const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
     person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() });
   const trust = { issuer, installationId, appOrigin: origin, publicKeys: { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) } };
+  // Move the Business, the agent and the Worker forward together. The Business keeps
+  // renewing the policy it last sent, and the person signs in again.
+  async function advance(ms) {
+    ahead += ms;
+    protocol.now = now;
+    const app = fixture.workers[1];
+    if (app.modules === built.modules) app.modules = movedClockModules(built, config.main);
+    app.bindings.TEST_CLOCK_MS = String(ahead);
+    options = miniflare.convertV4MiniflareOptions(fixture);
+    await worker.setOptions(options);
+    await (await database()).prepare('UPDATE oa_sessions SET expires_at=?').bind(now() + 3600000).run();
+  }
   // The return drills replace only the built Worker on this same installation.
   async function returnTo(build, { onlyRead } = {}) {
     const server = resolve(build, 'server');
@@ -134,7 +149,7 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
   }
   const destinationHash = destination => createHash('sha256')
     .update(salt + ':' + destination).digest('hex');
-  return { protocol, localOrigin: (await worker.ready).origin, database, applySettings, mismatchedSettings, trust, migrate, returnTo, destinationHash, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
+  return { protocol, localOrigin: (await worker.ready).origin, database, applySettings, mismatchedSettings, trust, migrate, returnTo, destinationHash, advance, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
 }
 
 // Change both the sponsor and the named reviewer. A sponsor can read an
@@ -151,12 +166,14 @@ export async function otherPeople(db, queue, source) {
 
 // Retire the exact short-lived synthetic grant through the public receiver.
 export async function revocableAccess(c, scope) {
-  const jti = randomUUID(), iat = seconds(), exp = iat + 240;
+  const jti = randomUUID(), iat = seconds(c.now), exp = iat + 240;
   const grant = { token: await accessToken(c, { jti, iat, exp, ...(scope ? { scope } : {}) }) };
   async function revoke() {
+    // Sent now, which may be long after the grant expired.
+    const sent = seconds(c.now);
     const revocation = await signJws(c.signer.privateKey, c.signer.kid, 'rer-agent-access-revocation+jwt', {
       iss: c.signer.issuer, aud: c.origin, installation_id: c.signer.installationId, business: c.business,
-      token_id: jti, token_exp: exp, iat, exp,
+      token_id: jti, token_exp: exp, iat: sent, exp: sent + 300,
     });
     const response = await c.request('/api/rer/agent-access/revoke', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revocation }) });

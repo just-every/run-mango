@@ -158,10 +158,12 @@ test('the owner can reach and decide older agent work past two private windows i
   assert.equal((await decide(approve, target)).approval.approvals.length, 1);
   assert.equal((await mark(review)).review.state, 'reviewed');
 
-  await c.adopt(autonomousPolicy());
+  // A yes is decided again under the policy in force: one that now forbids the act stops it.
+  await c.adopt({ ...autonomousPolicy(), rules: [{ id: 'deny', class: '*', do: 'blocked' }] });
   const refused = (await decide(changed, stale)).approval;
   assert.equal(refused.state, 'refused');
-  assert.equal(refused.code, 'approval_evidence_changed');
+  assert.equal(refused.code, 'policy_blocked');
+  await c.adopt(autonomousPolicy());
   await restart();
   assert.deepEqual((await last('reviews')).map(row => row.state), ['open', 'reviewed']);
   assert.deepEqual((await last('approvals')).map(row => row.state), ['pending', 'refused', 'executed']);

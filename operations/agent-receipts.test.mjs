@@ -78,8 +78,8 @@ test('an approved report rereads current data with the original receipt only und
   assert.equal(audit.rows.filter(row => row.replay_of === pending.decision.id).length, 3)
   await c.adopt({ ...autonomousPolicy(), rules: [{ id: 'deny', class: '*', do: 'blocked' }] })
   withheld(await read(), 'policy_blocked')
-  // The changed policy revision also invalidates the original read binding.
-  withheld(await read(requestState), 'approval_authority_lost')
+  // The present policy also decides a reread of the earlier approval.
+  withheld(await read(requestState), 'policy_blocked')
   withheld(await c.tool(draft, change), 'policy_blocked')
   await c.adopt(policy, { paused: true })
   withheld(await read(), 'agents_paused')
@@ -93,7 +93,83 @@ test('an approved report rereads current data with the original receipt only und
   withheld(await read(requestState), 'unauthenticated')
   assert.deepEqual(await usage(), [facts, facts])
   await checkDailyDraftReceipt(t)
+  await checkLateAnswers(t)
 })
+
+// The person has as long as the policy says, long after the key that asked. Use a fresh installation and move its clock.
+async function checkLateAnswers(t) {
+  const { protocol: c, database, advance, stop } = await queueInstallation(t)
+  const month = { ...autonomousPolicy(), rules: [{ id: 'sign', class: '*', do: 'approval', approver: ['sponsor'], wait: 'P30D' }] }
+  const resource = await (await c.request('/.well-known/oauth-protected-resource/mcp')).json()
+  assert.equal(resource.bearer_max_lifetime_seconds, 86400)
+  await c.adopt(month)
+  const count = async () => (await database()).prepare('SELECT count(*) n FROM campaigns').first('n')
+  const ask = async (options) => {
+    const args = issue()
+    return { args, held: await c.tool(draft, args, options) }
+  }
+  const handle = request => request.held.result._meta[APPROVAL]
+  const yes = async (request, action) => {
+    const { approval, code } = (await c.decideApproval(request.held, action)).body
+    return approval ? [approval.state, approval.code] : [code]
+  }
+  const retry = request => c.tool(draft, request.args)
+  const start = Date.now()
+  const [minutes, day, days, late, denied, forbidden] = [await ask(), await ask(), await ask(), await ask(), await ask(), await ask()]
+  assert.ok(Math.abs(Date.parse(handle(minutes).expires_at) - start - 30 * 86400000) < 60000)
+
+  // Each yes runs once, however often either side repeats itself. A later key finds the same request, then its one receipt.
+  async function runsOnce(request, drafts) {
+    assert.equal(handle({ held: await retry(request) }).id, handle(request).id)
+    assert.deepEqual(await yes(request), ['executed', null])
+    assert.deepEqual(await yes(request), ['executed', null])
+    const first = (await retry(request)).result
+    assert.equal(first.structuredContent.saved, true)
+    assert.ok(first._meta[receipt].id)
+    assert.deepEqual((await retry(request)).result._meta[receipt], first._meta[receipt])
+    assert.equal(await count(), drafts)
+  }
+  await advance(6 * 60000)
+  await runsOnce(minutes, 1)
+  await advance(25 * 3600000)
+  await runsOnce(day, 2)
+  assert.deepEqual(await yes(denied, 'reject'), ['rejected', null])
+  withheld(await retry(denied), 'approval_rejected')
+  await c.adopt({ ...autonomousPolicy(), rules: [{ id: 'deny', class: '*', do: 'blocked' }] })
+  assert.deepEqual(await yes(forbidden), ['refused', 'policy_blocked'])
+  await c.adopt(month)
+  await advance(28 * 86400000)
+  // Two policy revisions later, this yes still runs.
+  await runsOnce(days, 3)
+  await advance(2 * 86400000)
+  assert.deepEqual(await yes(late), ['approval_expired'])
+  withheld(await retry(late), 'approval_expired')
+
+  // Withdrawn authority ends a request at once, even when its key has long expired.
+  const other = { sub: randomUUID(), name: 'Second agent', specialist: c.surface.specialist }, consent = randomUUID()
+  const { grant, revoke } = await revocableAccess(c)
+  const key = await ask(grant)
+  const agreed = await ask({ token: await accessToken(c, { consent }) })
+  const agent = await ask({ token: await accessToken(c, { act: other }) })
+  const paused = await ask(), halted = await ask(), unpaired = await ask()
+  await advance(86400000)
+  await revoke()
+  assert.deepEqual(await yes(key), ['refused', 'approval_authority_lost'])
+  await c.adopt(month, { revoked: { agents: [], consents: [consent] } })
+  assert.deepEqual(await yes(agreed), ['refused', 'approval_authority_lost'])
+  assert.equal((await c.personRequest('/agents/api/agents/' + other.sub + '/revoke', { method: 'POST', body: '{}' })).status, 200)
+  assert.deepEqual(await yes(agent), ['refused', 'sponsor_unavailable'])
+  const pause = on => c.personRequest('/agents/api/pause', { method: 'POST', body: JSON.stringify({ paused: on }) })
+  await pause(true)
+  await pause(false)
+  assert.deepEqual(await yes(paused), ['refused', 'approval_authority_lost'])
+  await c.adopt(month, { paused: true })
+  assert.deepEqual(await yes(halted), ['refused', 'approval_authority_lost'])
+  await c.adopt(month)
+  await stop()
+  assert.deepEqual(await yes(unpaired), ['refused', 'approval_authority_lost'])
+  assert.equal(await count(), 3)
+}
 
 test('retiring the original access closes a pending draft and an approved read across restart', async t => {
   const { protocol: c, restart, database } = await queueInstallation(t)
