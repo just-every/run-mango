@@ -5,8 +5,10 @@ import { runScheduled } from './scheduled';
 import { dispatchDocuments } from './document-dispatch';
 import { createApp, createAppServices } from './app';
 import { syncRelayConfirmations } from '@/core/features/audience/relay-confirmations';
+import { runCompanyMailSync } from '@/core/features/company-mail/sync';
 import { reportConfirmedSignups } from '@/core/features/audience/signup-reports';
-import type { AppBindings } from '@/core/shared/platform';
+import { resumeSignupConfirmations } from '@/core/features/audience/confirmation-resume';
+import type { AppBindings, Platform } from '@/core/shared/platform';
 import { meterStatements } from '@/core/platform/db/statement-meter';
 import { createProductionPlatform } from '@/core/platform/runtime';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
@@ -16,13 +18,20 @@ import { acknowledgeHealthProbe } from '@/core/features/health/queue-probe';
 import { consumeLifecycleQueue, type LifecycleQueueBatch } from '@/core/features/lifecycle';
 
 export function createWorker(platformFor = createProductionPlatform) {
-async function lifecycleRuntime(environment: AppBindings) {
-  const platform = platformFor(environment);
+async function appServices(platform: Platform) {
   await loadSenderSettings(platform);
   await loadWooCommerce(platform);
   await loadSendingConnection(platform);
   await loadLinkHosts(platform);
-  return createAppServices(platform).lifecycleRuntime;
+  return createAppServices(platform);
+}
+const lifecycleRuntime = async (environment: AppBindings) => (await appServices(platformFor(environment))).lifecycleRuntime;
+
+/** Sends confirmations that waited for the sending pace, a hold or a restart. With RER's relay it ends them unsent. */
+async function runWaitingConfirmations(environment: AppBindings) {
+  if (environment.MANGO_RESTORE_MODE === '1') return;
+  const platform = platformFor(environment);
+  await resumeSignupConfirmations(platform, async () => (await appServices(platform)).audienceService);
 }
 
 /** Reads back visitor confirmations RER's relay mailed (a Business tool's relay key only); restore mode reads nothing. */
@@ -79,7 +88,9 @@ return {
       runScheduled(controller, environment, lifecycleRuntime),
       runScheduledReports(controller, environment, platformFor),
       runRelayConfirmations(environment),
+      runWaitingConfirmations(environment),
       runSignupReports(environment, controller.scheduledTime),
+      runCompanyMailSync(environment, lifecycleRuntime, platformFor),
     ]).then(results => {
       const failure = results.find(result => result.status === 'rejected');
       if (failure?.status === 'rejected') throw failure.reason;

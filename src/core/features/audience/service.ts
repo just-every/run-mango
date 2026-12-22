@@ -218,7 +218,23 @@ export function createAudienceService(
     });
   }
 
-  async function optOut(input: { contactId?: string; destination?: string; channel: Channel; reason: string; occurredAt: Date; stableId?: string }) {
+  /** Whether an opt-out the company recorded for this address still stands, with nothing newer from the reader. */
+  async function recordedEmailOptOut(email: string) {
+    let destination: string | undefined;
+    try { destination = canonicalEmail(email); } catch { return undefined; }
+    if (!destination) return undefined;
+    const [contact, address, optOuts] = await Promise.all([
+      repository.findContactByEmail(destination), repository.destinationStatus('email', destination),
+      repository.listDestinationOptOuts(await hashDestination(destination), 'email'),
+    ]);
+    const recorded = optOuts.find((row) => row.reason === 'operator-recorded-opt-out');
+    const statuses = [address?.channelStatus, contact?.email === destination ? contact.emailStatus : undefined];
+    const stands = recorded !== undefined && statuses.every((status) => !status || ['unsubscribed', 'suppressed'].includes(status))
+      && !await repository.hasConsentSince('email', destination, recorded.occurredAt);
+    return { destination, contactId: contact?.id, stands };
+  }
+
+  async function optOut(input: { contactId?: string; destination?: string; channel: Channel; reason: string; detail?: string; occurredAt: Date; stableId?: string }) {
     let destination = input.destination;
     let contact = input.contactId ? await repository.getContact(input.contactId) : undefined;
     if (!destination && contact) {
@@ -236,7 +252,7 @@ export function createAudienceService(
     }, normalized);
     if (contact) {
       await repository.setDestinationStatus(input.channel, normalized, 'unsubscribed', input.occurredAt);
-      await recordHistory(contact.id, 'opt-out', input.reason, input.occurredAt, input.stableId);
+      await recordHistory(contact.id, 'opt-out', input.detail ?? input.reason, input.occurredAt, input.stableId);
     }
     await dependencies?.restrictionChanged?.(normalized,input.channel);
     return { contact, destination: normalized };
@@ -361,8 +377,19 @@ export function createAudienceService(
     return dispatched;
   }
 
-  async function sendConsentConfirmation(input: ConsentCapture, contact: NonNullable<Awaited<ReturnType<typeof repository.getContact>>>,
-    evidence: NonNullable<Awaited<ReturnType<typeof repository.getConsent>>>, now: Date, publicCapture: boolean) {
+  /** Sends a public sign-up's recorded confirmation that never left Mango. Nothing is returned when it may not go out now. */
+  async function resumeSignupConfirmation(evidenceId: string, site: LandingCapture['site'], now = new Date()) {
+    const evidence = await repository.getConsent(evidenceId);
+    const contact = evidence && await repository.getContact(evidence.contactId);
+    if (!evidence || !contact || evidence.confirmedAt) return undefined;
+    const landingPage = evidence.captureMethod === 'landing-page' ? { ...await repository.landingCapturePage(evidence.id, evidence.occurredAt), site } : undefined;
+    const sent = await sendConsentConfirmation({ channel: evidence.channel as Channel, captureMethod: evidence.captureMethod, occurredAt: evidence.occurredAt, optInPolicy: { landingPage } },
+      contact, evidence, now, true, true);
+    return sent.confirmation;
+  }
+
+  async function sendConsentConfirmation(input: Pick<ConsentCapture, 'channel' | 'captureMethod' | 'occurredAt' | 'subscriberCheck' | 'optInPolicy'>, contact: NonNullable<Awaited<ReturnType<typeof repository.getContact>>>,
+    evidence: NonNullable<Awaited<ReturnType<typeof repository.getConsent>>>, now: Date, publicCapture: boolean, resume = false) {
     const destination = evidence.destination;
     const destinationHash = await hashDestination(destination);
     const dispatchAllowed = async () => {
@@ -376,19 +403,23 @@ export function createAudienceService(
         && !(publicCapture && address?.channelStatus === 'subscribed');
     };
     if (!await dispatchAllowed()) return { contact, evidence, confirmation: undefined };
-    const expiresAt = new Date(now.getTime() + confirmationLifetimeMs);
     const existingConfirmation = await repository.getConfirmationByConsentEvidenceId(evidence.id);
-    if (existingConfirmation) {
+    if (existingConfirmation && !resume) {
       return { contact, evidence, confirmation: undefined };
     }
+    const expiresAt = existingConfirmation?.expiresAt ?? new Date(now.getTime() + confirmationLifetimeMs);
     const confirmationId = `${evidence.id}_confirmation`;
     const token = await requiredDependencies().publicTokens.issuePublicToken(confirmationId, 'consent-confirmation', expiresAt);
-    await repository.createConfirmation({
+    const tokenDigest = await sha256(token);
+    // Only a digest was stored, so an unsent confirmation gets a new link.
+    if (existingConfirmation) {
+      if (!await repository.replaceUnsentConfirmationLink(confirmationId, tokenDigest, now)) return { contact, evidence, confirmation: undefined };
+    } else await repository.createConfirmation({
       id: confirmationId,
       consentEvidenceId: evidence.id,
       contactId: contact.id,
       channel: input.channel,
-      tokenDigest: await sha256(token),
+      tokenDigest,
       sentAt: now,
       expiresAt,
       confirmedAt: null,
@@ -398,7 +429,7 @@ export function createAudienceService(
     if (!publicCapture && input.captureMethod!=='operator-recorded') await repository.setPendingFromEvidence(contact.id, input.channel, input.occurredAt);
     if (!await dispatchAllowed()) return { contact, evidence, confirmation: undefined };
     const sent = await requiredDependencies().confirmationDispatcher.sendConfirmation({ channel: input.channel, destination, token, expiresAt, contactId:contact.id, consentId:evidence.id, ...(input.subscriberCheck ? {subscriberCheck:input.subscriberCheck} : {}) },
-      () => repository.claimConfirmationHandoff(confirmationId, destinationHash, input.channel, publicCapture, destination, input.optInPolicy?.landingPage));
+      () => repository.claimConfirmationHandoff(confirmationId, tokenDigest, destinationHash, input.channel, publicCapture, destination, input.optInPolicy?.landingPage));
     if (sent === false) return { contact, evidence, confirmation: undefined };
     await recordHistory(contact.id,'confirmation-handed-off',`${input.channel} confirmation handed to the mail provider; expires ${expiresAt.toISOString()}.`,new Date(),`${evidence.id}_handoff`);
     return { contact, evidence, confirmation: { token, expiresAt } };
@@ -698,6 +729,7 @@ export function createAudienceService(
     publicSignupState,
     recordPublicSignupRefusal,
     capturePublicSignup,
+    resumeSignupConfirmation,
     confirmRelayConsent,
     previewConsentConfirmation,
     confirmConsent,
@@ -712,6 +744,7 @@ export function createAudienceService(
     previewUnsubscribeToken,
     unsubscribeWithToken,
     recordChannelOptOut: optOut,
+    recordedEmailOptOut,
     recordProviderSuppression,
     recordBounce,
     recordProviderDelivery,

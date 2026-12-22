@@ -615,6 +615,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 **Acceptance.**
 1. A contact inside the channel’s frequency window is excluded from that step with a frequency-window reason and is never silently deferred.
 2. The default windows are 24 hours since the last marketing email and 72 hours since the last marketing SMS.
+3. An email whose outcome is unknown counts as received when its handoff started. It is never sent again, and it stops holding later issues once the window and any longer reader interval have passed.
 
 #### AUD-005 — Dispatch recheck
 
@@ -1114,14 +1115,14 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 #### SEND-001 — Provider hand-off
 
-**Requirement.** Campaign recipient-steps retain the declared provider deduplication guarantee, with SendGrid's explicitly authorized at-most-once exception. [Message and delivery mechanisms](docs/contract/mechanism.md) records the fence and provider correlation details.
+**Requirement.** Campaign recipient-steps retain the declared provider deduplication guarantee, with the explicitly authorized at-most-once exception for SendGrid and Resend email. [Message and delivery mechanisms](docs/contract/mechanism.md) records the fence and provider correlation details.
 
 **Acceptance.**
 1. Email and SMS use their declared adapters, and each recipient-step binds campaign, revision, step and contact in its hand-off identity.
-2. Outside the SendGrid exception, approval requires provider-effective deduplication lasting through the campaign deadline and reconciliation window.
-3. A durable recipient-step fence precedes each at-most-once SendGrid hand-off; a correlation key is never presented as provider deduplication.
+2. Outside the SendGrid and Resend exception, approval requires provider-effective deduplication lasting through the campaign deadline and reconciliation window.
+3. A durable recipient-step fence precedes each at-most-once SendGrid or Resend hand-off; a correlation key is never presented as provider deduplication.
 4. Success persists the provider message identifier before treating the step as handed off.
-5. A definite SendGrid nonacceptance, including a rate rejection, may retry within the existing deadline; accepted or uncertain hand-offs are never automatically retried.
+5. A definite SendGrid or Resend nonacceptance, including a rate rejection, may retry within the existing deadline; accepted or uncertain hand-offs are never automatically retried.
 6. Timeout, connection reset, provider uncertainty or missing message identity, and eviction after the fence remain uncertain with operator review named.
 7. Retried jobs, redelivered queue messages and resumed dispatch create no second provider message.
 
@@ -3597,13 +3598,17 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 *Tier:* Core · *From:* new · *Cites:* BASE-DATA-005, BASE-DATA-004, BASE-MAIL-001
 
-**Requirement.** Supersedes `BASE-DATA-005` only for the owner-selected Managed transactional-mail connection. The exception is limited to sign-in and subscription confirmation; its authorization and failure boundary are recorded in [Managed mail](docs/contract/managed-mail.md).
+**Requirement.** Supersedes `BASE-DATA-005` only for the owner-selected Managed transactional-mail connection. The exception covers sign-in and subscription confirmation, and newsletters and campaigns when the key is a Business tool’s; its authorization and failure boundary are recorded in [Managed mail](docs/contract/managed-mail.md).
 
 **Acceptance.**
-1. The configured RER relay receives only the transactional message’s one recipient, subject, text and optional HTML with the installation credential; it owns that sending identity.
+1. The configured RER relay receives only one message’s recipient, subject, text, optional HTML, reply-to and message key, the addresses whose opt-out or subscription Mango checks or reports, and the installation credential; it owns that sending identity.
 2. Free and Assisted installations keep their own-provider choices and have no RER relay dependency.
 3. Inactive Managed service, revoked credentials or a relay failure is visible through the normal delivery policy and never causes provider substitution or a local outbox.
-4. This connection grants no newsletter sender, authentication, unsubscribe, deduplication or delivery-evidence authority; MSG-001 to MSG-003 and SEND-001/SEND-008 retain their separate gates.
+4. An installation key grants no newsletter sender, authentication, unsubscribe, deduplication or delivery-evidence authority; MSG-001 to MSG-003 and SEND-001/SEND-008 retain their separate gates.
+5. With a Business tool’s key the relay supplies the MSG-001 From address and postal footer, the MSG-002 signing and the MSG-003 unsubscribe channel, so Mango adds none of its own. Consent, suppression, approval, Pause and Stop still decide first.
+6. Mail to anyone who did not confirm through the relay, and was not carried in, waits for the company owner’s switch. While it is off approval is refused with that reason, no agent can change it, and an agent is told to ask once.
+7. One message key per campaign email reaches each person once. Each copy is handed over once: one with an unclear answer is never sent again, not even under the same key. A limit leaves the rest queued, and acceptance is never shown as delivery.
+8. An opt-out given to Mango or to the relay ends list and outside mail in both. The existing opt-outs that people are known to have made themselves are given before the first send. Every other block stays in Mango and still holds there. Only a later confirmed subscription opens the list again.
 
 ### Agent surface
 
@@ -3631,7 +3636,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | `mango.sources.connect` | Configure a commerce source | STORE-001 | accounts · security (+ gated) (+ live) (+ external) | Not implemented |
 | `mango.sources.sync` | Sync and reconcile source records | STORE-002, STORE-003, STORE-004, STORE-005, STORE-006, STORE-007 | standard or live (+ security) | Not implemented |
 | `mango.contacts.read` | Read contact identity, channel state and history | CONT-001, CONT-002, CONT-003, CONT-008, CONT-014, CONT-017, CONT-022 | standard | Scoped profile API; no MCP adapter |
-| `mango.contacts.update` | Manage profiles, merges, properties, bulk tags, topics and consent evidence | CONT-004, CONT-005, CONT-028, CONT-006, CONT-007, CONT-009, CONT-011, CONT-012, CONT-014, CONT-015, CONT-016, CONT-019, CONT-020, CONT-022, CONT-023, CONT-024, CONT-038, CONT-039, CONT-040, CONT-026, CONT-027, CONT-041, CONT-042, CONT-043 | standard or external (+ money) (+ commitment) (+ live) (+ destructive) | Scoped contact and suppression APIs; no MCP adapter |
+| `mango.contacts.update` | Manage profiles, merges, properties, bulk tags, topics and consent evidence | CONT-004, CONT-005, CONT-028, CONT-006, CONT-007, CONT-009, CONT-011, CONT-012, CONT-014, CONT-015, CONT-016, CONT-019, CONT-020, CONT-022, CONT-023, CONT-024, CONT-038, CONT-039, CONT-040, CONT-026, CONT-027, CONT-041, CONT-042, CONT-043 | standard or external (+ money) (+ commitment) (+ live) (+ destructive) | Partial. Scoped contact and suppression APIs. `mango.subscribers.unsubscribe` records one reader's email opt-out and cannot subscribe anybody. |
 | `mango.contacts.import` | Prepare and apply a contact import plan | CONT-010 | standard | Not implemented |
 | `mango.contacts.erase` | Erase contact data and exercise privacy requests | CONT-013, CONT-029, CONT-030, CONT-021, CONT-022, CONT-023 | standard or destructive (+ sensitive) (+ external) | Not implemented |
 | `mango.tracking.configure` | Configure permitted onsite behavior capture | CONT-018, CONT-031, CONT-032, CONT-033, CONT-034, CONT-035, CONT-036, CONT-037 | live · security | Not implemented |

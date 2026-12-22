@@ -46,7 +46,7 @@ To run Mango's own checks, install the headless browser its tests use with `pnpm
 
 To deploy it yourself, you need a Cloudflare account, its account ID, an API token scoped for the work, and an account with SendGrid or Resend.
 
-First, set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`. Schedules use `storeTimezone`; the default is Australia/Brisbane. Commit that configuration edit locally before running either deploy command; no push is needed:
+First, set `organizationName` and `landingSummary` in `src/ext/config.ts`. The newsletter's time zone needs no edit here: Mango asks the owner for it at first set-up, and it can be changed later in Settings. Commit that configuration edit locally before running either deploy command; no push is needed:
 
 ```sh
 git add src/ext/config.ts
@@ -74,7 +74,7 @@ Fill it privately with your account credentials, owner email and mail settings; 
 
 Product settings, including `MAIL_PROVIDER`, app version, timing and rate limits, live in `deploy.json` `vars`. Change those settings there and deploy the change.
 
-Managed hosting includes sign-in and subscription-confirmation mail without a provider account or your own mail key. RER supplies the transactional relay connection during Configure. For newsletters, separately configure your own SendGrid or Resend connection with `MARKETING_MAIL_PROVIDER` and private `MARKETING_MAIL_API_KEY`. With SendGrid, `MARKETING_MAIL_WEBHOOK_SECRET` is optional; with Resend, both `MARKETING_MAIL_WEBHOOK_SECRET` and `MARKETING_MAIL_WEBHOOK_ID` are required. The saved verified business sender, reply-to and unsubscribe requirements still apply. Without the marketing connection newsletter approval stays blocked; the RER relay remains responsible for sign-in and subscription confirmations.
+Managed hosting includes sign-in and subscription-confirmation mail without a provider account or your own mail key. RER supplies the transactional relay connection during Configure. A Business tool’s mail key, given with `MAIL_SUBSCRIBE_SITE_KEY`, sends newsletters and campaigns as the company’s own domain too. People who confirmed through Run Edit Run get them straight away. For everyone else, the owner turns on **Mail to customers and prospects** once in the Business, under **Settings > Domain**. Otherwise, for newsletters, separately configure your own SendGrid or Resend connection with `MARKETING_MAIL_PROVIDER` and private `MARKETING_MAIL_API_KEY`. With SendGrid, `MARKETING_MAIL_WEBHOOK_SECRET` is optional; with Resend, both `MARKETING_MAIL_WEBHOOK_SECRET` and `MARKETING_MAIL_WEBHOOK_ID` are required. The saved verified business sender, reply-to and unsubscribe requirements still apply. Without either, newsletter approval stays blocked; the RER relay remains responsible for sign-in and subscription confirmations.
 
 For Free and Assisted hosting, SendGrid needs only its API key (`MAIL_PROVIDER_API_KEY`) and a verified sign-in sender (`MAIL_AUTH_FROM`). Configure uses the shared names `MAIL_API_KEY` and `MAIL_FROM`; existing deployments can keep the legacy names in the recipe above. Leave `MAIL_WEBHOOK_SECRET` and `MAIL_WEBHOOK_ID` empty if you have no signed Event Webhook: Mango deploys and sends, and each send shows **Accepted** (SendGrid took it). To see **Delivered**, bounces and complaints, add a webhook later; see [Add a SendGrid event webhook](#add-a-sendgrid-event-webhook). Resend needs both: `MAIL_WEBHOOK_SECRET` is its Svix signing secret and `MAIL_WEBHOOK_ID` its webhook ID.
 
@@ -94,7 +94,7 @@ rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
 - `deploy` finds or creates the Worker, D1 database, R2 bucket and Queue for the selected environment, applies remote migrations, uploads the Worker and its assets, then verifies bindings and health after a real database ping. A scheduled job that runs every minute is part of the Worker. Cloudflare can take a while to start a new Worker's first scheduled run, so Mango also queues each approved letter for its exact send time (up to 12 hours ahead); it leaves on time either way.
 - `deploy` automatically claims the first owner through native bootstrap, then removes the one-time setup token from the Worker. Repeat deployment keeps the existing owner. No separate claim command is required.
 
-`deploy` records owned resources and the canonical HTTPS origin in `.rer/deploy/<environment>.json`. Back that file up with the matching private inputs: later deployment needs it, and same-named unowned resources are refused. No manually guessed origin is needed. Open the deployed site, request an email sign-in link as `OWNER_EMAIL`, confirm it and save your business sender details in **Set up your sender identity**.
+`deploy` records owned resources and the canonical HTTPS origin in `.rer/deploy/<environment>.json`. Back that file up with the matching private inputs: later deployment needs it, and same-named unowned resources are refused. No manually guessed origin is needed. Open the deployed site, request an email sign-in link as `OWNER_EMAIL`, confirm it and save your business sender details and newsletter time zone in **Set up your sender identity**. The page offers your browser's time zone.
 
 ### Update the same installation
 

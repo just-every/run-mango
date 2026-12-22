@@ -28,7 +28,7 @@ export function createSenderRenewal(platform:Platform,clock=Date.now) {
     const recent=await db.prepare("SELECT max(updated_at) at FROM sender_renewal_deliveries WHERE kind='connector' AND state='accepted' AND updated_at>=?").bind(now-3600000).first<{at:number|null}>();
     const changed=Boolean(prior&&state&&(state.observation_id!==prior.id||state.revoked_at));
     const lapsed=Boolean(prior&&prior.expires_at<=now),owner=prior?JSON.parse(prior.result_json).reason==='owner-confirmed':false;
-    const due=Boolean(confirmer?.email&&prior&&(changed||lapsed||now>=(owner?prior.observed_at+23*day:prior.expires_at-3600000)));
+    const due=Boolean(platform.config.mailProvider!=='rer'&&confirmer?.email&&prior&&(changed||lapsed||now>=(owner?prior.observed_at+23*day:prior.expires_at-3600000)));
     const final=Boolean(prior&&now>=prior.expires_at-day);
     const stage=changed?'changed':lapsed?'lapsed':due?(final?'final':'renewal'):recent?.at?'renewed':'current';
     const periodKey=prior&&state?await digest([prior.id,state.binding_digest,state.configuration_digest]):null;

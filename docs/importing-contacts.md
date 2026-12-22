@@ -34,11 +34,11 @@ Suppression and opt-out rows are applied before subscription data. Statuses `uns
 
 ## Dormant contacts
 
-Mango excludes contacts with no click, order or consent change in the last 12 months. For an imported contact the opt-in time counts, so a list whose opt-ins are older than a year shows up as excluded "dormant" in campaign checks.
+Mango excludes contacts with no click, order or consent change in the last 12 months. For an imported contact the opt-in time counts, so a list whose opt-ins are older than a year shows up as excluded "dormant" in campaign checks. Brevo and Mailchimp audience files are the exception: they hold no activity, so for people whose permission the owner attested to, the 12 months start when the import finishes.
 
 ## Progress, resume and undo
 
-The **Imports** list shows each import's state and rows processed. A started import keeps writing on its own, step by step, until it completes; press **Stop** to pause it after the current step (leaving the page also stops it, and a step that fails stops it with the reason). Use **Resume import**, **Retry incomplete import** or **Continue undo** when an import stops partway, and **Undo import** (then **Confirm undo**) to reverse a completed one.
+The **Imports** list shows each import's state and rows processed. A started import keeps writing on its own, step by step, until it completes; an import of more than 100 rows shows its progress in small steps. Press **Stop** to pause it after the current step (leaving the page also stops it, and a step that fails stops it with the reason). Use **Resume import**, **Retry incomplete import** or **Continue undo** when an import stops partway, and **Undo import** (then **Confirm undo**) to reverse a completed one.
 
 To drop an import that stopped partway instead of finishing it, use **Abandon import** (then **Confirm abandon**). Mango rolls back exactly what that import wrote: contacts it created are removed and contacts that were already here get their earlier details back. Opt-outs and suppressions stay, including any another file applied to its contacts while it was stopped, and its contacts are no longer held, so the same file can be previewed and imported again. The Imports list shows who abandoned it and when; **Continue abandoning** finishes a large one. A contact a person changed since the import wrote it (they unsubscribed or confirmed consent, or an operator edited it) is kept as it is now and is no longer held by the import; everything else rolls back, so Abandon always finishes, even when someone changes a contact between its steps. When it finishes, the page says how many rows were rolled back and how many were kept because people changed them.
 

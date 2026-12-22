@@ -104,7 +104,6 @@ export interface LifecycleAudience {
     exclusionRules?: ExclusionRule[];
     now: Date;
     lastMarketingAt?: Date;
-    unresolvedHandoff?: boolean;
     frequencyWindowMs: number;
     /** The reads this evaluation's resolveFrozenCandidates made. Never at a handoff. */
     facts?: AudienceFacts;
@@ -147,7 +146,7 @@ export type LifecycleJobs = JobDispatcher;
 export type LifecyclePlatform = Platform;
 
 export type LifecycleRuntime = {
-  synchronizeIncumbent?:()=>Promise<unknown>;
+  synchronizeIncumbent?:(changedOnly?:boolean)=>Promise<unknown>;
   synchronizeCommerce?: (payload: Record<string, unknown>) => Promise<unknown>;
   platform: LifecyclePlatform;
   audience: LifecycleAudience;

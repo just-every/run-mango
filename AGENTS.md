@@ -171,7 +171,10 @@ Keep native sessions and role checks inside private server functions.
 Preserve recipient consent and suppressions across import, approval and
 dispatch. Sending requires an approved saved revision and a verified sender.
 Use an owned mode-0600 environment file for mail settings. Managed sign-in
-and confirmation mail use the RER relay. Newsletters need a separate
+and confirmation mail use the RER relay. With a Business tool’s mail key,
+[newsletters use it too](OPERATIONS.md#newsletters-through-run-edit-run) once
+the owner turns on mail to customers and prospects. Ask for that once, when
+`owner_request.ask_now` is true. Otherwise newsletters need a separate
 owner-authorized sending connection. Use delivered mail for hosted owner
 sign-in and keep credentials and private contact data out of source and logs.
 
@@ -195,6 +198,9 @@ for the review state, held work and the frozen winner before acting.
 For a known subscriber use [the paired reference handoff](docs/agents.md#check-one-known-subscriber)
 and `mango.subscribers.preference` with explicit `preferences:read`.
 Keep both references private. Never infer permission from the answer.
+When a reader asks to stop getting email, use
+[`mango.subscribers.unsubscribe`](docs/agents.md#take-a-reader-off-the-list)
+with `preferences:write`. It works one way and is safe to repeat.
 For [one signup confirmation](docs/agents.md#trace-one-signup-confirmation)
 from a known single-use form view, use `mango.subscribers.trace` with
 explicit `confirmations:trace`, the original `formReceipt` and embedded flag.

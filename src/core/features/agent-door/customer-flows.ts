@@ -1,6 +1,9 @@
 import type { Platform } from '@/core/shared/platform'
 import { defineTool, ToolRefusal, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
 import { findingNextStep, readableKind } from '../campaigns/approval-finding-words'
+import { askOnce } from '../company-mail/ask-once'
+import { companyMailRelay } from '../company-mail/connection'
+import { outsideOffWords } from '../company-mail/words'
 import type { WelcomeMessage } from '../flows/drafts'
 import { customerPlan, serviceNote } from '../flows/customer-plan'
 import { previewPeople } from '../flows/customer-people'
@@ -115,7 +118,10 @@ export async function customerPreview(work: NewsletterDesk, args: Record<string,
       .bind(review.revision_id).first<number>('n'),
   ])
   const blockers = [...plan.blockers, ...nodes.flatMap(node => node.blockers)], seen = new Set(known.events.map(event => event.name))
+  // The checks above have just asked the relay. They know nobody by name yet, so the owner's switch is said here.
+  const ownerRequest = companyMailRelay(platform.config) && await askOnce(platform.database)
   const advisories = [
+    ...(ownerRequest ? [`${outsideOffWords} Until then a message to anyone who did not confirm a subscription waits, and ends unsent ${rules.sendWithinHours} hours after it fell due.`] : []),
     ...('event' in rules.trigger && !seen.has(rules.trigger.event) ? [`No ${rules.trigger.event} event is recorded yet. Nobody starts until one arrives.`] : []),
     ...(!seen.has(rules.goalEvent) ? [`No ${rules.goalEvent} event is recorded yet. If the system that knows about it never records it, the flow cannot stop on it.`] : []),
     ...(!seen.has(replyEvent) ? [`Mango cannot read a mailbox. A reply stops the flow only when your inbox or help desk records an ${replyEvent} event for the contact.`] : []),
@@ -124,6 +130,7 @@ export async function customerPreview(work: NewsletterDesk, args: Record<string,
   ]
   return {
     authority, activation: review, draft_stamp: plan.saved.stamp, blockers, to_resolve: [...new Set(blockers)].map(explainBlocker), advisories,
+    ...(ownerRequest ? { owner_request: ownerRequest } : {}),
     trigger: plan.key, trigger_rule: rules.trigger, goal_event: rules.goalEvent, goal_lookback_days: rules.goalLookbackDays,
     reason: reason ? reasonView(reason) : null, permission: rulesView(reason?.kind ?? 'marketing'),
     who: summarize(found, Math.max(0, review.max_contacts - (used ?? 0)), !!args.include_people, now),

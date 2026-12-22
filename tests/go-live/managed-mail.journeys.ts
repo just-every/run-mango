@@ -5,14 +5,16 @@ import {installation, json, sender} from './harness';
 import {signupReports} from './signup-reports';
 import {signupReportRestart} from './signup-report-restart.mjs';
 import {walk0 as section0} from "./managed-mail.flow";
+import {companyMail} from './company-mail-journey';
 
 test("[SEND-001][SEND-008][OPER-001] managed access mail and owner marketing mail preserve handoff and reconciliation authority", async ({browser}, info) => {
   test.setTimeout(900000);
   await section0({browser} as any, info);
 });
 
-test("[SEND-001] a Business tool's relay key confirms a visitor through the relay's subscriber route", async () => {
+test("[SEND-001] a Business tool's relay key confirms a visitor and sends the company's newsletters by the relay's own routes", async () => {
   test.setTimeout(600000);
+  await test.step('the built Worker keeps the switch, opt-outs, limits, lost replies and Stop', companyMail);
   const edge = await providerEdge(), site = await installation(edge, eventSigner(), {managed:'tool'});
   try {
     const cookie = await site.open();

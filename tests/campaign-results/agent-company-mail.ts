@@ -1,0 +1,57 @@
+import { expect } from '@playwright/test'
+import { providerEdge } from '../go-live/edge'
+import { eventSigner } from '../go-live/sendgrid-events'
+import { sender } from '../go-live/harness'
+import { consentEvidence } from '../move-in/support'
+import { agentInstallation } from './agent-installation.mjs'
+import { commit, fresh, schedule, sendScope, sendTime } from './agent-newsletter'
+
+const place = 'Business > Settings > Domain, "Mail to customers and prospects"'
+
+/** An agent asks the owner once for mail to customers, and nothing leaves before the owner turns it on. */
+export async function ownerTurnsMailOn() {
+  const edge = await providerEdge({ companyMail: true }), relay = edge.company!
+  let site
+  try {
+    site = await agentInstallation(edge, eventSigner(), { provider: 'rer' })
+    await site.api('/api/settings/sender', 'PUT', sender)
+    const confirmed = new Date(Date.now() - 30 * 86400000).toISOString()
+    const { fingerprint } = await site.api('/api/audience/import-preview', 'POST', { consent: consentEvidence, files: [{ name: 'readers.csv', preset: 'csv-subscribed',
+      csv: ['email,OPTIN_TIME,CONFIRM_TIME', ...['ann', 'cat'].map(name => `${name}@example.test,${confirmed},${confirmed}`)].join('\n') }] })
+    let { job } = await site.api('/api/audience/imports', 'POST', { fingerprint })
+    while (['queued', 'applying'].includes(job.state)) ({ job } = await site.api(`/api/audience/imports/${job.id}/resume`, 'POST', {}))
+
+    // A flow for customers can be saved and turned on. The agent hears first that its messages would wait.
+    const { id: reason_id } = await site.api('/api/settings/customer-reasons', 'POST', { words: 'They started a trial and our terms say we email about it.',
+      covers: 'People who started a trial', shown: 'You get this because you started a trial.', kind: 'marketing', triggers: ['trial.started'],
+      limits: { maxContacts: 50, dailyAttempts: 200, usdCentsPerAttempt: 1, allowClicks: false } })
+    const flow = await site.tool('mango.flows.draft', { name: 'Trial', trigger: 'trial.started', goal_event: 'subscription.created', reason_id, send_within_hours: 48,
+      messages: [{ subject: 'Your trial', preheader: 'A short note', html: '<p>It ends soon.</p>', delay_hours: 0 }], ...fresh() }, 'flows:write')
+    const flowPreview = () => site.tool('mango.flows.preview', { revision_id: flow.revision_id, max_contacts: 20, tracking_enabled: false }, 'flows:read')
+    const first = await flowPreview()
+    expect(first).toMatchObject({ blockers: [], owner_request: { ask_now: true, where: place } })
+    expect(first.advisories[0]).toMatch(/^Mail to people outside your company is off\..*ends unsent 48 hours after it fell due\.$/)
+
+    // The next agent that meets the same switch does not ask again, and nothing leaves.
+    const draft = await site.tool('mango.issues.draft', { subject: 'Winter harvest', preheader: 'At the market', body_html: '<p>Blood oranges this week.</p>',
+      audience_id: 'newsletter', send_at: sendTime(Date.now() + 3600000), ...fresh() }, 'campaigns:write')
+    expect(draft).toMatchObject({ ready_to_schedule: false, eligible_recipients: 2, owner_request: { ask_now: false, asked_at: first.owner_request.asked_at },
+      blockers: [{ check: 'company-mail.outside' }] })
+    const review = () => site.tool('mango.issues.review', { campaign_id: draft.campaign_id }, 'campaigns:read')
+    const refused = await site.call(schedule, commit(await review()), sendScope)
+    expect(refused.result?.structuredContent?.scheduled).not.toBe(true)
+    await site.scheduled({ cron: '* * * * *' })
+    expect(relay.requests).toEqual([])
+
+    // The owner turns it on. Mango reads that within five minutes, and the request is gone from both answers.
+    relay.outside = 'on'
+    await (await site.database('DB')).prepare('UPDATE company_mail_state SET checked_at=0').run()
+    const ready = await review()
+    expect(ready).toMatchObject({ ready_to_schedule: true, blockers: [] })
+    expect(ready.owner_request).toBeUndefined()
+    const later = await flowPreview()
+    expect(later.owner_request).toBeUndefined()
+    expect(later.advisories.join(' ')).not.toContain('outside your company')
+    expect(edge.unexpected).toHaveLength(0)
+  } finally { try { await site?.close() } finally { await edge.close() } }
+}

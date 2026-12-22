@@ -2,13 +2,13 @@ import { savedEmailSize } from './saved-email-size';
 import { createFollowupService } from './followup-service';
 import { eq } from 'drizzle-orm';
 import type { Platform } from '@/core/shared/platform';
-import { productConfig } from '@/ext/config';
 import { ulid } from '@/core/shared/ids';
 import { createDraft } from './create-draft';
 import { campaignRevisions } from './campaign-schema';
 import { draftCompositionSchema, type DraftComposition } from './draft-composition';
 import { draftStepSettings } from './reuse-schema';
 import { loadBrandKit } from '../settings/brand-kit-store';
+import { newsletterTimeZone } from '../settings/newsletter-time-zone';
 import { starterComposition, starterTemplates } from './starter-templates';
 import { createRecurrenceService } from './recurrence-service';
 
@@ -72,9 +72,9 @@ export function createCampaignReuseService({ database, config }: Pick<Platform, 
     async fromTemplate(id:string,operatorId:string) {
       const starter=starterTemplates.find(item=>item.id===id);
       if (starter) {
-        const {kit}=await loadBrandKit(db);
+        const [{kit},{timeZone}]=await Promise.all([loadBrandKit(db),newsletterTimeZone(db)]);
         const {displayName:senderName, fromEmail, replyToEmail, physicalAddress} = config.mailSender;
-        return start({composition:{senderName,fromEmail,replyToEmail,physicalAddress,...starterComposition(starter,kit)},stepSettings:[{channel:'email',timezone:productConfig.storeTimezone,whyThisTime:'Selected by the operator.'}]},operatorId,starter.name);
+        return start({composition:{senderName,fromEmail,replyToEmail,physicalAddress,...starterComposition(starter,kit)},stepSettings:[{channel:'email',timezone:timeZone,whyThisTime:'Selected by the operator.'}]},operatorId,starter.name);
       }
       const row=await db.prepare('SELECT id,name,composition_json,updated_at FROM campaign_templates WHERE id=?').bind(id).first<Template>();
       return row ? start(JSON.parse(row.composition_json),operatorId,row.name) : undefined;

@@ -163,7 +163,7 @@ test('[CONT-014][CONT-026][CONT-025] [INT-007][INT-014][INT-011][OPER-007][CONT-
     await manualEntryJourney(site,edge,cookie,browserPage,info);
     await proveReviewLoyalty(site,cookie,browserPage,info,edge);
     await proveCustomProperties(site,cookie,browserPage,info,edge);
-    await test.step('Opt-out precedence — complete acceptance',()=>optOutPrecedenceJourney(site,edge,incumbent,cookie,browserPage,info));
+    await test.step('Opt-out precedence — complete acceptance',()=>optOutPrecedenceJourney(site,edge,incumbent,signer,cookie,browserPage,info));
     expect(edge.unexpected).toEqual([]);
   } finally {await site.runtime.close(); await edge.close();}
   const managedEdge = await providerEdge(), managed = await installation(managedEdge, eventSigner(), {managed: 'none'});

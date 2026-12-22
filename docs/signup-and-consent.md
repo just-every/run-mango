@@ -34,7 +34,7 @@ The hosted email form shows one of two headlines. It asks for an email address, 
 
 Under the default double opt-in mode, Mango then sends one confirmation email. Opening the link only shows a page with a **Confirm subscription** button; the person is not subscribed until they press it, so mailbox scanners and link previewers cannot subscribe anyone. A link works once and expires after 30 days. Until confirmed, a new contact is "pending" and receives no marketing. A returning unsubscriber keeps their restricted state until confirmation, even when this form uses single opt-in. An Owner or Admin can choose single opt-in for future hosted or kiosk captures in Settings → Opt-in. A new eligible person then subscribes with the saved affirmative evidence and receives no confirmation email; repeating a subscribed address changes nothing. The acknowledgment stays generic in every mode.
 
-When Mango sends through a Business tool's Run Edit Run relay sender (`MAIL_SUBSCRIBE_SITE_KEY` deployed), the relay sends that confirmation in its own words, with its own **Confirm** page, and only after the owner has proved the Business's domain. Mango marks the person confirmed within a few minutes of their pressing it. The relay sends no new confirmation to an address it already lists as confirmed, so a person who unsubscribed in Mango cannot resubscribe through that sender; the refusal is logged (`mango.relay_mail_refused`).
+When Mango sends through a Business tool's Run Edit Run relay sender (`MAIL_SUBSCRIBE_SITE_KEY` deployed), the relay sends that confirmation in its own words, with its own **Confirm** page, and only after the owner has proved the Business's domain. Mango marks the person confirmed within a few minutes of their pressing it. The relay sends no new confirmation to an address it already lists as confirmed, and logs such a refusal (`mango.relay_mail_refused`). When the relay also sends your newsletters, Mango gives it each unsubscribe within a minute, so the person can sign up again. With SendGrid or Resend for newsletters the relay does not hear of the unsubscribe, and that person cannot resubscribe through its form.
 
 ## What Mango records
 
@@ -121,7 +121,7 @@ Choose **Save segment**. **Edit** lets you rename it or change its conditions. *
 
 Open a contact and choose **Merge into another contact**. Search by the email address of the contact to keep, select it and inspect the resulting Email and SMS states before choosing **Confirm merge**. The order is suppressed, unsubscribed, non-subscribed, pending, then subscribed: the more restrictive state wins independently on each channel.
 
-Mango opens the survivor and records the merge in its history. Both records' consent evidence, source activity, import observations, suppressions and campaign history remain visible there. Existing confirmation and unsubscribe links follow the survivor and retain their consent protections. An unsubscribe stops the channel on its merged address aliases. A queued campaign recipient for the removed identity is excluded at dispatch as `contact-merged`; the merge never transfers an approval to the survivor.
+Mango opens the survivor and records the merge in its history. Both records' consent evidence, source activity, import observations, suppressions and campaign history remain visible there. A paid plan, tags set by hand, referral credits and rewards, and a recorded erasure request move to the survivor too, and later Stripe events update that same plan. If both had a referral link, the survivor's link is kept and the other stops working. Existing confirmation and unsubscribe links follow the survivor and retain their consent protections. An unsubscribe stops the channel on its merged address aliases. A queued campaign recipient for the removed identity is excluded at dispatch as `contact-merged`; the merge never transfers an approval to the survivor.
 
 
 ## Delete a contact
@@ -228,11 +228,22 @@ remain owner/provider inputs; offline route proofs do not qualify a live account
 
 When the shared email transport rejects an attempt before handoff for pacing or a
 provider hold, the public form keeps its generic acknowledgment. The
-contact history records that no message was handed off and the earliest next
-attempt. Its handoff claim is released; the original pending confirmation and
-signup rate reservation remain, so a public resubmission may also have to wait
-for its current hourly reservation to end. The operator sees the failed attempt in contact history; it is never described as a queued email. A later fresh signup may request new confirmation;
-ambiguous email handoffs retain their claim and are never automatically replayed.
+contact history records that no message was handed off and when Mango tries
+next. The Cron sends that confirmation once, usually within a minute or two,
+also after a restart. It passes the same checks as a first attempt, so a reader
+who opted out while it waited gets nothing. Signing up again while it waits
+sends no second email.
+
+When the confirmation has waited for a day, or the mail provider refuses it for
+good, Mango stops. The owner sees why in the contact history and a
+`delivery-failed` signup refusal, and the reader can sign up again an hour after
+the first try. The public answer stays the same for every outcome, so it never
+reveals anything about an address. It tells the reader to sign up again if no
+email arrives within an hour. Ambiguous email handoffs retain their claim and
+are never automatically replayed.
+
+Confirmations requested through the API, by an operator or through RER's relay
+are not resent by the Cron. Their caller is told about the refusal.
 
 ## Shared tablets and event kiosks
 

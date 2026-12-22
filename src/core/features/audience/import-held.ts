@@ -30,14 +30,16 @@ export async function applyHeldRestrictions(db: D1Database, salt: string, plan: 
   for (let start = 0; start < rows.length; start += 50) {
     const statements: D1PreparedStatement[] = [];
     for (const row of rows.slice(start, start + 50)) {
-      for(const entry of [{channel:'email',destination:row.email,status:row.status,table:'contact_email_addresses',column:'email'},{channel:'sms',destination:row.phone,status:row.smsStatus,table:'contact_phones',column:'phone_e164'}]){
+      for(const entry of [{channel:'email',destination:row.email,status:row.status,table:'contact_email_addresses',column:'email'},{channel:'sms',destination:row.phone,status:row.smsStatus,table:'contact_phones',column:'phone_e164'}] as const){
         if(!entry.destination||!['unsubscribed','suppressed'].includes(entry.status))continue;
         const {contactId}=row.held!,{channel,destination,status,table,column}=entry,hash=await sha256(`${salt}:${destination}`);
+        // As in import-channel: import-unsubscribed only when the source says this person unsubscribed.
+        const personal=Boolean(row.optedOut?.includes(channel)),reasons=[...(status==='suppressed'||!personal?['import-suppressed']:[]),...(personal?['import-unsubscribed']:[])];
         const weaker=JSON.stringify(status==='suppressed'?['subscribed','pending','non-subscribed','unsubscribed']:['subscribed','pending','non-subscribed']);
         statements.push(
           db.prepare(`UPDATE contacts SET ${channel}_status=? WHERE id=? AND ${channel}_status IN (SELECT value FROM json_each(?)) AND EXISTS(SELECT 1 FROM ${table} a WHERE a.contact_id=contacts.id AND a.${column}=?)`).bind(status,contactId,weaker,destination),
           db.prepare(`UPDATE ${table} SET channel_status=? WHERE contact_id=? AND ${column}=? AND channel_status IN (SELECT value FROM json_each(?))`).bind(status,contactId,destination,weaker),
-          db.prepare('INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(destination_hash,channel,reason) DO NOTHING').bind(ulid(now),hash,channel,`import-${status}:${plan.fingerprint.slice(0,16)}`,now,now,now),
+          ...reasons.map(reason=>db.prepare('INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(destination_hash,channel,reason) DO NOTHING').bind(ulid(now),hash,channel,`${reason}:${plan.fingerprint.slice(0,16)}`,now,now,now)),
           recordPortableHash(db,hash,destination));
         if(status==='suppressed')statements.push(db.prepare(`INSERT INTO contact_suppressions(id,contact_id,channel,destination_hash,cause,occurred_at,provider_event_id,created_at,updated_at) SELECT ?,(SELECT contact_id FROM ${table} WHERE contact_id=? AND ${column}=?),?,?,'import-source-suppression',?,NULL,?,? WHERE NOT EXISTS(SELECT 1 FROM contact_suppressions WHERE destination_hash=? AND channel=?)`).bind(ulid(now),contactId,destination,channel,hash,now,now,now,hash,channel));
       }

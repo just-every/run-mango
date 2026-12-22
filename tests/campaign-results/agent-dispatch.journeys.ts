@@ -212,11 +212,14 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
     expect((await site.send(args)).result.structuredContent).toEqual(receipt)
     expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 1, atDispatch: 1, recordedAcceptances: 0 })
     expect((await site.report(draft.campaign_id)).results).toMatchObject({
-      handoff_unknown: 1, skipped: 0, failed: 0, accepted: 0, delivered: 0,
+      handoff_unknown: 1, outcome_unconfirmed: 0, skipped: 0, failed: 0, accepted: 0, delivered: 0,
+      uncertain_readers_url: expect.stringMatching(new RegExp('/app/campaigns/' + draft.campaign_id + '$')),
     })
     const [attempt] = site.marketing()
     await site.notify(attempt, ['processed'])
-    expect((await site.report(draft.campaign_id)).results).toMatchObject({ handoff_unknown: 0, accepted: 1, delivered: 0 })
+    const known = (await site.report(draft.campaign_id)).results
+    expect(known).toMatchObject({ handoff_unknown: 0, accepted: 1, delivered: 0 })
+    expect(known).not.toHaveProperty('uncertain_readers_url')
     await site.notify(attempt, ['processed', 'delivered'])
     await site.notify(attempt, ['delivered'])
     await site.tick()

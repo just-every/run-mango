@@ -2,6 +2,7 @@ import {fixtureLinkResponse} from './fixture-links';
 import {providerBehavior} from './provider-behavior';
 import {smsProviderEdge} from './sms-provider-edge';
 import {resendProviderEdge} from './resend-provider-edge';
+import {companyRelay} from './company-relay-edge';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
@@ -12,12 +13,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 // a DMARC record). Each mail send is recorded exactly as Mango serialized it.
 export type EdgeSend = { to: string; messageId: string; outcome: 'accepted' | 'lost'; body: Record<string, any>; at:number };
 type Answer = { type: number; data: string };
-type StripePrice = {id: string; type: string; active: boolean; unit_amount: number; currency: string; recurring: {interval: string; interval_count: number}};
+type StripePrice = {id: string; type: string; active: boolean; unit_amount: number; currency: string; recurring: {interval: string; interval_count: number}; product?: string};
 
 const quoted = (value: string) => (value.match(/.{1,255}/g) ?? []).map(part => JSON.stringify(part)).join(' ');
 const dkimKey = () => generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 
-export async function providerEdge(options:{incumbent?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>;commerce?:(request:Record<string,unknown>)=>unknown; links?:Record<string,{status?:number;location?:string}>; woo?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>;sending?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>}={}) {
+export async function providerEdge(options:{incumbent?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>;commerce?:(request:Record<string,unknown>)=>unknown; links?:Record<string,{status?:number;location?:string}>; woo?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>;sending?:(url:URL,request:IncomingMessage,response:ServerResponse)=>Promise<boolean>;companyMail?:boolean}={}) {
   const behavior=providerBehavior();
   // One clock per synthetic installation. Keep scripted outcomes apart from
   // actual arrivals and replies. No message, recipient or correlation fields.
@@ -27,15 +28,17 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   const keys = [dkimKey(), dkimKey()];
   const resend=resendProviderEdge(keys[0]);
   const relaySubscribers = {calls: [] as {route: string; body: Record<string, any>; authorization: string}[], states: new Map<string, string>()};
+  // A Business tool's key meets the whole contract; an app's own key keeps the plain relay below.
+  const company = options.companyMail ? companyRelay(relaySubscribers.states) : undefined;
   // The relay's company-numbers door (platform mail-relay.md "Numbers"): answers queued by a journey, else 201 recorded.
   const relayEvents = {wire: [] as string[], calls: [] as {body: Record<string, any>; authorization: string}[], answers: [] as {status: number; body: Record<string, unknown>}[]};
   const sends: EdgeSend[] = [], relaySends: {body: Record<string, any>; authorization: string}[] = [], unexpected: string[] = [], lost = new Set<string>();
   const domainSetup = {exists: true, creates: 0, dnsPass: true, trackingCname: true, trackingHttps: true};
   // Stripe test-mode shapes for the paid tier: prices, Checkout sessions, subscriptions and customers.
   const stripe = {outage: false, requests: [] as {method: string; path: string}[],
-    prices: {price_synthetic: {id: 'price_synthetic', type: 'recurring', active: true, unit_amount: 1000, currency: 'usd', recurring: {interval: 'month', interval_count: 1}}} as Record<string, StripePrice>,
+    prices: {price_synthetic: {id: 'price_synthetic', product: 'prod_members', type: 'recurring', active: true, unit_amount: 1000, currency: 'usd', recurring: {interval: 'month', interval_count: 1}}} as Record<string, StripePrice>,
     sessions: [] as {authorization: string; form: URLSearchParams; idempotencyKey: string}[],
-    subscriptions: {} as Record<string, {status: string; customer: string; metadata: Record<string, string>}>, customers: {} as Record<string, {email: string; name: string}>};
+    subscriptions: {} as Record<string, {status: string; customer: string; metadata: Record<string, string>; items?: {data: {price: {id: string; product: string}}[]}}>, customers: {} as Record<string, {email: string; name: string}>};
   const domain = { id: 123, user_id: 99, domain: 'example.test', valid: true, automatic_security: true, custom_spf: false, dns: {
     mail_cname: { valid: true, type: 'cname', host: 'em123.example.test', data: 'u99.wl.sendgrid.net' },
     dkim1: { valid: true, type: 'cname', host: 's1._domainkey.example.test', data: 's1.domainkey.u99.wl.sendgrid.net' },
@@ -73,6 +76,8 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   };
   const server = createServer(async (request, response) => {
     const original = new URL(String(request.headers['x-edge-original-url']));
+    if (company && original.hostname === 'relay.example.test' && request.method === 'POST' && /^(\/mail|\/api\/managed-mail\/(outside\/(status|opt-outs)|subscribers\/send))$/.test(original.pathname))
+      return company.handle(original.pathname, JSON.parse(await body(request)), request, response);
     if (original.hostname === 'relay.example.test' && original.pathname === '/mail' && request.method === 'POST') {
       relaySends.push({body: JSON.parse(await body(request)), authorization: String(request.headers.authorization)});
       response.writeHead(202); response.end(); return;
@@ -171,7 +176,7 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Edge server has no port.');
-  return { origin: `http://127.0.0.1:${address.port}`, dkimKey: keys[0], sends, transport, relaySends, relaySubscribers, relayEvents, unexpected,behavior,sms,resend,domainSetup,stripe,
+  return { origin: `http://127.0.0.1:${address.port}`, dkimKey: keys[0], sends, transport, relaySends, relaySubscribers, relayEvents, company, unexpected,behavior,sms,resend,domainSetup,stripe,
     omitMessageIdFor: (address: string) => omitMessageId.add(address),
     loseResponseFor: (address: string) => lost.add(address),
     close: () => new Promise<void>(resolve => { server.closeAllConnections(); server.close(() => resolve()); }) };

@@ -132,6 +132,15 @@ export async function paidTierJourney(input: {site: Installation; page: Page; in
       status === 'paused' ? subscription('paid') : {id: `in_resume_${status}`, customer: 'cus_paid', subscription: 'sub_paid'}));
     await members(['paid']);
   }
+  // A plain yearly Payment Link carries no Mango metadata. Its price joins the
+  // tier only when it belongs to the saved price's Stripe product.
+  const bought = (product: string) => {edge.stripe.subscriptions.sub_paid = {status: 'active', customer: 'cus_paid', metadata: {}, items: {data: [{price: {id: 'price_yearly', product}}]}};};
+  bought('prod_mug');
+  await deliver(event('evt_other_product', 'customer.subscription.updated', subscription('paid')));
+  await members([]);
+  bought('prod_members');
+  await deliver(event('evt_yearly_link', 'customer.subscription.updated', subscription('paid')));
+  await members(['paid']);
   // A failed refresh denies paid authority; the same verified event can recover.
   const currentSubscription = edge.stripe.subscriptions.sub_paid;
   delete edge.stripe.subscriptions.sub_paid;

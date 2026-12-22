@@ -1,3 +1,4 @@
+import { outsideSwitchPlace } from '@/core/features/company-mail/words';
 import { plainServiceText } from '@/core/app/client/ui/product-copy';
 
 /** The words the review page and the agent door use for one approval finding. */
@@ -7,6 +8,9 @@ export function readableKind(kind:string) {
   if(kind.startsWith('schedule.recipient-local-'))return 'Recipient-local send time';
   if(kind==='audience.source-freshness')return 'Refresh store data';
   if(kind==='message.email-consent-scope')return 'Match email consent category and sender';
+  if(kind==='company-mail.outside')return 'Mail to people outside your company';
+  if(kind==='company-mail.unchecked')return 'Who confirmed a subscription';
+  if(kind.startsWith('company-mail.'))return 'Run Edit Run mail limits';
   if(kind.startsWith('mail.sender'))return 'Email delivery connection';
   if(kind.startsWith('sms.sender'))return 'SMS delivery connection';
   if(kind === 'experiment.subject-lines') return 'Subject-line test';
@@ -23,16 +27,15 @@ export function approvalFindingDescription(finding: {kind: string; detail: strin
   return `${readableKind(finding.kind)}: ${readableDetail(finding.detail)}`;
 }
 
-const tooRecent = 'messaged too recently', outcomeUnknown = 'whose outcome is unknown';
+const tooRecent = 'messaged too recently';
 /** Why the limit alone leaves an audience empty. The time is the last person's, rounded up to a whole minute. */
-export function frequencyHeldDetail({count, clearAt, unresolved}: {count: number; clearAt: number; unresolved: number}) {
+export function frequencyHeldDetail({count, clearAt, unclear}: {count: number; clearAt: number; unclear: number}) {
   return (count ? ` ${count} ${tooRecent}. The contact limit clears for all of them after ${new Date(Math.ceil(clearAt / 60000) * 60000).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : '')
-    + (unresolved ? ` ${unresolved} held by an earlier message ${outcomeUnknown}.` : '');
+    + (unclear ? ` ${unclear} had an earlier email whose outcome is unknown. It counts as received here and is never sent again.` : '');
 }
 /** The limit is measured when the campaign is checked, so moving the send time cannot clear it. */
 export function frequencyNextStep(detail: string) {
   if (detail.includes(tooRecent)) return 'Wait until the time shown, then check again. The limit is measured at each check, so choosing a later send time does not clear it.';
-  if (detail.includes(outcomeUnknown)) return 'Waiting does not clear this. The earlier message stays open until its provider outcome is known. Check its results, or choose another audience.';
 }
 
 /** What the owner does next about a blocking finding. */
@@ -41,5 +44,5 @@ export function findingNextStep(kind: string, detail = '') {
   if (held) return held;
   // The same check covers the letter's own words and the sender's identity. Only the identity is kept in Settings.
   if (kind === 'message.email-identity' && detail && !/sender name|from email|reply-to email|postal address/.test(detail)) return 'Add it to this draft, save and check again.';
-  return kind === 'message.email-consent-scope' ? 'Review the recorded consent on the audience’s contact pages, then save the corrected draft and check again.' : kind === 'mail.sender.v1.configured' ? 'Deploy Mango with a mail provider to send. Drafts, previews and imports work here.' : kind === 'message.email-sender' ? 'Open Settings and send the inbox check, then press “Yes, it reached my inbox” in that email.' : kind === 'message.links' || kind === 'message.links.resolved' ? 'Link only to allowed hosts, or allow the host under its link on this review page (owners, admins and managers), then check again.' : kind === 'message.email-identity' || kind === 'message.email-configured-identity' ? 'Open Settings and complete the sender identity, then save this draft and check again.' : kind.startsWith('mail.') || kind.includes('sender') || kind.includes('authentication') ? 'Open Settings and complete sender setup, then save this draft and check again.' : kind === 'audience.source-freshness' ? 'Complete the named source sync, then recheck sources above.' : kind.startsWith('audience.') ? 'Review the audience conditions and contact consent, then save the draft and check again.' : kind.startsWith('schedule.') ? 'Choose a valid send time, time zone and later deadline, then save the draft.' : 'Correct the indicated campaign content or connection, then save the draft and check again.';
+  return kind === 'company-mail.outside' ? `The owner turns on ${outsideSwitchPlace}. The draft waits, then check again.` : kind === 'company-mail.unchecked' ? 'Keep the draft and check again in a few minutes.' : kind === 'company-mail.pace' ? 'Set a later send-by time or split the audience, then check again.' : kind === 'company-mail.size' ? 'Shorten the email or its subject, then save the draft and check again.' : kind === 'message.email-consent-scope' ? 'Review the recorded consent on the audience’s contact pages, then save the corrected draft and check again.' : kind === 'mail.sender.v1.configured' ? 'Deploy Mango with a mail provider to send. Drafts, previews and imports work here.' : kind === 'message.email-sender' ? 'Open Settings and send the inbox check, then press “Yes, it reached my inbox” in that email.' : kind === 'message.links' || kind === 'message.links.resolved' ? 'Link only to allowed hosts, or allow the host under its link on this review page (owners, admins and managers), then check again.' : kind === 'message.email-identity' || kind === 'message.email-configured-identity' ? 'Open Settings and complete the sender identity, then save this draft and check again.' : kind.startsWith('mail.') || kind.includes('sender') || kind.includes('authentication') ? 'Open Settings and complete sender setup, then save this draft and check again.' : kind === 'audience.source-freshness' ? 'Complete the named source sync, then recheck sources above.' : kind.startsWith('audience.') ? 'Review the audience conditions and contact consent, then save the draft and check again.' : kind.startsWith('schedule.') ? 'Choose a valid send time, time zone and later deadline, then save the draft.' : 'Correct the indicated campaign content or connection, then save the draft and check again.';
 }

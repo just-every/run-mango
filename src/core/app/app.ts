@@ -9,6 +9,7 @@ import {reusableBlockRoutes} from '@/core/features/campaigns/reusable-block-rout
 import {flowDraftRoutes} from '@/core/features/flows/routes';
 import {optInRoutes} from '@/core/features/audience/opt-in-modes';
 import {brandKitRoutes} from '@/core/features/settings/brand-kit-routes';
+import {newsletterTimeZoneRoutes} from '@/core/features/settings/newsletter-time-zone-routes';
 import {analyticsSettingsRoutes} from '@/core/features/settings/analytics-settings';
 import {signupCapacityRoutes} from '@/core/features/audience/signup-capacity-routes';
 import {reviewLoyaltyRoutes} from '@/core/features/integrations/reviews-loyalty/routes';
@@ -76,6 +77,7 @@ import { createCampaignCompositionRepository } from '@/core/features/campaigns/c
 import { createCampaignRoutes } from '@/core/features/campaigns/routes';
 import { demoLinkOrigin } from '@/core/features/bootstrap/demo-links';
 import { createCampaignService } from '@/core/features/campaigns/service';
+import { companyMailRelay } from '@/core/features/company-mail/connection';
 import { createHealthRepository } from '@/core/features/health/repository';
 import { createHealthRoutes } from '@/core/features/health/routes';
 import { createMoveInRoutes } from '@/core/features/move-in/routes';
@@ -182,7 +184,7 @@ function audienceDependencies(
         try { result = await adapter.send(request); }
         catch (error) {
           if (error instanceof ProviderDeferredError) {
-            await recordConfirmationDeferral(platform.database, input, error);
+            await recordConfirmationDeferral(platform.database.$client, input.consentId, error.retryAt, !input.subscriberCheck);
             await cancelHandoffCost(platform.database, costContext.key);
             throw error;
           }
@@ -250,7 +252,7 @@ export function createAppServices(platform: Platform, queueIdentity: object = pl
     createCampaignCompositionRepository(database,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true}),
     storeService,
     { smsEnabled: platform.config.modules.sms.enabled, commerceEnabled:!!platform.commerce, aiEnabled:platform.config.modules.ai.enabled,
-      marketingConnectionRequired:platform.config.authMail !== undefined && platform.config.mailProvider === 'rer',
+      marketingConnectionRequired:platform.config.authMail !== undefined && platform.config.mailProvider === 'rer' && !companyMailRelay(platform.config),
       smsPreview:(campaignId,revisionId)=>smsReviewPreview(lifecycleRuntime!,campaignId,revisionId),
       catalogSummary:campaignId=>catalogSummary(platform.database,campaignId),
       blockedHosts:async input=>blockedLinkHosts(await inspectRevisionLinks(input,platform)) },
@@ -420,10 +422,11 @@ export function createApp(
   app.route('/api', optInRoutes(platform));
   app.route('/api', analyticsSettingsRoutes(platform));
   app.route('/api', brandKitRoutes(platform));
+  app.route('/api', newsletterTimeZoneRoutes(platform));
   app.route('/api', signupCapacityRoutes(platform));
   app.route('/api', createMoveInRoutes(platform));
   app.route('/api', switchOnRoutes(platform));
-  app.route('/api', restrictionRoutes(platform,lifecycleRuntime.synchronizeIncumbent!));
+  app.route('/api', restrictionRoutes(platform,()=>lifecycleRuntime!.synchronizeIncumbent!()));
   app.route('/api', createCampaignAssetRoutes(environment.DB, platform.blobs, platform.config.publicBaseUrl));
   app.route('/api', createDesignGenerationRoutes(environment.DB, platform));
   app.route('/api',createCatalogRoutes(platform));

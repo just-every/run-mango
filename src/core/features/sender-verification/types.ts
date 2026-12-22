@@ -52,5 +52,7 @@ export class VerificationError extends Error {
 }
 /** Challenges sent to the signed-in operator's own mailbox and confirmed by its one-time link. */
 export const ownerConnectorId = 'owner-inbox:v1';
+/** Run Edit Run's relay accepts this company's key and signs as its domain. Mango observed no received message. */
+export const relaySignedReason = 'relay-signed';
 /** Observation results that grant marketing authority. */
 export const authorityReasons = ['authentication-observed', 'owner-confirmed'] as const;

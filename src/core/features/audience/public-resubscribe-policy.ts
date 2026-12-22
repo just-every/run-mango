@@ -15,6 +15,12 @@ export const recipientOptOutSql = `(reason IN (${recipientReasons.map(reason => 
     WHERE kept_hash=destination_hash AND kept_channel=channel AND kept_reason<>'${erasureReason}' AND kept_at<=created_at)))`;
 export const recipientSuppressionSql = "(cause IN ('recipient-unsubscribe','provider-unsubscribe','unsubscribe') AND (provider_event_id IS NULL OR provider_event_id NOT LIKE 'integration:%'))";
 
+/** An opt-out or complaint this person is known to have made themselves, by any side. A reason the integrations door
+ * recorded is its caller's own word, even when it reads like one of these. */
+export const ownStopSql = (row: string) => `((${row}.reason IN (${[...recipientReasons, 'complained', 'complaint'].map(reason => `'${reason}'`).join(',')}) OR ${row}.reason GLOB 'import-unsubscribed:*')
+  AND NOT EXISTS(SELECT 1 FROM contact_suppressions door WHERE door.destination_hash=${row}.destination_hash AND door.channel=${row}.channel
+    AND door.cause=${row}.reason AND door.occurred_at=${row}.occurred_at AND door.provider_event_id LIKE 'integration:%'))`;
+
 /** recipientOptOutSql over every opt-out that one destination and channel hold. */
 export function recipientOptOuts(rows: Array<{id: string; reason: string; createdAt: Date}>) {
   return rows.every(row => row.reason === erasureReason

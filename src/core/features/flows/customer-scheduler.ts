@@ -132,7 +132,6 @@ export async function customerEligibility(platform: Platform, repository: Lifecy
     propertyDefinitions(db), readPropertyFields(db, contactId),
   ])
   // Waiting is safe: the send window ends it. Another email never ends a path.
-  if (history.unresolvedHandoff) return refuse('frequency-window', 'other', +now + 15 * 60000)
   const apart = Math.max(marketingFrequencyWindowMs('email', platform.config), (restriction?.emailIntervalDays ?? 0) * preferenceDay)
   const free = history.lastMarketingAt ? +history.lastMarketingAt + apart : 0
   if (free > +now) return refuse('frequency-window', 'other', free)

@@ -289,7 +289,8 @@ export function createRecipientLifecycleRepository(database: Database) {
         `UPDATE recipient_steps SET transport_disposition = 'handoff-unknown', provider = COALESCE(?, provider), provider_credential_digest=?,
            dispatch_eligibility = CASE WHEN channel='email' THEN COALESCE(dispatch_eligibility,'eligible') END,
            handoff_started_at = ?, first_attempt_at=COALESCE(first_attempt_at,?), attempt_count=attempt_count+1,
-           reconcile_until=CASE WHEN ?>0 THEN MIN(COALESCE(reconcile_until,?),?) ELSE reconcile_until END,
+           -- Without a provider lookup there is no lookup period to run out, so an unclear copy stays unclear.
+           reconcile_until=CASE WHEN ?>0 THEN MIN(COALESCE(reconcile_until,?),?) END,
            last_error_code = CASE WHEN ? = 'sendgrid' THEN 'uncertain' ELSE last_error_code END, updated_at = ?
          WHERE ${recipientHandoffGuard(senderGuard, provider ?? 'unreported', reputationSince)} RETURNING id`,
       ).bind(provider ?? null, providerCredentialDigest??null, now.getTime(),now.getTime(),lookupWindowMs??0,now.getTime()+(lookupWindowMs??0),now.getTime()+(lookupWindowMs??0),provider ?? null, now.getTime(),
@@ -321,9 +322,9 @@ export function createRecipientLifecycleRepository(database: Database) {
       ).bind(link.tokenDigest, input.id, link.destinationUrl, link.expiresAt.getTime(), input.now.getTime(), link.originalDestinationUrl??link.destinationUrl,
         input.id, link.originalDestinationUrl??link.destinationUrl, Number(link.catalogOnly ?? false)));
       statements.push(client.prepare(
-        `UPDATE recipient_steps SET outbound_request_json = CASE WHEN attempt_count=0 AND handoff_started_at IS NULL AND json_type(outbound_request_json,'$.catalog')='object' THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
+        `UPDATE recipient_steps SET outbound_request_json = CASE WHEN handoff_started_at IS NULL AND ((attempt_count=0 AND json_type(outbound_request_json,'$.catalog')='object') OR json_extract(outbound_request_json,'$.footer') IS NOT json_extract(?,'$.footer')) THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
          WHERE id = ? AND lease_token = ? AND transport_disposition = 'queued'`,
-      ).bind(input.requestJson, input.requestJson, input.now.getTime(), input.id, input.leaseToken));
+      ).bind(input.requestJson, input.requestJson, input.requestJson, input.now.getTime(), input.id, input.leaseToken));
       const results = await client.batch(statements);
       return results.at(-1)?.meta.changes === 1;
     },
@@ -464,6 +465,7 @@ export function createRecipientLifecycleRepository(database: Database) {
       const rows = await client.prepare(
         `SELECT * FROM recipient_steps
          WHERE transport_disposition IN ('handoff-unknown', 'handed-off', 'accepted')
+           AND NOT (transport_disposition='accepted' AND provider='rer')
          ORDER BY updated_at LIMIT ?`,
       ).bind(limit).all<Row>();
       return rows.results.map(recipientFromRow).map((item) => ({ ...item, expired: Boolean(item.reconcileUntil && item.reconcileUntil <= now) }));
@@ -475,6 +477,12 @@ export function createRecipientLifecycleRepository(database: Database) {
            last_error_detail = 'Provider lookup window expired without a confirmed outcome.', terminal_at = ?, updated_at = ?
          WHERE id = ? AND transport_disposition IN ('handoff-unknown', 'handed-off', 'accepted')`,
       ).bind(now.getTime(), now.getTime(), id).run();
+    },
+
+    /** Accepted by the relay, then ended there without going. */
+    async noteRefusedAfterAcceptance(id: string, reason: string, now: Date) {
+      await client.prepare(`UPDATE recipient_steps SET last_error_code=?,last_error_detail='Run Edit Run accepted this email and then did not send it.',updated_at=?
+        WHERE id=? AND transport_disposition='failed'`).bind(reason, now.getTime(), id).run();
     },
 
     async saveReconciliationCursor(id: string, cursor: string | undefined, now: Date) {

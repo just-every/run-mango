@@ -45,8 +45,9 @@ export const walk0 = async({page})=>{
       expect((await fetch(site.local(link),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=true'})).status).toBe(200);
     }
     const campaign=await draftCampaign(site,cookie,'Resend reconciliation',emails,new Date(Date.now()-1000));
-    const rejected=await site.call(`/api/campaigns/${campaign.campaignId}/approve`,{method:'POST',cookie,body:{revisionId:campaign.revisionId,idempotencyKey:`approve-${campaign.revisionId}`}});
-    expect(rejected.status).toBe(409);expect(await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${campaign.revisionId}'`)).toEqual([{n:0}]);
+    // Lookup is optional evidence. Its absence is no reason to refuse an issue.
+    const unproven=await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`,{method:'POST',cookie,body:{revisionId:campaign.revisionId}}),200);
+    expect(unproven).toMatchObject({eligibleCount:2,blockers:[]});expect(await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${campaign.revisionId}'`)).toEqual([{n:0}]);
     await site.runtime.close();site=await installation(edge,signer,{...options,resendCoverage:'complete'});cookie=await site.open();
     const beforeForeignLookup=edge.resend.reads.filter(read=>read.path.startsWith('/emails')).length;
     await site.control('/_golive/cron');
@@ -123,6 +124,9 @@ export const walk0 = async({page})=>{
     // Reconciliation settles the recipient first; the next native tick closes its step.
     await site.control('/_golive/cron');
     await completionProof('lookup-expired',['delivered','failed'],true);
+    // The owner can still see which reader was affected.
+    await page.goto(`${site.runtime.url}/app/campaigns/${campaign.campaignId}`);
+    await expect(page.locator('.uncertain-deliveries li')).toHaveText([new RegExp(emails[1])]);
     expect(marketing()).toHaveLength(2);expect((await recipients())[0].transport_disposition).toBe('delivered');
     await expect.poll(async()=> (await site.rows(`SELECT reason FROM campaign_channel_pauses WHERE revision_id='${unknownCampaign.revisionId}' AND resumed_at IS NULL`)).map(row=>row.reason),{timeout:60000}).toContain('reconciliation-authority');
     expect(await site.rows(`SELECT provider,transport_disposition,attempt_count,outbound_request_json FROM recipient_steps WHERE id='${originalUnknown.id}'`)).toEqual([{provider:'sendgrid',transport_disposition:'handoff-unknown',attempt_count:1,outbound_request_json:originalUnknown.outbound_request_json}]);

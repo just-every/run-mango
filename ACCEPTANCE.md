@@ -649,6 +649,7 @@ Core · published · **partial** · Rules D-2
 **Acceptance.**
 1. A contact inside the channel’s frequency window is excluded from that step with a frequency-window reason and is never silently deferred.
 2. The default windows are 24 hours since the last marketing email and 72 hours since the last marketing SMS.
+3. An email whose outcome is unknown counts as received when its handoff started. It is never sent again, and it stops holding later issues once the window and any longer reader interval have passed.
 
 **Evidence.** `src/core/features/audience/eligibility.ts` · `tests/go-live/open-estimates.journeys.ts` · `tests/campaign-results/welcome-limits.journeys.ts` · `tests/campaign-results/welcome-safety.journeys.ts` · `tests/campaign-results/welcome-frequency.ts` · `tests/campaign-results/welcome-history.ts`
 **Gap.** Local Worker journeys cover competing newsletter and welcome email, a recorded frequency exit without deferral, mixed known and unresolved history, late evidence and the longer reader interval. The shared SQL predicate is checked at exactly 24 hours on retained steps. HTTP timing at the precise millisecond and the 72-hour SMS window remain unproved here.
@@ -1388,14 +1389,14 @@ Core · published · **partial** · From MSG-009, MSG-012 · Cites BASE-INPUT-00
 
 Core · published · **partial** · Cites BASE-OPS-003, BASE-MAIL-001 · Rules D-2, D-3
 
-**Requirement.** Campaign recipient-steps retain the declared provider deduplication guarantee, with SendGrid's explicitly authorized at-most-once exception. [Message and delivery mechanisms](docs/contract/mechanism.md) records the fence and provider correlation details.
+**Requirement.** Campaign recipient-steps retain the declared provider deduplication guarantee, with the explicitly authorized at-most-once exception for SendGrid and Resend email. [Message and delivery mechanisms](docs/contract/mechanism.md) records the fence and provider correlation details.
 
 **Acceptance.**
 1. Email and SMS use their declared adapters, and each recipient-step binds campaign, revision, step and contact in its hand-off identity.
-2. Outside the SendGrid exception, approval requires provider-effective deduplication lasting through the campaign deadline and reconciliation window.
-3. A durable recipient-step fence precedes each at-most-once SendGrid hand-off; a correlation key is never presented as provider deduplication.
+2. Outside the SendGrid and Resend exception, approval requires provider-effective deduplication lasting through the campaign deadline and reconciliation window.
+3. A durable recipient-step fence precedes each at-most-once SendGrid or Resend hand-off; a correlation key is never presented as provider deduplication.
 4. Success persists the provider message identifier before treating the step as handed off.
-5. A definite SendGrid nonacceptance, including a rate rejection, may retry within the existing deadline; accepted or uncertain hand-offs are never automatically retried.
+5. A definite SendGrid or Resend nonacceptance, including a rate rejection, may retry within the existing deadline; accepted or uncertain hand-offs are never automatically retried.
 6. Timeout, connection reset, provider uncertainty or missing message identity, and eviction after the fence remain uncertain with operator review named.
 7. Retried jobs, redelivered queue messages and resumed dispatch create no second provider message.
 
@@ -4527,13 +4528,17 @@ Core · target · **partial** · From new · Cites BASE-OPS-001, BASE-ACCESS-003
 
 Core · target · **partial** · From new · Cites BASE-DATA-005, BASE-DATA-004, BASE-MAIL-001
 
-**Requirement.** Supersedes `BASE-DATA-005` only for the owner-selected Managed transactional-mail connection. The exception is limited to sign-in and subscription confirmation; its authorization and failure boundary are recorded in [Managed mail](docs/contract/managed-mail.md).
+**Requirement.** Supersedes `BASE-DATA-005` only for the owner-selected Managed transactional-mail connection. The exception covers sign-in and subscription confirmation, and newsletters and campaigns when the key is a Business tool’s; its authorization and failure boundary are recorded in [Managed mail](docs/contract/managed-mail.md).
 
 **Acceptance.**
-1. The configured RER relay receives only the transactional message’s one recipient, subject, text and optional HTML with the installation credential; it owns that sending identity.
+1. The configured RER relay receives only one message’s recipient, subject, text, optional HTML, reply-to and message key, the addresses whose opt-out or subscription Mango checks or reports, and the installation credential; it owns that sending identity.
 2. Free and Assisted installations keep their own-provider choices and have no RER relay dependency.
 3. Inactive Managed service, revoked credentials or a relay failure is visible through the normal delivery policy and never causes provider substitution or a local outbox.
-4. This connection grants no newsletter sender, authentication, unsubscribe, deduplication or delivery-evidence authority; MSG-001 to MSG-003 and SEND-001/SEND-008 retain their separate gates.
+4. An installation key grants no newsletter sender, authentication, unsubscribe, deduplication or delivery-evidence authority; MSG-001 to MSG-003 and SEND-001/SEND-008 retain their separate gates.
+5. With a Business tool’s key the relay supplies the MSG-001 From address and postal footer, the MSG-002 signing and the MSG-003 unsubscribe channel, so Mango adds none of its own. Consent, suppression, approval, Pause and Stop still decide first.
+6. Mail to anyone who did not confirm through the relay, and was not carried in, waits for the company owner’s switch. While it is off approval is refused with that reason, no agent can change it, and an agent is told to ask once.
+7. One message key per campaign email reaches each person once. Each copy is handed over once: one with an unclear answer is never sent again, not even under the same key. A limit leaves the rest queued, and acceptance is never shown as delivery.
+8. An opt-out given to Mango or to the relay ends list and outside mail in both. The existing opt-outs that people are known to have made themselves are given before the first send. Every other block stays in Mango and still holds there. Only a later confirmed subscription opens the list again.
 
 **Evidence.** `tests/go-live/managed-mail.journeys.ts`
 **Gap.** Configured Managed service-mail journeys exercise the selected relay. Full hosted revocation and service-availability acceptance remains unproved.

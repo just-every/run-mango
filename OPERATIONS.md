@@ -26,17 +26,31 @@ Managed hosting includes transactional mail without a provider account or an own
 
 Never edit `deploy.json` or Wrangler vars for mail. From a computer connected to the Business, a plain `rer deploy` asks the Business for this tool's sender itself. An agent that called `rer business call mail.sender` writes the answer's `MAIL_PROVIDER`, `MAIL_FROM`, `MAIL_RELAY_URL`, `TEXT_RELAY_URL` (and `MAIL_SUBSCRIBE_SITE_KEY` when given) and `MAIL_API_KEY`, exactly as given, one per line into an owned mode-0600 env file, runs `rer deploy --environment production --env-file FILE`, then deletes the file. The company's own provider settings (`MAIL_PROVIDER`, `MAIL_AUTH_FROM` or `MAIL_FROM`, `MAIL_PROVIDER_API_KEY`, webhook and marketing inputs) go in the same file the same way. The given `MAIL_PROVIDER` replaces this checkout's `sendgrid` default, and rer binds each name as given. A Worker already deployed keeps the mail settings it holds: change them with `rer deploy --env-file FILE --set-secret` and the names that change.
 
-Managed relay mail covers sign-in and subscription confirmations. Newsletters use a separate optional own-provider connection: set `MARKETING_MAIL_PROVIDER=sendgrid` or `resend` and private `MARKETING_MAIL_API_KEY`. With SendGrid, `MARKETING_MAIL_WEBHOOK_SECRET` is optional; it is the signed Event Webhook's base64 SPKI ECDSA verification key. Without signed events, accepted messages remain **Accepted**, never **Delivered**. With Resend, both `MARKETING_MAIL_WEBHOOK_SECRET` (Svix signing secret) and `MARKETING_MAIL_WEBHOOK_ID` are required. Leave the whole marketing group absent to keep it disabled; partial configuration fails visibly.
+Managed relay mail covers sign-in and subscription confirmations. With a Business tool’s mail key it also carries newsletters: see [below](#newsletters-through-run-edit-run). Any installation can instead use a separate own-provider connection for newsletters: set `MARKETING_MAIL_PROVIDER=sendgrid` or `resend` and private `MARKETING_MAIL_API_KEY`. With SendGrid, `MARKETING_MAIL_WEBHOOK_SECRET` is optional; it is the signed Event Webhook's base64 SPKI ECDSA verification key. Without signed events, accepted messages remain **Accepted**, never **Delivered**. With Resend, both `MARKETING_MAIL_WEBHOOK_SECRET` (Svix signing secret) and `MARKETING_MAIL_WEBHOOK_ID` are required. Leave the whole marketing group absent to keep it disabled; partial configuration fails visibly. A complete marketing connection replaces the relay for newsletters.
 
-A Business tool's relay key (mail.sender's answer) mails only the Business owner through `MAIL_RELAY_URL`, so with its `MAIL_SUBSCRIBE_SITE_KEY` Mango confirms visitors through the relay's subscriber route instead: the signup form shows the relay's Turnstile widget (action `subscribe`), Mango hands the visitor's token unverified to `POST /api/managed-mail/subscribers/confirm`, the relay mails its own confirmation with its own Confirm link, and the minute Cron reads `/api/managed-mail/subscribers/status` back and marks the subscriber confirmed. The relay answers this only once the owner has proved the Business's domain by DNS or Cloudflare. Give `MAIL_SUBSCRIBE_SITE_KEY` in the deploy's `--env-file` with the other mail.sender settings: the pinned rer's plain connected `rer deploy` takes only the four relay settings from mail.sender, so a Worker deployed that way confirms no visitor until it gets the key: put the answer's `MAIL_SUBSCRIBE_SITE_KEY` in an env file and run `rer deploy --environment production --env-file FILE --set-secret MAIL_SUBSCRIBE_SITE_KEY` (a Worker that already holds a relay key keeps it). Asking mail.sender again replaces the relay key at once; after that, set `MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY,MAIL_SUBSCRIBE_SITE_KEY` together with `--set-secret`, or every relay call is refused as a revoked key. Mango cannot verify the relay widget's token itself, so these signups use the unchallenged signup capacity. A confirmation the relay refuses (domain not proved, a failed or missing visitor token, an address the relay already lists as confirmed, an operator-entered or imported contact, a revoked key) ends at once, so the visitor's next signup is a fresh request; a failed check or the relay's sign-up limits are answered to the visitor (400 or 429 with `Retry-After`), and the Worker logs `mango.relay_mail_refused` with the route, status, the relay's code and the cause, never the address. Without `MAIL_SUBSCRIBE_SITE_KEY` a Managed installation key keeps confirming through `MAIL_RELAY_URL`.
+A Business tool's relay key (mail.sender's answer) sends no confirmation mail through `MAIL_RELAY_URL`. With its `MAIL_SUBSCRIBE_SITE_KEY` Mango confirms visitors through the relay's subscriber route instead: the signup form shows the relay's Turnstile widget (action `subscribe`), Mango hands the visitor's token unverified to `POST /api/managed-mail/subscribers/confirm`, the relay mails its own confirmation with its own Confirm link, and the minute Cron reads `/api/managed-mail/subscribers/status` back and marks the subscriber confirmed. The relay answers this only once the owner has proved the Business's domain by DNS or Cloudflare. Give `MAIL_SUBSCRIBE_SITE_KEY` in the deploy's `--env-file` with the other mail.sender settings: a plain connected `rer deploy` keeps the mail settings a Worker already holds, so an existing Worker without this key confirms no visitor until it gets it: put the answer's `MAIL_SUBSCRIBE_SITE_KEY` in an env file and run `rer deploy --environment production --env-file FILE --set-secret MAIL_SUBSCRIBE_SITE_KEY` (a Worker that already holds a relay key keeps it). Asking mail.sender again replaces the relay key at once; after that, set `MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY,MAIL_SUBSCRIBE_SITE_KEY` together with `--set-secret`, or every relay call is refused as a revoked key. Mango cannot verify the relay widget's token itself, so these signups use the unchallenged signup capacity. A confirmation the relay refuses (domain not proved, a failed or missing visitor token, an address the relay already lists as confirmed, an operator-entered or imported contact, a revoked key) ends at once, so the visitor's next signup is a fresh request; a failed check or the relay's sign-up limits are answered to the visitor (400 or 429 with `Retry-After`), and the Worker logs `mango.relay_mail_refused` with the route, status, the relay's code and the cause, never the address. Without `MAIL_SUBSCRIBE_SITE_KEY` a Managed installation key keeps confirming through `MAIL_RELAY_URL`.
 
-Keep `MAIL_PROVIDER=rer` and the relay credential for transactional mail when adding marketing. The saved business sender, reply-to, postal footer, unsubscribe headers and provider/DNS sender evidence authorize newsletters; relay identity grants none of this authority. Absent marketing configuration blocks approval. Provider event verification, reconciliation and credential fencing use the marketing connection; no uncertain handoff is resent with another provider or credential.
+### Newsletters through Run Edit Run
+
+With a Business tool's mail key and `MAIL_SUBSCRIBE_SITE_KEY`, Mango sends newsletters and campaigns through the company's relay. Mail comes from `notifications@` the company's own domain, under the company's name. Replies go to the saved reply-to address when it is the company's own: on its domain, the owner's verified email or the support email saved in Run Edit Run. With any other address, mail to people outside the company waits and the campaign says so, and subscriber mail goes out without it.
+
+- **The owner's one step.** Mail to customers and prospects is off until the owner turns it on in Business > Settings > Domain, "Mail to customers and prospects". It then stays on. No agent can turn it on. While it is off, a campaign that includes anyone else than the subscribers below is refused at approval with that reason and stays a draft. A customer flow can be turned on, but its messages wait and end unsent when they are too late. The first agent draft, review or flow preview that meets the switch carries `owner_request.ask_now: true`; later ones carry the date instead.
+- **Two routes.** People who confirmed through the relay, or were carried in, get the relay's subscriber mail and need no switch. Everyone else gets outside mail. Mango asks the relay which one applies to each person.
+- **Once each.** Every email step of a campaign has one `messageKey`, and each person's email is handed over once. When no clear answer comes back, that email stays unclear, the campaign lists it for review and Mango never sends it again, not even under the same key. It counts as received for the time between two emails. This is the same rule as with SendGrid and Resend.
+- **Accepted is not delivered.** The relay's `202` shows as **Accepted**. If the relay later reports that it refused the message, that person shows as failed and is not sent it again. The relay reports no delivery, open or bounce.
+- **Opt-outs go both ways.** From the first minute after the connection works, also while the switch is off, Mango gives the relay every contact who said stop themselves and has not confirmed since: their own unsubscribe, a complaint their mailbox reported, an opt-out your team or an agent recorded for them, and an unsubscribe in an imported list. New ones follow within a minute. A bounce, an owner block, a block another system posted, and any block whose reason Mango cannot tell stay in Mango and still stop its mail. People who never gave permission are not given either. An opt-out recorded for an address that is no contact in Mango stays in Mango too. The relay ends all of the company's marketing mail to an address it is given, for good, and takes no address back. The relay's own opt-outs are recorded as unsubscribes in Mango, end list and outside mail alike, and only a subscription the person confirms afterwards opens the list again. That holds when they stopped in another of the company's tools and then sign up on Mango's form.
+- **Limits.** Outside mail is limited to 3 a day for one person, 200 an hour and 1,000 a day for the company. Subscriber mail is limited to 1,000 an hour and 5,000 a day. Mango keeps the rest queued, says so on the campaign and carries on until the send-by time, when whoever still waits ends unsent as `send-window-expired`. Give a large list a send-by time long enough. Approval says when it is too short for the people it already knows need outside mail. Mango asks about ten people a minute, so for a list just imported work it out yourself.
+- **Footer.** The relay adds the footer, postal address and one-click unsubscribe, so Mango leaves its own out on this route only, with its link to choose topics or fewer emails. Each part of an email is limited to 64 KB and the subject to 200 characters.
+
+An installation's own Managed mail key, without `MAIL_SUBSCRIBE_SITE_KEY`, still sends only sign-in and confirmations.
+
+Keep `MAIL_PROVIDER=rer` and the relay credential for transactional mail when adding your own marketing connection. The saved business sender, reply-to, postal footer, unsubscribe headers and provider/DNS sender evidence authorize newsletters sent through that connection. Without one, an installation that has no Business tool key cannot approve a newsletter. Provider event verification, reconciliation and credential fencing use the marketing connection; no uncertain handoff is resent with another provider or credential.
 
 This selected provider is the Managed mail exception to BASE-DATA-005 in CONTRACT.md. RER receives only the recipient, subject, text and optional HTML, with the private credential authenticating the request. Mail depends on active Managed access and a valid credential; revocation or service failure is an owner-visible delivery problem. Free and Assisted hosting retain their independent own-provider connections.
 
 Free and Assisted hosting use your own provider. Give `MAIL_PROVIDER` in the deploy's env file (`sendgrid` is this checkout's default, or `resend`), and set the verified sign-in sender in `MAIL_AUTH_FROM`. `MAIL_PROVIDER_API_KEY` supplies that provider's key. `MAIL_WEBHOOK_SECRET` is optional with SendGrid: when set it is the base64 SPKI ECDSA public verification key of its signed Event Webhook, and without it deployment and sending work while delivery status stays **Accepted** (never **Delivered**) and `/webhooks/mail/sendgrid` rejects every request. Add it later with `rer deploy --environment NAME --set-secret MAIL_WEBHOOK_SECRET` (value from the environment or `--env-file`). For Resend both `MAIL_WEBHOOK_SECRET` (the existing Svix signing secret) and `MAIL_WEBHOOK_ID` are required. Transactional auth uses Base mail directly. SendGrid newsletter submission also uses Base mail; its delivery correlation metadata is **not** deduplication.
 
-For a separately authorized installation, configure SendGrid's signed event webhook at `https://<deployment>/webhooks/mail/sendgrid`. Incoming original bytes are verified by Base before normalization; supported facts persist through Mango's existing inbox, destination suppression and conflict/replay safeguards before success. Submissions, processed events and delivered events remain distinct. SendGrid uses the approved single-attempt policy; uncertain handoffs require operator review and never automatically retry. Sender authority requires provider/DNS verification and the approved trusted receiver's original evidence. Configure the account-level webhook setting separately and verify live events before relying on delivery evidence. Sender lease, consent, saved revision and approval checks are unchanged. Resend keeps its existing marketing transport/reconciliation contract; it does not inherit claims from Base transactional mail.
+For a separately authorized installation, configure SendGrid's signed event webhook at `https://<deployment>/webhooks/mail/sendgrid`. Incoming original bytes are verified by Base before normalization; supported facts persist through Mango's existing inbox, destination suppression and conflict/replay safeguards before success. Submissions, processed events and delivered events remain distinct. SendGrid uses the approved single-attempt policy; uncertain handoffs require operator review and never automatically retry. Sender authority requires provider/DNS verification and the approved trusted receiver's original evidence. Configure the account-level webhook setting separately and verify live events before relying on delivery evidence. Sender lease, consent, saved revision and approval checks are unchanged. Resend marketing mail follows the same single-attempt rule and needs no duplicate-protection setting. Its signed events settle unclear copies, and message lookup is optional; it does not inherit claims from Base transactional mail.
 
 Settings normally emails a sender check to the signed-in operator, who confirms its arrival in their own mailbox. This observation expires after at most thirty days and still requires provider/DNS authentication evidence. The optional trusted connector instead supplies authenticated original-message evidence; excerpts, provider domain state and DNS alone cannot manufacture that receipt. Configure both `MAILBOX_RECEIPT_URL` and `MAILBOX_RECEIPT_RECIPIENT` (the deploy kit stores both as Worker secrets) to select the authenticated production receiver connector and its diagnostic recipient. One-sided configuration rejects deployment before the build and also rejects Worker startup. Leave both unset to keep the receiver off. Set `MANGO_TEST_EMAIL_ALLOWLIST` to a comma-separated list containing the receiver address and extra permitted QA destinations. Owners and Admins can also type up to five email recipients in campaign review. Test attempts share the UTC-day allowance in `seed.json`, and unsubscribe or suppression restrictions still refuse a destination. Every active operator’s sign-in address is eligible for configured test sends, even without this list; this permits them to receive unapproved draft content. The installation trusts this public HTTPS endpoint to provide authoritative original-message receipt evidence; neither value has an owner-specific default.
 
@@ -190,7 +204,7 @@ NODE
 
    `MANGO_TEST_EMAIL_ALLOWLIST` is optional: tests can go to every active operator’s sign-in address, including other operators, as well as the explicit extra destinations. Fill it with extra comma-separated test addresses, and with the receiver's address when a connector is configured. This allowlist may also be configured without a receiver; it never grants sign-in access. The receiver alone cannot verify provider/DNS authority, and without receiver evidence the owner's inbox confirmation in Settings is the sender evidence. Optional design generation uses the pair described below.
 
-3. Set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`, then commit that edit locally. Commit other intentional tracked edits before deploying (mail settings are never one: they go in the env file, see [Where mail settings go](#where-mail-settings-go)); deploy refuses uncommitted tracked changes. No push is needed. Keep private inputs untracked:
+3. Set `organizationName` and `landingSummary` in `src/ext/config.ts`, then commit that edit locally. The owner chooses the newsletter time zone in the app. Commit other intentional tracked edits before deploying (mail settings are never one: they go in the env file, see [Where mail settings go](#where-mail-settings-go)); deploy refuses uncommitted tracked changes. No push is needed. Keep private inputs untracked:
 
 ```sh
 git add src/ext/config.ts
@@ -277,15 +291,16 @@ returns counts only.
    Escalate gaps to the owner and keep unresolved work isolated. Never
    manufacture a timestamp, clear a fence or edit a recipient row.
 3. For the same retained contact, newsletter review and both dispatch
-   paths exclude an unresolved email with no known occurrence. This
-   includes an expired lookup marked `outcome-unconfirmed`. The 24-hour
-   window, campaign expiry and provider lookup deadline cannot clear that
-   uncertainty. A definite refusal without submission leaves no such
-   reservation. A recorded handoff, provider acceptance or delivery
-   supplies the occurrence in that order of preference. Apply the ordinary
-   window and any longer reader interval from that occurrence. A 202
+   paths count an unresolved email as possibly received when its handoff
+   started. This includes an expired lookup marked `outcome-unconfirmed`.
+   It holds the ordinary window and any longer reader interval, then stops
+   holding later issues. The unclear copy itself is never sent again. A
+   definite refusal without submission leaves no such reservation. A
+   recorded handoff, provider acceptance or delivery supplies the real
+   occurrence in that order of preference and replaces the start. A 202
    without a message ID can record acceptance while tracking remains
-   uncertain. Only separate delivery evidence confirms delivery.
+   uncertain. Only separate delivery evidence confirms delivery. The
+   campaign page lists each affected reader until the outcome is known.
 4. Recheck the original counts. For an issue frozen at two, one frequency
    exit and one eligible reader give `atDispatch: 1` and one `other`
    exclusion. The welcome report counts a frequency exit under
@@ -306,7 +321,7 @@ including the signed .37 Worker can miss an unknown send. Never mix writers.
 Keep ingress, agent reads, Cron, dispatch and all queue consumers isolated
 through undo and return. If uncertainty remains, stop on the serving build.
 Keep the matching rer 0.2.265 and restore bridge. Preserve current storage
-through 0133, including 0093’s unsubscribe field, original receipts and all
+through 0136, including 0093’s unsubscribe field, original receipts and all
 authority and erasure history. Keep signup evidence private and withdraw
 confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements and complete the [withdrawal and epoch
@@ -352,7 +367,7 @@ before an undo.
    Never split a selection into batches on undo.
 4. Preserve D1, R2, settings, Stop, Pause, restrictions, erasures, original
    attempts, frozen assignments, decisions, usage, receipts, audit and
-   ledgers through 0133. Protect retained ZIP chunks and backups as private
+   ledgers through 0136. Protect retained ZIP chunks and backups as private
    recipient data. Import undo can leave raw bytes. Never recover withdrawn
    evidence from them. Preserve application IDs, both digests and separate
    UTC approval, application and observation times. See the
@@ -443,7 +458,11 @@ adds `customer_reasons`, `customer_flow_runs`, `customer_flow_nodes` and
 `customer_flow_usage`, three indexes on existing tables, one trigger that
 keeps a recorded reason fixed and two that count attempts. It changes no
 existing row. Queued customer messages are ordinary rows in
-`recipient_steps`.
+`recipient_steps`. The native owner session can also use `GET` and `POST
+/api/settings/customer-reasons`, and `PUT
+/api/settings/customer-reasons/{id}` with `{"action":"withdraw"}` or
+`{"action":"confirm-connection"}`. Withdrawing a reason ends its flows for
+good, so it is no part of a return to an earlier Worker.
 
 Follow [Recovery for v0.5.44](#recovery-for-v0544) first. Never drop the
 tables or triggers to undo. Before the switch let due customer messages
@@ -590,27 +609,6 @@ facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
 
-### Customer flows and return to an earlier Worker
-
-Migration `0133_customer_flows.sql` only adds tables, triggers and indexes.
-No flow exists until the owner records a reason under **Flows → Reasons to
-write to customers** and a flow is activated. The native owner session can
-also use `GET` and `POST /api/settings/customer-reasons`, and `PUT
-/api/settings/customer-reasons/{id}` with `{"action":"withdraw"}` or
-`{"action":"confirm-connection"}`.
-
-An earlier Worker does not know these flows and cannot recheck them.
-Before returning to one, withdraw every reason. That retires its flows and
-settles waiting messages. Require zero for both counts, then follow
-[Hosted Worker recovery](#hosted-worker-recovery). Keep the tables: they hold
-the record of why each message was sent.
-
-```sql
-SELECT count(*) FROM customer_flow_runs WHERE state <> 'retired';
-SELECT count(*) FROM recipient_steps r JOIN customer_flow_nodes n ON n.revision_id=r.revision_id
-WHERE r.transport_disposition IN ('queued','handoff-unknown');
-```
-
 ### Isolate delegated confirmation reads and return to v0.5.39
 
 For [one known form receipt](docs/agents.md#with-a-known-form-receipt),
@@ -629,7 +627,7 @@ reference issuance and dispatch closed even under Stop. Never mix builds,
 rewind D1, retry signup or resubmit mail.
 
 Retain rer 0.2.265, its restore bridge, the exact policy and paired
-authority files, current storage through 0133 including 0093 before 0127,
+authority files, current storage through 0136 including 0093 before 0127,
 bindings, audit, usage, receipts, capture links, form views, recorded
 form POSTs, the trace epoch, hourly form counts, restrictions, erasures
 and retirements. Migration 0130 adds `signup_form_uses`,
@@ -650,7 +648,7 @@ only NULL epochs on its old views. Keep ingress closed if either check fails.
 
 Withdraw affected access again, verify withdrawal and discard selectors.
 Advance the trace epoch on every return to this Worker and after any
-restore, even if isolation held. Do it once, after only the matched .43 Worker
+restore, even if isolation held. Do it once, after only the matched .44 Worker
 serves and before reopening any ingress, signup or held collection.
 Never advance on a fresh target before import.
 

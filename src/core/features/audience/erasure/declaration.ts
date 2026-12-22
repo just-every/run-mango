@@ -140,4 +140,6 @@ export const contactErasureTables:ErasureTable[]=[
   {table:'agent_door_approvals',where:s=>({sql:"json_extract(saved,'$.tool')='mango.switchon.load' AND EXISTS(SELECT 1 FROM json_each(?) WHERE instr(lower(saved),lower(value))>0)",params:[JSON.stringify(s.emails)]})},
   // The owner's own words can name a person. Flow runs and usage hold none.
   {table:'customer_reasons',literal:true,mode:'redact'},
+  // An agent's held or reviewed opt-out keeps the address it named.
+  ...['agent_door_approvals','agent_door_reviews'].map(table=>({table,literal:true,mode:'redact' as const})),
 ];

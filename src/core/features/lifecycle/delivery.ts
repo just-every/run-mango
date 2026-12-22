@@ -20,8 +20,9 @@ import { serializedFrom } from '@/core/features/sender-verification/identity';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
 import { ProviderTransportError } from '@/core/shared/platform';
 
+import { noteCompanyMailWait, recordRelayOptOut } from '@/core/features/company-mail/waiting';
 import { sha256 } from './digest';
-import { parseDeliveryRequest, prepareDeliveryRequest, serializeDeliveryRequest } from './message-renderer';
+import { parseDeliveryRequest, prepareDeliveryRequest } from './message-renderer';
 import { marketingFrequencyWindowMs } from './policies';
 import {recheckDeliveryEligibility} from './delivery-eligibility';
 
@@ -150,7 +151,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       }
     }
     const capabilities = await adapter.capabilities();
-    const singleAttempt=claimed.channel==='email'&&capabilities.provider==='sendgrid'&&capabilities.handoffPolicy==='single-attempt';
+    const singleAttempt=claimed.channel==='email'&&capabilities.handoffPolicy==='single-attempt';
     const requiredWindow=Math.max(0,claimed.sendByAt.getTime()-Date.now())
       +runtime.platform.config.unresolvedProviderOutcomeHours*3600000
       +runtime.platform.config.providerReconciliationIntervalMinutes*120000;
@@ -184,7 +185,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     const saved = await repository.saveOutboundRequest({
       id: claimed.id,
       leaseToken: claimed.leaseToken,
-      requestJson: serializeDeliveryRequest(request),
+      requestJson: prepared.requestJson,
       trackedLinks: prepared.trackedLinks,
       now,
     });
@@ -195,6 +196,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     if (inspection && (!inspection.ready || !inspection.lease)) {
       const retryAt = new Date(Date.now() + runtime.platform.config.providerReconciliationIntervalMinutes * 60_000);
       await repository.deferRecipient(claimed.id, claimed.leaseToken, retryAt, `sender-verification:${inspection.reason}`, new Date());
+      await noteCompanyMailWait(repository, claimed, inspection.reason, retryAt);
       return;
     }
     const finalEligibility = await recheck(beforeClaim, new Date());
@@ -232,7 +234,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       : config.modules.sms.enabled ? config.modules.sms.config.providerApiKey : '';
     if (!await repository.markHandoffUnknown(
       claimed.id, claimed.leaseToken, new Date(), marketingFrequencyWindowMs('email', config), inspection?.lease,
-      claimed.outboundRequestJson ?? serializeDeliveryRequest(request), capabilities.provider,
+      prepared.requestJson, capabilities.provider,
       capabilities.reconciliationWindowMs, Date.now() - config.deliverabilityReportingWindowDays * 86400000,
       await sha256(`${config.contactHashSalt}:${request.to}`), finalEligibility.sourceGeneration,
       await sha256(credential), runtime.platform.agentInstallation, finalEligibility.about,
@@ -265,9 +267,11 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       const detail = 'Provider hand-off could not be confirmed.';
       if(error instanceof ProviderDeferredError) {
         await repository.deferPacedRecipient(claimed.id,claimed.leaseToken,error.retryAt,new Date(),error.code);
+        await noteCompanyMailWait(repository,claimed,error.code,error.retryAt);
         await cancelHandoffCost(runtime.platform.database,costContext.key);return;
       }
       if (error instanceof ProviderTransportError) {
+        if (error.failure.optedOut) await recordRelayOptOut(runtime, request.to);
         const plannedDelay = retrySeconds[claimed.attemptCount];
         const delaySeconds = plannedDelay===undefined?undefined:Math.max(plannedDelay,error.failure.retryAfterSeconds??0);
         const retryAt = delaySeconds === undefined ? undefined : new Date(Date.now() + delaySeconds * 1_000);
@@ -481,7 +485,9 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     if(!sendgridException&&recipient.reconcileUntil&&recipient.reconcileUntil<=new Date()){
       await repository.failUnconfirmed(recipient.id,new Date());await repository.completeCampaigns(new Date());return;
     }
-    const result = await adapter.reconcile(parseDeliveryRequest(outboundRequestJson), {
+    // Without a configured email lookup, only a signed provider event settles the copy.
+    const signedEventsOnly=recipient.channel==='email'&&!sendgridException&&!capabilities.effectiveReconciliation;
+    const result = signedEventsOnly ? {facts:[],exhausted:true} : await adapter.reconcile(parseDeliveryRequest(outboundRequestJson), {
       providerMessageId: recipient.providerMessageId,
       cursor: recipient.reconcileCursor,
     });

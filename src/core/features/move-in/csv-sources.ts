@@ -1,4 +1,5 @@
 import {brevoContactRow,brevoSourceNames,isBrevoPreset} from './brevo-contacts';
+import {isMailchimpPreset,mailchimpContactRow,mailchimpSourceNames} from './mailchimp-contacts';
 import type {ImportInput} from '../audience/import-types';
 import {sha256} from '@/core/shared/ids';
 import {planAttestations,type PlannedAttestation} from './incumbent-attestation';
@@ -6,10 +7,12 @@ import type {AttestationScope} from './incumbent-policy';
 import {klaviyoListPreset,klaviyoListRow} from './klaviyo-list';
 export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo',[klaviyoListPreset]:'Klaviyo'};
 const key=(s:string)=>s.toLowerCase().replace(/[\s_-]/g,'');
-Object.assign(sourcePresets,brevoSourceNames);
+Object.assign(sourcePresets,brevoSourceNames,mailchimpSourceNames);
+/** Files that can only restrict: nothing in them needs a consent attestation. */
+const restrictiveOnly=new Set(['brevo-blocklisted','mailchimp-unsubscribed','mailchimp-non-subscribed','mailchimp-cleaned']);
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
-  const files=input.files.filter(f=>Object.hasOwn(sourcePresets,f.preset)&&f.preset!=='brevo-blocklisted');
+  const files=input.files.filter(f=>Object.hasOwn(sourcePresets,f.preset)&&!restrictiveOnly.has(f.preset));
   if(!files.length)return [];
   const digest=await sha256(JSON.stringify(files.map(f=>({name:f.name,preset:f.preset,csv:f.csv}))));
   return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);
@@ -23,11 +26,10 @@ export function csvSourceRow(preset:string,raw:Record<string,string>,mapped:Reco
   const fields=Object.fromEntries(Object.entries(raw).map(([name,value])=>[key(name),value]));
   if (isBrevoPreset(preset)) return brevoContactRow(preset,raw,mapped);
   const get=(...names:string[])=>names.map(n=>fields[key(n)]).find(v=>v?.trim())??'';
-  const sourceStates=Object.entries(fields).filter(([name])=>['status','emailstatus','emailmarketingstatus','subscriptionstatus','subscriptionstate','emailconsent','emailconsentstatus'].includes(name)).map(([,v])=>v.trim().toLowerCase().replace(/\s+/g,'-')).filter(Boolean);
+  const sourceStates=Object.entries(fields).filter(([name])=>['status','emailstatus','emailmarketingstatus','subscriptionstatus','subscriptionstate','emailconsent','emailconsentstatus',...(isMailchimpPreset(preset)?['marketingstatus']:[])].includes(name)).map(([,v])=>v.trim().toLowerCase().replace(/\s+/g,'-')).filter(Boolean);
   let status=sourceStates.length?'subscribed':'non-subscribed',unknown=false;
   for(const value of sourceStates){const state=preset==='activecampaign'?({'1':'subscribed','2':'unsubscribed','3':'suppressed','0':'non-subscribed'}[value]??statuses[value]):statuses[value];if(!state){unknown=true;status=rank[status]>1?status:'non-subscribed';}else if(rank[state]>rank[status])status=state;}
-  const asserted=(value:string)=>Boolean(value&&!['false','0','no','null'].includes(value.trim().toLowerCase()));
-  for(const [name,state] of [['unsubscribed','unsubscribed'],['unsubscribedat','unsubscribed'],['emailunsubscribed','unsubscribed'],['bounced','suppressed'],['hardbounced','suppressed'],['suppressed','suppressed'],['issuppressed','suppressed']] as const)if(asserted(fields[name]??'')&&rank[state]>rank[status])status=state;
+  if(isMailchimpPreset(preset))return mailchimpContactRow(preset,raw,mapped,sourceStates.length?{status,unknown}:undefined,rank);
   const attributes=get('attributes','properties');let properties:Record<string,unknown>={...raw};
   if(attributes){const parsed=JSON.parse(attributes);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Source attributes must be an object.');properties={...properties,...parsed};}
   return {status,unknown,warnings:[],smsStatus:undefined,values:{...mapped,email:mapped.email||get('email','email_address'),country:mapped.country||get('country','country_code'),display_name:mapped.display_name||get('name','full_name'),

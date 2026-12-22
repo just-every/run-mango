@@ -1,7 +1,8 @@
-import { brevoAttestationVersion, brevoCompletionKey } from '../move-in/brevo-completion';
+import { brevoAttestationVersion, brevoCompletionKey, mailchimpAttestationVersion, mailchimpCompletionKey } from '../move-in/brevo-completion';
 import { mergePreferenceStatements } from './preference-eligibility';
 import {preparePropertyMerge} from './properties/merge';
 import {settleMergeStatus} from './merge-status';
+import {mergeRecordStatements,mergeTagStatement} from './merge-records';
 import {recordManualSmsCapture} from './manual-sms-capture';
 import {manualEmailEligibility} from './manual-email-policy';
 import {createSegmentFacts} from './segment-facts';
@@ -15,7 +16,7 @@ import { createPublicCaptureWriter } from './public-capture-writer';
 import { createConfirmationHandoff } from './confirmation-handoff';
 import { claimPortableRestrictions, recordPortableHash } from './portable-hashes';
 import { fencedInsert, syncWritePredicate, type SyncWriteFence } from '@/core/features/store/sync-write-fence';
-import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql, type AnyColumn } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql, type AnyColumn } from 'drizzle-orm';
 
 import type { Database } from '@/core/platform/db/client';
 
@@ -254,7 +255,7 @@ export function createAudienceRepository(database: Database) {
 
     async importedHistoryWindowFor(contactIds:string[],now:Date,cutoff:number) {
       const ids=JSON.stringify(contactIds);
-      // A Brevo export carries no engagement history. Completion starts the
+      // A Brevo or Mailchimp audience export carries no engagement history. Completion starts the
       // grace window without treating the export timestamp as contact activity.
       const coverage=await database.$client.prepare(`SELECT contact_id, min(started) started, max(has_history) hasHistory FROM (
         SELECT h.contact_id, a.applied_at AS started, h.has_history FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id
@@ -262,9 +263,9 @@ export function createAudienceRepository(database: Database) {
         UNION ALL
         SELECT e.contact_id, completion.occurred_at, 0 FROM consent_evidence e
         JOIN incumbent_consent_links l ON l.id=e.id JOIN consent_attestations a ON a.id=l.attestation_id
-        JOIN lifecycle_audit_entries completion ON completion.operation_key=?3 || substr(a.archive_id,5)
-        WHERE e.contact_id IN (SELECT value FROM json_each(?1)) AND a.wording_version=?4 AND completion.occurred_at<=?2
-      ) GROUP BY contact_id`).bind(ids,now.getTime(),brevoCompletionKey,brevoAttestationVersion).all<{contact_id:string;started:number|null;hasHistory:number|null}>();
+        JOIN lifecycle_audit_entries completion ON completion.operation_key=(CASE a.wording_version WHEN ?4 THEN ?3 WHEN ?6 THEN ?5 END) || substr(a.archive_id,5)
+        WHERE e.contact_id IN (SELECT value FROM json_each(?1)) AND completion.occurred_at<=?2
+      ) GROUP BY contact_id`).bind(ids,now.getTime(),brevoCompletionKey,brevoAttestationVersion,mailchimpCompletionKey,mailchimpAttestationVersion).all<{contact_id:string;started:number|null;hasHistory:number|null}>();
       const opens=await database.$client.prepare(`SELECT DISTINCT f.contact_id FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id IN (SELECT value FROM json_each(?)) AND a.state='applied' AND f.kind='open' AND f.occurred_at>=? AND f.occurred_at<=?`)
         .bind(ids,cutoff,now.getTime()).all<{contact_id:string}>();
       const covered=new Map(coverage.results.map(row=>[row.contact_id,row])),opened=new Set(opens.results.map(row=>row.contact_id));
@@ -289,6 +290,20 @@ export function createAudienceRepository(database: Database) {
 
     async createConfirmation(values: typeof consentConfirmations.$inferInsert) {
       await database.insert(consentConfirmations).values(values);
+    },
+
+    /** A claimed handoff may have reached the reader, so its link never changes. */
+    async replaceUnsentConfirmationLink(id: string, tokenDigest: string, now: Date) {
+      const replaced = await database.$client.prepare(`UPDATE consent_confirmations SET token_digest=?,updated_at=? WHERE id=? AND confirmed_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=consent_confirmations.id)`).bind(tokenDigest, now.getTime(), id).run();
+      return replaced.meta.changes === 1;
+    },
+
+    /** The landing page a sign-up came from. A version published after the sign-up never matches. */
+    async landingCapturePage(evidenceId: string, occurredAt: Date) {
+      const page = await database.$client.prepare(`SELECT p.id,p.published_at publishedAt FROM signup_landing_captures l
+        JOIN signup_landing_pages p ON p.id=l.page_id WHERE l.consent_id=? AND p.published_at<=?`).bind(evidenceId, occurredAt.getTime()).first<{ id: string; publishedAt: number }>();
+      return page ?? { id: '', publishedAt: 0 };
     },
 
     getConfirmationByTokenDigest(tokenDigest: string) {
@@ -407,6 +422,12 @@ export function createAudienceRepository(database: Database) {
 
     async listDestinationOptOuts(destinationHash: string, channel: Channel) {
       return database.select().from(survivingOptOuts).where(and(eq(survivingOptOuts.destinationHash,destinationHash),eq(survivingOptOuts.channel,channel)));
+    },
+
+    async hasConsentSince(channel: Channel, destination: string, since: Date) {
+      const rows = await database.select({id: consentEvidence.id}).from(consentEvidence).where(and(eq(consentEvidence.channel, channel),
+        eq(consentEvidence.destination, destination), or(gte(consentEvidence.occurredAt, since), gte(consentEvidence.confirmedAt, since)))).limit(1);
+      return rows.length > 0;
     },
 
     /** Which of these destination hashes are suppressed on this channel. */
@@ -622,7 +643,7 @@ export function createAudienceRepository(database: Database) {
         SELECT ${survivorContactId},consecutive_soft_bounces,${occurredAt.getTime()} FROM contact_bounce_states WHERE contact_id=${mergedContactId}
         ON CONFLICT(contact_id) DO UPDATE SET consecutive_soft_bounces=max(contact_bounce_states.consecutive_soft_bounces,excluded.consecutive_soft_bounces),updated_at=excluded.updated_at`);
       await database.delete(contactBounceStates).where(eq(contactBounceStates.contactId,mergedContactId));
-      await database.$client.batch(propertyMerge);
+      await database.$client.batch([mergeTagStatement(database.$client,survivorContactId,mergedContactId),...propertyMerge]);
       await database.insert(contactMerges).values({
         id: `${mergedContactId}_merged_${occurredAt.getTime()}`,
         survivorContactId,
@@ -634,6 +655,7 @@ export function createAudienceRepository(database: Database) {
       });
       await database.$client.batch([...mergePreferenceStatements(database.$client, survivorContactId, mergedContactId, occurredAt.getTime()),
         ...settleMergeStatus(database.$client,survivorContactId,mergedContactId,occurredAt.getTime()),
+        ...mergeRecordStatements(database.$client,survivorContactId,mergedContactId),
         database.$client.prepare('DELETE FROM contacts WHERE id=?').bind(mergedContactId)]);
     },
 

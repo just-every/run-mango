@@ -7,6 +7,9 @@ import { subjectTestEnd } from '../campaigns/subject-test'
 import { createAuthoringService } from '@/core/features/campaigns/authoring-service'
 import { approvalFindingDescription, findingNextStep, frequencyNextStep } from '@/core/features/campaigns/approval-finding-words'
 import { createLifecycleServices } from '@/core/features/lifecycle'
+import { outsideOffCheck } from '@/core/features/company-mail/approval'
+import { askOnce } from '@/core/features/company-mail/ask-once'
+import { localScheduleTime } from '@/core/features/lifecycle/schedule'
 import { approvalPolicyEnabled } from '../auth/campaign-approval-policy'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { postalAddressWait } from '../settings/sender-validation'
@@ -45,6 +48,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
     loadSender: () => loadSenderSettings(platform),
     authoring,
     reviewUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/review`,
+    issueUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}`,
     /** Runs the draft's approval checks, as saving it on the review page does, and says what stops a send. */
     async review(campaignId: string, ctx: ToolContext, receiptId?: string) {
       const editable = await services.campaignService.campaignDetail(campaignId, true)
@@ -65,7 +69,8 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         note: 'This campaign is no longer a draft. Read mango.newsletter.report with campaign_id for outcomes.',
       }
       const step = editable.steps.length === 1 ? editable.steps[0] : undefined
-      const [identity, restriction, choice, provider, preview] = await Promise.all([
+      const [newsletterZone, identity, restriction, choice, provider, preview] = await Promise.all([
+        authoring.newsletterZone(),
         audienceIdentity(platform.database.$client, ctx.agent.id, revision.draftAudienceId, revision),
         scheduleRestriction(campaignId),
         agentDelegation(ctx.db),
@@ -106,6 +111,9 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
       const blockers = findings(check => check.blocking)
       // Mail checks run per email step, so a draft with no send time would hide what only the owner can clear.
       if (!step && provider) blockers.push({ check: provider.needs, says: 'No newsletter can leave this installation yet.', next_step: provider.ask_owner })
+      const switchOff = blockers.find(blocker => blocker.check === outsideOffCheck)
+      const ownerRequest = switchOff && await askOnce(platform.database)
+      if (switchOff && ownerRequest) switchOff.next_step = ownerRequest.next
       if (restriction) blockers.push({ ...restriction, next_step: 'Leave this issue on the Decision Desk for an operator.' })
       if (step && step.sendByAt.getTime() <= Date.now()) blockers.push({ check: 'send_by_expired',
         says: 'The send window has closed.', next_step: 'Propose a new send_at and review the draft again.' })
@@ -143,6 +151,10 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         } : null,
         review_digest: preview.issueReviewDigest, open_tracking_enabled: preview.openTracking,
         scheduled_at: step?.scheduledAt.toISOString() ?? null, send_by: step?.sendByAt.toISOString() ?? null,
+        // A step keeps the zone it was timed in, which can be older than the newsletter's current one.
+        local_schedule: step ? { time_zone: step.timezone, send_at: localScheduleTime(step.scheduledAt, step.timezone),
+          send_by: localScheduleTime(step.sendByAt, step.timezone) } : null,
+        newsletter_time_zone: newsletterZone,
         revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, sender_name: revision.senderName,
         postal_address_present: Boolean(revision.physicalAddress.trim()),
         audience: { ...identity, selection_recorded: revision.draftAudienceId !== null, ...counts },
@@ -150,6 +162,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         ready_to_approve: nativeReady, ready_to_schedule: ready,
         checks_passed: preview.checks.filter(check => check.status === 'passed' && !check.blocking).length,
         eligible_recipients: step?.channel === 'email' ? counts.eligible_count : preview.eligibleCount, blockers, advisories: findings(check => !check.blocking && check.status !== 'passed'),
+        ...(ownerRequest ? { owner_request: ownerRequest } : {}),
         note: pending.pending_approvals ? 'Check pending requests at /agents. Approval can start scheduling immediately. Do not submit another request.'
           : blockers.length ? 'Clear the blockers and review again before scheduling.'
           : canSchedule

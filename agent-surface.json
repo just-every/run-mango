@@ -22,6 +22,13 @@
       ]
     },
     {
+      "name": "mango.settings.time_zone",
+      "scope": "settings:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["MGMT-001", "CAMP-006", "SURFACE-002"]
+    },
+    {
       "name": "mango.newsletter.report",
       "scope": "reports:read",
       "readOnly": true,
@@ -205,6 +212,13 @@
       "clauses": ["FORM-001", "SURFACE-007"]
     },
     {
+      "name": "mango.subscribers.unsubscribe",
+      "scope": "preferences:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CONT-004", "CONT-008"]
+    },
+    {
       "name": "mango.forms.draft",
       "scope": "forms:write",
       "readOnly": false,
@@ -375,6 +389,12 @@
       ]
     },
     {
+      "id": "set-time-zone",
+      "tool": "mango.settings.time_zone",
+      "args": { "time_zone": "Europe/Dublin" },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
       "id": "unavailable-preference",
       "tool": "mango.subscribers.preference",
       "args": {
@@ -406,6 +426,12 @@
       "tool": "mango.subscribers.trace",
       "args": { "form_receipt": "00000000-0000-4000-8000-000000000000", "embedded": false },
       "expect": [{ "class": "sensitive", "facts": { "measure": 1, "kind": "signup_confirmation" } }]
+    },
+    {
+      "id": "reader-unsubscribe",
+      "tool": "mango.subscribers.unsubscribe",
+      "args": { "email": "leaving@example.test", "reason": "email" },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
       "id": "newsletter-report",

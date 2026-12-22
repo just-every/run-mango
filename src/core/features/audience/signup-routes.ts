@@ -16,6 +16,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { sha256, ulid } from '@/core/shared/ids';
 import { settleRelaySignupFailure, relayVisitorAnswer } from './relay-signup';
+import { settleSignupFailure } from './confirmation-resume';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
@@ -240,9 +241,13 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`);
     const networkWindow=(await db.prepare("SELECT CAST(strftime('%s','now') AS INTEGER)/3600 AS window").first<{window:number}>())!.window;
     const lookupId=`signup_${await sha256(`${destinationHash}:${networkWindow}`)}`;
-    const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND
-      (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000)) LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
-    if(prior&&state!=='resubscribe')return success();
+    // After an hour, a request whose email certainly never went out no longer stands in for a new one. A waiting email always does.
+    // Nothing sends either of them through the relay, so there neither stands in at all.
+    const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND (${subscriberCheck?'':"r.created_at>CAST(strftime('%s','now') AS INTEGER)*1000-3600000 OR "}
+        (status!='unsent' AND (status NOT IN (${subscriberCheck?"'failed','deferred'":"'failed'"}) OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation')))) AND
+      (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000))
+      ORDER BY status='deferred' DESC LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
+    if(prior&&(state!=='resubscribe'||prior.status==='deferred'))return success();
     const optIn = (page || popup) ? undefined : await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
     const referral = state === 'new' && !page && !popup && !description.kioskEnabled
       ? await signupReferral(db, parsed.data.referral ?? context.req.query('ref'), email) : undefined;
@@ -267,13 +272,21 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
       await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(evidenceId).run();
     } catch (error) {
+      if(!subscriberCheck) {
+        const outcome=await settleSignupFailure(db,evidenceId,error);
+        if(outcome==='waiting')return success();
+        await refuse('delivery-failed');
+        await service.recordPublicSignupRefusal(email,outcome==='unsent'?'The confirmation was refused and not sent. The reader can sign up again after an hour.'
+          :'Confirmation delivery could not be established; no automatic retry.');
+        return success();
+      }
       await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
-      if(subscriberCheck)await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
-      await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');const uncertainRelay=Boolean(subscriberCheck)&&!(error instanceof ProviderDeferredError||error instanceof ProviderTransportError);
+      await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+      await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');
       await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.'
-        :uncertainRelay?'The relay\u2019s answer to the confirmation request was lost; Mango reads the outcome back from the relay for 3 days.'
-        :'Confirmation delivery could not be established; no automatic retry.');
-      const answer=subscriberCheck?relayVisitorAnswer(error):undefined;
+        :error instanceof ProviderTransportError?'Confirmation delivery could not be established; no automatic retry.'
+        :'The relay\u2019s answer to the confirmation request was lost; Mango reads the outcome back from the relay for 3 days.');
+      const answer=relayVisitorAnswer(error);
       if(answer?.retryAfter)context.header('Retry-After',String(answer.retryAfter));
       if(answer?.status===400)await badAttempt();
       if(answer)return context.json(answer.body,answer.status);

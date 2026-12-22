@@ -3,6 +3,7 @@ import {native} from './native';
 import {createApp} from '../../src/core/app/app';
 import {requests} from '../audience-controls/runtime';
 import {identityDoors} from './identity-doors';
+import {waitingConfirmations} from './signup-waiting';
 
 test('[CONT-003][CONT-004][CONT-009][FORM-001][FORM-007] public signup confirms once, resists duplicate capture and scanners, and never reverses a later opt-out',async()=>{
   test.setTimeout(90000);
@@ -81,5 +82,6 @@ test('[CONT-003][CONT-004][CONT-009][FORM-001][FORM-007] public signup confirms 
     }
     expect(f.jobs).toEqual([]);
     await identityDoors(h,api,{id:contactId,email});
+    await test.step('A sign-up held back by the sending pace gets its one confirmation',()=>waitingConfirmations(h));
   } finally {await h.close();}
 });

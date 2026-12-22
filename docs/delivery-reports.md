@@ -4,7 +4,7 @@ Mango reports only what it recorded or what your mail provider confirmed. It sho
 
 ## The campaign list
 
-**Campaigns** lists every saved campaign with its name, channel, a plain-language summary of its audience, and a status. Each row ends with either "Next:" and the next scheduled time, or its last outcome and when it happened, shown in your store time zone. The **State** filter offers All states, Draft, Scheduled, Sending, Paused, Completed, Cancelled and Failed, each with a count. The **Channel** filter does the same for channels. The filters are kept in the page address, so you can bookmark a filtered view.
+**Campaigns** lists every saved campaign with its name, channel, a plain-language summary of its audience, and a status. Each row ends with either "Next:" and the next scheduled time, or its last outcome and when it happened, shown in your newsletter time zone. The **State** filter offers All states, Draft, Scheduled, Sending, Paused, Completed, Cancelled and Failed, each with a count. The **Channel** filter does the same for channels. The filters are kept in the page address, so you can bookmark a filtered view.
 
 ## A campaign's schedule and results
 
@@ -29,7 +29,9 @@ The counts are kept separate. Mango never adds them into a single success figure
 
 ## Uncertain handoffs
 
-If your provider is SendGrid and a handoff times out or the response is unclear, Mango does not guess and does not retry automatically. The campaign page lists those messages under "Uncertain · operator review required" with the address, the provider message ID when there is one, and the detail. Review receiver mail, provider message IDs and signed events yourself before deciding what to do.
+If a handoff to SendGrid or Resend times out or the response is unclear, Mango does not guess and does not retry automatically. The campaign page lists those messages under "Uncertain · operator review required" with the address, the provider message ID when there is one, and the detail. Review receiver mail, provider message IDs and signed events yourself before deciding what to do.
+
+An uncertain message may have arrived, so it counts as received for the mailing limit: 24 hours, or the reader's own longer interval. After that the reader can get your later issues. The uncertain message itself is never sent again. A message still unconfirmed when provider lookups end shows as failed and stays on the same list.
 
 ## Where provider facts come from
 

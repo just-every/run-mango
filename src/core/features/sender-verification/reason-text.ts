@@ -2,6 +2,9 @@
 const exact: Record<string, string> = {
   'authentication-observed': 'A receiving mailbox reported SPF, DKIM and DMARC passing for a test message.',
   'owner-confirmed': 'You confirmed a test message reached your inbox, and the domain’s SPF, DKIM and DMARC records check out.',
+  'relay-signed': 'Run Edit Run signs this mail as your company’s own domain, and sends none while the domain is not set up.',
+  'relay-key-refused': 'Run Edit Run refused this Mango’s mail key, or the Business is stopped. Resume the Business, or deploy fresh mail.sender settings.',
+  'relay-unreachable': 'Run Edit Run did not answer the sender check. Try again shortly.',
   'observation-missing': 'No inbox check yet. In Settings, send a check to your own inbox and press “Yes, it reached my inbox” in that email.',
   'observation-stale': 'The inbox check has expired. Send a new check from Settings.',
   'observation-revoked': 'The inbox check was withdrawn. Send a new check from Settings.',

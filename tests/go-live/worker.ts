@@ -20,6 +20,7 @@ import { testIdentity } from '../support/test-identity';
 import type { LocalAppBindings } from '../support/fixture-app';
 import { createApp, createAppServices } from '../../src/core/app/app';
 import { dispatchDocuments } from '../../src/core/app/document-dispatch';
+import type {ResendCoverage} from './resend-bindings';
 import { createResendAdapter } from '../../src/core/platform/adapters/resend';
 import { createSendgridAdapter } from '../../src/core/platform/adapters/sendgrid';
 import { createSenderVerification } from '../../src/core/features/sender-verification/service';
@@ -30,7 +31,7 @@ import type { Challenge } from '../../src/core/features/sender-verification/type
 import { loadSenderSettings } from '../../src/core/features/settings/sender-persistence';
 
 type Bindings = LocalAppBindings & { GO_LIVE_EXTRA_HOSTS?: string; GO_LIVE_EDGE_ORIGIN: string; GO_LIVE_WEBHOOK_KEY: string; GO_LIVE_PUBLIC_ORIGIN: string;
-  GO_LIVE_PROVIDER_KEY: string; GO_LIVE_DKIM_KEY: string; GO_LIVE_MANAGED?: string; MANGO_RESTORE_MODE?: string; GO_LIVE_COMMERCE?: string; GO_LIVE_AI?: string; GO_LIVE_SMS?: string; GO_LIVE_SMS_POLICY_AT?: string; GO_LIVE_MAIL_PROVIDER?: string; GO_LIVE_RESEND_COVERAGE?: string; GO_LIVE_INITIAL_HELD_CLOCK?: string; GO_LIVE_PARALLEL_JOBS?: LocalAppBindings['MANGO_JOBS'] };
+  GO_LIVE_PROVIDER_KEY: string; GO_LIVE_DKIM_KEY: string; GO_LIVE_MANAGED?: string; MANGO_RESTORE_MODE?: string; GO_LIVE_COMMERCE?: string; GO_LIVE_AI?: string; GO_LIVE_SMS?: string; GO_LIVE_SMS_POLICY_AT?: string; GO_LIVE_MAIL_PROVIDER?: string; GO_LIVE_RESEND_COVERAGE?: ResendCoverage; GO_LIVE_INITIAL_HELD_CLOCK?: string; GO_LIVE_PARALLEL_JOBS?: LocalAppBindings['MANGO_JOBS'] };
 
 // Observations only: each count is recorded after the actual production consumer returns.
 const completedQueues=new Map<string,string[]>();
@@ -77,6 +78,9 @@ async function compose(bindings: Bindings) {
     platform.config.allowedLinkHosts=production.config.allowedLinkHosts;
     platform.linkInspector=production.linkInspector;
     platform.config.deliveryPolicies=production.config.deliveryPolicies;
+    if(bindings.GO_LIVE_RESEND_COVERAGE==='shipped')Object.assign(platform.config,{
+      providerReconciliationIntervalMinutes:production.config.providerReconciliationIntervalMinutes,
+      unresolvedProviderOutcomeHours:production.config.unresolvedProviderOutcomeHours});
     Object.assign(platform.config,{mailProvider:production.config.mailProvider,mailProviderApiKey:production.config.mailProviderApiKey,mailWebhookSecret:production.config.mailWebhookSecret,mailWebhookId:production.config.mailWebhookId});
     if(bindings.GO_LIVE_COMMERCE==='1') {
       platform.commerce=production.commerce;

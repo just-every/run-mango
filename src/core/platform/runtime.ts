@@ -4,6 +4,8 @@ import { createReceiptConnector } from '@/core/features/sender-verification/qa-i
 import { createSendgridAdapter } from './adapters/sendgrid';
 import { createDatabase } from '@/core/platform/db/client';
 import { localBindings } from './local-bindings';
+import { companyMailRelay } from '@/core/features/company-mail/connection';
+import { createCompanyMail } from '@/core/features/company-mail/sender';
 import { createSenderVerification } from '@/core/features/sender-verification/service';
 import type {
   AppBindings,
@@ -81,10 +83,11 @@ export function createProductionPlatform(environment: AppBindings): Platform {
   config.deliveryPolicies = readDeliveryPolicies(environment.MANGO_DELIVERY_POLICY_JSON);
   const verification = createSenderVerification({ database: createDatabase(environment.DB), config,
     receiver: config.mailboxReceiptUrl ? createReceiptConnector(config.mailboxReceiptUrl, config.mailboxReceiptRecipient) : undefined });
+  const companyMail = companyMailRelay(config);
   const adapters: Pick<Platform, 'commerce' | 'ai' | 'design' | 'mailer' | 'confirmationMailer' | 'sms'> = {
     ...designAdapter(config.modules.design),
     mailer: config.mailOff ? createMailOffAdapter()
-      : config.mailProvider === 'rer' ? createRerAdapter(config)
+      : config.mailProvider === 'rer' ? createRerAdapter(config, companyMail ? createCompanyMail(config, createDatabase(environment.DB), companyMail) : undefined)
       : config.mailProvider === 'sendgrid' ? createSendgridAdapter({ apiKey: config.mailProviderApiKey, webhookPublicKey: config.mailWebhookSecret, verification }) : createResendAdapter({
       apiKey: config.mailProviderApiKey,
       webhookSecret: config.mailWebhookSecret,

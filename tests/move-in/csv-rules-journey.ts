@@ -12,7 +12,7 @@ const phone = (n:number) => '+6149157'+String(n).padStart(4,'0');
 const at = '2026-02-01T09:00:00Z', confirmed = '2026-02-01T09:05:00Z';
 
 async function settle(site:Installation,cookie:string,job:any,action='resume') {
-  for(let step=0; ['queued','applying','undoing'].includes(job.state)&&step<30;step++) {
+  for(let step=0; ['queued','applying','undoing'].includes(job.state)&&step<60;step++) {
     ({job}=await json(await site.call(`/api/audience/imports/${job.id}/${action}`,{method:'POST',cookie,body:{}}),200));
   }
   expect(['completed','undone']).toContain(job.state);
@@ -45,6 +45,58 @@ async function report(site:Installation,cookie:string,id:string,expected:number[
   }
   expect(texts[1]).toBe(texts[0]);
   return texts[0];
+}
+
+const attested=(files:ImportInput['files']):ImportInput=>({consent:{...consentEvidence,consentText:'',consentVersion:''},files,attestations:files.filter(file=>file.preset==='mailchimp-subscribed').map(file=>({nonce:crypto.randomUUID(),sourceKey:'mailchimp-subscribed:'+file.name,
+  typedSource:'Mailchimp — '+file.name,answers:{brand:'yes',category:'yes',frequency:'yes',jurisdiction:'yes',wording:'yes',notPurchased:'yes'}}))});
+
+/** Any column, file or earlier import that says stop beats the preset, and only a source that says "unsubscribed" records the person's own opt-out. */
+async function restrictionSignals(site:Installation,cookie:string) {
+  const file=(name:string,preset:string,...lines:string[])=>({name,preset,csv:lines.join('\n')}),head='Email Address,Phone Number',quiet=file('quiet.csv','mailchimp-non-subscribed',head,`${email(606)},${phone(606)}`);
+  const check=async(expected:Array<[number,string,string[]]>)=>{for(const [n,status,reasons] of expected) {
+    const rows=await site.rows(`SELECT c.email_status AS status,o.channel||' '||o.reason AS reason FROM contacts c LEFT JOIN mango_audience_hashes h ON h.contact_id=c.id LEFT JOIN surviving_opt_outs o ON o.destination_hash=h.destination_hash WHERE c.email='${email(n)}'`);
+    expect([n,rows[0]?.status,[...new Set(rows.flatMap(row=>row.reason?.split(':')[0]??[]))].sort()]).toEqual([n,status,reasons]);
+  }};
+  await apply(site,cookie,attested([file('signals.csv','mailchimp-subscribed',head+',OPTIN_TIME,Marketing Status,UNSUB_TIME,CLEAN_TIME',
+    `${email(601)},,${at},,,`,`${email(602)},,${at},Unsubscribed,,`,`${email(603)},,${at},,${confirmed},`,`${email(604)},${phone(604)},${at},,,`,`${email(605)},,${at},,,`,`${email(608)},,${at},,,${confirmed}`),
+    quiet,file('cleaned.csv','mailchimp-cleaned',head,`${email(607)},`)]));
+  await check([[601,'subscribed',[]],[602,'unsubscribed',['email import-unsubscribed']],[603,'unsubscribed',['email import-unsubscribed']],[608,'suppressed',['email import-suppressed']]]);
+  // A changed or short phone never loses the opt-out, an unchanged row keeps another file's SMS opt-out, and a block does not hide an unsubscribe.
+  const later=await apply(site,cookie,{files:[quiet,file('left.csv','mailchimp-unsubscribed',head,`${email(604)},${phone(614)}`,`${email(605)},+61491`,`${email(607)},`),
+    file('texts.csv','csv-non-subscribed','email,phone,sms_status',`${email(606)},${phone(606)},unsubscribed`),file('sheet.csv','csv-unsubscribed','email,status',`${email(609)},pending`,`${email(610)},`)]});
+  expect(later.preview.counts.rejected).toBe(0);
+  expect(later.preview.warnings.filter((warning:string)=>warning.endsWith('it stays a profile field only.'))).toHaveLength(2);
+  await check([[604,'unsubscribed',['email import-unsubscribed']],[605,'unsubscribed',['email import-unsubscribed']],[606,'non-subscribed',['sms import-unsubscribed']],
+    [607,'suppressed',['email import-suppressed','email import-unsubscribed']],[609,'unsubscribed',['email import-suppressed']],[610,'unsubscribed',['email import-unsubscribed']]]);
+}
+
+/** Mailchimp's own audience files, large enough for the stepped path, then a later export with one file unchanged. */
+async function mailchimpFilesJourney(site:Installation,cookie:string) {
+  const columns='Email Address,First Name,Phone Number,"What do you cook?",MEMBER_RATING,OPTIN_TIME,LAST_CHANGED,TAGS';
+  const reader=(n:number,call='',tags='')=>`${email(n)},Reader ${n},${call},"Bread, Cakes",4,${at},${at},${tags}`;
+  const readers=Array.from({length:120},(_,index)=>reader(400+index,'',index?'':'"""Gift buyer, Christmas"",""VIP"""'));
+  // One household shares a number and one person typed a local one: neither may lose the person or an opt-out.
+  readers.push(reader(520,phone(520)),reader(521,phone(520)),reader(522,'0491 570 006'));
+  const left=[columns+',UNSUB_TIME',reader(530,'0491 570 007')+`,${confirmed}`].join('\n'),raffle=[columns,reader(401)].join('\n');
+  const subscribed='subscribed_email_audience_export_a1.csv',files=(...added:string[]):ImportInput['files']=>[
+    {name:subscribed,preset:'mailchimp-subscribed',csv:[columns,...readers,...added].join('\n')},
+    {name:'unsubscribed_email_audience_export_a1.csv',preset:'mailchimp-unsubscribed',csv:left},
+    {name:'tag_raffle.csv',preset:'mailchimp-non-subscribed',csv:raffle}];
+  const status=async(n:number)=>(await site.rows(`SELECT email_status FROM contacts WHERE email='${email(n)}'`) as any[])[0]?.email_status;
+  const unanswered=await json(await site.call('/api/audience/import-preview',{method:'POST',cookie,body:{files:files()}}),200);
+  expect(unanswered.rows.filter((row:any)=>row.status==='subscribed')).toEqual([]);
+  const before=await site.count('contacts'),first=await apply(site,cookie,attested(files()));
+  expect(first.preview.counts).toMatchObject({input:125,created:124,rejected:0,unsubscribed:1});
+  expect(await site.count('contacts')).toBe(before+124);
+  for(const [n,expected] of [[400,'subscribed'],[401,'non-subscribed'],[520,'subscribed'],[521,'subscribed'],[522,'subscribed'],[530,'unsubscribed']] as const)expect(await status(n),String(n)).toBe(expected);
+  const [profile]=await site.rows(`SELECT detail FROM contact_history JOIN contacts ON contacts.id=contact_history.contact_id WHERE kind='incumbent-profile' AND email='${email(400)}'`) as any[];
+  expect(JSON.parse(profile.detail)).toMatchObject({tags:['Gift buyer, Christmas','VIP'],fields:{'what do you cook?':'Bread, Cakes',member_rating:'4'}});
+  // An audience file holds no activity: its no-history window starts once, when the stepped import ends.
+  expect(await site.rows("SELECT entity_id FROM lifecycle_audit_entries WHERE action='import.completed'")).toEqual([{entity_id:first.job.id}]);
+  await report(site,cookie,first.job.id,[125,124,0,0,1]);
+  const later=await apply(site,cookie,attested(files(reader(540))));
+  expect(later.preview.counts).toMatchObject({created:1,updated:0,rejected:0,unchanged:124});
+  expect(await status(401)).toBe('non-subscribed');
 }
 
 /** Real CSV doors: canonical update, stable replay, per-row consent, restrictions and undo. */
@@ -157,5 +209,7 @@ export async function csvRulesJourney(page:Page,info:TestInfo) {
     await page.setViewportSize({width:1440,height:1000});
     await record('csv-rules-reconciliation.md',reconciliation);
     await record('csv-rules-probe.json',{canonicalId:original.contact.id,updateCounts:update.preview.counts,rerunJob:retried.job.id,undo:undone.job.state,consentCounts:consent.preview.counts,restrictions:outcomes,restrictionUndo:'undone',handoffs:0});
+    await mailchimpFilesJourney(site,cookie);
+    await restrictionSignals(site,cookie);
   } finally {await site.runtime.close();await edge.close();}
 }

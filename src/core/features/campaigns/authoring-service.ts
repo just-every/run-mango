@@ -9,7 +9,7 @@ import { evaluateAudience } from '@/core/features/lifecycle/evaluate-audience';
 import { signalStarters } from './signal-starters';
 import type { Platform } from '@/core/shared/platform';
 import type { LifecycleRuntime } from '@/core/features/lifecycle/types';
-import { productConfig } from '@/ext/config';
+import { newsletterTimeZone } from '@/core/features/settings/newsletter-time-zone';
 import { createLifecycleRepository } from '@/core/features/lifecycle/repository';
 import { createProposalRepository, createProposalService } from '@/core/features/proposals';
 import type { CommerceSourceType } from '@/core/features/store/service';
@@ -22,8 +22,7 @@ import { ProposalAudienceUnavailable } from '@/core/features/proposals/unavailab
 
 export function createAuthoringService(platform: Platform, runtime: LifecycleRuntime, store: ReturnType<typeof createStoreService>) {
   const composition = createCampaignCompositionRepository(platform.database, {publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true});
-  const timezone = productConfig.storeTimezone;
-  try { if (/^[+-]/.test(timezone)) throw new Error('Offset is not a zone'); new Intl.DateTimeFormat('en', {timeZone:timezone}); } catch { throw new Error('productConfig.storeTimezone must be a valid IANA time zone.'); }
+  const newsletterZone = async () => (await newsletterTimeZone(platform.database.$client)).timeZone;
   const defaults = () => {
     const sender = platform.config.mailSender;
     return {senderName:sender.displayName, fromEmail:sender.fromEmail, replyToEmail:sender.replyToEmail, physicalAddress:sender.physicalAddress};
@@ -43,7 +42,18 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       if (!source) return {kind:'unavailable' as const,detail:'This store signal is unavailable or stale. Sync it before starting a campaign.'};
       return {kind:'draft' as const,...await composition.createDraft({...defaults(),name:source.title,emailBody:source.emailBody,inclusionRuleJson:source.inclusionRuleJson},operatorId)};
     },
-    defaults: () => ({timezone, sender:defaults()}),
+    sender: defaults,
+    newsletterZone,
+    /** Recipient-local steps fall back to the newsletter time zone, or keep the one already saved on this draft. */
+    async fallbackZoneIssues(steps: DraftComposition['steps'] = [], revisionId = '') {
+      const local = steps.flatMap((step, index) => step.scheduleMode === 'recipient-local' ? [{index, zone:step.timezone}] : []);
+      if (!local.length) return [];
+      const [current, saved] = await Promise.all([newsletterZone(), platform.database.$client.prepare(
+        "SELECT timezone FROM campaign_steps WHERE revision_id=? AND schedule_mode='recipient-local'").bind(revisionId).all<{timezone:string}>()]);
+      const allowed = [current, ...saved.results.map(row => row.timezone)];
+      return local.filter(step => !allowed.includes(step.zone)).map(({index}) => ({code:'custom' as const, path:['steps', index, 'timezone'], input:undefined,
+        message:`Recipient-local scheduling uses the newsletter time zone (${current}) as fallback.`}));
+    },
     create: (draft: DraftComposition, operatorId: string, save?: AgentSave) => composition.createDraft({...defaults(), ...draft}, operatorId, save),
     dismiss: async (id:string, operatorId:string, reason:string) => {
       if(!reason.trim()) return false;
@@ -103,7 +113,7 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
           const channelCounts=[...new Set(output.steps.map(step=>step.channel))].map(channel=>({channel,recipientStepCount:output.steps.filter(step=>step.channel===channel).length*evaluated.candidates.filter(candidate=>candidate.channels[channel]).length}));
           return {audience:{asOf:evaluated.audience.asOf,candidateCount,excludedCount:candidateCount-evaluated.candidates.length,eligibleCount:evaluated.candidates.length,channelCounts,exclusions:[...evaluated.exclusionCounts].map(([reason,count])=>({reason,count}))},forecast:await computeProposalForecast(platform.database,channelCounts.reduce((sum,row)=>sum+row.recipientStepCount,0),now)};
         },
-        configuredKnowledge:Object.entries({...defaults(), timezone}).map(([key,value]) => ({key,value})),
+        configuredKnowledge:Object.entries({...defaults(), timezone:await newsletterZone()}).map(([key,value]) => ({key,value})),
         sendByAt:new Date(Date.now() + 7*86400000),
       });
     },

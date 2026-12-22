@@ -36,7 +36,9 @@ export function createSenderVerification(options: VerificationOptions) {
       return { binding, bindingDigest, state, configuration, now };
     } catch (error) {
       const reason = error instanceof VerificationError ? error.reason : 'verification-unavailable';
-      await repository.invalidate(initial, reason, clock(), error instanceof VerificationError && error.state === 'failed');
+      // A DNS answer blocks sending while it lasts but does not prove a record is gone. The
+      // confirmation holds only if a later read returns the exact configuration it was given for.
+      await repository.invalidate(initial, reason, clock(), error instanceof VerificationError && error.state === 'failed' && !error.providerVerified);
       throw error;
     }
   }

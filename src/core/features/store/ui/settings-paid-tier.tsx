@@ -31,7 +31,8 @@ export function SettingsPaidTier({tier, readers, onSaved}: {tier: PaidTier | nul
     <Can permission="provider.connect"><form onSubmit={event => void save(event)} className="integration-create">
       <label htmlFor="paid-topic">Paid topic<input id="paid-topic" required maxLength={80} value={draft.paidTopic} onChange={event => setDraft({...draft, paidTopic: event.target.value})} /></label>
       <label htmlFor="free-topic">Free topic<input id="free-topic" required maxLength={80} value={draft.freeTopic} onChange={event => setDraft({...draft, freeTopic: event.target.value})} /></label>
-      <label htmlFor="paid-price">Stripe price ID<input id="paid-price" required maxLength={255} value={draft.priceId} onChange={event => setDraft({...draft, priceId: event.target.value})} /></label>
+      <label htmlFor="paid-price">Stripe price ID<input id="paid-price" required maxLength={255} aria-describedby="paid-price-note" value={draft.priceId} onChange={event => setDraft({...draft, priceId: event.target.value})} /></label>
+      <p id="paid-price-note">The signup page sells this price. Other prices of the same Stripe product, such as a yearly Payment Link, join the paid topic too.</p>
       <label htmlFor="paid-tax"><input id="paid-tax" type="checkbox" checked readOnly aria-describedby="paid-tax-note" /> Collect US sales tax with Stripe Tax</label>
       <p id="paid-tax-note">Checkout always enables Stripe Tax. Payment never subscribes anyone: readers join the paid topic only with their own confirmed email consent.</p>
       <button type="submit" className="primary-action" disabled={busy}>{busy ? 'Saving…' : 'Save paid tier'}</button>

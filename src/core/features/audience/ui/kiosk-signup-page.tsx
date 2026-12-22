@@ -26,7 +26,7 @@ export function KioskSignupPage({info}:{info:SubscribeInfo}) {
       {productConfig.signupCopy ? <p>{productConfig.signupCopy.introduction}</p> : null}
       <p>{info.frequencyDisclosure}</p>
       <p className="subscribe-privacy-note">{info.privacyNote}</p>
-      {success?<p role="status">{info.turnstileAction==='subscribe'?'Request received. If this address can get updates, a confirmation email arrives within a few minutes: press Confirm in it.':'Request received. If we send a confirmation email, press Confirm subscription in that email.'} The next visitor can sign up in a moment.</p>
+      {success?<p role="status">{info.turnstileAction==='subscribe'?'Request received. If this address can get updates, a confirmation email arrives within a few minutes: press Confirm in it.':'Request received. If we send a confirmation email, press Confirm subscription in that email. If none arrives within an hour, sign up again.'} The next visitor can sign up in a moment.</p>
         :<KioskCapture key={generation} info={info} completed={()=>setSuccess(true)}/>}
     </section>
   }}/>;

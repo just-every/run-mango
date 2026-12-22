@@ -25,13 +25,13 @@ export type ArchiveSummary = {
   archive: { name: string; size: number; sha256: string; entries: number; folders: number };
   attestationSources?:Array<{id:string;sourceKey:string;sourceName:string;accepted:boolean;reason?:string}>;
   audience: AudienceFileSummary[]; content: ContentFileSummary[];
-  records: Array<Pick<ContentRecord, 'ordinal' | 'kind' | 'sourcePath' | 'sourceRow' | 'title' | 'subject' | 'sentAt' | 'removed' | 'flagged' | 'mergeTags'>>;
+  records: Array<Pick<ContentRecord, 'ordinal' | 'kind' | 'sourcePath' | 'sourceRow' | 'title' | 'subject' | 'sentAt' | 'removed' | 'flagged' | 'mergeTags' | 'figures'>>;
   engagement?: EngagementSummary; kept: KeptRaw[]; unmatchedContent: string[];
 };
 export type ArchiveReview = { summary: ArchiveSummary; fingerprint: string; consentDigest: string; entries: Array<{ entry: ArchiveEntry; part: ArchivePart }>;
   audienceInput?: { files: ImportFile[]; consent: ArchiveConsent }; audiencePlan?: ImportPlan; attestations:PlannedAttestation[]; records: ContentRecord[] };
 
-export const presetFor: Record<AudienceStatus, string> = { subscribed: 'csv-subscribed', unsubscribed: 'csv-unsubscribed', cleaned: 'csv-cleaned', 'non-subscribed': 'csv-non-subscribed' };
+export const presetFor: Record<AudienceStatus, string> = { subscribed: 'mailchimp-subscribed', unsubscribed: 'mailchimp-unsubscribed', cleaned: 'mailchimp-cleaned', 'non-subscribed': 'mailchimp-non-subscribed' };
 export const missingEvidence = 'Original consent scope, opt-in time and confirmation time are required before this contact can receive marketing.';
 export const consentFields = ['brandOrLegalSender', 'messageCategory', 'frequencyDisclosure', 'destinationJurisdiction', 'consentText', 'consentVersion'] as const;
 
@@ -89,7 +89,7 @@ export async function reviewArchive(name: string, bytes: Uint8Array<ArrayBuffer>
     files.push({ name: entry.path, csv: entry.text!, preset: presetFor[part.status] });
   }
   const audienceRows = summaries.reduce((sum, file) => sum + file.rows, 0) + files.reduce((sum, file) => sum + csvRows(file.csv).length - 1, 0);
-  if (audienceRows > archiveLimits.audienceRows) throw new ArchiveRefused('too-many-entries', `This archive holds ${audienceRows} audience rows; Mango reviews up to ${archiveLimits.audienceRows} from one archive. Import the audience CSV files individually under Import contacts.`);
+  if (audienceRows > archiveLimits.audienceRows) throw new ArchiveRefused('too-many-entries', `This archive holds ${audienceRows} audience rows; Mango reviews up to ${archiveLimits.audienceRows} from one archive. Import its audience CSV files together under Import contacts with the four Mailchimp presets. Then take the audiences folder out of this ZIP and import the ZIP for its emails and templates.`);
   if (files.length > 10) throw new ArchiveRefused('too-many-entries', `This archive holds ${files.length} audience files with contacts; Mango reviews at most 10 together. Import the audience CSV files individually.`);
   const attestations=await planAttestations(files,read.sha256,consent,choices,audience.db);
   let audiencePlan: ImportPlan | undefined;

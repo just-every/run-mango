@@ -19,6 +19,19 @@ request fresh access through `rer business call app.access` for the same
 installation and needed scopes. Stop on denial or revocation. Never issue
 your own grant, extend expiry or substitute an owner session.
 
+## Move a company to Mango
+
+Start with [Move from Mailchimp](./moving-in.md#move-from-mailchimp). It lists what to ask
+the owner for, which steps are theirs, and when the old product can stop. The import has no
+agent tool: the owner starts it in **Audience → Import contacts**. Afterwards check the counts
+with `mango.audiences.list`, preview groups with `mango.segments.preview`, and read
+the old product's letters with `{"imported_only":true}` on `mango.newsletter.report`. Its
+`source_figures` are the old product's own numbers. Add `search` to find one letter.
+
+Read `newsletter_time_zone` in `mango.setup.status` before you give a letter a time. The move
+does not bring the old product's zone. While `ask_owner` is not null, ask, then
+[set it](#read-or-change-the-newsletter-time-zone).
+
 ## Check a policy limit
 
 Reload open `/agents` tabs after the Worker update. A local owner can
@@ -76,6 +89,7 @@ delegated path for an eligible issue.
 | Tool | Scope | Effect | Policy class | Contract |
 | --- | --- | --- | --- | --- |
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
+| `mango.settings.time_zone` | `settings:write` | Changes the newsletter time zone, moves no letter | standard | MGMT-001, CAMP-006, SURFACE-002 |
 | `mango.newsletter.report` | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.segments.preview` | `segments:read` | Inspect a managed segment or count a proposal | standard | SEG-001, SEG-002, AUD-002 |
@@ -93,6 +107,7 @@ delegated path for an eligible issue.
 | `mango.subscribers.confirmation` | `confirmations:read` | Read only | sensitive | FORM-001, FORM-004, SURFACE-007 |
 | `mango.subscribers.welcome` | `welcome:read` | Read only | sensitive | FLOW-013, SURFACE-007 |
 | `mango.subscribers.trace` | `confirmations:trace` | Read only | sensitive | FORM-001, SURFACE-007 |
+| `mango.subscribers.unsubscribe` | `preferences:write` | Takes one reader off all marketing email | standard | CONT-004, CONT-008 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
 | `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -116,6 +131,34 @@ For a [handover](newsletter-segments.md#hand-one-segment-to-another-agent),
 the sponsoring owner chooses a second agent’s proposal in Settings.
 Include the current `handover_id` in preview, edit and private draft calls.
 The handover cannot schedule or retire anything.
+
+## Take a reader off the list
+
+A reader writes to the company and asks to stop getting email. Use
+`mango.subscribers.unsubscribe` with `preferences:write`:
+
+```json
+{
+  "name": "mango.subscribers.unsubscribe",
+  "arguments": { "email": "reader@example.test", "reason": "email" }
+}
+```
+
+`reason` says how they asked: `email`, `support`, `phone` or `in_person`.
+Mango records it with the agent in the contact's history, as if the owner
+had recorded the opt-out on the contact's page. The reader gets no more
+marketing email, including issues already scheduled, and customer flows stop
+too. The final check before each send applies it.
+
+It works one way. No input subscribes anybody, changes another channel or
+lifts an opt-out. Only the reader can join again, by signing up and
+confirming. Repeating a call changes nothing. If the reader signed up again
+and asks once more, the new request counts.
+
+The answer is the same whether or not Mango knew the address. An unknown
+address is still kept off later imports, as a hash. If company policy holds
+the call, the owner sees the address on `/agents`. Erasing the contact
+removes it there.
 
 ## Check one known subscriber
 
@@ -325,7 +368,7 @@ date the provider's response. All null fields mean unknown.
 | `accepted` | 1 | The transport accepted the handoff. Use `acceptance_recorded_at` only when Mango recorded that acknowledgment. |
 | `rejected` | 1 | A definite rejection was recorded for this attempt. |
 | `uncertain` | 1 | Mango attempted the handoff and could not establish acceptance. A response can be lost after acceptance. |
-| `deferred` | 0 | A preflight deferral at `deferred_at` prevented handoff. Nothing was queued for resend. |
+| `deferred` | 0 | A preflight deferral at `deferred_at` prevented handoff. A public sign-up is sent by itself once the sending pace allows, for up to a day. Read again later. Sign-ups through a Business tool’s mail key need the reader’s own check, so an unsent one ends and the reader signs up again. |
 | `unknown` | null | Missing, incomplete or conflicting evidence. Preparation or authorization alone cannot establish an attempt. |
 
 For example, report “Requested at 09:00 UTC. One attempt started at
@@ -335,8 +378,9 @@ outcome. It cannot prove inbox delivery, who clicked, current consent or
 past eligibility. A later unsubscribe leaves history intact. Never resend
 or change eligibility on this evidence.
 
-A repeat while pending can return 202 without creating a second request,
-even after rejection. A fresh capture after withdrawal has its own history.
+A repeat while pending can return 202 without creating a second request.
+A permanent refusal by the mail provider holds repeats back for an hour only.
+A fresh capture after withdrawal has its own history.
 Form submissions, confirmation requests, attempts, confirmations and distinct
 confirmed addresses count different things. None counts unique people.
 Never subtract these totals to infer failed deliveries.
@@ -598,6 +642,10 @@ can remain. A later read cannot reconstruct what the manager knew then.
    everyone who signed up before it, and signing up again changes nothing
    for someone already subscribed. To reach them, the owner restores the
    earlier name and repeats the inbox check, then you save a new draft.
+   The same answer carries `newsletter_time_zone`, the zone every newsletter
+   local time is read in. When its `ask_owner` is not null, nobody has chosen
+   one yet. Ask the owner, then
+   [set it](#read-or-change-the-newsletter-time-zone).
 3. **Publish the page** and share its link, as described in
    [Open a newsletter signup page](#open-a-newsletter-signup-page).
 4. **Wait for readers to confirm.** Preview `newsletter` with
@@ -725,8 +773,8 @@ under several reasons, so they need not add up.
 reader. It is measured at each check, so a later `send_at` does not clear it.
 When it alone leaves nobody, the review's `audience.eligible` blocker gives
 the time it clears. Wait until then and review again. Do not change the
-audience. A reader whose earlier email still has an unknown outcome also
-counts here, and waiting does not clear that.
+audience. An earlier email with an unknown outcome counts as received from
+its handoff, so waiting clears that too.
 
 These tools count readers and never name them. To see who clicked an issue, or
 to keep readers who are already in a deal out of it, follow
@@ -829,9 +877,9 @@ retrospective review.
    are not proof of zero cost. Never retry an unknown handoff to find out
    whether it succeeded. Wait for reconciliation or escalate to the owner.
    Newsletter and welcome email share frequency protection. A lost response
-   with no known send time can exclude that reader from either path even
-   after a restart. A frequency exit is final for that step. Late evidence
-   can update the original outcome without reopening the skipped step.
+   counts as received from its handoff, so it holds that reader on either
+   path for the same 24 hours, even after a restart. A frequency exit is
+   final for that step. Late evidence can update the original outcome without reopening the skipped step.
 
 5. Call `mango.flows.pause` with `revision_id`, the reported `version`,
    `action: "pause"` and a fresh key under the same Business, manager, sponsor
@@ -940,6 +988,9 @@ carry the newsletter's unsubscribe link and one-click header.
    day. `complete` is false when there were too many people to check. Read
    `reason`, `permission`, `timing`, `stops_on`, `advisories` and the message
    text. `to_resolve` says what each blocker means, who can clear it and where.
+   `owner_request` is there when the company's mail to customers and prospects
+   is off. Ask the owner once, only when `ask_now` is true, and turn the flow
+   on after they have. Until then its messages wait and end unsent.
    `include_people: true` adds up to 50 opaque contact IDs with each outcome.
    It is a sensitive read under company policy and returns no address.
 
@@ -1015,6 +1066,33 @@ eligibility for the draft’s sender and each current destination. Opt-outs,
 suppressions and other exclusions can reduce the count. An erased signup
 cannot qualify a new reader using the same address. No step approves or sends.
 
+## Read or change the newsletter time zone
+
+`mango.setup.status` with `setup:read` returns the setting as
+`newsletter_time_zone`: `time_zone`, `chosen_by_owner` and, while nobody has
+chosen, `ask_owner`. `mango.issues.review` gives it too, beside
+`local_schedule`, which holds the issue's own `send_at`, `send_by` and the
+`time_zone` they are in.
+
+Call `mango.settings.time_zone` with `settings:write` and the zone the owner
+named:
+
+```json
+{ "name": "mango.settings.time_zone",
+  "arguments": { "time_zone": "Europe/Dublin", "idempotency_key": "zone-1" } }
+```
+
+Without `settings:write` the call returns HTTP 403 `insufficient_scope` and
+names the missing scope. The setting stays readable through `setup:read`.
+
+The change moves no letter. The answer gives `scheduled_letters_unchanged`,
+`timed_drafts_unchanged` and `recurring_schedules_unchanged`, and a `note` to
+pass on to the owner. Those letters, drafts and schedules keep their exact
+moment and their own time zone. To retime a draft, pass `send_at` again: it is
+read in the current zone. A draft with a `send_at` that still waits for policy
+approval when the zone changes is refused as changed evidence, so propose it
+again.
+
 ## Schedule a ready issue
 
 Discover the tools with MCP `tools/list`. Send the following `tools/call`
@@ -1022,7 +1100,7 @@ parameters to the paired installation. For an existing draft, start with
 review. For a new issue, choose an ID from `mango.audiences.list` with
 `{}` or use the cohort above. This example explicitly selects the whole
 newsletter list. Replace the proposed time with a local minute in the
-newsletter time zone (Australia/Brisbane in the seed).
+[newsletter time zone](#read-or-change-the-newsletter-time-zone).
 
 ```json
 {
@@ -1668,16 +1746,20 @@ decision or attempt is unknown from this report.
   the owner and never treat a count as permission to retry.
 
 For one frozen recipient a lost response can leave zero accepted, zero
-delivered and one uncertain (`handoff_unknown`). Mango excludes an
-unresolved email on the same retained contact at the next review and
-dispatch. Waiting 24 hours does not resolve it. If a second issue passed
+delivered and one uncertain (`handoff_unknown`). The copy may have
+arrived, so Mango counts it as received from its handoff. That reader is
+held at review and dispatch for 24 hours, or for their own longer
+interval, and can then get a later issue. The uncertain copy is never
+sent again. If a second issue passed
 its first check before the loss and waited for pacing, it can retain one
 pass, record one frequency skip and make zero attempts. Late delivery
 changes the first issue’s counts to 0/1/0. A later processed event changes
 them to 1/1/0. Neither event reopens the skip. A 202 without a message ID
 already counts as accepted for frequency protection while still uncertain.
 The shared frequency rule also applies between newsletters and welcome
-email in either order. Keep unresolved outcomes open for the owner.
+email in either order. Keep unresolved outcomes open for the owner. With
+`campaign_id`, `mango.newsletter.report` gives `uncertain_readers_url`,
+the page that names the affected readers to signed-in staff.
 
 For example, Market can show two acceptances from two attempts while
 Harvest has one acceptance in each of two sample variants and two readers
@@ -1880,6 +1962,9 @@ evidence. Never reapprove, replay or recreate that send.
      means the audience could not be evaluated;
    - whether the draft has a postal address on file;
    - each blocker in plain words, with its next step;
+   - `owner_request`, when the company's mail to customers and prospects is off.
+     Ask the owner once, only when `ask_now` is true. No agent can turn it on.
+     The draft stays a draft. Review it again after the owner has;
    - the advisories;
    - how many checks passed;
    - how many recipients its configured send steps would reach.

@@ -12,32 +12,65 @@ Use **Audience → Import contacts** to review a CSV or account archive before a
 
 See [Importing contacts](./importing-contacts.md) for limits, evidence requirements, resume and undo details.
 
-## Mailchimp
+## Move from Mailchimp
 
-Mailchimp's [export help](https://mailchimp.com/help/view-export-contacts/) describes an audience download with separate CSV files for subscribed, unsubscribed, non-subscribed and cleaned email contacts. Select the email audience files in the unzipped download, using each filename's status. Do not choose the SMS folder: its Subscription Status describes a different channel.
+Follow this order to move a whole company, whether a person or an agent does the work. An agent prepares, checks and explains. Signing in to Mailchimp, answering for consent, entering the Mailchimp key, DNS records and pressing **Start import** are the owner's. Mango offers no agent tool for the import itself.
+
+### Ask the owner once
+
+1. **Audience export.** In Mailchimp open the audience, choose **Export Audience**, then download the ZIP. [Mailchimp's export help](https://mailchimp.com/help/view-export-contacts/) says it holds one CSV per status and stays available for 30 days. Unzip it and use the email files, never the SMS folder.
+2. **Doubtful people.** Ask which people never plainly asked for this email: a prize draw, a bought list, a customer added at the till. Export each such tag or segment on its own.
+3. **Account export** with **Emails** and **Templates** ticked: **Account → Settings → Manage my data**. Mailchimp allows one every 24 hours, so ask early. Leave **Reports** out unless past clicks matter.
+4. **Welcome automation.** Its emails, delays and starting trigger, copied or in screenshots. No export holds them.
+5. **What is scheduled**, with its date, time and the time zone Mailchimp shows it in, and every place the old sign-up form appears: site, checkout, QR code, social profiles.
+6. **The newsletter time zone.** Mango reads every local send time in one zone and starts with its own default, not Mailchimp's. The owner chooses it under **Settings → Newsletter time zone**, or names it and an agent sets it with `mango.settings.time_zone`. Settle it before anyone gives a letter a time: a later change never moves a time already set.
+
+### Import the audience files
+
+Choose all the files together under **Audience → Import contacts**:
 
 | Email contact file | Mango preset | Result |
 | --- | --- | --- |
-| Subscribed | CSV: subscribed | Non-subscribed unless full original consent evidence is supplied |
-| Unsubscribed | CSV: unsubscribed | Unsubscribed |
-| Non-subscribed | CSV: non-subscribed | Non-subscribed |
-| Cleaned | CSV: cleaned | Suppressed |
+| Subscribed | Mailchimp subscribed file | Subscribed when the owner attests to the consent, otherwise non-subscribed |
+| Unsubscribed | Mailchimp unsubscribed file | Unsubscribed |
+| Non-subscribed | Mailchimp non-subscribed file | Non-subscribed |
+| Cleaned | Mailchimp cleaned file | Suppressed |
+| Doubtful people, by tag or segment | Mailchimp non-subscribed file | Non-subscribed, even though they are in the subscribed file too |
 
-The export help lists audience fields and the four opt-in/confirmation columns below. Mailchimp's [audience-field examples](https://mailchimp.com/help/all-the-segmenting-options/) name Email Address, First Name and Last Name; first and last names are default text fields. Map these labels when present. Audience fields vary with your audience, so inspect the file rather than assuming every field exists.
+Add the doubtful file to **every** later import as well. Without it, the subscribed file alone would make those people subscribed.
 
-| Source column | Mango field |
-| --- | --- |
-| Email Address | Email |
-| First Name | First name |
-| Last Name | Last name |
-| OPTIN_TIME | Occurred at (original opt-in time) |
-| OPTIN_IP | Capture IP |
-| CONFIRM_TIME | Confirmed at |
-| CONFIRM_IP | Confirmation IP |
+- **Consent.** Mailchimp exports a time and an IP address, not the wording people saw. In **Source-held consent** the owner answers for sender, category, frequency, countries, wording and source, then types the source name. **Not sure** is a valid answer: it keeps that file non-subscribed. The contact shows permission held by Mailchimp, never a confirmation Mango collected. `CONFIRM_TIME`, then `OPTIN_TIME`, then `LAST_CHANGED` gives the evidence time.
+- **Tags** become tags, including names with commas. **Groups and every other column** become profile fields. Both work in segments. Field names become lower case and values are text, so ask for `member_rating` **is** `5`, not a numeric comparison.
+- **Phones** stay a profile field unless they are in international form and belong to one person. They never carry SMS permission.
+- **Dormancy.** These files hold no opens or clicks. The no-history window therefore starts when the import finishes, and old sign-up dates do not make people dormant.
 
-Leave unrelated fields unmapped. These exports need not contain an email status column: the separate file and its preset carry the restriction. Optional marketing-permission fields and signup timestamps alone do not establish all the original consent scope Mango requires.
+Preview shows every count and rejected row before anything is written. More than 100 rows are written in small steps. Keep the page open until the import says it is complete: 9,000 contacts take several minutes.
 
-The synthetic examples cover all four files. The three existing subscribed, unsubscribed and cleaned examples retain their original bytes; the non-subscribed example is `source-a-non-subscribed.csv` in the repository's audience-import test files. These examples are a **documented format, tested on synthetic files shaped from the published help page, not on a real export**.
+### Bring the letters and templates
+
+Import the account export ZIP next. If the audience has more than 5,000 people, take the `audiences` folder out of the ZIP first. If Mango says the ZIP expands to too much text, take out `reports/granular_activity`. Sent emails become imported history with Mailchimp's own result figures. An agent reads them with `mango.newsletter.report` and `{"imported_only":true,"search":"gift guide"}`. They are Mailchimp's counts, never Mango's results. See [Mailchimp full account export](#mailchimp-full-account-export).
+
+### Change over without sending twice
+
+1. **Link the two while both send.** After the import, the owner opens **Settings → Mailchimp restrictions** and enters the data center, audience ID and API key there, never in a chat. Mango then reads unsubscribes and bounces before approval and each handoff, and writes its own back. Without this link, import a fresh audience export before each send.
+2. **People halfway through the welcome** stay in Mailchimp. Mailchimp exports neither who is waiting nor at which step. Stop new people entering the automation, but do not pause it: let it finish for those inside. Mango's welcome takes only people who confirm after it is activated, so imported people never enter it.
+3. **The scheduled campaign goes out from one product.** Either let Mailchimp send it and start Mango with the next one, or cancel it in Mailchimp, see it back in drafts, and only then schedule it in Mango. Check that Mango's newsletter time zone is the one the old time was in, and compare the exact UTC time on the review. Mango cannot see or cancel a Mailchimp campaign.
+4. **Replace the form everywhere it appears.** Until then the old form keeps collecting. Export the audience again and import it with the same presets, the same consent answers and the doubtful file. New people come in, changed people are updated, and unchanged rows are skipped.
+5. **Start small from the new sender.** Finish sender and DNS checks first. Send the first letters to people who joined or clicked recently, by tag or `member_rating`, and widen while bounces and complaints stay low. Mango sends only as fast as the delivery provider allows, so give a large letter time before its deadline.
+
+### Switch Mailchimp off
+
+It is safe when all of these are true:
+
+- the welcome automation has nobody left inside;
+- nothing is scheduled in Mailchimp;
+- a last audience export, taken after the old form came down, has been imported;
+- at least 30 days have passed since the last Mailchimp send, because its unsubscribe links must keep working;
+- the owner has saved the exports and ended the link with **End parallel connection**.
+
+**Undo import** reverses a completed import and keeps every opt-out. Undo the latest import first. Undo does not recall mail.
+
+These paths are a **documented format, tested on synthetic files shaped from the published help page, not on a real export**. The generic CSV presets still work for a file you have edited. They keep only mapped columns and need full consent evidence on each row.
 
 ## Mailchimp full account export
 
@@ -53,8 +86,8 @@ Mango recognises each part from its folder names, file names and CSV headers, ne
 
 | In the export | In Mango |
 | --- | --- |
-| Audience folders: cleaned, subscribed, transactional (non-subscribed) and unsubscribed CSV files | Contacts, each file with its matching status preset: cleaned becomes suppressed, transactional becomes non-subscribed, unsubscribed stays unsubscribed. Subscribed rows become subscribed only with the full consent evidence below. |
-| Emails CSV with a `campaigns_content` folder of HTML and TXT | Read-only **imported history**: title, subject, the send time exactly as the source states it, and the content. Each has **Copy into a new draft**. |
+| Audience folders: cleaned, subscribed, transactional (non-subscribed) and unsubscribed CSV files | Contacts, each file with its matching Mailchimp preset: cleaned becomes suppressed, transactional becomes non-subscribed, unsubscribed stays unsubscribed. Tags, groups and other columns stay on the contact. Subscribed rows become subscribed when the owner attests to the consent, or with the full consent evidence below. |
+| Emails CSV with a `campaigns_content` folder of HTML and TXT | Read-only **imported history**: title, subject, the send time and result figures exactly as the source states them, and the content. Each has **Copy into a new draft**. |
 | Templates folder of HTML | **Draft starters**: ordinary drafts you edit, check and approve like any other. |
 | `reports/granular_activity` CSV files | Historical clicks and open estimates on matching contacts, linked to imported campaign history at the original times. The CSV must name `campaign_id,email,action,timestamp`; optional `url` or `link` identifies a clicked link. |
 | Other reports (aggregate activity and geography) | Kept as raw source, not imported. |
@@ -71,7 +104,7 @@ Imported clicks count for dormancy at their original times. Imported opens are e
 ### Preview, import and undo
 
 1. Under **Audience → Import contacts**, choose the ZIP. The file list shows it as a whole account export.
-2. Enter the consent evidence once for the whole archive: brand or legal sender, message category, disclosed frequency, destination jurisdiction, consent version and the original consent text. Supply only what people actually saw. A subscribed row also needs its own opt-in and confirmation times (`OPTIN_TIME`, `CONFIRM_TIME`); a row missing any of it imports as non-subscribed with the standard warning.
+2. Enter the consent evidence once for the whole archive: brand or legal sender, message category, disclosed frequency, destination jurisdiction, consent version and the original consent text. Supply only what people actually saw. A subscribed row also needs its own opt-in and confirmation times (`OPTIN_TIME`, `CONFIRM_TIME`); or the owner's **Source-held consent** answers for that file. With neither, it imports as non-subscribed with the standard warning.
 3. Press **Preview import**. Preview writes nothing. Per audience file it shows created, updated, duplicates in that file and across files, rejected rows with reasons, unknown consent, unsubscribed and cleaned. It also lists every content change and every folder kept as raw source, not imported.
 4. Press **Import archive**. Mango keeps the original ZIP as the import's raw source, with a content hash of the archive and of every entry; the import record lists each entry with its hash. Contacts, content and engagement then advance in bounded steps (at most 50 engagement/coverage writes per continuation); **Continue import** resumes an interrupted one.
 5. **Undo this import** removes the imported contacts, drafts and history records that nobody has changed. It keeps and lists, with the reason, any contact or draft edited after the import, any contact who unsubscribed or was suppressed since, any contact who existed before, and anything scheduled or sent since. It never erases an opt-out, a suppression or send history.
@@ -201,7 +234,7 @@ One archive is read inside a single Worker request (128 MB memory). These limits
 | Compression ratio | 100 to 1 for entries over 1 MB | Refuses expansion bombs before inflating them. |
 | History records / library templates | 500 / 100 per archive | Content is written in pages of 20 after the import starts; a larger export is refused with a request to export a shorter time frame. |
 
-Mango refuses an archive, saving nothing and naming the reason, when it is not a ZIP or is truncated, split or ZIP64, or when an entry has an absolute or `..` path, a duplicate name, a symbolic link or encryption. Entries that overlap, use an unknown compression method, fail their CRC, disagree with their header or exceed a limit are refused the same way. Archives nested inside the export are never opened: they are skipped and counted as kept as raw source. A larger export gets a plain message: unzip it and import the audience CSV files individually above, or export again with a shorter time frame and without the gallery.
+Mango refuses an archive, saving nothing and naming the reason, when it is not a ZIP or is truncated, split or ZIP64, or when an entry has an absolute or `..` path, a duplicate name, a symbolic link or encryption. Entries that overlap, use an unknown compression method, fail their CRC, disagree with their header or exceed a limit are refused the same way. Archives nested inside the export are never opened: they are skipped and counted as kept as raw source. A larger export gets a plain message naming what to take out: import the audience CSV files as above, then the same ZIP without its `audiences` folder, or export again with a shorter time frame and without the gallery.
 
 The sample archive is built by `tests/move-in/archive.ts` from sample files under `tests/move-in`, which use reserved addresses only.
 
