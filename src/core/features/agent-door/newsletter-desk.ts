@@ -9,7 +9,9 @@ import { approvalFindingDescription, findingNextStep } from '@/core/features/cam
 import { createLifecycleServices } from '@/core/features/lifecycle'
 import { approvalPolicyEnabled } from '../auth/campaign-approval-policy'
 import { loadSenderSettings } from '../settings/sender-persistence'
+import { postalAddressWait } from '../settings/sender-validation'
 import { audienceIdentity } from './issue-audiences.ts'
+import { providerWait } from './mail-readiness'
 
 /** The desk actions the agent door's newsletter tools share: the same services the owner's pages call. */
 export function newsletterDesk(platform: Platform, runtime: Runtime) {
@@ -24,13 +26,25 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
     if (row?.secondPerson) return { check: 'campaign.separate-approval', says: 'A different operator must approve this revision.' }
     if (row?.managed) return { check: 'campaign.managed', says: 'Proposals and sponsored campaigns require native review.' }
   }
+  // The company's own 24-hour rule, counted apart from every reader's own choices.
+  const recentlyMailed = (exclusions?: { reason: string; count: number }[]) =>
+    exclusions?.find(item => item.reason === 'frequency-window')?.count ?? 0
   async function emailAudience(rules: Omit<Parameters<typeof authoring.audience>[0], 'channels' | 'stepCounts'>) {
-    const counts = await authoring.audience({ ...rules, channels: ['email'] })
+    return audienceCounts(await authoring.audience({ ...rules, channels: ['email'] }))
+  }
+  function audienceCounts(counts: Awaited<ReturnType<typeof authoring.audience>>) {
     return { status: counts.status, candidate_count: counts.candidateCount, excluded_count: counts.excludedCount, eligible_count: counts.eligibleCount }
+  }
+  /** The preview an agent reads before drafting, with the two facts a bare count hides. */
+  async function audiencePreview(rules: Parameters<typeof emailAudience>[0]) {
+    const counts = await authoring.audience({ ...rules, channels: ['email'] }, true)
+    return { preview: audienceCounts(counts),
+      recently_mailed_count: counts.status === 'ok' ? recentlyMailed('exclusions' in counts ? counts.exclusions : undefined) : null,
+      consent_scope_matches: counts.eligibleCount && 'consentScopeMatches' in counts ? counts.consentScopeMatches ?? null : null }
   }
   return {
     services, approval, repository, scheduleRestriction,
-    emailAudience,
+    emailAudience, audiencePreview,
     welcomeDecision: (ctx: ToolContext, classes: ClassAndFacts[]) =>
       decisionPreview(runtime,ctx,classes,'flows:activate','mango.flows.activate',true),
     canReview: (ctx: ToolContext, reviewers: string[]) => canReview(runtime, ctx, reviewers),
@@ -57,10 +71,11 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         note: 'This campaign is no longer a draft. Read mango.newsletter.report with campaign_id for outcomes.',
       }
       const step = editable.steps.length === 1 ? editable.steps[0] : undefined
-      const [identity, restriction, choice, preview] = await Promise.all([
+      const [identity, restriction, choice, provider, preview] = await Promise.all([
         audienceIdentity(platform.database.$client, ctx.agent.id, revision.draftAudienceId, revision),
         scheduleRestriction(campaignId),
         agentDelegation(ctx.db),
+        providerWait(platform),
         approval.preview({ campaignId, revisionId: revision.id, savedAt: revision.updatedAt.getTime(), issueReview: true }),
       ])
       if (preview.kind !== 'preview') return { ...unavailable, note: 'The draft changed while it was checked. Review it again.' }
@@ -75,12 +90,26 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
               excluded_count: preview.candidateCount === null || preview.eligibleCount === null
                 ? null : preview.candidateCount - preview.eligibleCount,
             }
+      const senderChanged = preview.checks.some(check => check.kind === 'message.email-configured-identity' && check.blocking && check.detail !== postalAddressWait)
+      const nextStep = (check: { kind: string; detail: string }) => {
+        if (provider && (check.kind.startsWith('mail.') || check.kind === 'message.email-sender' || check.kind === 'message.email-authentication')) return provider.ask_owner
+        if (check.kind === 'message.email-consent-scope') return `Narrow the audience to readers who agreed to “${revision.senderName}”. If the sender name changed after they signed up, `
+          + 'ask the owner to restore the earlier name in Settings → Sender identity and repeat the inbox check, then save a new draft. Signing up again changes nothing for someone already subscribed, and consent already given is never relabelled.'
+        if (senderChanged && ['message.email-configured-identity', 'message.email-sender', 'message.email-authentication'].includes(check.kind)) return 'This draft keeps the sender it was first saved with, which is no longer the one in Settings. '
+          + 'Save the issue as a new draft without campaign_id, then discard this one.'
+        if (check.kind === 'audience.eligible') return recentlyMailed(preview.exclusions ?? [])
+          ? `${recentlyMailed(preview.exclusions ?? [])} of these readers had a newsletter in the past 24 hours. Propose a send_at after that window and review again.`
+          : 'Nobody in this audience can receive it yet. Share a published signup page and wait for readers to confirm, or choose another audience.'
+        return findingNextStep(check.kind, check.detail)
+      }
       const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)
         // The staff finding can quote individual readers' recorded consent scopes.
         .map(check => ({ check: check.kind, says: check.kind === 'message.email-consent-scope'
-          ? 'The selected audience lacks matching consent for this sender and category. Narrow the audience before approval.'
-          : approvalFindingDescription(check), ...(check.blocking ? { next_step: findingNextStep(check.kind) } : {}) }))
+          ? `The selected audience lacks matching consent for this sender and category. Some readers did not agree to hear from “${revision.senderName}” about “${revision.messageCategory}”. Narrow the audience before approval.`
+          : approvalFindingDescription(check), ...(check.blocking ? { next_step: nextStep(check) } : {}) }))
       const blockers = findings(check => check.blocking)
+      // Mail checks run per email step, so a draft with no send time would hide what only the owner can clear.
+      if (!step && provider) blockers.push({ check: provider.needs, says: 'No newsletter can leave this installation yet.', next_step: provider.ask_owner })
       if (restriction) blockers.push({ ...restriction, next_step: 'Leave this issue on the Decision Desk for an operator.' })
       if (step && step.sendByAt.getTime() <= Date.now()) blockers.push({ check: 'send_by_expired',
         says: 'The send window has closed.', next_step: 'Propose a new send_at and review the draft again.' })

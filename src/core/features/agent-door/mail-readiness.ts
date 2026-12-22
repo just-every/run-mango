@@ -1,0 +1,79 @@
+import type { Platform } from '@/core/shared/platform'
+import { landingBlocker } from '../audience/landing-pages/publication'
+import { loadNewsletterFirstContent } from '../audience/first-content'
+import { configuredFrom } from '../sender-verification/identity'
+import { senderReasonText } from '../sender-verification/reason-text'
+import { loadSenderSettings } from '../settings/sender-persistence'
+import { postalAddressWait, senderIdentitySchema, senderProfileSchema } from '../settings/sender-validation'
+
+type Stops = 'signup_pages' | 'signup_confirmations' | 'newsletters'
+type Missing = { needs: string; stops: Stops[]; ask_owner: string }
+
+/** The missing provider itself, from configuration alone: one cause and the one request to the owner that clears it. */
+export async function providerWait(platform: Platform): Promise<Missing | undefined> {
+  const { config } = platform
+  const capabilities = await platform.mailer.capabilities()
+  if (config.local || config.mailOff) return {
+    needs: 'mail_provider', stops: ['signup_confirmations', 'newsletters'],
+    ask_owner: config.local
+      ? 'Mail stays off on a copy running on a computer. Ask the owner to deploy Mango with their own SendGrid or Resend account (docs/install.md).'
+      : 'Mail is off for this installation (MAIL_PROVIDER=none). Ask the owner to redeploy Mango with their own SendGrid or Resend account (docs/install.md).',
+  }
+  if (capabilities.configured && capabilities.canSendMarketing) return
+  if (capabilities.configured && capabilities.deliveryEventsVerified === false) return {
+    needs: 'delivery_events', stops: ['newsletters'],
+    ask_owner: 'The sending connection has no working signed delivery events. Ask the owner to check Settings → Sending connection, then send the inbox check from Settings.',
+  }
+  return {
+    // Managed mail keeps its own route for confirmations, whatever the newsletter connection does.
+    needs: 'newsletter_provider', stops: platform.confirmationMailer ? ['newsletters'] : ['signup_confirmations', 'newsletters'],
+    ask_owner: 'No provider is connected for newsletters. Ask the owner to connect their own SendGrid or Resend account in Settings → Sending connection.'
+      + (platform.confirmationMailer ? ' The managed relay sends sign-in and confirmation mail only.' : ''),
+  }
+}
+
+/** Readers consent to one exact sender name, so a later change leaves everyone who signed up before it out of reach. */
+export async function senderNameWait(platform: Platform, saved?: boolean) {
+  const { $client: db } = platform.database
+  saved ??= Boolean(await db.prepare("SELECT 1 AS saved FROM sender_settings WHERE id='business'").first())
+  if (saved || platform.config.mailSenderOverrides?.displayName || (await loadNewsletterFirstContent(db))?.senderName) return null
+  return `Nobody has chosen the sender name. Readers would agree to hear from “${platform.config.mailSender.displayName}”, and a later change stops newsletters to everyone who signed up before it. `
+    + 'Ask the owner to save the name in Settings → Sender identity before sharing a signup page.'
+}
+
+/** What stands between this installation and its first delivered newsletter. Every item is the owner's to supply. */
+export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
+  const sender = await loadSenderSettings(platform)
+  const [capabilities, provider, before_first_signup] = await Promise.all([
+    platform.mailer.capabilities(), providerWait(platform), senderNameWait(platform, senderSaved),
+  ])
+  const missing: Missing[] = provider ? [provider] : []
+  const complete = senderIdentitySchema.safeParse(sender).success
+  if (!complete) missing.push({ needs: 'sender_identity', stops: ['signup_pages', 'newsletters'],
+    ask_owner: senderProfileSchema.safeParse(sender).success ? postalAddressWait
+      : 'Ask the owner to save the business name, From address, reply-to and postal address in Settings → Sender identity.' })
+  else if (landingBlocker(platform, true)) missing.push({ needs: 'signup_verification', stops: ['signup_pages'],
+    ask_owner: 'Ask the owner to deploy both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY for this hostname.' })
+  let unknown = false
+  if (complete && capabilities.configured && capabilities.canSendMarketing) {
+    const inspection = await platform.mailer.inspectSender?.(configuredFrom(platform.config))
+    if (!inspection?.ready || !inspection.lease) {
+      // A provider or DNS read that failed is not evidence that anything is missing.
+      unknown = !inspection || inspection.provider.state === 'unknown' || (inspection.provider.state === 'passed' && inspection.dns.state === 'unknown')
+      missing.push({ needs: unknown ? 'sender_check_unknown' : 'sender_check', stops: ['newsletters'],
+        ask_owner: senderReasonText(inspection?.reason ?? 'verification-unavailable')
+          + (unknown ? '' : ' The owner clears this in Settings → Sender identity.') })
+    }
+  }
+  const stopped = (work: Stops) => missing.some(item => item.stops.includes(work) && item.needs !== 'sender_check_unknown')
+  return {
+    provider: capabilities.provider ?? null,
+    sender_name: sender.displayName,
+    signup_pages: stopped('signup_pages') ? 'blocked' : 'ready',
+    signup_confirmations: stopped('signup_confirmations') ? 'blocked' : 'configured',
+    newsletters: stopped('newsletters') ? 'blocked' : unknown ? 'unknown' : 'ready',
+    missing, before_first_signup,
+    note: 'Configured and ready describe settings and sender checks, never delivery. Drafts, audiences and private signup pages work while mail is blocked. mango.issues.review still decides each issue.',
+  }
+}
+export type MailReadiness = Awaited<ReturnType<typeof mailReadiness>>

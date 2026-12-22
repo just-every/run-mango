@@ -72,7 +72,15 @@ test('the built Worker rechecks owner choices and the sponsor of the same Busine
   assert.deepEqual(await list(both), [delegate, schedule, status]);
   await choice(false, false);
   assert.deepEqual(await list(both), [schedule, status]);
-  assert.equal((await c.tool(status, {}, both)).result.structuredContent.ownerClaimed, true);
+  const setup = (await c.tool(status, {}, both)).result.structuredContent;
+  assert.equal(setup.ownerClaimed, true);
+  // With no provider the agent learns what is stopped, what to ask for and what to settle before the first signup.
+  assert.equal(setup.mail.newsletters, 'blocked');
+  assert.equal(setup.mail.signup_confirmations, 'blocked');
+  const provider = setup.mail.missing.find(item => item.needs === 'mail_provider');
+  assert.deepEqual(provider.stops, ['signup_confirmations', 'newsletters']);
+  assert.match(provider.ask_owner, /SendGrid or Resend/);
+  assert.match(setup.mail.before_first_signup, /Settings → Sender identity/);
 
   const trace = await grant('confirmations:trace');
   assert.deepEqual(await list(await grant('confirmations:read')), ['mango.subscribers.confirmation']);
@@ -128,7 +136,7 @@ test('a subscribing door notifies on filtered changes and narrower grants, and c
   let visible = true, scopes = ['setup:read', 'events:read'];
   const door = createAgentDoor({
     seed: 'mango', name: 'Synthetic', specialist: 'marketing', origin: c.origin, db, trust,
-    tools: [setupStatus], capabilities: [...CORE_CAPABILITIES, 'events', 'subscriptions'],
+    tools: [setupStatus(async () => ({}))], capabilities: [...CORE_CAPABILITIES, 'events', 'subscriptions'],
     people: operatorAuthPeople({ db, session: async () => null }),
     currentScopes: () => scopes,
     filterTools: (_caller, names) => names.filter(name => visible || name !== status),

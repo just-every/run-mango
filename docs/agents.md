@@ -574,6 +574,35 @@ of the evidence record. Do not join records across installations. Mango saves no
 snapshot for this read. Private policy, usage, approval and audit metadata
 can remain. A later read cannot reconstruct what the manager knew then.
 
+## First issue from a new installation
+
+1. **Read what is missing.** Call `mango.setup.status` with `setup:read`. Its
+   `mail` object says whether `signup_pages`, `signup_confirmations` and
+   `newsletters` can work now. Each `missing` entry gives what it stops and
+   the request to put to the owner in `ask_owner`. `sender_check_unknown`
+   means the provider or DNS could not be read, so check again before asking.
+   `ready` and `configured` describe settings. They never prove delivery.
+2. **Settle the sender name before anyone signs up.** When
+   `before_first_signup` is not null, ask the owner to save the name first.
+   Readers agree to that exact name. A later change stops newsletters to
+   everyone who signed up before it, and signing up again changes nothing
+   for someone already subscribed. To reach them, the owner restores the
+   earlier name and repeats the inbox check, then you save a new draft.
+3. **Publish the page** and share its link, as described in
+   [Open a newsletter signup page](#open-a-newsletter-signup-page).
+4. **Wait for readers to confirm.** Preview `newsletter` with
+   `mango.audiences.list`. `eligible_count` covers confirmed readers who can
+   receive mail now. Beside `preview`, `recently_mailed_count` shows how many
+   the 24-hour rule holds back. If `consent_scope_matches` is false, some readers agreed to
+   another sender name or list.
+5. **Write, check and send** with [the weekly issue](#the-weekly-issue), then
+   read who received it, clicked and left in `mango.newsletter.report`.
+
+With no mail provider connected, drafts, reviews and unpublished pages still
+work. No confirmation or newsletter can leave. The managed relay carries
+sign-in and confirmation mail only, so newsletters still need the owner's
+own SendGrid or Resend account.
+
 ## Open a newsletter signup page
 
 An empty list can collect its first subscriber. Use the same marketing
@@ -1651,7 +1680,7 @@ evidence. Never reapprove, replay or recreate that send.
 The owner can still approve and control a campaign on the review page.
 The owner also handles common first-send blockers.
 
-- a mail provider;
+- a mail provider (`mango.setup.status` says which request to make);
 - the business postal address and sender identity in Settings;
 - the sender inbox check;
 - allowing a link host that is not on the allowed list.

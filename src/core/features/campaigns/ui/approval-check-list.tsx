@@ -43,7 +43,7 @@ export function ApprovalCheckList({
   const renderFindings = (items: ApprovalFinding[]) => items.map((check, index) => (
     <p key={findingKey(check, index)} className={`check-list__item check-list__item--${check.status}`}>
       <strong>{readableKind(check.kind)}</strong>
-      <span><b aria-label={`Status: ${findingLabel(check)}`}>{findingLabel(check)}</b>{readableDetail(check.detail)}{check.blocking ? <small className="check-next-step">Next step: {findingNextStep(check.kind)}</small> : null}
+      <span><b aria-label={`Status: ${findingLabel(check)}`}>{findingLabel(check)}</b>{readableDetail(check.detail)}{check.blocking ? <small className="check-next-step">Next step: {findingNextStep(check.kind, check.detail)}</small> : null}
         {check.blocking && check.kind === 'audience.source-freshness' ? <Link className="text-link" to="/app/store">Manage source sync</Link> : null}
         {'id' in check && check.acknowledgement ? <small className="check-next-step">Acknowledged by {check.acknowledgement.operatorId} · <time dateTime={check.acknowledgement.acknowledgedAt}>{dateTime(check.acknowledgement.acknowledgedAt)}</time></small>
           : onAcknowledge && 'id' in check && check.findingIdentity && check.status === 'advisory' && !check.blocking
