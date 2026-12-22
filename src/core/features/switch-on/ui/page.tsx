@@ -76,7 +76,7 @@ function Period({ days, onDays }: { days: number; onDays: (days: number) => void
     </header>
     {error ? <p className="inline-error" role="alert">{error}</p> : null}
     <section aria-label="Totals"><Totals totals={data.totals} />
-      <p className="muted-copy">Since {formatDate(data.from)}. People are those Mango would allow when your manager recorded this, not on the day. Twice means one person gets your manager’s message and another from your scripts or Mango within 24 hours, or with the same subject in the 30 days either side, where those sends are loaded.</p></section>
+      <p className="muted-copy">Since {formatDate(data.from)}. People are those Mango would allow when your manager recorded this, not on the day. Twice means one person gets your manager’s message and another from your scripts or Mango within 24 hours, or with the same subject in the 30 days either side, where those sends are loaded. Script emails with the same name count as one message, however often they went out.</p></section>
     {data.needs.length ? <section className="notice-note switch-on-needs" aria-labelledby="switch-on-needs"><h2 id="switch-on-needs">{count(data.needs.length, 'thing')} needed from you</h2>
       <ul>{data.needs.map((need, index) => <li key={index}>{need.text} <small>{need.from}</small></li>)}</ul></section> : null}
     <Comparison report={data} />
