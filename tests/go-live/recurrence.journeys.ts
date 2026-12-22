@@ -62,7 +62,7 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     await openPage(page, `${site.runtime.url}/app/campaigns/${source.campaignId}/review`);
     await page.getByRole('button', { name: 'Recurring drafts', exact: true }).click();
     await page.getByRole('combobox', { name: 'Cadence', exact: true }).selectOption('daily');
-    await page.getByRole('combobox', { name: 'Newsletter time zone', exact: true }).selectOption(zone);
+    await page.getByRole('combobox', { name: 'Time zone for these drafts', exact: true }).selectOption(zone);
     await page.getByLabel('First planned send').fill(local(springSunday + 2.5 * 3_600_000));
     await page.getByRole('button', { name: 'Start recurring drafts' }).click();
     await expect(page.getByText(/does not exist in America\/New_York/)).toBeVisible();
@@ -70,6 +70,14 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     await page.getByRole('button', { name: 'Start recurring drafts' }).click();
     await expect(page.getByText('Recurrence saved.')).toBeVisible();
     expect((await status()).schedule).toMatchObject({ cadence: 'daily', timezone: zone, nextSendAt: iso(firstSend), prepareAt: iso(firstSend - day) });
+    // The owner then moves the newsletter to another zone. The page says this schedule stays, and the drafts below prove it.
+    const reviewUrl = page.url();
+    await openPage(page, `${site.runtime.url}/app/settings`);
+    await page.getByRole('combobox', { name: 'Newsletter time zone (required)', exact: true }).selectOption('Europe/Dublin');
+    await page.getByRole('button', { name: 'Save newsletter time zone', exact: true }).click();
+    await expect(page.getByText(/is now Europe\/Dublin.*No letter is scheduled.*1 draft with a proposed time keeps.*1 recurring schedule keeps its own time zone/)).toBeVisible();
+    await expect(page.getByText(/Only for you, in this browser\. The newsletter time zone is Europe\/Dublin\./)).toBeVisible();
+    await openPage(page, reviewUrl);
     await tick(site, firstSend - day - 1);
     expect((await status()).latestDraft).toBeNull();
     await tick(site, firstSend - day);
@@ -177,6 +185,8 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
       const query = `SELECT * FROM ${table} ORDER BY 1, 2`;
       expect(await restored.rows(query)).toEqual(await site.rows(query));
     }
+    const newsletterZone = `SELECT * FROM bs_overrides WHERE field='timezone'`;
+    expect(await restored.rows(newsletterZone)).toEqual(await site.rows(newsletterZone));
     await tick(restored, Date.parse((await status()).schedule.prepareAt));
     expect(await restored.count('campaigns')).toBe(await site.count('campaigns'));
   } finally {

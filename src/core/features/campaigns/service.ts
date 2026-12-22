@@ -1,5 +1,5 @@
 import type { AgentSave } from './draft-receipt';
-import { productConfig } from '@/ext/config';
+import { untimedZone } from '@/core/features/settings/newsletter-zone';
 import type { CampaignFilters } from './result-model';
 import { summarizeAudienceRules, withDerivedAudience } from './audience-summary';
 import { parseStructuredRules } from '@/core/features/lifecycle/rules';
@@ -23,13 +23,14 @@ export function createCampaignService(
   options: { catalogSummary?:(campaignId:string)=>Promise<import('./catalog-outcomes').CatalogSummary>; smsEnabled: boolean; commerceEnabled?: boolean; aiEnabled?: boolean; marketingConnectionRequired?: boolean; now?: () => Date; blockedHosts?:(input:LinkCheckInput)=>Promise<ReturnType<typeof blockedLinkHosts>>; smsPreview?:(campaignId:string,revisionId:string)=>Promise<import('@/core/features/sms/review-preview').SmsReviewPreview|undefined> } = { smsEnabled: false },
 ) {
   async function campaignDetail(id: string, preferEditable = false) {
-    const [campaignRead, editableRead] = await Promise.allSettled([
-      repository.getCampaign(id), preferEditable ? compositionRepository.editable(id, true) : undefined,
+    const [campaignRead, editableRead, zoneRead] = await Promise.allSettled([
+      repository.getCampaign(id), preferEditable ? compositionRepository.editable(id, true) : undefined, repository.newsletterZone(),
     ]);
     if (campaignRead.status === 'rejected') throw campaignRead.reason;
     const campaign = campaignRead.value;
     if (!campaign) return undefined;
     if (editableRead.status === 'rejected') throw editableRead.reason;
+    if (zoneRead.status === 'rejected') throw zoneRead.reason;
     const editable = editableRead.value;
     const composition = editable ?? (campaign.activeRevisionId
       ? await compositionRepository.read(campaign.activeRevisionId, preferEditable)
@@ -61,7 +62,7 @@ export function createCampaignService(
       : check,rules.ok?rules.sourceTypes:[]));
     return { campaign, ...composition, catalogSummary:composition.revision.emailBody.includes('data-mango-catalog')?await options.catalogSummary?.(id):undefined,
       scheduler,
-      revision: {...composition.revision, audienceRule:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson)},
+      revision: {...composition.revision, stepSettings:composition.revision.stepSettings.map(step => ({...step, timezone:untimedZone(zoneRead.value, step.timezone)})), audienceRule:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson)},
       results, uncertainDeliveries, checks, attribution };
   }
 
@@ -97,13 +98,15 @@ export function createCampaignService(
 
     exportCsv: (actorId: string) => repository.exportCsv(actorId),
 
-    calendar: (view: CalendarView, day?: string) =>
-      repository.calendar(view, day, productConfig.storeTimezone, options.now?.() ?? new Date()),
+    calendar: async (view: CalendarView, day?: string) =>
+      repository.calendar(view, day, (await repository.newsletterZone()).timeZone,options.now?.() ?? new Date()),
 
     async listCampaigns(filters: CampaignFilters = {}) {
-      const collection = await repository.listCampaigns(filters, options.now?.() ?? new Date());
+      const [collection, { timeZone }] = await Promise.all([
+        repository.listCampaigns(filters, options.now?.() ?? new Date()), repository.newsletterZone(),
+      ]);
       return { ...collection, smsEnabled:options.smsEnabled, commerceEnabled:options.commerceEnabled === true, aiEnabled:options.aiEnabled === true,
-        marketingConnectionRequired:options.marketingConnectionRequired === true, timezone:productConfig.storeTimezone,
+        marketingConnectionRequired:options.marketingConnectionRequired === true, timezone:timeZone,
         campaigns:collection.campaigns.map(({inclusionRuleJson, exclusionRulesJson, ...campaign}) => ({...campaign,
           audienceSummary:inclusionRuleJson === null || exclusionRulesJson === null ? '' : summarizeAudienceRules(inclusionRuleJson,exclusionRulesJson),
         })),
@@ -116,7 +119,7 @@ export function createCampaignService(
       return compositionRepository.saveDraft(booking.revisionId, {}, new Date(), true, actorId, { booking, actorId });
     },
     async editSchedule(id:string,operatorId:string,move?:CalendarMove) {
-      if (move) return repository.moveScheduledStep(id, move, operatorId, productConfig.storeTimezone, options.now?.() ?? new Date());
+      if (move) return repository.moveScheduledStep(id, move, operatorId, (await repository.newsletterZone()).timeZone, options.now?.() ?? new Date());
       const detail=await campaignDetail(id);if(!detail?.revision)return undefined;
       const {revision,steps,links}=detail;
       const composition:DraftComposition={name:revision.name,emailSubject:revision.emailSubject,subjectTest:revision.subjectTest,emailBody:revision.emailBody,emailText:revision.emailText,

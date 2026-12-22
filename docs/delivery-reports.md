@@ -4,7 +4,7 @@ Mango reports only what it recorded or what your mail provider confirmed. It sho
 
 ## The campaign list
 
-**Campaigns** lists every saved campaign with its name, channel, a plain-language summary of its audience, and a status. Each row ends with either "Next:" and the next scheduled time, or its last outcome and when it happened, shown in your store time zone. The **State** filter offers All states, Draft, Scheduled, Sending, Paused, Completed, Cancelled and Failed, each with a count. The **Channel** filter does the same for channels. The filters are kept in the page address, so you can bookmark a filtered view.
+**Campaigns** lists every saved campaign with its name, channel, a plain-language summary of its audience, and a status. Each row ends with either "Next:" and the next scheduled time, or its last outcome and when it happened, shown in your newsletter time zone. The **State** filter offers All states, Draft, Scheduled, Sending, Paused, Completed, Cancelled and Failed, each with a count. The **Channel** filter does the same for channels. The filters are kept in the page address, so you can bookmark a filtered view.
 
 ## A campaign's schedule and results
 

@@ -4,6 +4,7 @@ import branding from '@/branding.json' with { type: 'json' };
 import { defineProductConfig } from '@/core/shared/product-config';
 
 export const productConfig = defineProductConfig({
+  // The starting value only. The owner's choice in Settings replaces it.
   storeTimezone: 'Australia/Brisbane',
   productName: branding.name,
   organizationName: 'Your store',

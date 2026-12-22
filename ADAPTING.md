@@ -16,7 +16,7 @@ Use **Audience → Search contacts → Property value** with the key and an exac
 
 ## Set the campaign scheduling default
 
-Set `storeTimezone` to the business's IANA time zone, for example `America/Los_Angeles`. The next email step added in the campaign editor starts in this zone. The operator can override the zone for a step, and saved steps retain their own zone and resolved instants. The viewer's display timezone is a separate preference.
+The owner sets the newsletter time zone in the app, so an installation needs no source edit for it. `storeTimezone` is only the starting value until someone chooses. Change it in a copy you adapt for one region, for example to `America/Los_Angeles`. The next email step added in the campaign editor starts in the newsletter time zone. The operator can override the zone for a step, and saved steps retain their own zone and resolved instants. The viewer's display timezone is a separate preference.
 
 The edition lock tracks configuration and documentation. In your installation's checkout, stage any new source files, review `pnpm run source:changes`, then run `pnpm run source:lock` and commit the updated `sources.lock.json` with your changes. Use `pnpm run source:check` to validate it.
 

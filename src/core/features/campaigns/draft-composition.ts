@@ -23,7 +23,6 @@ const draftStep = z
   .transform((step, context) => {
     if (step.scheduleMode === 'recipient-local') {
       if (step.channel !== 'email') context.addIssue({code:'custom', path:['scheduleMode'], message:'Recipient-local scheduling is available for email.'});
-      if (step.timezone !== productConfig.storeTimezone) context.addIssue({code:'custom', path:['timezone'], message:'Recipient-local scheduling uses the newsletter time zone as fallback.'});
     }
     const resolve = (local: string | undefined, instant: string | undefined, field: string) => {
       if (local !== undefined) {

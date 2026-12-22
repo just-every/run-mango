@@ -11,6 +11,7 @@ import type { Provider } from '@/core/app/client/lib/types';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { LoadState } from '@/core/app/client/ui/layout';
 import { KeepTogether } from '@/core/features/site/BodyText';
+import { SettingsNewsletterZone } from '@/core/features/settings/newsletter-zone-fields';
 
 import { ProviderStatus } from './store-page';
 import type { SettingsOperator } from './settings-operator-actions';
@@ -36,6 +37,7 @@ export function SettingsPage() {
       </header>
       <Can permission="provider.connect"><SettingsSending /></Can>
       <Can permission="settings.manage"><SettingsSender operatorEmail={operator.data.operator.email} /></Can>
+      <Can permission="settings.manage"><SettingsNewsletterZone /></Can>
       <Can permission="settings.manage"><SettingsLinkHosts /></Can>
       <Can permission="settings.manage"><SettingsAudienceExclusions /></Can>
       <Can permission="holdout.manage"><GlobalHoldoutSettings /></Can>

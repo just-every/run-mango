@@ -2,6 +2,7 @@ import { exportCampaignsCsv } from './export';
 import type {AdvisorySizeOptions} from '@/core/features/lifecycle/advisory-acknowledgements';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 import { createProposalRepository } from '@/core/features/proposals/repository';
+import { newsletterTimeZone } from '@/core/features/settings/newsletter-time-zone';
 import { enrichAdvisoryAcknowledgements } from '@/core/features/lifecycle/advisory-acknowledgements';
 import { isAcknowledgableFinding } from '@/core/features/lifecycle/advisory-policy';
 import { asc, desc, eq } from 'drizzle-orm';
@@ -94,6 +95,7 @@ export function createCampaignRepository(database: Database,sizeOptions:Advisory
       return {evidenceItems:evidence.results.map(({observedValueJson,occurredAt,...item})=>({...item,observedValue:JSON.parse(observedValueJson),occurredAt:new Date(occurredAt)})),history:history.results.map(({occurredAt,...item})=>({...item,occurredAt:new Date(occurredAt)}))};
     },
     listCampaigns: createCampaignListRepository(database),
+    newsletterZone: () => newsletterTimeZone(database.$client),
     calendar: (view: CalendarView, day: string | undefined, timezone: string, now: Date) =>
       readCampaignCalendar(database, view, day, timezone, now),
     moveScheduledStep: (id: string, move: CalendarMove, operatorId: string, timezone: string, now: Date) =>

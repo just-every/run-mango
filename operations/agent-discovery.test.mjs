@@ -138,7 +138,7 @@ test('a subscribing door notifies on filtered changes and narrower grants, and c
   let visible = true, scopes = ['setup:read', 'events:read'];
   const door = createAgentDoor({
     seed: 'mango', name: 'Synthetic', specialist: 'marketing', origin: c.origin, db, trust,
-    tools: [setupStatus(async () => ({}))], capabilities: [...CORE_CAPABILITIES, 'events', 'subscriptions'],
+    tools: [setupStatus(async () => ({}), { time_zone: 'Europe/Dublin', chosen_by_owner: true, ask_owner: null })], capabilities: [...CORE_CAPABILITIES, 'events', 'subscriptions'],
     people: operatorAuthPeople({ db, session: async () => null }),
     currentScopes: () => scopes,
     filterTools: (_caller, names) => names.filter(name => visible || name !== status),
