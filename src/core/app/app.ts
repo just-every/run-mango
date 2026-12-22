@@ -76,6 +76,7 @@ import { createCampaignCompositionRepository } from '@/core/features/campaigns/c
 import { createCampaignRoutes } from '@/core/features/campaigns/routes';
 import { demoLinkOrigin } from '@/core/features/bootstrap/demo-links';
 import { createCampaignService } from '@/core/features/campaigns/service';
+import { companyMailRelay } from '@/core/features/company-mail/connection';
 import { createHealthRepository } from '@/core/features/health/repository';
 import { createHealthRoutes } from '@/core/features/health/routes';
 import { createMoveInRoutes } from '@/core/features/move-in/routes';
@@ -250,7 +251,7 @@ export function createAppServices(platform: Platform, queueIdentity: object = pl
     createCampaignCompositionRepository(database,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true}),
     storeService,
     { smsEnabled: platform.config.modules.sms.enabled, commerceEnabled:!!platform.commerce, aiEnabled:platform.config.modules.ai.enabled,
-      marketingConnectionRequired:platform.config.authMail !== undefined && platform.config.mailProvider === 'rer',
+      marketingConnectionRequired:platform.config.authMail !== undefined && platform.config.mailProvider === 'rer' && !companyMailRelay(platform.config),
       smsPreview:(campaignId,revisionId)=>smsReviewPreview(lifecycleRuntime!,campaignId,revisionId),
       catalogSummary:campaignId=>catalogSummary(platform.database,campaignId),
       blockedHosts:async input=>blockedLinkHosts(await inspectRevisionLinks(input,platform)) },

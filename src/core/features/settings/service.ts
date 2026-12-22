@@ -1,7 +1,10 @@
 import type { Platform } from '@/core/shared/platform';
 import { configuredFrom } from '@/core/features/sender-verification/identity';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
-import { VerificationError, type EvidenceStatus } from '@/core/features/sender-verification/types';
+import { companyMailRelay } from '@/core/features/company-mail/connection';
+import { createCompanyMailStore } from '@/core/features/company-mail/store';
+import { outsideOffWords } from '@/core/features/company-mail/words';
+import { VerificationError, relaySignedReason, type EvidenceStatus } from '@/core/features/sender-verification/types';
 import { senderReasonText } from '@/core/features/sender-verification/reason-text';
 import type { SenderStatus } from './types';
 import { loadSenderSettings, saveSenderSettings } from './sender-persistence';
@@ -10,7 +13,7 @@ import { senderWriteAuthority } from './sender-authority';
 import { sendingReadiness } from './readiness';
 
 const safeStatus = (status: EvidenceStatus) => ({ state: status.state,
-  reason: status.state === 'passed' && !['owner-confirmed', 'authentication-observed'].includes(status.reason) ? 'Current evidence meets this check.' : senderReasonText(status.reason),
+  reason: status.state === 'passed' && !['owner-confirmed', 'authentication-observed', relaySignedReason].includes(status.reason) ? 'Current evidence meets this check.' : senderReasonText(status.reason),
   observedAt: status.observedAt === undefined ? undefined : new Date(status.observedAt).toISOString(),
   expiresAt: status.expiresAt === undefined ? undefined : new Date(status.expiresAt).toISOString() });
 export function createSettingsService(platform: Pick<Platform, 'config' | 'mailer'> & Partial<Pick<Platform, 'database' | 'senderVerification' | 'sms' | 'ai' | 'commerce'>>) {
@@ -20,7 +23,11 @@ export function createSettingsService(platform: Pick<Platform, 'config' | 'maile
       const mail = await platform.mailer.capabilities(), at = new Date().toISOString();
       const providerName = mail.provider === 'sendgrid' ? 'SendGrid' : mail.provider === 'resend' ? 'Resend' : 'The mail provider';
       const configured = mail.configured && mail.canSendMarketing;
-      const detail = platform.config.authMail
+      const companyMail = companyMailRelay(platform.config);
+      const outside = companyMail && platform.database ? (await createCompanyMailStore(platform.database).switchState())?.outside : undefined;
+      const detail = companyMail
+        ? `Run Edit Run sends sign-in, confirmations, newsletters and campaigns as your company’s own domain, from notifications@ that domain. ${outside === 'on' ? 'Mail to people outside your company is on.' : `People who confirmed through Run Edit Run can already get newsletters. ${outsideOffWords}`}`
+        : platform.config.authMail
         ? `RER sends sign-in and subscription confirmations. ${configured ? `${providerName} sends newsletters through your own connection, with the sender checks above.` : 'Newsletters need your own SendGrid or Resend marketing connection in RER Configure.'}`
         : configured ? `${providerName} sends sign-in, confirmation and campaign email. Campaigns also need the sender checks above.` : mail.detail;
       const providers = [{ id: 'mail', adapter: 'mail.sender.v1', configured, status: configured ? 'available' : 'unavailable', updatedAt: at, detail }];
@@ -58,7 +65,7 @@ export function createSettingsService(platform: Pick<Platform, 'config' | 'maile
           state: !capabilities.configured ? 'unavailable' : ready ? 'ready' : inspection.provider.state === 'unknown' || (inspection.provider.state === 'passed' && inspection.dns.state === 'unknown') ? 'error' : 'blocked', ready,
           detail: !capabilities.configured ? 'Sending is off: no mail provider is configured for this copy of Mango.' : senderReasonText(inspection.reason),
           checkedAt: new Date(inspection.checkedAt).toISOString(),
-        }, canSendCheck: capabilities.configured && Boolean(platform.senderVerification) && inspection.provider.state === 'passed' && inspection.dns.state === 'passed',
+        }, canSendCheck: capabilities.configured && inspection.reason !== relaySignedReason && Boolean(platform.senderVerification) && inspection.provider.state === 'passed' && inspection.dns.state === 'passed',
         evidence: { provider: safeStatus(inspection.provider), dns: safeStatus(inspection.dns), observation: safeStatus(inspection.observation) } };
       } catch {
         return { identity, readiness: sendingReadiness(undefined, identity.physicalAddress), validation: { state: 'error', ready: false,

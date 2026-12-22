@@ -3,7 +3,9 @@ import {CatalogUnavailable} from '@/core/features/campaigns/catalog-blocks';
 import { emailContentAdvisories } from '@/core/features/campaigns/email-advisories';
 import { emailSizeAdvisory } from '@/core/features/campaigns/email-size-advisory';
 import { savedEmailSize } from '@/core/features/campaigns/saved-email-size';
-import { formatEmailSize } from '@/core/features/campaigns/email-size';
+import { formatEmailSize, type EmailSize } from '@/core/features/campaigns/email-size';
+import { companyMailChecks } from '@/core/features/company-mail/approval';
+import { relaySignedReason } from '@/core/features/sender-verification/types';
 import { contactLink } from '@/core/features/campaigns/contact-links';
 import { blockedLinkHosts } from './link-checks';
 import { blockedImage, blockedLink } from '@/core/features/campaigns/link-reasons';
@@ -172,8 +174,9 @@ export async function runApprovalChecks(input: {
     blockedHosts: blockedLinkHosts(blockedDestinations)});
   const configured = platform.config.mailSender;
   if (selected.has('email')) {
+    let measured:EmailSize|undefined;
     try{
-    const size=await savedEmailSize(platform.database,snapshot.revision,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true,
+    const size=measured=await savedEmailSize(platform.database,snapshot.revision,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true,
       includePreferenceLink:snapshot.revision.state==='draft'||snapshot.revision.preferenceLinkEnabled,
       audienceContactIds:input.candidates.filter(candidate=>candidate.channels.email).map(candidate=>candidate.contactId)},false);
     checks.push(check('message.email-size',!size.exceedsLimit,formatEmailSize(size)));
@@ -182,14 +185,17 @@ export async function runApprovalChecks(input: {
     }catch(error){if(error instanceof CatalogUnavailable)checks.push(check('message.catalog',false,error.message));else throw error;}
     const inspection = mailInspection!;
     checks.push(...adapterChecks('email', mailCapabilities, requiredWindow('email')));
+    checks.push(...await companyMailChecks(platform, {subjects:snapshot.revision.subjectTest?.subjects??[snapshot.revision.emailSubject], size:measured,
+      emails:input.candidates.flatMap(candidate=>candidate.channels.email?.destination??[]), windowMs:requiredWindow('email')-baseReconciliationWindow}));
     if(mailCapabilities.deliveryEventsVerified!==undefined)checks.push(check('delivery-events-missing',mailCapabilities.deliveryEventsVerified,'A signed delivered event for the Owner sender check is required.'));
     const holds=await activeProviderHolds(platform.database,mailCapabilities.provider??platform.config.mailProvider??'resend','email',snapshot.revision.fromEmail);
     checks.push(check('provider.restrictions',holds.length===0,holds.length?holds.map(h=>`${h.provider} ${h.scope}: ${h.detail}`).join('; '):'No observed provider restriction.'));
     if (mailCapabilities.configured) {
       checks.push(check('message.email-sender', inspection.ready && Boolean(inspection.lease), senderReasonText(inspection.reason)));
       const authentication = inspection.authentication;
-      checks.push(check('message.email-authentication', Boolean(authentication?.spf && authentication.dkim && authentication.dmarc && authentication.aligned),
-        'SPF, DKIM, DMARC, and visible From-domain alignment must all pass.'));
+      const relaySigned = inspection.ready && inspection.reason === relaySignedReason;
+      checks.push(check('message.email-authentication', relaySigned || Boolean(authentication?.spf && authentication.dkim && authentication.dmarc && authentication.aligned),
+        relaySigned ? senderReasonText(relaySignedReason) : 'SPF, DKIM, DMARC, and visible From-domain alignment must all pass.'));
     }
     checks.push(check('message.email-configured-identity',
       revisionMatchesSender(snapshot.revision, configured),

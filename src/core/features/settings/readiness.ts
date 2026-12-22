@@ -1,4 +1,5 @@
-import type { SenderInspection } from '@/core/features/sender-verification/types';
+import { relaySignedReason, type SenderInspection } from '@/core/features/sender-verification/types';
+import { senderReasonText } from '@/core/features/sender-verification/reason-text';
 import type { ReadinessItem, ReadinessState } from './types';
 
 /** What a sender needs before the first real send, stated as Mango finds it. Only provider,
@@ -6,6 +7,13 @@ import type { ReadinessItem, ReadinessState } from './types';
 export function sendingReadiness(inspection: SenderInspection | undefined, physicalAddress: string): ReadinessItem[] {
   const seen = (state: string | undefined): ReadinessState => !inspection || state === 'unknown' ? 'unavailable' : state === 'passed' ? 'observed' : 'not-observed';
   const authentication = inspection?.ready && inspection.authentication;
+  if (inspection?.ready && inspection.reason === relaySignedReason) return [
+    { key: 'domain', label: 'Your company’s own domain', state: 'checked', detail: senderReasonText(relaySignedReason) },
+    { key: 'one-click', label: 'Unsubscribe link and postal address', state: 'checked',
+      detail: 'Run Edit Run adds one-click unsubscribe and a footer with your company’s postal address. Mango leaves its own out.' },
+    { key: 'jurisdiction', label: 'Sending jurisdiction', state: 'owner',
+      detail: 'Mango does not record which country’s rules apply to your list. Name it before the first real send.' },
+  ];
   const ownerConfirmed = inspection?.ready && inspection.reason === 'owner-confirmed';
   return [
     { key: 'domain', label: 'Sending domain verified with the provider', state: seen(inspection?.provider.state),

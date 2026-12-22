@@ -25,6 +25,8 @@ export type DeliveryRequest = {
     headers?: Record<string, string>;
   };
   callbackUrl: string;
+  /** The provider adds the postal address and unsubscribe link, so this content carries neither. */
+  footer?: 'relay';
   /** A visitor's signup-form check, handed to RER's relay subscriber route, which verifies the token itself. */
   subscriberCheck?: { turnstileToken: string; remoteIp?: string };
 };
@@ -82,6 +84,8 @@ export type ProviderTransportFailure = {
   detail: string;
   retryAfterSeconds?: number;
   restriction?: 'hard-bounce'|'complained'|'suppressed';
+  /** The provider holds this person's own opt-out, which Mango records as an unsubscribe. */
+  optedOut?: boolean;
   hold?: {scope:string; reason:string};
 };
 

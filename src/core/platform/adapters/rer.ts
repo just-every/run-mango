@@ -1,6 +1,7 @@
 // @ts-expect-error Base mail ships runtime-validated portable ESM.
 import { createMailSender } from '@/vendor/base/mail/index.mjs';
 import { ProviderTransportError, type AppConfig, type SenderAdapter } from '@/core/shared/platform';
+import type { CompanyMail } from '@/core/features/company-mail/sender';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
 import { logRelayRefusal, relaySubscriberStatus, requestRelayConfirmation, type RelayAnswer } from './rer-subscribers';
 
@@ -12,8 +13,8 @@ function relayCause(answer: RelayAnswer, otherwise: string) {
   return otherwise;
 }
 
-/** RER owns the transactional sender. Newsletter authority still needs the seed's normal evidence. */
-export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 'mailRelayUrl' | 'mailAuthFrom' | 'authMail'>): SenderAdapter {
+/** RER owns the transactional sender. With a Business tool's key, `companyMail` also carries newsletters and campaigns. */
+export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 'mailRelayUrl' | 'mailAuthFrom' | 'authMail'>, companyMail?: CompanyMail): SenderAdapter {
   const detail = 'Managed mail sends sign-in and subscription confirmations. Newsletter sending needs a provider with verified business sender, unsubscribe headers and delivery evidence.';
   const relay = { apiKey: config.mailProviderApiKey, relayUrl: config.mailRelayUrl! };
   const refuse = (route: string, answer: Partial<RelayAnswer>, code: string, cause: string, permanent = true): never => {
@@ -65,7 +66,9 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
     },
     async inspectSender() { return unavailableInspection('managed-newsletter-verification-unavailable'); },
     async validateSender() { return { ready: false, detail }; },
+    ...companyMail,
     async send(request) {
+      if (request.purpose !== 'consent-confirmation' && companyMail) return companyMail.send(request);
       if (request.purpose !== 'consent-confirmation') throw new ProviderTransportError({
         outcome: 'known-not-accepted', permanent: true, code: 'managed_newsletter_unavailable', detail,
       });

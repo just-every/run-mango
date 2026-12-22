@@ -5,6 +5,7 @@ import { runScheduled } from './scheduled';
 import { dispatchDocuments } from './document-dispatch';
 import { createApp, createAppServices } from './app';
 import { syncRelayConfirmations } from '@/core/features/audience/relay-confirmations';
+import { runCompanyMailSync } from '@/core/features/company-mail/sync';
 import { reportConfirmedSignups } from '@/core/features/audience/signup-reports';
 import type { AppBindings } from '@/core/shared/platform';
 import { meterStatements } from '@/core/platform/db/statement-meter';
@@ -80,6 +81,7 @@ return {
       runScheduledReports(controller, environment, platformFor),
       runRelayConfirmations(environment),
       runSignupReports(environment, controller.scheduledTime),
+      runCompanyMailSync(environment, lifecycleRuntime, platformFor(environment)),
     ]).then(results => {
       const failure = results.find(result => result.status === 'rejected');
       if (failure?.status === 'rejected') throw failure.reason;

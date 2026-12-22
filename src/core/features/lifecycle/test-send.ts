@@ -1,3 +1,5 @@
+import { relayAddsFooter, withoutFooter } from '@/core/features/company-mail/content';
+import { companyMailWait } from '@/core/features/company-mail/words';
 import {liveCatalogValues} from '@/core/features/campaigns/catalog-values';
 import {catalogBlocks,CatalogUnavailable,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
 import {messageDestinationInspector} from '@/core/features/campaigns/destination-inspection';
@@ -81,7 +83,7 @@ export function createTestSender(runtime: LifecycleRuntime, repository: Lifecycl
       const test = snapshot.revision.subjectTest;
       const selected = input.channel === 'email' && test
         ? {...snapshot.revision, emailSubject: test.subjects[test.defaultVariant]} : snapshot.revision;
-      const revision = input.channel === 'email' ? selected : { ...selected, emailBody: '', emailText: '' };
+      const revision = input.channel === 'email' ? relayAddsFooter(runtime.platform.config) ? { ...selected, ...withoutFooter(selected) } : selected : { ...selected, emailBody: '', emailText: '' };
       const blocks=catalogBlocks(revision.emailBody);
       let catalog:CatalogRenderings|undefined;
       if(blocks.length){
@@ -97,7 +99,7 @@ export function createTestSender(runtime: LifecycleRuntime, repository: Lifecycl
         const blocked=(await inspectRevisionLinks({revision:{...revision,smsBody:''},links:[]},runtime.platform,{inspect,catalog})).find(row=>!row.inspection.ok);
         if(blocked)return {kind:'blocked' as const,detail:blocked.inspection.detail};
       }
-      const rendered = renderMessageContent(revision, {catalog,analytics:analyticsContext(revision), values: {displayName: 'Test recipient'}, unsubscribeUrl: 'https://preview.invalid/unsubscribe/test-example', preferenceUrl: 'https://preview.invalid/preferences/test-example'});
+      const rendered = renderMessageContent(revision, {catalog,analytics:analyticsContext(revision), values: {displayName: 'Test recipient'}, unsubscribeUrl: 'https://preview.invalid/unsubscribe/test-example', preferenceUrl: relayAddsFooter(runtime.platform.config) && input.channel === 'email' ? undefined : 'https://preview.invalid/preferences/test-example'});
       const content = input.channel === 'email'
         ? {subject: `${marker} ${rendered.subject}`, html: `<p><strong>${marker}</strong></p>${rendered.html}`, text: `${marker}\n\n${rendered.text}`, preheader: `${marker} ${rendered.preheader}`, test: true,
           from: {name: snapshot.revision.senderName, email: snapshot.revision.fromEmail}, replyTo: snapshot.revision.replyToEmail}
@@ -135,7 +137,7 @@ export function createTestSender(runtime: LifecycleRuntime, repository: Lifecycl
       request.handoffStartedAt = input.now ?? new Date();
       let handoff: ProviderHandoff;
       try {handoff=await sender.send(request);} catch(error) {
-        if(error instanceof ProviderDeferredError) {allowance.deferred();await cancelHandoffCost(runtime.platform.database,cost.key);return {kind:'blocked' as const,detail:`Send deferred by ${error.code}; available after ${error.retryAt.toISOString()}.`};}
+        if(error instanceof ProviderDeferredError) {allowance.deferred();await cancelHandoffCost(runtime.platform.database,cost.key);return {kind:'blocked' as const,detail:companyMailWait(error.code)??`Send deferred by ${error.code}; available after ${error.retryAt.toISOString()}.`};}
         try { await settleHandoffFailure(runtime.platform.database,sender,request,cost,error); }
         catch { /* The durable prepared fact retains uncertainty; preserve the transport error. */ }
         if (error instanceof ProviderTransportError) return { kind: 'blocked' as const, detail: error.failure.detail };

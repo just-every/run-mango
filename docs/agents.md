@@ -1862,6 +1862,9 @@ evidence. Never reapprove, replay or recreate that send.
      means the audience could not be evaluated;
    - whether the draft has a postal address on file;
    - each blocker in plain words, with its next step;
+   - `owner_request`, when the company's mail to customers and prospects is off.
+     Ask the owner once, only when `ask_now` is true. No agent can turn it on.
+     The draft stays a draft. Review it again after the owner has;
    - the advisories;
    - how many checks passed;
    - how many recipients its configured send steps would reach.

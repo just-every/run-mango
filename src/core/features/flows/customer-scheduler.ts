@@ -98,7 +98,7 @@ function next(db: D1Database, rules: CustomerRules, node: Node, previous: Node, 
 /** Whether this message is still true and still allowed, read again before
  * every handoff. Null when the revision is not part of a customer flow. */
 export async function customerEligibility(platform: Platform, repository: LifecycleRepository,
-  envelope: NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>, now: Date): Promise<EligibilityResult | null> {
+  envelope: NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>, now: Date, exceptRecipientStepId?: string): Promise<EligibilityResult | null> {
   const db = platform.database.$client, { contactId, revisionId, channel } = envelope.recipient
   const flow = await db.prepare(`SELECT r.kind,json_extract(d.graph_json,'$.customer') rules,c.matched_at at,f.due_hours first_hours,
       (SELECT generation FROM audience_source_authority WHERE id=1) generation
@@ -126,7 +126,7 @@ export async function customerEligibility(platform: Platform, repository: Lifecy
   if ('reason' in answer) return refuse(answer.reason, 'permission')
   if (answer.destination !== envelope.recipient.destination) return refuse('address-changed')
   const [history, restriction, contact, definitions, fields] = await Promise.all([
-    repository.readMarketingHistory(contactId, channel), readPreferenceRestriction(db, contactId),
+    repository.readMarketingHistory(contactId, channel, exceptRecipientStepId), readPreferenceRestriction(db, contactId),
     db.prepare('SELECT display_name displayName,email_time_zone timeZone FROM contacts WHERE id=?').bind(contactId)
       .first<{ displayName: string; timeZone: string | null }>(),
     propertyDefinitions(db), readPropertyFields(db, contactId),

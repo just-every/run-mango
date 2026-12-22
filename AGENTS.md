@@ -171,7 +171,10 @@ Keep native sessions and role checks inside private server functions.
 Preserve recipient consent and suppressions across import, approval and
 dispatch. Sending requires an approved saved revision and a verified sender.
 Use an owned mode-0600 environment file for mail settings. Managed sign-in
-and confirmation mail use the RER relay. Newsletters need a separate
+and confirmation mail use the RER relay. With a Business tool’s mail key,
+[newsletters use it too](OPERATIONS.md#newsletters-through-run-edit-run) once
+the owner turns on mail to customers and prospects. Ask for that once, when
+`owner_request.ask_now` is true. Otherwise newsletters need a separate
 owner-authorized sending connection. Use delivered mail for hosted owner
 sign-in and keep credentials and private contact data out of source and logs.
 
