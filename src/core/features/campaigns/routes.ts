@@ -19,7 +19,7 @@ import { readJson, readParams } from '@/core/api/input';
 
 import { UnsettledEmailBodyError } from './authoring-content';
 import { campaignStates } from './result-model';
-import { draftCompositionSchema } from './draft-composition';
+import { draftCompositionSchema, type DraftComposition } from './draft-composition';
 import { discardDraft, draftDiscardConflict } from './discard-draft';
 import type { createCampaignService } from './service';
 import { isCalendarDate } from './calendar';
@@ -35,6 +35,8 @@ const scheduleEdit = z.union([z.object({
   stepId: z.string().min(1).max(200),
   localScheduledAt: z.string().length(16),
 }).strict(), z.object({}).strict().transform(() => undefined)]);
+/** The same refusal the composition schema gives, for the one rule that needs the saved setting. */
+const invalidZone = (issues: ConstructorParameters<typeof z.ZodError>[0]) => ({ error: 'invalid_request', issues: z.treeifyError(new z.ZodError(issues)) });
 /** A body that exceeds the settling limit is refused by name (CAMP-022). */
 const settled = async <T,>(save: Promise<T>) => {
   try { return { saved: await save }; } catch (error) {
@@ -67,7 +69,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
   }
 
   routes.get('/campaign-starters', async context => context.json(await authoring.starters()));
-  routes.get('/campaign-authoring', context => context.json(authoring.defaults()));
+  routes.get('/campaign-authoring', async context => context.json({ timezone: await authoring.newsletterZone(), sender: authoring.sender() }));
   routes.get('/sponsorship-slots', async context => context.json({ slots: await service.sponsorshipSlots() }));
   routes.post('/sponsorship-slots', async context => {
     const body = await readJson(context, sponsorshipBookingSchema);
@@ -131,7 +133,9 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
       const result = outcome.saved;
       return context.json(result,result.kind==='draft'?201:409);
     }
-    const composition = body.data.mode === 'blank' ? { name: 'Untitled campaign' } : body.data.composition;
+    const composition: DraftComposition = body.data.mode === 'blank' ? { name: 'Untitled campaign' } : body.data.composition;
+    const zoneIssues = await authoring.fallbackZoneIssues(composition.steps);
+    if (zoneIssues.length) return context.json(invalidZone(zoneIssues), 400);
     const created = await settled(authoring.create(composition, context.get('operator').id));
     return 'refused' in created ? context.json(created.refused, 400) : context.json(created.saved, 201);
   });
@@ -198,9 +202,11 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     if ('error' in params) return params.error;
     const body = await readJson(context, draftCompositionSchema);
     if ('error' in body) return body.error;
+    const zoneIssues = await authoring.fallbackZoneIssues(body.data.steps, params.data.id);
+    if (zoneIssues.length) return context.json(invalidZone(zoneIssues), 400);
     const started = performance.now();
     // A draft written before the business postal address was saved takes it from Settings on its next save.
-    const settingsAddress = authoring.defaults().sender.physicalAddress;
+    const settingsAddress = authoring.sender().physicalAddress;
     const composition = body.data.physicalAddress !== undefined && !body.data.physicalAddress.trim() && settingsAddress ? {...body.data, physicalAddress: settingsAddress} : body.data;
     const update = await settled(service.updateDraft(params.data.id, composition, context.req.query('review') === 'true', context.get('operator').id));
     const written = performance.now();

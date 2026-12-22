@@ -6,7 +6,8 @@ import { useResource } from '@/core/app/client/lib/use-resource';
 import type { Revision, Step } from '@/core/app/client/lib/types';
 import { Disclosure } from '@/core/app/client/ui/disclosure';
 import { Can } from '@/core/features/auth/ui/permissions';
-import { productConfig } from '@/ext/config';
+import { untimedZone } from '@/core/features/settings/newsletter-zone';
+import { useNewsletterZone } from '@/core/features/settings/newsletter-zone-fields';
 import type { createRecurrenceService } from '../recurrence-service';
 import type { Cadence } from '../recurrence-time';
 
@@ -16,12 +17,14 @@ function formatSend(instant: string, timezone: string) {
   return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(instant));
 }
 
-function RecurrenceForm({ path, value, defaultZone, disabled, replace }: {
-  path: string; value: Recurrence; defaultZone: string; disabled: boolean; replace: (result: Recurrence) => void;
+function RecurrenceForm({ path, value, stepZone, disabled, replace }: {
+  path: string; value: Recurrence; stepZone?: string; disabled: boolean; replace: (result: Recurrence) => void;
 }) {
   const { schedule, latestDraft } = value;
+  const newsletterZone = useNewsletterZone();
   const [cadence, setCadence] = useState<Cadence>(schedule?.cadence ?? 'weekly');
-  const [timezone, setTimezone] = useState(schedule?.timezone ?? defaultZone);
+  // A running schedule keeps its zone. A new or stopped one starts from the newsletter's.
+  const [timezone, setTimezone] = useState(schedule?.enabled ? schedule.timezone : untimedZone(newsletterZone, schedule?.timezone ?? stepZone));
   const [firstLocalSend, setFirstLocalSend] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
@@ -51,6 +54,7 @@ function RecurrenceForm({ path, value, defaultZone, disabled, replace }: {
 
   return <>
     {schedule?.enabled && !schedule.pausedReason ? <p>Next planned send {formatSend(schedule.nextSendAt, schedule.timezone)} ({schedule.timezone}).</p> : null}
+    {schedule?.enabled && schedule.timezone !== newsletterZone.timeZone ? <p>This schedule keeps its own time zone, {schedule.timezone}. The newsletter time zone is {newsletterZone.timeZone}. To move it, choose that zone and a first planned send, then update the recurrence.</p> : null}
     {schedule?.pausedReason ? <p role="status">{schedule.pausedReason === 'email-too-large'
       ? 'Draft preparation paused. Reduce the size of the saved newsletter and update the recurrence.'
       : 'Draft preparation paused. Save a newsletter with one email step or no delivery steps, then update the recurrence.'}</p> : null}
@@ -59,7 +63,7 @@ function RecurrenceForm({ path, value, defaultZone, disabled, replace }: {
       <label>Cadence<select value={cadence} onChange={event => setCadence(event.target.value as Cadence)}>
         <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
       </select></label>
-      <label>Newsletter time zone<select value={timezone} onChange={event => setTimezone(event.target.value)}>
+      <label>Time zone for these drafts<select value={timezone} onChange={event => setTimezone(event.target.value)}>
         {[...new Set(['UTC', ...zones])].map(zone => <option key={zone} value={zone}>{zone}</option>)}
       </select></label>
       <label>First planned send<input type="datetime-local" value={firstLocalSend} onChange={event => setFirstLocalSend(event.target.value)} required /></label>
@@ -70,8 +74,8 @@ function RecurrenceForm({ path, value, defaultZone, disabled, replace }: {
   </>;
 }
 
-function RecurrencePanel({ campaignId, defaultZone, disabled, eligible }: {
-  campaignId: string; defaultZone: string; disabled: boolean; eligible: boolean;
+function RecurrencePanel({ campaignId, stepZone, disabled, eligible }: {
+  campaignId: string; stepZone?: string;disabled: boolean; eligible: boolean;
 }) {
   const path = `/api/campaigns/${campaignId}/recurrence`;
   const { data, error, replace } = useResource<Recurrence>(path);
@@ -81,7 +85,7 @@ function RecurrencePanel({ campaignId, defaultZone, disabled, eligible }: {
     {!eligible ? <p>Recurring drafts require a saved newsletter with one email step or no delivery steps.</p>
       : disabled ? <p>Save your campaign changes before setting a cadence.</p> : null}
     {error ? <p role="alert">Recurrence settings could not be loaded.</p> : null}
-    {data ? <RecurrenceForm key={path} path={path} value={data} defaultZone={defaultZone} disabled={disabled || !eligible} replace={replace} /> : null}
+    {data ? <RecurrenceForm key={path} path={path} value={data} stepZone={stepZone}disabled={disabled || !eligible} replace={replace} /> : null}
   </Disclosure>;
 }
 
@@ -92,5 +96,5 @@ export function CampaignRecurrence({ campaignId, revision, steps, disabled = fal
   const eligible = revision.state !== 'erasure-invalidated' && revision.messageCategory === 'newsletter'
     && settings.length <= 1 && settings.every(step => step.channel === 'email');
   return <Can permission="draft.write"><RecurrencePanel campaignId={campaignId} disabled={disabled} eligible={eligible}
-    defaultZone={settings[0]?.timezone ?? productConfig.storeTimezone} /></Can>;
+    stepZone={settings[0]?.timezone} /></Can>;
 }

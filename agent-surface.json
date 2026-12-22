@@ -22,6 +22,13 @@
       ]
     },
     {
+      "name": "mango.settings.time_zone",
+      "scope": "settings:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["MGMT-001", "CAMP-006", "SURFACE-002"]
+    },
+    {
       "name": "mango.newsletter.report",
       "scope": "reports:read",
       "readOnly": true,
@@ -373,6 +380,12 @@
           }
         }
       ]
+    },
+    {
+      "id": "set-time-zone",
+      "tool": "mango.settings.time_zone",
+      "args": { "time_zone": "Europe/Dublin" },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
       "id": "unavailable-preference",

@@ -1,12 +1,12 @@
 import { setTimeZone, useTimeZone, useZoneChoices } from '../lib/time-zone';
 
-/** The one place a time zone is named: every time on the app is shown in it. */
-export function TimeZonePicker() {
+/** This person's own display choice. It never times a newsletter, so it says which zone does. */
+export function TimeZonePicker({ newsletterZone }: { newsletterZone: string }) {
   const zone = useTimeZone();
   const choices = useZoneChoices(zone);
-  return <label className="time-zone-picker">Times shown in
+  return <div className="time-zone-picker"><label>Times shown in
     <select value={zone} onChange={event => setTimeZone(event.target.value)}>
       {choices.map(name => <option key={name} value={name}>{name.replaceAll('_', ' ')}</option>)}
     </select>
-  </label>;
+  </label><span>Only for you, in this browser. The newsletter time zone is {newsletterZone.replaceAll('_', ' ')}.</span></div>;
 }

@@ -6,7 +6,7 @@ Nothing leaves Mango until an operator approves a specific saved revision. This 
 
 In the draft editor, **Selected channel steps** holds the schedule. Choose **Add email step**. Each step has:
 
-- **IANA time zone**, which starts as your store time zone (`storeTimezone` in `src/ext/config.ts`, Australia/Brisbane by default);
+- **IANA time zone**, which starts as your newsletter time zone (see [Change the newsletter time zone](#change-the-newsletter-time-zone));
 - **Local send date and time**, with a read-only **Resolved UTC send instant**;
 - **Local send-by date and time**, with its own resolved UTC instant. The default is 23:59 on the chosen day unless the installation sets `defaultSendByLocalTime`. If the default falls at or before the send time, enter a later deadline;
 - **Why this time**, a short required note.
@@ -17,9 +17,23 @@ Review names any zones with less than 26 hours' notice. If the fallback count or
 
 A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "send window closed". Once Cloudflare activates the schedule, Mango looks for due steps every minute, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.
 
+## Change the newsletter time zone
+
+One time zone turns the newsletter's local times into moments: new steps, the calendar, new recurring drafts, starters, the fallback for recipient-local sends and the times an agent proposes. The owner chooses it at first set-up. An owner or admin can change it under **Settings → Newsletter time zone**, and an agent with `settings:write` can change it too. Until someone chooses, the starting value `storeTimezone` in `src/ext/config.ts` applies.
+
+A change moves nothing that already has a time:
+
+- Letters that are scheduled or approved keep their exact moment. The answer says how many.
+- Drafts with a proposed time keep that moment and their time zone. To retime one, choose the new time zone on its review page. The clock time stays and the moment changes.
+- Recurring schedules keep their own time zone, including for drafts not made yet. To move one, choose the new time zone and a first planned send, then **Update recurrence**.
+
+Drafts without a time, and everything timed afterwards, use the new zone. Dragging a scheduled letter to another day on the calendar reads the letter's clock time in the new zone.
+
+**Times shown in** at the foot of each page is a different setting. It changes how times look to you in this browser and never when a letter goes out.
+
 ## Prepare recurring drafts
 
-Open **Recurring drafts** on a saved newsletter with one email step or no delivery steps. Choose a daily, weekly or monthly cadence, the newsletter’s time zone and the first planned send.
+Open **Recurring drafts** on a saved newsletter with one email step or no delivery steps. Choose a daily, weekly or monthly cadence, a time zone (it starts as the newsletter's) and the first planned send.
 
 Mango prepares a separate draft 24 hours before each send, or on the next scheduler tick if the preparation time has already passed. If the planned send time has passed, Mango advances to the next future occurrence. It copies the source campaign’s active saved revision, including its audience and inactivity rule, and gives the draft a two-hour send window. Open **Review latest recurring draft** from the source campaign, or find the draft in Campaigns. Each draft needs its own approval.
 

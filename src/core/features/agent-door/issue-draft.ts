@@ -1,7 +1,6 @@
 import { nativeBatch } from './native-batch'
 import { z } from 'zod'
 import { subjectTestSchema } from '../campaigns/subject-test'
-import { productConfig } from '@/ext/config'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { draftCompositionSchema, type DraftComposition } from '@/core/features/campaigns/draft-composition'
 import { CatalogUnavailable } from '@/core/features/campaigns/catalog-blocks'
@@ -23,7 +22,7 @@ const subjectTestInput = {
 const refused = (field: string, reason: string) => new ToolRefusal('invalid_arguments', reason, { field, reason })
 const fields: Record<string, string> = { name: 'name', emailSubject: 'subject', subjectTest: 'subject_test', emailBody: 'body_html', preheader: 'preheader', steps: 'send_at', inclusionRuleJson: 'audience_id', exclusionRulesJson: 'audience_id' }
 
-function composition(args: Record<string, unknown>, agentName: string, audience: Pick<DraftComposition, 'inclusionRuleJson' | 'exclusionRulesJson' | 'messageCategory'>): DraftComposition {
+function composition(args: Record<string, unknown>, agentName: string, timeZone: string, audience: Pick<DraftComposition, 'inclusionRuleJson' | 'exclusionRulesJson' | 'messageCategory'>): DraftComposition {
   let content = {}
   const partialEdit = typeof args.campaign_id === 'string' && args.subject === undefined && args.body_html === undefined
   if (partialEdit && (audience.inclusionRuleJson || args.subject_test !== undefined)) {
@@ -38,7 +37,7 @@ function composition(args: Record<string, unknown>, agentName: string, audience:
       ...(typeof args.tracking_enabled === 'boolean' ? { trackingEnabled: args.tracking_enabled } : {}),
       emailSubject: args.subject, emailBody: args.body_html,
       ...(typeof args.preheader === 'string' ? { preheader: args.preheader } : {}),
-      ...(typeof args.send_at === 'string' ? { steps: [{ channel: 'email', scheduleMode: 'fixed', timezone: productConfig.storeTimezone,
+      ...(typeof args.send_at === 'string' ? { steps: [{ channel: 'email', scheduleMode: 'fixed', timezone: timeZone,
         localScheduledAt: args.send_at, whyThisTime: typeof args.why_this_time === 'string' ? args.why_this_time : `Proposed by ${agentName}.` }] } : {}),
     }
   }
@@ -60,7 +59,7 @@ async function bodySaved<T>(save: Promise<T>) {
 }
 
 /** Write this week's issue as a draft on the owner's desk; it never approves, schedules or sends. */
-export function issueDraft(desk: () => NewsletterDesk) {
+export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
   return defineTool({
     name: 'mango.issues.draft',
     title: 'Draft a newsletter issue',
@@ -82,7 +81,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
         body_html: { type: 'string', minLength: 1, maxLength: 200000, description: 'The email body as HTML, required along with subject when writing content. Mango adds the postal address and unsubscribe footer and writes the plain-text part from it. {{displayName | fallback: there}} greets a subscriber by name.' },
         name: { type: 'string', maxLength: 160, description: 'The name on the owner\'s desk; the subject when left out.' },
         preheader: { type: 'string', maxLength: 250, description: 'The preview line inboxes show after the subject.' },
-        send_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', description: `A proposed send time, YYYY-MM-DDTHH:MM in the newsletter's time zone (${productConfig.storeTimezone}). Saving the time does not schedule a send.` },
+        send_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', description: `A proposed send time, YYYY-MM-DDTHH:MM in the newsletter's time zone (${timeZone}). The answer repeats it with its zone and UTC instant. Saving the time does not schedule a send.` },
         why_this_time: { type: 'string', minLength: 1, maxLength: 1000, description: 'Why this send time, shown to the owner beside it.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'A draft to replace the content of, from an earlier mango.issues.draft or mango.newsletter.report.' },
         signup_cohort: signupCohortInput,
@@ -104,6 +103,8 @@ export function issueDraft(desk: () => NewsletterDesk) {
     },
     summary(args) {
       const items = typeof args.subject === 'string' ? [`Draft newsletter issue: ${args.subject}`] : []
+      // An approval binds this summary, so a pending proposal cannot be read in a zone chosen later.
+      if (typeof args.send_at === 'string') items.push(`Proposed for ${args.send_at} ${timeZone}`)
       if (args.subject_test !== undefined) items.push(args.subject_test === null ? 'Remove the subject-line test' : 'Save a proposed subject-line test')
       if (!items.length) items.push('Select a newsletter audience for an existing draft')
       if (args.segment_revision) items.push(`Segment ${args.audience_id} at revision ${args.segment_revision}`)
@@ -120,7 +121,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
         exclusionRulesJson: segment.current.exclusionRulesJson, messageCategory: 'newsletter' }
         : cohort ? signupRules(cohort) : audienceId === undefined ? undefined : await draftAudience(ctx.db, audienceId)
       if (audience === null) throw refused('audience_id', 'Choose a staff selection or pass the exact segment_revision for a managed segment.')
-      const draft = composition(args, ctx.agent.name, audience ?? {})
+      const draft = composition(args, ctx.agent.name, timeZone, audience ?? {})
       await work.loadSender()
       let campaignId: string
       const batch = segment ? segmentDraftBatch(platform, ctx, segment, args.handover_id) : nativeBatch(ctx)
@@ -132,7 +133,7 @@ export function issueDraft(desk: () => NewsletterDesk) {
         if (args.handover_id && editable.revision.messageCategory !== 'newsletter') throw refused('campaign_id', 'Choose a private newsletter draft.')
         if (audience && !cohort && editable.revision.draftAudienceId?.startsWith('signup:')) draft.messageCategory = 'newsletter'
         // As on the review page: a draft written before the postal address was saved takes it from Settings.
-        const address = work.authoring.defaults().sender.physicalAddress
+        const address = work.authoring.sender().physicalAddress
         const saved = await bodySaved(work.services.campaignService.updateDraft(editable.revision.id,
           { ...draft, ...(draft.emailBody !== undefined && address && !editable.revision.physicalAddress.trim() ? { physicalAddress: address } : {}) }, true, ctx.person.id, { ...save, expectedAt: editable.revision.updatedAt.getTime() }))
         if (saved.kind !== 'written') throw refused('campaign_id', saved.kind === 'stale_revision' ? 'The draft changed while saving. Check the current draft and its receipts with mango.issues.review.' : 'This draft can no longer be changed here; the owner can open it.')
