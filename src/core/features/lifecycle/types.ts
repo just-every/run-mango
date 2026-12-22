@@ -1,6 +1,7 @@
 import type { SubjectTest } from '@/core/features/campaigns/subject-test';
 import type { InclusionRule, ExclusionRule } from './rules';
 import type { Hono } from 'hono';
+import type { AudienceFacts } from '@/core/features/audience/audience-facts';
 
 import type {
   Channel as PlatformChannel,
@@ -83,6 +84,7 @@ export interface LifecycleAudience {
         noHistoryContactIds?:string[];dormancyIncludedContactIds?:string[];openOnlyCount?:number;
         asOf: Date;
         candidates: FrozenCandidate[];
+        facts?: AudienceFacts;
         exclusions: Array<{ reason: string; count: number }>;
       }
     | { status: 'stale' | 'unavailable'; sourceTypes: string[]; detail: string; sourceIssues?: Array<{sourceType: string; reason: string}>; observedExclusions?: Array<{reason:string;count:number}> }
@@ -102,6 +104,8 @@ export interface LifecycleAudience {
     lastMarketingAt?: Date;
     unresolvedHandoff?: boolean;
     frequencyWindowMs: number;
+    /** The reads this evaluation's resolveFrozenCandidates made. Never at a handoff. */
+    facts?: AudienceFacts;
   }): Promise<EligibilityResult>;
   recordProviderSuppression(input: {
     destination: string;

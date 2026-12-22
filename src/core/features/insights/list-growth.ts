@@ -17,8 +17,12 @@ export type ListGrowthReport = {
  * One D1 batch provides a consistent snapshot for totals and grouped facts.
  */
 export async function listGrowth(database: Database, from: string, to: string): Promise<ListGrowthReport> {
-  const start = Date.parse(`${from}T00:00:00Z`);
-  const end = Math.min(Date.parse(`${to}T00:00:00Z`) + 86400000, Date.now() + 1);
+  return {from,to,...await listGrowthBetween(database,Date.parse(`${from}T00:00:00Z`),Date.parse(`${to}T00:00:00Z`) + 86400000)};
+}
+
+/** The same report for any instants [start,until). */
+export async function listGrowthBetween(database: Database, start: number, until: number): Promise<Omit<ListGrowthReport,'from'|'to'>> {
+  const end = Math.min(until, Date.now() + 1);
   const db = database.$client;
   const [baseline, totals, groups, history] = await db.batch<Record<string,unknown>>([
     db.prepare('SELECT channel,covered_from,subscribed FROM list_growth_baseline ORDER BY channel'),
@@ -43,7 +47,7 @@ export async function listGrowth(database: Database, from: string, to: string): 
   if (!Number.isFinite(coverage) || baseline.results.length !== 2) throw new Error('List growth baseline is unavailable.');
   const effective = Math.max(start,coverage), covered = effective < end;
   return {
-    from,to,coveredFrom:new Date(coverage).toISOString(),effectiveFrom:covered ? new Date(effective).toISOString() : null,
+    coveredFrom:new Date(coverage).toISOString(),effectiveFrom:covered ? new Date(effective).toISOString() : null,
     asOf:new Date(end).toISOString(),
     retainedHistoryFrom:history.results[0]?.first == null ? null : new Date(Number(history.results[0].first)).toISOString(),
     channels:totals.results.map(row => {

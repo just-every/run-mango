@@ -119,6 +119,8 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       async policy(rules, fields = {}) {
         await protocol.adopt({ ...autonomousPolicy(), reviewers: ['sponsor'], rules, ...fields })
       },
+      // Business re-signs the unchanged policy every few minutes.
+      renewPolicy: () => protocol.adopt(protocol.document, { revision: protocol.revision }),
       // A withdrawal advances the sequence without replacing the signed policy revision.
       revokeConsent: () => protocol.adopt(protocol.document, {
         revision: protocol.revision, revoked: { agents: [], consents: [protocol.consent] },

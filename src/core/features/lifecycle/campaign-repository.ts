@@ -436,64 +436,64 @@ export function createCampaignLifecycleRepository(database: Database) {
         statements.push(client.prepare(`UPDATE campaign_steps SET dispatch_at = ?, dispatch_until = ?
           WHERE id = ? AND ${approvalGuard}`).bind(step.scheduledAt, step.sendByAt, stepId, ...approvalGuardValues()));
       }
+      const candidateRows: unknown[][] = [], recipientRows: unknown[][] = [];
       for (const candidate of candidates) {
-        const candidateId = ulid(nowMs);
-        statements.push(
-          client.prepare(
-            `INSERT INTO campaign_revision_candidates
-             (id, revision_id, contact_id, contact_identity_key, matched_at, created_at)
-             SELECT ?, ?, ?, ?, ?, ?
-             WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND active_revision_id = ?)
-               AND ${approvalGuard}
-             ON CONFLICT(revision_id, contact_identity_key) DO NOTHING`,
-          ).bind(
-            candidateId, snapshot.revision.id, candidate.contactId, candidate.contactIdentityKey, nowMs, nowMs,
-            snapshot.campaign.id, snapshot.revision.id, ...approvalGuardValues(),
-          ),
-        );
+        candidateRows.push([ulid(nowMs), candidate.contactId, candidate.contactIdentityKey]);
         for (const step of snapshot.steps) {
           const channel = candidate.channels[step.channel];
           if (!channel) continue;
-          const recipientId = ulid(nowMs);
           const testVariant = testVariants?.get(candidate.contactIdentityKey) ?? null;
           const deliveryKey = `${snapshot.campaign.id}:${snapshot.revision.id}:${step.id}:${candidate.contactIdentityKey}`;
           const local = input.schedule.get(step.id)?.recipients.get(candidate.contactId);
           const due = local?.scheduledAt ?? step.scheduledAt.getTime();
           const deadline = local?.sendByAt ?? step.sendByAt.getTime();
           const reconcileUntil = deadline + (input.reconciliationWindowMs[step.channel] ?? 0);
-          statements.push(
-            client.prepare(
-              `INSERT INTO recipient_steps
-               (id, campaign_id, revision_id, step_id, contact_id, contact_identity_key, channel,
-                destination, idempotency_key, transport_disposition, attempt_count, next_attempt_at,
-                reconcile_until, send_by_at, scheduled_at, created_at, updated_at, subject_test_variant)
-               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?, ?, ?, ?
-               WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND active_revision_id = ?)
-                 AND ${approvalGuard}
-               ON CONFLICT(revision_id, step_id, contact_identity_key) DO NOTHING`,
-            ).bind(
-              recipientId,
-              snapshot.campaign.id,
-              snapshot.revision.id,
-              step.id,
-              candidate.contactId,
-              candidate.contactIdentityKey,
-              step.channel,
-              channel.destination,
-              deliveryKey,
-              testVariant === null && testEndsAt !== null ? testEndsAt : due,
-              reconcileUntil,
-              testVariant === null ? deadline : testEndsAt,
-              local?.scheduledAt ?? null,
-              nowMs,
-              nowMs,
-              testVariant,
-              snapshot.campaign.id,
-              snapshot.revision.id,
-              ...approvalGuardValues(),
-            ),
-          );
+          recipientRows.push([
+            ulid(nowMs), step.id, candidate.contactId, candidate.contactIdentityKey, step.channel, channel.destination, deliveryKey,
+            testVariant === null && testEndsAt !== null ? testEndsAt : due,
+            reconcileUntil,
+            testVariant === null ? deadline : testEndsAt,
+            local?.scheduledAt ?? null,
+            testVariant,
+          ]);
         }
+      }
+      // One statement writes many readers. D1 Paid permits 1,000 statements per
+      // invocation, so a statement each would refuse a list of a few hundred.
+      const chunks = (rows: unknown[][]) => Array.from({ length: Math.ceil(rows.length / 500) },
+        (_, index) => JSON.stringify(rows.slice(index * 500, (index + 1) * 500)));
+      for (const rows of chunks(candidateRows)) {
+        statements.push(
+          client.prepare(
+            `INSERT INTO campaign_revision_candidates
+             (id, revision_id, contact_id, contact_identity_key, matched_at, created_at)
+             SELECT value->>0, ?, value->>1, value->>2, ?, ? FROM json_each(?)
+             WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND active_revision_id = ?)
+               AND ${approvalGuard}
+             ON CONFLICT(revision_id, contact_identity_key) DO NOTHING`,
+          ).bind(
+            snapshot.revision.id, nowMs, nowMs, rows,
+            snapshot.campaign.id, snapshot.revision.id, ...approvalGuardValues(),
+          ),
+        );
+      }
+      for (const rows of chunks(recipientRows)) {
+        statements.push(
+          client.prepare(
+            `INSERT INTO recipient_steps
+             (id, campaign_id, revision_id, step_id, contact_id, contact_identity_key, channel,
+              destination, idempotency_key, transport_disposition, attempt_count, next_attempt_at,
+              reconcile_until, send_by_at, scheduled_at, created_at, updated_at, subject_test_variant)
+             SELECT value->>0, ?, ?, value->>1, value->>2, value->>3, value->>4, value->>5, value->>6, 'queued', 0,
+               value->>7, value->>8, value->>9, value->>10, ?, ?, value->>11 FROM json_each(?)
+             WHERE EXISTS (SELECT 1 FROM campaigns WHERE id = ? AND active_revision_id = ?)
+               AND ${approvalGuard}
+             ON CONFLICT(revision_id, step_id, contact_identity_key) DO NOTHING`,
+          ).bind(
+            snapshot.campaign.id, snapshot.revision.id, nowMs, nowMs, rows,
+            snapshot.campaign.id, snapshot.revision.id, ...approvalGuardValues(),
+          ),
+        );
       }
       statements.push(
         client.prepare(

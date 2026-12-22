@@ -118,20 +118,28 @@ export function createStoreRepository(database: Database) {
         .then((rows) => Number(rows[0]?.count ?? 0));
     },
 
-    listSourceActivities(contactId: string) {
+    listSourceActivitiesFor(contactIds: string[]) {
       return database
         .select()
         .from(sourceActivities)
-        .where(eq(sourceActivities.contactId, contactId))
+        .where(sql`${sourceActivities.contactId} IN (SELECT value FROM json_each(${JSON.stringify(contactIds)}))`)
         .orderBy(desc(sourceActivities.occurredAt));
     },
 
-    listSourceRecords(contactId: string) {
+    listSourceRecordsFor(contactIds: string[]) {
       return database
         .select()
         .from(sourceRecords)
-        .where(eq(sourceRecords.contactId, contactId))
+        .where(sql`${sourceRecords.contactId} IN (SELECT value FROM json_each(${JSON.stringify(contactIds)}))`)
         .orderBy(desc(sourceRecords.occurredAt));
+    },
+
+    listSourceActivities(contactId: string) {
+      return this.listSourceActivitiesFor([contactId]);
+    },
+
+    listSourceRecords(contactId: string) {
+      return this.listSourceRecordsFor([contactId]);
     },
 
     async moveSourceData(mergedContactId: string, survivorContactId: string) {
