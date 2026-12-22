@@ -18,11 +18,59 @@ your own grant, extend expiry or substitute an owner session.
 ## Move a company to Mango
 
 Start with [Move from Mailchimp](./moving-in.md#move-from-mailchimp). It lists what to ask
-the owner for, which steps are theirs, and when the old product can stop. The import has no
-agent tool: the owner starts it in **Audience → Import contacts**. Afterwards check the counts
-with `mango.audiences.list`, preview groups with `mango.segments.preview`, and read
-the old product's letters with `{"imported_only":true}` on `mango.newsletter.report`. Its
-`source_figures` are the old product's own numbers. Add `search` to find one letter.
+the owner for, which steps are theirs, and when the old product can stop. With `data:import`
+you [import the audience yourself](#import-an-audience), but for the owner's answers about consent.
+Afterwards check the counts with `mango.audiences.list`, preview groups with
+`mango.segments.preview`, and read the old product's letters with `{"imported_only":true}` on
+`mango.newsletter.report`. Its `source_figures` are the old product's own numbers. Add `search`
+to find one letter.
+
+## Import an audience
+
+Three tools behind one permission of their own, `data:import`. The owner grants it; no other
+scope includes it.
+
+1. **Plan.** Send every file of the export in one `mango.data.import_plan` call, each with its
+   `name`, its `source` (`mailchimp-subscribed`, `mailchimp-unsubscribed` and so on) and its content.
+   Nobody is written. You get counts, the rows Mango leaves out with the reason and row numbers,
+   tags, how each column is read, and the owner's open questions.
+2. **Ask the owner.** Pass on `owner_questions` word for word with the `answer_at` link. The owner
+   answers there, signed in, once for each group. You cannot answer. **Not sure** and no answer
+   both keep those people not subscribed.
+3. **Plan again** with only the `plan_id`. Mango reads the same files with the answers.
+4. **Apply.** Call `mango.data.import_apply` with the `plan_id` until `done` is true, each time with
+   a new `idempotency_key`. The first call prepares a long list and can answer with nobody written yet;
+   each later one writes about 400 people. A list of 9,000 took about 25 calls and three minutes in a
+   local test. If a reply is lost, call again: nobody is written twice.
+5. **Read back** with `mango.data.import_status` and compare `holds_now` with the old tool.
+
+```js
+// A list of thousands is too long to write into a call by hand: read and compress it in a script.
+import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+const file = (name, source) => ({ name, source, gzip: gzipSync(readFileSync(name)).toString('base64') })
+const files = [
+  file('subscribed.csv', 'mailchimp-subscribed'),
+  file('unsubscribed.csv', 'mailchimp-unsubscribed'),
+  file('cleaned.csv', 'mailchimp-cleaned'),
+]
+// tools/call mango.data.import_plan with { files, idempotency_key: crypto.randomUUID() }
+```
+
+An opt-out in any file wins, in this import and in every later one, and so does one that arrives
+while the import runs. For a later export send all files again: new people come in, changed people are
+updated and the rest is left alone. Your earlier answers from the owner are not carried over to new
+files, so ask again; until then nobody already subscribed is taken off.
+
+To take an import back, call `mango.data.import_apply` with `"undo": true` until `done` is true.
+It works at any point, the latest import first. Every opt-out stays. Somebody who unsubscribed or was
+edited after the import stays as they are and is counted in `kept`.
+
+An import sends no mail and starts no welcome series or flow. No answer holds an address. Mango
+deletes what you sent when the import starts, when it is taken back, or after seven days without a
+start. If the Business policy holds a `standard` call for approval, a plan cannot wait, because Mango
+does not keep its files: ask the owner to allow it. Starting an import is `sensitive` and taking one back
+`destructive`, each decided once with the number of people in it.
 
 ## Check a policy limit
 
@@ -85,6 +133,7 @@ delegated path for an eligible issue.
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.segments.preview` | `segments:read` | Inspect a managed segment or count a proposal | standard | SEG-001, SEG-002, AUD-002 |
 | `mango.segments.manage` | `segments:write` | Create, edit, retire or reverse a managed segment | standard | SEG-001, SEG-002, SURFACE-002 |
+| `mango.contacts.tag` | `contacts:tag` | Adds tags to people in Mango or takes them off | standard | CONT-015, SURFACE-002 |
 | `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
 | `mango.issues.schedule` | `campaigns:send` | Approves and schedules a reviewed issue | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -111,6 +160,9 @@ delegated path for an eligible issue.
 | `mango.switchon.record` | `campaigns:write` | Records what you would have sent, never sends it | standard | CAMP-002, SURFACE-002 |
 | `mango.switchon.load` | `campaigns:write` | Loads past sends made outside Mango for comparison | standard | CAMP-002, SURFACE-002 |
 | `mango.switchon.read` | `campaigns:read` | Read only | standard | CAMP-002, SURFACE-007 |
+| `mango.data.import_plan` | `data:import` | Previews an audience import, writes nobody | standard | CONT-004, CONT-010, CONT-038, SURFACE-002 |
+| `mango.data.import_apply` | `data:import` | Writes a planned import, or takes it back | standard, sensitive, destructive | CONT-004, CONT-010, CONT-038, SURFACE-002 |
+| `mango.data.import_status` | `data:import` | Read only | standard | CONT-010, CONT-038, SURFACE-007 |
 
 <!-- Tool table generated from agent-surface.json. -->
 
@@ -120,6 +172,45 @@ For a [handover](newsletter-segments.md#hand-one-segment-to-another-agent),
 the sponsoring owner chooses a second agent’s proposal in Settings.
 Include the current `handover_id` in preview, edit and private draft calls.
 The handover cannot schedule or retire anything.
+
+## Tag people in Mango
+
+Use `mango.contacts.tag` with `contacts:tag` to add tags, take tags off, or
+both, for up to 5,000 people a call. No earlier grant includes this scope.
+
+```json
+{"name":"mango.contacts.tag","arguments":{
+  "emails":["reader@example.test","guest@example.test"],
+  "add":["market-day"],"remove":["prospect"],
+  "idempotency_key":"..."
+}}
+```
+
+Pass the addresses you hold in `emails`, or the newsletter or a saved segment
+from `mango.audiences.list` as `audience_id` to tag everyone in it now.
+Everyone changes together or nobody does. The answer never repeats an address:
+
+| Field | Meaning |
+| --- | --- |
+| `people` | People in Mango this call was about |
+| `tags` | For each tag, how many `changed` and how many were `already_so` |
+| `not_in_mango` | How many usable addresses Mango does not hold. It adds nobody and never says which. `null` with `audience_id` |
+| `unusable_rows` | Row numbers, counted from 1, of empty, invalid and repeated addresses. The other rows still count |
+
+A tag is never consent. Nobody's status, evidence, topics or flows change and
+nothing is mailed. A tag set here sits over imported and synced tags. One you
+take off stays off when an import or a connected tool brings it again, until
+you add it with this tool or staff add it in **Audience**.
+
+To undo, call again with `add` and `remove` swapped. People counted in
+`already_so` would change too. Count the people behind a tag with
+`mango.segments.preview`, using the same spelling and capitals.
+
+Policy sees this as `standard` with the number of people found in Mango. While
+a call waits for approval, Mango keeps contact IDs instead of the addresses.
+An approval changes the people found when you asked, even if the segment has
+changed since. The activity log names the agent, the owner it acts for, the
+tags and the counts.
 
 ## Check one known subscriber
 

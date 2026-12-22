@@ -20,6 +20,10 @@ Up to 10 files, 10 MB in total, and 50,000 rows per review. Files must end in `.
 4. Press **Preview import**. Nothing is imported yet. You see counts for created, updated, rejected, unsubscribed and suppressed rows, plus a row-by-row table with warnings.
 5. Press **Start import**.
 
+## When your agent imports
+
+An agent you gave the `data:import` permission can preview, start, read back and undo an import of the same files. It cannot answer for consent. Open **Audience**, then **Import contacts**: **Prepared by your agent** shows what it read and asks you the consent questions once for each group. Press **Save answers for your agent** and ask it to go on. **Not sure**, or no answer, keeps those people not subscribed. The import then appears under **Imports**, where you can undo it. The agent sees counts, reasons and row numbers, never addresses. See [Import an audience](./agents.md#import-an-audience).
+
 ## How consent is kept
 
 For generic CSVs, a row becomes **subscribed** only if it carries an original opt-in time, a confirmation time and all six consent fields. Rows missing this evidence import as **non-subscribed** with a warning. A confirmation time before the opt-in time rejects the row. Times without a time zone are read as UTC. See the [move-in guide](./moving-in.md) for the attestation steps for supported provider exports.

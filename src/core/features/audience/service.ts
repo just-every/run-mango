@@ -44,7 +44,7 @@ export type AudienceDependencies = {
     link(contactId: string, requestUrl?: URL): Promise<string | undefined>;
     deliverForConfirmation(evidenceId: string): Promise<void>;
   };
-  store: Pick<ReturnType<typeof createStoreService>, 'freshness' | 'ingestSuccessfulCommerceBatch' | 'recordCommerceSyncFailure' | 'sourceActivities' | 'sourceRecords' | 'moveSourceData'>;
+  store: Pick<ReturnType<typeof createStoreService>, 'freshness' | 'ingestSuccessfulCommerceBatch' | 'recordCommerceSyncFailure' | 'sourceActivities' | 'sourceRecords' | 'sourceRecordsOf' | 'sourceActivitiesOf' | 'moveSourceData'>;
   moveLifecycleData(mergedContactId: string, survivorContactId: string): Promise<void>;
 };
 
@@ -114,7 +114,7 @@ export function createAudienceService(
   }
 
   const eligibility = dependencies
-    ? createAudienceEligibility(repository, dependencies.store, async (channel, destination) => repository.hasDestinationSuppression(await hashDestination(destination), channel))
+    ? createAudienceEligibility(repository, dependencies.store, hashDestination)
     : undefined;
 
   async function hashDestination(destination: string) {
@@ -728,6 +728,9 @@ export function createAudienceService(
     },
     recheckHandoffEligibility(input: Parameters<NonNullable<typeof eligibility>['recheckHandoffEligibility']>[0]) {
       return requiredDependencies() && eligibility!.recheckHandoffEligibility(input);
+    },
+    recheckCandidates(input: Parameters<NonNullable<typeof eligibility>['recheckCandidates']>[0]) {
+      return requiredDependencies() && eligibility!.recheckCandidates(input);
     },
 
     resolveFrozenCandidates(input: Parameters<NonNullable<typeof eligibility>['resolveFrozenCandidates']>[0]) {

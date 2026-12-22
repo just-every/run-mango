@@ -4,6 +4,7 @@ import { createSyncRunRepository } from './sync-run-repository';
 import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 
 import type { Database } from '@/core/platform/db/client';
+import { among, byContact } from '@/core/shared/by-contact';
 
 import {
   commerceSourceCapabilities,
@@ -118,20 +119,12 @@ export function createStoreRepository(database: Database) {
         .then((rows) => Number(rows[0]?.count ?? 0));
     },
 
-    listSourceActivities(contactId: string) {
-      return database
-        .select()
-        .from(sourceActivities)
-        .where(eq(sourceActivities.contactId, contactId))
-        .orderBy(desc(sourceActivities.occurredAt));
+    async sourceActivitiesOf(contactIds: string[]) {
+      return byContact(await database.select().from(sourceActivities).where(among(sourceActivities.contactId, contactIds)).orderBy(desc(sourceActivities.occurredAt)));
     },
 
-    listSourceRecords(contactId: string) {
-      return database
-        .select()
-        .from(sourceRecords)
-        .where(eq(sourceRecords.contactId, contactId))
-        .orderBy(desc(sourceRecords.occurredAt));
+    async sourceRecordsOf(contactIds: string[]) {
+      return byContact(await database.select().from(sourceRecords).where(among(sourceRecords.contactId, contactIds)).orderBy(desc(sourceRecords.occurredAt)));
     },
 
     async moveSourceData(mergedContactId: string, survivorContactId: string) {

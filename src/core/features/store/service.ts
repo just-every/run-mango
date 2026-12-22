@@ -206,12 +206,14 @@ export function createStoreService(repository: ReturnType<typeof createStoreRepo
       }
     },
 
-    sourceActivities(contactId: string) {
-      return repository.listSourceActivities(contactId);
+    sourceActivitiesOf: repository.sourceActivitiesOf,
+    async sourceActivities(contactId: string) {
+      return (await repository.sourceActivitiesOf([contactId])).get(contactId) ?? [];
     },
 
-    sourceRecords(contactId: string) {
-      return repository.listSourceRecords(contactId);
+    sourceRecordsOf: repository.sourceRecordsOf,
+    async sourceRecords(contactId: string) {
+      return (await repository.sourceRecordsOf([contactId])).get(contactId) ?? [];
     },
 
     sourceRecord(provider: string, sourceType: CommerceSourceType, providerSourceId: string) {

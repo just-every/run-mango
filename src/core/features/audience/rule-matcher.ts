@@ -13,13 +13,13 @@ type Store=Pick<ReturnType<typeof createStoreService>,'sourceRecords'|'sourceAct
 const dayMs=86_400_000;
 type ChannelEvidence={destination:string;consents:Array<{category:string;brandOrLegalSender:string}>}|undefined;
 
-/** Caches only within one review/handoff; no membership survives a fact change. */
+/** Holds rows only within one review/handoff, for the contact it is on; no membership survives a fact change. */
 export function createRuleMatcher(repository:Repository,store:Store,now:Date,channelEvidence:(id:string,channel:'email'|'sms')=>Promise<ChannelEvidence>,campaignId?:string,campaign?:PreferenceCampaign) {
-  const sourceCache=new Map<string,ReturnType<Store['sourceRecords']>>();
-  const activityCache=new Map<string,ReturnType<Store['sourceActivities']>>();
+  let current:{id?:string;records?:ReturnType<Store['sourceRecords']>;activities?:ReturnType<Store['sourceActivities']>}={};
   let rfm:ReturnType<Repository['segmentRfm']>|undefined;
-  function records(id:string) {if(!sourceCache.has(id))sourceCache.set(id,store.sourceRecords(id));return sourceCache.get(id)!;}
-  function activities(id:string) {if(!activityCache.has(id))activityCache.set(id,store.sourceActivities(id));return activityCache.get(id)!;}
+  function heldFor(id:string) {if(current.id!==id)current={id};return current;}
+  function records(id:string) {return heldFor(id).records??=store.sourceRecords(id);}
+  function activities(id:string) {return heldFor(id).activities??=store.sourceActivities(id);}
   async function contactValue(id:string,p:AudiencePredicate,contact:Record<string,unknown>) {
     if(p.field==='property'||p.field==='tags') {
       const profile=await repository.segmentProfile(id);

@@ -14,7 +14,7 @@ See [Importing contacts](./importing-contacts.md) for limits, evidence requireme
 
 ## Move from Mailchimp
 
-Follow this order to move a whole company, whether a person or an agent does the work. An agent prepares, checks and explains. Signing in to Mailchimp, answering for consent, entering the Mailchimp key, DNS records and pressing **Start import** are the owner's. Mango offers no agent tool for the import itself.
+Follow this order to move a whole company, whether a person or an agent does the work. An agent with the `data:import` permission can [import the audience files itself](./agents.md#import-an-audience). Signing in to Mailchimp, answering for consent, entering the Mailchimp key, DNS records and importing the account export ZIP are the owner's.
 
 ### Ask the owner once
 
@@ -43,7 +43,7 @@ Add the doubtful file to **every** later import as well. Without it, the subscri
 - **Phones** stay a profile field unless they are in international form and belong to one person. They never carry SMS permission.
 - **Dormancy.** These files hold no opens or clicks. The no-history window therefore starts when the import finishes, and old sign-up dates do not make people dormant.
 
-Preview shows every count and rejected row before anything is written. More than 100 rows are written in small steps. Keep the page open until the import says it is complete: 9,000 contacts take several minutes.
+Preview shows every count and rejected row before anything is written. More than 100 rows are written in small steps. Keep the page open until the import says it is complete: 9,000 contacts take several minutes. When an agent imports, the owner only answers for consent: the same page shows what the agent prepared and asks the same questions.
 
 ### Bring the letters and templates
 

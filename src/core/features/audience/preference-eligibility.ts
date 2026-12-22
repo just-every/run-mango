@@ -10,15 +10,10 @@ export type PreferenceRestriction = {
 
 const restrictions = `SELECT p.contact_id AS contactId, p.paused_until AS pausedUntil, p.email_interval_days AS emailIntervalDays,
   EXISTS (SELECT 1 FROM subscriber_topic_opt_outs t WHERE t.contact_id=p.contact_id AND t.sender=? AND t.topic=?) AS topicUnsubscribed
-  FROM subscriber_preferences p`;
+  FROM subscriber_preferences p WHERE p.contact_id IN (SELECT value FROM json_each(?))`;
 
-export function readPreferenceRestriction(db: D1Database, contactId: string, campaign?: PreferenceCampaign) {
-  return db.prepare(`${restrictions} WHERE p.contact_id=?`)
-    .bind(campaign?.senderName ?? null, campaign?.messageCategory ?? null, contactId).first<PreferenceRestriction>();
-}
-
-export async function readPreferenceRestrictions(db: D1Database, campaign?: PreferenceCampaign) {
-  const { results } = await db.prepare(restrictions).bind(campaign?.senderName ?? null, campaign?.messageCategory ?? null)
+export async function readPreferenceRestrictions(db: D1Database, contactIds: string[], campaign?: PreferenceCampaign) {
+  const { results } = await db.prepare(restrictions).bind(campaign?.senderName ?? null, campaign?.messageCategory ?? null, JSON.stringify(contactIds))
     .all<PreferenceRestriction & { contactId: string }>();
   return new Map(results.map(row => [row.contactId, row]));
 }

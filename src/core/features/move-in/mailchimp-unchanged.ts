@@ -15,7 +15,7 @@ export function unchangedMailchimpRow(state: ImportState, contactId: string, row
   const [contact] = tables.contacts;
   const profile = tables.contact_history.filter(item => item.kind === 'incumbent-profile')
     .sort((a, b) => Number(a.occurred_at) - Number(b.occurred_at) || String(a.id).localeCompare(String(b.id))).at(-1);
-  if (profile?.detail !== sourceProfile(row) || contact.email_status !== row.status) return false;
+  if (profile?.detail !== sourceProfile(row) || contact.email_status !== row.status && !row.unconfirmed?.email) return false;
   if (row.displayName && row.displayName !== contact.display_name) return false;
   if (row.phone && !tables.contact_phones.some(item => item.phone_e164 === row.phone)) return false;
   if (Object.keys(row.propertyColumns ?? {}).length) return false;

@@ -45,62 +45,57 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
       }
     }
     if(frequencyExcluded.size) exclusionCounts.set('frequency-window',frequencyExcluded.size);
-    // Bound concurrent rechecks, then consume them in the original candidate /
-    // channel order so exclusions and failure precedence remain deterministic.
-    for (let offset = 0; offset < audience.candidates.length; offset += 8) {
-      const group = audience.candidates.slice(offset, offset + 8);
-      const rechecks = await Promise.allSettled(group.flatMap(candidate => selectedChannels
+    // Consume the rechecks in the original candidate / channel order.
+    const rechecks = await runtime.audience.recheckCandidates({
+      campaignId: input.campaignId,
+      dormancyPolicyJson:input.dormancyPolicyJson,
+      preferenceCampaign,
+      sourceTypes: parsedRules.sourceTypes,
+      productIds,
+      inclusionRule:parsedRules.inclusion,
+      exclusionRules:parsedRules.exclusions,
+      now:audience.asOf,
+      recipients: audience.candidates.flatMap(candidate => selectedChannels
         .filter(channel => candidate.channels[channel])
-        .map(channel => runtime.audience.recheckHandoffEligibility({
-          restrictionsRead: true,
-          campaignId: input.campaignId,
-          dormancyPolicyJson:input.dormancyPolicyJson,
-          preferenceCampaign,
+        .map(channel => ({
           contactId: candidate.contactId,
           channel,
-          sourceTypes: parsedRules.sourceTypes,
-          productIds,
-          inclusionRule:parsedRules.inclusion,
-          exclusionRules:parsedRules.exclusions,
-          now:audience.asOf,
           ...history.get(`${candidate.contactId}:${channel}`),
           frequencyWindowMs: marketingFrequencyWindowMs(channel,runtime.platform.config),
-        }))));
-      let recheckIndex = 0;
-      for (const candidate of group) {
-        const contactReasons = new Set<string>();
-        const channels: FrozenCandidate['channels'] = {};
-        for (const channel of selectedChannels) {
-          const frozenChannel = candidate.channels[channel];
-          if (!frozenChannel) continue;
-          const recheck = rechecks[recheckIndex++];
-          if (recheck.status === 'rejected') throw recheck.reason;
-          const eligibility = recheck.value;
-          if (eligibility.eligible && eligibility.contact.destination === frozenChannel.destination) {
-            channels[channel] = channel === 'email' && input.recipientLocal ? {
-              ...frozenChannel,
-              timeZone: eligibility.contact.timeZone,
-              timeZoneEvidenceAt: eligibility.contact.timeZoneEvidenceAt,
-              timeZoneEvidenceSource: eligibility.contact.timeZoneEvidenceSource,
-            } : frozenChannel;
-            personalisations.set(`${candidate.contactId}:${channel}`,eligibility.contact.personalisation??{});
-            continue;
-          }
-          const reason = eligibility.eligible ? 'destination-changed' : eligibility.reason;
-          if(reason!=='frequency-window')contactReasons.add(reason);
-          if (reason.startsWith('source-')) blockingEligibility.add(reason);
+        }))),
+    });
+    let recheckIndex = 0;
+    for (const candidate of audience.candidates) {
+      const contactReasons = new Set<string>();
+      const channels: FrozenCandidate['channels'] = {};
+      for (const channel of selectedChannels) {
+        const frozenChannel = candidate.channels[channel];
+        if (!frozenChannel) continue;
+        const eligibility = rechecks[recheckIndex++];
+        if (eligibility.eligible && eligibility.contact.destination === frozenChannel.destination) {
+          channels[channel] = channel === 'email' && input.recipientLocal ? {
+            ...frozenChannel,
+            timeZone: eligibility.contact.timeZone,
+            timeZoneEvidenceAt: eligibility.contact.timeZoneEvidenceAt,
+            timeZoneEvidenceSource: eligibility.contact.timeZoneEvidenceSource,
+          } : frozenChannel;
+          personalisations.set(`${candidate.contactId}:${channel}`,eligibility.contact.personalisation??{});
+          continue;
         }
-        for (const reason of contactReasons) exclusionCounts.set(reason, (exclusionCounts.get(reason) ?? 0) + 1);
-        if (Object.keys(channels).length) candidates.push({ ...candidate, channels });
-        else if (!contactReasons.size) {
-          const clear = selectedChannels.filter(channel=>candidate.channels[channel]).map(channel=>{
-            const {lastMarketingAt,unresolvedHandoff}=history.get(`${candidate.contactId}:${channel}`)??{};
-            return unresolvedHandoff||!lastMarketingAt?Infinity:lastMarketingAt.getTime()+marketingFrequencyWindowMs(channel,runtime.platform.config);
-          });
-          const clearAt=Math.min(...clear);
-          if(Number.isFinite(clearAt)){frequencyHeld.count++;frequencyHeld.clearAt=Math.max(frequencyHeld.clearAt,clearAt);}
-          else frequencyHeld.unresolved++;
-        }
+        const reason = eligibility.eligible ? 'destination-changed' : eligibility.reason;
+        if(reason!=='frequency-window')contactReasons.add(reason);
+        if (reason.startsWith('source-')) blockingEligibility.add(reason);
+      }
+      for (const reason of contactReasons) exclusionCounts.set(reason, (exclusionCounts.get(reason) ?? 0) + 1);
+      if (Object.keys(channels).length) candidates.push({ ...candidate, channels });
+      else if (!contactReasons.size) {
+        const clear = selectedChannels.filter(channel=>candidate.channels[channel]).map(channel=>{
+          const {lastMarketingAt,unresolvedHandoff}=history.get(`${candidate.contactId}:${channel}`)??{};
+          return unresolvedHandoff||!lastMarketingAt?Infinity:lastMarketingAt.getTime()+marketingFrequencyWindowMs(channel,runtime.platform.config);
+        });
+        const clearAt=Math.min(...clear);
+        if(Number.isFinite(clearAt)){frequencyHeld.count++;frequencyHeld.clearAt=Math.max(frequencyHeld.clearAt,clearAt);}
+        else frequencyHeld.unresolved++;
       }
     }
   }

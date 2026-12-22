@@ -4,6 +4,7 @@ import { createStoreService } from '@/core/features/store/service';
 import { sha256 } from '@/core/shared/ids';
 import type { Platform } from '@/core/shared/platform';
 import { audienceRuleFreshness, readAudienceRules } from './audience-rule-sources';
+import { contactSet } from './contact-set';
 import { selectedChannel } from './eligibility';
 import { createAudienceRepository } from './repository';
 import { createRuleMatcher } from './rule-matcher';
@@ -21,11 +22,13 @@ export function createSegmentEvaluator(platform: Platform, now: Date) {
       const rules = await readAudienceRules(repository, segment.inclusionRuleJson, segment.exclusionRulesJson);
       if (!rules.ok) return { status: 'unavailable' as const, detail: rules.detail };
       const { inclusion, exclusions } = rules;
-      const matcher = createRuleMatcher(repository, store, now, (id, channel) => selectedChannel(
-        repository, id, channel, now,
-        async (kind, destination) => repository.hasDestinationSuppression(await sha256(`${platform.config.contactHashSalt}:${destination}`), kind),
+      type Reads = Pick<ReturnType<typeof contactSet<typeof store>>, 'repository' | 'store'>;
+      const matcherFor = (reads: Reads) => createRuleMatcher(reads.repository, reads.store, now, (id, channel) => selectedChannel(
+        reads.repository, id, channel, now,
+        async (kind, destination) => reads.repository.hasDestinationSuppression(await sha256(`${platform.config.contactHashSalt}:${destination}`), kind),
       ));
-      const campaignIssue = await matcher.campaignRuleIssue(inclusion, exclusions);
+      const single = matcherFor({ repository, store });
+      const campaignIssue = await single.campaignRuleIssue(inclusion, exclusions);
       if (campaignIssue) return { status: 'unavailable' as const, detail: campaignIssue };
       const issues = await audienceRuleFreshness(repository, store, rules, now);
       if (issues.length) {
@@ -37,7 +40,7 @@ export function createSegmentEvaluator(platform: Platform, now: Date) {
         return { status: 'unavailable' as const, detail };
       }
 
-      async function matches(contact: Contact) {
+      async function matches(contact: Contact, matcher = single) {
         if (contact.mergeLock || !await matcher.groupMatches(contact.id, inclusion, contact)) return false;
         for (const rule of exclusions) {
           if (await matcher.predicateMatches(contact.id, rule.predicate, contact)) return false;
@@ -46,11 +49,12 @@ export function createSegmentEvaluator(platform: Platform, now: Date) {
       }
       return {
         status: 'available' as const,
-        matches,
+        matches: (contact: Contact) => matches(contact),
         async members() {
-          const members: Contact[] = [];
-          for (const contact of await repository.listContacts()) {
-            if (await matches(contact)) members.push(contact);
+          const members: Contact[] = [], contacts = await repository.listContacts();
+          const matcher = matcherFor(contactSet(repository, store, contacts.map(contact => contact.id)));
+          for (const contact of contacts) {
+            if (await matches(contact, matcher)) members.push(contact);
           }
           return members;
         },

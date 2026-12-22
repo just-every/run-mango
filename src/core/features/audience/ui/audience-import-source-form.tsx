@@ -1,11 +1,11 @@
 import { brevoColumnCanMap, isBrevoPreset } from '@/core/features/move-in/brevo-contacts';
 import { Field, ValidationForm } from '@/core/app/client/ui/validation-form';
-import { BodyText } from '@/core/features/site/BodyText';
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { maxContactImportRows } from '../import-limits';
 import { archiveLimits } from '@/core/features/move-in/archive-limits';
 import { klaviyoConsentFields, klaviyoListPreset } from '../../move-in/klaviyo-list';
 
+import { ImportConsentFields } from './import-consent-fields';
 import type { ImportConsent, ImportField, ImportPreset, ImportPreview } from './audience-import-types';
 
 export type SelectedImportFile = {
@@ -210,37 +210,7 @@ export function AudienceImportSourceForm({
           </div>
         </div>
         <p className="muted-copy">These must match what each person saw when they opted in.</p>
-        <div className="audience-import-consent-grid">
-          <label>
-            <span>Brand or legal sender</span>
-            <input value={consent.brandOrLegalSender} onChange={(event) => onConsentChange('brandOrLegalSender', event.currentTarget.value)} autoComplete="organization" disabled={busy} />
-          </label>
-          <label>
-            <span>Message category</span>
-            <select aria-label="Message category" value={consent.messageCategory} onChange={(event) => onConsentChange('messageCategory', event.currentTarget.value)} disabled={busy} aria-describedby="import-category-help">
-              <option value="">Choose the original consent category</option>
-              {messageCategories.map(category => <option key={category} value={category}>{category}</option>)}
-            </select>
-            <small id="import-category-help">Choose the category people agreed to receive. It must exactly match the draft’s Consent message category. These categories come from this Mango’s drafts and consent records; newsletter is used by its signup form. To add a category, save it in a draft first.</small>
-          </label>
-          <label>
-            <span>Disclosed frequency</span>
-            <input value={consent.frequencyDisclosure} onChange={(event) => onConsentChange('frequencyDisclosure', event.currentTarget.value)} disabled={busy} />
-          </label>
-          <label>
-            <span>Destination jurisdiction</span>
-            <input value={consent.destinationJurisdiction} onChange={(event) => onConsentChange('destinationJurisdiction', event.currentTarget.value)} autoComplete="country-name" disabled={busy} />
-          </label>
-          <label>
-            <span>Consent version</span>
-            <input value={consent.consentVersion} onChange={(event) => onConsentChange('consentVersion', event.currentTarget.value)} disabled={busy} />
-          </label>
-          <label className="audience-import-consent-grid__wide">
-            <span>Original consent text</span>
-            <textarea rows={3} value={consent.consentText} onChange={(event) => onConsentChange('consentText', event.currentTarget.value)} disabled={busy} />
-            <small><BodyText text="Enter the disclosure that was shown at the time of opt-in." /></small>
-          </label>
-        </div>
+        <ImportConsentFields consent={consent} categories={messageCategories} disabled={busy} onChange={onConsentChange} />
       </section>
 
       <div className="audience-import-preview-action">

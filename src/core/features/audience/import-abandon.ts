@@ -3,10 +3,33 @@ import type { ImportJob } from '@/vendor/base/import-kit/src/types';
 import { audienceStreamActions, isAudienceStream } from './import-stream';
 import { unfinished } from './import-hold';
 import { keepChangedContacts, keptAction } from './import-keep';
-import { audienceImportActor } from './import-authority';
+import { audienceImportActor, audienceImportActorType } from './import-authority';
 
 const action = 'import.abandoned';
 const conflicts = /\b(NATIVE_EDIT_CONFLICT|IMPORT_ATOMIC_GUARD|TARGET_REVISION_CONFLICT)\b/;
+
+/** One reversal step that keeps every contact a person changed since the import wrote it. */
+async function reverseKeeping(db: D1Database, salt: string, id: string, stream: boolean, context: D1ImportContext, read: () => Promise<ImportJob>): Promise<ImportJob> {
+  // The first step records the reversal intent; a person's change in its batch is kept on the
+  // retry, and one made while a step runs is kept on the next.
+  for (let attempt = 0; ; attempt++) {
+    if (!(await keepChangedContacts(db, salt, id, stream, context)).ready) return read();
+    try {
+      return stream ? await audienceStreamActions.undo(id, context) : await rollbackD1Import(id, context);
+    } catch (error) {
+      if (attempt >= 2 || !(error instanceof Error && conflicts.test(error.message))) throw error;
+    }
+  }
+}
+
+/** Takes an agent's import back, finished or not. Unlike the owner's Undo, which refuses a finished
+ * import whole when a person changed one contact, it keeps that person as they are now (somebody who
+ * unsubscribed stays, unsubscribed) and takes everybody else back. */
+export async function takeBackImport(db: D1Database, salt: string, id: string, input: D1ImportContext): Promise<ImportJob> {
+  const context = d1RequestContext(input), read = () => audienceStreamActions.read(id, context), before = await read();
+  if (before.state === 'applying' || await abandoned(db, id)) return abandonImport(db, salt, id, input);
+  return reverseKeeping(context.storage.database as unknown as D1Database, salt, id, true, context, read);
+}
 
 /** Abandon an import stopped partway, and continue it: the import kit rolls back exactly what it
  * wrote. A contact that existed before gets its earlier snapshot back, a contact it created is
@@ -23,23 +46,14 @@ export async function abandonImport(db: D1Database, salt: string, id: string, in
   const stopped = stream ? before.state === 'applying' : unfinished.includes(before.state);
   if (!stopped && !await abandoned(db, id)) throw new Error(before.state === 'completed' ? 'ABANDON_REQUIRES_UNFINISHED_IMPORT' : 'IMPORT_NOT_ABANDONABLE');
   try {
-    // The first step records the reversal intent; a person's change in its batch is kept on the
-    // retry, and one made while a step runs is kept on the next.
-    for (let attempt = 0; ; attempt++) {
-      if (!(await keepChangedContacts(reads, salt, id, stream, context)).ready) return await read();
-      try {
-        return stream ? await audienceStreamActions.undo(id, context) : await rollbackD1Import(id, context);
-      } catch (error) {
-        if (attempt >= 2 || !(error instanceof Error && conflicts.test(error.message))) throw error;
-      }
-    }
+    return await reverseKeeping(reads, salt, id, stream, context, read);
   } finally {
     const after = await read().catch(() => undefined);
     if (stopped && after && ['rolling_back', 'rolled_back', 'undoing', 'undone'].includes(after.state)) {
       const now = Date.now();
       await db.prepare(`INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)
-        VALUES(?,?,'audience-import',?,?,'operator',?,?,?,?) ON CONFLICT(operation_key) DO NOTHING`)
-        .bind(crypto.randomUUID(), `${action}:${id}`, id, action, audienceImportActor(context), JSON.stringify({ written: before.checkpoint, total: before.total }), now, now).run();
+        VALUES(?,?,'audience-import',?,?,?,?,?,?,?) ON CONFLICT(operation_key) DO NOTHING`)
+        .bind(crypto.randomUUID(), `${action}:${id}`, id, action, audienceImportActorType(context), audienceImportActor(context), JSON.stringify({ written: before.checkpoint, total: before.total }), now, now).run();
     }
   }
 }

@@ -65,6 +65,25 @@ export type EligibilityResult =
       };
     };
 
+type EligibilityRecheck = {
+  campaignId?: string;
+  dormancyPolicyJson?:string;
+  preferenceCampaign?: { messageCategory: string; senderName: string };
+  sourceTypes: string[];
+  productId?: string;
+  productIds?: string[];
+  inclusionRule?: InclusionRule;
+  exclusionRules?: ExclusionRule[];
+  now: Date;
+};
+type RecheckRecipient = {
+  contactId: string;
+  channel: Channel;
+  lastMarketingAt?: Date;
+  unresolvedHandoff?: boolean;
+  frequencyWindowMs: number;
+};
+
 export interface LifecycleAudience {
   resolveFrozenCandidates(input: {
     campaignId?: string;
@@ -87,24 +106,10 @@ export interface LifecycleAudience {
       }
     | { status: 'stale' | 'unavailable'; sourceTypes: string[]; detail: string; sourceIssues?: Array<{sourceType: string; reason: string}>; observedExclusions?: Array<{reason:string;count:number}> }
   >;
-  recheckHandoffEligibility(input: {
-    /** The same evaluation already read the previous product's restrictions for its whole audience. */
-    restrictionsRead?: boolean;
-    campaignId?: string;
-    dormancyPolicyJson?:string;
-    preferenceCampaign?: { messageCategory: string; senderName: string };
-    contactId: string;
-    channel: Channel;
-    sourceTypes: string[];
-    productId?: string;
-    productIds?: string[];
-    inclusionRule?: InclusionRule;
-    exclusionRules?: ExclusionRule[];
-    now: Date;
-    lastMarketingAt?: Date;
-    unresolvedHandoff?: boolean;
-    frequencyWindowMs: number;
-  }): Promise<EligibilityResult>;
+  recheckHandoffEligibility(input: EligibilityRecheck & RecheckRecipient): Promise<EligibilityResult>;
+  /** The same recheck for a whole audience, in the order given. resolveFrozenCandidates has already read
+   * the previous product's restrictions for it. */
+  recheckCandidates(input: EligibilityRecheck & { recipients: RecheckRecipient[] }): Promise<EligibilityResult[]>;
   recordProviderSuppression(input: {
     destination: string;
     channel: Channel;

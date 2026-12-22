@@ -1,4 +1,5 @@
-import { brevoAttestationVersion, brevoCompletionKey, mailchimpAttestationVersion, mailchimpCompletionKey } from '../move-in/brevo-completion';
+import { createContactFacts } from './contact-facts';
+import { singleContactReads } from './contact-set';
 import { mergePreferenceStatements } from './preference-eligibility';
 import {preparePropertyMerge} from './properties/merge';
 import {settleMergeStatus} from './merge-status';
@@ -76,8 +77,11 @@ export function createAudienceRepository(database: Database) {
       sql`${statusColumn} != 'suppressed'`, or(sql`${statusColumn} != 'unsubscribed'`, lt(statusAtColumn, occurredAt))));
   }
 
+  const contactFacts = createContactFacts(database), segmentFacts = createSegmentFacts(database.$client);
   return {
-    ...createSegmentFacts(database.$client),
+    contactFacts,
+    ...singleContactReads(contactFacts, segmentFacts.segmentPropertyDefinitions),
+    ...segmentFacts,
     activeHoldout: (now: Date) => activeHoldout(database.$client, now),
     mergedIntoContact: (contactId: string, since: number) => mergedIntoContact(database.$client, contactId, since),
     mergeSourcesBySurvivor: (since: number) => mergeSourcesBySurvivor(database.$client, since),
@@ -100,10 +104,6 @@ export function createAudienceRepository(database: Database) {
       const emailMatch = exact ? sql`lower(a.email) = ${email}` : sql`instr(lower(a.email), ${email}) > 0`;
       const phoneMatch = exact ? sql`p.phone_e164 = ${phone}` : sql`instr(p.phone_e164, ${phone}) > 0`;
       return database.select().from(contacts).where(sql`EXISTS (SELECT 1 FROM contact_email_addresses a WHERE a.contact_id = ${contacts.id} AND ${emailMatch}) OR EXISTS (SELECT 1 FROM contact_phones p WHERE p.contact_id=${contacts.id} AND ${phoneMatch})`).orderBy(asc(contacts.displayName)).limit(30);
-    },
-
-    getContact(id: string) {
-      return database.select().from(contacts).where(eq(contacts.id, id)).then((rows) => rows[0]);
     },
 
     findMerge(id: string) {
@@ -137,14 +137,6 @@ export function createAudienceRepository(database: Database) {
       if (fence) await fencedInsert(database, contactPhones, values, fence, {target: [], update: []});
       else await database.insert(contactPhones).values(values).onConflictDoNothing();
       return contactForPhone(values.phoneE164);
-    },
-
-    listEmails(contactId: string) {
-      return database.select().from(contactEmailAddresses).where(eq(contactEmailAddresses.contactId, contactId));
-    },
-
-    listPhones(contactId: string) {
-      return database.select().from(contactPhones).where(eq(contactPhones.contactId, contactId));
     },
 
     async destinationStatus(channel: Channel, destination: string) {
@@ -216,44 +208,6 @@ export function createAudienceRepository(database: Database) {
       const row=await database.$client.prepare('SELECT generation FROM audience_source_authority WHERE id=1').first<{generation:number}>();
       if(!row) throw new Error('Audience source authority is missing.');
       return row.generation;
-    },
-
-    async lastQualifyingActivity(contactId: string, now: Date) {
-      const row = await database.$client.prepare(`SELECT MAX(at) at FROM (
-        SELECT CASE WHEN e.confirmed_at<=? THEN e.confirmed_at
-          WHEN l.time_quality IN ('OPTIN_TIME','CONFIRM_TIME') AND a.revoked_at IS NULL AND l.evidence_at<=? THEN l.evidence_at END at
-        FROM consent_evidence e LEFT JOIN incumbent_consent_links l ON l.id=e.id LEFT JOIN consent_attestations a ON a.id=l.attestation_id WHERE e.contact_id=?
-        UNION ALL SELECT occurred_at FROM contact_history WHERE contact_id=? AND kind IN ('consent-captured','consent-confirmed','opt-out') AND occurred_at<=?
-        UNION ALL SELECT c.occurred_at FROM link_click_facts c JOIN recipient_steps r ON r.id=c.recipient_step_id WHERE r.contact_id=? AND c.automated=0 AND c.occurred_at<=?
-        UNION ALL SELECT f.occurred_at FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=? AND f.kind='click' AND f.occurred_at<=? AND a.state='applied'
-        UNION ALL SELECT purchased_at FROM commerce_orders WHERE contact_id=? AND qualifying=1 AND purchased_at<=?
-      )`).bind(now.getTime(),now.getTime(),contactId,contactId,now.getTime(),contactId,now.getTime(),contactId,now.getTime(),contactId,now.getTime()).first<{at:number|null}>();
-      return row?.at == null ? undefined : new Date(row.at);
-    },
-
-    async importedHistoryWindow(contactId:string,now:Date,cutoff:number) {
-      // A Brevo or Mailchimp audience export carries no engagement history. Completion starts the
-      // grace window without treating the export timestamp as contact activity.
-      const coverage=await database.$client.prepare(`SELECT min(started) started, max(has_history) hasHistory FROM (
-        SELECT a.applied_at AS started, h.has_history FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id
-        WHERE h.contact_id=?1 AND a.state='applied' AND a.applied_at<=?2
-        UNION ALL
-        SELECT completion.occurred_at, 0 FROM consent_evidence e
-        JOIN incumbent_consent_links l ON l.id=e.id JOIN consent_attestations a ON a.id=l.attestation_id
-        JOIN lifecycle_audit_entries completion ON completion.operation_key=(CASE a.wording_version WHEN ?4 THEN ?3 WHEN ?6 THEN ?5 END) || substr(a.archive_id,5)
-        WHERE e.contact_id=?1 AND completion.occurred_at<=?2
-      )`).bind(contactId,now.getTime(),brevoCompletionKey,brevoAttestationVersion,mailchimpCompletionKey,mailchimpAttestationVersion).first<{started:number|null;hasHistory:number|null}>();
-      const opens=await database.$client.prepare(`SELECT 1 FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=? AND a.state='applied' AND f.kind='open' AND f.occurred_at>=? AND f.occurred_at<=? LIMIT 1`)
-        .bind(contactId,cutoff,now.getTime()).first();
-      return {noHistory:coverage?.started!=null&&!coverage.hasHistory&&coverage.started>cutoff,importedOpens:Boolean(opens)};
-    },
-
-    async listConsent(contactId: string) {
-      const [evidence,links]=await Promise.all([
-        database.select().from(consentEvidence).where(eq(consentEvidence.contactId, contactId)).orderBy(desc(consentEvidence.occurredAt)),
-        database.$client.prepare('SELECT l.id,l.attestation_id,l.evidence_at,l.time_quality,a.revoked_at FROM incumbent_consent_links l JOIN consent_attestations a ON a.id=l.attestation_id WHERE l.contact_id=?').bind(contactId).all<{id:string;attestation_id:string;evidence_at:number;time_quality:string;revoked_at:number|null}>(),
-      ]);
-      return evidence.map(row=>{const link=links.results.find(link=>link.id===row.id);return {...row,attestationId:link?.attestation_id,evidenceKind:link?'incumbent-held':undefined,timeQuality:link?.time_quality,incumbentAt:link&&link.revoked_at===null?new Date(link.evidence_at):undefined};});
     },
 
     async createConfirmation(values: typeof consentConfirmations.$inferInsert) {

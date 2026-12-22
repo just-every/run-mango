@@ -6,6 +6,7 @@ export function createLifecycleAudience(service: ReturnType<typeof createAudienc
   return {
     resolveFrozenCandidates: (input) => service.resolveFrozenCandidates(input),
     recheckHandoffEligibility: (input) => service.recheckHandoffEligibility(input),
+    recheckCandidates: (input) => service.recheckCandidates(input),
     async recordProviderSuppression(input) {
       await service.recordProviderSuppression(input);
     },
