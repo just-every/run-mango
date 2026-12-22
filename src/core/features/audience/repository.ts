@@ -2,6 +2,7 @@ import { brevoAttestationVersion, brevoCompletionKey } from '../move-in/brevo-co
 import { mergePreferenceStatements } from './preference-eligibility';
 import {preparePropertyMerge} from './properties/merge';
 import {settleMergeStatus} from './merge-status';
+import {mergeRecordStatements,mergeTagStatement} from './merge-records';
 import {recordManualSmsCapture} from './manual-sms-capture';
 import {manualEmailEligibility} from './manual-email-policy';
 import {createSegmentFacts} from './segment-facts';
@@ -622,7 +623,7 @@ export function createAudienceRepository(database: Database) {
         SELECT ${survivorContactId},consecutive_soft_bounces,${occurredAt.getTime()} FROM contact_bounce_states WHERE contact_id=${mergedContactId}
         ON CONFLICT(contact_id) DO UPDATE SET consecutive_soft_bounces=max(contact_bounce_states.consecutive_soft_bounces,excluded.consecutive_soft_bounces),updated_at=excluded.updated_at`);
       await database.delete(contactBounceStates).where(eq(contactBounceStates.contactId,mergedContactId));
-      await database.$client.batch(propertyMerge);
+      await database.$client.batch([mergeTagStatement(database.$client,survivorContactId,mergedContactId),...propertyMerge]);
       await database.insert(contactMerges).values({
         id: `${mergedContactId}_merged_${occurredAt.getTime()}`,
         survivorContactId,
@@ -634,6 +635,7 @@ export function createAudienceRepository(database: Database) {
       });
       await database.$client.batch([...mergePreferenceStatements(database.$client, survivorContactId, mergedContactId, occurredAt.getTime()),
         ...settleMergeStatus(database.$client,survivorContactId,mergedContactId,occurredAt.getTime()),
+        ...mergeRecordStatements(database.$client,survivorContactId,mergedContactId),
         database.$client.prepare('DELETE FROM contacts WHERE id=?').bind(mergedContactId)]);
     },
 

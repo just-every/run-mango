@@ -50,7 +50,8 @@ export function createPaidTier(db: D1Database, hasConsent?: (contactId: string) 
       return current ? readPaidState(event, current.priceId, lookup) : null;
     },
     /** Paid state and its application receipt commit together. A completed event
-     * is inert on replay, even after another event changes the subscription. */
+     * is inert on replay, even after another event changes the subscription.
+     * A contact merged while the event was read is replaced by its survivor. */
     async apply(event: StripeObject, snapshot: PaidSnapshot | null, contactId: string | null, receiptId: string) {
       const statements: D1PreparedStatement[] = [];
       if (snapshot) {
@@ -58,14 +59,14 @@ export function createPaidTier(db: D1Database, hasConsent?: (contactId: string) 
         const customer = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer?.id;
         if (typeof customer !== 'string') throw new Error('Stripe subscription customer is unavailable.');
         statements.push(db.prepare(`INSERT INTO paid_subscriptions(subscription_id,customer_id,contact_id,state,stripe_status,tax_amount,currency,state_event_id,state_at,read_started_at,created_at,updated_at)
-          SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM commerce_receipts WHERE id=? AND stripe_applied_at IS NULL)
+          SELECT ?,?,coalesce((SELECT survivor_contact_id FROM contact_merges WHERE merged_contact_id=?),?),?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM commerce_receipts WHERE id=? AND stripe_applied_at IS NULL)
           ON CONFLICT(subscription_id) DO UPDATE SET contact_id=coalesce(excluded.contact_id,paid_subscriptions.contact_id),
             state=excluded.state,stripe_status=excluded.stripe_status,tax_amount=coalesce(excluded.tax_amount,paid_subscriptions.tax_amount),
             currency=coalesce(excluded.currency,paid_subscriptions.currency),state_event_id=excluded.state_event_id,state_at=excluded.state_at,
             read_started_at=excluded.read_started_at,updated_at=excluded.updated_at
           WHERE excluded.read_started_at>paid_subscriptions.read_started_at
             OR (excluded.read_started_at=paid_subscriptions.read_started_at AND excluded.state<>'active')`)
-          .bind(subscription.id, customer, contactId, state, String(subscription.status ?? ''), tax, currency, event.id, readAt, readAt, Date.now(), Date.now(), receiptId));
+          .bind(subscription.id, customer, contactId, contactId, state, String(subscription.status ?? ''), tax, currency, event.id, readAt, readAt, Date.now(), Date.now(), receiptId));
       }
       statements.push(db.prepare('UPDATE commerce_receipts SET stripe_applied_at=? WHERE id=? AND stripe_applied_at IS NULL').bind(Date.now(), receiptId));
       await db.batch(statements);
