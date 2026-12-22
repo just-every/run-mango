@@ -79,6 +79,7 @@ import { createCampaignService } from '@/core/features/campaigns/service';
 import { createHealthRepository } from '@/core/features/health/repository';
 import { createHealthRoutes } from '@/core/features/health/routes';
 import { createMoveInRoutes } from '@/core/features/move-in/routes';
+import { switchOnRoutes } from '@/core/features/switch-on/routes';
 import {createRestrictionSync,writeRestriction} from '@/core/features/move-in/restriction-sync';
 import {restrictionRoutes} from '@/core/features/move-in/restriction-routes';
 import { createHealthService } from '@/core/features/health/service';
@@ -422,6 +423,7 @@ export function createApp(
   app.route('/api', brandKitRoutes(platform));
   app.route('/api', signupCapacityRoutes(platform));
   app.route('/api', createMoveInRoutes(platform));
+  app.route('/api', switchOnRoutes(platform));
   app.route('/api', restrictionRoutes(platform,lifecycleRuntime.synchronizeIncumbent!));
   app.route('/api', createCampaignAssetRoutes(environment.DB, platform.blobs, platform.config.publicBaseUrl));
   app.route('/api', createDesignGenerationRoutes(environment.DB, platform));

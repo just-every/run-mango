@@ -99,6 +99,9 @@ delegated path for an eligible issue.
 | `mango.flows.activate` | `flows:activate` | Activate or resume a bounded welcome | commitment, external, live, money | FLOW-008, FLOW-009, SURFACE-005, SURFACE-006 |
 | `mango.flows.report` | `flows:read` | Reconcile counts | standard | FLOW-010, FLOW-013, SURFACE-007 |
 | `mango.flows.pause` | `flows:pause` | Pause or retire your series | live | FLOW-011, SURFACE-006 |
+| `mango.switchon.record` | `campaigns:write` | Records what you would have sent, never sends it | standard | CAMP-002, SURFACE-002 |
+| `mango.switchon.load` | `campaigns:write` | Loads past sends made outside Mango for comparison | standard | CAMP-002, SURFACE-002 |
+| `mango.switchon.read` | `campaigns:read` | Read only | standard | CAMP-002, SURFACE-007 |
 
 <!-- Tool table generated from agent-surface.json. -->
 
@@ -1360,6 +1363,36 @@ eligibility nor engagement clears the hold.
 Neither answer authorizes release. Eligibility, clicks, opens and public
 202 responses establish neither permission nor delivery. Reconcile lost
 responses before any separate decision about sending.
+
+## Show the owner what you would have sent
+
+Before a company turns sending on, its owner reads **Switch on** in Mango. The
+page puts what you would have sent beside what went out, for the last 7 to 90
+days. Recording and loading work with sending off. They send nothing, enrol
+nobody and change no consent, segment, approval or schedule.
+
+1. Record each issue you would have sent with `mango.switchon.record` and
+   `campaigns:write`. Give your own `ref`, `send_at`, `subject`, `words` and an
+   `audience_id` from `mango.audiences.list`, or a `campaign_id` to use a saved
+   draft. The same `ref` replaces your earlier record. Mango counts the people
+   its approval check would allow now, not on the past date.
+2. Record welcome mail with `signed_up_from`, `signed_up_to` and `delay_hours`.
+   Mango finds who first confirmed the newsletter in that time.
+3. Load what the company's own scripts sent with `mango.switchon.load`, one row
+   per message to one person. Set `complete` only when the rows are every
+   message sent outside Mango between `from` and `to`. Fix the rows returned in
+   `bad`, load them again and take back the old load with `remove_load_id`.
+4. List what you need from the owner in `needs_from_owner`.
+5. Read both sides with `mango.switchon.read` and `campaigns:read`.
+
+The owner sees how many people would have been written to twice. That count is
+not returned here, because it would tell you whether a known address is
+subscribed. `near` names messages that went out within a day of yours. Without
+a complete load, collisions stay unknown. Loaded sends never enter Mango's own
+sent counts, and its 24-hour frequency limit does not read them.
+
+The owner can load a CSV on the page with `email` and `sent_at` columns, and
+optional `subject`, `campaign`, `status` and `id`. Times need a zone.
 
 ## Compare competing newsletters
 

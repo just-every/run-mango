@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test'
-import { error, fresh, newsletter, sendTime } from './agent-newsletter'
+import { error, fresh, independentSteps, newsletter, sendTime } from './agent-newsletter'
 import { delegate, delegated, enable, plan, scope } from './delegation'
 import { checkOutsideStop, compareOutsideCopies } from './outside-overlap'
+import { switchOn } from './switch-on.flow'
 import { withWorkerBuilds } from './worker-builds'
 
 const readers = ['a', 'b', 'c', 'd'].map(name => name + '@example.test')
@@ -14,13 +15,16 @@ const definition = (value: string) => ({
   ] },
 })
 
-test('[SEG-001][EXP-001][AUD-007][AUD-005][MOVE-009] compare silent outside copies against the frozen sample and remainder across segment changes', async () => {
+test('[SEG-001][EXP-001][AUD-007][AUD-005][MOVE-009][CAMP-002][CONT-013] compare silent outside copies against the frozen sample and remainder across segment changes, and against what a manager would have sent', async () => {
   const previous = process.env.MANGO_PREVIOUS_DIST
   if (previous) return withWorkerBuilds(previous, async (site, upgrade, rollback) => {
     await upgrade()
     await verifyAssignments(site, upgrade, rollback)
   }, { readers })
-  await newsletter(readers, site => verifyAssignments(site))
+  await independentSteps([
+    ['Outside copies beside an approved newsletter', () => newsletter(readers, site => verifyAssignments(site))],
+    ['Outside sends beside what a manager would have sent', switchOn],
+  ])
 })
 
 async function verifyAssignments(site, upgrade?, rollback?) {

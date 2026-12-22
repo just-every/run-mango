@@ -25,6 +25,7 @@ function pathsFor(pathname: string, search: string, role: AuthenticatedOperator[
     case '/app/audience': return ['/api/audience', '/api/audience/segments', '/api/audience/signup',
       ...(hasPermission(role, 'settings.manage') ? ['/api/audience/referrals'] : [])];
     case '/app/audience/import': return ['/api/audience/import-presets', '/api/audience/imports', '/api/audience/archives'];
+    case '/app/switch-on': return ['/api/switch-on?days=30'].filter(path => hasPermission(role, requiredPermission('GET', path)));
     case '/app/insights': return ['/api/insights', '/api/insights/open-tracking', '/api/insights/deliverability', '/api/insights/sponsorships'];
     case '/app/flows': return ['/api/flow-drafts', '/api/flow-drafts/starters']
       .filter(path => hasPermission(role, requiredPermission('GET', path)));
