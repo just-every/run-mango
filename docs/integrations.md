@@ -58,7 +58,7 @@ curl --fail-with-body "$MANGO_URL/api/integrations/v1/campaigns/CAMPAIGN_ID/clic
 
 Each entry in `clickers` has the contact's `email`, current `emailStatus`, number of `clicks`, first and last click times, and the `links` they opened. Known automated clicks are left out. `unnamedClicks` counts human clicks with no contact left to name. Follow `nextCursor` until it is `null`.
 
-Read `coverage` first. `tracked` means every accepted email had tracked links; `partial` means some did not, so others may have clicked unseen. With `tracking_off` or `not_sent`, `clickers` is `null`: nobody knows who clicked, which is not the same as nobody clicking. A click shows interest. It is not a reply, a request to be contacted or consent.
+Read `coverage` first. `tracked` means every email handed to the provider was accepted with tracked links. `partial` means some were not, or that a reader was erased since, so others may have clicked unseen. With any other word `clickers` and `unnamedClicks` are `null`: nobody knows who clicked, which is not the same as nobody clicking. The words are `not_sent`, `no_acceptance` (no provider has confirmed taking an email), `tracking_off`, `no_links` and `erased`. A click shows interest. It is not a reply, a request to be contacted or consent.
 
 ## Stop email in both applications
 
@@ -84,7 +84,7 @@ This feed includes confirmed unsubscribe clicks, mailbox one-click unsubscribes 
 
 ## Work beside a CRM
 
-An agent can turn readers into leads by carrying a few facts between Mango and a CRM. Neither product needs to know about the other. The owner issues one credential with `contacts:read`, `contacts:write`, `events:read`, `events:write` and `clicks:read`; the agent keeps it privately, beside its Mango connection.
+An agent can turn readers into leads by carrying a few facts between Mango and a CRM. Neither product needs to know about the other. The owner issues one credential with `contacts:read`, `contacts:write`, `events:read`, `events:write` and `clicks:read`; the agent keeps it privately, beside its Mango connection. It is a separate permission: pausing or stopping the agent at `/agents` does not end it. To end it, revoke it in **Settings → Integration credentials**.
 
 The CRM calls below are for [Run Orbit](https://github.com/just-every/run-orbit). Another CRM needs the same four facts: the person, where they came from, whether they are in a deal, and any refusal.
 
@@ -94,7 +94,7 @@ The CRM calls below are for [Run Orbit](https://github.com/just-every/run-orbit)
 4. **Hold people in a deal out of the wrong mail.** Send `addTags: ["in-deal"]` for each, and give the segment you mail an exclusion for that tag. Mango checks it again at sending, so a tag added after approval still holds that person out. Use `removeTags` when the deal closes. An issue sent to all newsletter subscribers has no such exclusion, and neither does a welcome series.
 5. **Show what an issue started.** `orbit.prospects.list` with `includeLeads: true` groups leads, open deals and won deals by the source name from step 3. To show the sale in Mango too, send one [conversion event](#web-analytics-tagging) for the won deal, with the deal's ID as its `eventId`. The owner first chooses that event's metric as the conversion in Insights. Mango credits an issue only when that person clicked it inside the attribution window, so a deal that began with a reply stays unattributed there. The CRM's source is the record for those.
 
-Before drafting, read `exclusions` in `mango.segments.preview`. It says how many people each rule held out, including your own rule by its reason. One person can count under several reasons.
+Before drafting, read `audience_exclusions` in `mango.segments.preview`. It says how many people each rule held out, including your own rule by its reason. One person can count under several reasons.
 
 ## Dispatch an approved segment campaign
 

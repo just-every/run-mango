@@ -49,6 +49,7 @@ export const issueAudiences = (desk: () => NewsletterDesk) => defineTool({
   title: 'List audiences and their confirmed opt-ins',
   description: 'Discover the newsletter list, staff selections and your segments. Use mango.segments.preview for handovers and include segment_revision when drafting from a managed segment. Read the selected draft’s audience counts with mango.issues.review. '
     + 'For a read-only preview of the newsletter, a saved segment or a signup cohort, pass only its audience_id and inspect preview.eligible_count for the current sender. '
+    + 'audience_exclusions says why readers were left out: frequency-window means messaged in the past 24 hours, which waiting clears, or an earlier send with an unknown outcome, which it does not. A false consent_scope_matches blocks approval. '
     + 'confirmed_opt_ins counts distinct email addresses confirmed per list over a [from,to) UTC window (the 30 whole UTC days before today when left out), by confirmation date, '
     + 'with as_of, source, definition, coverage, the window\'s confirmation rate as numerator/denominator, and the pending, unconfirmed, duplicate and single opt-in records left out. '
     + 'Its status is complete (a zero is a real zero), partial (the window starts before Mango\'s coverage or is still open), no_source (Mango holds no records for that list) or read_failure (no count). '

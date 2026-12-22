@@ -1,6 +1,7 @@
 import type { Platform } from '@/core/shared/platform'
 import { landingBlocker } from '../audience/landing-pages/publication'
 import { loadNewsletterFirstContent } from '../audience/first-content'
+import { activeProviderHolds } from '../lifecycle/provider-holds'
 import { configuredFrom } from '../sender-verification/identity'
 import { senderReasonText } from '../sender-verification/reason-text'
 import { loadSenderSettings } from '../settings/sender-persistence'
@@ -14,14 +15,16 @@ export async function providerWait(platform: Platform): Promise<Missing | undefi
   const { config } = platform
   const capabilities = await platform.mailer.capabilities()
   if (config.local || config.mailOff) return {
-    needs: 'mail_provider', stops: ['signup_confirmations', 'newsletters'],
+    // An agent cannot publish a page whose visitors could never confirm.
+    needs: 'mail_provider', stops: config.mailOff ? ['signup_pages', 'signup_confirmations', 'newsletters'] : ['signup_confirmations', 'newsletters'],
     ask_owner: config.local
       ? 'Mail stays off on a copy running on a computer. Ask the owner to deploy Mango with their own SendGrid or Resend account (docs/install.md).'
       : 'Mail is off for this installation (MAIL_PROVIDER=none). Ask the owner to redeploy Mango with their own SendGrid or Resend account (docs/install.md).',
   }
   if (capabilities.configured && capabilities.canSendMarketing) return
   if (capabilities.configured && capabilities.deliveryEventsVerified === false) return {
-    needs: 'delivery_events', stops: ['newsletters'],
+    // Confirmations may go out before the first signed event, never over a connection that reports an error.
+    needs: 'delivery_events', stops: platform.confirmationMailer || capabilities.detail.startsWith('delivery-events-missing') ? ['newsletters'] : ['signup_confirmations', 'newsletters'],
     ask_owner: 'The sending connection has no working signed delivery events. Ask the owner to check Settings → Sending connection, then send the inbox check from Settings.',
   }
   return {
@@ -49,7 +52,7 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
   ])
   const missing: Missing[] = provider ? [provider] : []
   const complete = senderIdentitySchema.safeParse(sender).success
-  if (!complete) missing.push({ needs: 'sender_identity', stops: ['signup_pages', 'newsletters'],
+  if (!complete) missing.push({ needs: 'sender_identity', stops: ['signup_pages', 'signup_confirmations', 'newsletters'],
     ask_owner: senderProfileSchema.safeParse(sender).success ? postalAddressWait
       : 'Ask the owner to save the business name, From address, reply-to and postal address in Settings → Sender identity.' })
   else if (landingBlocker(platform, true)) missing.push({ needs: 'signup_verification', stops: ['signup_pages'],
@@ -64,6 +67,10 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
         ask_owner: senderReasonText(inspection?.reason ?? 'verification-unavailable')
           + (unknown ? '' : ' The owner clears this in Settings → Sender identity.') })
     }
+  }
+  if (capabilities.configured && (await activeProviderHolds(platform.database, capabilities.provider ?? platform.config.mailProvider ?? 'resend', 'email', sender.fromEmail)).length) {
+    missing.push({ needs: 'provider_restriction', stops: ['newsletters'],
+      ask_owner: 'The mail provider reports a restriction on this account or From domain. Ask the owner to resolve it with the provider.' })
   }
   const stopped = (work: Stops) => missing.some(item => item.stops.includes(work) && item.needs !== 'sender_check_unknown')
   return {

@@ -9,7 +9,7 @@ export const formDraft = (platform: Platform) => defineTool({
   name: 'mango.forms.draft',
   title: 'Save a private newsletter signup page',
   description: 'Save a new native form or replace your own draft. Pass all fields, including list newsletter. '
-    + 'For edits include form_id, latest revision_id and the same slug. Pass one image, or omit on edits to keep it. '
+    + 'For edits include form_id, latest revision_id and the same slug. A new form needs one image the owner approved: pass image_base64 or image_sha256. Omit both on edits to keep it. '
     + 'The template sets the action button. Verification and affirmative email confirmation are required. Review before separate publication.',
   scope: 'forms:write', readOnly: false, classes: ['standard'], clauses: ['FORM-001','FORM-004','SURFACE-002'],
   inputSchema: {

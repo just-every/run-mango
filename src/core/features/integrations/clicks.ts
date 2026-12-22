@@ -9,11 +9,19 @@ export async function readIssueClicks(db: D1Database, campaignId: string, page: 
   const now = Date.now();
   const [issue, evidence, clickers] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT c.id, v.email_subject subject FROM campaigns c LEFT JOIN campaign_revisions v ON v.id=c.active_revision_id WHERE c.id=?`).bind(campaignId),
-    db.prepare(`SELECT count(*) sent, count(*) FILTER (WHERE v.tracking_enabled=1) tracked,
+    db.prepare(`WITH emails AS (
+        SELECT v.tracking_enabled=1 tracked, r.destination='' erased,
+          EXISTS (SELECT 1 FROM campaign_revision_links l WHERE l.revision_id=v.id) linked,
+          r.provider_accepted_at IS NOT NULL OR r.delivered_at IS NOT NULL
+            OR EXISTS (SELECT 1 FROM link_click_facts f WHERE f.recipient_step_id=r.id) accepted
+        FROM recipient_steps r JOIN campaign_revisions v ON v.id=r.revision_id
+        WHERE r.campaign_id=?1 AND r.channel='email' AND r.handoff_started_at IS NOT NULL
+      )
+      SELECT count(*) sent, count(*) FILTER (WHERE accepted) accepted, count(*) FILTER (WHERE accepted AND tracked) tracked,
+        count(*) FILTER (WHERE accepted AND tracked AND linked) linked, count(*) FILTER (WHERE accepted AND tracked AND linked AND NOT erased) observed,
         (SELECT count(*) FROM link_click_facts f JOIN recipient_steps s ON s.id=f.recipient_step_id LEFT JOIN contacts c ON c.id=s.contact_id
           WHERE s.campaign_id=?1 AND s.channel='email' AND f.automated=0 AND c.id IS NULL) unnamed
-      FROM recipient_steps r JOIN campaign_revisions v ON v.id=r.revision_id
-      WHERE r.campaign_id=?1 AND r.channel='email' AND r.handoff_started_at IS NOT NULL`).bind(campaignId),
+      FROM emails`).bind(campaignId),
     db.prepare(`WITH links AS (
         SELECT r.contact_id, f.destination_url, count(*) clicks, min(f.occurred_at) first_at, max(f.occurred_at) last_at
         FROM link_click_facts f JOIN recipient_steps r ON r.id=f.recipient_step_id
@@ -26,9 +34,11 @@ export async function readIssueClicks(db: D1Database, campaignId: string, page: 
   ]);
   const found = issue.results[0];
   if (!found) throw new IntegrationError('campaign_not_found', 404);
-  const {sent, tracked, unnamed} = evidence.results[0] as {sent: number; tracked: number; unnamed: number};
-  const coverage = !sent ? 'not_sent' : !tracked ? 'tracking_off' : tracked < sent ? 'partial' : 'tracked';
-  // Without click tracking nobody was observed, which is not the same as nobody clicking.
+  const {sent, accepted, tracked, linked, observed: seen, unnamed} = evidence.results[0] as Record<string, number>;
+  // The words mango.newsletter.report uses for click_coverage. Unless some email could be observed nobody knows who
+  // clicked, which is not the same as nobody clicking. An unknown handoff or an erased reader leaves a gap.
+  const coverage = !sent ? 'not_sent' : !accepted ? 'no_acceptance' : !tracked ? 'tracking_off' : !linked ? 'no_links' : !seen ? 'erased'
+    : seen < sent ? 'partial' : 'tracked';
   const observed = coverage === 'tracked' || coverage === 'partial';
   const rows = clickers.results as unknown as Clicker[];
   return {

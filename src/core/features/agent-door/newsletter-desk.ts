@@ -5,7 +5,7 @@ import { createAppServices } from '@/core/app/app'
 import type { Platform } from '@/core/shared/platform'
 import { subjectTestEnd } from '../campaigns/subject-test'
 import { createAuthoringService } from '@/core/features/campaigns/authoring-service'
-import { approvalFindingDescription, findingNextStep } from '@/core/features/campaigns/approval-finding-words'
+import { approvalFindingDescription, findingNextStep, frequencyNextStep } from '@/core/features/campaigns/approval-finding-words'
 import { createLifecycleServices } from '@/core/features/lifecycle'
 import { approvalPolicyEnabled } from '../auth/campaign-approval-policy'
 import { loadSenderSettings } from '../settings/sender-persistence'
@@ -27,9 +27,6 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
     if (row?.secondPerson) return { check: 'campaign.separate-approval', says: 'A different operator must approve this revision.' }
     if (row?.managed) return { check: 'campaign.managed', says: 'Proposals and sponsored campaigns require native review.' }
   }
-  // The company's own 24-hour rule, counted apart from every reader's own choices.
-  const recentlyMailed = (exclusions?: { reason: string; count: number }[]) =>
-    exclusions?.find(item => item.reason === 'frequency-window')?.count ?? 0
   /** The counts behind an audience, why readers were left out, and whether their consent names this sender. */
   async function emailAudience(rules: Omit<Parameters<typeof authoring.audience>[0], 'channels' | 'stepCounts'>) {
     const counts = await authoring.audience({ ...rules, channels: ['email'] }, true)
@@ -97,9 +94,8 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
           + 'ask the owner to restore the earlier name in Settings → Sender identity and repeat the inbox check, then save a new draft. Signing up again changes nothing for someone already subscribed, and consent already given is never relabelled.'
         if (senderChanged && ['message.email-configured-identity', 'message.email-sender', 'message.email-authentication'].includes(check.kind)) return 'This draft keeps the sender it was first saved with, which is no longer the one in Settings. '
           + 'Save the issue as a new draft without campaign_id, then discard this one.'
-        if (check.kind === 'audience.eligible') return recentlyMailed(preview.exclusions ?? [])
-          ? `${recentlyMailed(preview.exclusions ?? [])} of these readers had a newsletter in the past 24 hours. Propose a send_at after that window and review again.`
-          : 'Nobody in this audience can receive it yet. Share a published signup page and wait for readers to confirm, or choose another audience.'
+        if (check.kind === 'audience.eligible' && !frequencyNextStep(check.detail)) return 'Nobody in this audience can receive it yet. audience_exclusions says why readers were left out. '
+          + 'Share a published signup page and wait for readers to confirm, or choose another audience.'
         return findingNextStep(check.kind, check.detail)
       }
       const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)

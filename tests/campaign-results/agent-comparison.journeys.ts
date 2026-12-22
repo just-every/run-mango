@@ -394,6 +394,14 @@ for (const timing of ['lost', 'paced', 'ID-less 202']) {
       if (!paced) {
         const current = await site.review(second.campaign_id)
         expect(current).toMatchObject({ eligible_recipients: 0, audience: { excluded_count: 1 } })
+        // Only a known send has a time to wait for. An unknown outcome never becomes a wait or a zero.
+        const held = current.blockers.find(row => row.check === 'audience.eligible')
+        expect(held.says).toMatch(idless ? /1 messaged too recently.*after \d{4}-\d\d-\d\d \d\d:\d\d UTC/ : /earlier message whose outcome is unknown/)
+        expect(held.next_step).toMatch(idless ? /later send time does not clear it/ : /Waiting does not clear this/)
+        const { token } = await site.api('/api/settings/integrations', 'POST', { name: 'CRM', scopes: ['clicks:read'] })
+        const clicks = await site.request(site.origin + '/api/integrations/v1/campaigns/' + first.campaign_id + '/clicks',
+          { headers: { Authorization: 'Bearer ' + token } })
+        expect(await clicks.json()).toMatchObject({ coverage: idless ? 'tracking_off' : 'no_acceptance', clickers: null, unnamedClicks: null })
         expect(error(await site.send(commit(second)))).toBe('approval_evidence_changed')
         expect((await site.send(commit(current))).result.structuredContent.scheduled).toBe(false)
         expect(await read()).toEqual([snapshot, null])

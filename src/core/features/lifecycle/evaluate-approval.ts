@@ -1,3 +1,4 @@
+import { frequencyHeldDetail } from '@/core/features/campaigns/approval-finding-words';
 import { subjectTestCheck } from './subject-test-dispatch';
 import { planRecipientLocalSteps } from './schedule';
 import { evaluateAudience } from './evaluate-audience';
@@ -14,7 +15,7 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
         prepareApprovalChecks(snapshot, runtime.platform),
       ]);
       if (audienceResult.status === 'rejected') throw audienceResult.reason;
-      const {parsedRules,selectedChannels,audience,candidates,exclusionCounts,blockingEligibility,personalisations}=audienceResult.value;
+      const {parsedRules,selectedChannels,audience,candidates,exclusionCounts,blockingEligibility,personalisations,frequencyHeld}=audienceResult.value;
       if (preparation.status === 'rejected') throw preparation.reason;
       snapshot.revision.sourceTypesJson = JSON.stringify(parsedRules.ok ? parsedRules.sourceTypes : []);
       const {checks: scheduleChecks, schedule} = planRecipientLocalSteps(audience.status === 'ok' ? snapshot.steps : [], candidates, now);
@@ -56,7 +57,7 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
         kind: 'audience.eligible',
         status: candidates.length > 0 ? 'passed' : 'blocked',
         blocking: candidates.length === 0,
-        detail: candidates.length ? `${candidates.length} eligible candidates have at least one eligible channel.` : 'No eligible candidate can be scheduled.',
+        detail: candidates.length ? `${candidates.length} eligible candidates have at least one eligible channel.` : 'No eligible candidate can be scheduled.' + frequencyHeldDetail(frequencyHeld),
       });
 
  const personalisationUsage = selectedChannels.map(channel => ({channel,

@@ -4,7 +4,7 @@ import type { MailReadiness } from './mail-readiness'
 export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadiness>) => defineTool({
   name: 'mango.setup.status',
   title: 'What is set up, and what mail still needs',
-  description: 'Start here on a new installation. mail says whether signup pages, signup confirmations and newsletters can work now. '
+  description: 'Start here on a new installation. mail says whether signup pages, signup confirmations and newsletters have what they need in settings. It never shows that mail was sent or delivered. '
     + 'Each mail.missing entry names what is absent, what it stops and what to ask the owner for. '
     + 'before_first_signup is a decision to settle before sharing a signup page, or null.',
   scope: 'setup:read',

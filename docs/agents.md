@@ -578,7 +578,7 @@ can remain. A later read cannot reconstruct what the manager knew then.
 
 1. **Read what is missing.** Call `mango.setup.status` with `setup:read`. Its
    `mail` object says whether `signup_pages`, `signup_confirmations` and
-   `newsletters` can work now. Each `missing` entry gives what it stops and
+   `newsletters` have what they need in settings. Each `missing` entry gives what it stops and
    the request to put to the owner in `ask_owner`. `sender_check_unknown`
    means the provider or DNS could not be read, so check again before asking.
    `ready` and `configured` describe settings. They never prove delivery.
@@ -613,7 +613,8 @@ with `tools/list`. Request only the ones needed for this job. Existing
 controls the sender, postal address, provider and visitor verification.
 
 For an orchard event, send these MCP `tools/call` parameters. Supply a
-fresh `idempotency_key` for each new write. Replace the image placeholder
+fresh `idempotency_key` for each new write. A new form needs one image, so
+ask the owner for it before you start. Replace the image placeholder
 with an approved public JPEG, PNG, GIF or WebP encoded as raw base64
 (up to 96 KiB before encoding), or supply `image_sha256` for a public Mango
 image instead. Use only public-safe copy and an HTTPS privacy link.
@@ -704,13 +705,18 @@ by passing just `{"audience_id":"newsletter"}` or a saved segment ID.
 Preview uses the current sender and newsletter category. Review the saved
 draft again before committing.
 
-`audience_exclusions` in this preview and in an issue review, and `exclusions`
-in `mango.segments.preview`, say why readers were left out. Each has a `reason` and a `count`: your own
-rule's reason, or a check such as `frequency-window`, where the reader was
-mailed too recently, and `suppressed`. `null` means the reasons are unknown.
-One reader can count under several reasons, so they need not add up.
-An `eligible_count` of zero caused only by `frequency-window` needs a later
-time, not a different audience.
+`audience_exclusions` in this preview, in `mango.segments.preview` and in an
+issue review says why readers were left out. Each entry has a `reason` and a
+`count`: your own rule's reason, or a check such as `email-suppressed` or
+`frequency-window`. `null` means the reasons are unknown. One reader can count
+under several reasons, so they need not add up.
+
+`frequency-window` is the 24-hour limit between marketing emails to one
+reader. It is measured at each check, so a later `send_at` does not clear it.
+When it alone leaves nobody, the review's `audience.eligible` blocker gives
+the time it clears. Wait until then and review again. Do not change the
+audience. A reader whose earlier email still has an unknown outcome also
+counts here, and waiting does not clear that.
 
 These tools count readers and never name them. To see who clicked an issue, or
 to keep readers who are already in a deal out of it, follow

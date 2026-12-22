@@ -54,7 +54,8 @@ lack eligible email, expect the following.
 | `excluded_count` | 6 | Dropped from the initial eight by all email checks in the estimate |
 | `eligible_count` | 2 | Passed the native email audience estimate |
 
-Check `consent_scope_matches` separately. False blocks approval of the whole
+`audience_exclusions` gives the reasons behind `excluded_count`. Check
+`consent_scope_matches` separately. It is null when nobody is eligible. False blocks approval of the whole
 selection, even if the estimate is positive. Narrow the rules to the intended
 newsletter. Never relabel consent. Missing or stale sources give null counts.
 Wait for current evidence. An available zero means nobody qualified.
