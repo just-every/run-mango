@@ -235,7 +235,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       claimed.outboundRequestJson ?? serializeDeliveryRequest(request), capabilities.provider,
       capabilities.reconciliationWindowMs, Date.now() - config.deliverabilityReportingWindowDays * 86400000,
       await sha256(`${config.contactHashSalt}:${request.to}`), finalEligibility.sourceGeneration,
-      await sha256(credential), runtime.platform.agentInstallation,
+      await sha256(credential), runtime.platform.agentInstallation, finalEligibility.about,
     )) {
       await cancelHandoffCost(runtime.platform.database, costContext.key);
       // Authority can change while a batch is running. Surface that hold
@@ -350,10 +350,14 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       full = before < dearest + closingStatements;
       if (full) break;
       // Checks made before the pace allows a message would only be repeated.
+      // When that is far off, one reader's first check goes on record and the
+      // run ends. The provider's pace still holds the message itself back.
       wait = await paceWait(runtime.platform, channel);
-      if (wait > 10000) break;
-      if (wait) await new Promise(resolve => setTimeout(resolve, wait));
-      wait = 0;
+      const later = wait > 10000;
+      if (!later) {
+        if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+        wait = 0;
+      }
       const work=dispatchRecipient(recipientId,new Date()).then(outcome=>({ok:true as const,outcome}),error=>({ok:false as const,error}));
       for(;;) {
         let timer:ReturnType<typeof setTimeout>|undefined;
@@ -367,6 +371,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
         await refreshDeliveryProgress(runtime,channel);
         refreshed = Date.now();
       }
+      if (later) break;
       dearest = Math.max(dearest, before - statementsLeft());
       if (Date.now() - refreshed >= 15000) {
         await refreshDeliveryProgress(runtime,channel);

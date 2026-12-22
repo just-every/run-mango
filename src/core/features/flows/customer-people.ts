@@ -87,10 +87,14 @@ export async function writable(platform: Platform, kind: Kind, sender: string, p
 }
 
 /** People already on this path, including through a merged contact, or already
- * written to about the same event by another flow with this trigger. */
-export const onPath = (contact: string) => `EXISTS(SELECT 1 FROM recipient_steps pr JOIN customer_flow_nodes pn ON pn.revision_id=pr.revision_id
-  WHERE pn.flow_id=? AND (pr.contact_id=${contact} OR pr.contact_identity_key IN
-    (SELECT merged_contact_id FROM contact_merges WHERE survivor_contact_id=${contact})))`
+ * written to about the same event by another flow with this trigger. Both reads
+ * start from the person, so thousands already on the path cost each one nothing.
+ * onPath binds the flow twice. */
+export const onPath = (contact: string) => `(EXISTS(SELECT 1 FROM recipient_steps pr CROSS JOIN customer_flow_nodes pn ON pn.revision_id=pr.revision_id
+  WHERE pr.contact_id=${contact} AND pn.flow_id=?)
+  OR EXISTS(SELECT 1 FROM contact_merges pm CROSS JOIN customer_flow_nodes pn CROSS JOIN recipient_steps pr
+    ON pr.revision_id=pn.revision_id AND pr.contact_identity_key=pm.merged_contact_id
+    WHERE pm.survivor_contact_id=${contact} AND pn.flow_id=?))`
 export const elsewhere = (contact: string, at: string) => `EXISTS(SELECT 1 FROM recipient_steps er JOIN customer_flow_nodes en ON en.revision_id=er.revision_id
   JOIN customer_flow_runs ew ON ew.revision_id=en.flow_id
   JOIN campaign_revision_candidates ec ON ec.revision_id=er.revision_id AND ec.contact_identity_key=er.contact_identity_key
@@ -106,7 +110,7 @@ export async function previewPeople(platform: Platform, rules: CustomerRules, fl
   const { results } = await db.prepare(`WITH facts AS (${facts.sql})
     SELECT f.contact_id id,f.at,f.since,${goal.sql} goal,${onPath('f.contact_id')} started,${elsewhere('f.contact_id', 'f.at')} other
     FROM facts f ORDER BY f.at DESC,f.contact_id LIMIT ${peopleChecked + 1}`)
-    .bind(...facts.params, ...goal.params, flowId, keyOf(rules.trigger), flowId)
+    .bind(...facts.params, ...goal.params, flowId, flowId, keyOf(rules.trigger), flowId)
     .all<Person & { since: number; goal: number; started: number; other: number }>()
   const truncated = results.length > peopleChecked, people = results.slice(0, peopleChecked)
   const permitted = await writable(platform, reason?.kind ?? 'marketing', sender, people.map(({ id, since }) => ({ id, at: since })), now)

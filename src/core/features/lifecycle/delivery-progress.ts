@@ -6,6 +6,8 @@ import {smsProgrammeSchema} from '@/core/features/sms/policy';
 import type {LifecycleRuntime} from './types';
 import {smsSegments} from '@/core/features/sms/segments';
 import {boundPolicy} from './transport-policy';
+/** What a run keeps of its D1 statements for sending, out of 1,000. */
+const statementsToSend = 600;
 export async function nextDispatchDelay(platform:Platform,stepId:string) {
   const now=Date.now();
   const row=await platform.database.$client.prepare(`SELECT MIN(MAX(COALESCE(next_attempt_at,?),COALESCE(scheduled_at,0))) due FROM recipient_steps
@@ -37,7 +39,8 @@ export async function refreshDeliveryProgress(runtime:LifecycleRuntime,channel:C
     FROM recipient_steps r JOIN campaigns c ON c.id=r.campaign_id AND c.active_revision_id=r.revision_id
     JOIN campaign_steps s ON s.id=r.step_id JOIN contacts ct ON ct.id=r.contact_id
     WHERE r.channel=? AND r.transport_disposition='queued' AND r.send_by_at>? AND MAX(COALESCE(r.next_attempt_at,?),COALESCE(r.scheduled_at,s.scheduled_at))<r.send_by_at
-    AND c.state IN ('scheduled','dispatching') AND (CASE WHEN r.channel='email' THEN ct.email_status ELSE ct.sms_status END)='subscribed'
+    AND c.state IN ('scheduled','dispatching') AND ((CASE WHEN r.channel='email' THEN ct.email_status ELSE ct.sms_status END)='subscribed'
+      OR EXISTS(SELECT 1 FROM customer_flow_nodes n WHERE n.revision_id=r.revision_id))
     AND NOT EXISTS(SELECT 1 FROM campaign_channel_pauses p WHERE p.campaign_id=r.campaign_id AND p.revision_id=r.revision_id AND p.channel=r.channel AND p.resumed_at IS NULL)
     ORDER BY eligible_at,r.id`).bind(now,channel,now,now).all<{id:string;step_id:string;send_by_at:number;eligible_at:number;text:string|null}>();
   let cursor=Math.max(now,nextAt);
@@ -48,6 +51,8 @@ export async function refreshDeliveryProgress(runtime:LifecycleRuntime,channel:C
     if(channel==='sms') {
       if(row.text!==null)units=smsSegments(row.text).segments;
       else {
+        // An estimate reads each reader in full. It never spends what the run needs to send.
+        if((runtime.statementsLeft?.()??Infinity)<statementsToSend){unknownSteps.add(row.step_id);continue;}
         const envelope=await repository.getDeliveryEnvelope(row.id);
         if(!envelope){unknownSteps.add(row.step_id);continue;}
         const eligible=await recheckDeliveryEligibility(runtime,repository,envelope,new Date(now));
@@ -76,9 +81,10 @@ export async function refreshDeliveryProgress(runtime:LifecycleRuntime,channel:C
   for(const stepId of unknownSteps)estimates.delete(stepId);
   // A campaign's ETA includes earlier eligible work sharing this account budget.
   // Future steps do not multiply throughput, and held work has no promised ETA.
-  await db.prepare(`UPDATE step_dispatches SET estimated_completion_at=NULL,updated_at=?
-    WHERE step_id IN (SELECT id FROM campaign_steps WHERE channel=?)`).bind(now,channel).run();
-  for(const [stepId,estimate] of estimates)await db.prepare(`UPDATE step_dispatches SET estimated_completion_at=?,updated_at=?
-    WHERE step_id=? AND state='dispatching' AND NOT EXISTS(SELECT 1 FROM provider_outages WHERE channel=? AND state='paused')`)
-    .bind(estimate,now,stepId,channel).run();
+  // One statement however many steps wait, so a run always has room to finish.
+  await db.prepare(`UPDATE step_dispatches SET estimated_completion_at=CASE WHEN state='dispatching'
+      AND NOT EXISTS(SELECT 1 FROM provider_outages WHERE channel=? AND state='paused')
+      THEN (SELECT value FROM json_each(?) WHERE key=step_id) END,updated_at=?
+    WHERE step_id IN (SELECT id FROM campaign_steps WHERE channel=?)`)
+    .bind(channel,JSON.stringify(Object.fromEntries(estimates)),now,channel).run();
 }

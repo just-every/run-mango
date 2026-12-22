@@ -93,6 +93,10 @@ export async function trialAndWinBack() {
     expect(checked.reason).toMatchObject({ reason_id, kind: 'marketing', words: trialReason.words })
     expect(checked.messages[0].text).toContain(trialReason.shown)
     await at.activate(trial.revision_id)
+    // Its message is no newsletter issue, so its people are never counted as the whole newsletter list.
+    const campaign_id = await at.db.prepare('SELECT v.campaign_id id FROM customer_flow_nodes n JOIN campaign_revisions v ON v.id=n.revision_id WHERE n.position=1').first('id')
+    const counted = await site.call('mango.switchon.record', { ref: 'trial', campaign_id, send_at: new Date().toISOString(), ...fresh() }, 'campaigns:write')
+    expect(JSON.stringify(counted.result)).toContain('This is a customer flow message')
     await expect.poll(() => Date.now()).toBeGreaterThan(began + 11 * day + 4000)
     await at.settle(trial.revision_id)
     expect(at.sent('Three days left')).toEqual(['ada', 'bea'])
@@ -114,21 +118,25 @@ export async function trialAndWinBack() {
     const back = await at.draft({ name: 'Win back', trigger: 'subscription.canceled', goal_event: 'subscription.created', reason_id,
       messages: [mail('Sorry to see you go', 0), mail('Come back', 48)] })
     await at.activate(back.revision_id)
-    for (const name of ['ivy', 'jon', 'kai']) await at.customer(name)
+    const leaving = ['ivy', 'jon', 'kai', 'lou', 'mia']
+    for (const name of leaving) await at.customer(name)
     await at.suppress('kai')
     const left = Date.now()
-    for (const name of ['ivy', 'jon', 'kai']) await at.event('subscription.canceled', name, left)
+    for (const name of leaving) await at.event('subscription.canceled', name, left)
     await at.settle(back.revision_id)
     await at.event('subscription.canceled', 'ivy', left - day)
     await at.settle(back.revision_id)
-    expect(at.sent('Sorry to see you go')).toEqual(['ivy', 'jon'])
+    expect(at.sent('Sorry to see you go')).toEqual(['ivy', 'jon', 'lou', 'mia'])
+    // Two of them turn out to be one person, who gets the rest once.
+    await site.api('/api/contacts/merge', 'POST', { survivorContactId: at.people.get('lou'), mergedContactId: at.people.get('mia') })
     const [first] = site.marketing().slice(-1)
     expect(first.body.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
     await at.pass(2 * day)
     await at.event('email.replied', 'ivy', Date.now() - 1000)
     await site.optOut('jon@example.test')
     await at.settle(back.revision_id)
-    expect(at.sent('Come back')).toEqual([])
+    expect(at.sent('Come back')).toHaveLength(1)
+    expect(['lou', 'mia']).toContain(at.sent('Come back')[0])
     expect((await at.report(back.revision_id)).exits).toEqual(expect.arrayContaining([
       { position: 2, reason: 'replied', people: 1 }, { position: 2, reason: 'opted-out', people: 1 }]))
     // Nobody joined the newsletter, and every send leads back to the owner's words.
@@ -194,6 +202,8 @@ export async function yearlyReminder() {
     // The link in a service message ends these messages, whichever kind.
     const link = site.marketing().find(send => send.to.startsWith('gil')).body.headers['List-Unsubscribe'].match(/<(https:[^>]+)>/)[1]
     expect((await site.request(site.origin + new URL(link).pathname + new URL(link).search, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' })).status).toBe(200)
+    // A Worker from before customer flows closes a message nobody waits for. Back here the flow goes on.
+    await at.db.prepare("UPDATE campaigns SET state='completed' WHERE active_revision_id IN (SELECT revision_id FROM customer_flow_nodes WHERE flow_id=?)").bind(yearly.revision_id).run()
     await at.pass(day)
     await at.event('booking.created', 'ian', Date.now() - 1000)
     await at.settle(yearly.revision_id)

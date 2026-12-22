@@ -54,6 +54,8 @@ export type EligibilityResult =
   | {
       eligible: true;
       sourceGeneration: number;
+      /** What a customer message is about. A service message stops for an opt-out from this instant on. */
+      about?: number;
       contact: {
         contactId: string;
         destination: string;

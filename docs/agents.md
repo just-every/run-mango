@@ -963,8 +963,10 @@ carry the newsletter's unsubscribe link and one-click header.
 - Mango cannot read a mailbox. A reply stops the flow only when your inbox or
   help desk records an `email.replied` event for that contact. The same is
   true of the goal: record it promptly.
-- One marketing email per person per 24 hours is shared with the newsletter.
-  A customer message waits for the gap and is dropped if its window ends first.
+- One email per person per 24 hours is shared with the newsletter and welcome
+  mail. Every customer message counts, a service one too. A customer message
+  waits for the gap and is dropped if its window ends first. A newsletter issue
+  does not wait: it skips anyone Mango wrote to in the 24 hours before.
 - Pause and Stop hold what is waiting. Windows keep running, so a message held
   past its window is dropped and not sent later.
 - Withdrawing a reason stops its flows for good. A changed mail provider holds
@@ -1504,8 +1506,14 @@ nobody and change no consent, segment, approval or schedule.
    `bad`, load them again and take back the old load with `remove_load_id`.
    Load one send of more than 5,000 people in parts with the same `from` and
    `to`, and set `complete` on the last part only.
-4. List what you need from the owner in `needs_from_owner`.
-5. Read both sides with `mango.switchon.read` and `campaigns:read`. Look at
+4. Record what a customer flow would have sent, one record for each day and
+   message, each with its own `ref`. Give `send_at`, `subject`, `words`,
+   `audience` and your own number in `people`. `who.first_messages_by_day` in
+   `mango.flows.preview` gives first messages from the preview on. Do not pass
+   the flow message's `campaign_id`. Mango cannot compare these person by
+   person, so their overlap stays `unknown`.
+5. List what you need from the owner in `needs_from_owner`.
+6. Read both sides with `mango.switchon.read` and `campaigns:read`. Look at
    `collision` on each proposal. Move it, change its subject or drop it by
    recording its `ref` again, and read again before the owner looks.
 
@@ -1517,7 +1525,14 @@ same subject within 30 days. `collision.state` follows the owner's page:
 | `clear` | Nobody would have been written to twice | Always clear too |
 | `possible` | The messages in `with` went out in that time | Says how many people got both, which can be none |
 | `overlap` | Another of your own proposals in `own_plan` reaches the same people | Shows the same people |
-| `unknown` | The loads do not settle it. `reasons` say what is missing | Unknown, or clear if every address in the loads was already in Mango |
+| `unknown` | Something is missing, and `reasons` say what | Unknown, or clear if all that is missing is a load made before someone joined, and every address in the loads was already in Mango |
+
+A saved customer flow keeps every proposal `unknown` at best until a day after
+the flow was turned on, because Mango does not hold what it would have sent
+before that. `customer_flows_not_compared` counts these flows, and the owner's
+page says the same. A retired flow, or a draft replaced through `previous_id`,
+no longer counts. A proposal beside one of yours without counted people is
+`unknown` too.
 
 The page alone counts who got both your message and one that went out. You
 choose the addresses you load, so that count, even rounded or over a minimum

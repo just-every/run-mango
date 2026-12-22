@@ -68,6 +68,8 @@ type Went = { origin: 'outside' | 'mango'; source: string; campaign: string; sub
 const gap = 'The loads do not hold everything sent in the day either side of this.'
 const joined = 'Someone in this segment was added to Mango after a load that covers this time. Load that time again, then remove the old load.'
 const unclear = 'Some matching rows do not say whether the message was sent.'
+const uncounted = 'Another message planned near this one has no people Mango could count.'
+const customers = 'A customer flow is saved. What it would have sent before it was turned on is not compared here.'
 const messageKey = (row: { source: string; campaign: string; subject: string }) => JSON.stringify([row.source, row.campaign || row.subject])
 
 /** Are all outside sends from `from` to `to` known? Only a load marked complete can say so. */
@@ -92,7 +94,10 @@ export async function switchOnReport(db: D1Database, days: number, now: number, 
   const from = now - days * day, span = [from, now + 1]
   // A send before the period can still collide with a proposal that starts in it or runs into it.
   const since = `(SELECT min(would_from) FROM switchon_proposals WHERE would_to>=?3)-${sameSubjectMs}`
-  const [proposalRows, loadRows, needRows, groups, matched, around] = await db.batch<Record<string, unknown>>([
+  const [flowRows, proposalRows, loadRows, needRows, groups, matched, around] = await db.batch<Record<string, unknown>>([
+    // Once a flow runs, what it sends is Mango's own. Nothing here holds what it would have sent before that.
+    db.prepare(`SELECT w.started_at started FROM flow_draft_revisions f LEFT JOIN customer_flow_runs w ON w.revision_id=f.id
+      WHERE json_type(f.graph_json,'$.customer')='object' AND w.state IS NOT 'retired' AND NOT EXISTS(SELECT 1 FROM welcome_edits WHERE previous_id=f.id)`),
     db.prepare(`SELECT ${proposalColumns} FROM switchon_proposals p LEFT JOIN switchon_people w ON w.proposal_id=p.id
       LEFT JOIN contact_email_addresses a ON a.id=w.address_id WHERE p.would_to>=? GROUP BY p.id ORDER BY p.would_from,p.id`).bind(from),
     db.prepare(`SELECT ${loadColumns} FROM switchon_loads l LEFT JOIN move_in_archives a ON a.id=l.archive_id ORDER BY l.loaded_at DESC,l.id DESC`),
@@ -124,9 +129,17 @@ export async function switchOnReport(db: D1Database, days: number, now: number, 
   const perProposal = new Map(hitRows.filter(row => row.level === 'proposal').map(row => [row.proposal_id, row]))
   const nearby = (around?.results ?? []) as Array<Went & { proposal_id: string }>
   const collided = new Map<string, Hit[]>()
-  const proposals = (proposalRows!.results as ProposalRow[]).map(({ newest, counted, ...row }) => {
+  const planned = proposalRows!.results as ProposalRow[], flows = flowRows!.results as Array<{ started: number | null }>
+  const proposals = planned.map(({ newest, counted, ...row }) => {
     const found = perProposal.get(row.id), span = [row.from - nearMs, row.to + nearMs] as const
-    const gaps = (asAgent: boolean) => !counted ? ['Mango could not match people, because the manager gave no segment Mango can count.']
+    const within = (other: ProposalRow, ms: number) => other.from < row.to + ms && other.to > row.from - ms
+    const unseen = [
+      ...(planned.some(other => other.id !== row.id && other.agentId === row.agentId && !other.counted && other.stated !== 0
+        && (within(other, nearMs) || other.subject.toLowerCase() === row.subject.toLowerCase() && within(other, sameSubjectMs))) ? [uncounted] : []),
+      ...(flows.some(flow => flow.started === null || flow.started > span[0]) ? [customers] : []),
+    ]
+    const gaps = (asAgent: boolean) => [...outsideGaps(asAgent), ...unseen]
+    const outsideGaps = (asAgent: boolean) => !counted ? ['Mango could not match people, because the manager gave no segment Mango can count.']
       : !loaded.length ? ['Nothing your scripts sent is loaded.']
       : !covered(loaded, ...span, null) ? [gap]
       : !covered(loaded, ...span, newest, asAgent) ? [joined]
@@ -162,6 +175,8 @@ export async function switchOnReport(db: D1Database, days: number, now: number, 
       collisions: { state: total.people ? 'overlap' as const : !proposals.length ? 'none-recorded' as const : unknown ? 'unknown' as const : 'clear' as const, people: total.people, atLeast: unknown },
     },
     proposals, outside: outsideSends, mango,
+    /** Saved customer flows whose messages this period cannot hold in full. */
+    customerFlows: flows.filter(flow => flow.started === null || flow.started > from).length,
     loads: loads.map(({ report, complete, undone, loadedBy, erasedSince: _erased, ...load }) => ({ ...load, complete: Boolean(complete), undone: Boolean(undone), byManager: loadedBy.startsWith('agent:'),
       ...JSON.parse(report) as { bad: Array<{ reason: string; count: number; rows: number[] }>; notes: string[] }, badRows: load.bad })),
     archives: await archivesWithCopies(db),

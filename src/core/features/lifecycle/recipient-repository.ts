@@ -282,7 +282,7 @@ export function createRecipientLifecycleRepository(database: Database) {
     async markHandoffUnknown(
       id: string, leaseToken: string, now: Date, emailFrequencyWindowMs: number, senderLease?: SenderLease, requestJson?: string, provider?: string,
       lookupWindowMs?: number, reputationSince = now.getTime() - 30 * 86400000, destinationHash = '',
-      sourceGeneration?: number, providerCredentialDigest?: string, installation?: Platform['agentInstallation'],
+      sourceGeneration?: number, providerCredentialDigest?: string, installation?: Platform['agentInstallation'], about = 0,
     ) {
       const senderGuard = senderLease ? leaseGuard : '0';
       const statements = [client.prepare(
@@ -298,7 +298,7 @@ export function createRecipientLifecycleRepository(database: Database) {
         ...installationValues(installation),
         // The welcome guard, then the customer guard, each bind the same live connection.
         ...installationValues(installation), provider??null, providerCredentialDigest??null,
-        ...installationValues(installation), provider??null, providerCredentialDigest??null,sourceGeneration??null,destinationHash)];
+        about, about, ...installationValues(installation), provider??null, providerCredentialDigest??null,sourceGeneration??null,destinationHash)];
       if (senderLease) statements.push(associationStatement(client, senderLease, 'handoff', id, leaseToken, now.getTime(),
         'changes() = 1', []));
       const results = await client.batch(statements);

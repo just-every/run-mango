@@ -59,8 +59,9 @@ export function createCampaignActivityFacts(db: D1Database) {
     recent.set(now, lookups);
     let ids = lookups.get(campaignId);
     if (!ids) {
+      // A customer flow keeps sending, so its messages would push every issue out of the last few.
       ids = db.prepare(`SELECT campaign_id FROM (${recordedSends}) WHERE sentAt IS NOT NULL
-        AND campaign_id<>?
+        AND campaign_id<>? AND NOT EXISTS(SELECT 1 FROM customer_flow_nodes WHERE revision_id=active_revision_id)
         ORDER BY sentAt DESC, campaign_id DESC LIMIT ?`)
         .bind(now.getTime(), campaignId, maxRecentCampaigns).all<{campaign_id: string}>()
         .then(result => result.results.map(row => row.campaign_id));

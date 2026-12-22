@@ -39,6 +39,8 @@ async function proposal(work: NewsletterDesk, args: Record<string, unknown>, ctx
   if (args.campaign_id !== undefined) {
     const saved = await work.services.campaignService.campaignDetail(args.campaign_id as string, true)
     if (!saved?.revision) throw refused('campaign_id', 'No saved issue matches this campaign_id.')
+    if (await ctx.db.prepare('SELECT 1 FROM customer_flow_nodes WHERE revision_id=?').bind(saved.revision.id).first())
+      throw refused('campaign_id', 'This is a customer flow message, so Mango cannot count its people as an issue. Pass subject, words, send_at, audience and your own number in people.')
     const { revision } = saved, step = saved.steps.length === 1 ? saved.steps[0] : undefined
     campaignId = args.campaign_id as string
     subject ??= revision.emailSubject; words ??= revision.emailText; draftTime = step?.scheduledAt.getTime()
@@ -77,7 +79,7 @@ export const switchOnRecord = (desk: () => NewsletterDesk) => defineTool({
   description: 'For the owner’s “Before you switch on” page. Record one issue or run of welcome mail you would have sent, under your own ref. Recording the same ref again replaces it, and remove takes it away. '
     + 'It sends nothing, enrols nobody and works with sending off. For an issue pass send_at. For welcome mail pass signed_up_from, signed_up_to and delay_hours, and Mango finds who first confirmed then. '
     + 'Give the segment by audience_id so that Mango counts the people as its approval check would today, apart from its 24-hour frequency limit, or pass campaign_id to use a saved draft. '
-    + 'Without a segment Mango knows, pass people, and overlap with other mail stays unknown. needs_from_owner replaces your whole list of what you need from the owner, and can be sent alone.',
+    + 'Without a segment Mango knows, pass people, and overlap with other mail stays unknown. For a customer flow, record each day’s run of each message under its own ref with send_at, audience and people from who.first_messages_by_day in mango.flows.preview, or its later messages by your own count. needs_from_owner replaces your whole list of what you need from the owner, and can be sent alone.',
   scope: 'campaigns:write', readOnly: false, classes: ['standard'], clauses: ['CAMP-002', 'SURFACE-002'],
   inputSchema: {
     type: 'object', additionalProperties: false,
@@ -189,7 +191,7 @@ export const switchOnRead = defineTool({
   description: 'Read back your proposals beside what went out: your scripts’ loaded messages, Mango’s own sends, and bad rows. near lists messages that went out within a day of each proposal. '
     + 'collision follows the owner’s page: another message to the same person within 24 hours, or with the same subject within 30 days. clear means nobody, on the page too. '
     + 'possible means the messages in collision.with went out in that time, to at most people_at_most of your people. The page alone says how many, because the number could show whether a known address is subscribed. '
-    + 'overlap means two of your own proposals reach the same people, counted in own_plan. unknown is never zero: reasons say what to load. Move or drop a proposal by recording its ref again, then read again.',
+    + 'overlap means two of your own proposals reach the same people, counted in own_plan. unknown is never zero: reasons say what is missing. customer_flows_not_compared counts saved customer flows whose messages from before they were turned on are not compared, so nothing near that time is clear. Move or drop a proposal by recording its ref again, then read again.',
   scope: 'campaigns:read', readOnly: true, untrusted: true, classes: ['standard'], clauses: ['CAMP-002', 'SURFACE-007'],
   inputSchema: { type: 'object', additionalProperties: false, properties: { days: { type: 'integer', minimum: 1, maximum: 90, description: 'How many days back. 30 when left out.' } } },
   outputSchema: { type: 'object' },
@@ -207,6 +209,7 @@ export const switchOnRead = defineTool({
         outside_known: outside.loaded, near: went.filter((_, index) => report.outside[index]!.last > row.from - nearMs && report.outside[index]!.first < row.to + nearMs) })),
       outside: went, mango: report.mango.map(row => ({ campaign_id: row.campaignId, subject: row.subject, first_sent_at: iso(row.first), sent: row.sent, result_unknown: row.unknown })),
       loads: report.loads.map(load => ({ load_id: load.id, source: load.source, from: iso(load.from), to: iso(load.to), complete: load.complete, rows_read: load.read, rows_kept: load.kept, rows_repeated: load.repeated, bad: load.bad, notes: load.notes })),
+      customer_flows_not_compared: report.customerFlows,
       note: 'Read only. A proposal is never a send, and an empty near list is not proof that nothing went out. Only collision.state clear says nobody would have been written to twice.',
     } }
   },

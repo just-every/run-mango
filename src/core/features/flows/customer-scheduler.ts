@@ -20,6 +20,7 @@ type Run = { revision_id: string; kind: 'service' | 'marketing'; rules: string; 
  * anything already past its send window is never written. */
 export async function scheduleCustomerFlows(platform: Platform, at: number) {
   const db = platform.database.$client
+  await db.batch(reopened(db, at))
   const { results: runs } = await db.prepare(`SELECT w.revision_id,r.kind,json_extract(d.graph_json,'$.customer') rules,
       w.max_contacts,w.started_at,w.enroll_until,w.ends_at<=? ended
     FROM customer_flow_runs w JOIN customer_reasons r ON r.id=w.reason_id JOIN flow_draft_revisions d ON d.id=w.revision_id
@@ -43,6 +44,16 @@ export async function scheduleCustomerFlows(platform: Platform, at: number) {
   }
 }
 
+// A Worker from before customer flows ends their messages like an issue once
+// nobody waits. After a return from one, a flow that is not retired goes on.
+function reopened(db: D1Database, at: number) {
+  const own = `SELECT n.revision_id FROM customer_flow_nodes n JOIN customer_flow_runs w ON w.revision_id=n.flow_id WHERE w.state<>'retired'`
+  return [
+    db.prepare(`UPDATE campaigns SET state='dispatching',updated_at=? WHERE state='completed' AND active_revision_id IN (${own})`).bind(at),
+    db.prepare(`UPDATE step_dispatches SET state='dispatching',completed_at=NULL,updated_at=? WHERE state='completed' AND revision_id IN (${own})`).bind(at),
+  ]
+}
+
 const columns = `INSERT INTO recipient_steps(id,campaign_id,revision_id,step_id,contact_id,contact_identity_key,channel,
   destination,idempotency_key,transport_disposition,attempt_count,scheduled_at,next_attempt_at,send_by_at,reconcile_until,created_at,updated_at)`
 const values = (rules: CustomerRules, node: Node) => {
@@ -64,15 +75,19 @@ function enter(db: D1Database, run: Run, rules: CustomerRules, node: Node, at: n
     ORDER BY d.due,d.contact_id LIMIT max(0,min(${batchSize},?-(SELECT count(*) FROM recipient_steps WHERE revision_id=?)))
     ON CONFLICT(revision_id,step_id,contact_identity_key) DO NOTHING`)
     .bind(...facts.params, at, at, node.revision_id, run.started_at, at, at - rules.sendWithinHours * hour, run.enroll_until,
-      ...goal.params, run.revision_id, keyOf(rules.trigger), run.revision_id, run.max_contacts, node.revision_id)
+      ...goal.params, run.revision_id, run.revision_id, keyOf(rules.trigger), run.revision_id, run.max_contacts, node.revision_id)
 }
 
 // A later message is due by the same first instant. One that fell due while
-// the flow was paused or held is recorded, then expires unsent.
+// the flow was paused or held is recorded, then expires unsent. Two contacts
+// merged on this path are one person, who gets the rest of it once.
 function next(db: D1Database, rules: CustomerRules, node: Node, previous: Node, at: number) {
+  const waiting = (row: string) => `${row}.revision_id=?1 AND ${row}.transport_disposition IN ('accepted','delivered')
+        AND NOT EXISTS(SELECT 1 FROM recipient_steps done WHERE done.revision_id=?2 AND done.contact_identity_key=${row}.contact_identity_key)`
   return db.prepare(`WITH d AS (SELECT p.contact_id,p.contact_identity_key identity_key,p.scheduled_at+${(node.due_hours - previous.due_hours) * hour} due
-      FROM recipient_steps p WHERE p.revision_id=? AND p.transport_disposition IN ('accepted','delivered')
-        AND NOT EXISTS(SELECT 1 FROM recipient_steps done WHERE done.revision_id=? AND done.contact_identity_key=p.contact_identity_key))
+      FROM recipient_steps p WHERE ${waiting('p')}
+        AND NOT EXISTS(SELECT 1 FROM recipient_steps got WHERE got.contact_id=p.contact_id AND got.revision_id=?2)
+        AND NOT EXISTS(SELECT 1 FROM recipient_steps twin WHERE twin.contact_id=p.contact_id AND twin.id<p.id AND ${waiting('twin')}))
     ${columns} SELECT ${values(rules, node)}
     FROM d JOIN contact_email_addresses a ON a.id=${primaryAddress('d.contact_id')} ${message}
     WHERE d.due<=? ORDER BY d.due,d.contact_id LIMIT ${batchSize}
@@ -121,7 +136,7 @@ export async function customerEligibility(platform: Platform, repository: Lifecy
   const apart = Math.max(marketingFrequencyWindowMs('email', platform.config), (restriction?.emailIntervalDays ?? 0) * preferenceDay)
   const free = history.lastMarketingAt ? +history.lastMarketingAt + apart : 0
   if (free > +now) return refuse('frequency-window', 'other', free)
-  return { eligible: true, sourceGeneration: flow.generation, contact: { contactId, destination: answer.destination,
+  return { eligible: true, sourceGeneration: flow.generation, about, contact: { contactId, destination: answer.destination,
     timeZone: contact?.timeZone ?? undefined,
     personalisation: { ...propertyPersonalisation(definitions, fields), ...contactPersonalisation({ displayName: contact?.displayName ?? '' }, answer.destination) } } }
 }

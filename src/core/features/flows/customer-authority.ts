@@ -22,8 +22,9 @@ export const liveCustomer = `EXISTS (SELECT 1 FROM agent_door_audit d
 
 // An opt-out can land between the last read and this write. A service
 // message passes only one that is older than the event or date it is about.
+// customerHandoff binds that instant twice, then welcomeValues.
 const open = (status: string, at: string) => `(${status}<>'suppressed' AND (${status}<>'unsubscribed'
-  OR (why.kind='service' AND COALESCE(${at},0)<original.matched_at)))`
+  OR (why.kind='service' AND COALESCE(${at},0)<?)))`
 export const customerHandoff = `EXISTS (
   SELECT 1 FROM customer_flow_nodes node JOIN customer_flow_runs w ON w.revision_id=node.flow_id
   JOIN customer_reasons why ON why.id=w.reason_id

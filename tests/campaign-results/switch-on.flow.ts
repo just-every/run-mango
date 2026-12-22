@@ -143,6 +143,19 @@ export async function switchOn() {
     expect((await upload(log, covers)).body).toMatchObject({ not_in_mango: 2 })
     expect((await page()).totals.collisions.people).toBe(0)
 
+    // A clear day stops being clear beside a message without counted people, or a saved customer flow.
+    await record({ ref: 'trial-day', send_at: at(-5 * day + hour), subject: 'Three days left', words: 'Your trial ends soon.', audience: 'People in a trial', people: 40 })
+    const [beside] = await mineNow()
+    expect(beside.collision).toMatchObject({ state: 'possible', reasons: ['Another message planned near this one has no people Mango could count.'] })
+    expect((await page()).proposals[0].collision).toMatchObject({ state: 'unknown', reasons: beside.collision.reasons })
+    await record({ ref: 'trial-day', remove: true })
+    expect((await page()).proposals[0].collision.state).toBe('clear')
+    await site.tool('mango.flows.draft', { name: 'Trial', trigger: 'trial.started', goal_event: 'subscription.created',
+      messages: [{ subject: 'Three days left', preheader: 'A short note', html: '<p>Your trial ends soon.</p>', delay_hours: 264 }], ...fresh() }, 'flows:write')
+    report = await page()
+    expect(report).toMatchObject({ customerFlows: 1, totals: { collisions: { state: 'unknown' } }, proposals: [{ collision: { state: 'unknown', reasons: [expect.stringContaining('A customer flow is saved.')] } }] })
+    expect(await site.tool('mango.switchon.read', {}, read)).toMatchObject({ customer_flows_not_compared: 1, proposals: [{ collision: { reasons: report.proposals[0].collision.reasons } }] })
+
     // A send of Mango's own that may have gone out is never called clear, even once the lookup has given up.
     await site.waitForHandoff()
     site.edge.loseResponseFor(readers[1])
@@ -155,6 +168,6 @@ export async function switchOn() {
       .bind(now - 5 * day, now - 5 * day, await lost()).run()
     report = await page()
     expect(report.totals.mango).toMatchObject({ unknown: 1 })
-    expect(report.proposals[0]).toMatchObject({ people: 2, collision: { state: 'unknown', people: 0, possible: 1 } })
+    expect(report.proposals[0]).toMatchObject({ people: 2, collision: { state: 'unknown', people: 0, possible: 1, reasons: expect.arrayContaining(['Some matching rows do not say whether the message was sent.']) } })
   })
 }
