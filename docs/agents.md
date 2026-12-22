@@ -1520,9 +1520,16 @@ evidence. Never reapprove, replay or recreate that send.
    appear only as an estimate, and only when the owner turned open tracking
    on. Results are counts: no subscriber address or name leaves Mango through
    this door.
+   - To report on one week, pass its `from` and `to`. `list.window` then gives
+     the subscribers at each end, the net change and the joins and leaves in
+     `[from,to)`. A company week can start mid-day in UTC: Monday in Brisbane
+     starts at `14:00:00Z` on Sunday. `last_30_days` stays as it is, so an
+     import earlier that month does not count as this week's growth. A `partial`
+     window starts before `recorded_from` or ends later than now. Null counts
+     were never recorded. They are not zero.
    - Read `signup_cohorts.rows` to compare confirmed readers by list and signup
      source. Pass `from` and `to` as UTC dates or instants ending in `Z` and
-     optionally `list`. These filters apply only to cohorts. The default window
+     optionally `list`, which limits only cohorts. The default window
      is the 30 days ending now. Each address counts once per list on its first
      required confirmation in `[from,to)`. A `partial` window extends beyond
      recorded coverage. An unrecorded list returns `no_source`.

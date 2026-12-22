@@ -4,7 +4,8 @@ import { revisionHistory, unknownCampaign } from './revision-history.ts'
 import { issueResults } from './issue-results.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
-import { listGrowth } from '@/core/features/insights/list-growth'
+import { listGrowth, listGrowthBetween } from '@/core/features/insights/list-growth'
+import { optInWindow } from './confirmed-opt-ins.ts'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 
 const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10)
@@ -13,23 +14,46 @@ const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISO
 const methods = new Set(['operator-recorded','api-capture','landing-page','exit-intent-popup','kiosk',
   'hosted-signup-form','paid-checkout','csv-import','incumbent-held','sample-import'])
 
-/** How the email list stands: counts by status and the last 30 days' joins and leaves by source. Never an address. */
-async function listStanding(work: NewsletterDesk) {
-  const database = work.services.database
-  const [statuses, growth] = await Promise.all([
-    database.$client.prepare('SELECT email_status status, COUNT(*) count FROM contacts WHERE email IS NOT NULL GROUP BY email_status').all<{ status: string; count: number }>(),
-    listGrowth(database, day(29), day(0)),
-  ])
-  const email = growth.channels.find(channel => channel.channel === 'email')
+type Growth = Awaited<ReturnType<typeof listGrowthBetween>>
+
+function emailChanges(growth: Growth) {
   const changes = new Map<string, { kind: string; source: string; count: number }>()
   for (const row of growth.rows.filter(row => row.channel === 'email')) {
     const source = methods.has(row.method) ? row.method : 'other'
     const key = `${row.kind}\u0000${source}`, entry = changes.get(key) ?? { kind: row.kind, source, count: 0 }
     entry.count += row.count; changes.set(key, entry)
   }
+  return [...changes.values()]
+}
+
+/** Joins and leaves in the caller's own window. Time before recording began is unknown, never zero. */
+async function listWindow(work: NewsletterDesk, args: Record<string, unknown>) {
+  const now = Date.now(), { from, to } = optInWindow({ ...args, to: args.to ?? new Date(now).toISOString() }, now)
+  const growth = await listGrowthBetween(work.services.database, from, to)
+  const email = growth.channels.find(channel => channel.channel === 'email')
+  const covered = growth.effectiveFrom !== null && email !== undefined
+  return {
+    from: new Date(from).toISOString(), to: new Date(to).toISOString(),
+    status: !covered ? 'unavailable' : from < Date.parse(growth.coveredFrom) || to > now ? 'partial' : 'complete',
+    recorded_from: growth.coveredFrom,
+    subscribed_at_start: covered ? email.opening : null, subscribed_at_end: covered ? email.closing : null,
+    net: covered ? email.net : null, changes: covered ? emailChanges(growth) : null,
+  }
+}
+
+/** How the email list stands: counts by status and the last 30 days' joins and leaves by source. Never an address. */
+async function listStanding(work: NewsletterDesk, args: Record<string, unknown>) {
+  const database = work.services.database
+  const [statuses, growth, window] = await Promise.all([
+    database.$client.prepare('SELECT email_status status, COUNT(*) count FROM contacts WHERE email IS NOT NULL GROUP BY email_status').all<{ status: string; count: number }>(),
+    listGrowth(database, day(29), day(0)),
+    args.from === undefined && args.to === undefined ? undefined : listWindow(work, args),
+  ])
+  const email = growth.channels.find(channel => channel.channel === 'email')
   return {
     contacts_by_status: Object.fromEntries(statuses.results.map(row => [row.status, Number(row.count)])),
-    last_30_days: { from: growth.from, to: growth.to, subscribed_at_start: email?.opening ?? null, subscribed_at_end: email?.closing ?? null, net: email?.net ?? 0, changes: [...changes.values()] },
+    last_30_days: { from: growth.from, to: growth.to, subscribed_at_start: email?.opening ?? null, subscribed_at_end: email?.closing ?? null, net: email?.net ?? 0, changes: emailChanges(growth) },
+    ...(window ? { window } : {}),
   }
 }
 
@@ -68,7 +92,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
   return defineTool({
     name: 'mango.newsletter.report',
     title: 'Read the list and past issues',
-    description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, '
+    description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, and with from or to the same counts for exactly that window in list.window, '
       + 'and the newest issues. Pass campaign_id after mango.issues.schedule or mango.issues.delegate for the active revision and counts queued, held, skipped (including cancellation_skips), uncertain, accepted, failed and delivered. '
       + 'revision_history shows retained email revisions including older attempts and outcomes. Pass history_only with campaign_id for just these counts. Page with before_version from next_before_version until null. '
       + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
@@ -81,8 +105,8 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     inputSchema: {
       type: 'object',
       properties: {
-        from: { type: 'string', description: 'Signup cohorts only. Inclusive UTC confirmation date or instant ending in Z. Defaults to 30 days before to.' },
-        to: { type: 'string', description: 'Signup cohorts only. Exclusive UTC confirmation date or instant ending in Z. Defaults to now. Later clicks count through as_of.' },
+        from: { type: 'string', description: 'For list.window and signup cohorts. Inclusive UTC date or instant ending in Z. Defaults to 30 days before to.' },
+        to: { type: 'string', description: 'For list.window and signup cohorts. Exclusive UTC date or instant ending in Z. Defaults to now. Later clicks count through as_of.' },
         list: { type: 'string', minLength: 1, maxLength: 160, description: 'Limit signup cohorts to one consent category, such as newsletter.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'Return this issue’s revision_id, saved signup_cohort, distinct accepted_recipients, acceptance, outstanding outcomes, bounces, repeated clicks and goal coverage by authored link position. Use its audience_id with mango.audiences.list for current eligibility.' },
         history_only: { type: 'boolean', description: 'With campaign_id, return only revision_history. No list, signup cohorts or audience details.' },
@@ -108,7 +132,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         typeof args.before_version === 'number' ? args.before_version : null) : undefined
       if (args.history_only) return { result: { revision_history: await history } }
       const [list, recent, cohorts, revisions] = await Promise.all([
-        listStanding(work),
+        listStanding(work, args),
         issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.offset === 'number' ? args.offset : 0, campaignId),
         signupCohorts(work.services.database.$client, args, Date.now()),
         history,

@@ -206,6 +206,9 @@ export function createStoreService(repository: ReturnType<typeof createStoreRepo
       }
     },
 
+    sourceActivitiesFor: (contactIds: string[]) => repository.listSourceActivitiesFor(contactIds),
+    sourceRecordsFor: (contactIds: string[]) => repository.listSourceRecordsFor(contactIds),
+
     sourceActivities(contactId: string) {
       return repository.listSourceActivities(contactId);
     },

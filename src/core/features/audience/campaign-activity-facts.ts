@@ -79,12 +79,15 @@ export function createCampaignActivityFacts(db: D1Database) {
       return lookup(campaignId, linkId).then(Boolean);
     },
     async segmentCampaignActivity(contactId: string, predicate: AudiencePredicate, now: Date, campaignId?: string) {
+      return (await this.segmentCampaignActivityFor([contactId], predicate, now, campaignId)).has(contactId);
+    },
+    async segmentCampaignActivityFor(contactIds: string[], predicate: AudiencePredicate, now: Date, campaignId?: string) {
       const count = predicate.field === 'recentActivity' ? Number(predicate.value) : 1;
       const ids = predicate.field === 'recentActivity'
         ? (await recentCampaigns(now, campaignId)).slice(0, count)
         : [String(predicate.value)];
       const required = predicate.campaignMatch === 'all' ? count : 1;
-      if (ids.length < required) return false;
+      if (ids.length < required) return new Set<string>();
 
       const sent = `MAX(CASE WHEN ${marketingOccurrenceSql} <= inputs.as_of THEN 1 ELSE 0 END)`;
       const delivered = `MAX(EXISTS (SELECT 1 FROM delivery_facts d WHERE d.recipient_step_id=r.id
@@ -96,17 +99,17 @@ export function createCampaignActivityFacts(db: D1Database) {
         sent, delivered, clicked, 'clicked-link': clicked,
         'did-not-click': `${sent} AND NOT ${clicked}`,
       }[predicate.activity!];
-      const row = await db.prepare(`WITH RECURSIVE inputs(as_of, link_id) AS (VALUES (?, ?)),
-        identities(id) AS (
-          SELECT ? UNION SELECT m.merged_contact_id FROM contact_merges m
+      const rows = await db.prepare(`WITH RECURSIVE inputs(as_of, link_id) AS (VALUES (?, ?)),
+        identities(contact, id) AS (
+          SELECT value, value FROM json_each(?) UNION SELECT i.contact, m.merged_contact_id FROM contact_merges m
           JOIN identities i ON m.survivor_contact_id=i.id CROSS JOIN inputs WHERE m.occurred_at<=inputs.as_of
         )
-        SELECT COUNT(*) AS matched FROM (
-          SELECT r.campaign_id FROM recipient_steps r CROSS JOIN inputs
-          WHERE r.contact_id IN (SELECT id FROM identities) AND r.campaign_id IN (SELECT value FROM json_each(?))
-          GROUP BY r.campaign_id HAVING ${activity}
-        )`).bind(now.getTime(), predicate.linkId ?? null, contactId, JSON.stringify(ids)).first<{matched: number}>();
-      return (row?.matched ?? 0) >= required;
+        SELECT contact FROM (
+          SELECT i.contact, r.campaign_id FROM identities i JOIN recipient_steps r ON r.contact_id=i.id CROSS JOIN inputs
+          WHERE r.campaign_id IN (SELECT value FROM json_each(?))
+          GROUP BY i.contact, r.campaign_id HAVING ${activity}
+        ) GROUP BY contact HAVING COUNT(*) >= ?`).bind(now.getTime(), predicate.linkId ?? null, JSON.stringify(contactIds), JSON.stringify(ids), required).all<{contact: string}>();
+      return new Set(rows.results.map(row => row.contact));
     },
   };
 }

@@ -11,6 +11,7 @@ import type { CommerceSourceType, NormalizedCommerceRecord, createStoreService }
 import { sha256, ulid } from '@/core/shared/ids';
 
 import { createPreferenceCenter } from './preference-center';
+import { audienceFacts } from './audience-facts';
 import { createAudienceEligibility, selectedChannel } from './eligibility';
 import { destinationForChannel, canonicalEmail, canonicalPhone } from './identity';
 import type { createAudienceRepository } from './repository';
@@ -44,7 +45,7 @@ export type AudienceDependencies = {
     link(contactId: string, requestUrl?: URL): Promise<string | undefined>;
     deliverForConfirmation(evidenceId: string): Promise<void>;
   };
-  store: Pick<ReturnType<typeof createStoreService>, 'freshness' | 'ingestSuccessfulCommerceBatch' | 'recordCommerceSyncFailure' | 'sourceActivities' | 'sourceRecords' | 'moveSourceData'>;
+  store: Pick<ReturnType<typeof createStoreService>, 'freshness' | 'ingestSuccessfulCommerceBatch' | 'recordCommerceSyncFailure' | 'sourceActivities' | 'sourceRecords' | 'sourceActivitiesFor' | 'sourceRecordsFor' | 'moveSourceData'>;
   moveLifecycleData(mergedContactId: string, survivorContactId: string): Promise<void>;
 };
 
@@ -114,7 +115,7 @@ export function createAudienceService(
   }
 
   const eligibility = dependencies
-    ? createAudienceEligibility(repository, dependencies.store, async (channel, destination) => repository.hasDestinationSuppression(await hashDestination(destination), channel))
+    ? createAudienceEligibility(() => audienceFacts(repository, dependencies.store, () => dependencies.contactHashSalt))
     : undefined;
 
   async function hashDestination(destination: string) {
