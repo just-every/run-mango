@@ -31,9 +31,11 @@ export const subscriberOptOut = (desk: () => NewsletterDesk) => defineTool({
   outputSchema: { type: 'object' },
   classify: standard,
   // Only the owner's decision page shows this. Erasure redacts it with the saved call.
+  // The wording is the same for every address, so a changed summary can never tell the agent who is on the list.
   summary: args => ({
     target: { name: 'Stop email to', email: args.email as string },
-    items: [asked[args.reason as keyof typeof asked]],
+    items: [asked[args.reason as keyof typeof asked],
+      'Approving stops email from the moment you approve. It also ends any sign-up this reader made after the request, so check the reader first if the request has waited'],
   }),
   async run(args, ctx) {
     const { audienceService } = desk().services

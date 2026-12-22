@@ -81,7 +81,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     capabilities: CORE_CAPABILITIES,
     tools: [
       setupStatus(saved => mailReadiness(platform, saved), zoneAnswer(zone)), newsletterZoneChange(zone), newsletterReport(work), issueAudiences(work), segmentPreview(platform, work), manageSegment(platform),
-      issueDraft(work, zone.timeZone), issueReview(work),issueSchedule(work), issueSchedule(work, true), issueCancel(work),
+      issueDraft(work, zone.timeZone), issueReview(work), issueSchedule(work), issueSchedule(work, true), issueCancel(work),
       issueEligibility(work), issueComparison(work, retain), signupReport, issueDiscard,
       subscriberEvidence(work, platform.agentInstallation, 'preference', retain),
       subscriberEvidence(work, platform.agentInstallation, 'confirmation', retain),

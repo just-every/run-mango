@@ -140,7 +140,8 @@ A reader writes to the company and asks to stop getting email. Use
 ```json
 {
   "name": "mango.subscribers.unsubscribe",
-  "arguments": { "email": "reader@example.test", "reason": "email" }
+  "arguments": { "email": "reader@example.test", "reason": "email",
+    "idempotency_key": "stop-1" }
 }
 ```
 
@@ -157,8 +158,10 @@ and asks once more, the new request counts.
 
 The answer is the same whether or not Mango knew the address. An unknown
 address is still kept off later imports, as a hash. If company policy holds
-the call, the owner sees the address on `/agents`. Erasing the contact
-removes it there.
+the call, the owner sees the address on `/agents`. Email goes on until the
+owner says yes, so say that the request is urgent. A late yes also ends a
+sign-up the reader made meanwhile, and the page says so. Erasing the contact
+removes the address there.
 
 ## Check one known subscriber
 
