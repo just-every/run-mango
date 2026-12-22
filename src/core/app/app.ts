@@ -240,7 +240,7 @@ export function createAppServices(platform: Platform, queueIdentity: object = pl
     synchronizeIncumbent,
     audience: {...audience,
       async resolveFrozenCandidates(input) {await synchronizeIncumbent();return audience.resolveFrozenCandidates(input);},
-      async recheckHandoffEligibility(input) {await synchronizeIncumbent();return audience.recheckHandoffEligibility(input);},
+      async recheckHandoffEligibility(input) {if(!input.restrictionsRead)await synchronizeIncumbent(true);return audience.recheckHandoffEligibility(input);},
     },
     synchronizeCommerce: platform.commerce
       ? createCommerceSynchronizer(platform.commerce, storeService, audienceService)
@@ -424,7 +424,7 @@ export function createApp(
   app.route('/api', signupCapacityRoutes(platform));
   app.route('/api', createMoveInRoutes(platform));
   app.route('/api', switchOnRoutes(platform));
-  app.route('/api', restrictionRoutes(platform,lifecycleRuntime.synchronizeIncumbent!));
+  app.route('/api', restrictionRoutes(platform,()=>lifecycleRuntime!.synchronizeIncumbent!()));
   app.route('/api', createCampaignAssetRoutes(environment.DB, platform.blobs, platform.config.publicBaseUrl));
   app.route('/api', createDesignGenerationRoutes(environment.DB, platform));
   app.route('/api',createCatalogRoutes(platform));

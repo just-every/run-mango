@@ -52,6 +52,7 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
       const rechecks = await Promise.allSettled(group.flatMap(candidate => selectedChannels
         .filter(channel => candidate.channels[channel])
         .map(channel => runtime.audience.recheckHandoffEligibility({
+          restrictionsRead: true,
           campaignId: input.campaignId,
           dormancyPolicyJson:input.dormancyPolicyJson,
           preferenceCampaign,

@@ -57,8 +57,8 @@ async function request(url:string, apiKey:string, method:'GET'|'PATCH', remainin
   finally { clearTimeout(timeout); if (controller.signal.aborted) void reader?.cancel().catch(() => {}); }
 }
 
-/** No status filter: restrictions in every audience member status must be seen. */
-export async function readMailchimpMembers(options:MailchimpOptions):Promise<MailchimpMember[]> {
+/** No status filter: restrictions in every audience member status must be seen. since reads only members changed after it. */
+export async function readMailchimpMembers(options:MailchimpOptions,since?:number):Promise<MailchimpMember[]> {
   const base = endpoint(options), deadline = Date.now()+60_000;
   const members:MailchimpMember[] = [], seen = new Set<string>();
   let bytes = 0, expected:number|undefined;
@@ -67,6 +67,7 @@ export async function readMailchimpMembers(options:MailchimpOptions):Promise<Mai
     url.searchParams.set('count',String(pageSize));
     url.searchParams.set('offset',String(members.length));
     url.searchParams.set('fields','members.id,members.email_address,members.status,members.last_changed,total_items');
+    if (since !== undefined) url.searchParams.set('since_last_changed',new Date(since).toISOString());
     const result = await request(url.href,options.apiKey,'GET',maxBytes-bytes,deadline);
     bytes += result.size;
     if (!result.value || typeof result.value !== 'object' || Array.isArray(result.value)) throw failed();

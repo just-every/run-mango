@@ -4,7 +4,9 @@ import { summarizeAudienceRules } from '../campaigns/audience-summary'
 
 // Use the editor's versioned language, restricted to audience facts. In particular
 // a contact ID list, name, address, arbitrary event path or link is never a rule here.
-const label = { type: 'string', minLength: 1, maxLength: 80, pattern: '^(?!.*(?:[0-9][ ._-]*){7})[A-Za-z0-9][A-Za-z0-9 _.-]*$' }
+// Tags and groups brought from another tool are named in people's own words and languages.
+const letters = 'A-Za-z0-9\\u00C0-\\u1FFF\\u3040-\\uD7FF'
+const label = { type: 'string', minLength: 1, maxLength: 80, pattern: `^(?!.*(?:[0-9][ ._-]*){7})[${letters}][${letters} _.,?!&'()+-]*$` }
 /** Say why readers were left out. Staff can write any rule reason, so an unsafe label becomes audience-rule. */
 export function audienceExclusions(rows?: { reason: string; count: number }[] | null) {
   if (!rows) return null

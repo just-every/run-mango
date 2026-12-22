@@ -22,6 +22,8 @@ const archivePagePurpose = 'move-in-archives';
 const megabytes = (bytes: number) => `${Math.round(bytes / 104857.6) / 10} MB`;
 const tooLarge = (size?: number) => ({ error: 'archive_too_large', detail: `${size ? `This archive is ${megabytes(size)}. ` : ''}Mango reads an account export of up to ${megabytes(archiveLimits.archiveBytes)} in one go. Unzip it and import the audience CSV files individually under Import contacts, or export again with a shorter time frame and without the gallery.` });
 
+const tooMuchText = { error: 'archive_too_large', detail: `The files inside this ZIP expand to more text than the ${megabytes(archiveLimits.retainedTextBytes)} Mango reads in one go, usually because of reports/granular_activity. Take that folder out of the ZIP and preview it again, or export again without Reports. Audiences, emails and templates still come in. Without it, past clicks and open estimates are unknown in Mango, not zero.` };
+
 /** The archive and its fields from a multipart upload, refusing an oversized body by its declared length without keeping it. */
 async function upload(context: RouteContext) {
   const declared = Number(context.req.header('content-length') ?? 0);
@@ -43,7 +45,8 @@ async function upload(context: RouteContext) {
 }
 function refused(context: RouteContext, error: unknown) {
   if (error instanceof ArchiveRefused) {
-    if (error.code === 'archive-too-large' || error.code === 'retained-text-too-large') return context.json(tooLarge(), 413);
+    if (error.code === 'retained-text-too-large') return context.json(tooMuchText, 413);
+    if (error.code === 'archive-too-large') return context.json(tooLarge(), 413);
     return context.json({ error: 'archive_refused', code: error.code, detail: error.message, ...(error.entry ? { entry: error.entry } : {}) }, 400);
   }
   if (error instanceof ArchiveReviewStale) return context.json({ error: 'review_stale', detail: error.message }, 409);

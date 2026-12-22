@@ -88,6 +88,8 @@ export interface LifecycleAudience {
     | { status: 'stale' | 'unavailable'; sourceTypes: string[]; detail: string; sourceIssues?: Array<{sourceType: string; reason: string}>; observedExclusions?: Array<{reason:string;count:number}> }
   >;
   recheckHandoffEligibility(input: {
+    /** The same evaluation already read the previous product's restrictions for its whole audience. */
+    restrictionsRead?: boolean;
     campaignId?: string;
     dormancyPolicyJson?:string;
     preferenceCampaign?: { messageCategory: string; senderName: string };

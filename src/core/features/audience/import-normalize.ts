@@ -5,6 +5,7 @@ import {attestedCountryMatches,type IncumbentFile} from '../move-in/incumbent-po
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRowError, csvRows, parseCsv } from './csv';
 import { brevoColumnCanMap, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
+import { isMailchimpPreset } from '../move-in/mailchimp-contacts';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
 import { exportedPropertyColumns, resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
@@ -115,7 +116,9 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
         else {
           if(file.preset==='mango' && values.ledger_json)row.ledger=JSON.parse(values.ledger_json);
           row.email = canonicalEmail(values.email) ?? '';
-          row.phone = canonicalPhone(values.phone) ?? '';
+          // Mailchimp's phone field is whatever people typed. One that is not E.164 stays a profile field.
+          const typedPhone = isMailchimpPreset(file.preset) && !/^\s*\+[1-9]\d{1,14}\s*$/.test(values.phone ?? '');
+          row.phone = typedPhone ? '' : canonicalPhone(values.phone) ?? '';
           if (selection && ((values.email && !row.email) || (values.phone && !row.phone))) {
             throw new Error('The selected contact has an invalid email or E.164 phone number.');
           }
@@ -173,7 +176,8 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
               if(/^(abuse|postmaster)@/i.test(row.email))reason='reserved-role-mailbox';
               const country = (values.country ?? '').trim().toUpperCase();
               const scope = input.consent?.destinationJurisdiction ?? '';
-              const covered = (isKlaviyoList || brevo) ? attestedCountryMatches(country, scope) : scope.toUpperCase().split(/[,;\s]+/).includes(country);
+              const listed = scope.toUpperCase().split(/[,;\s]+/).includes(country);
+              const covered = (isKlaviyoList || brevo) ? attestedCountryMatches(country, scope) : listed || (isMailchimpPreset(file.preset) && attestedCountryMatches(country, scope));
               if (country && !covered) reason = 'outside-attested-jurisdiction';
               const choices=[['CONFIRM_TIME',values.confirmed_at],['OPTIN_TIME',values.occurred_at],['LAST_CHANGED',values.last_changed]] as const;
               const selected=choices.find(([,value])=>Boolean(value?.trim()));

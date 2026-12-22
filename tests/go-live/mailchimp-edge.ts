@@ -34,8 +34,9 @@ export function mailchimpEdge(options:{dataCenter?:string; audienceId?:string; a
       if (!Number.isSafeInteger(count) || count < 1 || count > 1000 || !Number.isSafeInteger(offset) || offset < 0 || url.searchParams.has('status')) {
         json(response,400,{title:'Invalid synthetic pagination'}); return true;
       }
+      const since = Date.parse(url.searchParams.get('since_last_changed') ?? ''), listed = Number.isNaN(since) ? members : members.filter(row => Date.parse(row.last_changed ?? '') > since);
       const size = Math.min(count,Math.max(1,options.pageSize ?? count));
-      json(response,200,{members:members.slice(offset,offset+size),total_items:members.length+failures.totalDelta}); return true;
+      json(response,200,{members:listed.slice(offset,offset+size),total_items:listed.length+failures.totalDelta}); return true;
     }
     if (method === 'PATCH' && url.pathname.startsWith(base+'/')) {
       const chunks:Buffer[] = []; let size = 0;

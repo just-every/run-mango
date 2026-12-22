@@ -12,7 +12,7 @@ const phone = (n:number) => '+6149157'+String(n).padStart(4,'0');
 const at = '2026-02-01T09:00:00Z', confirmed = '2026-02-01T09:05:00Z';
 
 async function settle(site:Installation,cookie:string,job:any,action='resume') {
-  for(let step=0; ['queued','applying','undoing'].includes(job.state)&&step<30;step++) {
+  for(let step=0; ['queued','applying','undoing'].includes(job.state)&&step<60;step++) {
     ({job}=await json(await site.call(`/api/audience/imports/${job.id}/${action}`,{method:'POST',cookie,body:{}}),200));
   }
   expect(['completed','undone']).toContain(job.state);
@@ -45,6 +45,37 @@ async function report(site:Installation,cookie:string,id:string,expected:number[
   }
   expect(texts[1]).toBe(texts[0]);
   return texts[0];
+}
+
+/** Mailchimp's own audience files, large enough for the stepped path, then a later export with one file unchanged. */
+async function mailchimpFilesJourney(site:Installation,cookie:string) {
+  const columns='Email Address,First Name,Phone Number,"What do you cook?",MEMBER_RATING,OPTIN_TIME,LAST_CHANGED,TAGS';
+  const reader=(n:number,call='',tags='')=>`${email(n)},Reader ${n},${call},"Bread, Cakes",4,${at},${at},${tags}`;
+  const readers=Array.from({length:120},(_,index)=>reader(400+index,'',index?'':'"""Gift buyer, Christmas"",""VIP"""'));
+  // One household shares a number and one person typed a local one: neither may lose the person or an opt-out.
+  readers.push(reader(520,phone(520)),reader(521,phone(520)),reader(522,'0491 570 006'));
+  const left=[columns+',UNSUB_TIME',reader(530,'0491 570 007')+`,${confirmed}`].join('\n'),raffle=[columns,reader(401)].join('\n');
+  const subscribed='subscribed_email_audience_export_a1.csv',files=(...added:string[]):ImportInput['files']=>[
+    {name:subscribed,preset:'mailchimp-subscribed',csv:[columns,...readers,...added].join('\n')},
+    {name:'unsubscribed_email_audience_export_a1.csv',preset:'mailchimp-unsubscribed',csv:left},
+    {name:'tag_raffle.csv',preset:'mailchimp-non-subscribed',csv:raffle}];
+  const attested=(...added:string[]):ImportInput=>({consent:{...consentEvidence,consentText:'',consentVersion:''},files:files(...added),attestations:[{nonce:crypto.randomUUID(),sourceKey:'mailchimp-subscribed:'+subscribed,
+    typedSource:'Mailchimp — '+subscribed,answers:{brand:'yes',category:'yes',frequency:'yes',jurisdiction:'yes',wording:'yes',notPurchased:'yes'}}]});
+  const status=async(n:number)=>(await site.rows(`SELECT email_status FROM contacts WHERE email='${email(n)}'`) as any[])[0]?.email_status;
+  const unanswered=await json(await site.call('/api/audience/import-preview',{method:'POST',cookie,body:{files:files()}}),200);
+  expect(unanswered.rows.filter((row:any)=>row.status==='subscribed')).toEqual([]);
+  const before=await site.count('contacts'),first=await apply(site,cookie,attested());
+  expect(first.preview.counts).toMatchObject({input:125,created:124,rejected:0,unsubscribed:1});
+  expect(await site.count('contacts')).toBe(before+124);
+  for(const [n,expected] of [[400,'subscribed'],[401,'non-subscribed'],[520,'subscribed'],[521,'subscribed'],[522,'subscribed'],[530,'unsubscribed']] as const)expect(await status(n),String(n)).toBe(expected);
+  const [profile]=await site.rows(`SELECT detail FROM contact_history JOIN contacts ON contacts.id=contact_history.contact_id WHERE kind='incumbent-profile' AND email='${email(400)}'`) as any[];
+  expect(JSON.parse(profile.detail)).toMatchObject({tags:['Gift buyer, Christmas','VIP'],fields:{'what do you cook?':'Bread, Cakes',member_rating:'4'}});
+  // An audience file holds no activity: its no-history window starts once, when the stepped import ends.
+  expect(await site.rows("SELECT entity_id FROM lifecycle_audit_entries WHERE action='import.completed'")).toEqual([{entity_id:first.job.id}]);
+  await report(site,cookie,first.job.id,[125,124,0,0,1]);
+  const later=await apply(site,cookie,attested(reader(540)));
+  expect(later.preview.counts).toMatchObject({created:1,updated:0,rejected:0,unchanged:124});
+  expect(await status(401)).toBe('non-subscribed');
 }
 
 /** Real CSV doors: canonical update, stable replay, per-row consent, restrictions and undo. */
@@ -157,5 +188,6 @@ export async function csvRulesJourney(page:Page,info:TestInfo) {
     await page.setViewportSize({width:1440,height:1000});
     await record('csv-rules-reconciliation.md',reconciliation);
     await record('csv-rules-probe.json',{canonicalId:original.contact.id,updateCounts:update.preview.counts,rerunJob:retried.job.id,undo:undone.job.state,consentCounts:consent.preview.counts,restrictions:outcomes,restrictionUndo:'undone',handoffs:0});
+    await mailchimpFilesJourney(site,cookie);
   } finally {await site.runtime.close();await edge.close();}
 }

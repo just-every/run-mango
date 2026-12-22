@@ -12,11 +12,19 @@ export type ContentRecord = {
   sourceCampaignId?: string; ordinal: number; kind: 'history' | 'draft'; sourcePath: string; sourceRow: number | null;
   title: string; subject: string; sentAt: string; html: string; text: string;
   removed: string[]; flagged: string[]; mergeTags: string[]; contentPaths: string[];
+  /** The old tool's own result figures for this email, exactly as its CSV states them. Never Mango's evidence. */
+  figures?: Record<string, string>;
 };
 export type ContentFileSummary = {
   path: string; kind: 'emails' | 'templates'; rows: number; created: number; duplicates: number; skipped: number;
   rejected: number; rejectedRows: Array<{ row: number; reason: string }>; error?: string;
 };
+const figure = /^[$€£]?\d[\d,]*(?:\.\d+)?%?$/;
+/** Numeric result columns such as opens and clicks; identifiers and folder numbers are not results. */
+function sourceFigures(row: Record<string, string>) {
+  const found = Object.entries(row).filter(([name, value]) => figure.test(value.trim()) && !/\bid\b/.test(name.replaceAll('_', ' ')));
+  return found.length ? { figures: Object.fromEntries(found.slice(0, 40).map(([name, value]) => [name, value.trim()])) } : {};
+}
 export const contentLimits = { history: 500, drafts: 100 } as const;
 
 const stem = (path: string) => path.split('/').at(-1)!.replace(/\.[a-z0-9]+$/i, '').trim().toLowerCase();
@@ -67,7 +75,7 @@ export function reviewContent(parts: Array<{ entry: ArchiveEntry; part: ArchiveP
       records.push({ sourceCampaignId:campaignKey?row[campaignKey]?.trim():undefined, ordinal: 0, kind: 'history', sourcePath: entry.path, sourceRow: line, title: title || subject || key || `Row ${line}`, subject: convertTemplateTokens(subject).html, sentAt,
         html: imported.html, text, removed: imported.removed, flagged: imported.flagged,
         mergeTags: [...new Set([...imported.mergeTags, ...foreignMergeTags(`${subject}\n${text}`)])],
-        contentPaths: [files.html?.path, files.text?.path].filter((path): path is string => Boolean(path)) });
+        contentPaths: [files.html?.path, files.text?.path].filter((path): path is string => Boolean(path)), ...sourceFigures(row) });
       summary.created++;
     }
   }

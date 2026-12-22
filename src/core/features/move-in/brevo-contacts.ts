@@ -1,5 +1,6 @@
 import { csvRowError, csvRows, type CsvRecord } from '../audience/csv';
 import type { ImportInput } from '../audience/import-types';
+import { isMailchimpPreset } from './mailchimp-contacts';
 
 // Brevo's Email campaigns subscriptions filter supplies the state for each
 // export. A blocklist may contain opt-outs, complaints or hard bounces.
@@ -46,22 +47,24 @@ export function brevoColumnCanMap(field: string) {
   return ['first_name', 'last_name', 'country'].includes(field) || field.startsWith('property:');
 }
 
-/** Use the effective mapping and answers to find an existing Brevo job even
+const replays = (preset: string) => isBrevoPreset(preset) || isMailchimpPreset(preset);
+
+/** Use the effective mapping and answers to find an existing Brevo or Mailchimp job even
  * when reopening the import form has assigned a new attestation nonce. */
-export function brevoReplayInput(
+export function sourceReplayInput(
   input: ImportInput,
   columns: { name: string; mapping: Record<string, string> }[],
   sourceIdentity: (preset: string, name: string) => { sourceKey: string },
 ) {
-  const brevoSources = new Set(input.files.filter(file => isBrevoPreset(file.preset))
+  const sources = new Set(input.files.filter(file => replays(file.preset))
     .map(file => sourceIdentity(file.preset, file.name).sourceKey));
-  if (!brevoSources.size) return input;
+  if (!sources.size) return input;
   return {
     ...input,
-    files: input.files.map(file => isBrevoPreset(file.preset)
+    files: input.files.map(file => replays(file.preset)
       ? { ...file, mapping: columns.find(column => column.name === file.name)!.mapping } : file),
     ...(input.attestations ? { attestations: input.attestations.map(choice => {
-      if (!brevoSources.has(choice.sourceKey)) return choice;
+      if (!sources.has(choice.sourceKey)) return choice;
       const { nonce, ...answers } = choice;
       return answers;
     }) } : {}),
