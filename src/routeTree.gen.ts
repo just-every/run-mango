@@ -22,6 +22,7 @@ import { Route as AppFlowsRouteImport } from './routes/app.flows'
 import { Route as AppInsightsRouteImport } from './routes/app.insights'
 import { Route as AppSettingsRouteImport } from './routes/app.settings'
 import { Route as AppStoreRouteImport } from './routes/app.store'
+import { Route as AppSwitchOnRouteImport } from './routes/app.switch-on'
 import { Route as ArchiveIndexRouteImport } from './routes/archive.index'
 import { Route as ArchiveIdRouteImport } from './routes/archive.$id'
 import { Route as DocsIndexRouteImport } from './routes/docs.index'
@@ -99,6 +100,11 @@ const AppStoreRoute = AppStoreRouteImport.update({
   path: '/store',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSwitchOnRoute = AppSwitchOnRouteImport.update({
+  id: '/switch-on',
+  path: '/switch-on',
+  getParentRoute: () => AppRoute,
+} as any)
 const ArchiveIndexRoute = ArchiveIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -168,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/app/insights': typeof AppInsightsRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/store': typeof AppStoreRoute
+  '/app/switch-on': typeof AppSwitchOnRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -191,6 +198,7 @@ export interface FileRoutesByTo {
   '/app/insights': typeof AppInsightsRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/store': typeof AppStoreRoute
+  '/app/switch-on': typeof AppSwitchOnRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -218,6 +226,7 @@ export interface FileRoutesById {
   '/app/insights': typeof AppInsightsRoute
   '/app/settings': typeof AppSettingsRoute
   '/app/store': typeof AppStoreRoute
+  '/app/switch-on': typeof AppSwitchOnRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/docs/$slug': typeof DocsSlugRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -246,6 +255,7 @@ export interface FileRouteTypes {
     | '/app/insights'
     | '/app/settings'
     | '/app/store'
+    | '/app/switch-on'
     | '/archive/$id'
     | '/docs/$slug'
     | '/join/$slug'
@@ -269,6 +279,7 @@ export interface FileRouteTypes {
     | '/app/insights'
     | '/app/settings'
     | '/app/store'
+    | '/app/switch-on'
     | '/archive/$id'
     | '/docs/$slug'
     | '/join/$slug'
@@ -295,6 +306,7 @@ export interface FileRouteTypes {
     | '/app/insights'
     | '/app/settings'
     | '/app/store'
+    | '/app/switch-on'
     | '/archive/$id'
     | '/docs/$slug'
     | '/join/$slug'
@@ -412,6 +424,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoreRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/switch-on': {
+      id: '/app/switch-on'
+      path: '/switch-on'
+      fullPath: '/app/switch-on'
+      preLoaderRoute: typeof AppSwitchOnRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/archive/': {
       id: '/archive/'
       path: '/'
@@ -499,6 +518,7 @@ interface AppRouteChildren {
   AppInsightsRoute: typeof AppInsightsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppStoreRoute: typeof AppStoreRoute
+  AppSwitchOnRoute: typeof AppSwitchOnRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAudienceIdRoute: typeof AppAudienceIdRoute
   AppAudienceImportRoute: typeof AppAudienceImportRoute
@@ -515,6 +535,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppInsightsRoute: AppInsightsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppStoreRoute: AppStoreRoute,
+  AppSwitchOnRoute: AppSwitchOnRoute,
   AppIndexRoute: AppIndexRoute,
   AppAudienceIdRoute: AppAudienceIdRoute,
   AppAudienceImportRoute: AppAudienceImportRoute,

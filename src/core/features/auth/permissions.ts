@@ -89,6 +89,7 @@ export function requiredPermission(method: string, path: string): Capability {
   if (p === '/api/audience/export') return 'audience.export';
   if (/^\/api\/audience\/(?:import[^/]*|archives|archive-preview|attestations)(?:\/|$)/.test(p)) return 'audience.import';
   if (/^\/api\/audience\/erasures(?:\/|$)/.test(p)) return 'contact.erase';
+  if (/^\/api\/switch-on(?:\/|$)/.test(p)) return 'audience.import';
   if (read && (p === '/api/audience' || /^\/api\/contacts(?:\/[^/]+)?$/.test(p))) return 'contact.read';
   if (read && /^\/api\/contacts\/[^/]+\/rfm$/.test(p)) return 'report.read';
   if (/^\/api\/contacts\/[^/]+\/(?:optout|opt-out|unsubscribe)$/.test(p) && verb === 'POST') return 'contact.optout';

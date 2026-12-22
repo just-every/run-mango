@@ -307,6 +307,27 @@
         "FLOW-011",
         "SURFACE-006"
       ]
+    },
+    {
+      "name": "mango.switchon.record",
+      "scope": "campaigns:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CAMP-002", "SURFACE-002"]
+    },
+    {
+      "name": "mango.switchon.load",
+      "scope": "campaigns:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CAMP-002", "SURFACE-002"]
+    },
+    {
+      "name": "mango.switchon.read",
+      "scope": "campaigns:read",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["CAMP-002", "SURFACE-007"]
     }
   ],
   "notTools": [
@@ -775,6 +796,36 @@
           "pointer": "/revision_id"
         }
       }
+    },
+    {
+      "id": "switch-on-record",
+      "tool": "mango.switchon.record",
+      "args": {
+        "ref": "issue-market-day",
+        "send_at": "2026-12-14T09:00:00Z",
+        "subject": "Market day",
+        "words": "Blood oranges this week.",
+        "audience_id": "newsletter",
+        "needs_from_owner": ["Say whether the weekly script still runs."]
+      },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "switch-on-load",
+      "tool": "mango.switchon.load",
+      "args": {
+        "source": "Weekly script",
+        "from": "2026-12-14T00:00:00Z",
+        "to": "2026-12-15T00:00:00Z",
+        "rows": [{ "to": "reader@example.test", "sent_at": "2026-12-14T08:00:00Z", "subject": "Market day" }]
+      },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "switch-on-read",
+      "tool": "mango.switchon.read",
+      "args": {},
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     }
   ],
   "verification": {

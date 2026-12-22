@@ -1,0 +1,92 @@
+import { expect } from '@playwright/test'
+import { error, fresh, newsletter } from './agent-newsletter'
+
+const readers = ['ana', 'ben', 'cam'].map(name => name + '@example.test')
+const write = 'campaigns:write', read = 'campaigns:read'
+const hour = 3600000, day = 24 * hour
+
+/** The owner sees what a manager would have sent beside what scripts sent, and nothing goes out. */
+export async function switchOn() {
+  await newsletter(readers, async site => {
+    const now = Date.now(), at = (offset: number) => new Date(now + offset).toISOString()
+    const page = () => site.api('/api/switch-on?days=30')
+    const record = args => site.tool('mango.switchon.record', { ...args, ...fresh() }, write)
+    const load = args => site.tool('mango.switchon.load', { source: 'Weekly script', ...args, ...fresh() }, write)
+    const upload = async (csv: string, fields = {}) => {
+      const form = new FormData()
+      for (const [name, value] of Object.entries({ source: 'Weekly script', ...fields })) form.set(name, value as string)
+      form.set('file', new File([csv], 'sent.csv', { type: 'text/csv' }))
+      const response = await site.ownerForm('/api/switch-on/loads', form)
+      return { status: response.status, body: await response.json() }
+    }
+    const before = { sends: site.edge.sends.length, contacts: (await site.api('/api/audience')).total, campaigns: await site.api('/api/campaigns') }
+
+    // A proposal with nothing loaded: unknown, never zero.
+    const issue = { ref: 'market-day', send_at: at(-5 * day), subject: 'Market day', words: 'Blood oranges this week.', audience_id: 'newsletter', needs_from_owner: ['Say whether the weekly script still runs.'] }
+    expect(await record(issue)).toMatchObject({ people: 3, counted_by: 'mango', sent: 0 })
+    let report = await page()
+    expect(report.totals).toMatchObject({ proposed: { messages: 1, copies: 3 }, outside: { loaded: false }, collisions: { state: 'unknown', people: 0 } })
+    expect(report.proposals[0]).toMatchObject({ words: 'Blood oranges this week.', collision: { state: 'unknown' } })
+    expect(report.needs.map(need => need.text)).toEqual(expect.arrayContaining([issue.needs_from_owner[0], expect.stringContaining('Load a file')]))
+
+    // The manager loads a partial log. Every bad row comes back and the overlap is a lower bound.
+    const partial = await load({ from: at(-10 * day), to: at(-hour), complete: true, rows: [
+      { to: readers[0], sent_at: at(-5 * day - 3 * hour), subject: 'Oranges are in' },
+      { to: 'stranger@example.test', sent_at: at(-5 * day - 3 * hour), subject: 'Oranges are in' },
+      { to: 'nobody', sent_at: at(-5 * day), subject: 'Oranges are in' },
+      { to: readers[1], sent_at: '2026-02-31 09:00', subject: 'Oranges are in' },
+    ] })
+    expect(partial).toMatchObject({ rows_read: 4, rows_kept: 2, rows_bad: 2, not_in_mango: 1 })
+    expect(partial.bad.flatMap(item => item.rows).sort()).toEqual([3, 4])
+    report = await page()
+    expect(report.totals).toMatchObject({ outside: { messages: 1, sent: 2 }, mango: { sent: 0 }, collisions: { state: 'overlap', people: 1, atLeast: true } })
+    const mine = await site.tool('mango.switchon.read', {}, read)
+    expect(mine.proposals[0]).toMatchObject({ ref: 'market-day', near: [{ subject: 'Oranges are in', sent: 2 }] })
+    expect(JSON.stringify(mine)).not.toContain('collision')
+
+    // The owner loads the whole log and removes the bad one. Shared copies count once.
+    const log = 'Email,Sent At,Subject,Status\n' + [
+      [readers[0], at(-5 * day - 3 * hour), 'Oranges are in', 'delivered'], ['stranger@example.test', at(-5 * day - 3 * hour), 'Oranges are in', 'sent'],
+      [readers[1], at(-5 * day - 3 * hour), 'Oranges are in', 'bounced'],
+    ].map(row => row.join(',')).join('\n')
+    const covers = { from: at(-10 * day), to: at(-hour), complete: 'yes' }
+    expect((await upload(log.replace(/T(\S+?)Z/g, ' $1'), covers)).body).toMatchObject({ rows_kept: 0, bad: [{ reason: 'Sent time has no time zone', count: 3 }] })
+    expect((await upload('name\nAna', covers)).status).toBe(400)
+    expect(await upload(log, covers)).toMatchObject({ status: 201, body: { rows_kept: 3, rows_bad: 0 } })
+    expect((await page()).totals.outside).toMatchObject({ messages: 1, sent: 2, refused: 1 })
+    for (const { id, badRows } of (await page()).loads) if (badRows) await site.api('/api/switch-on/loads/' + id, 'DELETE')
+    report = await page()
+    expect(report.totals.collisions).toEqual({ state: 'overlap', people: 1, atLeast: false })
+    expect(report.outside).toMatchObject([{ subject: 'Oranges are in', sent: 2, refused: 1, collides: true }])
+
+    // Welcome mail reaches each person who confirmed in the window. Replacing a ref never doubles it.
+    const welcome = { ref: 'welcome', signed_up_from: at(-day), signed_up_to: at(day), subject: 'Welcome', words: 'Good to have you.' }
+    await record({ ...welcome, words: 'First words' })
+    expect(await record(welcome)).toMatchObject({ kind: 'welcome', people: 3 })
+    expect(error(await site.call('mango.switchon.record', { ref: 'lost', send_at: at(-day), subject: 'Lost', words: 'Lost', ...fresh() }, write))).toBe('invalid_arguments')
+    expect((await page()).proposals).toHaveLength(2)
+    expect(await record({ ref: 'welcome', remove: true })).toMatchObject({ removed: true })
+
+    // Another agent cannot read or withdraw this manager's proposals.
+    const other = await site.otherAgent('mango.switchon.read', {}, read)
+    expect(other.result.structuredContent.proposals).toEqual([])
+    await site.otherAgent('mango.switchon.record', { ref: 'market-day', remove: true, ...fresh() }, write)
+    expect((await page()).proposals).toHaveLength(1)
+
+    // Nothing was sent, enrolled, added or scheduled.
+    expect(site.edge.sends).toHaveLength(before.sends)
+    expect(site.marketing()).toHaveLength(0)
+    expect((await site.api('/api/audience')).total).toBe(before.contacts)
+    expect(await site.api('/api/campaigns')).toEqual(before.campaigns)
+
+    // An erased person leaves both sides, and loading the same log again does not bring them back.
+    const { contacts } = await site.api('/api/contacts/search?address=' + encodeURIComponent(readers[0]))
+    let { receipt } = await site.api('/api/contacts/' + contacts[0].id, 'DELETE')
+    while (receipt.state === 'pending') receipt = (await site.api('/api/audience/erasures/' + receipt.reference + '/resume', 'POST')).receipt
+    report = await page()
+    expect(report.proposals[0]).toMatchObject({ people: 2, collision: { state: 'clear', people: 0 } })
+    expect(report.totals.outside.sent).toBe(2)
+    expect((await upload(log, covers)).body).toMatchObject({ not_in_mango: 2 })
+    expect((await page()).totals.collisions.people).toBe(0)
+  })
+}

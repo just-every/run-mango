@@ -132,4 +132,10 @@ export const contactErasureTables:ErasureTable[]=[
   ...['campaign_recurrences','campaign_recurrence_drafts'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
   {table:'newsletter_sponsorships',literal:true,mode:'redact'},
   {table:'signup_form_revisions',literal:true,mode:'redact'},
+  // The switch-on comparison links people by address row, which its foreign keys and trigger
+  // (migration 0132) release with the address. Its written words are redacted here. A load held
+  // for approval still carries its rows, so the held request goes with anyone it names.
+  ...['switchon_proposals','switchon_needs','switchon_loads','switchon_messages'].map(table=>({table,literal:true,mode:'redact' as const})),
+  ...['switchon_people','switchon_copies'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
+  {table:'agent_door_approvals',where:s=>({sql:"json_extract(saved,'$.tool')='mango.switchon.load' AND EXISTS(SELECT 1 FROM json_each(?) WHERE instr(lower(saved),lower(value))>0)",params:[JSON.stringify(s.emails)]})},
 ];
