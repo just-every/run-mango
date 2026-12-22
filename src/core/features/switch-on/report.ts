@@ -21,11 +21,8 @@ const outside = (since: string) => `live AS (
 const ownTime = 'COALESCE(r.handed_off_at,r.provider_accepted_at,r.delivered_at,r.handoff_started_at)'
 const ownWent = "(r.provider_accepted_at IS NOT NULL OR r.delivered_at IS NOT NULL OR r.transport_disposition='handoff-unknown')"
 const ownOutcome = "CASE WHEN r.provider_accepted_at IS NOT NULL OR r.delivered_at IS NOT NULL THEN 'accepted' ELSE 'unknown' END"
-// A person can hold several addresses, and Mango's sends keep the contact they went to when contacts merge.
-const hits = `past(person,id) AS MATERIALIZED (
-    SELECT survivor_contact_id,merged_contact_id FROM contact_merges
-    UNION SELECT past.person,m.merged_contact_id FROM past JOIN contact_merges m ON m.survivor_contact_id=past.id),
-  hits AS MATERIALIZED (
+// A person can hold several addresses.
+const hits = `hits AS MATERIALIZED (
     SELECT p.id proposal_id,a.contact_id person,s.outcome,'outside' origin,s.source,s.campaign,s.subject,s.sent_at at
     FROM switchon_proposals p JOIN switchon_people w ON w.proposal_id=p.id JOIN contact_email_addresses a ON a.id=w.address_id
       JOIN contact_email_addresses o ON o.contact_id=a.contact_id JOIN sent s ON s.address_id=o.id AND s.outcome<>'rejected'
@@ -34,7 +31,7 @@ const hits = `past(person,id) AS MATERIALIZED (
     UNION ALL
     SELECT p.id,a.contact_id,${ownOutcome},'mango','',r.campaign_id,v.email_subject,${ownTime}
     FROM switchon_proposals p JOIN switchon_people w ON w.proposal_id=p.id JOIN contact_email_addresses a ON a.id=w.address_id
-      JOIN recipient_steps r ON r.contact_id IN (SELECT a.contact_id UNION ALL SELECT id FROM past WHERE person=a.contact_id) AND r.channel='email' JOIN campaign_revisions v ON v.id=r.revision_id
+      JOIN recipient_steps r ON r.contact_id=a.contact_id AND r.channel='email' JOIN campaign_revisions v ON v.id=r.revision_id
     WHERE p.would_to>=?3 AND r.campaign_id IS NOT p.campaign_id AND ${ownWent} AND (abs(${ownTime}-w.would_at)<${nearMs}
       OR (v.email_subject<>'' AND lower(v.email_subject)=lower(p.subject) AND abs(${ownTime}-w.would_at)<${sameSubjectMs})))`
 const people = "count(DISTINCT person) FILTER(WHERE outcome='accepted') people,count(DISTINCT person) FILTER(WHERE outcome='unknown') possible"
@@ -83,7 +80,7 @@ export async function switchOnReport(db: D1Database, days: number, now: number) 
       FROM campaigns c JOIN recipient_steps r ON r.campaign_id=c.id JOIN campaign_revisions v ON v.id=r.revision_id
       WHERE r.channel='email' AND ${ownWent} AND ${ownTime}>=? AND ${ownTime}<? GROUP BY c.id,${ownTime}/${day} ORDER BY first`).bind(...span),
     // Distinct people per message, per proposal and overall, from one pass over the matches.
-    db.prepare(`WITH RECURSIVE ${outside(since)},${hits}
+    db.prepare(`WITH ${outside(since)},${hits}
       SELECT 'message' level,proposal_id,origin,source,campaign,min(subject) subject,${people},min(at) first,max(at) last FROM hits
         GROUP BY proposal_id,origin,source,campaign,CASE WHEN campaign='' THEN subject END,at/${day}
       UNION ALL SELECT 'proposal',proposal_id,NULL,NULL,NULL,NULL,${people},NULL,NULL FROM hits GROUP BY proposal_id
