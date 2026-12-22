@@ -3440,7 +3440,7 @@
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
-      "sha256": "f7f0c406cc747dc6d40fa73f31b92165fdf7a333a0367b9979c4ac36bc238e0f",
+      "sha256": "e3e7e45fb78542d95411369c9c763e136c8ca0f590f27275d90b6524ee57d50e",
       "executable": false
     },
     "src/core/features/agent-door/issue-audiences.ts": {
@@ -3536,7 +3536,7 @@
       "executable": false
     },
     "src/core/features/agent-door/setup-status.ts": {
-      "sha256": "7c09a465e883ef6d767aad29a5ae5edf1903b6e456791ec0bf1f64f965210922",
+      "sha256": "2be6f55d6ffb38600a652e88dc9cfc8df88edfe3a7033b4389b337e24dd82785",
       "executable": false
     },
     "src/core/features/agent-door/signup-audience.ts": {

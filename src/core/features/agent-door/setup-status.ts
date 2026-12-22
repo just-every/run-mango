@@ -1,6 +1,5 @@
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
-import type { Platform } from '@/core/shared/platform'
-import { heldLandingPages } from '../audience/landing-pages/repository'
+import type { heldLandingPages } from '../audience/landing-pages/repository'
 import type { MailReadiness } from './mail-readiness'
 import type { zoneAnswer } from './time-zone'
 
@@ -16,13 +15,12 @@ const reopen = (reason: keyof typeof why, own: boolean) => reason === 'paused' ?
   : 'Another agent published this page. Ask the owner to have that agent publish it again, or to retire it in Audience → Signup landing pages.'
 
 /** Published pages a visitor cannot open now, with the reason and what brings each one back. */
-async function heldPages(platform: Platform, agent: string) {
-  return (await heldLandingPages(platform.database.$client, platform.agentInstallation)).map(page => ({
-    form_id: page.id, slug: page.slug, title: page.title, reason: page.reason, says: why[page.reason], next: reopen(page.reason, page.agent === agent),
-  }))
-}
+const heldPages = (pages: Awaited<ReturnType<typeof heldLandingPages>>, agent: string) => pages.map(page => ({
+  form_id: page.id, slug: page.slug, title: page.title, reason: page.reason, says: why[page.reason], next: reopen(page.reason, page.agent === agent),
+}))
 
-export const setupStatus = (platform: Platform, mail: (senderSaved: boolean) => Promise<MailReadiness>, zone: ReturnType<typeof zoneAnswer>) => defineTool({
+export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadiness>, zone: ReturnType<typeof zoneAnswer>,
+  closed: () => ReturnType<typeof heldLandingPages>) => defineTool({
   name: 'mango.setup.status',
   title: 'What is set up, and what mail still needs',
   description: 'Start here on a new installation. mail says whether signup pages, signup confirmations and newsletters have what they need in settings. It never shows that mail was sent or delivered. '
@@ -55,7 +53,8 @@ export const setupStatus = (platform: Platform, mail: (senderSaved: boolean) => 
       EXISTS(SELECT 1 FROM sender_settings WHERE id='business') AS senderProfileSaved
     `).first<Record<string, number>>()
     const senderProfileSaved = state?.senderProfileSaved === 1
-    const [readiness, held] = await Promise.all([mail(senderProfileSaved), heldPages(platform, agent.id)])
+    const [readiness, pages] = await Promise.all([mail(senderProfileSaved), closed()])
+    const held = heldPages(pages, agent.id)
     return { result: {
       ownerClaimed: state?.ownerClaimed === 1,
       senderProfileSaved,

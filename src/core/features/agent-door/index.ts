@@ -13,6 +13,7 @@ import { createBusinessSettings } from '../../../vendor/base/business-settings/i
 import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople, type AgentDoorOptions, type Trust } from '../../../vendor/base/agent-door/index.ts'
 import { approvalPicture, withApprovalDetail } from './approval-page'
 import { setupStatus } from './setup-status.ts'
+import { heldLandingPages } from '../audience/landing-pages/repository'
 import { mailReadiness } from './mail-readiness'
 import { heldAnswers, withHeldNote, type HeldNote } from './sender-check'
 import { newsletterDesk, type NewsletterDesk } from './newsletter-desk.ts'
@@ -85,7 +86,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     seed: 'mango', name: branding.name, specialist: 'marketing', instructions: instructions(origin), db: platform.database.$client, origin, trust,
     capabilities: CORE_CAPABILITIES,
     tools: [
-      setupStatus(platform, saved => mailReadiness(platform, saved), zoneAnswer(zone)), newsletterZoneChange(zone), newsletterReport(work), issueAudiences(work), segmentPreview(platform, work), manageSegment(platform),
+      setupStatus(saved => mailReadiness(platform, saved), zoneAnswer(zone), () => heldLandingPages(platform.database.$client, platform.agentInstallation)),newsletterZoneChange(zone), newsletterReport(work), issueAudiences(work), segmentPreview(platform, work), manageSegment(platform),
       issueDraft(work, zone.timeZone), issueReview(work), issueSchedule(work, hold, zone.timeZone), issueSchedule(work, hold, zone.timeZone, true), issueCancel(work),
       issueEligibility(work), issueComparison(work, retain), signupReport, issueDiscard,
       subscriberEvidence(work, platform.agentInstallation, 'preference', retain),
