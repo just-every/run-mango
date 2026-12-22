@@ -102,11 +102,19 @@ export async function answerReaders() {
     expect((await status(pauser)).last_issues).toMatchObject([{ outcome: 'not_for_this_reader' }])
 
     // Erasing a reader takes the words and both addresses along. The stop stays.
+    // So does a request about them that still waits for approval. One about somebody else stays.
+    await site.policy([{ id: 'sign', class: 'external', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }, { id: 'all', class: '*', do: 'autonomous' }])
+    for (const email of [never, 'later@example.test']) expect((await site.call('mango.subscribers.signup', { ...signup, how: 'email', email, ...fresh() }, write)).result.resultType).toBe('input_required')
+    const held = async (email: string) => (await db.prepare('SELECT count(*) n FROM agent_door_approvals WHERE instr(saved,?)>0').bind(email).first()).n
+    expect(await held(never)).toBe(1)
     const id = await contact(never)
-    await site.api('/api/contacts/' + id, 'DELETE')
-    await expect.poll(async () => { await site.tick(); return contact(never) }, { timeout: 20000 }).toBeUndefined()
+    let { receipt } = await site.api('/api/contacts/' + id, 'DELETE')
+    for (let page = 0; receipt.state === 'pending' && page < 500; page++) receipt = (await site.api('/api/audience/erasures/' + receipt.reference + '/resume', 'POST')).receipt
+    expect(receipt.state).toBe('complete')
+    expect(await contact(never)).toBeUndefined()
     for (const [table, column] of [['contact_history', 'detail'], ['reader_address_changes', 'from_email']])
       expect((await db.prepare(`SELECT count(*) n FROM ${table} WHERE instr(${column},?)>0 OR instr(${table === 'contact_history' ? 'contact_id' : 'to_email'},?)>0`).bind(never, id).first()).n).toBe(0)
+    expect([await held(never), await held('later@example.test')]).toEqual([0, 1])
     expect((await site.tool('mango.subscribers.stops', { emails: [never] }, read)).answers[0].stop.how_far).toBe('everything')
   })
 }

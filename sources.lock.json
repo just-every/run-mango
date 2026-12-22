@@ -1012,7 +1012,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "7d996fc472ac6ba0cd7fadad698b58e393569c3ce605bee9d24302154cf9f8e4",
+      "sha256": "062cbd3169d7ece81d53778bbbf24f3851f9c4a1822307545ccdaff524b9676e",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -3732,7 +3732,7 @@
       "executable": false
     },
     "src/core/features/audience/erasure/declaration.ts": {
-      "sha256": "0a86b013a886925e916f23aab1a52499bcb0d5dbcce53f5fe20f5f63b34132b1",
+      "sha256": "1da85f38a2584bf336e0b18861ac371cfd0fff50f844ceab3660ec7b2aed9d28",
       "executable": false
     },
     "src/core/features/audience/erasure/discovery.ts": {
@@ -10500,7 +10500,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-readers.ts": {
-      "sha256": "e76828c45d47b724b8d7b27aabe229fb512bc74d6c75ffbc58c7de19b2da385d",
+      "sha256": "fe82132a40d6f6ec9116a7ba1c57866f0c03baf680dbcbf7da705bf64fc006d1",
       "executable": false
     },
     "tests/campaign-results/agent-receipts.journeys.ts": {
