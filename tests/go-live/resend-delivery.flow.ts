@@ -124,6 +124,9 @@ export const walk0 = async({page})=>{
     // Reconciliation settles the recipient first; the next native tick closes its step.
     await site.control('/_golive/cron');
     await completionProof('lookup-expired',['delivered','failed'],true);
+    // The owner can still see which reader was affected.
+    await page.goto(`${site.runtime.url}/app/campaigns/${campaign.campaignId}`);
+    await expect(page.locator('.uncertain-deliveries li')).toHaveText([new RegExp(emails[1])]);
     expect(marketing()).toHaveLength(2);expect((await recipients())[0].transport_disposition).toBe('delivered');
     await expect.poll(async()=> (await site.rows(`SELECT reason FROM campaign_channel_pauses WHERE revision_id='${unknownCampaign.revisionId}' AND resumed_at IS NULL`)).map(row=>row.reason),{timeout:60000}).toContain('reconciliation-authority');
     expect(await site.rows(`SELECT provider,transport_disposition,attempt_count,outbound_request_json FROM recipient_steps WHERE id='${originalUnknown.id}'`)).toEqual([{provider:'sendgrid',transport_disposition:'handoff-unknown',attempt_count:1,outbound_request_json:originalUnknown.outbound_request_json}]);

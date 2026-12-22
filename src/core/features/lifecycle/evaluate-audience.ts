@@ -28,8 +28,8 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
     ? audience.exclusions.map((item) => [item.reason, item.count] as const)
     : ('observedExclusions' in audience ? audience.observedExclusions ?? [] : []).map(item=>[item.reason,item.count] as const));
   const blockingEligibility = new Set<string>();
-  // People held by the frequency limit and nothing else: when the last of them is clear, and how many wait on an unknown earlier outcome.
-  const frequencyHeld = {count:0,clearAt:0,unresolved:0};
+  // People held by the frequency limit and nothing else: when the last of them is clear, and how many had an unclear latest email.
+  const frequencyHeld = {count:0,clearAt:0,unclear:0};
   if (audience.status === 'ok' && parsedRules.ok) {
     const productIds = productIdsFromRules(parsedRules.inclusion, parsedRules.exclusions);
     const frequencyExcluded=new Set<string>();
@@ -39,9 +39,9 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
       [...matchedContactIds, ...audience.candidates.map(candidate=>candidate.contactId)], selectedChannels);
     for(const contactId of matchedContactIds) {
       for(const channel of selectedChannels) {
-        const {lastMarketingAt, unresolvedHandoff} = history.get(`${contactId}:${channel}`) ?? {};
-        if (unresolvedHandoff || (lastMarketingAt && audience.asOf.getTime() - lastMarketingAt.getTime()
-          < marketingFrequencyWindowMs(channel,runtime.platform.config))) frequencyExcluded.add(contactId);
+        const {lastMarketingAt} = history.get(`${contactId}:${channel}`) ?? {};
+        if (lastMarketingAt && audience.asOf.getTime() - lastMarketingAt.getTime()
+          < marketingFrequencyWindowMs(channel,runtime.platform.config)) frequencyExcluded.add(contactId);
       }
     }
     if(frequencyExcluded.size) exclusionCounts.set('frequency-window',frequencyExcluded.size);
@@ -94,12 +94,14 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
         if (Object.keys(channels).length) candidates.push({ ...candidate, channels });
         else if (!contactReasons.size) {
           const clear = selectedChannels.filter(channel=>candidate.channels[channel]).map(channel=>{
-            const {lastMarketingAt,unresolvedHandoff}=history.get(`${candidate.contactId}:${channel}`)??{};
-            return unresolvedHandoff||!lastMarketingAt?Infinity:lastMarketingAt.getTime()+marketingFrequencyWindowMs(channel,runtime.platform.config);
+            const {lastMarketingAt}=history.get(`${candidate.contactId}:${channel}`)??{};
+            return lastMarketingAt?lastMarketingAt.getTime()+marketingFrequencyWindowMs(channel,runtime.platform.config):Infinity;
           });
           const clearAt=Math.min(...clear);
-          if(Number.isFinite(clearAt)){frequencyHeld.count++;frequencyHeld.clearAt=Math.max(frequencyHeld.clearAt,clearAt);}
-          else frequencyHeld.unresolved++;
+          if(Number.isFinite(clearAt)) {
+            frequencyHeld.count++;frequencyHeld.clearAt=Math.max(frequencyHeld.clearAt,clearAt);
+            if(history.get(`${candidate.contactId}:email`)?.lastUnclear)frequencyHeld.unclear++;
+          }
         }
       }
     }

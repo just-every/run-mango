@@ -31,6 +31,8 @@ The counts are kept separate. Mango never adds them into a single success figure
 
 If a handoff to SendGrid or Resend times out or the response is unclear, Mango does not guess and does not retry automatically. The campaign page lists those messages under "Uncertain · operator review required" with the address, the provider message ID when there is one, and the detail. Review receiver mail, provider message IDs and signed events yourself before deciding what to do.
 
+An uncertain message may have arrived, so it counts as received for the mailing limit: 24 hours, or the reader's own longer interval. After that the reader can get your later issues. The uncertain message itself is never sent again. A message still unconfirmed when provider lookups end shows as failed and stays on the same list.
+
 ## Where provider facts come from
 
 Mango records delivery facts from your provider's signed webhooks and, where available, from provider lookups. For SendGrid the signed event webhook is optional: without one, each message shows **Accepted** (SendGrid took it) and never **Delivered**. To add it, point a signed event webhook at `https://<your-deployment>/webhooks/mail/sendgrid` and set `MAIL_WEBHOOK_SECRET` to its verification key; [Getting started](./getting-started.md#add-a-sendgrid-event-webhook) shows the steps. Mango verifies the signature before it reads an event. It uses these SendGrid events: processed (accepted), delivered, bounce, spam report (complaint), dropped (suppression), and unsubscribe or group unsubscribe (the recipient opted out through SendGrid). Open, click and deferred events are ignored, so a deferred message keeps waiting for a later event.

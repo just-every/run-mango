@@ -47,6 +47,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
     loadSender: () => loadSenderSettings(platform),
     authoring,
     reviewUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/review`,
+    issueUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}`,
     /** Runs the draft's approval checks, as saving it on the review page does, and says what stops a send. */
     async review(campaignId: string, ctx: ToolContext, receiptId?: string) {
       const editable = await services.campaignService.campaignDetail(campaignId, true)

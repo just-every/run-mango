@@ -291,15 +291,16 @@ returns counts only.
    Escalate gaps to the owner and keep unresolved work isolated. Never
    manufacture a timestamp, clear a fence or edit a recipient row.
 3. For the same retained contact, newsletter review and both dispatch
-   paths exclude an unresolved email with no known occurrence. This
-   includes an expired lookup marked `outcome-unconfirmed`. The 24-hour
-   window, campaign expiry and provider lookup deadline cannot clear that
-   uncertainty. A definite refusal without submission leaves no such
-   reservation. A recorded handoff, provider acceptance or delivery
-   supplies the occurrence in that order of preference. Apply the ordinary
-   window and any longer reader interval from that occurrence. A 202
+   paths count an unresolved email as possibly received when its handoff
+   started. This includes an expired lookup marked `outcome-unconfirmed`.
+   It holds the ordinary window and any longer reader interval, then stops
+   holding later issues. The unclear copy itself is never sent again. A
+   definite refusal without submission leaves no such reservation. A
+   recorded handoff, provider acceptance or delivery supplies the real
+   occurrence in that order of preference and replaces the start. A 202
    without a message ID can record acceptance while tracking remains
-   uncertain. Only separate delivery evidence confirms delivery.
+   uncertain. Only separate delivery evidence confirms delivery. The
+   campaign page lists each affected reader until the outcome is known.
 4. Recheck the original counts. For an issue frozen at two, one frequency
    exit and one eligible reader give `atDispatch: 1` and one `other`
    exclusion. The welcome report counts a frequency exit under

@@ -128,6 +128,8 @@ configured knowledge, supplied to `ai.provider.v1`
 
 *Policy: `audience.frequency.v1`; default: 24 hours since the contact's last marketing email and 72 hours since their last marketing SMS.*
 
+An email with an unknown outcome may have arrived. The policy counts it from the start of its handoff, or from its send deadline when an older record lacks that start. Known handoff, acceptance or delivery times replace it. Reports and calendars never use it as a send time.
+
 ## CAMP-006
 
 *Policy: `campaign.send-time.v1`; default: resolve every step against the store time zone and the operator-selected local time.*

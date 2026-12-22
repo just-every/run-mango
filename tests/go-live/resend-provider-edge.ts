@@ -27,7 +27,7 @@ export function resendProviderEdge(dkim:string) {
     const accepted=sends.find(send=>indexed.has(send.messageId));
     return {id,object:'webhook_event',status:'delivered',payload:{type:'email.sent',created_at:new Date(accepted?.at??Date.now()+clockOffset).toISOString(),data:{email_id:accepted?.messageId??'unrelated-email',to:accepted?.body.to??['other@example.test']}}};
   };
-  return {connection,sends,attempts,reads,setClock(now:number){clockOffset=now-Date.now();},loseResponseFor(email:string){lost.add(email);},refuseOnce(email:string){refused.add(email);},
+  return {connection,sends,attempts,reads,setClock(now:number){clockOffset=now-Date.now();},loseResponseFor(email:string){lost.add(email);},answerFor(email:string){lost.delete(email);},refuseOnce(email:string){refused.add(email);},
     index(messageId:string){indexed.add(messageId);},deliver(messageId:string){if(!delivered.has(messageId))delivered.set(messageId,Date.now()+clockOffset);},
     async handle(url:URL,request:IncomingMessage,response:ServerResponse) {
       if(url.hostname!=='api.resend.com')return false;

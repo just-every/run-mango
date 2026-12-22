@@ -27,16 +27,15 @@ export function approvalFindingDescription(finding: {kind: string; detail: strin
   return `${readableKind(finding.kind)}: ${readableDetail(finding.detail)}`;
 }
 
-const tooRecent = 'messaged too recently', outcomeUnknown = 'whose outcome is unknown';
+const tooRecent = 'messaged too recently';
 /** Why the limit alone leaves an audience empty. The time is the last person's, rounded up to a whole minute. */
-export function frequencyHeldDetail({count, clearAt, unresolved}: {count: number; clearAt: number; unresolved: number}) {
+export function frequencyHeldDetail({count, clearAt, unclear}: {count: number; clearAt: number; unclear: number}) {
   return (count ? ` ${count} ${tooRecent}. The contact limit clears for all of them after ${new Date(Math.ceil(clearAt / 60000) * 60000).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : '')
-    + (unresolved ? ` ${unresolved} held by an earlier message ${outcomeUnknown}.` : '');
+    + (unclear ? ` ${unclear} had an earlier email whose outcome is unknown. It counts as received here and is never sent again.` : '');
 }
 /** The limit is measured when the campaign is checked, so moving the send time cannot clear it. */
 export function frequencyNextStep(detail: string) {
   if (detail.includes(tooRecent)) return 'Wait until the time shown, then check again. The limit is measured at each check, so choosing a later send time does not clear it.';
-  if (detail.includes(outcomeUnknown)) return 'Waiting does not clear this. The earlier message stays open until its provider outcome is known. Check its results, or choose another audience.';
 }
 
 /** What the owner does next about a blocking finding. */

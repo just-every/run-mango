@@ -104,7 +104,6 @@ export interface LifecycleAudience {
     exclusionRules?: ExclusionRule[];
     now: Date;
     lastMarketingAt?: Date;
-    unresolvedHandoff?: boolean;
     frequencyWindowMs: number;
     /** The reads this evaluation's resolveFrozenCandidates made. Never at a handoff. */
     facts?: AudienceFacts;

@@ -244,18 +244,20 @@ export async function competingJobs() {
       {transport_disposition:'skipped',skip_reason:'frequency-window',attempt_count:0},
       {transport_disposition:'handoff-unknown',skip_reason:null,attempt_count:1},
     ])
-    // Age only the disposable clocks. Neither the channel window nor
-    // the end of lookup supplies evidence that this send failed.
+    // An unclear copy may have arrived, so it holds the ordinary window.
+    const draft = await site.draft()
+    const check = () => site.api('/api/campaigns/'+draft.campaign_id+'/checks','POST',{revisionId:draft.revision_id})
+    expect(await check()).toMatchObject({eligibleCount:0,exclusions:[{reason:'frequency-window',count:1}]})
+    // Age only the disposable clocks. The reader becomes free for a later
+    // issue, while the unclear copy itself stays open and is never repeated.
     await db.prepare(`UPDATE recipient_steps SET handoff_started_at=handoff_started_at-?,
       first_attempt_at=first_attempt_at-?,send_by_at=?,reconcile_until=?
       WHERE transport_disposition='handoff-unknown'`).bind(2*day,2*day,Date.now()-day,Date.now()-1).run()
     await site.reopen()
     await site.tick()
-    const draft = await site.draft()
-    const check = () => site.api('/api/campaigns/'+draft.campaign_id+'/checks','POST',{revisionId:draft.revision_id})
-    expect(await check()).toMatchObject({eligibleCount:0,exclusions:[{reason:'frequency-window',count:1}]})
-    // A two-day-old signed delivery observed now restores the ordinary
-    // window. A reader's longer interval still wins.
+    expect((await check()).eligibleCount).toBe(1)
+    // A two-day-old signed delivery observed now settles the copy.
+    // A reader's longer interval still wins.
     await site.notify({...first,at:first.at-2*day},['delivered'])
     expect((await check()).eligibleCount).toBe(1)
     const settled = await (await site.database('DB')).prepare(`SELECT handed_off_at,provider_accepted_at,delivered_at
