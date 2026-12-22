@@ -295,6 +295,11 @@ export const walk0 = async ({ page }, info) => {
   expect((await fetch(forged, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'confirm=true' })).status).toBe(404);
   expect((await fetch(site.local(checkLink), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'confirm=true' })).status).toBe(200);
   expect((await json(await site.call('/api/settings/sender', { cookie }), 200)).validation.ready).toBe(true);
+  // One wrong DNS answer holds sending while it lasts. It does not withdraw the owner's confirmation.
+  edge.domainSetup.dnsPass = false;
+  expect((await json(await site.call('/api/settings/sender', { cookie }), 200)).validation.ready).toBe(false);
+  edge.domainSetup.dnsPass = true;
+  expect((await json(await site.call('/api/settings/sender', { cookie }), 200)).validation.ready).toBe(true);
   state.readinessAfter = await readiness();
   expect(state.readinessAfter).toMatchObject({ domain: 'observed', dns: 'observed', receipt: 'observed', authentication: 'checked', 'one-click': 'built-in', footer: 'built-in', jurisdiction: 'owner' });
   await record('settings-after.txt', await screens(page, `${site.runtime.url}/app/settings`, 'settings-after-evidence', info));

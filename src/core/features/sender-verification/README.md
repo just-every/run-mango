@@ -31,6 +31,10 @@ clock. Historical approved revisions remain immutable. Revocation, new negative
 observations, conflicting replay and changed configuration cannot reuse old
 passes. A configuration transport outage invalidates outstanding leases and
 blocks queued delivery recoverably without recording a delivery/provider failure.
+A DNS answer with a missing or wrong record blocks the same way while it lasts; the
+observation counts again only when DNS returns the exact configuration it was made for.
+A provider refusal revokes the observation. An owner check sent after a revocation
+restores authority; one sent before it cannot.
 External DNS/provider changes are bounded by inspection time; D1 cannot make a
 remote service globally atomic with its transaction.
 
