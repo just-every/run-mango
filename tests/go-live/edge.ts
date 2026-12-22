@@ -13,7 +13,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 // a DMARC record). Each mail send is recorded exactly as Mango serialized it.
 export type EdgeSend = { to: string; messageId: string; outcome: 'accepted' | 'lost'; body: Record<string, any>; at:number };
 type Answer = { type: number; data: string };
-type StripePrice = {id: string; type: string; active: boolean; unit_amount: number; currency: string; recurring: {interval: string; interval_count: number}};
+type StripePrice = {id: string; type: string; active: boolean; unit_amount: number; currency: string; recurring: {interval: string; interval_count: number}; product?: string};
 
 const quoted = (value: string) => (value.match(/.{1,255}/g) ?? []).map(part => JSON.stringify(part)).join(' ');
 const dkimKey = () => generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
@@ -36,9 +36,9 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   const domainSetup = {exists: true, creates: 0, dnsPass: true, trackingCname: true, trackingHttps: true};
   // Stripe test-mode shapes for the paid tier: prices, Checkout sessions, subscriptions and customers.
   const stripe = {outage: false, requests: [] as {method: string; path: string}[],
-    prices: {price_synthetic: {id: 'price_synthetic', type: 'recurring', active: true, unit_amount: 1000, currency: 'usd', recurring: {interval: 'month', interval_count: 1}}} as Record<string, StripePrice>,
+    prices: {price_synthetic: {id: 'price_synthetic', product: 'prod_members', type: 'recurring', active: true, unit_amount: 1000, currency: 'usd', recurring: {interval: 'month', interval_count: 1}}} as Record<string, StripePrice>,
     sessions: [] as {authorization: string; form: URLSearchParams; idempotencyKey: string}[],
-    subscriptions: {} as Record<string, {status: string; customer: string; metadata: Record<string, string>}>, customers: {} as Record<string, {email: string; name: string}>};
+    subscriptions: {} as Record<string, {status: string; customer: string; metadata: Record<string, string>; items?: {data: {price: {id: string; product: string}}[]}}>, customers: {} as Record<string, {email: string; name: string}>};
   const domain = { id: 123, user_id: 99, domain: 'example.test', valid: true, automatic_security: true, custom_spf: false, dns: {
     mail_cname: { valid: true, type: 'cname', host: 'em123.example.test', data: 'u99.wl.sendgrid.net' },
     dkim1: { valid: true, type: 'cname', host: 's1._domainkey.example.test', data: 's1.domainkey.u99.wl.sendgrid.net' },
