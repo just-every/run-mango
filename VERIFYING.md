@@ -78,22 +78,47 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.44
+## Combined read checks on 0.5.45
 
-Use adjacent released .43 (`39375d8d26d54be6b8a8c0def107de311f8a7c0c`)
-for undo. Follow [recovery for v0.5.44](OPERATIONS.md#recovery-for-v0544).
+Use adjacent released .44 (`a9e3459d33e396a0e939b4f6c4f4b84e60dc9640`)
+for undo. Follow [recovery for v0.5.45](OPERATIONS.md#recovery-for-v0545).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0133 unchanged. This version adds none.
+migration ledgers through 0133 unchanged. Migrations 0134 and 0136 are the
+only additions from .44 and are applied before the new Worker serves.
+
+With a Business tool's mail key, draft an issue as the agent while mail to
+customers is off and require one request for the owner and no send. Record
+one address of each kind of stop and require that Run Edit Run is given only
+the people who said stop themselves. Lose one reply and require that the copy
+is never requested again and holds the reader for 24 hours, also from a
+customer flow message (played by hand, no saved check). Take a reader off the
+list as the agent. Move the invented Mailchimp company in. Then follow the
+[return to .44](OPERATIONS.md#company-mail-and-isolated-return-to-v0544).
+
+With your own provider, let several people sign up inside the gap between two
+emails. Require the same answer for each, the first confirmation at once, the
+others from the minute Cron and one email each. Through Run Edit Run require
+429 with `Retry-After` for those who met the pace, nothing from the Cron and a
+confirmation when they sign up again (both played by hand on the built Worker).
+
+Draft an issue that is due after the owner's sender check ends. Require the
+warning for the agent and the same end on the page where the person decides.
+Say yes after that end and require that nothing is scheduled, with the reason
+and what to do. Renew while a request waits and require that its yes still
+works. Through Run Edit Run require no such warning and nothing to renew.
 
 As an agent, ask for something the policy holds and leave it unanswered past
 the credential's life. Answer it and require one run, however often either
 side repeats itself, and the same receipt under a later credential. Require
 nothing after the policy's wait, a no, Pause, Business Stop, unpairing or a
 revoked credential, agent or consent, and a refusal where the policy in force
-forbids the act. The Node test below moves the clock on the built Worker, so
-nothing waits. Then follow the
-[return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543).
+forbids the act. For an email issue also require that a late yes sends nothing
+when the issue was edited, its send window closed or a reader left meanwhile.
+The Node test below moves the clock on the built Worker, so nothing waits.
+Released .44 keeps these requests. The
+[return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543)
+was the drill for the version that added them.
 
 The door and access revocation copies are recorded at Base `rer-v0.2.275`,
 commit `f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`. Only that release's change
@@ -107,6 +132,9 @@ rer stays 0.2.265 and its door conformance checks the built Worker.
 pnpm run build
 node --test operations/agent-receipts.test.mjs operations/agent-queues.test.mjs operations/agent-preference-authority.test.mjs
 pnpm run test:campaign-results welcome-limits.journeys.ts agent-schedule.journeys.ts agent-confirmation.journeys.ts
+pnpm exec playwright test --config tests/go-live/playwright.config.js managed-mail.journeys.ts resend-delivery.journeys.ts
+pnpm exec playwright test --config tests/move-in/playwright.config.js
+pnpm exec playwright test --config tests/move-in/mailchimp/playwright.config.js
 ```
 
 For customer flows, as an agent start at
@@ -116,7 +144,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Released .43 has customer flows. The
+Switch on calls no day near it clear. Released .44 has customer flows. The
 [return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
 was the drill for the version that added them.
 
@@ -278,7 +306,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0544) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0545) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
