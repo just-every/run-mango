@@ -1,5 +1,5 @@
-import {brevoReplayInput,isBrevoPreset} from '../move-in/brevo-contacts';
-import {recordBrevoImportCompletion} from '../move-in/brevo-completion';
+import {sourceReplayInput,isBrevoPreset} from '../move-in/brevo-contacts';
+import {recordSourceImportCompletion} from '../move-in/brevo-completion';
 import {propertyDefinitions} from './properties/read';
 import {audiencePropertyColumns} from './properties/columns';
 import {reportMangoPropertyColumns} from './properties/import';
@@ -9,6 +9,8 @@ import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
 import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
+import {isMailchimpPreset} from '../move-in/mailchimp-contacts';
+import {unchangedMailchimpRow,unchangedReason} from '../move-in/mailchimp-unchanged';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
@@ -37,6 +39,7 @@ import { portableAudienceSnapshot } from './import-export';
 import type { AudienceSnapshot, ImportInput } from './import-types';
 
 const planned=holdReason.running;
+const singleJobRows=100;
 
 export async function audienceImportContext(platform: Platform, principalId: string, request: Request): Promise<D1ImportContext> {
   const name = platform.config.local === true ? localCookieName('operator_session_local', request.url) : '__Host-operator_session';
@@ -50,6 +53,8 @@ export async function audienceImportContext(platform: Platform, principalId: str
     authorization:{principalId,predicate:()=>({sql:`EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id=s.operator_id WHERE s.token_hash=? AND o.id=? AND o.status='active' AND s.operator_version=o.version AND s.revoked_at IS NULL AND s.expires_at>CAST(ROUND((julianday('now')-2440587.5)*86400000) AS INTEGER))`,params:[tokenHash,principalId]})},
   };
 }
+// A stream shares its ID with its first page's job, whose key names only that page: the stream's own key wins.
+const importKey='SELECT operation_key FROM ik_d1_streams WHERE id=? UNION ALL SELECT operation_key FROM ik_jobs WHERE id=?';
 export function createAudienceImportService(platform: Platform) {
   const db = platform.database.$client;
   // An archive's contacts are continued and undone with the archive, never as a separate CSV import.
@@ -57,13 +62,13 @@ export function createAudienceImportService(platform: Platform) {
     if(!['completed','undone','rolled_back'].includes(job.state))return job;
     let fingerprint=plan?.fingerprint;
     if(!plan){
-      const key=await db.prepare('SELECT operation_key FROM ik_jobs WHERE id=? UNION ALL SELECT operation_key FROM ik_d1_streams WHERE id=?').bind(job.id,job.id).first<{operation_key:string}>();
+      const key=await db.prepare(importKey).bind(job.id,job.id).first<{operation_key:string}>();
       fingerprint=key?.operation_key;
       const stored=fingerprint?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(fingerprint).first<{fingerprint:string;plan_json:string}>():null;
       if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);
     }
     if(plan){if(job.state==='completed')await applySourceExtras(platform,plan,context.authorization.principalId);else await undoSourceExtras(platform,plan);}
-    if(job.state==='completed'&&fingerprint)await recordBrevoImportCompletion(db,fingerprint,job.id,audienceImportActor(context));
+    if(job.state==='completed'&&fingerprint)await recordSourceImportCompletion(db,fingerprint,job.id,audienceImportActor(context));
     return job;
   };
   const notArchive=async(id:string)=>{if(await db.prepare('SELECT 1 FROM move_in_archives WHERE audience_stream=?').bind(id).first())throw new Error('This import belongs to an archive move-in. Continue or undo it from the archive.');};
@@ -86,11 +91,18 @@ export function createAudienceImportService(platform: Platform) {
       // One native effect per canonical identity, across every file. All restrictive
       // rows are handled before any sendable row, including between resume calls.
       const winners = new Map<string,typeof normalized.rows[number]>();
+      const mailchimpFiles=new Set(input.files.filter(file=>isMailchimpPreset(file.preset)).map(file=>file.name));
+      // Mailchimp's phone is a profile field people share, not an identity: a clash must not lose the person or their opt-out.
+      const leavePhone=(...rows:Array<typeof normalized.rows[number]>)=>{
+        if(!rows.every(row=>mailchimpFiles.has(row.file)))return false;
+        for(const row of rows){row.phone='';row.warnings.push('This phone number is not used by this contact alone; it stays a profile field only.');}
+        return true;
+      };
       for (const row of normalized.rows.filter(row=>!row.reason&&!row.optOuts)) {
         if(row.ledger){try{validateSnapshot(row.ledger);}catch(error){row.reason=error instanceof Error?error.message:'Invalid audience ledger.';continue;}}
         const key=row.email || row.phone || String(row.ledger?.tables.contact_phones[0]?.phone_e164);
         const previous = winners.get(key);
-        if(previous && previous.phone !== row.phone){previous.reason=row.reason='Duplicate identity has conflicting phone/email assignments. Resolve the identities explicitly.';continue;}
+        if(previous && previous.phone !== row.phone && !leavePhone(previous,row)){previous.reason=row.reason='Duplicate identity has conflicting phone/email assignments. Resolve the identities explicitly.';continue;}
         // Name completeness is independent of which row supplies the restrictive status.
         // Carry it forward as each duplicate arrives, including three or more files.
         if(previous){const name=previous.displayName.trim().length>=row.displayName.trim().length?previous.displayName:row.displayName;previous.sourceDisplayName??=previous.displayName;row.sourceDisplayName=row.displayName;previous.displayName=row.displayName=name;}
@@ -104,7 +116,7 @@ export function createAudienceImportService(platform: Platform) {
         if (replacesPrevious) winners.set(key,row);
       }
       const phoneRows=new Map<string,typeof normalized.rows[number]>();
-      for(const row of winners.values())if(row.phone){const other=phoneRows.get(row.phone);if(other&&other.email!==row.email){other.reason=row.reason='Phone appears with different email identities. Resolve the identities explicitly.';}else phoneRows.set(row.phone,row);}
+      for(const row of winners.values())if(row.phone){const other=phoneRows.get(row.phone);if(other&&other.email!==row.email){if(!leavePhone(row))other.reason=row.reason='Phone appears with different email identities. Resolve the identities explicitly.';}else phoneRows.set(row.phone,row);}
       normalized.rows.sort((a,b)=>restrictiveRank[b.status]-restrictiveRank[a.status]);
       const artifacts = await Promise.all(input.files.map(async file=>({name:file.name,sha256:await sha256(file.csv),size:new TextEncoder().encode(file.csv).length,original:{status:'available' as const,base64:Buffer.from(file.csv,'utf8').toString('base64')}})));
       const state=await readImportState(previewDb,[...winners.values()],platform.config.contactHashSalt,context.destination);
@@ -120,11 +132,17 @@ export function createAudienceImportService(platform: Platform) {
         .bind(JSON.stringify(unwritten),context.destination,JSON.stringify(unfinished)).all<{email:string}>()).results.map(row=>row.email):[]);
       const source: SourceBundle = {records:[],artifacts,diagnostics:[]};
       const klaviyoFiles = new Set(input.files.filter(file => file.preset === klaviyoListPreset).map(file => file.name));
+      // A later export often holds one file unchanged beside files that did change. Each reviewed set of
+      // files, scope and answers names its own rows, so that file never collides with its earlier import.
+      const {attestations:_nonces,...reviewed}=sourceReplayInput(input,normalized.columns,sourceIdentity);
+      const origin=input.origin??(mailchimpFiles.size?await sha256(canonicalJson({...reviewed,files:input.files.map(({csv:_csv,...file},index)=>({...file,sha256:artifacts[index].sha256})),answers:(input.attestations??[]).map(({nonce:_nonce,...answer})=>answer)})):undefined);
       for (const [index,row] of normalized.rows.entries()) {
-        const sourceId = `${input.origin?`${input.origin}:`:''}${artifacts.find(artifact=>artifact.name===row.file)!.sha256}:${index}:${row.file}:${row.row}`;
+        const sourceId = `${origin?`${origin}:`:''}${artifacts.find(artifact=>artifact.name===row.file)!.sha256}:${index}:${row.file}:${row.row}`;
         // An opt-out-only line takes no contact effect: the import writes it when it starts (import-start).
         if (row.optOuts) row.warnings.push('An opt-out for an address no contact holds: it is restored before any contact is written and stays when the import is undone.');
         else if (!row.reason && winners.get(row.email || row.phone || String(row.ledger?.tables.contact_phones[0]?.phone_e164))===row) {
+          const phoneContact=row.phone&&row.email?state.byIdentity.get(row.phone):undefined;
+          if(phoneContact&&phoneContact!==state.byIdentity.get(row.email))leavePhone(row);
           const destination=row.email||row.phone;
           const contactId=state.byIdentity.get(destination) ?? state.byIdentity.get(row.phone) ?? null, holder=contactId?held.get(contactId):plannedIdentities.has(destination)?planned:undefined;
           const emailOwner=state.byIdentity.get(row.email),phoneOwner=state.byIdentity.get(row.phone);
@@ -136,6 +154,7 @@ export function createAudienceImportService(platform: Platform) {
             row.warnings.push(row.held.reason);
           }
           else if(holder){row.skipped=`${holder}; left ${contactId?'as it is now':'to that import'}.`;row.warnings.push(row.skipped);}
+          else if(contactId&&!input.origin&&mailchimpFiles.has(row.file)&&unchangedMailchimpRow(state,contactId,row,input.consent??{})){row.skipped=unchangedReason;row.warnings.push(row.skipped);}
           else try {
             const native = await importSnapshot(state,row,input,platform.config.contactHashSalt,now,sourceId,options.archive===true);
             reportMangoPropertyColumns(row,state.definitions);
@@ -169,15 +188,15 @@ export function createAudienceImportService(platform: Platform) {
       // contents, mapping, scope and answers still identify the same review.
       const klaviyoKeys = new Set(input.files.filter(file => file.preset === klaviyoListPreset)
         .map(file => sourceIdentity(file.preset, file.name).sourceKey));
-      const brevoInput = brevoReplayInput(input, normalized.columns, sourceIdentity);
-      const reviewInput = klaviyoKeys.size && brevoInput.attestations ? {
-        ...brevoInput,
-        attestations: brevoInput.attestations.map(choice => {
+      const replayInput = sourceReplayInput(input, normalized.columns, sourceIdentity);
+      const reviewInput = klaviyoKeys.size && replayInput.attestations ? {
+        ...replayInput,
+        attestations: replayInput.attestations.map(choice => {
           if (!klaviyoKeys.has(choice.sourceKey) || !('nonce' in choice)) return choice;
           const { nonce, ...answer } = choice;
           return answer;
         }),
-      } : brevoInput;
+      } : replayInput;
       const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(existing){
@@ -208,7 +227,9 @@ export function createAudienceImportService(platform: Platform) {
       const plan=await readAudiencePlan(db,row);
       if(plan.entries.some(e=>(e.source.payload as unknown as {sourceAttestation?:unknown}).sourceAttestation)){if(!actor)throw new Error('Source attestation requires the applying operator.');await recordCsvAttestations(db,plan,actor.operator,actor.request,platform.config.local===true);}
       await applyStartRestrictions(db,platform.config.contactHashSalt,plan);
-      if(plan.entries.length>10000)return finish(await createAudienceStream(plan,context),context,plan);
+      // One job rereads its whole plan for every ten contacts, so its time grows with the square of
+      // the file. A larger file is written as a stream of small pages; a job already begun stays one.
+      if(plan.entries.length>singleJobRows&&!await db.prepare('SELECT 1 FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?').bind(context.destination,context.authorization.principalId,fingerprint).first())return finish(await createAudienceStream(plan,context),context,plan);
       const reviewed={...context,reviewedFingerprint:fingerprint,operationKey:fingerprint};
       const job=await createD1ImportJob(plan,reviewed);
       return finish(await applyD1ImportBatches(job,reviewed),context,plan);
@@ -216,7 +237,7 @@ export function createAudienceImportService(platform: Platform) {
     report:async(id:string,input:D1ImportContext)=>{
       const context=await sharedAudienceImport(id,input);
       if(await isAudienceStream(id,context))await audienceStreamActions.read(id,context);else await readD1ImportJob(id,context);
-      const job=await db.prepare('SELECT operation_key FROM ik_jobs WHERE id=? UNION ALL SELECT operation_key FROM ik_d1_streams WHERE id=?').bind(id,id).first<{operation_key:string}>();
+      const job=await db.prepare(importKey).bind(id,id).first<{operation_key:string}>();
       const stored=job?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(job.operation_key).first<{fingerprint:string;plan_json:string}>():null;
       if(!stored)throw new Error('The reviewed source is no longer held.');
       const plan = await readAudiencePlan(db,stored);

@@ -424,7 +424,7 @@ export function createApp(
   app.route('/api', signupCapacityRoutes(platform));
   app.route('/api', createMoveInRoutes(platform));
   app.route('/api', switchOnRoutes(platform));
-  app.route('/api', restrictionRoutes(platform,lifecycleRuntime.synchronizeIncumbent!));
+  app.route('/api', restrictionRoutes(platform,()=>lifecycleRuntime!.synchronizeIncumbent!()));
   app.route('/api', createCampaignAssetRoutes(environment.DB, platform.blobs, platform.config.publicBaseUrl));
   app.route('/api', createDesignGenerationRoutes(environment.DB, platform));
   app.route('/api',createCatalogRoutes(platform));

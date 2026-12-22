@@ -9,10 +9,10 @@ export const restrictionConnectionSchema=z.object({
   apiKey:z.string().min(16).max(512),
   consent:z.literal(true),
 }).strict();
-export type RestrictionConnection=MailchimpOptions & {id:string};
+export type RestrictionConnection=MailchimpOptions & {id:string;readAt:number|null};
 export async function restrictionConnections(platform:Platform):Promise<RestrictionConnection[]> {
-  const rows=await platform.database.$client.prepare('SELECT id,data_center,audience_id,credentials FROM incumbent_restriction_connections').all<{id:string;data_center:string;audience_id:string;credentials:string}>();
-  return Promise.all(rows.results.map(async row=>({id:row.id,dataCenter:row.data_center,audienceId:row.audience_id,
+  const rows=await platform.database.$client.prepare('SELECT id,data_center,audience_id,credentials,CASE WHEN last_error IS NULL THEN last_success_at END AS read_at FROM incumbent_restriction_connections').all<{id:string;read_at:number|null;data_center:string;audience_id:string;credentials:string}>();
+  return Promise.all(rows.results.map(async row=>({id:row.id,readAt:row.read_at,dataCenter:row.data_center,audienceId:row.audience_id,
     apiKey:await unseal(row.credentials,platform.config.sessionSigningKey)})));
 }
 export const sealRestrictionKey=seal;

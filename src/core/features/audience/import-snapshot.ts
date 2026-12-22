@@ -8,6 +8,9 @@ import type { AudienceSnapshot, ImportInput } from './import-types';
 import { applyImportedChannel } from './import-channel';
 import { addImportedPhone } from './import-phone';
 
+/** The profile a source row leaves on the contact's history. */
+export const sourceProfile=(row:NormalizedImportRow)=>JSON.stringify({fields:JSON.parse(row.values.source_properties_json),tags:JSON.parse(row.values.source_tags_json||'[]'),topics:JSON.parse(row.values.source_topics_json||'[]')});
+
 /** keepName: an archive move-in leaves the name of a contact that existed before it; the
  * exported name is kept only in the import observation. A row with no name never renames. */
 export async function importSnapshot(state: ImportState, row: NormalizedImportRow, input: ImportInput, salt: string, now: number, identity: string, keepName = false) {
@@ -54,7 +57,7 @@ export async function importSnapshot(state: ImportState, row: NormalizedImportRo
     if(row.email && !snapshot.tables.contact_email_addresses.some(item=>item.email===row.email))throw new Error('This phone belongs to a contact with a different email. Resolve the identity explicitly.');
     const address = snapshot.tables.contact_email_addresses.find(item=>item.email === row.email)!;
     if(address) snapshot.tables.mango_audience_hashes = [...snapshot.tables.mango_audience_hashes.filter(item=>item.id !== `${address.id}_hash`),{id:`${address.id}_hash`,contact_id:id,channel:'email',destination_hash:hash,owned_opt_out_id:null,owned_suppression_ids:'[]'}];
-    if(row.values.source_properties_json){const detail=JSON.stringify({fields:JSON.parse(row.values.source_properties_json),tags:JSON.parse(row.values.source_tags_json||'[]'),topics:JSON.parse(row.values.source_topics_json||'[]')});snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'incumbent-profile',detail,occurred_at:now,created_at:now,updated_at:now});}
+    if(row.values.source_properties_json){const detail=sourceProfile(row);snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'incumbent-profile',detail,occurred_at:now,created_at:now,updated_at:now});}
     for(const event of input.sourceExtras?.history.filter(e=>e.email.trim().toLowerCase()===row.email)??[]){const at=Date.parse(event.occurredAt);if(!Number.isFinite(at)||at>now)throw new Error('Invalid source history time.');snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'incumbent-'+event.kind,detail:JSON.stringify(event.data),occurred_at:at,created_at:now,updated_at:now});if(event.kind==='order'||event.kind==='click')snapshot.tables.contacts[0].last_activity_at=Math.max(Number(snapshot.tables.contacts[0].last_activity_at??0),at);}
     const occurred = row.status==='subscribed' ? row.incumbent?.evidenceAt??timestamp(row.values.occurred_at) : null;
     const confirmed = row.status==='subscribed'&&!row.incumbent ? timestamp(row.values.confirmed_at) : null;
