@@ -11,6 +11,8 @@ export class OutsideFileRefused extends Error {}
 
 export const maxOutsideRows = 50_000
 export const maxMessages = 500
+/** Copies of one message on both sides of UTC midnight are one send, unless they paused this long. */
+export const pauseMs = 3_600_000
 const day = 86_400_000
 
 // The most exact name comes first, because a log can hold several of them.
@@ -104,8 +106,8 @@ export function readOutsideRows(records: Array<Source | string>, options: { offs
 
 /** What makes two rows the same copy: person, moment and message. A script's ID may name an issue or a
  * subscriber instead of one copy, so it only stands in for the exact moment within a day. */
-const copyIdentity = (row: OutsideRow) => JSON.stringify(row.copy
-  ? ['id', row.copy, row.email, (row.subject || row.campaign).toLowerCase(), Math.floor(row.at / day)]
+const copyIdentity = (row: OutsideRow, days = 0) => JSON.stringify(row.copy
+  ? ['id', row.copy, row.email, (row.subject || row.campaign).toLowerCase(), Math.floor(row.at / day) + days]
   : ['row', row.email, row.at, row.campaign.toLowerCase(), row.subject.toLowerCase()])
 /** Is a later row with the same ID and person another event of the same copy, or a new send? */
 function sameCopy(before: { row: OutsideRow; word: string }, later: { row: OutsideRow; word: string }) {
@@ -116,8 +118,20 @@ function sameCopy(before: { row: OutsideRow; word: string }, later: { row: Outsi
   return engaged.has(later.word) || later.row.at - before.row.at < 3 * day && !(later.word === before.word && later.row.outcome === 'accepted')
 }
 /** An ID without a message name is only unique within the script that made it. */
-export const copyKey = (salt: string, source: string, row: OutsideRow) => createHash('sha256')
-  .update(`${salt}:switch-on:${row.copy && !row.subject && !row.campaign ? source.toLowerCase() : ''}:${copyIdentity(row)}`).digest('hex')
+const copyKey = (salt: string, source: string, row: OutsideRow, days = 0) => createHash('sha256')
+  .update(`${salt}:switch-on:${row.copy && !row.subject && !row.campaign ? source.toLowerCase() : ''}:${copyIdentity(row, days)}`).digest('hex')
+/** Each row's key and, for an ID close to midnight, the key another load gave the same copy if it saw it on the other day.
+ * No key is offered twice, so two rows of one file stay two copies. */
+export function copyKeys(salt: string, source: string, rows: OutsideRow[]) {
+  const keys = rows.map(row => copyKey(salt, source, row)), taken = new Set(keys)
+  return rows.map((row, index) => {
+    const into = row.at % day, side = !row.copy ? 0 : into < pauseMs ? -1 : day - into <= pauseMs ? 1 : 0
+    const other = side ? copyKey(salt, source, row, side) : null
+    if (!other || taken.has(other)) return { key: keys[index]!, other: null }
+    taken.add(other)
+    return { key: keys[index]!, other }
+  })
+}
 
 /** A CSV send log with a header row. */
 export function readOutsideCsv(text: string, options: { offset?: string; now: number }) {

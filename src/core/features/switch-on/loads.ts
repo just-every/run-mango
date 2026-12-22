@@ -1,6 +1,6 @@
 import { ulid } from '@/core/shared/ids'
 import { newsletterCopiesPath } from '../move-in/outside-overlap'
-import { copyKey, maxMessages, type OutsideFile, type OutsideRow } from './outside-rows'
+import { copyKeys, maxMessages, pauseMs, type OutsideFile, type OutsideRow } from './outside-rows'
 
 export type NewLoad = { source: string; fileName: string; loadedBy: string; archiveId?: string; from: number | null; to: number | null; complete: boolean; file: OutsideFile }
 const page = 2000
@@ -17,11 +17,12 @@ export async function outsideLoad(db: D1Database, salt: string, input: NewLoad, 
   if (personal) notes.push(`There are more than ${maxMessages} different subjects, so each campaign shows only one of them.`)
   const beyond = file.rows.filter(row => input.from !== null && row.at < input.from || input.to !== null && row.at >= input.to).length
   if (beyond) notes.push(`${beyond.toLocaleString('en-AU')} ${beyond === 1 ? 'row was' : 'rows were'} sent outside the dates given for this file. Check the dates.`)
-  const copies = file.rows.map(row => {
+  const keys = copyKeys(salt, input.source, file.rows)
+  const copies = file.rows.map((row, index) => {
     const name = personal ? row.campaign || row.subject : subjects(row)
     let message = messages.get(name)
     if (!message) messages.set(name, message = { id: ulid(now), campaign: row.campaign, subject: row.subject })
-    return { k: copyKey(salt, input.source, row), m: message.id, a: row.at, o: row.outcome, e: row.email }
+    return { k: keys[index]!.key, p: keys[index]!.other, m: message.id, a: row.at, o: row.outcome, e: row.email }
   })
   let known = 0
   for (let start = 0; start < copies.length; start += page) known += (await db.prepare(
@@ -40,8 +41,9 @@ export async function outsideLoad(db: D1Database, salt: string, input: NewLoad, 
   ]
   // Only an address Mango already holds becomes a link. Anyone else is a count.
   for (let start = 0; start < copies.length; start += page) statements.push(db.prepare(`INSERT INTO switchon_copies(load_id,row_key,message_id,sent_at,outcome,address_id)
-    SELECT ?,json_extract(j.value,'$.k'),json_extract(j.value,'$.m'),json_extract(j.value,'$.a'),json_extract(j.value,'$.o'),
-      (SELECT id FROM contact_email_addresses WHERE email=json_extract(j.value,'$.e')) FROM json_each(?) j`)
+    SELECT ?1,CASE WHEN json_extract(j.value,'$.p') IS NULL OR EXISTS(SELECT 1 FROM switchon_copies WHERE row_key=json_extract(j.value,'$.k')) THEN json_extract(j.value,'$.k')
+        ELSE COALESCE((SELECT row_key FROM switchon_copies WHERE row_key=json_extract(j.value,'$.p') AND abs(sent_at-json_extract(j.value,'$.a'))<${pauseMs} LIMIT 1),json_extract(j.value,'$.k')) END,json_extract(j.value,'$.m'),json_extract(j.value,'$.a'),json_extract(j.value,'$.o'),
+      (SELECT id FROM contact_email_addresses WHERE email=json_extract(j.value,'$.e')) FROM json_each(?2) j`)
     .bind(id, JSON.stringify(copies.slice(start, start + page))))
   return { id, statements, result: { load_id: id, ...counts, bad, notes } }
 }

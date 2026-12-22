@@ -12,6 +12,8 @@ export async function switchOn() {
     const page = () => site.api('/api/switch-on?days=30')
     const record = args => site.tool('mango.switchon.record', { ...args, ...fresh() }, write)
     const load = args => site.tool('mango.switchon.load', { source: 'Weekly script', ...args, ...fresh() }, write)
+    const unload = (load_id: string) => site.tool('mango.switchon.load', { remove_load_id: load_id, ...fresh() }, write)
+    const mineNow = async () => (await site.tool('mango.switchon.read', {}, read)).proposals
     const upload = async (csv: string, fields = {}) => {
       const form = new FormData()
       for (const [name, value] of Object.entries({ source: 'Weekly script', ...fields })) form.set(name, value as string)
@@ -53,7 +55,22 @@ export async function switchOn() {
     expect(report.totals).toMatchObject({ outside: { messages: 1, sent: 2 }, mango: { sent: 0 }, collisions: { state: 'overlap', people: 1, atLeast: true } })
     const mine = await site.tool('mango.switchon.read', {}, read)
     expect(mine.proposals[0]).toMatchObject({ ref: 'market-day', near: [{ subject: 'Oranges are in', sent: 2 }] })
-    expect(JSON.stringify(mine)).not.toContain('collision')
+    // The manager sees what the owner sees, without learning who Mango holds.
+    expect(mine.proposals[0].collision).toMatchObject({ state: 'possible', people_at_most: 3, reasons: ['Some loaded rows could not be read.'], with: [{ from: 'Weekly script', sent: 2 }] })
+    await record({ ref: 'plan', send_at: at(-20 * day), subject: 'Oranges are in', words: 'Oranges.', audience_id: 'newsletter' })
+    const guesses = []
+    for (const to of [readers[0], 'stranger@example.test']) {
+      const { load_id } = await load({ from: at(-40 * day), to: at(-hour), complete: true, rows: [{ to, sent_at: at(-20 * day), subject: 'Guess' }] })
+      guesses.push((await mineNow()).map(row => row.collision))
+      await unload(load_id)
+    }
+    expect(guesses[0]).toEqual(guesses[1])
+    expect(guesses[0][0]).toMatchObject({ state: 'possible', with: [{ subject: 'Guess' }, { subject: 'Oranges are in' }] })
+    // Two of its own proposals to the same people show on both sides.
+    await record({ ref: 'plan', send_at: at(-5 * day + hour), subject: 'Second', words: 'Again.', audience_id: 'newsletter' })
+    expect((await mineNow())[0].collision).toMatchObject({ state: 'overlap', own_plan: [{ ref: 'plan', people: 3 }] })
+    expect((await page()).proposals[0].collision).toMatchObject({ people: 3, with: expect.arrayContaining([expect.objectContaining({ origin: 'plan', people: 3 })]) })
+    await record({ ref: 'plan', remove: true })
 
     // The owner loads the whole log and removes the bad one. Shared copies count once.
     const log = 'Email,Sent At,Subject,Status\n' + [
@@ -69,6 +86,13 @@ export async function switchOn() {
     report = await page()
     expect(report.totals.collisions).toEqual({ state: 'overlap', people: 1, atLeast: false })
     expect(report.outside).toMatchObject([{ subject: 'Oranges are in', sent: 2, refused: 1, collides: true }])
+
+    // One send across midnight UTC is one send, also when two loads split one copy there.
+    const midnight = Math.floor(now / day) * day - 15 * day
+    const night = (to: string, offset: number, status = 'sent') => ({ to, id: 'night-1', sent_at: new Date(midnight + offset).toISOString(), subject: 'Night', status })
+    const halves = [await load({ rows: [night(readers[2], -5000), night(readers[1], 60000)] }), await load({ rows: [night(readers[2], 5000, 'delivered')] })]
+    expect((await page()).outside.filter(row => row.subject === 'Night')).toMatchObject([{ sent: 2, first: midnight - 5000, last: midnight + 60000 }])
+    for (const { load_id } of halves) await unload(load_id)
 
     // One broadcast ID covers everyone in it, and the time a row was written is not the time it was sent.
     await record({ ref: 'autumn', send_at: at(-20 * day), subject: 'Autumn box', words: 'Squash and pears.', audience_id: 'newsletter' })
