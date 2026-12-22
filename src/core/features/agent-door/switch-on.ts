@@ -118,7 +118,7 @@ export const switchOnRecord = (desk: () => NewsletterDesk) => defineTool({
     await nativeBatch(ctx)([...saveProposal(ctx.db, ctx.agent, entry, now), ...needs])
     return { result: { recorded: true, ref, kind: entry.kind, would_send_from: iso(entry.from), would_send_to: iso(entry.to), people: entry.people?.length ?? entry.stated,
       counted_by: entry.people ? 'mango' : 'you', page: work.reviewUrl('').replace(/\/campaigns\/.*$/, '/switch-on'), sent: 0,
-      note: 'Nothing was sent or scheduled. The owner sees who would have been written to twice on the page.' } }
+      note: 'Nothing was sent or scheduled. Read mango.switchon.read to see whether it collides with what went out or with your other proposals.' } }
   },
 })
 
@@ -126,9 +126,9 @@ const rowsMax = 5000
 export const switchOnLoad = (desk: () => NewsletterDesk) => defineTool({
   name: 'mango.switchon.load',
   title: 'Load what went out outside Mango',
-  description: `Give the “Before you switch on” page what scripts or other tools sent, up to ${rowsMax} rows and 1 MB a call. Use one row per message to one person. Split a longer log by date, each call with its own from and to. `
+  description: `Give the “Before you switch on” page what scripts or other tools sent, up to ${rowsMax} rows and 1 MB a call. Use one row per message to one person. Split a longer log by date, each call with its own from and to. Load one send bigger than a call in parts with the same from and to, fix any bad rows, and set complete on the last part only. `
     + 'It adds no contact, changes no consent and never enters Mango’s own sent counts. Addresses Mango does not hold are counted for the owner, not kept. Bad rows come back with their row numbers. '
-    + 'Set complete only when these rows are every message sent outside Mango between from and to, otherwise a missing collision stays unknown. The same copy loaded twice counts once. Pass remove_load_id alone to take back a load you made.',
+    + 'Set complete only when these rows, with your earlier loads, are every message sent outside Mango between from and to, otherwise a missing collision stays unknown. The same copy loaded twice counts once. Pass remove_load_id alone to take back a load you made.',
   scope: 'campaigns:write', readOnly: false, classes: ['standard'], clauses: ['CAMP-002', 'SURFACE-002'],
   inputSchema: {
     type: 'object', additionalProperties: false,
@@ -136,7 +136,7 @@ export const switchOnLoad = (desk: () => NewsletterDesk) => defineTool({
       source: text(120, 'The script or tool that sent these. Keep the same name on every load from it.'),
       from: text(40, 'Start of the time these rows cover, inclusive, with its zone.'),
       to: text(40, 'End of the time these rows cover, exclusive, with its zone. The next load can start here.'),
-      complete: { type: 'boolean', description: 'True only if nothing else was sent outside Mango between from and to.' },
+      complete: { type: 'boolean', description: 'True only if nothing else was sent outside Mango between from and to, apart from rows you already loaded.' },
       rows: { type: 'array', minItems: 1, maxItems: rowsMax, description: 'Rows are checked one by one. A bad address or time never stops the other rows, but a field not listed here refuses the whole call.', items: { type: 'object', additionalProperties: false, properties: {
         to: { type: 'string', maxLength: 1000, description: 'The recipient’s email address.' },
         sent_at: { type: 'string', maxLength: 100, description: 'When it was sent, with its zone.' },
@@ -175,17 +175,27 @@ export const switchOnLoad = (desk: () => NewsletterDesk) => defineTool({
   },
 })
 
+type AgentCollision = NonNullable<Awaited<ReturnType<typeof switchOnReport>>['proposals'][number]['forAgent']>
+const collision = ({ state, atMost, near, plan, reasons }: AgentCollision) => ({
+  state, people_at_most: atMost, reasons,
+  own_plan: plan.map(hit => ({ ref: hit.campaign, subject: hit.subject, would_send_from: iso(hit.first), people: hit.people })),
+  with: near.map(row => ({ from: row.origin === 'mango' ? 'mango' : row.source, [row.origin === 'mango' ? 'campaign_id' : 'campaign']: row.campaign || null, subject: row.subject || null,
+    first_sent_at: iso(row.first), last_sent_at: iso(row.last), sent: row.sent, result_unknown: row.unknown })),
+})
+
 export const switchOnRead = defineTool({
   name: 'mango.switchon.read',
   title: 'Read the switch-on comparison',
   description: 'Read back your proposals beside what went out: your scripts’ loaded messages, Mango’s own sends, and bad rows. near lists messages that went out within a day of each proposal. '
-    + 'Who would have been written to twice is on the owner’s page only, so never read near as proof that the same people got both.',
+    + 'collision follows the owner’s page: another message to the same person within 24 hours, or with the same subject within 30 days. clear means nobody, on the page too. '
+    + 'possible means the messages in collision.with went out in that time, to at most people_at_most of your people. The page alone says how many, because the number could show whether a known address is subscribed. '
+    + 'overlap means two of your own proposals reach the same people, counted in own_plan. unknown is never zero: reasons say what to load. Move or drop a proposal by recording its ref again, then read again.',
   scope: 'campaigns:read', readOnly: true, untrusted: true, classes: ['standard'], clauses: ['CAMP-002', 'SURFACE-007'],
   inputSchema: { type: 'object', additionalProperties: false, properties: { days: { type: 'integer', minimum: 1, maximum: 90, description: 'How many days back. 30 when left out.' } } },
   outputSchema: { type: 'object' },
   classify: standard,
   async run(args, ctx) {
-    const report = await switchOnReport(ctx.db, args.days as number | undefined ?? 30, ctx.now())
+    const report = await switchOnReport(ctx.db, args.days as number | undefined ?? 30, ctx.now(), ctx.agent.id)
     const went = report.outside.map(row => ({ source: row.source, campaign: row.campaign || null, subject: row.subject || null, first_sent_at: iso(row.first), last_sent_at: iso(row.last), sent: row.sent, refused: row.refused, result_unknown: row.unknown }))
     const { outside, mango } = report.totals, mine = report.proposals.filter(row => row.agentId === ctx.agent.id)
     const proposed = { messages: mine.length, copies: mine.reduce((n, row) => n + (row.people ?? 0), 0), uncounted: mine.filter(row => row.people === null).length }
@@ -193,10 +203,11 @@ export const switchOnRead = defineTool({
       as_of: iso(report.asOf), from: iso(report.from), totals: { proposed, outside, mango },
       proposals: mine.map(row => ({
         ref: row.ref, kind: row.kind, subject: row.subject, audience: row.audience, would_send_from: iso(row.from), would_send_to: iso(row.to), people: row.people, counted_by: row.counted ? 'mango' : 'you', note: row.note,
+        collision: collision(row.forAgent!),
         outside_known: outside.loaded, near: went.filter((_, index) => report.outside[index]!.last > row.from - nearMs && report.outside[index]!.first < row.to + nearMs) })),
       outside: went, mango: report.mango.map(row => ({ campaign_id: row.campaignId, subject: row.subject, first_sent_at: iso(row.first), sent: row.sent, result_unknown: row.unknown })),
       loads: report.loads.map(load => ({ load_id: load.id, source: load.source, from: iso(load.from), to: iso(load.to), complete: load.complete, rows_read: load.read, rows_kept: load.kept, rows_repeated: load.repeated, bad: load.bad, notes: load.notes })),
-      note: 'Read only. A proposal is never a send, and an empty near list is not proof that nothing went out.',
+      note: 'Read only. A proposal is never a send, and an empty near list is not proof that nothing went out. Only collision.state clear says nobody would have been written to twice.',
     } }
   },
 })

@@ -12,7 +12,7 @@ function Collision({ collision }: Pick<Proposal, 'collision'>) {
     <p className={`audience-import-status audience-import-status--${collision.state === 'overlap' ? 'alert' : 'pending'}`}>{collision.state === 'overlap' ? 'Collision' : 'Collisions unknown'}</p>
     {collision.state === 'overlap' ? <p>{count(collision.people, 'person', 'people')} would have been written to twice.</p> : null}
     {collision.with.length ? <ul>{collision.with.map((hit, index) => <li key={index}>
-      {hit.people ? count(hit.people, 'person', 'people') : `Perhaps ${count(hit.possible, 'person', 'people')}`} got “{hit.subject || hit.campaign || 'no subject given'}” from {hit.origin === 'mango' ? 'Mango' : hit.source}, {formatDate(hit.first)}</li>)}</ul> : null}
+      {hit.origin === 'plan' ? <>{count(hit.people, 'person', 'people')} would also get “{hit.subject}” from your manager, {formatDate(hit.first)}</> : <>{hit.people ? count(hit.people, 'person', 'people') : `Perhaps ${count(hit.possible, 'person', 'people')}`} got “{hit.subject || hit.campaign || 'no subject given'}” from {hit.origin === 'mango' ? 'Mango' : hit.source}, {formatDate(hit.first)}</>}</li>)}</ul> : null}
     {collision.reasons.length ? <p className="muted-copy">{collision.state === 'overlap' ? 'There may be more. ' : ''}{collision.reasons.join(' ')}</p> : null}
   </div>
 }

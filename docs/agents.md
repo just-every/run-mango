@@ -1383,13 +1383,39 @@ nobody and change no consent, segment, approval or schedule.
    per message to one person. Set `complete` only when the rows are every
    message sent outside Mango between `from` and `to`. Fix the rows returned in
    `bad`, load them again and take back the old load with `remove_load_id`.
+   Load one send of more than 5,000 people in parts with the same `from` and
+   `to`, and set `complete` on the last part only.
 4. List what you need from the owner in `needs_from_owner`.
-5. Read both sides with `mango.switchon.read` and `campaigns:read`.
+5. Read both sides with `mango.switchon.read` and `campaigns:read`. Look at
+   `collision` on each proposal. Move it, change its subject or drop it by
+   recording its `ref` again, and read again before the owner looks.
 
-The owner sees how many people would have been written to twice. That count is
-not returned here, because it would tell you whether a known address is
-subscribed. `near` names messages that went out within a day of yours. Without
-a complete load, collisions stay unknown. Loaded sends never enter Mango's own
+A collision is another message to the same person within 24 hours, or with the
+same subject within 30 days. `collision.state` follows the owner's page:
+
+| `state` | Meaning | The owner's page |
+| --- | --- | --- |
+| `clear` | Nobody would have been written to twice | Always clear too |
+| `possible` | The messages in `with` went out in that time | Says how many people got both, which can be none |
+| `overlap` | Another of your own proposals in `own_plan` reaches the same people | Shows the same people |
+| `unknown` | The loads do not settle it. `reasons` say what is missing | Unknown, or clear if every address in the loads was already in Mango |
+
+The page alone counts who got both your message and one that went out. You
+choose the addresses you load, so that count, even rounded or over a minimum
+size, would tell you whether a known address is subscribed. `possible` depends
+only on what went out and when. `people_at_most` is the most people it could
+be, from the copies sent and the people Mango counted. It is null when Mango
+could not count your people. `own_plan` is exact, because Mango chose the
+people in both proposals. A run of welcome mail is compared over its whole
+time, so record shorter runs for a closer answer. `near` still names only the
+messages within a day of yours. When someone joined the segment after a load,
+load that time again.
+
+Copies of one message are one send per UTC day. A send that runs past midnight
+UTC stays one, unless it paused for an hour there or lasted a day or more.
+
+Recording 20,000 subscribers took about 2.5 seconds on a local build. Loaded
+sends never enter Mango's own
 sent counts, and its 24-hour frequency limit does not read them.
 
 The owner can load a CSV on the page with `email` and `sent_at` columns, and
