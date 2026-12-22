@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 // Use the pinned rer conformance host, owner claim and signed Business protocol
 // with the built Worker. Only outbound network requests go to the loopback edge.
-export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false, handoffsPerMinute = 120 } = {}) {
+export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false, handoffsPerMinute = 120, provider = 'sendgrid' } = {}) {
   const root = process.cwd()
   const rer = path => import(pathToFileURL(root + '/node_modules/@runeditrun/rer/' + path + '.mjs').href)
   const { serveHosted } = await rer('cli/hosted-output')
@@ -29,7 +29,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     wrangler, fixturePreparation: true,
     bindings: {
       ...ownerBindings(keys, { claim, native, email }),
-      MAIL_PROVIDER: 'sendgrid', MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID(),
+      MAIL_PROVIDER: provider, ...(provider === 'none' ? {} : { MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID() }),
       MAIL_WEBHOOK_SECRET: webhook.publicKey, MAIL_WEBHOOK_ID: 'go-live-webhook',
       MANGO_EMAIL_HANDOFFS_PER_MINUTE: String(handoffsPerMinute), MANGO_ALLOWED_LINK_HOSTS: 'shop.example.test',
     },

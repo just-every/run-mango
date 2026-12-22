@@ -2,9 +2,14 @@ import {marketingFrequencyWindowMs} from './policies';
 import {parseStructuredRules,productIdsFromRules} from './rules';
 import type {LifecycleRepository} from './repository';
 import type {LifecycleRuntime} from './types';
+import {customerEligibility} from '../flows/customer-scheduler';
 
 /** The same current source, consent and frequency view drives dispatch and ETA. */
-export function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date) {
+export async function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date) {
+  // A customer flow has the owner's reason instead of a newsletter audience.
+  await runtime.synchronizeIncumbent?.();
+  const customer=await customerEligibility(runtime.platform,repository,envelope,now);
+  if(customer)return customer;
   const rules=parseStructuredRules(envelope.inclusionRuleJson,envelope.exclusionRulesJson);
   return repository.readMarketingHistory(envelope.recipient.contactId,envelope.recipient.channel).then(history=>runtime.audience.recheckHandoffEligibility({
     campaignId: envelope.recipient.campaignId,

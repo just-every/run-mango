@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {triggerKey} from './customer-triggers';
 export const nodeKinds = {
   unavailable: ['Unavailable source step', 'Unavailable: this imported source step has no executable Mango equivalent.'],
   trigger: ['Trigger', 'A delegated welcome starts on a new confirmed subscription.'],
@@ -22,11 +23,27 @@ const kind = z.enum(Object.keys(nodeKinds) as [NodeKind,...NodeKind[]]);
 export const flowDraftLimits = {relevanceDays: 365, delayHours: 8760, preheader: 500};
 const relevanceDaysSchema = z.number().int().positive().max(flowDraftLimits.relevanceDays);
 const delayHoursSchema = z.number().int().positive().max(flowDraftLimits.delayHours);
+// A customer flow starts from a recorded event or a date held on the contact,
+// and relies on a reason the owner recorded. Without these rules a graph is
+// a newsletter welcome or an inert draft.
+const customerRules = z.object({
+  reasonId: z.string().min(1).max(100).optional(),
+  trigger: z.union([
+    z.object({event: z.string().regex(triggerKey)}).strict(),
+    z.object({date: z.string().regex(/^[a-z][a-z0-9_]{0,99}$/), months: z.number().int().min(0).max(60),
+      days: z.number().int().min(-365).max(365), hourUtc: z.number().int().min(0).max(23)}).strict(),
+  ]),
+  goalEvent: z.string().regex(triggerKey),
+  goalLookbackDays: z.number().int().min(0).max(365),
+  sendWithinHours: z.number().int().min(1).max(168),
+  enrollDays: z.number().int().min(1).max(730),
+}).strict();
 export const graphSchema = z.object({
   name: z.string().trim().min(1).max(100),
   trigger: z.string().trim().min(1).max(300),
   goalEvent: z.literal('order').optional(),
   relevanceDays: relevanceDaysSchema.optional(),
+  customer: customerRules.optional(),
   nodes: z.array(z.object({
     id: z.string().regex(/^[a-zA-Z0-9-]{1,64}$/),
     kind,

@@ -347,7 +347,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 **Acceptance.**
 1. Each channel independently represents pending, subscribed, non-subscribed, unsubscribed and suppressed as defined in the [channel-state specification](docs/contract/mechanism.md).
-2. Only subscribed channels are eligible for a marketing send.
+2. Only subscribed channels are eligible for a marketing send. The one exception is an email customer flow resting on an owner’s recorded reason (FLOW-002).
 3. Store activity or consent on one channel never changes the other channel’s state.
 
 #### CONT-003 — Consent evidence
@@ -597,7 +597,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 **Requirement.** Channel consent and suppression take precedence over any audience inclusion.
 
 **Acceptance.**
-1. Pending, non-subscribed, unsubscribed and suppressed contacts are excluded on that channel, regardless of segment membership or an operator-authored inclusion rule.
+1. Pending, non-subscribed, unsubscribed and suppressed contacts are excluded on that channel, regardless of segment membership or an operator-authored inclusion rule. A customer flow (FLOW-002) selects no audience and states its own rule.
 
 #### AUD-003 — Commerce and dormancy exclusions
 
@@ -2408,6 +2408,9 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 5. Each trigger declares its source capability and cannot activate without it.
 6. Every trigger fixture enrolls only matching contacts once; a one-link click trigger excludes another link’s clicker.
 7. The contact profile shows each active enrollment with its current node and preserves its occurrence/source ordering.
+8. A customer flow starts from a recorded event or a date held on a contact. It needs a reason the owner recorded in their own words, with who it covers, its triggers and its kind: marketing to an existing customer, or a service message about something they bought. Every send traces to that reason, which cannot be edited, only withdrawn.
+9. A reason never creates newsletter consent. Suppression, complaint, hard bounce, erasure and an unsubscribe from a customer message stop both kinds. Any newsletter opt-out stops marketing. A service message can pass only a newsletter opt-out older than its event, and the preview, the owner page and the message itself say so.
+10. An unsupported trigger is refused with the supported ones named. A late, repeated or out-of-order event never sends twice, sends past its window or writes to everyone already due when the flow starts.
 
 #### FLOW-003 — Entry filters and re-entry
 
@@ -3653,9 +3656,9 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | `mango.segments.manage` | Prepare and evaluate segments, predictions and scores | SEG-001, SEG-002, SEG-003, SEG-004, SEG-005, SEG-006 | standard (+ live) | Partial. Private newsletter segments and counts via `mango.segments.preview`. Creator access by default. The sponsoring owner can delegate one segment to a specific Business grant for inspection, editing and exact-revision draft copies. No flow activation, predictions or score changes. |
 | `mango.content.edit` | Prepare templates, blocks, product and channel content | BUILD-001, BUILD-002, BUILD-003, BUILD-004, BUILD-005, BUILD-006, BUILD-008, BUILD-009, BUILD-010, BUILD-013, BUILD-014, BUILD-011, BUILD-012 | standard or external (+ security) | Not implemented |
 | `mango.coupons.prepare` | Prepare and issue catalog-grounded coupons | BUILD-007 | standard or money (+ external) | Not implemented |
-| `mango.flows.draft` | Prepare triggers, filters, waits, branches and goals | FLOW-001, FLOW-002, FLOW-003, FLOW-004, FLOW-005, FLOW-006, FLOW-007, FLOW-012, FLOW-015, FLOW-016 | standard | Partial. Save a native welcome starter or linear email series and inspect the saved version with `mango.flows.preview`. |
-| `mango.flows.activate` | Sign off and activate a saved flow revision | FLOW-008, OPER-005, AGENT-002, AGENT-007 | commitment · live (+ external) (+ money) (+ security) | Partial. Activate or resume one bounded welcome for new confirmed newsletter signups. |
-| `mango.flows.run` | Inspect, pause, resume and repair running flows | FLOW-002, FLOW-006, FLOW-009, FLOW-010, FLOW-011, FLOW-013, FLOW-014, FLOW-015, FLOW-016 | standard or live (+ external) (+ money) (+ commitment) | Partial. Use `mango.flows.report` for counts and `mango.flows.pause` to pause or retire a welcome. No general flow repair. |
+| `mango.flows.draft` | Prepare triggers, filters, waits, branches and goals | FLOW-001, FLOW-002, FLOW-003, FLOW-004, FLOW-005, FLOW-006, FLOW-007, FLOW-012, FLOW-015, FLOW-016 | standard | Partial. Save a native welcome or a linear customer flow from an event or a date. Read `mango.flows.options` first and inspect the saved version with `mango.flows.preview`. |
+| `mango.flows.activate` | Sign off and activate a saved flow revision | FLOW-008, OPER-005, AGENT-002, AGENT-007 | commitment · live (+ external) (+ money) (+ security) | Partial. Activate or resume one bounded welcome, or a customer flow under an owner’s recorded reason. |
+| `mango.flows.run` | Inspect, pause, resume and repair running flows | FLOW-002, FLOW-006, FLOW-009, FLOW-010, FLOW-011, FLOW-013, FLOW-014, FLOW-015, FLOW-016 | standard or live (+ external) (+ money) (+ commitment) | Partial. Use `mango.flows.report` for counts and `mango.flows.pause` to pause or retire a welcome or customer flow. No general flow repair. |
 | `mango.experiments.manage` | Prepare experiments, holdouts and optimization | EXP-001, EXP-002, EXP-003, EXP-004, EXP-005, EXP-006 | standard or live (+ external) (+ money) | Not implemented |
 | `mango.sms.connect` | Configure SMS sender and carrier registration | SMS-001, SMS-002, SMS-008 | accounts · security (+ gated) (+ live) (+ external) (+ money) (+ commitment) (+ sensitive) | Not implemented |
 | `mango.sms.compose` | Prepare messages, configure quiet hours and send replies or templates | SMS-003, SMS-004, SMS-005, SMS-007 | standard or external (+ live) (+ money) | Not implemented |
@@ -4054,8 +4057,8 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 27 | 83 | 0 | 110 |
-| Target and push further | 12 | 115 | 79 | 206 |
-| All | 39 | 198 | 79 | 316 |
+| Target and push further | 12 | 117 | 77 | 206 |
+| All | 39 | 200 | 77 | 316 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -4251,12 +4254,12 @@ Judged from the code and tests at commit `144c1db1d10d6578a3f6c4134a7d5cea655542
 | `BUILD-011` | Chosen catalog products | target | partial | `tests/go-live/multistep.journeys.ts` · `tests/go-live/chosen-catalog-journey.ts` · `tests/go-live/chosen-catalog-edge.ts` · `tests/local-start/editor.journey.ts` · `tests/campaign-authoring/chosen-size-journey.ts` · `tests/campaign-authoring/catalog-guard-journey.ts` | Gap: WooCommerce catalog picking and hand-off are unimplemented. Imported and flow authoring doors remain unproved; native imported history and MOVE-011 conversion do not create catalog choices. Unavailable hand-off reads skip the recipient-step with catalog-unavailable, counted on campaign detail; stale values never send (ct ruling 25 October). |
 | `BUILD-012` | Email size the builder and imported templates fit in | target | partial | `tests/go-live/presend-checks.journeys.ts` · `tests/go-live/email-size-imports.ts` · `tests/go-live/email-size-reuse.ts` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/email-size-adoption.ts` · `tests/campaign-authoring/design-import.spec.ts` · `tests/campaign-authoring/canonical-save.spec.ts` · `tests/campaign-authoring/mobile-presentation-journey.ts` · `tests/proposals-decision/decision-routes.spec.ts` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/browser.spec.ts` · `tests/campaign-authoring/audience-size-journey.ts` · `tests/campaign-authoring/full-promotional-email-journey.ts` · `tests/local-start/editor.journey.ts` · `tests/campaign-authoring/chosen-size-journey.ts` · `tests/go-live/chosen-catalog-edge.ts` · `tests/campaign-authoring/catalog-riders-journey.ts` | Today's draft/create, store-signal starter, template save/replace/start, duplication, replacement-schedule copy, follow-up, imported-history copy and proposal-adoption doors use measured sent-size refusals with the limit and largest available HTML sections, comparing fallback and expanded saved-name renderings. Browser edits, selected design files and saved source snapshots survive refusal at 1440 and 390. Oversized archive template conversions are held with their measured diagnostic and original archive custody; the import continues, reconciliation distinguishes held conversions from created library templates, and undo removes unchanged held copies. In-limit content saves, reopens, approves and reaches the provider edge within its bound; a later oversized hand-off skips with email-too-large. Saved rule and exclusion membership now bounds displayName through the shared audience evaluator; approval measures its frozen email candidates. Separate raw and escaped maxima stay in D1. Only displayName currently supplies recipient values; other valid keys render their authored fallback. An unresolved new follow-up cohort retains the conservative deployment-wide bound until its membership authority exists. Size advisories retain saved audience and analytics context and recheck the eligible email identities used by approval. Gap: configured dynamic product maxima (BUILD-006), flow messages (FLOW-008), and the Mailchimp `base_boxed_3column_query.html` blueprint acceptance through MOVE-011 remain unproved. Mailchimp blueprint is CC BY-SA 3.0; vendoring waits on an owner licence decision. Existing LayerDoc application shares the design-import compiler; no real design or proposal generation/provider acceptance is claimed. |
 | `FLOW-001` | Visual flow builder | target | partial | `tests/go-live/roles.journeys.ts` · `tests/campaign-authoring/flow-journey.ts` · `tests/portability.spec.ts` | Draft revisions only. Trigger enrolment, including the INT-004 renewal reminder (FLOW-002), and activation (FLOW-008) remain unbuilt. All node kinds have plain explanations; unavailable transports/actions are identified. No flow is enrolled, activated or sent. |
-| `FLOW-002` | Triggers | target | missing |  | not implemented |
+| `FLOW-002` | Triggers | target | partial | `tests/campaign-results/customer-flows.ts`, run by `tests/campaign-results/welcome.journeys.ts` and `tests/campaign-results/welcome-controls.journeys.ts` — trial, win-back and yearly reminder flows for two invented companies on the built Worker | Newsletter welcomes and email customer flows only. Topic, segment, tag, click, SMS keyword and price triggers, trigger filters and enrollment on the contact profile remain open. |
 | `FLOW-003` | Entry filters and re-entry | target | missing |  | not implemented |
 | `FLOW-004` | Delays and waits | target | missing |  | not implemented |
 | `FLOW-005` | Splits | target | missing |  | not implemented |
 | `FLOW-006` | Actions | target | missing |  | not implemented |
-| `FLOW-007` | Exits and goals | target | missing |  | not implemented |
+| `FLOW-007` | Exits and goals | target | partial | `tests/campaign-results/customer-flows.ts`, run by `tests/campaign-results/welcome.journeys.ts` and `tests/campaign-results/welcome-controls.journeys.ts` — goal event, recorded reply, opt-out and suppression each stop the next message with a named reason | Customer flows only. Priority between flows, manual removal of one person and order value remain open. |
 | `FLOW-008` | Reviewed activation | target | missing |  | not implemented |
 | `FLOW-009` | Per-send rechecks | target | missing |  | not implemented |
 | `FLOW-010` | Exactly-once execution | target | missing |  | not implemented |

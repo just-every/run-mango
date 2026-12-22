@@ -2,7 +2,8 @@ import { nativeBatch } from './native-batch'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { activateWelcome } from '../flows/welcome-activation'
 import { checkWelcome, type WelcomePlan } from '../flows/welcome-plan'
-import { closeWelcome } from '../flows/welcome-control'
+import { activateCustomerFlow, type CustomerPlan } from '../flows/customer-plan'
+import { closeCustomerFlow, closeWelcome } from '../flows/welcome-control'
 import { sameManager } from '../flows/welcome-authority'
 import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { execution } from './issue-schedule'
@@ -12,12 +13,15 @@ import type { NewsletterDesk } from './newsletter-desk'
 const version = {type:'integer',minimum:0}
 const activation = {...proposed,version,review_digest:digest}
 
+const isCustomerFlow = async (db:D1Database, id:string) =>
+  !!await db.prepare('SELECT 1 FROM customer_flow_runs WHERE revision_id=?').bind(id).first()
+
 export function welcomeActivate(desk:()=>NewsletterDesk) {
   const name = 'mango.flows.activate'
-  let plan: WelcomePlan
+  let plan: WelcomePlan | CustomerPlan
   return defineTool({
-    name,title:'Activate or resume a reviewed welcome',
-    description:'Copy activation unchanged from mango.flows.preview. Authorizes up to max_contacts new confirmed readers for 30 days including waits. A paused version resumes under a fresh full policy decision. Review holds all handoffs. Reconcile in mango.flows.report.',
+    name,title:'Activate or resume a reviewed flow',
+    description:'Copy activation unchanged from mango.flows.preview. For a welcome, authorizes up to max_contacts new confirmed readers for 30 days including waits. For a customer flow, authorizes up to max_contacts people named by its trigger, under the owner reason in the preview, until its last possible send. A paused version resumes under a fresh full policy decision. Review holds all handoffs. Reconcile in mango.flows.report.',
     scope:'flows:activate',readOnly:false,classes:['commitment','external','live','money'],
     clauses:['FLOW-008','FLOW-009','SURFACE-005','SURFACE-006'],
     inputSchema:{type:'object',properties:activation,required:Object.keys(activation),additionalProperties:false},
@@ -30,9 +34,15 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
       return welcomeClasses(plan)
     },
     summary:args=>({
-      target:{id:plan.review.revision_id,name:args.version?'Resume welcome':'Activate welcome'},
+      target:{id:plan.review.revision_id,name:(args.version?'Resume ':'Activate ')+('key' in plan?'customer flow':'welcome')},
       ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},payee:plan.provider} : {}),
-      items:[`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails over 30 days.`,
+      items:'key' in plan ? [
+        `Up to ${plan.review.max_contacts} customers because of ${plan.key}, until ${plan.rules.goalEvent}, ${plan.exposure} emails, last possible send ${new Date(plan.endsAt).toISOString().slice(0,10)}.`,
+        `${plan.reason?.kind==='service'?'Service messages':'Marketing to customers'}. Owner reason ${plan.reason?.id ?? 'missing'}: ${redact(plan.reason?.words ?? '')}`,
+        `Up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
+        `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
+        ...plan.messages.map(m=>`${m.delay} hours after the trigger — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`,
+      ] : [`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails over 30 days.`,
         `Delegation ${plan.settings.id}, up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
         ...plan.messages.map(m=>`After ${m.delay} hours — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`],
@@ -46,11 +56,14 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
       const blockers = [...plan.blockers,...nodes.flatMap(node=>node.blockers)]
       const {revision_id,version} = plan.review
       if (blockers.length) return {result:{activated:false,revision_id,version,blockers}}
-      const activated = await activateWelcome(platform,work.repository,plan,nodes,{
-        batch:nativeBatch(ctx),id:ctx.agent.id,name:ctx.agent.name,operationId:ctx.operationId,executionId:id,delegationId:plan.settings.id,
-        approvedBy:ctx.approvers.map(p=>p.id),audienceId:'confirmed-newsletter-signup',reviewDigest:plan.review.review_digest,
-        reviewMode:decision==='review'?'pre_send':undefined,
-      },ctx.person.id)
+      const commitment = {
+        batch:nativeBatch(ctx),id:ctx.agent.id,name:ctx.agent.name,operationId:ctx.operationId,executionId:id,
+        approvedBy:ctx.approvers.map(p=>p.id),reviewDigest:plan.review.review_digest,
+        reviewMode:decision==='review'?'pre_send' as const:undefined,
+      }
+      const activated = 'key' in plan
+        ? await activateCustomerFlow(platform,work.repository,plan,nodes,{...commitment,delegationId:plan.reason!.id,audienceId:'customer:'+plan.key},ctx.person.id)
+        : await activateWelcome(platform,work.repository,plan,nodes,{...commitment,delegationId:plan.settings.id,audienceId:'confirmed-newsletter-signup'},ctx.person.id)
       if (!activated) throw changed()
       return {result:{activated,revision_id,version:version+1,decision,operation_id:ctx.operationId,
         delivery:decision==='review'?'awaiting_review':'scheduled',maximum_messages:plan.exposure,maximum_usd_cents:plan.amount},
@@ -58,7 +71,8 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
     },
     async undo(saved,ctx) {
       const {revision_id,decision,version} = saved as {revision_id:string;decision:string;version:number}
-      const [event] = await ctx.db.batch(closeWelcome(ctx.db,'retired',ctx.person.id,'operator',ctx.now(),
+      const close = await isCustomerFlow(ctx.db,revision_id) ? closeCustomerFlow : closeWelcome
+      const [event] = await ctx.db.batch(close(ctx.db,'retired',ctx.person.id,'operator',ctx.now(),
         `w.revision_id=? AND w.decision_id=? AND (w.version=? OR (w.state='paused' AND w.version=?))`,
         [revision_id,decision,version,version+1]))
       if (!event.meta.changes) throw new ToolRefusal('undo_unavailable','The flow changed. Check its current version and remaining work.')
@@ -67,20 +81,22 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
 }
 
 export const welcomePause = (desk:()=>NewsletterDesk) => defineTool({
-  name:'mango.flows.pause',title:'Pause or retire your welcome series',
-  description:'Use revision_id and version from mango.flows.report. Pause queues confirmations within their original windows. Retire permanently stops unsent work. Neither recalls a handoff.',
+  name:'mango.flows.pause',title:'Pause or retire your welcome series or customer flow',
+  description:'Use revision_id and version from mango.flows.report. Pause holds what is waiting within its original send windows. Retire permanently stops unsent work. Neither recalls a handoff.',
   scope:'flows:pause',readOnly:false,classes:['live'],clauses:['FLOW-011','SURFACE-006'],
   inputSchema:{type:'object',properties:{revision_id:revision,version,action:{type:'string',enum:['pause','retire']}},
     required:['revision_id','version','action'],additionalProperties:false},
   outputSchema,target,
-  classify:args=>[{class:'live',facts:{measure:1,service:'welcome:'+args.revision_id}}],
-  summary:args=>({target:{id:args.revision_id as string,name:'Welcome series'},
-    items:[args.action==='pause'?'Pause and queue new confirmations':'Retire and cancel remaining work','Version '+args.version]}),
+  classify:async (args,ctx)=>[{class:'live',facts:{measure:1,
+    service:(await isCustomerFlow(ctx.db,args.revision_id as string) ? 'customer-flow:' : 'welcome:')+args.revision_id}}],
+  summary:args=>({target:{id:args.revision_id as string,name:'Flow'},
+    items:[args.action==='pause'?'Pause and hold waiting messages':'Retire and cancel remaining work','Version '+args.version]}),
   async run(args,ctx) {
     const state = args.action==='pause'?'paused':'retired'
     // Drafts and stale versions have nothing to stop. A guarded approval
     // batch requires one real effect. Repeat the version check in that write.
-    const current = await ctx.db.prepare(`SELECT 1 FROM welcome_runs
+    const customer = await isCustomerFlow(ctx.db,args.revision_id as string)
+    const current = await ctx.db.prepare(`SELECT 1 FROM ${customer ? 'customer_flow_runs' : 'welcome_runs'}
       WHERE revision_id=? AND version=? AND state NOT IN ('retired',?)`)
       .bind(args.revision_id,args.version,state).first()
     if (!current) return {result:{revision_id:args.revision_id,applied:false,
@@ -89,7 +105,7 @@ export const welcomePause = (desk:()=>NewsletterDesk) => defineTool({
       ${admitted('running','pause')}
       AND d.agent=? AND a.sponsor=? AND json_extract(d.row,'$.operation_id')=?
       AND json_extract(d.row,'$.resource.id')=w.revision_id AND ${sameManager})`
-    const [event] = await nativeBatch(ctx)(closeWelcome(ctx.db,state,ctx.agent.id,'agent',ctx.now(),guard,
+    const [event] = await nativeBatch(ctx)((customer ? closeCustomerFlow : closeWelcome)(ctx.db,state,ctx.agent.id,'agent',ctx.now(),guard,
       [args.revision_id,args.version,...installationValues(desk().services.lifecycleRuntime.platform.agentInstallation),
         ctx.agent.id,ctx.person.id,ctx.operationId]))
     const applied = event.meta.changes === 1

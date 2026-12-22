@@ -6,6 +6,7 @@ import {requestJson} from '@/core/app/client/lib/api';
 import {LoadState} from '@/core/app/client/ui/layout';
 import {flowDraftLimits,nodeKinds,validateGraph,type FlowGraph,type NodeKind} from './graph';
 import {WelcomePanel} from './welcome-panel';
+import {CustomerReasonsPanel} from './customer-reasons-panel';
 import {FlowStarterLibraryPanel} from './starter-library-panel';
 import './styles.css';
 const initial:FlowGraph={name:'Welcome flow',trigger:'Contact confirms an email subscription',nodes:[{id:'trigger',kind:'trigger',label:'Subscription confirmed',next:[]}]};
@@ -32,8 +33,8 @@ export function FlowsPage(){
     catch{setErrors(['Saving could not be confirmed. Reload saved revisions before retrying.']);}finally{setBusy(false);}};
   if(error)return <LoadState error={error}/>;
   if(!hasPermission(operator.role,'flow.read'))return <LoadState error="Your role cannot read flows."/>;
-  return <div className="page-flow flow-page"><header className="page-head"><div><h1>Flows</h1><p role={notice?undefined:'status'}>{write?'Build a draft here. Saving never sends. A delegated manager can activate an eligible welcome revision.':'Read saved drafts. Your role cannot change them.'}</p></div></header>
-    {operator.role==='owner'?<WelcomePanel/>:null}
+  return <div className="page-flow flow-page"><header className="page-head"><div><h1>Flows</h1><p role={notice?undefined:'status'}>{write?'Build a draft here. Saving never sends. A delegated manager can activate an eligible welcome or customer flow.':'Read saved drafts. Your role cannot change them.'}</p></div></header>
+    {operator.role==='owner'?<><WelcomePanel/><CustomerReasonsPanel/></>:null}
     <FlowStarterLibraryPanel canEdit={write} busy={busy} onLoad={draft=>{
       loadDraft(draft,'Starter loaded. Edit it and save a draft revision.');
       flowName.current?.focus();

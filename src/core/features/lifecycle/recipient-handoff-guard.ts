@@ -1,5 +1,6 @@
 import { emailFrequencyConflict } from './marketing-history';
 import {welcomeHandoff} from '../flows/welcome-authority';
+import {customerHandoff} from '../flows/customer-authority';
 import {savedSenderRevisionGuard} from '@/core/features/settings/sender-persistence';
 import {approvalAuthorityGuard} from '@/core/features/sender-verification/approval-authority';
 import {providerHoldGuard} from './provider-holds';
@@ -31,7 +32,8 @@ export function recipientHandoffGuard(senderGuard: string, provider: string, rep
     `EXISTS (SELECT 1 FROM campaign_revisions av WHERE av.id = recipient_steps.revision_id
       AND ${savedSenderRevisionGuard('av')}
       AND (av.approved_by_operator_id IS NOT NULL OR ${scheduledAgentGuard}
-        OR EXISTS (SELECT 1 FROM welcome_nodes WHERE revision_id=av.id))
+        OR EXISTS (SELECT 1 FROM welcome_nodes WHERE revision_id=av.id)
+        OR EXISTS (SELECT 1 FROM customer_flow_nodes WHERE revision_id=av.id))
       AND COALESCE(json_extract(outbound_request_json, '$.content.from.name') || ' <' ||
         json_extract(outbound_request_json, '$.content.from.email') || '>',
         json_extract(outbound_request_json, '$.sender')) = av.sender_name || ' <' || av.from_email || '>')`,
@@ -51,13 +53,17 @@ export function recipientHandoffGuard(senderGuard: string, provider: string, rep
     // historical approval. Keep this branch shallow enough for D1.
     `NOT EXISTS (SELECT 1 FROM welcome_nodes WHERE revision_id=recipient_steps.revision_id)
       OR ${welcomeHandoff}`,
+    `NOT EXISTS (SELECT 1 FROM customer_flow_nodes WHERE revision_id=recipient_steps.revision_id)
+      OR ${customerHandoff}`,
     'EXISTS(SELECT 1 FROM audience_source_authority WHERE id=1 AND generation=?)',
     `NOT EXISTS(SELECT 1 FROM provider_fact_inbox b WHERE
       ((recipient_steps.channel='email' AND b.provider IN ('resend','sendgrid')) OR (recipient_steps.channel='sms' AND b.provider='mobile-message'))
       AND (json_extract(b.detail_json,'$.destination')=recipient_steps.destination OR json_extract(b.detail_json,'$.destinationHash')=?)
       AND (b.kind IN ('complained','suppressed') OR (b.kind='bounced' AND json_extract(b.detail_json,'$.hard')=1)))`,
+    // A customer message rests on the owner's recorded reason, so its own
+    // guard above reads the opt-out instead of a newsletter subscription.
     `EXISTS (SELECT 1 FROM contacts ct WHERE ct.id=recipient_steps.contact_id AND ct.merge_lock IS NULL
-      AND (CASE WHEN channel='email' THEN ct.email_status ELSE ct.sms_status END)='subscribed')`,
+      AND (EXISTS (SELECT 1 FROM customer_flow_nodes WHERE revision_id=recipient_steps.revision_id) OR (CASE WHEN channel='email' THEN ct.email_status ELSE ct.sms_status END)='subscribed'))`,
     "NOT EXISTS(SELECT 1 FROM provider_outages o WHERE o.channel=recipient_steps.channel AND o.state='paused')",
     `EXISTS(SELECT 1 FROM campaign_revisions pv WHERE pv.id=recipient_steps.revision_id
       AND ${providerHoldGuard(provider, 'pv', 'recipient_steps.channel')}

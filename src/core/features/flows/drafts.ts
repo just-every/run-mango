@@ -4,6 +4,7 @@ import { activityStatement } from '../auth/activity-record'
 import { graphSchema, validateGraph } from './graph'
 import { flowStarters } from './starters'
 import { digestJson } from '../lifecycle/digest'
+import { keyOf, type CustomerRules } from './customer-triggers'
 
 export type WelcomeMessage = { subject: string; preheader: string; html: string; delay_hours: number }
 
@@ -16,6 +17,18 @@ export function welcomeGraph(name: string, messages?: WelcomeMessage[]) {
   ])
   const nodes = [starter.nodes[0], ...path, starter.nodes.at(-1)!]
   return { name, trigger: starter.trigger,
+    nodes: nodes.map((node, i) => ({ ...node, next: nodes[i+1] ? [nodes[i+1].id] : [] })) }
+}
+
+/** The same linear path, begun by a customer's event or date. The first message may wait too. */
+export function customerGraph(name: string, customer: CustomerRules, messages: WelcomeMessage[]) {
+  const trigger = keyOf(customer.trigger)
+  const path = messages.flatMap(({subject, preheader, html, delay_hours}, index) => [
+    ...(delay_hours ? [{ id: 'wait-' + index, kind: 'delay', label: 'Wait', delayHours: delay_hours }] : []),
+    { id: 'email-' + index, kind: 'email', label: 'Message ' + (index + 1), email: {subject, preheader, html, text: htmlToText(html)} },
+  ])
+  const nodes = [{ id: 'trigger', kind: 'trigger', label: trigger }, ...path, { id: 'exit', kind: 'exit', label: 'End flow' }]
+  return { name, trigger: 'Customer: ' + trigger, customer,
     nodes: nodes.map((node, i) => ({ ...node, next: nodes[i+1] ? [nodes[i+1].id] : [] })) }
 }
 
