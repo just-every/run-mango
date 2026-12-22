@@ -321,23 +321,24 @@ including the signed .37 Worker can miss an unknown send. Never mix writers.
 Keep ingress, agent reads, Cron, dispatch and all queue consumers isolated
 through undo and return. If uncertainty remains, stop on the serving build.
 Keep the matching rer 0.2.265 and restore bridge. Preserve current storage
-through 0133, including 0093’s unsubscribe field, original receipts and all
+through 0136, including 0093’s unsubscribe field, original receipts and all
 authority and erasure history. Keep signup evidence private and withdraw
 confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements and complete the [withdrawal and epoch
-checks](#recovery-for-v0543) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+checks](#recovery-for-v0544) on the matched return build before reopening. Never replay, expand scope or rewind storage.
 
-### Recovery for v0.5.43
+### Recovery for v0.5.44
 
 Follow [hosted recovery](#hosted-worker-recovery) for every change. The
-only undo target is adjacent signed .42
-(`3a3e655f8d7ed8c8e70e31a2929df6b4e109fcaa`, tag object
-`4e5b83393735793d524bcbaba3e3ef802936605c`). Earlier version pairs
+only undo target is adjacent signed .43
+(`39375d8d26d54be6b8a8c0def107de311f8a7c0c`, tag object
+`3b30e953529d63d0fdc407e1037ba291c8c02a08`). Earlier version pairs
 below describe past upgrades. Keep rer 0.2.265, the restore bridge,
 Base, manifest, deployment spec, guide and source lock matched to each
-Worker. Apply `0133_customer_flows.sql` once after 0132, before the .43
-Worker serves. Keep 0093 before 0127, reserve 0128 and 0129 and retain
-unchanged 0130, 0131 then 0132 once each.
+Worker. Apply `0134_company_mail.sql` then
+`0136_merged_paid_subscriptions.sql` once each after 0133, before the .44
+Worker serves. Numbers 0135 and 0137 are free. Keep 0093 before 0127,
+reserve 0128 and 0129 and retain unchanged 0130 to 0133 once each.
 
 1. Back up privately and verify external denial at every ingress and
    direct origin before each switch. Include authenticated and private
@@ -358,22 +359,23 @@ unchanged 0130, 0131 then 0132 once each.
    Require zero `welcome_readers`, no current run or limits, zero
    nonretired runs and zero queued or handoff-unknown welcome recipients.
    Withdraw every [segment handover](#segment-handover-and-isolated-return-to-v0540)
-   in Settings and settle held Switch on records and loads. Let due customer
-   messages finish, then pause each customer flow. Signed .42 keeps
-   handovers, five-pair comparisons, older imports, Switch on and
-   `clicks:read`. It has no customer flows. See the
-   [customer message return](#customer-messages-and-isolated-return-to-v0542).
+   in Settings and settle held Switch on records and loads. Let mail that
+   goes through Run Edit Run finish, or cancel its campaign. Signed .43
+   keeps handovers, five-pair comparisons, older imports, Switch on,
+   `clicks:read` and customer flows. It cannot send newsletters through
+   Run Edit Run. See the
+   [company mail return](#company-mail-and-isolated-return-to-v0543).
    Allow only reviewed private native inspection.
    Never split a selection into batches on undo.
 4. Preserve D1, R2, settings, Stop, Pause, restrictions, erasures, original
    attempts, frozen assignments, decisions, usage, receipts, audit and
-   ledgers through 0133. Protect retained ZIP chunks and backups as private
+   ledgers through 0136. Protect retained ZIP chunks and backups as private
    recipient data. Import undo can leave raw bytes. Never recover withdrawn
    evidence from them. Preserve application IDs, both digests and separate
    UTC approval, application and observation times. See the
    [operator comparison](docs/moving-in.md#check-outside-email-copies-against-a-frozen-newsletter).
    Never mix schedulers, replay, rewind or backfill.
-5. Drain again before returning the matched .43 set. Restore only into a
+5. Drain again before returning the matched .44 set. Restore only into a
    fresh isolated matching target. Compare immediate re-export before
    setup and check authority, erasure and restriction floors independently.
    After **every restore and every return**, even if isolated, repeat and
@@ -388,8 +390,8 @@ unchanged 0130, 0131 then 0132 once each.
 
 The [comparison read](docs/agents.md#compare-competing-newsletters) adds
 one optional reporting scope and no migration. From v0.5.41 one call
-takes up to five pairs. For an undo use the adjacent .42 build in
-[recovery](#recovery-for-v0543). It has the same limit. Rediscover it
+takes up to five pairs. For an undo use the adjacent .43 build in
+[recovery](#recovery-for-v0544). It has the same limit. Rediscover it
 after every switch.
 Keep rer 0.2.265, the corresponding restore bridge, Base copies and audit
 implementation together. Preserve 0093 before 0127. Follow
@@ -409,7 +411,7 @@ implementation together. Preserve 0093 before 0127. Follow
    Stop, consent, suppressions, erasures, withdrawals and provider facts.
    Never replay an operation or rewind data to undo a read.
 3. Drain that Worker before returning the complete comparison build.
-   Complete [withdrawal and epoch advance](#recovery-for-v0543).
+   Complete [withdrawal and epoch advance](#recovery-for-v0544).
    Verify one serving version, the signed settings and policy heads in
    that order, current native authority, holds, retirements, ledger and
    queue state. Compare the original revision and first attempts with
@@ -432,6 +434,57 @@ pre-0123 Worker ignores the column. Work it handles can leave gaps when
 this version returns. Never replay sends or reconstruct history from current
 contacts to fill them.
 
+### Company mail and isolated return to v0.5.43
+
+Released in v0.5.44 with two migrations. `0134_company_mail.sql` adds the
+`company_mail_*` tables and changes no existing row.
+`0136_merged_paid_subscriptions.sql` returns a paid plan left behind by an
+earlier merge to the contact that exists now. It adds nothing to the schema
+and can run again without effect.
+
+Follow [Recovery for v0.5.44](#recovery-for-v0544) first. Never drop the
+tables to undo. **Before the switch let every campaign that goes through
+Run Edit Run finish, or cancel it.** Never connect SendGrid or Resend on .43
+while one still waits. Run Edit Run adds the footer to that mail, so Mango
+prepared it without one. In a local run .43 sent such waiting mail through a
+newly connected provider with no unsubscribe link and no postal address,
+also to someone who had opted out through Run Edit Run. It sent nothing from
+a cancelled campaign. Asking `mail.sender` for the settings of .44 replaced
+the mail key, so a Worker version from before that holds a key that no longer
+works. Before an undo to such a version have the current mail settings ready
+for it, or sign-in mail and confirmations stop too.
+
+Signed .43 runs on a store that has both migrations. In local runs on
+synthetic stores, with Run Edit Run as the only mail connection, this was
+observed.
+
+- Waiting mail stayed queued and .43 sent none of it. It was tried again
+  every 15 minutes as `provider-authority-unavailable` and ended as
+  `send-window-expired` when its window closed.
+- A copy with an unclear answer stayed `handoff-unknown` and was not sent
+  again.
+- A new issue could be drafted. Its approval was refused, because .43 has no
+  newsletter sender of its own.
+- Sign-ups went on. One confirmed just before the switch, one confirmed
+  while .43 served and a new one were all recorded. Unconfirmed ones waited.
+- .43 recorded its own opt-outs and gave Run Edit Run none of them. It did
+  not notice two people who had left through Run Edit Run.
+- It erased contacts and left no address in the `company_mail_*` tables.
+  Erasing someone in a waiting letter ended that letter for everyone.
+- Merging a paying contact left the paid plan on the deleted contact.
+
+After the return to .44 the first Cron exchanged the opt-outs of both sides
+before any mail. Waiting mail still inside its window went out once each.
+Nobody got a copy twice and no unclear copy was sent again. A paid plan
+stranded by a merge on .43 stays there, because 0136 is applied once. A later
+Stripe event that names the reader's email repairs it, so do not merge
+paying contacts while .43 serves. Mango asks for the end of an accepted copy
+for two days, so a refusal reported later than that is not seen. From the
+code of .43, not run: it never sends a confirmation that waited for the
+sending pace, and that new reader gets no email there until the old request
+expires after 30 days. Restore an archive made after 0134 only into the
+matched .44 set.
+
 ### Customer messages and isolated return to v0.5.42
 
 Released in v0.5.43 with additive migration `0133_customer_flows.sql`. It
@@ -445,7 +498,7 @@ existing row. Queued customer messages are ordinary rows in
 `{"action":"confirm-connection"}`. Withdrawing a reason ends its flows for
 good, so it is no part of a return to an earlier Worker.
 
-Follow [Recovery for v0.5.43](#recovery-for-v0543) first. Never drop the
+Follow [Recovery for v0.5.44](#recovery-for-v0544) first. Never drop the
 tables or triggers to undo. Before the switch let due customer messages
 finish, then pause each flow with `mango.flows.pause`. A pause alone does
 not keep a waiting message, because .42 does not read it.
@@ -480,7 +533,7 @@ the `switchon_*` tables and `switchon_copy_erased`, a trigger that unlinks
 an address when it is deleted. It alters no existing table. Nothing in them is read by approval, scheduling,
 enrolment, consent or dispatch.
 
-Follow [Recovery for v0.5.43](#recovery-for-v0543) first. Never drop the
+Follow [Recovery for v0.5.44](#recovery-for-v0544) first. Never drop the
 tables or the trigger to undo. Signed .41 runs on a store that has them.
 In a local run on one synthetic store it read the audience, segments and
 a draft made on .42, sent that draft once, took a signup and erased a
@@ -503,7 +556,7 @@ Owner decisions use existing lifecycle audit entries separate from segment
 versions. Review the [manager guide](docs/newsletter-segments.md#hand-one-segment-to-another-agent)
 for withdrawal and reversal of one edit.
 
-Follow [Recovery for v0.5.43](#recovery-for-v0543) first. Pause agents,
+Follow [Recovery for v0.5.44](#recovery-for-v0544) first. Pause agents,
 drain requests and reconcile approvals, reviews, private drafts and receipts.
 Withdraw each handover in Settings and withdraw the delegated Business access.
 Record segment IDs, current revisions and outstanding campaign commitments.
@@ -608,7 +661,7 @@ reference issuance and dispatch closed even under Stop. Never mix builds,
 rewind D1, retry signup or resubmit mail.
 
 Retain rer 0.2.265, its restore bridge, the exact policy and paired
-authority files, current storage through 0133 including 0093 before 0127,
+authority files, current storage through 0136 including 0093 before 0127,
 bindings, audit, usage, receipts, capture links, form views, recorded
 form POSTs, the trace epoch, hourly form counts, restrictions, erasures
 and retirements. Migration 0130 adds `signup_form_uses`,
@@ -629,7 +682,7 @@ only NULL epochs on its old views. Keep ingress closed if either check fails.
 
 Withdraw affected access again, verify withdrawal and discard selectors.
 Advance the trace epoch on every return to this Worker and after any
-restore, even if isolation held. Do it once, after only the matched .43 Worker
+restore, even if isolation held. Do it once, after only the matched .44 Worker
 serves and before reopening any ingress, signup or held collection.
 Never advance on a fresh target before import.
 
@@ -729,7 +782,7 @@ even if the read has no matching history.
 For an isolated undo use only the adjacent signed v0.5.39 Worker
 `37149cccc8e576b3987c3b34546200a022b1d40c`. Retain both matched builds,
 the current private backup and erasure journal. Apply the
-[0.5.43 recovery checks](#recovery-for-v0543). Isolate every ingress
+[0.5.44 recovery checks](#recovery-for-v0544). Isolate every ingress
 and origin, including MCP, native delegation, settings, approvals, retries
 and background activity. Drain workers and reconcile pending activity.
 Withdraw selections and affected Business consents, retire access and
@@ -742,7 +795,7 @@ every hosted action.
 
 Drain .39 before returning the matched candidate, manifest, deployment
 spec, documentation and source lock together. After every restore or
-return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0543)
+return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0544)
 before admitting traffic or held collections. Keep current data, erasures,
 restrictions, retirements, receipts, queues, schedules, limits, audit and
 Stop. Never rewind or replay. Verify a single serving version, foreign

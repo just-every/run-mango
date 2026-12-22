@@ -78,14 +78,31 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.43
+## Combined read checks on 0.5.44
 
-Use adjacent signed .42 (`3a3e655f8d7ed8c8e70e31a2929df6b4e109fcaa`)
-for undo. Follow [recovery for v0.5.43](OPERATIONS.md#recovery-for-v0543).
+Use adjacent signed .43 (`39375d8d26d54be6b8a8c0def107de311f8a7c0c`)
+for undo. Follow [recovery for v0.5.44](OPERATIONS.md#recovery-for-v0544).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0132 unchanged. Migration 0133 is the only
-addition from .42 and is applied before the new Worker serves.
+migration ledgers through 0133 unchanged. Migrations 0134 and 0136 are the
+only additions from .43 and are applied before the new Worker serves.
+
+With a Business tool's mail key, draft an issue as the agent while mail to
+customers is off and require one request for the owner and no send. Record
+one address of each kind of stop and require that Run Edit Run is given only
+the people who said stop themselves. Lose one reply and require that the copy
+is never requested again and holds the reader for 24 hours, also from a
+customer flow message (played by hand, no saved check). Take a reader off the
+list as the agent. Move the invented Mailchimp company in. Then follow the
+[return to .43](OPERATIONS.md#company-mail-and-isolated-return-to-v0543).
+
+```sh
+pnpm run build
+pnpm run test:campaign-results welcome-limits.journeys.ts agent-schedule.journeys.ts
+pnpm exec playwright test --config tests/go-live/playwright.config.js managed-mail.journeys.ts resend-delivery.journeys.ts
+pnpm exec playwright test --config tests/move-in/playwright.config.js
+pnpm exec playwright test --config tests/move-in/mailchimp/playwright.config.js
+```
 
 As an agent start at
 [customer flows](docs/agents.md#write-to-a-customer-because-of-an-event-or-a-date)
@@ -94,8 +111,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Then follow the
-[return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542).
+Switch on calls no day near it clear.
 
 ```sh
 pnpm run test:campaign-results welcome.journeys.ts welcome-controls.journeys.ts welcome-limits.journeys.ts agent-schedule.journeys.ts
@@ -137,17 +153,17 @@ appear. Try each other tool with that grant and require refusal without
 evidence. Keep the preference pair separate too. Follow the
 [named reader checks](#named-welcome-readers). Withdraw all four grants
 and the selection, drain to zero active, queued or uncertain work and
-isolate .42 for native owner inspection only. Follow
+isolate .43 for native owner inspection only. Follow
 [hosted recovery](OPERATIONS.md#hosted-worker-recovery) before any
 hosted action. Repeat withdrawal, verify empty selections and advance
-the epoch on the matched .43 Worker after every restore and return,
+the epoch on the matched .44 Worker after every restore and return,
 before ingress or collection. Verify old approvals and selectors stay
 closed. Under fresh authority check a fresh view without another
 handoff. Verify Stop and count the original attempts.
 
 ## Earlier held newsletter and welcome experiment based on 0.5.38
 
-The combined .43 checks above govern updates and recovery. The earlier
+The combined .44 checks above govern updates and recovery. The earlier
 measurements below include unpublished work absent from signed .38.
 
 Local replay at 2026-12-21T13:13:10Z (`date -u`). The annotated v0.5.38 tag resolves
@@ -255,7 +271,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0543) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0544) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
