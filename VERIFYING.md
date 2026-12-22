@@ -78,14 +78,28 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.42
+## Combined read checks on 0.5.43
 
-Use adjacent signed .41 (`d8a98e4d9d11dacb0a0b29b6aff5a0bb5ebbee71`)
-for undo. Follow [recovery for v0.5.42](OPERATIONS.md#recovery-for-v0542).
+Use adjacent signed .42 (`3a3e655f8d7ed8c8e70e31a2929df6b4e109fcaa`)
+for undo. Follow [recovery for v0.5.43](OPERATIONS.md#recovery-for-v0543).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0131 unchanged. Migration 0132 is the only
-addition from .41 and is applied before the new Worker serves.
+migration ledgers through 0132 unchanged. Migration 0133 is the only
+addition from .42 and is applied before the new Worker serves.
+
+As an agent start at
+[customer flows](docs/agents.md#write-to-a-customer-because-of-an-event-or-a-date)
+with nothing recorded and require the request for an owner reason. Record it
+as the owner, send the events from a billing or booking system and require
+one message to each allowed person. Require none after the goal, a reply, an
+opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
+before the flow was turned on. While a customer flow is saved, require that
+Switch on calls no day near it clear. Then follow the
+[return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542).
+
+```sh
+pnpm run test:campaign-results welcome.journeys.ts welcome-controls.journeys.ts welcome-limits.journeys.ts agent-schedule.journeys.ts
+```
 
 Record a past week and load an outside log through the agent door, then
 read [Switch on](docs/agents.md#show-the-owner-what-you-would-have-sent)
@@ -93,8 +107,7 @@ as the owner. Require Unknown with nothing loaded, with a load for other
 dates, with a partial file and beside a Mango send whose outcome is
 unconfirmed. Require no send, enrolment or contact change. Send a new write
 with an undeclared field and require a refusal, then repeat it corrected
-under the same key. Then follow the
-[return to .41](OPERATIONS.md#switch-on-records-and-isolated-return-to-v0541).
+under the same key.
 
 ```sh
 pnpm run test:campaign-results agent-segment-subject.journeys.ts agent-comparison.journeys.ts
@@ -124,17 +137,17 @@ appear. Try each other tool with that grant and require refusal without
 evidence. Keep the preference pair separate too. Follow the
 [named reader checks](#named-welcome-readers). Withdraw all four grants
 and the selection, drain to zero active, queued or uncertain work and
-isolate .41 for native owner inspection only. Follow
+isolate .42 for native owner inspection only. Follow
 [hosted recovery](OPERATIONS.md#hosted-worker-recovery) before any
 hosted action. Repeat withdrawal, verify empty selections and advance
-the epoch on the matched .42 Worker after every restore and return,
+the epoch on the matched .43 Worker after every restore and return,
 before ingress or collection. Verify old approvals and selectors stay
 closed. Under fresh authority check a fresh view without another
 handoff. Verify Stop and count the original attempts.
 
 ## Earlier held newsletter and welcome experiment based on 0.5.38
 
-The combined .42 checks above govern updates and recovery. The earlier
+The combined .43 checks above govern updates and recovery. The earlier
 measurements below include unpublished work absent from signed .38.
 
 Local replay at 2026-12-21T13:13:10Z (`date -u`). The annotated v0.5.38 tag resolves
@@ -242,7 +255,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0542) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0543) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
