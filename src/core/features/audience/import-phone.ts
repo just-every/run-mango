@@ -20,7 +20,7 @@ export async function addImportedPhone(state: ImportState, snapshot: AudienceSna
   snapshot.tables.consent_capture_metadata.push({id:evidenceId,contact_id:id,capture_ip:values.sms_capture_ip||null,confirmation_ip:values.sms_confirmation_ip||null,created_at:now,updated_at:now});
  }
  const previous=before?.tables.contact_phones.find(item=>item.phone_e164===phone);
- const result=preserveState&&previous?{status:String(previous.channel_status),kept:undefined}:applyImportedChannel(state,snapshot,before,'sms',phone,hash,row.smsStatus,Boolean(row.ledger),now,identity,id);
+ const result=preserveState&&previous?{status:String(previous.channel_status),kept:undefined}:applyImportedChannel(state,snapshot,before,'sms',phone,hash,row.smsStatus,Boolean(row.optedOut?.includes('sms')),Boolean(row.ledger),now,identity,id);
  row.smsStatus=result.status;if(result.kept)row.warnings.push(`SMS: ${result.kept}`);
  if(!snapshot.tables.mango_audience_hashes.some(item=>item.id===`${address.id}_hash`))snapshot.tables.mango_audience_hashes.push({id:`${address.id}_hash`,contact_id:id,channel:'sms',destination_hash:hash,owned_opt_out_id:null,owned_suppression_ids:'[]'});
 }

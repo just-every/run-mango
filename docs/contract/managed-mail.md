@@ -8,7 +8,7 @@ Managed mail depends on active Managed service and a valid relay credential. Rev
 
 A Business tool's key (`mail.sender`'s answer, recognised by its `MAIL_SUBSCRIBE_SITE_KEY`) also sends newsletters and campaigns as the company's own domain. A complete SendGrid or Resend marketing connection takes its place.
 
-- **Who receives what.** The relay also receives a message key, a reply-to address, the addresses of people who opted out, and the addresses whose opt-out or subscription Mango checks before writing to them.
+- **Who receives what.** The relay also receives a message key, a reply-to address, the addresses of people known to have opted out themselves, and the addresses whose opt-out or subscription Mango checks before writing to them.
 - **What the relay supplies.** It chooses From on the company's proved and signed domain, adds the postal footer and one-click unsubscribe, and refuses while its owner has not turned on mail to people outside the company. These stand in for MSG-001's From and footer, MSG-002's evidence and MSG-003's headers. Mango records the relay's answer and claims no SPF, DKIM or DMARC observation of its own.
-- **Deduplication.** The relay keeps a message key for 30 days. Mango saves the route and key before each request, and repeats only that request.
-- **Evidence.** A relay `202` is acceptance. The relay's later status can turn an accepted outside message into a failure, never into a delivery. A list message has no status to read.
+- **Deduplication.** None is claimed: a message that failed at the relay frees its key. Mango hands each copy over once and never repeats one with an unclear answer.
+- **Evidence.** A relay `202` is acceptance. The relay's later status can turn an accepted message into a failure, never into a delivery.

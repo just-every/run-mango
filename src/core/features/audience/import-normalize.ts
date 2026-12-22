@@ -4,7 +4,7 @@ import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import {attestedCountryMatches,type IncumbentFile} from '../move-in/incumbent-policy';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRowError, csvRows, parseCsv } from './csv';
-import { brevoColumnCanMap, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
+import { brevoColumnCanMap, campaignStatusKeys, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
 import { isMailchimpPreset } from '../move-in/mailchimp-contacts';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
@@ -19,6 +19,8 @@ export type NormalizedImportRow = {
   sourceExtras?:SourceExtras;
   sourceAttestation?:PlannedAttestation;
   incumbent?: {id:string;evidenceAt:number;timeQuality:string;source:string;facts:Record<string,string>};
+  /** The channels the source itself says this person unsubscribed from, also when a stricter block decides the status. */
+  optedOut?: Array<'email'|'sms'>;
   /** The original name stays in source observations when duplicates supply a fuller name. */
   sourceDisplayName?: string;
   /** A contact another import still attributes: only this row's opt-out or suppression is applied to it.
@@ -117,7 +119,8 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           if(file.preset==='mango' && values.ledger_json)row.ledger=JSON.parse(values.ledger_json);
           row.email = canonicalEmail(values.email) ?? '';
           // Mailchimp's phone field is whatever people typed. One that is not E.164 stays a profile field.
-          const typedPhone = isMailchimpPreset(file.preset) && !/^\s*\+[1-9]\d{1,14}\s*$/.test(values.phone ?? '');
+          const typedPhone = isMailchimpPreset(file.preset) && !/^\s*\+[1-9]\d{7,14}\s*$/.test(values.phone ?? '');
+          if (typedPhone && /^\s*\+/.test(values.phone ?? '')) row.warnings.push('This phone number could not be read as an international number; it stays a profile field only.');
           row.phone = typedPhone ? '' : canonicalPhone(values.phone) ?? '';
           if (selection && ((values.email && !row.email) || (values.phone && !row.phone))) {
             throw new Error('The selected contact has an invalid email or E.164 phone number.');
@@ -162,6 +165,12 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             if (restrictiveRank[mapped] > restrictiveRank[row.status]) row.status = mapped;
           }
           values.source_status=sourceRow?.values.source_status??(sourceStatuses.join('; ') || file.preset.replace('csv-',''));
+          const restrictions = file.preset === 'mango' ? [] : columnRestrictions(original, values.status);
+          // The file's own status is the person's word only where no status column says otherwise.
+          const unsubscribed = restrictions.includes('unsubscribed') || sourceStatuses.includes('unsubscribed')
+            || row.status === 'unsubscribed' && (Boolean(sourceRow) || !sourceStatuses.length);
+          for (const state of restrictions) if (restrictiveRank[state] > restrictiveRank[row.status]) row.status = state;
+          if (unsubscribed || row.smsStatus === 'unsubscribed') row.optedOut = [...(unsubscribed ? ['email' as const] : []), ...(row.smsStatus === 'unsubscribed' ? ['sms' as const] : [])];
           if (file.preset === 'mango') {
             if (!values.ledger_json) throw new Error('Mango exports require the lossless ledger_json column.');
             row.ledger = JSON.parse(values.ledger_json);
@@ -219,3 +228,27 @@ const statusAliases: Record<string, string> = {
   complained: 'suppressed', blocked: 'suppressed', transactional: 'non-subscribed',
   confirmed: 'subscribed', unconfirmed: 'pending', 'pending-confirmation': 'pending',
 };
+
+const restrictionColumns: Record<string, string> = {
+  unsubscribed: 'unsubscribed', unsubscribedat: 'unsubscribed', emailunsubscribed: 'unsubscribed', unsubtime: 'unsubscribed',
+  bounced: 'suppressed', hardbounced: 'suppressed', suppressed: 'suppressed', issuppressed: 'suppressed', cleantime: 'suppressed',
+};
+const emailStatusColumns = new Set(['emailstatus', 'emailmarketingstatus', 'emailmarketing', 'marketingstatus',
+  'subscriptionstatus', 'subscriptionstate', 'emailconsent', 'emailconsentstatus', ...campaignStatusKeys]);
+const refusals = new Set(['false', 'f', '0', 'no', 'n', 'null', 'none', 'never', 'n/a', '-', '0000-00-00-00:00:00', '0000-00-00']);
+
+/** Every restriction a row's own columns state: a status word, a flag or a time. It outranks the preset and
+ * the mapping. A blank or unfamiliar value states nothing, and a column named only "status" may describe a
+ * customer, so there only an unsubscribe or a block counts. */
+function columnRestrictions(original: Record<string, string>, mappedStatus = '') {
+  const states: string[] = [];
+  for (const [name, raw] of [...Object.entries(original).map(([header, value]) => [header.replace(/[\s_-]/g, ''), value]), ['emailstatus', mappedStatus]]) {
+    const word = raw.trim().toLowerCase().replace(/[_\s]+/g, '-');
+    if (!word) continue;
+    if (Object.hasOwn(restrictionColumns, name)) { if (!refusals.has(word)) states.push(restrictionColumns[name]); continue; }
+    if (name !== 'status' && !emailStatusColumns.has(name)) continue;
+    const state = refusals.has(word) ? 'non-subscribed' : statusAliases[word] ?? word;
+    if (restrictiveRank[state] >= restrictiveRank[name === 'status' ? 'unsubscribed' : 'pending']) states.push(state);
+  }
+  return states;
+}

@@ -3,6 +3,7 @@ import {buildFixture} from '../support/build-fixture.mjs';
 import {consentEvidence} from '../move-in/support';
 import {providerEdge} from './edge';
 import {eventSigner} from './sendgrid-events';
+import {onlyHeld, recordStops, theyStopped} from './company-stops';
 import {approve, draftCampaign, installation, json, sender} from './harness';
 
 const minute = 60_000, day = 86_400_000;
@@ -17,13 +18,17 @@ export async function companyMail() {
     const cookie = await site.open();
     await json(await site.call('/api/settings/sender', {method: 'PUT', cookie, body: sender}), 200);
     const post = async (path: string, body?: object, status = 200) => json(await site.call(path, {method: 'POST', cookie, body}), status);
-    const later = (advanceMs: number) => site.control('/_golive/clock', {advanceMs});
+    const later = async (advanceMs: number) => {
+      const clock = await site.control('/_golive/clock', {advanceMs});
+      relay.now = clock.now;
+      return clock;
+    };
     const cron = () => site.control('/_golive/cron');
     const started = (await later(0)).now as number;
-    const carry = async (preset: string, names: string[]) => {
+    const carry = async (preset: string, names: string[], csv?: string) => {
       const confirmed = new Date(started - 30 * day).toISOString();
       const {fingerprint} = await post('/api/audience/import-preview', {consent: consentEvidence, files: [{name: `${preset}.csv`, preset,
-        csv: ['email,OPTIN_TIME,CONFIRM_TIME', ...names.map(name => `${at(name)},${confirmed},${confirmed}`)].join('\n')}]});
+        csv: csv ?? ['email,OPTIN_TIME,CONFIRM_TIME', ...names.map(name => `${at(name)},${confirmed},${confirmed}`)].join('\n')}]});
       let {job} = await post('/api/audience/imports', {fingerprint});
       while (['queued', 'applying'].includes(job.state)) ({job} = await post(`/api/audience/imports/${job.id}/resume`, {}));
       expect(job.state).toBe('completed');
@@ -31,6 +36,7 @@ export async function companyMail() {
     const spring = ['abe', 'ada', 'ben', 'cam', 'dee', 'eve', 'gone'], stopped = ['fay', 'gil', 'hal'], paused = ['ivy', 'jon'];
     await carry('csv-subscribed', ['reader', 'kim', ...spring, ...stopped, ...paused]);
     await carry('csv-unsubscribed', ['left']);
+    await recordStops(site, cookie, started, carry);
     for (const name of ['reader', 'kim']) edge.relaySubscribers.states.set(`newsletter:${at(name)}`, 'confirmed');
 
     const draft = async (name: string, names: string[]) => {
@@ -70,6 +76,8 @@ export async function companyMail() {
     // The relay adds the footer and the unsubscribe link, so Mango's own stay out of both parts.
     expect(relay.mail[0].body).toMatchObject({list: 'newsletter', text: expect.stringContaining('spring beds')});
     expect(JSON.stringify(relay.mail[0].body)).not.toMatch(/unsubscribe|Market Lane/i);
+    // The first connection hands over the people who said stop themselves, and nobody who is only held back in Mango.
+    expect(relay.given().sort()).toEqual(['left', ...theyStopped].map(at).sort());
 
     // On: Mango's own opt-outs were given before any mail, and the relay's are honoured before a send.
     relay.outside = 'on';
@@ -77,44 +85,52 @@ export async function companyMail() {
     relay.leave(at('abe'));
     relay.leave(at('gone'));
     await later(2 * minute);
-    const letter = await draft('Spring letter again', ['kim', 'left', ...spring]);
-    expect(await check(letter)).toMatchObject({status: 'passed'});
+    const letter = await draft('Spring letter again', ['kim', 'left', ...spring, ...theyStopped, ...onlyHeld]);
+    // A relay answer slower than 15 seconds leaves the switch unknown, and Mango then asks to check again.
+    await expect.poll(() => check(letter), {timeout: 60_000}).toMatchObject({status: 'passed'});
     await approve(site, cookie, letter);
-    // One reply is lost for Ada, two for Ben, and the relay's hour fills part way through the list.
-    relay.lose.set(at('ada'), 1).set(at('ben'), 2);
+    // The replies for Ada and Ben are lost, and the relay's hour fills part way through the list. A machine too busy to
+    // answer anyone else within 15 seconds loses that reply too, and the outcome below then names them.
+    relay.lose.set(at('ada'), 1).set(at('ben'), 1);
     relay.room = 4;
     await reach(letter);
     const first = await run(letter);
     expect(relay.calls.findIndex(call => call.path.endsWith('opt-outs') && call.body.emails.includes(at('left'))))
       .toBeLessThan(relay.calls.findIndex(call => /mail$|send$/.test(call.path)));
     expect(relay.mail.filter(mail => mail.messageKey === `campaign:${letter.campaignId}`)).toHaveLength(5);
-    expect(first).toMatchObject({kim: 'accepted', ben: 'handoff-unknown', eve: 'company-mail-limit', gone: 'company-mail-limit'});
+    expect(first).toMatchObject({kim: 'accepted', ada: 'handoff-unknown', ben: 'handoff-unknown', eve: 'company-mail-limit', gone: 'company-mail-limit'});
     expect(relay.requests.filter(request => request.status === 429)).toHaveLength(1);
     // Before the hour opens nothing is asked again, whatever the Cron does.
     const asked = relay.requests.length;
     await later(10 * minute);
     await run(letter);
-    expect(relay.requests.slice(asked).every(request => request.to === at('ben'))).toBe(true);
+    expect(relay.requests).toHaveLength(asked);
+    // The relay lost Ada's mail, which frees her key: the same request again would be a second mail. It is never made.
+    relay.outcomes.set(mailTo('ada')[0].messageId, {outcome: 'unconfirmed'});
     relay.room = Infinity;
     await later(25 * minute);
     await run(letter);
     await later(20 * minute);
     const settled = await run(letter);
-    expect(settled).toMatchObject({kim: 'accepted', ada: 'accepted', ben: 'accepted', cam: 'accepted', dee: 'accepted', eve: 'accepted'});
+    expect(settled).toMatchObject({kim: 'accepted', ada: 'handoff-unknown', ben: 'handoff-unknown', cam: 'accepted', dee: 'accepted', eve: 'accepted'});
     // Everybody once, under the campaign's one key, by the route their subscription decides.
     for (const name of ['ada', 'ben', 'cam', 'dee', 'eve']) expect(mailTo(name)).toMatchObject([{route: 'outside', messageKey: `campaign:${letter.campaignId}`}]);
+    for (const name of ['ada', 'ben']) expect(relay.requests.filter(request => request.to === at(name))).toHaveLength(1);
     expect(mailTo('kim').map(mail => mail.route)).toEqual(['list']);
-    expect([...mailTo('abe'), ...mailTo('gone'), ...mailTo('left')]).toEqual([]);
+    expect(['abe', 'gone', 'left', ...theyStopped, ...onlyHeld].flatMap(mailTo)).toEqual([]);
     const status = async (name: string) => (await site.rows(`SELECT email_status AS status FROM contacts WHERE email='${at(name)}'`))[0].status;
     for (const name of ['abe', 'gone']) expect(await status(name)).toBe('unsubscribed');
     // The provider taking it is still not delivery, and a refusal after acceptance is a failure that is never sent again.
-    relay.outcomes.set(mailTo('cam')[0].messageId, {outcome: 'handed_on'}).set(mailTo('dee')[0].messageId, {outcome: 'refused', reason: 'business_mail_recipient_opted_out'});
+    // Everyone on the list shares one messageId, so only a mail's own sendId says that it was Kim's.
+    relay.outcomes.set(mailTo('cam')[0].messageId, {outcome: 'handed_on'}).set(mailTo('dee')[0].messageId, {outcome: 'refused', reason: 'business_mail_recipient_opted_out'})
+      .set(mailTo('kim')[0].sendId, {outcome: 'refused', reason: 'provider_refused'});
     await later(2 * minute);
     await cron();
-    expect(await run(letter)).toMatchObject({cam: 'accepted', dee: 'failed'});
+    expect(await run(letter)).toMatchObject({cam: 'accepted', dee: 'failed', kim: 'failed'});
     expect(await site.rows("SELECT id FROM delivery_facts WHERE kind='delivered'")).toEqual([]);
     expect(await status('dee')).toBe('unsubscribed');
-    expect(mailTo('dee')).toHaveLength(1);
+    expect(await status('kim')).toBe('subscribed');
+    for (const name of ['dee', 'kim']) expect(mailTo(name)).toHaveLength(1);
 
     // A person who leaves in Mango is given to the relay by the next Cron, and an opted-out list reader gets nothing more.
     const [{id}] = await site.rows(`SELECT id FROM contacts WHERE email='${at('reader')}'`);
@@ -142,8 +158,7 @@ export async function companyMail() {
     expect(await run(again)).toEqual({left: 'accepted', zoe: 'accepted'});
     for (const name of back) expect(mailTo(name).map(mail => mail.route)).toEqual(['list']);
     // The relay takes a second notice of the same person as a new stop, so each is given once.
-    const given = relay.calls.filter(call => call.path.endsWith('opt-outs')).flatMap(call => call.body.emails);
-    expect([...given].sort()).toEqual([at('left'), at('reader')]);
+    expect(relay.given().sort()).toEqual(['left', 'reader', ...theyStopped].map(at).sort());
 
     // Stop part way: the people still queued, and the one whose reply never came, are not asked for again.
     const stop = await draft('Stopped letter', stopped);

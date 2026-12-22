@@ -28,19 +28,19 @@ Never edit `deploy.json` or Wrangler vars for mail. From a computer connected to
 
 Managed relay mail covers sign-in and subscription confirmations. With a Business tool’s mail key it also carries newsletters: see [below](#newsletters-through-run-edit-run). Any installation can instead use a separate own-provider connection for newsletters: set `MARKETING_MAIL_PROVIDER=sendgrid` or `resend` and private `MARKETING_MAIL_API_KEY`. With SendGrid, `MARKETING_MAIL_WEBHOOK_SECRET` is optional; it is the signed Event Webhook's base64 SPKI ECDSA verification key. Without signed events, accepted messages remain **Accepted**, never **Delivered**. With Resend, both `MARKETING_MAIL_WEBHOOK_SECRET` (Svix signing secret) and `MARKETING_MAIL_WEBHOOK_ID` are required. Leave the whole marketing group absent to keep it disabled; partial configuration fails visibly. A complete marketing connection replaces the relay for newsletters.
 
-A Business tool's relay key (mail.sender's answer) sends no confirmation mail through `MAIL_RELAY_URL`. With its `MAIL_SUBSCRIBE_SITE_KEY` Mango confirms visitors through the relay's subscriber route instead: the signup form shows the relay's Turnstile widget (action `subscribe`), Mango hands the visitor's token unverified to `POST /api/managed-mail/subscribers/confirm`, the relay mails its own confirmation with its own Confirm link, and the minute Cron reads `/api/managed-mail/subscribers/status` back and marks the subscriber confirmed. The relay answers this only once the owner has proved the Business's domain by DNS or Cloudflare. Give `MAIL_SUBSCRIBE_SITE_KEY` in the deploy's `--env-file` with the other mail.sender settings: the pinned rer's plain connected `rer deploy` takes only the four relay settings from mail.sender, so a Worker deployed that way confirms no visitor until it gets the key: put the answer's `MAIL_SUBSCRIBE_SITE_KEY` in an env file and run `rer deploy --environment production --env-file FILE --set-secret MAIL_SUBSCRIBE_SITE_KEY` (a Worker that already holds a relay key keeps it). Asking mail.sender again replaces the relay key at once; after that, set `MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY,MAIL_SUBSCRIBE_SITE_KEY` together with `--set-secret`, or every relay call is refused as a revoked key. Mango cannot verify the relay widget's token itself, so these signups use the unchallenged signup capacity. A confirmation the relay refuses (domain not proved, a failed or missing visitor token, an address the relay already lists as confirmed, an operator-entered or imported contact, a revoked key) ends at once, so the visitor's next signup is a fresh request; a failed check or the relay's sign-up limits are answered to the visitor (400 or 429 with `Retry-After`), and the Worker logs `mango.relay_mail_refused` with the route, status, the relay's code and the cause, never the address. Without `MAIL_SUBSCRIBE_SITE_KEY` a Managed installation key keeps confirming through `MAIL_RELAY_URL`.
+A Business tool's relay key (mail.sender's answer) sends no confirmation mail through `MAIL_RELAY_URL`. With its `MAIL_SUBSCRIBE_SITE_KEY` Mango confirms visitors through the relay's subscriber route instead: the signup form shows the relay's Turnstile widget (action `subscribe`), Mango hands the visitor's token unverified to `POST /api/managed-mail/subscribers/confirm`, the relay mails its own confirmation with its own Confirm link, and the minute Cron reads `/api/managed-mail/subscribers/status` back and marks the subscriber confirmed. The relay answers this only once the owner has proved the Business's domain by DNS or Cloudflare. Give `MAIL_SUBSCRIBE_SITE_KEY` in the deploy's `--env-file` with the other mail.sender settings: a plain connected `rer deploy` keeps the mail settings a Worker already holds, so an existing Worker without this key confirms no visitor until it gets it: put the answer's `MAIL_SUBSCRIBE_SITE_KEY` in an env file and run `rer deploy --environment production --env-file FILE --set-secret MAIL_SUBSCRIBE_SITE_KEY` (a Worker that already holds a relay key keeps it). Asking mail.sender again replaces the relay key at once; after that, set `MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY,MAIL_SUBSCRIBE_SITE_KEY` together with `--set-secret`, or every relay call is refused as a revoked key. Mango cannot verify the relay widget's token itself, so these signups use the unchallenged signup capacity. A confirmation the relay refuses (domain not proved, a failed or missing visitor token, an address the relay already lists as confirmed, an operator-entered or imported contact, a revoked key) ends at once, so the visitor's next signup is a fresh request; a failed check or the relay's sign-up limits are answered to the visitor (400 or 429 with `Retry-After`), and the Worker logs `mango.relay_mail_refused` with the route, status, the relay's code and the cause, never the address. Without `MAIL_SUBSCRIBE_SITE_KEY` a Managed installation key keeps confirming through `MAIL_RELAY_URL`.
 
 ### Newsletters through Run Edit Run
 
-With a Business tool's mail key and `MAIL_SUBSCRIBE_SITE_KEY`, Mango sends newsletters and campaigns through the company's relay. Mail comes from `notifications@` the company's own domain, under the company's name. The saved reply-to address is used for people outside the company.
+With a Business tool's mail key and `MAIL_SUBSCRIBE_SITE_KEY`, Mango sends newsletters and campaigns through the company's relay. Mail comes from `notifications@` the company's own domain, under the company's name. Replies go to the saved reply-to address when it is the company's own: on its domain, the owner's verified email or the support email saved in Run Edit Run. With any other address, mail to people outside the company waits and the campaign says so, and subscriber mail goes out without it.
 
-- **The owner's one step.** Mail to customers and prospects is off until the owner turns it on in Business > Settings > Domain, "Mail to customers and prospects". It then stays on. No agent can turn it on. While it is off, approval is refused with that reason and the campaign stays a draft. The first agent draft or review that meets it carries `owner_request.ask_now: true`; later ones carry the date instead.
+- **The owner's one step.** Mail to customers and prospects is off until the owner turns it on in Business > Settings > Domain, "Mail to customers and prospects". It then stays on. No agent can turn it on. While it is off, a campaign that includes anyone else than the subscribers below is refused at approval with that reason and stays a draft. A customer flow can be turned on, but its messages wait and end unsent when they are too late. The first agent draft, review or flow preview that meets the switch carries `owner_request.ask_now: true`; later ones carry the date instead.
 - **Two routes.** People who confirmed through the relay, or were carried in, get the relay's subscriber mail and need no switch. Everyone else gets outside mail. Mango asks the relay which one applies to each person.
-- **Once each.** Every campaign has one `messageKey`. A reply that never arrives is asked for again under the same key and route, which reaches the person once.
+- **Once each.** Every email step of a campaign has one `messageKey`, and each person's email is handed over once. When no clear answer comes back, that email stays unclear, the campaign lists it for review and Mango never sends it again, not even under the same key. It counts as received for the time between two emails. This is the same rule as with SendGrid and Resend.
 - **Accepted is not delivered.** The relay's `202` shows as **Accepted**. If the relay later reports that it refused the message, that person shows as failed and is not sent it again. The relay reports no delivery, open or bounce.
-- **Opt-outs go both ways.** Mango gives the relay everyone who unsubscribed or complained before its first send, and new ones within a minute. The relay's own opt-outs are recorded as unsubscribes in Mango, end list and outside mail alike, and only a subscription the person confirms afterwards opens the list again. That holds when they stopped in another of the company's tools and then sign up on Mango's form.
-- **Limits.** Outside mail is limited to 3 a day for one person, 200 an hour and 1,000 a day for the company. Mango keeps the rest queued, says so on the campaign and carries on. Give a large list a send-by time long enough; approval says when it is too short.
-- **Footer.** The relay adds the footer, postal address and one-click unsubscribe, so Mango leaves its own out on this route only. Each part of an email is limited to 64 KB and the subject to 200 characters.
+- **Opt-outs go both ways.** From the first minute after the connection works, also while the switch is off, Mango gives the relay every contact who said stop themselves and has not confirmed since: their own unsubscribe, a complaint their mailbox reported, an opt-out your team or an agent recorded for them, and an unsubscribe in an imported list. New ones follow within a minute. A bounce, an owner block, a block another system posted, and any block whose reason Mango cannot tell stay in Mango and still stop its mail. People who never gave permission are not given either. An opt-out recorded for an address that is no contact in Mango stays in Mango too. The relay ends all of the company's marketing mail to an address it is given, for good, and takes no address back. The relay's own opt-outs are recorded as unsubscribes in Mango, end list and outside mail alike, and only a subscription the person confirms afterwards opens the list again. That holds when they stopped in another of the company's tools and then sign up on Mango's form.
+- **Limits.** Outside mail is limited to 3 a day for one person, 200 an hour and 1,000 a day for the company. Subscriber mail is limited to 1,000 an hour and 5,000 a day. Mango keeps the rest queued, says so on the campaign and carries on until the send-by time, when whoever still waits ends unsent as `send-window-expired`. Give a large list a send-by time long enough. Approval says when it is too short for the people it already knows need outside mail. Mango asks about ten people a minute, so for a list just imported work it out yourself.
+- **Footer.** The relay adds the footer, postal address and one-click unsubscribe, so Mango leaves its own out on this route only, with its link to choose topics or fewer emails. Each part of an email is limited to 64 KB and the subject to 200 characters.
 
 An installation's own Managed mail key, without `MAIL_SUBSCRIBE_SITE_KEY`, still sends only sign-in and confirmations.
 
@@ -439,7 +439,11 @@ adds `customer_reasons`, `customer_flow_runs`, `customer_flow_nodes` and
 `customer_flow_usage`, three indexes on existing tables, one trigger that
 keeps a recorded reason fixed and two that count attempts. It changes no
 existing row. Queued customer messages are ordinary rows in
-`recipient_steps`.
+`recipient_steps`. The native owner session can also use `GET` and `POST
+/api/settings/customer-reasons`, and `PUT
+/api/settings/customer-reasons/{id}` with `{"action":"withdraw"}` or
+`{"action":"confirm-connection"}`. Withdrawing a reason ends its flows for
+good, so it is no part of a return to an earlier Worker.
 
 Follow [Recovery for v0.5.43](#recovery-for-v0543) first. Never drop the
 tables or triggers to undo. Before the switch let due customer messages
@@ -585,27 +589,6 @@ counts against the inventory. Confirm retirement and inspect any late
 facts before enabling fresh limits. A new series needs its own preview
 and activation. The local negative rehearsal deliberately switches with
 paused work to check containment. Do not do that during a real cutover.
-
-### Customer flows and return to an earlier Worker
-
-Migration `0133_customer_flows.sql` only adds tables, triggers and indexes.
-No flow exists until the owner records a reason under **Flows → Reasons to
-write to customers** and a flow is activated. The native owner session can
-also use `GET` and `POST /api/settings/customer-reasons`, and `PUT
-/api/settings/customer-reasons/{id}` with `{"action":"withdraw"}` or
-`{"action":"confirm-connection"}`.
-
-An earlier Worker does not know these flows and cannot recheck them.
-Before returning to one, withdraw every reason. That retires its flows and
-settles waiting messages. Require zero for both counts, then follow
-[Hosted Worker recovery](#hosted-worker-recovery). Keep the tables: they hold
-the record of why each message was sent.
-
-```sql
-SELECT count(*) FROM customer_flow_runs WHERE state <> 'retired';
-SELECT count(*) FROM recipient_steps r JOIN customer_flow_nodes n ON n.revision_id=r.revision_id
-WHERE r.transport_disposition IN ('queued','handoff-unknown');
-```
 
 ### Isolate delegated confirmation reads and return to v0.5.39
 

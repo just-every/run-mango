@@ -9,9 +9,23 @@ export const mergeTagStatement = (db: D1Database, survivor: string, merged: stri
 /** Records of the person that deleting the merged contact would strand or remove. */
 export function mergeRecordStatements(db: D1Database, survivor: string, merged: string) {
   return [
-    ...['paid_subscriptions', 'operator_privacy_requests', 'woocommerce_flow_enrollments']
+    ...['paid_subscriptions', 'operator_privacy_requests', 'woocommerce_flow_enrollments', 'integration_events', 'integration_suppression_sources']
       .map(table => db.prepare(`UPDATE ${table} SET contact_id=? WHERE contact_id=?`).bind(survivor, merged)),
+    ...segmentStatements(db, survivor, merged),
     ...referralStatements(db, survivor, merged),
+    // The address is the survivor's now. Deleting the contact while it names one erases that address's integration blocks.
+    db.prepare('UPDATE contacts SET email=NULL WHERE id=?').bind(merged),
+  ];
+}
+
+/** A saved segment may name its people. An integration's segment also keeps them as members. */
+function segmentStatements(db: D1Database, survivor: string, merged: string) {
+  return [
+    db.prepare(`INSERT INTO integration_segment_members(segment_id,contact_id)
+      SELECT segment_id,?1 FROM integration_segment_members WHERE contact_id=?2 ON CONFLICT DO NOTHING`).bind(survivor, merged),
+    db.prepare(`UPDATE audience_segments SET inclusion_rule_json=replace(inclusion_rule_json,?1,?2),
+      exclusion_rules_json=replace(exclusion_rules_json,?1,?2),updated_at=max(unixepoch()*1000,updated_at+1)
+      WHERE instr(inclusion_rule_json,?1) OR instr(exclusion_rules_json,?1)`).bind(JSON.stringify(merged), JSON.stringify(survivor)),
   ];
 }
 

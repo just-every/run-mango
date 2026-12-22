@@ -93,21 +93,22 @@ export function createAudienceImportService(platform: Platform) {
       const winners = new Map<string,typeof normalized.rows[number]>();
       const mailchimpFiles=new Set(input.files.filter(file=>isMailchimpPreset(file.preset)).map(file=>file.name));
       // Mailchimp's phone is a profile field people share, not an identity: a clash must not lose the person or their opt-out.
-      const leavePhone=(...rows:Array<typeof normalized.rows[number]>)=>{
+      const leavePhone=(rows:Array<typeof normalized.rows[number]>,why='This phone number is not used by this contact alone')=>{
         if(!rows.every(row=>mailchimpFiles.has(row.file)))return false;
-        for(const row of rows){row.phone='';row.warnings.push('This phone number is not used by this contact alone; it stays a profile field only.');}
+        for(const row of rows){row.phone='';row.warnings.push(`${why}; it stays a profile field only.`);}
         return true;
       };
       for (const row of normalized.rows.filter(row=>!row.reason&&!row.optOuts)) {
         if(row.ledger){try{validateSnapshot(row.ledger);}catch(error){row.reason=error instanceof Error?error.message:'Invalid audience ledger.';continue;}}
         const key=row.email || row.phone || String(row.ledger?.tables.contact_phones[0]?.phone_e164);
         const previous = winners.get(key);
-        if(previous && previous.phone !== row.phone && !leavePhone(previous,row)){previous.reason=row.reason='Duplicate identity has conflicting phone/email assignments. Resolve the identities explicitly.';continue;}
+        if(previous && previous.phone !== row.phone && !leavePhone([previous,row])){previous.reason=row.reason='Duplicate identity has conflicting phone/email assignments. Resolve the identities explicitly.';continue;}
         // Name completeness is independent of which row supplies the restrictive status.
         // Carry it forward as each duplicate arrives, including three or more files.
         if(previous){const name=previous.displayName.trim().length>=row.displayName.trim().length?previous.displayName:row.displayName;previous.sourceDisplayName??=previous.displayName;row.sourceDisplayName=row.displayName;previous.displayName=row.displayName=name;}
         if(previous && restrictiveRank[row.smsStatus]>restrictiveRank[previous.smsStatus]){previous.smsStatus=row.smsStatus;previous.values={...previous.values,...Object.fromEntries(Object.entries(row.values).filter(([key])=>key.startsWith('sms_')))};}
         if(previous && restrictiveRank[previous.smsStatus]>restrictiveRank[row.smsStatus]){row.smsStatus=previous.smsStatus;row.values={...row.values,...Object.fromEntries(Object.entries(previous.values).filter(([key])=>key.startsWith('sms_')))};}
+        if(previous?.optedOut||row.optedOut&&previous)previous.optedOut=row.optedOut=[...new Set([...(previous.optedOut??[]),...(row.optedOut??[])])];
         const replacesPrevious = !previous || restrictiveRank[row.status] > restrictiveRank[previous.status];
         const duplicate = replacesPrevious ? previous : row;
         if (duplicate && brevoFiles.has(duplicate.file)) {
@@ -116,7 +117,7 @@ export function createAudienceImportService(platform: Platform) {
         if (replacesPrevious) winners.set(key,row);
       }
       const phoneRows=new Map<string,typeof normalized.rows[number]>();
-      for(const row of winners.values())if(row.phone){const other=phoneRows.get(row.phone);if(other&&other.email!==row.email){if(!leavePhone(row))other.reason=row.reason='Phone appears with different email identities. Resolve the identities explicitly.';}else phoneRows.set(row.phone,row);}
+      for(const row of winners.values())if(row.phone){const other=phoneRows.get(row.phone);if(other&&other.email!==row.email){if(!leavePhone([row]))other.reason=row.reason='Phone appears with different email identities. Resolve the identities explicitly.';}else phoneRows.set(row.phone,row);}
       normalized.rows.sort((a,b)=>restrictiveRank[b.status]-restrictiveRank[a.status]);
       const artifacts = await Promise.all(input.files.map(async file=>({name:file.name,sha256:await sha256(file.csv),size:new TextEncoder().encode(file.csv).length,original:{status:'available' as const,base64:Buffer.from(file.csv,'utf8').toString('base64')}})));
       const state=await readImportState(previewDb,[...winners.values()],platform.config.contactHashSalt,context.destination);
@@ -141,8 +142,9 @@ export function createAudienceImportService(platform: Platform) {
         // An opt-out-only line takes no contact effect: the import writes it when it starts (import-start).
         if (row.optOuts) row.warnings.push('An opt-out for an address no contact holds: it is restored before any contact is written and stays when the import is undone.');
         else if (!row.reason && winners.get(row.email || row.phone || String(row.ledger?.tables.contact_phones[0]?.phone_e164))===row) {
-          const phoneContact=row.phone&&row.email?state.byIdentity.get(row.phone):undefined;
-          if(phoneContact&&phoneContact!==state.byIdentity.get(row.email))leavePhone(row);
+          const emailContact=state.byIdentity.get(row.email),phoneContact=row.phone&&row.email?state.byIdentity.get(row.phone):undefined;
+          if(phoneContact&&phoneContact!==emailContact)leavePhone([row]);
+          else if(row.phone&&emailContact&&!phoneContact&&state.snapshots.get(emailContact)?.tables.contact_phones.length)leavePhone([row],'This contact has a different phone number in Mango');
           const destination=row.email||row.phone;
           const contactId=state.byIdentity.get(destination) ?? state.byIdentity.get(row.phone) ?? null, holder=contactId?held.get(contactId):plannedIdentities.has(destination)?planned:undefined;
           const emailOwner=state.byIdentity.get(row.email),phoneOwner=state.byIdentity.get(row.phone);

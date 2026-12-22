@@ -76,7 +76,7 @@ export async function importSnapshot(state: ImportState, row: NormalizedImportRo
     snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'audience-import',detail:`${row.file} row ${row.row}: ${row.status}`,occurred_at:now,created_at:now,updated_at:now});
   }
   const membershipOnly=Boolean(before&&row.values.source_topics_json&&JSON.parse(row.values.source_topics_json).length&&row.values.source_status==='source-status-missing'&&row.status==='non-subscribed');
-  const emailResult = membershipOnly?{status:String(before!.tables.contacts[0].email_status)}:row.email ? applyImportedChannel(state,snapshot,before,'email',row.email,hash,row.status,Boolean(row.ledger),now,identity,id) : {status:'non-subscribed'};
+  const emailResult = membershipOnly?{status:String(before!.tables.contacts[0].email_status)}:row.email ? applyImportedChannel(state,snapshot,before,'email',row.email,hash,row.status,Boolean(row.optedOut?.includes('email')),Boolean(row.ledger),now,identity,id) : {status:'non-subscribed'};
   if(row.phone) await addImportedPhone(state,snapshot,before,row,salt,now,identity,id,membershipOnly&&row.smsStatus==='non-subscribed'&&!row.values.sms_status);
   const {status,kept}=emailResult;
   if(!before)for(const identity of snapshot.identities){

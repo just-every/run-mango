@@ -1,6 +1,7 @@
 import type { ImportState } from '../audience/import-state';
 import { sourceProfile } from '../audience/import-snapshot';
 import type { NormalizedImportRow } from '../audience/import-normalize';
+import { recipientOptOuts } from '../audience/public-resubscribe-policy';
 
 export const unchangedReason = 'Nothing changed in Mailchimp since this contact was last imported.';
 const scopeColumns = [['brand_or_legal_sender', 'brandOrLegalSender'], ['message_category', 'messageCategory'],
@@ -19,6 +20,10 @@ export function unchangedMailchimpRow(state: ImportState, contactId: string, row
   if (row.displayName && row.displayName !== contact.display_name) return false;
   if (row.phone && !tables.contact_phones.some(item => item.phone_e164 === row.phone)) return false;
   if (Object.keys(row.propertyColumns ?? {}).length) return false;
+  // Another file of this import can add an SMS restriction or the person's own opt-out to this row.
+  if (row.phone && ['unsubscribed', 'suppressed'].includes(row.smsStatus) && row.smsStatus !== contact.sms_status) return false;
+  if (row.optedOut?.some(channel => (channel === 'email' || row.phone) && !tables.surviving_opt_outs.some(item => item.channel === channel
+    && recipientOptOuts([{ id: String(item.id), reason: String(item.reason), createdAt: new Date(Number(item.created_at)) }])))) return false;
   if (row.status === 'unsubscribed' || row.status === 'suppressed') return tables.surviving_opt_outs.some(item => item.channel === 'email');
   if (row.status !== 'subscribed') return true;
   return tables.incumbent_consent_links.some(link => {

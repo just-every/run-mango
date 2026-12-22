@@ -71,7 +71,7 @@ export function sourceReplayInput(
   };
 }
 
-const campaignStatusKeys = new Set([
+export const campaignStatusKeys = new Set([
   'emailcampaignsubscription', 'emailcampaignsubscriptions', 'emailcampaignstatus',
   'emailcampaignssubscription', 'emailcampaignssubscriptions', 'emailcampaignsstatus', 'emailmarketingstatus',
 ]);

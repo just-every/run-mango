@@ -23,7 +23,7 @@ export async function companyMailChecks(platform: Pick<Platform, 'config' | 'dat
   const connection = companyMailRelay(platform.config);
   if (!connection) return [];
   const finding = (kind: string, passed: boolean, detail: string): ApprovalCheck => ({ kind, status: passed ? 'passed' : 'blocked', detail, blocking: !passed });
-  const relay = createRelayClient({ apiKey: connection.apiKey, relayUrl: connection.relayUrl }), state = createRelayState(platform.database, relay);
+  const relay = createRelayClient({ apiKey: connection.apiKey, relayUrl: connection.relayUrl }), state = createRelayState(platform.database, relay, platform.config.contactHashSalt);
   const checks: ApprovalCheck[] = [];
   const tooLarge = input.size && Math.max(input.size.htmlBytes, input.size.textBytes) > relayPartLimit;
   checks.push(finding('company-mail.size', !tooLarge && input.subjects.every(subject => subject.length <= relaySubjectLimit),

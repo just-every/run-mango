@@ -27,11 +27,10 @@ async function appServices(platform: Platform) {
 }
 const lifecycleRuntime = async (environment: AppBindings) => (await appServices(platformFor(environment))).lifecycleRuntime;
 
-/** Sends confirmations that waited for the sending pace, a hold or a restart; RER's relay needs the visitor's own check instead. */
+/** Sends confirmations that waited for the sending pace, a hold or a restart. With RER's relay it ends them unsent. */
 async function runWaitingConfirmations(environment: AppBindings) {
   if (environment.MANGO_RESTORE_MODE === '1') return;
   const platform = platformFor(environment);
-  if (platform.config.authMail?.subscribeSiteKey) return;
   await resumeSignupConfirmations(platform, async () => (await appServices(platform)).audienceService);
 }
 
@@ -91,7 +90,7 @@ return {
       runRelayConfirmations(environment),
       runWaitingConfirmations(environment),
       runSignupReports(environment, controller.scheduledTime),
-      runCompanyMailSync(environment, lifecycleRuntime, platformFor(environment)),
+      runCompanyMailSync(environment, lifecycleRuntime, platformFor),
     ]).then(results => {
       const failure = results.find(result => result.status === 'rejected');
       if (failure?.status === 'rejected') throw failure.reason;

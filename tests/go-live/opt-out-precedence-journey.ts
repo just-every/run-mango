@@ -1,13 +1,14 @@
 import {expect,type Page,type TestInfo} from '@playwright/test';
 import {openPage} from '../support/navigation';
-import {confirmedContact,json,draftCampaign,approve,dispatch,rule,type Installation} from './harness';
+import {confirmedContact,json,draftCampaign,approve,dispatch,rule,signedPost,type Installation} from './harness';
+import {event,type eventSigner} from './sendgrid-events';
 import type {providerEdge} from './edge';
 import {mailchimpMember,type mailchimpEdge} from './mailchimp-edge';
 import {restrictionPrivateJourney} from './restriction-private-journey';
 import {restrictionScreens} from './restriction-screens';
 
 /** One populated parallel run: allowed delivery, incoming restrictions and outgoing refusal. */
-export async function optOutPrecedenceJourney(site:Installation,edge:Awaited<ReturnType<typeof providerEdge>>,incumbent:ReturnType<typeof mailchimpEdge>,cookie:string,page:Page,info:TestInfo) {
+export async function optOutPrecedenceJourney(site:Installation,edge:Awaited<ReturnType<typeof providerEdge>>,incumbent:ReturnType<typeof mailchimpEdge>,signer:ReturnType<typeof eventSigner>,cookie:string,page:Page,info:TestInfo) {
   await site.control('/_golive/clock',{hold:false});
   await page.context().clearCookies();await page.context().addCookies([{name:cookie.split('=')[0],value:cookie.split('=')[1],url:site.runtime.url}]);
   const addresses=['synthetic-mango-2401','synthetic-mango-2402','synthetic-mango-2403','synthetic-mango-2404'].map(local=>[local,'example.test'].join('@'));
@@ -17,6 +18,12 @@ export async function optOutPrecedenceJourney(site:Installation,edge:Awaited<Ret
     contacts.push((await json(await site.call('/api/contacts/search?address='+encodeURIComponent(email),{cookie}),200)).contacts.find((c:any)=>c.email===email));
     incumbent.members.push(mailchimpMember(email));
   }
+  // This person had unsubscribed in Mailchimp before the connection, and only a liftable soft-bounce block holds them here.
+  const quiet=['synthetic-mango-2407','example.test'].join('@'),{now}=await site.control('/_golive/clock');
+  await confirmedContact(site,edge,cookie,quiet,'Quiet garden reader');
+  const bounces=Buffer.from(JSON.stringify([3,2,1].map(n=>event('bounce',quiet,now-n*1000,'synthetic-mango-241'+n,{},{type:'blocked',reason:'452 mailbox full'}))));
+  expect(await signedPost(site,'/webhooks/mail/sendgrid',bounces,signer.headers(bounces,String(Math.floor(now/1000))))).toBe(204);
+  incumbent.members.push(mailchimpMember(quiet,'unsubscribed'));
   const due=new Date((await site.control('/_golive/clock')).now+90_000);
   const campaign=await draftCampaign(site,cookie,'Parallel garden letter',addresses,due);
   await approve(site,cookie,campaign);
@@ -74,6 +81,7 @@ export async function optOutPrecedenceJourney(site:Installation,edge:Awaited<Ret
   const retryResult=await retried;expect(retryResult.status(),await retryResult.text()).toBe(200);
   await expect(panel.getByRole('alert')).toHaveCount(0);
   expect(incumbent.members[3].status).toBe('unsubscribed');
+  expect(await site.rows("SELECT count(*) AS n FROM surviving_opt_outs WHERE reason='import-unsubscribed' AND destination_hash IN (SELECT destination_hash FROM surviving_opt_outs WHERE reason='three-consecutive-soft-bounces')")).toEqual([{n:1}]);
   expect((await json(await site.call('/api/contacts/'+contacts[0].id,{cookie}),200)).contact.emailStatus).toBe('unsubscribed');
   expect((await json(await site.call('/api/contacts/'+contacts[1].id,{cookie}),200)).contact.emailStatus).toBe('suppressed');
   // A later subscribed snapshot is marketing input, never recipient re-consent.

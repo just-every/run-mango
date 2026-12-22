@@ -1,11 +1,12 @@
 import type { Database } from '@/core/platform/db/client';
 import { emailsPerCall, type RelayClient } from '@/core/platform/adapters/rer-company-mail';
+import { sha256 } from '@/core/shared/ids';
 import { createCompanyMailStore } from './store';
 
 const optOutLifetimeMs = 15 * 60_000;
 
 /** What Mango and the relay tell each other before mail may leave: the owner's switch and who said stop. */
-export function createRelayState(database: Pick<Database, '$client'>, relay: RelayClient) {
+export function createRelayState(database: Pick<Database, '$client'>, relay: RelayClient, contactHashSalt: string) {
   const store = createCompanyMailStore(database);
   /** One composed Worker request or queue batch does not look for new opt-outs again within this time. */
   let givenAt = 0;
@@ -23,15 +24,17 @@ export function createRelayState(database: Pick<Database, '$client'>, relay: Rel
       if (known && known.checkedAt > Date.now() - maxAgeMs) return known.outside;
       return (await ask([])).outside;
     },
-    /** Gives the relay one call's worth of the people who told Mango to stop. True when none are left to give. */
+    /** Gives the relay one call's worth of the people who said stop themselves. True when none are left to give. */
     async giveOptOuts() {
       if (givenAt > Date.now() - 30_000) return true;
+      const unread = await store.stoppedWithoutHash(emailsPerCall);
+      if (unread.length) await store.saveHashes(await Promise.all(unread.map(async row => ({ id: row.id, hash: await sha256(`${contactHashSalt}:${row.email}`) }))));
       const waiting = await store.optOutsToGive(emailsPerCall);
       if (waiting.length) {
         await relay.giveOptOuts(waiting.map(row => row.email));
         await store.settleOptOuts(waiting.map(row => row.id), Date.now());
-        if (waiting.length === emailsPerCall) return false;
       }
+      if (unread.length === emailsPerCall || waiting.length === emailsPerCall) return false;
       givenAt = Date.now();
       return true;
     },

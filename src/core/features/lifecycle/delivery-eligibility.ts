@@ -5,14 +5,14 @@ import type {LifecycleRuntime} from './types';
 import {customerEligibility} from '../flows/customer-scheduler';
 
 /** The same current source, consent and frequency view drives dispatch and ETA. */
-export async function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date,exceptRecipientStepId?:string) {
+export async function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date) {
   // Every handoff check starts from the restrictions the previous provider holds now, read as changes since the last clean read.
   await runtime.synchronizeIncumbent?.(true);
   // A customer flow has the owner's reason instead of a newsletter audience.
-  const customer=await customerEligibility(runtime.platform,repository,envelope,now,exceptRecipientStepId);
+  const customer=await customerEligibility(runtime.platform,repository,envelope,now);
   if(customer)return customer;
   const rules=parseStructuredRules(envelope.inclusionRuleJson,envelope.exclusionRulesJson);
-  return repository.readMarketingHistory(envelope.recipient.contactId,envelope.recipient.channel,exceptRecipientStepId).then(history=>runtime.audience.recheckHandoffEligibility({
+  return repository.readMarketingHistory(envelope.recipient.contactId,envelope.recipient.channel).then(history=>runtime.audience.recheckHandoffEligibility({
     campaignId: envelope.recipient.campaignId,
     dormancyPolicyJson:envelope.dormancyPolicyJson,
     preferenceCampaign:envelope.revision,

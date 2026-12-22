@@ -359,7 +359,7 @@ date the provider's response. All null fields mean unknown.
 | `accepted` | 1 | The transport accepted the handoff. Use `acceptance_recorded_at` only when Mango recorded that acknowledgment. |
 | `rejected` | 1 | A definite rejection was recorded for this attempt. |
 | `uncertain` | 1 | Mango attempted the handoff and could not establish acceptance. A response can be lost after acceptance. |
-| `deferred` | 0 | A preflight deferral at `deferred_at` prevented handoff. A public sign-up is sent by itself once the sending pace allows, for up to a day. Read again later. |
+| `deferred` | 0 | A preflight deferral at `deferred_at` prevented handoff. A public sign-up is sent by itself once the sending pace allows, for up to a day. Read again later. Sign-ups through a Business tool’s mail key need the reader’s own check, so an unsent one ends and the reader signs up again. |
 | `unknown` | null | Missing, incomplete or conflicting evidence. Preparation or authorization alone cannot establish an attempt. |
 
 For example, report “Requested at 09:00 UTC. One attempt started at
@@ -974,6 +974,9 @@ carry the newsletter's unsubscribe link and one-click header.
    day. `complete` is false when there were too many people to check. Read
    `reason`, `permission`, `timing`, `stops_on`, `advisories` and the message
    text. `to_resolve` says what each blocker means, who can clear it and where.
+   `owner_request` is there when the company's mail to customers and prospects
+   is off. Ask the owner once, only when `ask_now` is true, and turn the flow
+   on after they have. Until then its messages wait and end unsent.
    `include_people: true` adds up to 50 opaque contact IDs with each outcome.
    It is a sensitive read under company policy and returns no address.
 

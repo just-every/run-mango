@@ -29,8 +29,12 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     wrangler, fixturePreparation: true,
     bindings: {
       ...ownerBindings(keys, { claim, native, email }),
-      MAIL_PROVIDER: provider, ...(provider === 'none' ? {} : { MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID() }),
-      MAIL_WEBHOOK_SECRET: webhook.publicKey, MAIL_WEBHOOK_ID: 'go-live-webhook',
+      MAIL_PROVIDER: provider,
+      // 'rer': the settings a Business tool gets from mail.sender.
+      ...(provider === 'rer' ? { MAIL_FROM: 'mango@relay.example.test', MAIL_RELAY_URL: 'https://relay.example.test/mail',
+        MAIL_API_KEY: 'managed-relay-test-key', MAIL_SUBSCRIBE_SITE_KEY: 'go-live-subscribe-site-key' }
+        : { ...(provider === 'none' ? {} : { MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID() }),
+          MAIL_WEBHOOK_SECRET: webhook.publicKey, MAIL_WEBHOOK_ID: 'go-live-webhook' }),
       MANGO_EMAIL_HANDOFFS_PER_MINUTE: String(handoffsPerMinute), MANGO_ALLOWED_LINK_HOSTS: 'shop.example.test',
     },
     async outboundService(req) {

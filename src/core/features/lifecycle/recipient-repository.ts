@@ -461,23 +461,6 @@ export function createRecipientLifecycleRepository(database: Database) {
       ).bind(detail, now.getTime(), id, leaseToken).run();
     },
 
-    /** Takes an unanswered hand-off for one repeat of the same request, only while its campaign may still send. */
-    async claimUnanswered(id: string, now: Date, leaseMs = 60_000) {
-      const leaseToken = crypto.randomUUID();
-      const claimed = await client.prepare(`UPDATE recipient_steps SET lease_token=?,lease_expires_at=? WHERE id=? AND transport_disposition='handoff-unknown'
-        AND outbound_request_json IS NOT NULL AND send_by_at>? AND (lease_expires_at IS NULL OR lease_expires_at<=?)
-        AND EXISTS(SELECT 1 FROM campaigns c WHERE c.id=recipient_steps.campaign_id AND c.active_revision_id=recipient_steps.revision_id AND c.state='dispatching')`)
-        .bind(leaseToken, now.getTime() + leaseMs, id, now.getTime(), now.getTime()).run();
-      return claimed.meta.changes ? leaseToken : undefined;
-    },
-
-    /** The last read before a repeat leaves: Pause, Stop or the send-by time may have come since the claim. */
-    async stillDispatching(id: string, leaseToken: string, now: Date) {
-      return Boolean(await client.prepare(`SELECT 1 FROM recipient_steps r JOIN campaigns c ON c.id=r.campaign_id AND c.active_revision_id=r.revision_id
-        WHERE r.id=? AND r.lease_token=? AND r.transport_disposition='handoff-unknown' AND r.send_by_at>? AND c.state='dispatching'`)
-        .bind(id, leaseToken, now.getTime()).first());
-    },
-
     async listUnresolved(now: Date, limit = 100) {
       const rows = await client.prepare(
         `SELECT * FROM recipient_steps

@@ -242,8 +242,9 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const networkWindow=(await db.prepare("SELECT CAST(strftime('%s','now') AS INTEGER)/3600 AS window").first<{window:number}>())!.window;
     const lookupId=`signup_${await sha256(`${destinationHash}:${networkWindow}`)}`;
     // After an hour, a request whose email certainly never went out no longer stands in for a new one. A waiting email always does.
-    const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND (r.created_at>CAST(strftime('%s','now') AS INTEGER)*1000-3600000
-        OR (status!='unsent' AND (status!='failed' OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation')))) AND
+    // Nothing sends either of them through the relay, so there neither stands in at all.
+    const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND (${subscriberCheck?'':"r.created_at>CAST(strftime('%s','now') AS INTEGER)*1000-3600000 OR "}
+        (status!='unsent' AND (status NOT IN (${subscriberCheck?"'failed','deferred'":"'failed'"}) OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation')))) AND
       (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000))
       ORDER BY status='deferred' DESC LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
     if(prior&&(state!=='resubscribe'||prior.status==='deferred'))return success();

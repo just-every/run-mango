@@ -21,14 +21,15 @@ const member = (stage, files) => ({name: stage, stage, files});
 // migrations and commands inside each installation remain ordered.
 export const packs = [
   // Keep main's newer safety journeys without extending the candidate's slow packs.
-  {name:'retained-authoring',members:[member('main',['campaign-authoring/canonical-save.spec.ts','campaign-authoring/local-images.spec.ts','campaign-assets.spec.ts']),member('go-live',['managed-mail.journeys.ts','signup-forms.journeys.ts','shared-kiosk.journeys.ts','opt-out-reasons.journeys.ts','global-holdout.journeys.ts','sponsorships.journeys.ts'])]},
+  {name:'retained-authoring',timeout:30,members:[member('main',['campaign-authoring/canonical-save.spec.ts','campaign-authoring/local-images.spec.ts','campaign-assets.spec.ts']),member('go-live',['managed-mail.journeys.ts','signup-forms.journeys.ts','shared-kiosk.journeys.ts','opt-out-reasons.journeys.ts','global-holdout.journeys.ts','sponsorships.journeys.ts'])]},
   {name:'retained-data',members:[member('main',['audience-import/erasure.spec.ts','audience-import/privacy-portability.spec.ts','audience-import/signup-security.spec.ts','audience-import/signup-reservation-clock.spec.ts','portability/privacy.spec.ts']),member('local-start',['retained-archive.journey.ts'])]},
   {name:'phone',members:[member('newsletter-ui')]},
-  {name:'authoring',members:[member('main',['campaign-authoring/browser.spec.ts','campaign-authoring/step-deadline.spec.ts','campaign-authoring/design-import.spec.ts','campaign-authoring/design-generation.spec.ts']),member('go-live',['brand-kit.journeys.ts','content-checks.journeys.ts','woocommerce.journeys.ts','resend-delivery.journeys.ts','scheduler.journeys.ts','flow-starters.journeys.ts','recipient-local.journeys.ts'])]},
+  {name:'authoring',timeout:30,members:[member('main',['campaign-authoring/browser.spec.ts','campaign-authoring/step-deadline.spec.ts','campaign-authoring/design-import.spec.ts','campaign-authoring/design-generation.spec.ts']),member('go-live',['brand-kit.journeys.ts','content-checks.journeys.ts','woocommerce.journeys.ts','resend-delivery.journeys.ts','scheduler.journeys.ts','flow-starters.journeys.ts','recipient-local.journeys.ts'])]},
   {name:'identity-data',members:[member('main',['audience-controls/segments.spec.ts','audience-import/signup.spec.ts','docs.spec.ts','rendering.spec.ts','production-entry.spec.ts','shopify/connection.spec.ts','proposals-decision/decision-routes.spec.ts','proposals-decision/content-editing.spec.ts','proposals-decision/owner-control.spec.ts','proposals-decision/forecast-provenance.spec.ts','proposals-decision/grounding-citations.spec.ts','audience-import/referrals.spec.ts','audience-controls/selection-csv.spec.ts']),member('local-start',['editor.journey.ts'])]},
   {name:'portability',members:[member('main',['portability.spec.ts'])]},
   {name:'native',members:[member('local-start',['authority.journey.ts','command-data.journey.ts']),member('go-live',['mailbox-provider.journeys.ts','embed-origin.journeys.ts','signup-popup.journeys.ts','landing-signup.journeys.ts','referral-link.journeys.ts','signup-guide.journeys.ts'])]},
-  {name:'reports',members:[member('campaign-results')]},
+  // The whole stage needs 12 to 15 minutes, so the usual 15-minute limit cut it off. The two authoring packs run close to it.
+  {name:'reports',timeout:30,members:[member('campaign-results')]},
   {name:'move-in',members:[member('move-in'),member('go-live',['personalisation.journeys.ts','open-estimates.journeys.ts','ordinary-images.journeys.ts'])]},
   {name:'campaigns',members:[member('go-live',['go-live.journeys.ts','contact-links.journeys.ts','subscriber-preferences.journeys.ts','presend-checks.journeys.ts','typed-tests.journeys.ts','campaign-calendar.journeys.ts','recurrence.journeys.ts'])]},
   {name:'delivery',members:[member('go-live',['delivery.journeys.ts','delivery-recovery.journeys.ts','multistep.journeys.ts','subject-test.journeys.ts'])]},
@@ -72,5 +73,5 @@ export function verificationGroups({stage,shard,files,testsOnly}, cpuBudget) {
 export function matrix(tier) {
   if(!['push','slow','all'].includes(tier))throw new Error('Matrix tier must be push, slow or all.');
   const slow={name:'local-start-slow',members:[member('local-start-slow',slowLocalFiles)]};
-  return {include:(tier==='push'?packs:tier==='slow'?[slow]:packs.map(row=>row.name==='native'?{...row,members:[...row.members,...slow.members]}:row)).map(row=>({...row,browser:true,timeout:tier==='all'&&row.name==='native'?30:15}))};
+  return {include:(tier==='push'?packs:tier==='slow'?[slow]:packs.map(row=>row.name==='native'?{...row,members:[...row.members,...slow.members]}:row)).map(row=>({...row,browser:true,timeout:tier==='all'&&row.name==='native'?30:row.timeout??15}))};
 }

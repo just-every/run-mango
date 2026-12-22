@@ -9,6 +9,7 @@ export const companyMailWaits = {
   'company-mail-opt-outs': 'Mango is giving Run Edit Run your existing opt-out list. Sending starts when it has all of it.',
   'company-mail-domain': 'Your company domain is not set up to send yet. Your Business manager has the next step. Queued mail waits.',
   'company-mail-key': 'Run Edit Run refused this Mango’s mail key, or the Business is stopped. Resume the Business, or deploy fresh mail.sender settings. Queued mail waits.',
+  'company-mail-reply': 'Run Edit Run does not accept your saved reply address, because it is not your company’s own. The owner saves it as the support email in Run Edit Run. Queued mail waits.',
   'company-mail-carried': 'Run Edit Run paused mail to the subscribers you moved in, because too many of them unsubscribed. They are still subscribed. Queued mail waits.',
   'company-mail-relay': 'Run Edit Run did not answer. Queued mail waits and is tried again.',
 } as const;

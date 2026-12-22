@@ -28,7 +28,7 @@ export class RelayCallError extends Error {
 
 async function post(config: RelaySubscriberConfig, url: URL, body: unknown) {
   // Workers supports manual redirects, which never forwards the relay credential to a redirect target.
-  const response = await fetch(url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000),
+  const response = await fetch(url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15_000),
     headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const read = await response.json().catch(() => null) as Record<string, unknown> | null;
   const seconds = Number(response.headers.get('retry-after'));

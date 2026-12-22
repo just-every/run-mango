@@ -13,9 +13,11 @@ export async function noteCompanyMailWait(repository: LifecycleRepository, at: {
 }
 
 /** Records an opt-out the relay reported as Mango's own unsubscribe: it ends the list and outside mail alike, and only
- * a subscription the person confirms afterwards opens the list again. */
-export async function recordRelayOptOut(runtime: Pick<LifecycleRuntime, 'platform' | 'audience'>, email: string, now = new Date()) {
-  const store = createCompanyMailStore(runtime.platform.database), address = await store.address(email);
-  await runtime.audience.recordChannelOptOut({ destination: email, channel: 'email', reason: 'provider-unsubscribe', occurredAt: now });
-  if (address) await store.settleOptOuts([address.id], Math.max(Date.now(), now.getTime()));
+ * a subscription the person confirms afterwards opens the list again. Without the relay's time, a sign-up that still
+ * waits for its confirmation is the newer choice. */
+export async function recordRelayOptOut(runtime: Pick<LifecycleRuntime, 'platform' | 'audience'>, email: string, at?: number) {
+  const store = createCompanyMailStore(runtime.platform.database), address = await store.address(email), now = Date.now();
+  const stoppedAt = at ?? await store.untimedStop(email, now);
+  await runtime.audience.recordChannelOptOut({ destination: email, channel: 'email', reason: 'provider-unsubscribe', occurredAt: new Date(stoppedAt) });
+  if (address) await store.settleOptOuts([address.id], Math.max(now, stoppedAt));
 }

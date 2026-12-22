@@ -1,14 +1,14 @@
 import type { Database } from '@/core/platform/db/client';
 import type { CompanyMailRoute, OutsideStatus } from '@/core/platform/adapters/rer-company-mail';
+import { ownStopSql } from '@/core/features/audience/public-resubscribe-policy';
 
 export type SwitchState = { outside: 'on' | 'off'; checkedAt: number; askedAt: number | null };
 export type AddressState = { id: string; optOutCheckedAt: number | null; optOutSeenAt: number | null };
-export type SendRecord = { route: CompanyMailRoute; messageKey: string; attemptedAt: number };
 
-/** People Mango must never write to because they said stop. An address that only bounced said nothing. */
-const stopped = `(a.channel_status='unsubscribed' OR (a.channel_status='suppressed' AND EXISTS(SELECT 1 FROM contact_suppressions s
-  WHERE s.contact_id=a.contact_id AND s.channel='email'
-    AND s.cause NOT IN ('hard-bounce','hard','three-consecutive-soft-bounces','suppressed','provider-suppression','import-cleaned-or-bounced'))))`;
+const stopped = "a.channel_status IN ('unsubscribed','suppressed')";
+/** A stop without a time of its own is older than a sign-up that still waits for its confirmation. */
+const untimedStop = (email: string, now: string) => `COALESCE((SELECT MAX(e.occurred_at)-1 FROM consent_evidence e JOIN consent_confirmations c ON c.consent_evidence_id=e.id
+  WHERE e.channel='email' AND e.destination=${email} AND c.confirmed_at IS NULL AND c.expires_at>${now}),${now})`;
 
 export function createCompanyMailStore(database: Pick<Database, '$client'>) {
   const db = database.$client;
@@ -61,10 +61,22 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
       return db.prepare(`SELECT a.id,m.opt_out_checked_at AS optOutCheckedAt,m.opt_out_seen_at AS optOutSeenAt FROM contact_email_addresses a
         LEFT JOIN company_mail_addresses m ON m.address_id=a.id WHERE a.email=?`).bind(email).first<AddressState>();
     },
-    async optOutsToGive(limit: number) {
+    /** Blocked addresses whose recorded reasons cannot be read yet, because those are kept under the address's hash. */
+    async stoppedWithoutHash(limit: number) {
       return (await db.prepare(`SELECT a.id,a.email FROM contact_email_addresses a LEFT JOIN company_mail_addresses m ON m.address_id=a.id
-        WHERE a.channel_status IN ('unsubscribed','suppressed') AND ${stopped}
-          AND (m.opt_out_settled_at IS NULL OR m.opt_out_settled_at<a.channel_status_at) LIMIT ?`)
+        WHERE ${stopped} AND m.destination_hash IS NULL LIMIT ?`).bind(limit).all<{ id: string; email: string }>()).results;
+    },
+    async saveHashes(rows: Array<{ id: string; hash: string }>) {
+      await db.prepare(`INSERT INTO company_mail_addresses(address_id,destination_hash) SELECT value->>'id',value->>'hash' FROM json_each(?) WHERE 1
+        ON CONFLICT(address_id) DO UPDATE SET destination_hash=excluded.destination_hash`).bind(JSON.stringify(rows)).run();
+    },
+    /** People who said stop themselves, and have not confirmed since. Any other block, a bounce or an owner's or another
+     * system's reason, or one Mango cannot tell, holds here and is not given to the relay as their word. */
+    async optOutsToGive(limit: number) {
+      return (await db.prepare(`SELECT a.id,a.email FROM contact_email_addresses a JOIN company_mail_addresses m ON m.address_id=a.id
+        WHERE ${stopped} AND EXISTS(SELECT 1 FROM surviving_opt_outs o WHERE o.destination_hash=m.destination_hash AND o.channel='email' AND ${ownStopSql('o')}
+          AND o.occurred_at>COALESCE(m.opt_out_settled_at,-1)
+          AND NOT EXISTS(SELECT 1 FROM consent_evidence e WHERE e.channel='email' AND e.destination=a.email AND e.confirmed_at>o.occurred_at)) LIMIT ?`)
         .bind(limit).all<{ id: string; email: string }>()).results;
     },
     /** Both sides hold these opt-outs. */
@@ -91,16 +103,21 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
         db.prepare(`INSERT INTO company_mail_addresses(address_id,opt_out_checked_at) SELECT id,? FROM contact_email_addresses
           WHERE email IN (SELECT value FROM json_each(?)) ON CONFLICT(address_id) DO UPDATE SET opt_out_checked_at=excluded.opt_out_checked_at`)
           .bind(now, JSON.stringify(asked)),
-        // The relay's own time, so a sign-up made after the stop is not ended by it.
-        db.prepare(`UPDATE company_mail_addresses SET opt_out_seen_at=COALESCE(opt_out_seen_at,stop.at) FROM
-          (SELECT a.id,s.value->>'at' AS at FROM json_each(?) s JOIN contact_email_addresses a ON a.email=s.value->>'email') stop
-          WHERE address_id=stop.id`).bind(JSON.stringify(optedOut.map(email => ({ email, at: at[email] ?? now })))),
+        // The relay's own time, so a sign-up made after the stop is not ended by it, and a later stop is seen as new.
+        db.prepare(`UPDATE company_mail_addresses SET opt_out_seen_at=CASE WHEN stop.at IS NULL THEN COALESCE(opt_out_seen_at,stop.untimed)
+            ELSE MAX(COALESCE(opt_out_seen_at,0),stop.at) END FROM
+          (SELECT a.id,s.value->>'at' AS at,${untimedStop('a.email', '?1')} AS untimed FROM json_each(?2) s JOIN contact_email_addresses a ON a.email=s.value->>'email') stop
+          WHERE address_id=stop.id`).bind(now, JSON.stringify(optedOut.map(email => ({ email, at: at[email] ?? null })))),
       ]);
+    },
+    /** When a person the relay reports as stopped, without saying when, is taken to have stopped. */
+    async untimedStop(email: string, now: number) {
+      return (await db.prepare(`SELECT ${untimedStop('?1', '?2')} AS at`).bind(email, now).first<{ at: number }>())!.at;
     },
     /** Opt-outs the relay reported that Mango has not recorded yet. */
     async optOutsToRecord(limit: number) {
       return (await db.prepare(`SELECT a.id,a.email,m.opt_out_seen_at AS seenAt FROM company_mail_addresses m JOIN contact_email_addresses a ON a.id=m.address_id
-        WHERE m.opt_out_seen_at IS NOT NULL AND m.opt_out_settled_at IS NULL LIMIT ?`).bind(limit).all<{ id: string; email: string; seenAt: number }>()).results;
+        WHERE m.opt_out_seen_at>COALESCE(m.opt_out_settled_at,-1) LIMIT ?`).bind(limit).all<{ id: string; email: string; seenAt: number }>()).results;
     },
 
     async saveSubscriber(email: string, subscriber: boolean, now: number) {
@@ -121,10 +138,6 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
       return { outside: emails.filter(email => known.get(email) === false).length, unknown: emails.filter(email => !known.has(email)) };
     },
 
-    async send(recipientStepId: string) {
-      return db.prepare('SELECT route,message_key AS messageKey,attempted_at AS attemptedAt FROM company_mail_sends WHERE recipient_step_id=?')
-        .bind(recipientStepId).first<SendRecord>();
-    },
     /** One key per campaign reaches each person once. A second email step of the same campaign is its own message. */
     async messageKey(recipientStepId: string) {
       const row = await db.prepare(`SELECT r.campaign_id AS campaignId,(SELECT COUNT(*) FROM campaign_steps earlier JOIN campaign_steps s ON s.id=r.step_id
@@ -133,22 +146,15 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
       if (!row) throw new Error('This campaign email has no saved recipient.');
       return `campaign:${row.campaignId}${row.earlier ? `:${row.earlier + 1}` : ''}`;
     },
-    async beginSend(recipientStepId: string, email: string, route: CompanyMailRoute, messageKey: string, now: number) {
-      await db.prepare(`INSERT INTO company_mail_sends(recipient_step_id,address_id,route,message_key,attempted_at)
-        VALUES(?,(SELECT id FROM contact_email_addresses WHERE email=?),?,?,?)
-        ON CONFLICT(recipient_step_id) DO UPDATE SET attempted_at=excluded.attempted_at`).bind(recipientStepId, email, route, messageKey, now).run();
-    },
-    /** The relay refused it, so nothing holds the route or the key. */
-    async forgetSend(recipientStepId: string) {
-      await db.prepare('DELETE FROM company_mail_sends WHERE recipient_step_id=? AND outcome IS NULL').bind(recipientStepId).run();
-    },
-    async acceptSend(recipientStepId: string, messageId: string | undefined, now: number) {
-      await db.prepare("UPDATE company_mail_sends SET outcome='accepted',message_id=?,checked_at=? WHERE recipient_step_id=?")
-        .bind(messageId ?? null, now, recipientStepId).run();
+    /** What the relay took, so its later answer about this one mail can be read. */
+    async acceptSend(sent: { recipientStepId: string; email: string; route: CompanyMailRoute; messageKey: string; messageId?: string; now: number }) {
+      await db.prepare(`INSERT INTO company_mail_sends(recipient_step_id,address_id,route,message_key,accepted_at,message_id,outcome,checked_at)
+        VALUES(?,(SELECT id FROM contact_email_addresses WHERE email=?),?,?,?,?,'accepted',?)`)
+        .bind(sent.recipientStepId, sent.email, sent.route, sent.messageKey, sent.now, sent.messageId ?? null, sent.now).run();
     },
     async sendsToSettle(before: number, limit: number) {
       return (await db.prepare(`SELECT recipient_step_id AS id,message_id AS messageId FROM company_mail_sends
-        WHERE outcome='accepted' AND message_id IS NOT NULL AND checked_at<? AND attempted_at>? ORDER BY checked_at LIMIT ?`)
+        WHERE outcome='accepted' AND message_id IS NOT NULL AND checked_at<? AND accepted_at>? ORDER BY checked_at LIMIT ?`)
         .bind(before, before - 2 * 86_400_000, limit).all<{ id: string; messageId: string }>()).results;
     },
     async settleSend(recipientStepId: string, result: OutsideStatus['sends'][number] | undefined, now: number) {

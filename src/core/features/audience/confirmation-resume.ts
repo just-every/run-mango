@@ -5,10 +5,13 @@ import { withErasureWriteFence } from './erasure/write-fence';
 import { pendingErasure } from './erasure/maintenance';
 import { recordConfirmationDeferral } from './confirmation-deferred';
 import { countSignupRefusal } from './signup-refusals';
+import { relaySubscribeSiteKey } from './signup-security';
 import type { createAudienceService } from './service';
 
 // A confirmation sent much later than the sign-up would surprise the reader.
 const waitLimitMs = 86_400_000;
+// An open confirmation stands in for the reader's next sign-up this long, so an unsent one must be ended until then.
+const standsMs = 30 * 86_400_000;
 // A capture that recorded no outcome by now lost its Worker before any handoff.
 const interruptedMs = 120_000;
 // One Cron tick. Later rows wait for the next one.
@@ -35,7 +38,7 @@ type Audience = Pick<ReturnType<typeof createAudienceService>, 'resumeSignupConf
 type Waiting = { id: string; email: string; method: string; created: number };
 
 /** Sends the confirmations of sign-ups that met the sending pace, a provider hold or a restart. Every attempt
- * passes the same checks and once-only claim as the first one. */
+ * passes the same checks and once-only claim as the first one. With RER's relay they end unsent instead. */
 export async function resumeSignupConfirmations(platform: Platform, audience: () => Promise<Audience>) {
   const db = platform.database.$client, started = Date.now();
   const rows = (await db.prepare(`SELECT e.id,e.destination email,e.capture_method method,r.created_at created
@@ -44,7 +47,7 @@ export async function resumeSignupConfirmations(platform: Platform, audience: ()
     WHERE e.channel='email' AND e.occurred_at>? AND e.confirmation_required=1 AND e.confirmed_at IS NULL
       AND (r.status='deferred' OR (r.status='sending' AND r.created_at<?))
       AND NOT EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=e.id||'_confirmation')
-    ORDER BY coalesce(d.updated_at,r.created_at) LIMIT ?`).bind(started - 7 * waitLimitMs, started - interruptedMs, rowsPerTick).all<Waiting>()).results;
+    ORDER BY coalesce(d.updated_at,r.created_at) LIMIT ?`).bind(started - standsMs, started - interruptedMs, rowsPerTick).all<Waiting>()).results;
   if (!rows.length) return;
   const service = await audience(), failures: unknown[] = [];
 
@@ -75,9 +78,14 @@ export async function resumeSignupConfirmations(platform: Platform, audience: ()
     }
   }
 
+  // RER's relay mails only a reader whose own check on the form it has just verified, so nothing waiting can go through it.
+  const ended = relaySubscribeSiteKey(platform) ? 'The confirmation was never sent, and Run Edit Run mails only a reader who has just passed the check on the form. The reader can sign up again.' : undefined;
   for (const row of rows) {
-    if (started - row.created > waitLimitMs) {
-      if (await abandon(row, 'The confirmation could not be sent within a day of the sign-up. The reader can sign up again.')) await count(row);
+    if (ended || started - row.created > waitLimitMs) {
+      if (await pendingErasure(db)) return;
+      await withErasureWriteFence(db, async () => {
+        if (await abandon(row, ended ?? 'The confirmation could not be sent within a day of the sign-up. The reader can sign up again.')) await count(row);
+      });
       continue;
     }
     for (;;) {

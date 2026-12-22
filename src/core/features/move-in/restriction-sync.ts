@@ -60,8 +60,13 @@ export function createRestrictionSync(platform:Platform,audience:ReturnType<type
       .bind(connection.id,JSON.stringify(rows.map(member=>[member.eventId,member.occurredAt.getTime()]))).run();
     let incoming=0,outgoing=0;
     const fresh=members.filter(member=>member.restricted&&!seen.has(member.eventId));
+    // A later delivery lifts a soft-bounce block, so it cannot stand in for an unsubscribe. Mailchimp showed that
+    // unsubscribe before this connection; a later one can be Mango's own write of the block.
+    const bouncing=keys(await known(`SELECT destination_hash AS key FROM (SELECT destination_hash,reason FROM surviving_opt_outs WHERE channel='email' AND destination_hash IN (SELECT value FROM json_each(?1))
+      UNION ALL SELECT destination_hash,cause FROM contact_suppressions WHERE channel='email' AND destination_hash IN (SELECT value FROM json_each(?1)))
+      GROUP BY destination_hash HAVING max(reason<>'three-consecutive-soft-bounces')=0`,fresh.filter(member=>member.status==='unsubscribed'&&member.occurredAt.getTime()<connection.connectedAt).map(member=>member.hash)));
     // An imported opt-out or suppression that still stands needs only its receipt.
-    const standing=fresh.filter(member=>held(member)&&(suppressed.has(member.hash)||member.status==='unsubscribed'&&optedOut.has(member.hash)));
+    const standing=fresh.filter(member=>held(member)&&!bouncing.has(member.hash)&&(suppressed.has(member.hash)||member.status==='unsubscribed'&&optedOut.has(member.hash)));
     for(let start=0;start<standing.length;start+=5000)await receipt(standing.slice(start,start+5000));
     incoming+=standing.length;
     const already=new Set(standing),arriving=fresh.filter(member=>!already.has(member));

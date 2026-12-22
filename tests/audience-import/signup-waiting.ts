@@ -1,6 +1,8 @@
 import {expect} from '@playwright/test';
 import type {native} from './native';
 import {createApp,createAppServices} from '../../src/core/app/app';
+import {createWorker} from '../../src/core/app/worker';
+import {createRerAdapter} from '../../src/core/platform/adapters/rer';
 import {pacedAdapter} from '../../src/core/features/lifecycle/transport-pacing';
 import {resumeSignupConfirmations} from '../../src/core/features/audience/confirmation-resume';
 
@@ -47,4 +49,35 @@ export async function waitingConfirmations(h:Awaited<ReturnType<typeof native>>)
     f.db.prepare('UPDATE consent_confirmations SET id=?,consent_evidence_id=? WHERE consent_evidence_id=?').bind(`${earlier}_confirmation`,earlier,id),
     f.db.prepare('UPDATE consent_handoff_claims SET id=? WHERE id=?').bind(`${earlier}_confirmation`,`${id}_confirmation`)]);
   expect((await signup(refused)).status).toBe(202);expect(mails(f,refused)).toHaveLength(1);
+
+  // The owner then moves sign-up mail to RER's relay, which mails only a reader who passes its check on the form.
+  const waiting='waiting-switch@example.test',stopped='waiting-stopped@example.test',unclear='waiting-unclear@example.test',held=[stopped,unclear,waiting];
+  await gap();f.respondToSend(()=>new Response('',{status:500}));expect((await signup(unclear)).status).toBe(202);f.respondToSend();
+  for(const email of [waiting,stopped])expect((await signup(email)).status).toBe(202);
+  const statuses=async()=>(await f.db.prepare(`SELECT e.destination||' '||r.status state FROM audience_signup_requests r JOIN consent_evidence e ON e.id=r.id
+    WHERE e.destination IN (?,?,?) ORDER BY e.destination,r.created_at`).bind(...held).all<{state:string}>()).results.map(row=>row.state);
+  expect(await statuses()).toEqual([`${stopped} deferred`,`${waiting} deferred`,`${unclear} failed`]);
+  // This one's Worker stopped before any handoff, more than a week ago.
+  await f.db.batch(["audience_signup_requests SET status='sending',created_at=created_at",'consent_evidence SET occurred_at=occurred_at'].map(change=>
+    f.db.prepare(`UPDATE ${change}-8*86400000 WHERE id=(SELECT id FROM consent_evidence WHERE destination=?)`).bind(stopped)));
+  const network=globalThis.fetch,asked:string[]=[],authMail={provider:'rer' as const,apiKey:'test-key',relayUrl:'https://relay.example.test',subscribeSiteKey:'relay-site-key'};
+  globalThis.fetch=async(url,init)=>{
+    if(new URL(url instanceof Request?url.url:String(url)).hostname!=='relay.example.test')return network(url,init);
+    if(!String(url).endsWith('/confirm'))return Response.json({state:'none'});
+    asked.push(JSON.parse(String(init!.body)).email);return Response.json({accepted:true},{status:202});
+  };
+  try {
+    Object.assign(f.platform.config,{authMail});
+    f.platform.confirmationMailer=createRerAdapter({mailProviderApiKey:'test-key',mailRelayUrl:authMail.relayUrl,mailAuthFrom:'offers@example.test',authMail});
+    const info=await (await call('/subscribe/info')).json() as {disclosure:string};
+    const again=(email:string)=>call('/subscribe',{email,consent:true,disclosure:info.disclosure,'cf-turnstile-response':'token'});
+    // The first one comes back before the next Cron tick, the others after it.
+    expect((await again(waiting)).status).toBe(202);expect(asked).toEqual([waiting]);
+    const ticks:Promise<unknown>[]=[];
+    createWorker(()=>f.platform).scheduled!({cron:'* * * * *',scheduledTime:Date.now(),noRetry(){}} as never,f.bindings as never,{waitUntil:(tick:Promise<unknown>)=>ticks.push(tick)} as never);
+    await Promise.all(ticks);
+    expect(await statuses()).toEqual([`${stopped} unsent`,`${waiting} unsent`,`${waiting} sent`,`${unclear} failed`]);
+    expect((await again(stopped)).status).toBe(202);expect((await again(unclear)).status).toBe(202);
+    expect(asked).toEqual([waiting,stopped]);expect(held.map(email=>mails(f,email).length)).toEqual([0,0,0]);
+  } finally {globalThis.fetch=network;}
 }

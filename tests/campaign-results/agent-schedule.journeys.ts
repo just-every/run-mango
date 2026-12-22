@@ -75,8 +75,8 @@ test('[SURFACE-005][SEND-001] a scoped agent commits the reviewed issue and foll
     // Repeating it, or naming a stranger, gives the same answer and changes no record.
     expect(await site.tool(unsubscribe, { email: readers[2], reason: 'phone', ...fresh() }, 'preferences:write')).toEqual(answered)
     expect(await site.tool(unsubscribe, { email: 'stranger@example.test', reason: 'support', ...fresh() }, 'preferences:write')).toEqual(answered)
-    // No input leads back onto the list. The door drops fields the tool does not have.
-    expect(await site.tool(unsubscribe, { ...leaving, status: 'subscribed', channel: 'sms', ...fresh() }, 'preferences:write')).toEqual(answered)
+    // No input leads back onto the list. The door refuses fields the tool does not have.
+    expect(error(await site.call(unsubscribe, { ...leaving, status: 'subscribed', channel: 'sms', ...fresh() }, 'preferences:write'))).toBe('undeclared_arguments')
     expect(await reader()).toEqual(recorded)
     for (const extra of [{ reason: 'resubscribe' }, { email: 'not an address' }])
       expect(error(await site.call(unsubscribe, { ...leaving, ...extra, ...fresh() }, 'preferences:write'))).toBe('invalid_arguments')

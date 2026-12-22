@@ -14,9 +14,11 @@ CREATE TABLE company_mail_holds (
   long_limits INTEGER NOT NULL DEFAULT 0
 );
 -- What Mango and the relay know about one saved address. The address itself is not copied.
--- opt_out_seen_at: the relay reported an opt-out. opt_out_settled_at: both sides hold it.
+-- destination_hash: the key under which a blocked address's recorded reasons are kept.
+-- opt_out_seen_at: when the person stopped, as the relay reported it. opt_out_settled_at: both sides hold it.
 CREATE TABLE company_mail_addresses (
   address_id TEXT PRIMARY KEY NOT NULL REFERENCES contact_email_addresses(id) ON DELETE CASCADE,
+  destination_hash TEXT,
   subscriber INTEGER,
   subscriber_checked_at INTEGER,
   opt_out_checked_at INTEGER,
@@ -26,13 +28,13 @@ CREATE TABLE company_mail_addresses (
 CREATE INDEX company_mail_addresses_opt_out_checked ON company_mail_addresses(opt_out_checked_at);
 CREATE INDEX contact_email_addresses_stopped ON contact_email_addresses(channel_status_at)
   WHERE channel_status IN ('unsubscribed','suppressed');
--- Written before each request leaves, so a repeat always uses the same route and key.
+-- What the relay took for one recipient, and what it later said became of it.
 CREATE TABLE company_mail_sends (
   recipient_step_id TEXT PRIMARY KEY NOT NULL REFERENCES recipient_steps(id) ON DELETE CASCADE,
   address_id TEXT REFERENCES contact_email_addresses(id) ON DELETE CASCADE,
   route TEXT NOT NULL CHECK(route IN ('outside','list')),
   message_key TEXT NOT NULL,
-  attempted_at INTEGER NOT NULL,
+  accepted_at INTEGER NOT NULL,
   message_id TEXT,
   outcome TEXT CHECK(outcome IS NULL OR outcome IN ('accepted','handed_on','refused','unconfirmed')),
   reason TEXT,

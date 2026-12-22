@@ -18,7 +18,7 @@ const subscriberCallsPerTick = 10, optOutsRecordedPerTick = 10;
 export async function syncCompanyMail(runtime: Pick<LifecycleRuntime, 'platform' | 'audience'>) {
   const { platform } = runtime, connection = companyMailRelay(platform.config);
   if (!connection) return;
-  const relay = createRelayClient({ apiKey: connection.apiKey, relayUrl: connection.relayUrl }), state = createRelayState(platform.database, relay), { store } = state;
+  const relay = createRelayClient({ apiKey: connection.apiKey, relayUrl: connection.relayUrl }), state = createRelayState(platform.database, relay, platform.config.contactHashSalt), { store } = state;
   const now = Date.now();
   await store.releaseNotices(now);
   try {
@@ -31,7 +31,7 @@ export async function syncCompanyMail(runtime: Pick<LifecycleRuntime, 'platform'
     for (const row of await store.optOutsToRecord(optOutsRecordedPerTick)) {
       // The relay remembers an opt-out for good and ends every list with it, so a list it calls confirmed was confirmed since.
       if (await relay.subscriberState(row.email) === 'confirmed') await store.settleOptOuts([row.id], Date.now());
-      else await recordRelayOptOut(runtime, row.email, new Date(row.seenAt));
+      else await recordRelayOptOut(runtime, row.email, row.seenAt);
     }
     for (const email of await store.subscribersToCheck(now - day, subscriberCallsPerTick)) {
       const subscription = await relay.subscriberState(email);
@@ -64,8 +64,9 @@ export async function syncCompanyMail(runtime: Pick<LifecycleRuntime, 'platform'
 }
 
 /** The Cron seam. Restore mode and a pending erasure exchange nothing. */
-export async function runCompanyMailSync(environment: AppBindings, runtime: (environment: AppBindings) => Promise<LifecycleRuntime>, platform: Platform) {
-  if (environment.MANGO_RESTORE_MODE === '1' || !companyMailRelay(platform.config)) return;
+export async function runCompanyMailSync(environment: AppBindings, runtime: (environment: AppBindings) => Promise<LifecycleRuntime>,
+  platformFor: (environment: AppBindings) => Platform) {
+  if (environment.MANGO_RESTORE_MODE === '1' || !companyMailRelay(platformFor(environment).config)) return;
   const services = await runtime(environment);
   // A connected SendGrid or Resend account replaces the relay for newsletters.
   if (!companyMailRelay(services.platform.config) || await pendingErasure(environment.DB)) return;

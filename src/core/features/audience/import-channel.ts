@@ -3,7 +3,8 @@ import type { AudienceSnapshot } from './import-types';
 import { restrictiveRank } from './import-normalize';
 import { ulid } from '@/core/shared/ids';
 import { newerConfirmedConsent, keptForConsent } from './import-consent';
-export function applyImportedChannel(state: ImportState, snapshot: AudienceSnapshot, before: AudienceSnapshot | undefined, channel: 'email'|'sms', destination: string, hash: string, sourceStatus: string, ledger: boolean, now: number, identity: string, id: string) {
+import { recipientOptOuts } from './public-resubscribe-policy';
+export function applyImportedChannel(state: ImportState, snapshot: AudienceSnapshot, before: AudienceSnapshot | undefined, channel: 'email'|'sms', destination: string, hash: string, sourceStatus: string, optedOut: boolean, ledger: boolean, now: number, identity: string, id: string) {
  const optOuts = state.optOuts.filter(item=>item.destination_hash===hash&&item.channel===channel), existingOptOut=optOuts[0];
  const externalBlocks = state.suppressions.filter(item=>item.destination_hash===hash&&item.channel===channel);
  const addresses=snapshot.tables[channel==='email'?'contact_email_addresses':'contact_phones'];
@@ -41,9 +42,21 @@ export function applyImportedChannel(state: ImportState, snapshot: AudienceSnaps
     // restricted it before.
     const own = !ledger && (restrictiveRank[sourceStatus] >= restrictiveRank.unsubscribed
       || (before !== undefined && Math.max(restrictiveRank[String(before.tables.contacts[0][`${channel}_status`])] ?? 0, restrictiveRank[addressStatus] ?? 0) < restrictiveRank.unsubscribed));
-    if (own || !snapshot.tables.surviving_opt_outs.some(item=>item.destination_hash===hash)) {
-      const optOutId=ulid(now), reason=optOuts.some(item=>item.reason===`import-${status}`)?`import-${status}:${optOutId}`:`import-${status}`;
-      snapshot.tables.surviving_opt_outs.push(!own && existingOptOut ? existingOptOut : {id:optOutId,destination_hash:hash,channel:channel,reason,occurred_at:now,created_at:now,updated_at:now});
+    const record = (reason: string) => {
+      const optOutId=ulid(now);
+      snapshot.tables.surviving_opt_outs.push({id:optOutId,destination_hash:hash,channel:channel,reason:optOuts.some(item=>item.reason===reason)?`${reason}:${optOutId}`:reason,occurred_at:now,created_at:now,updated_at:now});
+    };
+    // import-unsubscribed is the person's own act: the source says so, or every opt-out that made this
+    // row unsubscribed is theirs. Anything else the import restricts is import-suppressed.
+    const personal = optedOut || (status==='unsubscribed' && optOuts.length>0
+      && recipientOptOuts(optOuts.map(item=>({id:String(item.id),reason:String(item.reason),createdAt:new Date(Number(item.created_at))}))));
+    if (own) {
+      if (status==='suppressed' || !personal) record('import-suppressed');
+      if (personal) record('import-unsubscribed');
+    } else if (!snapshot.tables.surviving_opt_outs.some(item=>item.destination_hash===hash)) {
+      if (existingOptOut) snapshot.tables.surviving_opt_outs.push(existingOptOut);
+      // A contact already unsubscribed with no opt-out on record gains none here: nothing says whose it was.
+      else if (personal || status==='suppressed') record(status==='suppressed' ? 'import-suppressed' : 'import-unsubscribed');
     }
     if (status==='suppressed' && !snapshot.tables.contact_suppressions.some(item=>item.destination_hash===hash)) snapshot.tables.contact_suppressions.push(...(externalBlocks.length ? externalBlocks : [{id:ulid(now),contact_id:id,channel:channel,destination_hash:hash,cause:channel==='sms'?'import-sms-suppression':'import-cleaned-or-bounced',occurred_at:now,provider_event_id:`import:${identity}`,created_at:now,updated_at:now}]));
   }

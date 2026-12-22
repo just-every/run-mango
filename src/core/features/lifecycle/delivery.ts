@@ -21,7 +21,6 @@ import { unavailableInspection } from '@/core/features/sender-verification/servi
 import { ProviderTransportError } from '@/core/shared/platform';
 
 import { noteCompanyMailWait, recordRelayOptOut } from '@/core/features/company-mail/waiting';
-import { settleUnansweredHandoff } from './unanswered-handoff';
 import { sha256 } from './digest';
 import { parseDeliveryRequest, prepareDeliveryRequest } from './message-renderer';
 import { marketingFrequencyWindowMs } from './policies';
@@ -482,7 +481,6 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       return;
     }
     await repository.resumeChannel(recipient.campaignId,recipient.revisionId,recipient.channel,'reconciliation-authority',new Date());
-    if (recipient.provider === 'rer') return settleUnansweredHandoff(runtime, repository, envelope, agentHold);
     const sendgridException=recipient.channel==='email'&&recipient.provider==='sendgrid';
     if(!sendgridException&&recipient.reconcileUntil&&recipient.reconcileUntil<=new Date()){
       await repository.failUnconfirmed(recipient.id,new Date());await repository.completeCampaigns(new Date());return;
