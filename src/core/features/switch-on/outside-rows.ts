@@ -58,7 +58,8 @@ export function readOutsideRows(records: Array<Source | string>, options: { offs
   if (records.length > maxOutsideRows) throw new OutsideFileRefused(`Load up to ${maxOutsideRows.toLocaleString('en-AU')} rows at a time. Split the file by date.`)
   const bad = new Map<string, number[]>(), seen = new Map<string, OutsideRow>(), messages = new Set<string>()
   const found: Array<{ row: OutsideRow; word: string }> = [], latest = new Map<string, { row: OutsideRow; word: string }>()
-  let repeated = 0, disagreed = 0, unstated = 0, opens = 0
+  const steps = new Map<string, { row: OutsideRow; word: string }>()
+  let repeated = 0, disagreed = 0, unstated = 0, opens = 0, stages = 0
   records.forEach((record, index) => {
     const reject = (reason: string) => { const rows = bad.get(reason); if (rows) rows.push(index + options.firstRow); else bad.set(reason, [index + options.firstRow]) }
     if (typeof record === 'string') return reject(record)
@@ -78,6 +79,11 @@ export function readOutsideRows(records: Array<Source | string>, options: { offs
   for (const item of found.sort((a, b) => a.row.at - b.row.at)) {
     const { row } = item, key = copyIdentity(row), person = JSON.stringify([row.copy, row.email]), before = row.copy ? latest.get(person) : undefined
     const prior = seen.get(key) ?? (before && sameCopy(before, item) ? before.row : undefined)
+    if (!row.copy && !engaged.has(item.word)) {
+      const message = JSON.stringify([row.email, row.campaign, row.subject]), step = steps.get(message)
+      if (step && step.word !== item.word && row.at !== step.row.at && row.at - step.row.at < 3 * day) stages++
+      steps.set(message, item)
+    }
     if (!prior) { seen.set(key, row); latest.set(person, item); messages.add(row.campaign || row.subject); continue }
     repeated++
     if (prior.outcome === row.outcome || row.outcome === 'unknown') continue
@@ -89,6 +95,7 @@ export function readOutsideRows(records: Array<Source | string>, options: { offs
     ...(options.hasStatus ? [] : ['There was no status column, so every row counts as sent.']),
     ...(unstated ? [`${unstated} ${unstated === 1 ? 'row does' : 'rows do'} not say clearly whether the message was sent.`] : []),
     ...(opens ? [`${opens} ${opens === 1 ? 'row records' : 'rows record'} an open or a click without a message ID, so each counts as a send.`] : []),
+    ...(stages ? [`${stages} ${stages === 1 ? 'row repeats' : 'rows repeat'} a message to one person with another status and no message ID, so one email may count more than once.`] : []),
     ...(disagreed ? [`${disagreed} repeated ${disagreed === 1 ? 'row disagrees' : 'rows disagree'} about whether the message was sent, so the result is unknown.`] : []),
   ] }
 }
@@ -123,10 +130,12 @@ export function readOutsideCsv(text: string, options: { offset?: string; now: nu
     if (name) names.set(headers.get(name)!, field)
   }
   const found = new Set(names.values())
+  if (!headers.size) throw new OutsideFileRefused('No row has the same number of fields as the header.')
   if (!found.has('to') || !found.has('sent_at')) throw new OutsideFileRefused('The file needs an email column and a sent_at column. It can also have subject, campaign, status and id.')
   const file = readOutsideRows(parsed.map(row => row[csvRowError] ?? Object.fromEntries([...names].map(([header, field]) => [field, row[header]]))),
     { ...options, firstRow: 2, hasStatus: found.has('status') })
   if (parsed.some(row => ['cc', 'bcc'].some(name => line(row[headers.get(name) ?? ''])))) file.notes.push('Addresses in a cc or bcc column were not read. Give each person a row.')
+  if (file.bad.size && /\n\r?\n|\r\r/.test(text.trimEnd())) file.notes.push('Blank lines are left out of the row numbers.')
   return file
 }
 
