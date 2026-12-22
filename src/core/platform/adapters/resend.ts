@@ -93,11 +93,17 @@ export function createResendAdapter(options: {
         configured: true,
         provider: 'resend',
         canSendMarketing: true,
+        // An unclear copy is never repeated, so approval never rests on how
+        // long Resend remembers a key. A definite refusal is retried within
+        // the hour, well inside that window.
+        handoffPolicy: 'single-attempt',
         effectiveDeduplication: true,
         effectiveReconciliation: lookup > 0,
         deduplicationWindowMs: idempotencyWindowMs,
         reconciliationWindowMs: lookup,
-        detail: 'Resend idempotency is 24 hours. Lookup requires separately configured account-bound retention and full_access evidence; standard account retention is 30 days, with Enterprise/custom retention requiring its own evidence.',
+        detail: 'Resend is ready. No duplicate-protection setting is needed. ' + (lookup > 0
+          ? 'Signed Resend events and message lookup settle a copy with an unclear answer.'
+          : 'Signed Resend events settle a copy with an unclear answer. Message lookup is optional and off.'),
       };
     },
 

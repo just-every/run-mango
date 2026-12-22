@@ -45,8 +45,9 @@ export const walk0 = async({page})=>{
       expect((await fetch(site.local(link),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=true'})).status).toBe(200);
     }
     const campaign=await draftCampaign(site,cookie,'Resend reconciliation',emails,new Date(Date.now()-1000));
-    const rejected=await site.call(`/api/campaigns/${campaign.campaignId}/approve`,{method:'POST',cookie,body:{revisionId:campaign.revisionId,idempotencyKey:`approve-${campaign.revisionId}`}});
-    expect(rejected.status).toBe(409);expect(await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${campaign.revisionId}'`)).toEqual([{n:0}]);
+    // Lookup is optional evidence. Its absence is no reason to refuse an issue.
+    const unproven=await json(await site.call(`/api/campaigns/${campaign.campaignId}/checks`,{method:'POST',cookie,body:{revisionId:campaign.revisionId}}),200);
+    expect(unproven).toMatchObject({eligibleCount:2,blockers:[]});expect(await site.rows(`SELECT count(*) AS n FROM recipient_steps WHERE revision_id='${campaign.revisionId}'`)).toEqual([{n:0}]);
     await site.runtime.close();site=await installation(edge,signer,{...options,resendCoverage:'complete'});cookie=await site.open();
     const beforeForeignLookup=edge.resend.reads.filter(read=>read.path.startsWith('/emails')).length;
     await site.control('/_golive/cron');

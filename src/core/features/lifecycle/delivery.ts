@@ -152,7 +152,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       }
     }
     const capabilities = await adapter.capabilities();
-    const singleAttempt=claimed.channel==='email'&&capabilities.provider==='sendgrid'&&capabilities.handoffPolicy==='single-attempt';
+    const singleAttempt=claimed.channel==='email'&&capabilities.handoffPolicy==='single-attempt';
     const requiredWindow=Math.max(0,claimed.sendByAt.getTime()-Date.now())
       +runtime.platform.config.unresolvedProviderOutcomeHours*3600000
       +runtime.platform.config.providerReconciliationIntervalMinutes*120000;
@@ -487,7 +487,9 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     if(!sendgridException&&recipient.reconcileUntil&&recipient.reconcileUntil<=new Date()){
       await repository.failUnconfirmed(recipient.id,new Date());await repository.completeCampaigns(new Date());return;
     }
-    const result = await adapter.reconcile(parseDeliveryRequest(outboundRequestJson), {
+    // Without a configured email lookup, only a signed provider event settles the copy.
+    const signedEventsOnly=recipient.channel==='email'&&!sendgridException&&!capabilities.effectiveReconciliation;
+    const result = signedEventsOnly ? {facts:[],exhausted:true} : await adapter.reconcile(parseDeliveryRequest(outboundRequestJson), {
       providerMessageId: recipient.providerMessageId,
       cursor: recipient.reconcileCursor,
     });

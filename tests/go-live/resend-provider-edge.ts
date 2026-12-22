@@ -8,7 +8,7 @@ export function resendProviderEdge(dkim:string) {
   let clockOffset=0;
   const other={id:'synthetic-mango-130-other',endpoint:'https://other.example.test/events',status:'enabled',events:['email.sent']};
   const connection={fullAccess:true,readStatus:0,webhooks:[other] as Array<{id:string;endpoint:string;status:string;events:string[]}>,mutations:[] as Array<{method:string;path:string;body:unknown}>,other};
-  const sends:Send[]=[],attempts:Array<{body:Record<string,any>;key:string}>=[],lost=new Set<string>(),indexed=new Set<string>(),delivered=new Map<string,number>();
+  const sends:Send[]=[],attempts:Array<{body:Record<string,any>;key:string}>=[],lost=new Set<string>(),refused=new Set<string>(),indexed=new Set<string>(),delivered=new Map<string,number>();
   const reads:Array<{path:string;after:string|null}>=[];
   const domain={id:'go-live-resend-domain',name:'example.test',status:'verified',region:'us-east-1',capabilities:{sending:'enabled',receiving:'disabled'}};
   const records=[{record:'SPF',name:'send',type:'TXT',value:'v=spf1 ip4:192.0.2.1 -all',status:'verified'},
@@ -27,7 +27,7 @@ export function resendProviderEdge(dkim:string) {
     const accepted=sends.find(send=>indexed.has(send.messageId));
     return {id,object:'webhook_event',status:'delivered',payload:{type:'email.sent',created_at:new Date(accepted?.at??Date.now()+clockOffset).toISOString(),data:{email_id:accepted?.messageId??'unrelated-email',to:accepted?.body.to??['other@example.test']}}};
   };
-  return {connection,sends,attempts,reads,setClock(now:number){clockOffset=now-Date.now();},loseResponseFor(email:string){lost.add(email);},
+  return {connection,sends,attempts,reads,setClock(now:number){clockOffset=now-Date.now();},loseResponseFor(email:string){lost.add(email);},refuseOnce(email:string){refused.add(email);},
     index(messageId:string){indexed.add(messageId);},deliver(messageId:string){if(!delivered.has(messageId))delivered.set(messageId,Date.now()+clockOffset);},
     async handle(url:URL,request:IncomingMessage,response:ServerResponse) {
       if(url.hostname!=='api.resend.com')return false;
@@ -41,6 +41,7 @@ export function resendProviderEdge(dkim:string) {
         const chunks:Buffer[]=[];for await(const chunk of request)chunks.push(chunk);
         const body=JSON.parse(Buffer.concat(chunks).toString('utf8')),key=String(request.headers['idempotency-key']);
         attempts.push({body,key});
+        if(refused.delete(body.to[0])){response.writeHead(429,{'Content-Type':'application/json'});response.end(JSON.stringify({name:'rate_limit_exceeded',message:'Too many requests'}));return true;}
         const prior=sends.find(send=>send.key===key);
         const send=prior??{body,key,messageId:randomUUID(),at:Date.now()+clockOffset};if(!prior)sends.push(send);
         if(lost.has(body.to[0]))response.destroy();else json(response,{id:send.messageId});

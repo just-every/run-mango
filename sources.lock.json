@@ -1004,7 +1004,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "72ab3f3ca4b6e02198dc6b859e07533f753b6a7bae9cef2314f3d1c33550ee93",
+      "sha256": "a490188c366c2c08a92633ae8c41aff43b5bd6fa67e5b8c62b607c00d1ffdbc0",
       "executable": false
     },
     "ADAPTING.md": {
@@ -1044,7 +1044,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a18f9a1c429afbc4eee5318c397fa25be6a8fedb924699d2e37cfd70babae1d8",
+      "sha256": "c308139f5899bcff7d2366f336797b0be15ee14194445db7cf5f41a2a1435986",
       "executable": false
     },
     "DEMO.md": {
@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "docs/approval-and-sending.md": {
-      "sha256": "f5563929294a6f7138bff4cbb131be015a9994bb452739e33a53c4d20c38876d",
+      "sha256": "6520fe01384a690100dffe0a2246d565be021123aa09a90a0bbb6a7a67cac25e",
       "executable": false
     },
     "docs/backup-and-export.md": {
@@ -1112,11 +1112,11 @@
       "executable": false
     },
     "docs/contract/mechanism.md": {
-      "sha256": "007d5b3d3cbc7b65453c24d0ee4c5f8f94f9bbb68ae8c71d36f5e3f7bf3456b0",
+      "sha256": "69bc378f20dc6749e5ae5c36acebd9c73d3e21e502ce5bca8a9e4bec95a66d81",
       "executable": false
     },
     "docs/delivery-reports.md": {
-      "sha256": "99a84674753df882134d9bb3299a22ccc4a2017a18f816439f76e767f72e9e71",
+      "sha256": "82dc356a81970e9bbd5c4e2e56f8e456c4df4a4ce1dbb5af112ecccf78d64881",
       "executable": false
     },
     "docs/first-newsletter.md": {
@@ -1860,7 +1860,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "55190358d7083caad17a599cf02c36ce928b434c5b97cceba0b1b45916d922d8",
+      "sha256": "8c6beecbf385fc5d7f4073fe02ae0f685c8c107c94718eac601c14521061cc29",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -6168,7 +6168,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/checks.ts": {
-      "sha256": "24006f458fe5838ed51795bac99f03ebe6f05eaaa1a78e8b99e7a24e5da064ef",
+      "sha256": "03790d022c4618c07dfef45a04080ad0fd3a434c83bac53a6770149314f69d43",
       "executable": false
     },
     "src/core/features/lifecycle/delivery-eligibility.ts": {
@@ -6184,7 +6184,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/delivery.ts": {
-      "sha256": "3f9c2b78a34a9c5951938c81af2c7b908ce5782b1d28cbd1b3d5614b936b01f3",
+      "sha256": "3dd116023728c4ea190509637e8e4765e195abfa4624f305cd16c3cf080c5a48",
       "executable": false
     },
     "src/core/features/lifecycle/digest.ts": {
@@ -6264,7 +6264,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/recipient-repository.ts": {
-      "sha256": "8a664e57c74fa44754c30d31305a33d4b3bfa6dd5a00f46d10cf3f0673d2a9f6",
+      "sha256": "3135b2929cbbdf655c870bd5132cf39f11c0882d001b53a511d08cd73373986e",
       "executable": false
     },
     "src/core/features/lifecycle/repository.ts": {
@@ -7204,7 +7204,7 @@
       "executable": false
     },
     "src/core/platform/adapters/resend.ts": {
-      "sha256": "c5b76d3b9252994ab2bb58346d5438b612de1547a83899e23c3e3b9a7ce6a603",
+      "sha256": "353bb224310a9e8524a041e1625018918551d609a3d63f8b6709c1b6ddab7c96",
       "executable": false
     },
     "src/core/platform/adapters/sendgrid-activity.ts": {
@@ -10988,7 +10988,7 @@
       "executable": false
     },
     "tests/go-live/harness.ts": {
-      "sha256": "4d23650f95bef7b5341bbe50ab1b70362d7ed855c568ed11c374cfd9647c6917",
+      "sha256": "aefdd92baae5ef8a7ad7c9d66a6d6e21d1f8bdfe8ee7c9c3ec5b1da386d3910c",
       "executable": false
     },
     "tests/go-live/incumbent-image-journey.ts": {
@@ -11124,7 +11124,7 @@
       "executable": false
     },
     "tests/go-live/production-bindings.ts": {
-      "sha256": "cc9ac7d5d451ea1f95fe00e1fa51fe6dd60686666dd8676f0a68c92d0134bebb",
+      "sha256": "02de7ba1038d4248560ab77574cfd3ce8c85442d49b9df279189299b55d95bd1",
       "executable": false
     },
     "tests/go-live/provider-behavior.ts": {
@@ -11144,7 +11144,7 @@
       "executable": false
     },
     "tests/go-live/resend-bindings.ts": {
-      "sha256": "2dc6dbb10585f0c0ea7734ea14d5f813983ebd5b57397ac652c4c917c14d0abe",
+      "sha256": "5e857cef04755135dcc73236b953adcf05cd979396ac8bcc3e2878ca65d48dda",
       "executable": false
     },
     "tests/go-live/resend-completion-proof.ts": {
@@ -11156,15 +11156,19 @@
       "executable": false
     },
     "tests/go-live/resend-delivery.flow.ts": {
-      "sha256": "bcddf197b286346de19d46bf2f684c540b4e35307b1a6121c800cd2e1335354b",
+      "sha256": "28e659ff66eb6803837e9e0ce3a238a7fedec16e8c4a849a7a47e30f876fe069",
       "executable": false
     },
     "tests/go-live/resend-delivery.journeys.ts": {
-      "sha256": "b5df21fc8d43572422f7da8f0cbe72dc2105216f24d6cc62d93b0d4d80c55528",
+      "sha256": "3e51abf191ad15ad9f7beeb0d15516896f6c7046a93378739d54a2b0f126332c",
       "executable": false
     },
     "tests/go-live/resend-provider-edge.ts": {
-      "sha256": "05789db02da202225d6f903976b6b1cbd779b62fe075fc5514f45f08218010f0",
+      "sha256": "323e33494487de99d0442968607588f9f4356a3a352b79d86d4a4c2fbf64d114",
+      "executable": false
+    },
+    "tests/go-live/resend-shipped-settings.ts": {
+      "sha256": "6f93ae505bfd3b3df4d0844269d052b754f348e8476cd949c7caa4b6f7edf394",
       "executable": false
     },
     "tests/go-live/restore.ts": {
@@ -11364,7 +11368,7 @@
       "executable": false
     },
     "tests/go-live/worker.ts": {
-      "sha256": "79184f0251c872257c013c27ae099e426d0d2f38d2d5b9c1162cbfd2a550ac97",
+      "sha256": "31c7edefbede667b576c8cd78231952541b410de7fb71dbe0140fd965114cfb9",
       "executable": false
     },
     "tests/health-lifetime.ts": {

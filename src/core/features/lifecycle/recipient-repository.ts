@@ -289,7 +289,8 @@ export function createRecipientLifecycleRepository(database: Database) {
         `UPDATE recipient_steps SET transport_disposition = 'handoff-unknown', provider = COALESCE(?, provider), provider_credential_digest=?,
            dispatch_eligibility = CASE WHEN channel='email' THEN COALESCE(dispatch_eligibility,'eligible') END,
            handoff_started_at = ?, first_attempt_at=COALESCE(first_attempt_at,?), attempt_count=attempt_count+1,
-           reconcile_until=CASE WHEN ?>0 THEN MIN(COALESCE(reconcile_until,?),?) ELSE reconcile_until END,
+           -- Without a provider lookup there is no lookup period to run out, so an unclear copy stays unclear.
+           reconcile_until=CASE WHEN ?>0 THEN MIN(COALESCE(reconcile_until,?),?) END,
            last_error_code = CASE WHEN ? = 'sendgrid' THEN 'uncertain' ELSE last_error_code END, updated_at = ?
          WHERE ${recipientHandoffGuard(senderGuard, provider ?? 'unreported', reputationSince)} RETURNING id`,
       ).bind(provider ?? null, providerCredentialDigest??null, now.getTime(),now.getTime(),lookupWindowMs??0,now.getTime()+(lookupWindowMs??0),now.getTime()+(lookupWindowMs??0),provider ?? null, now.getTime(),

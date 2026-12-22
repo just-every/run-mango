@@ -104,8 +104,8 @@ function adapterChecks(
   if (!capabilities.configured) return [check(`${prefix}.configured`, false, capabilities.detail)];
   if (capabilities.handoffPolicy === 'single-attempt') return [
     check(`${prefix}.configured`, capabilities.configured && capabilities.canSendMarketing, capabilities.detail),
-    check(`${prefix}.single-attempt`, channel === 'email' && capabilities.provider === 'sendgrid',
-      'At-most-once handoff; definite nonacceptance is retry-safe, uncertainty requires operator review and is never automatically retried.'),
+    check(`${prefix}.single-attempt`, channel === 'email',
+      'Each copy is handed to your provider once. Only a copy the provider clearly refused is tried again. A copy with an unclear answer is never sent again; the campaign page lists it for review.'),
   ];
   return [
     check(`${prefix}.configured`, capabilities.configured && capabilities.canSendMarketing, capabilities.detail),
