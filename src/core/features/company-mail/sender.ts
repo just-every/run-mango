@@ -42,7 +42,10 @@ export function createCompanyMail(config: AppConfig, database: Database, connect
     const { subject = '', text, html, replyTo } = request.content;
     try {
       const reply = await relay.send(route, { to: request.to, subject, text, html, messageKey, replyTo });
-      if (reply.status === 202) return { kind: 'accepted', messageId: reply.messageId };
+      if (reply.status === 202) {
+        if (reply.replyToIgnored) logRelayRefusal(route === 'list' ? 'subscribers/send' : 'mail', reply, 'Replies do not reach the saved reply address: save it as the support email in Run Edit Run, or use one on the company’s domain.');
+        return { kind: 'accepted', messageId: reply.messageId };
+      }
       if (reply.status >= 400 && reply.status < 500) return { kind: 'refused', reply };
       return { kind: 'unknown', cause: `status ${reply.status}` };
     } catch (error) { return { kind: 'unknown', cause: `transport ${error instanceof Error ? error.name : typeof error}` }; }
@@ -70,7 +73,9 @@ export function createCompanyMail(config: AppConfig, database: Database, connect
     logRelayRefusal(route === 'list' ? 'subscribers/send' : 'mail', reply, cause);
     if (reply.status === 429) {
       const until = now + Math.max(1, reply.retryAfterSeconds ?? 3600) * 1000;
-      if (until - now <= 60 * minute) await store.holdRoute(route, until, 'company-mail-limit');
+      // This person's own limit holds only them. The company's, the owner's or the platform's holds the route.
+      if (reply.limit === 'person') throw wait('company-mail-limit', until);
+      if (reply.limit || until - now <= 60 * minute) await store.holdRoute(route, until, 'company-mail-limit');
       else await store.countLongLimit(route, until, 'company-mail-limit');
       throw wait('company-mail-limit', until);
     }
@@ -94,10 +99,9 @@ export function createCompanyMail(config: AppConfig, database: Database, connect
 
   async function accepted(route: CompanyMailRoute, request: DeliveryRequest, messageId: string | undefined): Promise<ProviderHandoff> {
     const now = Date.now();
-    // Everyone on the list shares one relay id per key, so only an outside id names one person's message.
-    await store.acceptSend(request.recipientStepId, route === 'outside' ? messageId : undefined, now);
+    await store.acceptSend(request.recipientStepId, messageId, now);
     await store.clearHold(route);
-    return { providerMessageId: route === 'outside' ? messageId ?? '' : '', disposition: 'accepted', providerAcceptedAt: new Date(now) };
+    return { providerMessageId: messageId ?? '', disposition: 'accepted', providerAcceptedAt: new Date(now) };
   }
 
   /** An earlier attempt may have been taken. The same key on the same route is the only request allowed to follow it. */

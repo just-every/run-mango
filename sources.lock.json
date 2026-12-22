@@ -5192,19 +5192,19 @@
       "executable": false
     },
     "src/core/features/company-mail/relay-state.ts": {
-      "sha256": "7b0f83e884d3b3ca76cf81fada300119e2e0540eb6789ae39054437a52d118d5",
+      "sha256": "802a3ffd7843d56c545490ba5308d662c7269ff3d3d5f23e1f0ac27cbdaffd4d",
       "executable": false
     },
     "src/core/features/company-mail/sender.ts": {
-      "sha256": "6037d7a381dfd445a872db59fc45d34c435587395ed0ee4b21b9eb8c983f1f51",
+      "sha256": "cf540c1a1d47eb9e6ddb39086b3bc0d3f9ce43529b145df664fe1345d5e6bf9c",
       "executable": false
     },
     "src/core/features/company-mail/store.ts": {
-      "sha256": "d0542b7374ee6deacde40fe12f067e01b58656776aee7e9fbaf210cfe3331382",
+      "sha256": "f2d5042b1db6c07ec37294f9480ad04cc64e92fa41c7bc66d242ca349434818b",
       "executable": false
     },
     "src/core/features/company-mail/sync.ts": {
-      "sha256": "dc3dc4fbcff359cf41b67bcb6904635673641128a7d9ff041a024ad2a9e83dc2",
+      "sha256": "f7fc672f4b09f584fadf415ffac1e1f2c213ba746283b76828b76ab5aa751803",
       "executable": false
     },
     "src/core/features/company-mail/waiting.ts": {
@@ -7196,7 +7196,7 @@
       "executable": false
     },
     "src/core/platform/adapters/rer-company-mail.ts": {
-      "sha256": "86f0723db362ab88de266147e26e9a069e7f14f77064c56babff9f7008a03bb4",
+      "sha256": "9502003a16e15880c6cad0fabe8e20402760f25291320fc4058ee570a84cc286",
       "executable": false
     },
     "src/core/platform/adapters/rer-subscribers.ts": {

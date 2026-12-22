@@ -86,13 +86,15 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
         WHERE a.channel_status='subscribed' AND COALESCE(m.opt_out_checked_at,0)<? ORDER BY COALESCE(m.opt_out_checked_at,0) LIMIT ?`)
         .bind(staleBefore, limit).all<{ email: string }>()).results.map(row => row.email);
     },
-    async saveOptOutAnswer(asked: string[], optedOut: string[], now: number) {
+    async saveOptOutAnswer(asked: string[], optedOut: string[], now: number, at: Record<string, number> = {}) {
       await db.batch([
         db.prepare(`INSERT INTO company_mail_addresses(address_id,opt_out_checked_at) SELECT id,? FROM contact_email_addresses
           WHERE email IN (SELECT value FROM json_each(?)) ON CONFLICT(address_id) DO UPDATE SET opt_out_checked_at=excluded.opt_out_checked_at`)
           .bind(now, JSON.stringify(asked)),
-        db.prepare(`UPDATE company_mail_addresses SET opt_out_seen_at=COALESCE(opt_out_seen_at,?) WHERE address_id IN
-          (SELECT id FROM contact_email_addresses WHERE email IN (SELECT value FROM json_each(?)))`).bind(now, JSON.stringify(optedOut)),
+        // The relay's own time, so a sign-up made after the stop is not ended by it.
+        db.prepare(`UPDATE company_mail_addresses SET opt_out_seen_at=COALESCE(opt_out_seen_at,stop.at) FROM
+          (SELECT a.id,s.value->>'at' AS at FROM json_each(?) s JOIN contact_email_addresses a ON a.email=s.value->>'email') stop
+          WHERE address_id=stop.id`).bind(JSON.stringify(optedOut.map(email => ({ email, at: at[email] ?? now })))),
       ]);
     },
     /** Opt-outs the relay reported that Mango has not recorded yet. */

@@ -5,8 +5,12 @@ import { relaySubscriberList, relaySubscriberStatus, type RelaySubscriberConfig 
 export type CompanyMailRoute = 'outside' | 'list';
 export type RelayOutcome = 'accepted' | 'handed_on' | 'refused' | 'unconfirmed';
 export type RelayMessage = { to: string; subject: string; text: string; html?: string; messageKey: string; replyTo?: string };
-export type RelayReply = { status: number; code?: string; reason?: string; messageId?: string; retryAfterSeconds?: number };
-export type OutsideStatus = { outside: 'on' | 'off'; optedOut: string[]; sends: Array<{ messageId: string; outcome: RelayOutcome; reason?: string }> };
+export type RelayReply = { status: number; code?: string; reason?: string; messageId?: string; retryAfterSeconds?: number;
+  /** Whose limit a 429 was; an older relay does not say. */
+  limit?: string; replyToIgnored?: boolean };
+export type OutsideStatus = { outside: 'on' | 'off'; optedOut: string[];
+  /** When each last said stop, where the relay has a time. */
+  optedOutAt: Record<string, number>; sends: Array<{ messageId: string; outcome: RelayOutcome; reason?: string }> };
 
 export const emailsPerCall = 1000, messagesPerCall = 100;
 /** The relay's own bounds on one message. */
@@ -47,8 +51,9 @@ export function createRelayClient(config: RelaySubscriberConfig) {
       const asked = new Set(emails), sent = new Set(messageIds);
       return { outside: body.outside,
         optedOut: Array.isArray(body.opted_out) ? body.opted_out.filter((email): email is string => asked.has(email as string)) : [],
-        sends: Array.isArray(body.sends) ? body.sends.flatMap(item => sent.has(item?.messageId) && outcomes.includes(item?.outcome)
-          ? [{ messageId: item.messageId as string, outcome: item.outcome as RelayOutcome, ...(word(item.reason) ? { reason: word(item.reason) } : {}) }] : []) : [] };
+        optedOutAt: Object.fromEntries(Array.isArray(body.opt_outs) ? body.opt_outs.flatMap(item => asked.has(item?.email) && Number.isFinite(Date.parse(item.at)) ? [[item.email, Date.parse(item.at)]] : []) : []),
+        sends: Array.isArray(body.sends) ? body.sends.flatMap(item => sent.has(item?.sendId ?? item?.messageId) && outcomes.includes(item?.outcome)
+          ? [{ messageId: (item.sendId ?? item.messageId) as string, outcome: item.outcome as RelayOutcome, ...(word(item.reason) ? { reason: word(item.reason) } : {}) }] : []) : [] };
     },
     /** People who told Mango to stop. Works while the switch is off. */
     async giveOptOuts(emails: string[]) { await call('outside/opt-outs', { emails }); },
@@ -62,10 +67,12 @@ export function createRelayClient(config: RelaySubscriberConfig) {
     /** Throws only when no answer arrived, which leaves the outcome unknown. */
     async send(route: CompanyMailRoute, message: RelayMessage): Promise<RelayReply> {
       const { to, subject, text, html, messageKey, replyTo } = message;
-      const content = { to, subject, text, ...(html ? { html } : {}), messageKey };
+      const content = { to, subject, text, ...(html ? { html } : {}), messageKey, ...(replyTo ? { replyTo } : {}) };
       const answer = route === 'list' ? await post(config, door(config, 'subscribers/send'), { ...content, list: relaySubscriberList })
-        : await post(config, new URL(config.relayUrl), { ...content, ...(replyTo ? { replyTo } : {}) });
-      return { status: answer.status, code: answer.code, reason: answer.reason, messageId: messageIdentity(answer.body?.messageId),
+        : await post(config, new URL(config.relayUrl), content);
+      return { status: answer.status, code: answer.code, reason: answer.reason,
+        // Everyone on the list shares one messageId per key, so a list mail is known by its sendId.
+        messageId: messageIdentity(route === 'list' ? answer.body?.sendId : answer.body?.messageId), limit: word(answer.body?.limit), replyToIgnored: answer.body?.replyToIgnored === true,
         ...(answer.retryAfterSeconds ? { retryAfterSeconds: answer.retryAfterSeconds } : {}) };
     },
   };

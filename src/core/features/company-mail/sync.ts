@@ -52,7 +52,7 @@ export async function syncCompanyMail(runtime: Pick<LifecycleRuntime, 'platform'
         await repository.recordProviderFact(send.id, 'rer', { identity: `rer:${send.id}:refused`, providerMessageId: send.messageId, kind: 'failed',
           occurredAt: at, payloadDigest: await sha256(JSON.stringify([send.messageId, detail])), detail }, at);
         await repository.noteRefusedAfterAcceptance(send.id, result.reason ?? 'relay-refused', at);
-        if (result.reason === 'business_mail_recipient_opted_out') {
+        if (result.reason === 'business_mail_recipient_opted_out' || result.reason === 'subscriber_unsubscribed') {
           const envelope = await repository.getDeliveryEnvelope(send.id);
           const email = envelope?.recipient.destination;
           if (email) await store.saveOptOutAnswer([email], [email], at.getTime());

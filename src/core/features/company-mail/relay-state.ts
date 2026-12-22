@@ -12,7 +12,7 @@ export function createRelayState(database: Pick<Database, '$client'>, relay: Rel
   async function ask(emails: string[], messageIds: string[] = []) {
     const answer = await relay.outsideStatus(emails, messageIds), now = Date.now();
     await store.saveSwitch(answer.outside, now);
-    if (emails.length) await store.saveOptOutAnswer(emails, answer.optedOut, now);
+    if (emails.length) await store.saveOptOutAnswer(emails, answer.optedOut, now, answer.optedOutAt);
     return answer;
   }
   return {
