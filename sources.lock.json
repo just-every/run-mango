@@ -1860,7 +1860,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "3b81e57694a2d7c3010b3a0898263b8526afe58a1b62e00878464918edcb4ebc",
+      "sha256": "ddbfdc3bc036c58305ee3d4967670b98cd40a447ca02a35ac4180b9915e35d32",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {

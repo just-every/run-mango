@@ -441,7 +441,7 @@ Released in v0.5.44 with two migrations. `0134_company_mail.sql` adds the
 `0136_merged_paid_subscriptions.sql` returns a paid plan left behind by an
 earlier merge to the contact that exists now. It adds one trigger that does
 the same when a restore completes, and can run again without effect. A backup
-from .43 or earlier restores into .44 with its paid plans repaired.
+that .43 can restore also restores into .44, with its paid plans repaired.
 
 Follow [Recovery for v0.5.44](#recovery-for-v0544) first. Never drop the
 tables to undo. **Before the switch let every campaign that goes through
