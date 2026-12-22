@@ -61,7 +61,7 @@ function covered(loads: LoadRow[], from: number, to: number, newest: number | nu
 }
 
 const proposalColumns = `p.id,p.agent_id agentId,p.agent_name agent,p.ref,p.kind,p.subject,p.words,p.audience,p.campaign_id campaignId,p.would_from "from",p.would_to "to",
-  p.counted,p.stated_people stated,p.note,p.recorded_at recordedAt,count(w.address_id) people,max((SELECT max(o.created_at) FROM contact_email_addresses o WHERE o.contact_id=a.contact_id)) newest`
+  p.counted,p.stated_people stated,p.note,p.recorded_at recordedAt,count(DISTINCT a.contact_id) people,max((SELECT max(o.created_at) FROM contact_email_addresses o WHERE o.contact_id=a.contact_id)) newest`
 const loadColumns = `l.id,l.source,l.file_name fileName,l.loaded_by loadedBy,l.archive_id archiveId,l.from_at "from",l.to_at "to",l.complete,l.rows_read read,l.rows_kept kept,
   l.rows_repeated repeated,l.rows_bad bad,l.not_in_mango notInMango,l.report_json report,l.loaded_at loadedAt,(l.archive_id IS NOT NULL AND a.state IS NOT 'applied') undone`
 
@@ -102,7 +102,7 @@ export async function switchOnReport(db: D1Database, days: number, now: number) 
       : !covered(loaded.filter(load => !load.bad), row.from - nearMs, row.to + nearMs, newest) ? ['Some loaded rows could not be read.'] : []
     if (found?.possible) reasons.push('Some matching rows do not say whether the message was sent.')
     const matches = hitRows.filter(hit => hit.level === 'message' && hit.proposal_id === row.id)
-    for (const hit of matches) collidedMessages.add(sendKey(hit))
+    for (const hit of matches) if (hit.people) collidedMessages.add(sendKey(hit))
     return { ...row, people: counted ? row.people : row.stated, counted: Boolean(counted), collision: {
       state: found?.people ? 'overlap' as const : reasons.length ? 'unknown' as const : 'clear' as const,
       people: found?.people ?? 0, possible: found?.possible ?? 0, reasons,

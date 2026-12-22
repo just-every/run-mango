@@ -137,7 +137,7 @@ export const switchOnLoad = (desk: () => NewsletterDesk) => defineTool({
       from: text(40, 'Start of the time these rows cover, inclusive, with its zone.'),
       to: text(40, 'End of the time these rows cover, exclusive, with its zone. The next load can start here.'),
       complete: { type: 'boolean', description: 'True only if nothing else was sent outside Mango between from and to.' },
-      rows: { type: 'array', minItems: 1, maxItems: rowsMax, description: 'Rows are checked one by one. A bad row never stops the others.', items: { type: 'object', additionalProperties: false, properties: {
+      rows: { type: 'array', minItems: 1, maxItems: rowsMax, description: 'Rows are checked one by one. A bad address or time never stops the other rows, but a field not listed here refuses the whole call.', items: { type: 'object', additionalProperties: false, properties: {
         to: { type: 'string', maxLength: 1000, description: 'The recipient’s email address.' },
         sent_at: { type: 'string', maxLength: 100, description: 'When it was sent, with its zone.' },
         subject: { type: 'string', maxLength: 1000 },
