@@ -3,6 +3,7 @@ import {writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {runtime,rule,importContacts,createCampaign,recordedMergeContact} from './runtime';
 import {rows} from '../approval-binding/native';
+import {mergeRecordsJourney} from './merge-records';
 
 
 
@@ -70,6 +71,7 @@ export const walk0 = async()=>{
         for(const alias of [merged.email,merged.phone])expect((await h.json(`/api/contacts/search?address=${encodeURIComponent(alias)}`)).contacts.map((contact:any)=>contact.id),label).toEqual([survivor.id]);
       }
     });
+    await test.step('A paid plan, referrals, tags and requests follow the survivor',()=>mergeRecordsJourney(h));
     const pair=await importContacts(h,['subscribed','subscribed'],'merge-links');
     const [survivor,merged]=pair;
     const unsubscribe=await h.f.services.audienceService.issueUnsubscribeToken(merged.id,'email');
