@@ -342,13 +342,35 @@ function of the refusal's fields. `new ToolRefusal(code, message, details)` requ
 record and replaces the table's; `details.next` replaces the table's `next` for that one refusal. Generic seed codes
 `not_found`, `forbidden`, `conflict` and the `invalid_*` family have door entries already.
 
+### Arguments
+
+`invalid_arguments` names up to six places to correct in one answer. Each entry in `problems` has the `field`, as a
+path such as `copy.offer.href` or `items[2].id`, a `reason` (`missing` or `invalid`) and `expected`, which completes
+"must be ...". `field` and `reason` repeat the first one, and `more_problems: true` says there are others. Values are
+never repeated. For `anyOf` and `oneOf` the answer lists the forms the schema allows. It goes into one of them only
+when the value's type or a fixed field such as `kind` rules out the rest.
+
+An argument the tool does not declare never reaches the tool. The caller is told in the same answer:
+
+- A new write is refused with `undeclared_arguments`, after policy and before any effect or approval request.
+  `arguments` names what to correct and `accepts` lists what the tool takes. The same idempotency key still works.
+- A read, a saved answer and an embedded call that continues an admitted operation go ahead with a notice. It is in
+  `_notice` in the structured result, which some clients show their model instead of the text, and in
+  `_meta["com.runeditrun/notice"]`. `tools/list` publishes `_notice` as an optional string for tools whose output
+  schema is closed. When a schema has no room for it, the notice is a second text item. A held read carries it with the
+  approval request, and embedded `invoke` returns it as `notice`.
+
+The caller chose those names, so an answer repeats at most eight, and only plain identifiers of up to 64 characters. It
+counts the rest. The audit row keeps every name in `ignored_arguments`. Arguments get this detail only after access,
+Pause, Stop and an unavailable policy have been answered.
+
 The tool error metadata keeps the bare code and fields:
 
 ```json
 {"_meta":{"com.runeditrun/error":{"code":"policy_unset"}}}
 ```
 
-Stable tool refusal codes are `policy_unset` (with `unanswered` and `setup_url`), `policy_unavailable`, `policy_blocked` (class, rule and revision), `approval_required` (legacy clients), `approval_rejected`, `approval_expired`, `approval_executing`, `approval_uncertain`, `approval_unbound`, `approval_authority_lost`, `approval_evidence_changed`, `self_escalation`, `agents_paused`, `idempotency_key_required`, `idempotency_conflict`, `revision_conflict` (with `current_revision`), `invalid_arguments` and `output_invalid`. Native `ToolRefusal` codes pass through unchanged, with their message. `agents_paused` carries `paused_by` (`business` or `local`) and `resume_url`; tool refusals for `policy_unavailable` carry `expired_at`; `policy_blocked` also carries `setup_url`; `rate_limited` carries `retry_after` and `limit`. Person, local policy and adoption JSON refusals use `{ "code": "..." }`.
+Stable tool refusal codes are `policy_unset` (with `unanswered` and `setup_url`), `policy_unavailable`, `policy_blocked` (class, rule and revision), `approval_required` (legacy clients), `approval_rejected`, `approval_expired`, `approval_executing`, `approval_uncertain`, `approval_unbound`, `approval_authority_lost`, `approval_evidence_changed`, `self_escalation`, `agents_paused`, `idempotency_key_required`, `idempotency_conflict`, `revision_conflict` (with `current_revision`), `invalid_arguments`, `undeclared_arguments` and `output_invalid`. Native `ToolRefusal` codes pass through unchanged, with their message. `agents_paused` carries `paused_by` (`business` or `local`) and `resume_url`; tool refusals for `policy_unavailable` carry `expired_at`; `policy_blocked` also carries `setup_url`; `rate_limited` carries `retry_after` and `limit`. Person, local policy and adoption JSON refusals use `{ "code": "..." }`.
 Local policy returns `policy_document_invalid` with `path`, `policy_incomplete` with `problems`, or `policy_managed_by_business`.
 
 Provider spend caps are **not enforced**. Standalone saves containing

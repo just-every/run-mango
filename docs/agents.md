@@ -1664,12 +1664,14 @@ evidence. Never reapprove, replay or recreate that send.
    - Include `tracking_enabled: true` with content to propose tracking link
      clicks. New issues default to off. Omitting it preserves an edit's saved
      choice. Check the returned value in the draft and review.
-   - Pass the chosen `audience_id`. Mango copies a saved segment's conditions
-     into the draft. Changes to the saved segment do not change those conditions.
+   - Pass the chosen `audience_id`. For a segment you or another agent made,
+     also pass the `segment_revision` you inspected with `mango.segments.preview`.
+     Mango copies a saved segment's conditions into the draft. Changes to the saved segment do not change those conditions.
      Without an audience choice, an existing draft keeps its audience and a
      new one starts with newsletter subscribers.
    - To select an audience for an existing issue without changing its content
-     or timing, pass just the `campaign_id` and `audience_id`.
+     or timing, pass just the `campaign_id` and `audience_id`, with
+     `segment_revision` for an agent's segment.
    - To propose a send time, give `send_at` as `YYYY-MM-DDTHH:MM` in the
      newsletter's time zone and `why_this_time`. Saving a time leaves the
      issue in draft.
@@ -1740,3 +1742,12 @@ The owner also handles common first-send blockers.
 
 An argument refusal can name the field to fix, for example
 `{"code":"invalid_arguments","field":"send_at","reason":"invalid"}`.
+It lists up to six wrong fields at once in `problems`, each with what it
+`expected`, so correct them together.
+
+A new write with a field the tool does not have is refused with
+`undeclared_arguments` before anything runs. `arguments` names the extra
+fields and `accepts` lists the ones the tool takes. Send what you meant
+under one of those names, or leave it out, and call again with the same
+`idempotency_key`. Reads still answer, and so does repeating a write that
+already ran. The extra field had no effect there, and `_notice` says so.

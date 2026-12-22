@@ -1,3 +1,4 @@
+import { marketingOccurrenceSql, unresolvedHandoff } from '../lifecycle/marketing-history'
 import { marketingFrequencyWindowMs } from '../lifecycle/policies'
 import { archivesWithCopies } from './loads'
 
@@ -18,8 +19,9 @@ const outside = (since: string) => `live AS (
         WHEN max(outcome='rejected') AND NOT max(outcome='accepted') THEN 'rejected' ELSE 'unknown' END outcome
     FROM live GROUP BY row_key),
   sent AS (SELECT c.*,m.campaign,m.subject,l.source FROM copies c JOIN switchon_messages m ON m.id=c.message_id JOIN switchon_loads l ON l.id=m.load_id)`
-const ownTime = 'COALESCE(r.handed_off_at,r.provider_accepted_at,r.delivered_at,r.handoff_started_at)'
-const ownWent = "(r.provider_accepted_at IS NOT NULL OR r.delivered_at IS NOT NULL OR r.transport_disposition='handoff-unknown')"
+const ownTime = `COALESCE(${marketingOccurrenceSql},r.handoff_started_at,r.first_attempt_at,r.scheduled_at)`
+// What the 24-hour limit counts, so a send it treats as unresolved is never left out of a comparison.
+const ownWent = `(${marketingOccurrenceSql} IS NOT NULL OR (${unresolvedHandoff}))`
 const ownOutcome = "CASE WHEN r.provider_accepted_at IS NOT NULL OR r.delivered_at IS NOT NULL THEN 'accepted' ELSE 'unknown' END"
 // A person can hold several addresses.
 const hits = `hits AS MATERIALIZED (
@@ -41,7 +43,7 @@ type Group = { source: string; campaign: string; subject: string; first: number;
 type ProposalRow = { id: string; agentId: string; agent: string; ref: string; kind: 'issue' | 'welcome'; subject: string; words: string; audience: string; campaignId: string | null
   from: number; to: number; counted: number; stated: number | null; note: string; recordedAt: number; people: number; newest: number | null }
 type LoadRow = { id: string; source: string; fileName: string; loadedBy: string; archiveId: string | null; from: number | null; to: number | null; complete: number
-  read: number; kept: number; repeated: number; bad: number; notInMango: number; report: string; loadedAt: number; undone: number }
+  read: number; kept: number; repeated: number; bad: number; notInMango: number; report: string; loadedAt: number; undone: number; erasedSince: number }
 
 const gap = 'The loads do not hold everything sent in the day either side of this.'
 const messageKey = (row: { source: string; campaign: string; subject: string }) => JSON.stringify([row.source, row.campaign || row.subject])
@@ -51,8 +53,8 @@ const sendKey = (row: { source: string; campaign: string; subject: string; first
 function covered(loads: LoadRow[], from: number, to: number, newest: number | null) {
   let reached = from
   const spans = loads.filter(load => load.complete && load.from !== null && load.to !== null
-    // A person added after the load was only counted as a stranger in it.
-    && (!load.notInMango || newest === null || load.loadedAt >= newest)).sort((a, b) => a.from! - b.from!)
+    // A person added after the load was only counted as a stranger in it. One erased since and back again lost their link to it.
+    && (!load.notInMango && !load.erasedSince || newest === null || load.loadedAt >= newest)).sort((a, b) => a.from! - b.from!)
   for (const load of spans) if (load.from! <= reached) reached = Math.max(reached, load.to!)
   return reached >= to
 }
@@ -60,7 +62,8 @@ function covered(loads: LoadRow[], from: number, to: number, newest: number | nu
 const proposalColumns = `p.id,p.agent_id agentId,p.agent_name agent,p.ref,p.kind,p.subject,p.words,p.audience,p.campaign_id campaignId,p.would_from "from",p.would_to "to",
   p.counted,p.stated_people stated,p.note,p.recorded_at recordedAt,count(DISTINCT a.contact_id) people,max((SELECT max(o.created_at) FROM contact_email_addresses o WHERE o.contact_id=a.contact_id)) newest`
 const loadColumns = `l.id,l.source,l.file_name fileName,l.loaded_by loadedBy,l.archive_id archiveId,l.from_at "from",l.to_at "to",l.complete,l.rows_read read,l.rows_kept kept,
-  l.rows_repeated repeated,l.rows_bad bad,l.not_in_mango notInMango,l.report_json report,l.loaded_at loadedAt,(l.archive_id IS NOT NULL AND a.state IS NOT 'applied') undone`
+  l.rows_repeated repeated,l.rows_bad bad,l.not_in_mango notInMango,l.report_json report,l.loaded_at loadedAt,(l.archive_id IS NOT NULL AND a.state IS NOT 'applied') undone,
+  EXISTS(SELECT 1 FROM lifecycle_audit_entries WHERE entity_type='contact' AND action='erased' AND occurred_at>=l.loaded_at) erasedSince`
 
 export async function switchOnReport(db: D1Database, days: number, now: number) {
   const from = now - days * day, span = [from, now + 1]
@@ -116,12 +119,13 @@ export async function switchOnReport(db: D1Database, days: number, now: number) 
     days, from, asOf: now,
     totals: {
       proposed: { messages: proposals.length, copies: sum(proposals, row => row.people ?? 0), uncounted: proposals.filter(row => row.people === null).length },
-      outside: { loaded: loaded.length > 0, messages: messages(outsideSends), sent: sum(outsideSends, row => row.sent), refused: sum(outsideSends, row => row.refused), unknown: sum(outsideSends, row => row.unknown) },
+      // A load for other dates says nothing about this period.
+      outside: { loaded: outsideSends.length > 0 || loaded.some(load => load.complete && load.to !== null && load.to > from), messages: messages(outsideSends), sent: sum(outsideSends, row => row.sent), refused: sum(outsideSends, row => row.refused), unknown: sum(outsideSends, row => row.unknown) },
       mango: { messages: new Set(mango.map(row => row.campaignId)).size, sent: sum(mango, row => row.sent), unknown: sum(mango, row => row.unknown) },
       collisions: { state: total.people ? 'overlap' as const : !proposals.length ? 'none-recorded' as const : unknown ? 'unknown' as const : 'clear' as const, people: total.people, atLeast: unknown },
     },
     proposals, outside: outsideSends, mango,
-    loads: loads.map(({ report, complete, undone, loadedBy, ...load }) => ({ ...load, complete: Boolean(complete), undone: Boolean(undone), byManager: loadedBy.startsWith('agent:'),
+    loads: loads.map(({ report, complete, undone, loadedBy, erasedSince: _erased, ...load }) => ({ ...load, complete: Boolean(complete), undone: Boolean(undone), byManager: loadedBy.startsWith('agent:'),
       ...JSON.parse(report) as { bad: Array<{ reason: string; count: number; rows: number[] }>; notes: string[] }, badRows: load.bad })),
     archives: await archivesWithCopies(db),
     needs: [

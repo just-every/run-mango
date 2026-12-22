@@ -3,7 +3,7 @@ import { businessHold, checkApproval, checkRead, type ApprovalExecution } from '
 import { businessRunning } from './business-state.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS, captureFence } from './erasure.ts'
-import type { ClassAndFacts, CallResult, NativeTarget, Principal, Runtime, ToolContext, ToolDefinition, UndoContext, ApprovalDisplaySummary } from './types.ts'
+import type { ClassAndFacts, CallResult, FixedRead, NativeTarget, Principal, Runtime, ToolContext, ToolDefinition, UndoContext, ApprovalDisplaySummary } from './types.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
 import { refused } from './answers.ts'
@@ -38,6 +38,16 @@ export async function classify(tool: ToolDefinition, args: Record<string, unknow
 }
 export const digest = async (value: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(value)))), byte => byte.toString(16).padStart(2, '0')).join('')
 export const sameFacts = (a: ClassAndFacts[], b: ClassAndFacts[]) => canonical([...a].sort((x, y) => x.class.localeCompare(y.class))) === canonical([...b].sort((x, y) => x.class.localeCompare(y.class)))
+
+/** Bind seed evidence to the effective reader. A poll may have a wider
+ * credential, but the read still uses only the original scopes. */
+export async function readBinding(tool: ToolDefinition, ctx: ToolContext, target: NativeTarget | null | undefined, proof?: FixedRead) {
+  if (!proof || !target || !tool.readOnly || ctx.door !== 'mcp' || !ctx.consent ||
+      !(Number.isSafeInteger(proof.revision) || typeof proof.revision === 'string' && proof.revision.trim()) ||
+      typeof proof.snapshot !== 'string' || !/^[a-f0-9]{64}$/.test(proof.snapshot)) throw refused('approval_evidence_changed')
+  return digest([ctx.seed, ctx.origin, tool.name, tool.scope, target, ctx.person.id, ctx.person.email, ctx.person.role,
+    ctx.agent.id, ctx.agent.specialist, ctx.clientId ?? null, ctx.consent, [...ctx.scopes].sort(), proof.revision, proof.snapshot])
+}
 /** A Business-admitted principal ends with the Business that admitted it, wherever its call was held. */
 export const businessEnded = async (rt: Runtime, principal: Pick<Principal, 'source'>) => principal.source === 'business' && !await businessRunning(rt.options.people)
 export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Principal | null> {
@@ -71,9 +81,14 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     if (confirmRead) await confirmRead()
     else if (execution) await checkApproval(rt, execution)
     if (execution) execution.dispatched = true
+    const fixed = execution?.saved.evidence.fixedRead ? execution : undefined
+    const approvedReadId = fixed?.reread ? fixed.readExecutionId : usageId
+    if (fixed && !approvedReadId) throw refused('approval_evidence_changed')
     const run = (context: ToolContext) => runWithBearer(rt, principal, tool, args, context, execution?.saved.businessAuthority)
     const value = execution && !tool.readOnly && businessHold(execution.saved)
-      ? await runApprovedMutation(rt, execution, ctx, run) : await run(ctx).finally(confirmRead)
+      ? await runApprovedMutation(rt, execution, ctx, run)
+      : await run(fixed ? Object.freeze({ ...ctx, approvedReadId }) : ctx).finally(confirmRead)
+    if (fixed && await readBinding(tool, ctx, fixed.saved.summary.nativeTarget, value.fixedRead) !== fixed.saved.evidence.fixedRead) throw refused('approval_evidence_changed')
     if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
     return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted }, effects, undo: value.undo, confirmRead }
   } catch (cause) {

@@ -7,7 +7,7 @@ type Proposal = SwitchOnReport['proposals'][number]
 
 function Collision({ collision }: Pick<Proposal, 'collision'>) {
   const formatDate = useDateFormatter()
-  if (collision.state === 'clear') return <p className="audience-import-status audience-import-status--good">Nobody written to twice</p>
+  if (collision.state === 'clear') return <p className="audience-import-status audience-import-status--good">Nobody written to twice within a day</p>
   return <div className="switch-on-collision">
     <p className={`audience-import-status audience-import-status--${collision.state === 'overlap' ? 'alert' : 'pending'}`}>{collision.state === 'overlap' ? 'Collision' : 'Collisions unknown'}</p>
     {collision.state === 'overlap' ? <p>{count(collision.people, 'person', 'people')} would have been written to twice.</p> : null}

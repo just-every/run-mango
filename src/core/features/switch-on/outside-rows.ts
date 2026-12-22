@@ -3,7 +3,9 @@ import { csvRowError, parseCsv } from '../audience/csv'
 
 export type Outcome = 'accepted' | 'rejected' | 'unknown'
 export type OutsideRow = { email: string; at: number; campaign: string; subject: string; outcome: Outcome; copy: string }
-export type OutsideFile = { rows: OutsideRow[]; read: number; repeated: number; bad: Map<string, number[]>; notes: string[] }
+export type OutsideFile = { rows: OutsideRow[]; read: number; repeated: number; bad: Map<string, number[]>; notes: string[]
+  /** The file shows copies it does not hold a row for, so it can never be every send. */
+  partial?: boolean }
 /** The whole file cannot be read as past sends, so nothing is saved. */
 export class OutsideFileRefused extends Error {}
 
@@ -134,7 +136,10 @@ export function readOutsideCsv(text: string, options: { offset?: string; now: nu
   if (!found.has('to') || !found.has('sent_at')) throw new OutsideFileRefused('The file needs an email column and a sent_at column. It can also have subject, campaign, status and id.')
   const file = readOutsideRows(parsed.map(row => row[csvRowError] ?? Object.fromEntries([...names].map(([header, field]) => [field, row[header]]))),
     { ...options, firstRow: 2, hasStatus: found.has('status') })
-  if (parsed.some(row => ['cc', 'bcc'].some(name => line(row[headers.get(name) ?? ''])))) file.notes.push('Addresses in a cc or bcc column were not read. Give each person a row.')
+  if (parsed.some(row => ['cc', 'bcc'].some(name => line(row[headers.get(name) ?? ''])))) {
+    file.partial = true
+    file.notes.push('Addresses in a cc or bcc column were not read, so this load does not count as complete. Give each person a row.')
+  }
   if (file.bad.size && /\n\r?\n|\r\r/.test(text.trimEnd())) file.notes.push('Blank lines are left out of the row numbers.')
   return file
 }
@@ -149,6 +154,9 @@ export function readNewsletterCopies(text: string, options: { now: number }) {
   const file = readOutsideRows(copies.map((copy: unknown) => !Array.isArray(copy) || copy.length !== 5 ? 'Row is not a newsletter copy'
     : copy[1] !== 'email' ? 'Not an email' : { id: `${source}:${campaign}:${copy[0]}`, to: copy[2], sent_at: copy[3], status: copy[4], campaign }),
   { ...options, firstRow: 1, hasStatus: true })
-  if (expected !== file.rows.length) file.notes.push(`The report expects ${Number(expected) || 0} copies and holds ${file.rows.length}.`)
+  if (expected !== file.rows.length) {
+    file.partial = true
+    file.notes.push(`The report expects ${Number(expected) || 0} copies and holds ${file.rows.length}.`)
+  }
   return file
 }

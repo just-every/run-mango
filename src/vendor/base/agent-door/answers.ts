@@ -1,4 +1,5 @@
 import { ToolRefusal } from './errors.ts'
+import type { SchemaProblem } from './types.ts'
 
 /** What a refused or held call tells the agent: what happened, and the call, field or time that moves it on. */
 export interface DoorAnswer { message: string; next: string }
@@ -7,6 +8,14 @@ export type AnswerEntry = DoorAnswer | ((fields: Record<string, unknown> & { ori
 
 const list = (value: unknown) => Array.isArray(value) ? value.map(String).join(', ') : String(value ?? '')
 const classes = (value: unknown) => `the ${list(value)} ${Array.isArray(value) && value.length !== 1 ? 'classes' : 'class'}`
+// `problems`, `arguments` and `more` come from arguments.ts. A seed refusing with the same code may send only its own fields.
+const corrections = (value: unknown, more?: unknown) => Array.isArray(value) ? [...(value as SchemaProblem[]).map(({ field, reason, expected }) =>
+  `${field || 'The arguments'} ${reason === 'missing' ? 'is missing; it ' : ''}must be ${expected}.`), ...(more ? ['There are more problems after these.'] : [])].join(' ') : ''
+const undeclared = (f: Record<string, unknown>) => {
+  const names = Array.isArray(f.arguments) ? f.arguments : [], more = Number(f.more ?? 0)
+  return { names: `${list(names)}${more ? `${names.length ? ' and ' : ''}${more} ${names.length ? 'more' : more === 1 ? 'unlisted name' : 'unlisted names'}` : ''}`,
+    takes: !Array.isArray(f.accepts) ? '' : f.accepts.length ? ` It takes ${list(f.accepts)}.` : ' It takes no arguments.' }
+}
 const agentsPage = (origin: unknown) => `${origin ?? ''}/agents`
 const stopForOwner = (origin: unknown) => `Stop calling tools here. Ask the owner to check any unresolved earlier action in ${agentsPage(origin)} and the native record. Do not repeat the action.`
 
@@ -98,13 +107,17 @@ export const doorAnswers = {
   capability_not_declared: f => ({ message: `This app does not offer ${f.capability} through its agent door.`, next: `Work through tools/list and the tools it returns; ${f.capability} is not available here.` }),
   resource_unavailable: { message: 'That resource does not exist here or this agent cannot see it.', next: 'Call resources/templates/list for readable resources, or a list tool for a current URI, then read that.' },
   invalid_arguments: f => ({
-    message: f.field ? `Argument ${f.field} is ${f.reason ?? 'invalid'}.` : f.arguments ? `This tool takes only its declared arguments; ${list(f.arguments)} ${Array.isArray(f.arguments) && f.arguments.length === 1 ? 'is' : 'are'} not among them.` : 'The arguments do not match this tool\'s input schema.',
+    message: corrections(f.problems, f.more_problems) || (f.field ? `Argument ${f.field} is ${f.reason ?? 'invalid'}.`
+      : f.arguments ? `This tool takes only its declared arguments, not ${undeclared(f).names}.${undeclared(f).takes}` : 'The arguments do not match this tool\'s input schema.'),
     next: f.field === 'requestState' ? 'Pass the requestState from this same call\'s own approval_required answer, with the same arguments, or omit it for a new read.'
-      : f.arguments ? `Remove ${list(f.arguments)} for a new call.` : `Check ${f.field ?? 'the arguments'} against the inputSchema in tools/list. Keep the original arguments when checking an earlier request.`,
+      : f.arguments ? `Remove ${undeclared(f).names} for a new call.` : f.problems ? 'Correct this and call again. This attempt changed nothing. Keep the original arguments when checking an earlier request.'
+      : `Check ${f.field ?? 'the arguments'} against the inputSchema in tools/list. Keep the original arguments when checking an earlier request.`,
   }),
-  undeclared_arguments: f => ({ message: `This tool takes only its declared arguments. It does not accept ${list(f.arguments)}.`, next: `Remove ${list(f.arguments)} for a new call.` }),
-  idempotency_key_required: { message: 'This tool changes data and needs an idempotency_key.',
-    next: `For a new action, choose a unique key of up to 200 characters. ${reconcile}` },
+  undeclared_arguments: f => ({ message: `This tool does not take ${undeclared(f).names}, so the call did not run.${undeclared(f).takes}`,
+    next: `Send what you meant under a name the tool takes, or remove ${undeclared(f).names}, then call again. The same idempotency_key still works.` }),
+  idempotency_key_required: f => ({ message: ['This tool changes data and needs an idempotency_key.',
+    corrections(Array.isArray(f.problems) ? f.problems.filter((problem: SchemaProblem) => problem.field !== 'idempotency_key') : undefined, f.more_problems)].filter(Boolean).join(' '),
+    next: `For a new action, choose a unique key of up to 200 characters. ${reconcile}` }),
   idempotency_conflict: { message: 'These arguments conflict with the supplied idempotency_key.',
     next: reconcile },
   call_in_progress: { message: 'This call cannot confirm a final outcome.',

@@ -8,7 +8,7 @@ export const marketingOccurrenceSql = 'COALESCE(handed_off_at, provider_accepted
 // hide a later lost response. Lookup expiry can leave a failed row with
 // outcome-unconfirmed. Legacy queued rows may retain a start even after
 // cancellation or expiry. A definite transport refusal clears that start.
-const unresolvedHandoff = `${marketingOccurrenceSql} IS NULL AND (
+export const unresolvedHandoff = `${marketingOccurrenceSql} IS NULL AND (
   transport_disposition IN ('handoff-unknown','handed-off','accepted')
   OR (transport_disposition='failed' AND last_error_code='outcome-unconfirmed')
   OR (transport_disposition IN ('queued','skipped') AND handoff_started_at IS NOT NULL)

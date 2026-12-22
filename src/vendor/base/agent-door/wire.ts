@@ -1,7 +1,8 @@
 import { capabilitySet, offers } from './capabilities.mjs'
 import { json } from './errors.ts'
 import { said, type Said } from './explain.ts'
-import type { CallResult, Runtime } from './types.ts'
+import { noticedResult } from './arguments.ts'
+import type { CallResult, Runtime, ToolDefinition } from './types.ts'
 
 export const versions = ['2026-07-28', '2025-11-25', '2025-06-18']
 export interface Rpc { jsonrpc: string; id?: string | number | null; method: string; params?: Record<string, unknown> }
@@ -35,22 +36,26 @@ export function agentDecision({ outcome, decision }: CallResult) {
   if (!decision || outcome === 'done') return decision
   return { ...decision, classes: decision.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action, facts: {} })) }
 }
-export function toolResult(result: CallResult, answer: Said | null, version: string, clientCapabilities: unknown) {
+export function toolResult(result: CallResult, answer: Said | null, version: string, clientCapabilities: unknown, tool?: ToolDefinition) {
   const meta: Record<string, unknown> = { 'com.runeditrun/decision': agentDecision(result) }
   if (result.review) meta['com.runeditrun/review'] = result.review
   if (result.outcome === 'done' && result.receipt) meta['com.runeditrun/receipt'] = result.receipt
   if (result.untrusted) meta['com.runeditrun/untrusted'] = true
+  if (result.notice) meta['com.runeditrun/notice'] = result.notice
+  const notice = result.notice?.message
   if (result.outcome === 'pending' && version === '2026-07-28') {
     meta['com.runeditrun/approval'] = result.approval
     const elicits = (clientCapabilities as { elicitation?: { url?: unknown } } | null)?.elicitation?.url !== undefined
     return { resultType: 'input_required', requestState: result.requestState, _meta: meta,
-      ...(elicits ? { inputRequests: { approval: { method: 'elicitation/create', params: { mode: 'url', url: result.approval!.url, message: answer!.message } } } } : {}) }
+      ...(elicits ? { inputRequests: { approval: { method: 'elicitation/create', params: { mode: 'url', url: result.approval!.url, message: notice ? `${answer!.message} ${notice}` : answer!.message } } } } : {}) }
   }
   const code = result.outcome === 'pending' ? 'approval_required' : result.code
   if (code) meta['com.runeditrun/error'] = { code, ...result.fields, ...(result.outcome === 'pending' ? { approval: result.approval } : {}) }
-  return { resultType: 'complete', ...(result.outcome === 'pending' ? { requestState: result.requestState } : {}), content: [{ type: 'text', text: JSON.stringify(code ? { ...answer, ...result.fields } : result.result ?? null) },
+  const { value, text } = noticedResult(result, tool)
+  return { resultType: 'complete', ...(result.outcome === 'pending' ? { requestState: result.requestState } : {}), content: [{ type: 'text', text: JSON.stringify(code ? { ...answer, ...result.fields, ...(notice ? { notice } : {}) } : value ?? null) },
+    ...(!code && text ? [{ type: 'text', text }] : []),
     ...(!code ? (result.resources ?? []).map(resource => ({ type: 'resource_link', ...resource })) : [])],
-    ...(!code ? { structuredContent: result.result } : {}), isError: !!code, _meta: meta }
+    ...(!code ? { structuredContent: value } : {}), isError: !!code, _meta: meta }
 }
 export function headerName(value: string | null): string | null {
   if (!value?.startsWith('=?base64?')) return value

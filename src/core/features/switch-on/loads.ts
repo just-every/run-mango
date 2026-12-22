@@ -32,7 +32,7 @@ export async function outsideLoad(db: D1Database, salt: string, input: NewLoad, 
     rows_bad: bad.reduce((total, item) => total + item.count, 0), not_in_mango: copies.length - known }
   const statements = [
     db.prepare(`INSERT INTO switchon_loads(id,source,file_name,loaded_by,archive_id,from_at,to_at,complete,rows_read,rows_kept,rows_repeated,rows_bad,not_in_mango,report_json,loaded_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, input.source, input.fileName, input.loadedBy, input.archiveId ?? null, input.from, input.to, input.complete ? 1 : 0,
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, input.source, input.fileName, input.loadedBy, input.archiveId ?? null, input.from, input.to, input.complete && !file.partial ? 1 : 0,
       ...Object.values(counts), JSON.stringify({ bad, notes }), now),
     db.prepare(`INSERT INTO switchon_messages(id,load_id,campaign,subject)
       SELECT json_extract(value,'$.id'),?,json_extract(value,'$.campaign'),json_extract(value,'$.subject') FROM json_each(?)`)

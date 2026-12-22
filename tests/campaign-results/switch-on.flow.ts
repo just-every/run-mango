@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { error, fresh, newsletter } from './agent-newsletter'
+import { commit, error, fresh, newsletter } from './agent-newsletter'
 
 const readers = ['ana', 'ben', 'cam'].map(name => name + '@example.test')
 const write = 'campaigns:write', read = 'campaigns:read'
@@ -23,11 +23,21 @@ export async function switchOn() {
 
     // A proposal with nothing loaded: unknown, never zero.
     const issue = { ref: 'market-day', send_at: at(-5 * day), subject: 'Market day', words: 'Blood oranges this week.', audience_id: 'newsletter', needs_from_owner: ['Say whether the weekly script still runs.'] }
-    expect(await record(issue)).toMatchObject({ people: 3, counted_by: 'mango', sent: 0 })
+    // A field the tool does not have stops the call before it runs, and the same key still works.
+    const key = fresh()
+    const mistaken = await site.call('mango.switchon.record', { ...issue, send_time: issue.send_at, ...key }, write)
+    expect(mistaken.result._meta['com.runeditrun/error']).toMatchObject({ code: 'undeclared_arguments', arguments: ['send_time'], accepts: expect.arrayContaining(['send_at']) })
+    expect((await page()).proposals).toEqual([])
+    expect(await site.tool('mango.switchon.record', { ...issue, ...key }, write)).toMatchObject({ people: 3, counted_by: 'mango', sent: 0 })
     let report = await page()
     expect(report.totals).toMatchObject({ proposed: { messages: 1, copies: 3 }, outside: { loaded: false }, collisions: { state: 'unknown', people: 0 } })
     expect(report.proposals[0]).toMatchObject({ words: 'Blood oranges this week.', collision: { state: 'unknown' } })
     expect(report.needs.map(need => need.text)).toEqual(expect.arrayContaining([issue.needs_from_owner[0], expect.stringContaining('Load a file')]))
+
+    // A complete log of another month says nothing about this one.
+    const older = await load({ from: at(-60 * day), to: at(-50 * day), complete: true, rows: [{ to: readers[0], sent_at: at(-55 * day), subject: 'Spring greens' }] })
+    expect((await page()).totals).toMatchObject({ outside: { loaded: false }, collisions: { state: 'unknown' } })
+    await site.api('/api/switch-on/loads/' + older.load_id, 'DELETE')
 
     // The manager loads a partial log. Every bad row comes back and the overlap is a lower bound.
     const partial = await load({ from: at(-10 * day), to: at(-hour), complete: true, rows: [
@@ -69,6 +79,16 @@ export async function switchOn() {
     await site.api('/api/switch-on/loads/' + broadcast.body.load_id, 'DELETE')
     await record({ ref: 'autumn', remove: true })
 
+    // People copied in are not read, so that file never counts as the whole log.
+    await record({ ref: 'autumn', send_at: at(-20 * day), subject: 'Autumn box', words: 'Squash and pears.', audience_id: 'newsletter' })
+    const copied = await upload('to,cc,sent_at,subject\nstranger@example.test,' + readers[0] + ',' + at(-20 * day - hour) + ',Squash is in', { from: at(-22 * day), to: at(-18 * day), complete: 'yes' })
+    expect(copied).toMatchObject({ status: 201, body: { rows_kept: 1 } })
+    report = await page()
+    expect(report.loads.find(item => item.id === copied.body.load_id).complete).toBeFalsy()
+    expect(report.proposals.find(item => item.ref === 'autumn').collision.state).toBe('unknown')
+    await site.api('/api/switch-on/loads/' + copied.body.load_id, 'DELETE')
+    await record({ ref: 'autumn', remove: true })
+
     // Welcome mail reaches each person who confirmed in the window. Replacing a ref never doubles it.
     const welcome = { ref: 'welcome', signed_up_from: at(-day), signed_up_to: at(day), subject: 'Welcome', words: 'Good to have you.' }
     await record({ ...welcome, words: 'First words' })
@@ -98,5 +118,19 @@ export async function switchOn() {
     expect(report.totals.outside.sent).toBe(2)
     expect((await upload(log, covers)).body).toMatchObject({ not_in_mango: 2 })
     expect((await page()).totals.collisions.people).toBe(0)
+
+    // A send of Mango's own that may have gone out is never called clear, even once the lookup has given up.
+    await site.waitForHandoff()
+    site.edge.loseResponseFor(readers[1])
+    expect((await site.send(commit(await site.draft()))).result.structuredContent.scheduled).toBe(true)
+    const database = await site.database('DB')
+    const lost = () => database.prepare("SELECT id FROM recipient_steps WHERE transport_disposition='handoff-unknown'").first('id')
+    await expect.poll(async () => { await site.tick(); return lost() }, { timeout: 30000 }).toBeTruthy()
+    // Time passing is ours to play: the send is now as old as the proposal and its lookup window is over.
+    await database.prepare("UPDATE recipient_steps SET transport_disposition='failed',last_error_code='outcome-unconfirmed',handoff_started_at=?,first_attempt_at=? WHERE id=?")
+      .bind(now - 5 * day, now - 5 * day, await lost()).run()
+    report = await page()
+    expect(report.totals.mango).toMatchObject({ unknown: 1 })
+    expect(report.proposals[0]).toMatchObject({ people: 2, collision: { state: 'unknown', people: 0, possible: 1 } })
   })
 }

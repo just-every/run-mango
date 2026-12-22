@@ -22,7 +22,10 @@ export interface AuditRow {
   resources?: string[]; resource_count?: number
   classification_refusal?: string
 }
-export interface Evidence { company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown }
+export interface Evidence {
+  company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown
+  fixedRead?: string; readResult?: string
+}
 export function newAudit(rt: Runtime, principal: Principal, tool: string, door: AuditRow['door'], trace: unknown): AuditRow {
   const id = crypto.randomUUID()
   return { id, role: principal.person.role, operation_id: principal.operationId ?? id, scopes: [...principal.scopes], client_id: principal.clientId ?? null, at: new Date(rt.now()).toISOString(), door, agent: { ...principal.agent, specialist: principal.agent.specialist ?? null }, sponsor: { id: principal.person.id, name: principal.person.name }, label: preparedBy(principal).label,
@@ -115,7 +118,7 @@ async function receiptCharge(rt: Runtime, principal: Principal, { request, origi
 /** Audit records the day's usage for every rule and declared class, even when the
  * current decision needs no daily cap. Return sums from D1, independent of the
  * number of reservations made today. Scope is matched against each counted call. */
-export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay) {
+export async function usage(rt: Runtime, document: PolicyDocument, principal: Principal, replay?: MutationReplay | { fixedRead: string }) {
   const day = Math.floor(rt.now() / 86400000) * 86400000
   const classes = new Set([...rt.tools.flatMap(tool => tool.classes), ...rt.options.resources?.flatMap(resource => resource.classes) ?? []])
   const sums: Record<string, number> = {}
@@ -123,8 +126,8 @@ export async function usage(rt: Runtime, document: PolicyDocument, principal: Pr
   if (!classes.size || !document.rules.length) return sums
   // decide adds the full effect facts to these sums. Count a matching charge
   // once, preserving every other reservation and the ledger itself.
-  const charged = replay && document.rules.some(rule => rule.max_per_day !== undefined)
-    ? await receiptCharge(rt, principal, replay) : null
+  const charged = replay && 'fixedRead' in replay ? replay.fixedRead
+    : replay && document.rules.some(rule => rule.max_per_day !== undefined) ? await receiptCharge(rt, principal, replay) : null
   const totals = await rt.options.db.prepare(`WITH rules AS MATERIALIZED (
       SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.seed') AS seed,
         json_extract(value,'$.specialist') AS specialist, json_extract(value,'$.agent') AS agent,
