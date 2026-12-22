@@ -27,7 +27,7 @@ A change moves nothing that already has a time:
 - Drafts with a proposed time keep that moment and their time zone. To retime one, choose the new time zone on its review page. The clock time stays and the moment changes.
 - Recurring schedules keep their own time zone, including for drafts not made yet. To move one, choose the new time zone and a first planned send, then **Update recurrence**.
 
-Drafts without a time, and everything timed afterwards, use the new zone. Dragging a scheduled letter to another day on the calendar reads the letter's clock time in the new zone.
+Drafts without a time, and everything timed afterwards, use the new zone. The calendar shows every letter in the new zone, and dragging one to another day keeps the clock time shown there.
 
 **Times shown in** at the foot of each page is a different setting. It changes how times look to you in this browser and never when a letter goes out.
 
