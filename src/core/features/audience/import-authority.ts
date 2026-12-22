@@ -1,9 +1,12 @@
 import type { D1ImportContext } from '@/vendor/base/import-kit/src/d1/index';
 
-const actor = Symbol('audience import operator');
-type AudienceContext = D1ImportContext & { [actor]?: string };
+const actor = Symbol('audience import operator'), agent = Symbol('audience import agent');
+type AudienceContext = D1ImportContext & { [actor]?: string; [agent]?: true };
 
 export const audienceImportActor = (context: D1ImportContext) => (context as AudienceContext)[actor] ?? context.authorization.principalId;
+export const audienceImportActorType = (context: D1ImportContext) => (context as AudienceContext)[agent] ? 'agent' as const : 'operator' as const;
+/** An agent acts on its owner's import: the binding is the owner's, the record names the agent. */
+export const actingAgent = (context: D1ImportContext, id: string) => ({ ...context, [actor]: id, [agent]: true }) as D1ImportContext;
 
 /** The kit binds plans to their original principal. Equal Mango operators act on that
  * binding with their own live session predicate; neither the plan nor its attribution

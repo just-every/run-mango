@@ -1,0 +1,110 @@
+import { expect, type Page } from '@playwright/test';
+import { mailchimpEdge, mailchimpMember } from '../go-live/mailchimp-edge';
+import { answer, answerOnPage, apply, permission, plan, planAgain, sent, status } from './mailchimp/agent-import';
+import { csv } from './mailchimp/company';
+import { open, type Store } from './mailchimp/store';
+
+const reader = (n: number) => `reader.${n}@example.test`;
+const subscribed = (numbers: number[]) => ({ name: 'subscribed.csv', preset: 'mailchimp-subscribed', csv: csv([['Email Address', 'First Name', 'OPTIN_TIME', 'CONFIRM_TIME', 'TAGS'], ...numbers.map(n => [reader(n), `Reader ${n}`, '2024-03-01 00:00:00', '2024-03-01 00:05:00', n % 4 ? '' : '"VIP"'])]) });
+const unsubscribed = (numbers: number[]) => ({ name: 'unsubscribed.csv', preset: 'mailchimp-unsubscribed', csv: csv([['Email Address', 'First Name', 'UNSUB_TIME'], ...numbers.map(n => [reader(n), `Reader ${n}`, '2025-03-01 00:00:00'])]) });
+const range = (from: number, to: number) => Array.from({ length: to - from }, (_, index) => from + index);
+const statusOf = async (store: Store, n: number) => (await store.rows(`SELECT email_status s FROM contacts WHERE email='${reader(n)}'`))[0]?.s;
+const people = async (store: Store) => (await store.rows('SELECT count(*) n FROM contacts'))[0].n;
+const code = (answered: any) => JSON.parse(answered.answer.result.content[0].text).code;
+const key = () => ({ idempotency_key: crypto.randomUUID() });
+const start = (store: Store, planId: string, more: object = {}) => store.agent('mango.data.import_apply', { plan_id: planId, ...more, ...key() }, permission);
+
+/** An agent imports an audience within the owner's answers, policy and Pause, through a cut-off, an opt-out and an undo. */
+export async function agentImport(page: Page) {
+  const mailchimp = mailchimpEdge({ members: range(0, 520).map(n => mailchimpMember(reader(n), n < 500 ? 'subscribed' : 'unsubscribed')) }), store = await open({ mailchimp }), { site } = store;
+  const compare = () => store.owner('/api/settings/incumbent-restrictions', { dataCenter: mailchimp.dataCenter, audienceId: mailchimp.audienceId, apiKey: 'synthetic-mango-2499', consent: true }, body => body);
+  try {
+    // 0 is in both files: the opt-out wins.
+    const files = [subscribed(range(0, 500)), unsubscribed([0, ...range(500, 520)])];
+    // What an agent gets wrong is said plainly, and names nobody.
+    for (const wrong of [{ files: [{ name: 'a.csv', source: 'mailchimp-subscribed', gzip: 'bm90IGd6aXA=' }] }, { files: sent(files).map(file => ({ ...file, name: 'same.csv' })) }, { plan_id: 'a'.repeat(64) },
+      { files: [{ name: 'a.csv', source: 'mailchimp-subscribed', text: `Email Address,Password\n${reader(1)},hunter2\n` }] }]) {
+      const refused = await store.agent('mango.data.import_plan', { ...wrong, ...key() }, permission);
+      expect(refused.refused).toBe(true);
+    }
+
+    const first = (await plan(store, files)).value;
+    expect(first).toMatchObject({ counts: { created: 520, subscribed: 0, unsubscribed: 21, rejected: 0 }, owner_questions: { open: 1, people_waiting: 499 } });
+    // "Not sure" is no yes, and neither is a yes to five of six.
+    await answer(store, first, item => ({ ...item, answers: { ...item.answers, wording: 'not-sure' } }));
+    expect((await planAgain(store, first.plan_id)).value).toMatchObject({ counts: { subscribed: 0 }, owner_questions: { open: 1 } });
+    // An answer given after the counts stops the apply until they are read again.
+    await answerOnPage(page, store, first);
+    const early = await start(store, first.plan_id);
+    expect([early.refused, code(early)]).toEqual([true, 'import_refused']);
+    expect((await planAgain(store, first.plan_id)).value).toMatchObject({ counts: { subscribed: 499, unsubscribed: 21 }, owner_questions: { open: 0 } });
+
+    // The owner's policy decides the whole import once, with its size, and Pause stops it.
+    await site.policy([{ id: 'all', class: '*', do: 'autonomous' }, { id: 'people', class: 'sensitive', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }]);
+    const held = await site.call('mango.data.import_apply', { plan_id: first.plan_id, ...key() }, permission);
+    expect(held.result.resultType).toBe('input_required');
+    expect(await people(store)).toBe(0);
+    expect((await site.decide(held)).body.approval.state).toBe('executed');
+    expect((await status(store, first.plan_id)).value.state).toBe('applying');
+    expect(await people(store)).toBeGreaterThan(0);
+    expect(await people(store)).toBeLessThan(520);
+    await site.control('/agents/api/pause', { paused: true });
+    expect(code(await start(store, first.plan_id))).toBe('agents_paused');
+    await site.control('/agents/api/pause', { paused: false });
+    await site.policy([{ id: 'all', class: '*', do: 'autonomous' }]);
+
+    // Two people press unsubscribe in an old letter: one is in Mango already, one still waits in the import.
+    const inside = Number((await store.rows("SELECT email FROM contacts WHERE email_status='subscribed' LIMIT 1"))[0].email.match(/\d+/)[0]);
+    const written = new Set((await store.rows('SELECT email FROM contacts')).map(row => row.email)), outside = range(1, 500).find(n => !written.has(reader(n)))!;
+    for (const n of [inside, outside]) Object.assign(mailchimp.members[n], { status: 'unsubscribed', last_changed: new Date().toISOString() });
+    expect((await compare()).status).toBe(201);
+    expect(await statusOf(store, inside)).toBe('unsubscribed');
+
+    // The next call is cut off: the Worker goes away under it. The one after goes on, and nobody is written twice.
+    const cut = store.agent('mango.data.import_apply', { plan_id: first.plan_id, ...key() }, permission).catch(() => undefined);
+    await new Promise(done => setTimeout(done, 300));
+    await site.reopen();
+    await cut;
+    expect((await apply(store, first.plan_id)).value).toMatchObject({ state: 'applied', done: true });
+    expect(await people(store)).toBe(520);
+    expect(await statusOf(store, 0)).toBe('unsubscribed');
+    expect([await statusOf(store, inside), await statusOf(store, outside)]).toEqual(['unsubscribed', 'unsubscribed']);
+    expect((await store.rows('SELECT count(*) n FROM audience_import_observations'))[0].n).toBe(520);
+
+    // A later export that still lists them as readers, before the owner has said a word about it, takes nobody off and signs nobody up.
+    const later = (await plan(store, [subscribed([...range(0, 500), ...range(520, 523)].filter(n => n !== 7)), unsubscribed([7])])).value;
+    expect(later).toMatchObject({ counts: { created: 3, subscribed: 0, not_subscribed: 3 }, owner_questions: { open: 1, people_waiting: 3 } });
+    expect((await apply(store, later.plan_id)).value.state).toBe('applied');
+    expect([await statusOf(store, inside), await statusOf(store, outside), await statusOf(store, 7), await statusOf(store, 9)]).toEqual(['unsubscribed', 'unsubscribed', 'unsubscribed', 'subscribed']);
+
+    // Undo takes everybody back but the person who unsubscribed since, and keeps every opt-out, also of people it removes.
+    expect((await apply(store, later.plan_id, true)).value).toMatchObject({ state: 'undone' });
+    expect((await apply(store, first.plan_id, true)).value).toMatchObject({ state: 'undone', kept: { changed_by_a_person: 1 } });
+    expect(await store.rows('SELECT email,email_status FROM contacts')).toEqual([{ email: reader(inside), email_status: 'unsubscribed' }]);
+    const again = (await plan(store, files)).value;
+    expect(again.plan_id).not.toBe(first.plan_id);
+    expect(again.counts).toMatchObject({ created: 519, subscribed: 496 });
+
+    // Two calls that overlap at the start write everybody once: the one that comes second is told so, or goes on.
+    const both = await Promise.all([start(store, again.plan_id), start(store, again.plan_id)]);
+    for (const call of both.filter(item => item.refused)) expect(call.answer.result.content[0].text).toContain('another_call');
+    expect(both.some(item => !item.refused)).toBe(true);
+    expect((await apply(store, again.plan_id)).value).toMatchObject({ state: 'applied', done: true });
+    expect(await people(store)).toBe(520);
+    expect((await apply(store, again.plan_id, true)).value).toMatchObject({ state: 'undone' });
+    // Taken back while it is being started: whichever comes first, the undo ends it and nobody new stays.
+    const third = (await plan(store, files)).value;
+    await Promise.all([start(store, third.plan_id), new Promise(done => setTimeout(done, 150)).then(() => start(store, third.plan_id, { undo: true }))]);
+    expect((await apply(store, third.plan_id, true)).value).toMatchObject({ done: true });
+    expect((await status(store, third.plan_id)).value.state).toBe('undone');
+    expect(await people(store)).toBe(1);
+    expect(code(await start(store, third.plan_id))).toBe('import_refused');
+    // A plan nobody goes on with loses its files after a week, and says so.
+    const forgotten = (await plan(store, files)).value;
+    await site.scheduled({ scheduledTime: Date.now() + 8 * 86_400_000 });
+    expect((await start(store, forgotten.plan_id)).answer.result.content[0].text).toContain('files_gone');
+    // Nothing the agent sent stays, settled whichever way.
+    for (const table of ['audience_import_plan_chunks', 'audience_import_plan_contacts', 'ik_d1_staging']) expect(await store.rows(`SELECT count(*) n FROM ${table}`)).toEqual([{ n: 0 }]);
+    expect(store.edge.sends).toEqual([]);
+  } finally { await store.close(); }
+}

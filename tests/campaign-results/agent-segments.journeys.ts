@@ -3,6 +3,7 @@ import { providerEdge } from '../go-live/edge'
 import { eventSigner } from '../go-live/sendgrid-events'
 import { agentInstallation } from './agent-installation.mjs'
 import { commit, error, fresh, schedule, sendScope } from './agent-newsletter'
+import { tagReaders } from './contact-tags.flow'
 import { observedSender, segmentReaders } from './segment-readers'
 
 const property = (property: string, value: boolean) => ({ sourceType: 'contact', field: 'property', comparator: 'eq', property, value })
@@ -17,7 +18,7 @@ const wider = { ...weekly, name: 'All stalls', inclusion: { version: 1, operator
 const inspect = 'mango.segments.preview', save = 'mango.segments.manage', draft = 'mango.issues.draft'
 const issue = { subject: 'Market this week', preheader: 'Local news', body_html: '<p>Seasonal fruit.</p>' }
 
-test('[SEG-001][AUD-002][CAMP-004] dynamic membership, private rule copies and a frozen future approval', async () => {
+test('[SEG-001][AUD-002][CAMP-004][CONT-015] dynamic membership, private rule copies, a frozen future approval and tags an agent sets', async () => {
   const edge = await providerEdge()
   let site
   try {
@@ -138,6 +139,7 @@ test('[SEG-001][AUD-002][CAMP-004] dynamic membership, private rule copies and a
     expect(JSON.parse(frozenRevision.inclusionRuleJson)).toEqual(weekly.inclusion)
     expect(frozenRevision.trackingEnabled).toBe(false)
     await api('/api/campaigns/' + first.campaign_id + '/cancel', 'POST', {})
+    await tagReaders(site, { id: segment_id, members: 8 })
     expect(edge.sends).toHaveLength(0)
     expect(edge.unexpected).toHaveLength(0)
   } finally {

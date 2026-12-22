@@ -15,7 +15,14 @@ export async function segmentInstallation(platform: Platform) {
 // The door owns classification, limits and the decision. Fence that running
 // operation again at the native write, including execution after a policy hold.
 // A reviewer undo is the current owner's own action, even during a Pause.
-export function segmentAuthority(platform: Platform, ctx: ToolContext | UndoContext, business: string, target?: string, tool: 'mango.segments.manage' | 'mango.issues.draft' = 'mango.segments.manage') {
+const scopes = { 'mango.segments.manage': 'segments:write', 'mango.issues.draft': 'campaigns:write', 'mango.data.import_plan': 'data:import', 'mango.data.import_apply': 'data:import', 'mango.contacts.tag': 'contacts:tag' }
+
+/** For the end of a native batch: a Pause or a withdrawn permission during the call stops its write too. */
+export function whileAllowed(db: D1Database, { sql, bindings }: ReturnType<typeof segmentAuthority>) {
+  return db.prepare(`SELECT json_extract('[]','$[mango_authority_lost') WHERE NOT (${sql})`).bind(...bindings)
+}
+
+export function segmentAuthority(platform: Platform, ctx: ToolContext | UndoContext, business: string, target?: string, tool: keyof typeof scopes = 'mango.segments.manage') {
   const owner = `EXISTS (SELECT 1 FROM oa_operators n LEFT JOIN operator_product_roles r ON r.operator_id=n.id
     JOIN bs_settings bs ON bs.singleton=1 AND json_extract(bs.document,'$.business')=?
     WHERE n.id=? AND n.status='active' AND n.role='owner' AND ${effectiveRole}='owner'`
@@ -44,7 +51,7 @@ export function segmentAuthority(platform: Platform, ctx: ToolContext | UndoCont
         AND NOT EXISTS (SELECT 1 FROM json_each(p.envelope,'$.revoked.consents') WHERE value=json_extract(d.row,'$.consent'))
     ))`,
     bindings: [...bindings, ctx.agent.id, business, ctx.operationId, tool, ...(target ? [target] : []),
-      tool === 'mango.issues.draft' ? 'campaigns:write' : 'segments:write', ctx.consent ?? null,
+      scopes[tool], ctx.consent ?? null,
       installation?.issuer ?? null, installation?.id ?? null, installation?.origin ?? null],
   }
 }

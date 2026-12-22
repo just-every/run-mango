@@ -47,6 +47,7 @@ import { createLinkHostRoutes, loadLinkHosts, persistLinkHostSources } from '@/c
 import { createIntegrationService } from '@/core/features/integrations/service';
 import { createIntegrationApiRoutes, createIntegrationSettingsRoutes } from '@/core/features/integrations/routes';
 import { createAudienceImportRoutes } from '@/core/features/audience/import-routes';
+import { agentImportRoutes } from '@/core/features/audience/agent-import/routes';
 import { landingOperatorRoutes } from '@/core/features/audience/landing-pages/operator-routes';
 import { createReferralRewards } from '@/core/features/audience/referral-rewards';
 import { referralOperatorRoutes, referralDownloadRoutes } from '@/core/features/audience/referral-routes';
@@ -417,6 +418,7 @@ export function createApp(
   app.route('/api', createPreferenceSettingsRoutes(platform));
   app.route('/api', createAudienceRoutes(audienceService,environment.DB,platform,environment));
   app.route('/api', createAudienceImportRoutes(platform));
+  app.route('/api', agentImportRoutes(platform));
   app.route('/api', referralOperatorRoutes(platform));
   app.route('/api', createSignupGuideRoutes(platform));
   app.route('/api', optInRoutes(platform));

@@ -1,0 +1,64 @@
+import { useState } from 'react';
+
+import { requestJson } from '@/core/app/client/lib/api';
+import { useResource } from '@/core/app/client/lib/use-resource';
+import type { AttestationInput } from '../../move-in/incumbent-policy';
+import type { ImportConsent } from './audience-import-types';
+import { ImportConsentFields } from './import-consent-fields';
+import { IncumbentAttestations } from './incumbent-attestations';
+
+type Plan = {
+  id: string; agent: string; state: 'planned' | 'applying' | 'applied' | 'undoing' | 'undone' | 'cancelled'; done: number; total: number;
+  files: string[]; counts: Record<string, number>; readAgain: boolean;
+  groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string }>;
+  answers: { consent: ImportConsent; attestations: AttestationInput[] } | null;
+};
+
+const none: ImportConsent = { brandOrLegalSender: '', messageCategory: '', frequencyDisclosure: '', destinationJurisdiction: '', consentText: '', consentVersion: '' };
+const number = (value: number) => value.toLocaleString('en-US');
+
+function standing(plan: Plan) {
+  if (plan.state === 'planned') return plan.readAgain ? 'Your answers are saved. Ask your agent to go on: it reads the files again, then imports them.' : 'Nobody is imported yet.';
+  if (plan.state === 'applying') return `Your agent is importing: ${number(plan.done)} of ${number(plan.total)} people are in.`;
+  if (plan.state === 'undoing') return 'Your agent is taking this import back.';
+  if (plan.state !== 'applied') return 'Taken back. Every opt-out stays.';
+  return plan.readAgain ? 'Imported. Your newer answers are saved: ask your agent to send the same files once more, and they are used.' : 'Imported.';
+}
+
+/** An import the owner's agent prepared through the agent door. Consent is the owner's word, so it is asked here. */
+export function AgentImports({ categories }: { categories: string[] }) {
+  const { data, reload } = useResource<{ plans: Plan[] }>('/api/audience/import-plans');
+  return data?.plans.map(plan => <AgentImport key={`${plan.id}:${plan.answers ? 'answered' : 'open'}`} plan={plan} categories={categories} onSaved={reload} />) ?? null;
+}
+
+function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: string[]; onSaved: () => Promise<unknown> }) {
+  const [consent, setConsent] = useState<ImportConsent>(plan.answers?.consent ?? none), [attestations, setAttestations] = useState<AttestationInput[]>(plan.answers?.attestations ?? []);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string>();
+  const asks = plan.groups.length > 0 && (plan.state === 'planned' || plan.state === 'applied' && plan.groups.some(group => !group.accepted));
+  const save = async () => {
+    setBusy(true); setError(undefined);
+    // Each save is one statement by the owner, with its own reference.
+    const body = JSON.stringify({ consent, attestations: attestations.map(item => ({ ...item, nonce: crypto.randomUUID() })) });
+    const response = await requestJson<{ detail?: string }>(`/api/audience/import-plans/${plan.id}/answers`, { method: 'PUT', body }).catch(() => undefined);
+    setBusy(false);
+    if (response?.status !== 200) { setError(response?.data.detail ?? 'Your answers could not be saved. Reload the page and try again.'); return; }
+    await onSaved();
+  };
+  return (
+    <section className="panel audience-import-panel" aria-label={`Import prepared by ${plan.agent}`}>
+      <p className="eyebrow">Prepared by your agent</p>
+      <h2>{plan.agent} read {plan.files.length === 1 ? 'one file' : `${plan.files.length} files`}</h2>
+      <p className="muted-copy">{plan.files.join(', ')}</p>
+      <p>{number(plan.counts.created)} new people, {number(plan.counts.updated)} changed, {number(plan.counts.unchanged)} unchanged, {number(plan.counts.rejected)} rows left out. {number(plan.counts.unsubscribed)} unsubscribed and {number(plan.counts.suppressed)} suppressed addresses stay that way.</p>
+      <p role="status">{standing(plan)}</p>
+      {asks ? <>
+        <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers they come in as not subscribed. Nobody is mailed by an import.</p>
+        <ImportConsentFields consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
+        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.groups} scope={consent} values={attestations} disabled={busy} after="Save your answers, then ask your agent to go on."
+          onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
+        {error ? <p className="inline-error" role="alert">{error}</p> : null}
+        <button className="primary-action" type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save answers for your agent'}</button>
+      </> : null}
+    </section>
+  );
+}

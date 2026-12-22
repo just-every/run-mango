@@ -12,6 +12,7 @@ import { exportedPropertyColumns, resolveHeaderMapping, isStatusHeader, isSmsSta
 import { maxContactImportRows } from './import-limits';
 import { optOutLedger, optOutStatus, type OptOutLine } from './import-opt-out-lines';
 import { isSelectionCsv, selectionPropertyEncoding } from './selection-csv';
+import { gateConsent } from './agent-import/consent-gate';
 
 export type NormalizedImportRow = {
   file: string; row: number; email: string; phone: string; smsStatus: string; displayName: string; status: string; reason?: string; skipped?: string; warnings: string[];
@@ -28,6 +29,10 @@ export type NormalizedImportRow = {
   held?: { contactId: string | null; reason: string };
   /** An opt-out-only ledger line: written outside the undo plan when the import starts. */
   optOuts?: OptOutLine;
+  /** In a file an agent sent: this row asks for a subscription, which only the owner's answers can give. */
+  asksConsent?: true;
+  /** And the owner has not confirmed it: on these channels the row neither subscribes nor lowers anyone. */
+  unconfirmed?: { email: boolean; sms: boolean };
 };
 export function timestamp(value: string | undefined) {
   if (!value?.trim()) return null;
@@ -38,7 +43,8 @@ export function timestamp(value: string | undefined) {
   if (!Number.isFinite(time)) throw new Error(`Invalid timestamp: ${value}`);
   return time;
 }
-export function normalizeImport(input: ImportInput, incumbentSources:Record<string,IncumbentFile> = {}) {
+/** affirmed: set for files an agent sent, and names those whose consent the owner has confirmed. */
+export function normalizeImport(input: ImportInput, incumbentSources:Record<string,IncumbentFile> = {}, affirmed?: ReadonlySet<string>) {
   if (!Array.isArray(input.files) || !input.files.length || input.files.length > 10) throw new Error('Choose between one and ten CSV files.');
   if(new Set(input.files.map(file=>file.name)).size!==input.files.length)throw new Error('Choose distinct filenames for each CSV export.');
   const rows: NormalizedImportRow[] = []; const columns: Array<{name:string;headers:string[];mapping:Record<string,string>}> = [];
@@ -171,9 +177,9 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             || row.status === 'unsubscribed' && (Boolean(sourceRow) || !sourceStatuses.length);
           for (const state of restrictions) if (restrictiveRank[state] > restrictiveRank[row.status]) row.status = state;
           if (unsubscribed || row.smsStatus === 'unsubscribed') row.optedOut = [...(unsubscribed ? ['email' as const] : []), ...(row.smsStatus === 'unsubscribed' ? ['sms' as const] : [])];
+          if (affirmed) gateConsent(row, file.preset, affirmed.has(file.name));
           if (file.preset === 'mango') {
             if (!values.ledger_json) throw new Error('Mango exports require the lossless ledger_json column.');
-            row.ledger = JSON.parse(values.ledger_json);
             // An observation without a name carries no name key, as Mango reads it (import-read).
             for (const observation of row.ledger?.tables?.audience_import_observations ?? []) if (observation.source_display_name === null) delete observation.source_display_name;
           } else if (incumbentSources[file.name]) {

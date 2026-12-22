@@ -11,12 +11,18 @@ Object.assign(sourcePresets,brevoSourceNames,mailchimpSourceNames);
 /** Files that can only restrict: nothing in them needs a consent attestation. */
 const restrictiveOnly=new Set(['brevo-blocklisted','mailchimp-unsubscribed','mailchimp-non-subscribed','mailchimp-cleaned']);
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
+export const heldConsent=(preset:string)=>Object.hasOwn(sourcePresets,preset)&&!restrictiveOnly.has(preset);
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
-  const files=input.files.filter(f=>Object.hasOwn(sourcePresets,f.preset)&&!restrictiveOnly.has(f.preset));
+  const files=input.files.filter(f=>heldConsent(f.preset));
   if(!files.length)return [];
   const digest=await sha256(JSON.stringify(files.map(f=>({name:f.name,preset:f.preset,csv:f.csv}))));
   return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);
 }
+/** An agent prepared these files, so the owner answers for every one of them, whatever its preset:
+ * a file that carries its own consent record is still the agent's word until the owner confirms it. */
+export function consentGroup(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:(sourcePresets[preset]??(preset==='mango'?'Mango audience export':'CSV'))+' — '+name};}
+export const agentAttestations=(files:{name:string;preset:string}[],digest:string,input:Pick<ImportInput,'consent'|'attestations'>,db:D1Database)=>
+  planAttestations(files.map(f=>({name:f.name,...consentGroup(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);
 const statuses:Record<string,string>={active:'subscribed',subscribed:'subscribed',unsubscribed:'unsubscribed',bounced:'suppressed','hard-bounced':'suppressed',cleaned:'suppressed',suppressed:'suppressed',complained:'suppressed',inactive:'non-subscribed',pending:'non-subscribed','non-subscribed':'non-subscribed',nonsubscribed:'non-subscribed',never_subscribed:'non-subscribed',never:'non-subscribed',unconfirmed:'non-subscribed'};
 const rank:Record<string,number>={subscribed:0,'non-subscribed':1,unsubscribed:2,suppressed:3};
 const list=(value:string|undefined)=>{if(!value)return [];const parsed=value.trim().startsWith('[')?JSON.parse(value):value.split(/[;,]/);if(!Array.isArray(parsed)||parsed.some(v=>typeof v!=='string'))throw new Error('Source tags and lists must be names.');return [...new Set(parsed.map(v=>v.trim()).filter(Boolean))];};

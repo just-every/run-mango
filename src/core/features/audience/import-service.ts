@@ -7,7 +7,10 @@ import {exportedPropertyColumns} from './import-mapping';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
-import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
+import {csvAttestations,heldConsent,sourceIdentity} from '../move-in/csv-sources';
+import type {PlannedAttestation} from '../move-in/incumbent-attestation';
+import {settleAgentImport} from './agent-import/settle';
+import {agentImportReport,isAgentPlan} from './agent-import/manifest';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import {isMailchimpPreset} from '../move-in/mailchimp-contacts';
 import {unchangedMailchimpRow,unchangedReason} from '../move-in/mailchimp-unchanged';
@@ -57,15 +60,28 @@ export async function audienceImportContext(platform: Platform, principalId: str
 const importKey='SELECT operation_key FROM ik_d1_streams WHERE id=? UNION ALL SELECT operation_key FROM ik_jobs WHERE id=?';
 export function createAudienceImportService(platform: Platform) {
   const db = platform.database.$client;
+  const planOf=async(id:string)=>{
+    const key=(await db.prepare(importKey).bind(id,id).first<{operation_key:string}>())?.operation_key;
+    return {key,stored:key?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(key).first<{fingerprint:string;plan_json:string}>():null};
+  };
+  // The owner may finish, abandon or take back an agent's import on the Import page: its files go either way.
+  const settleAgents=async(job:{state:string},stored:{fingerprint:string;plan_json:string}|null)=>{
+    if(stored&&isAgentPlan(stored.plan_json)&&['completed','undone','rolled_back'].includes(job.state))await settleAgentImport(db,stored.fingerprint,job.state==='completed'?'applied':'undone');
+  };
+  const abandon=async(id:string,context:D1ImportContext)=>{
+    const job=await abandonImport(db,platform.config.contactHashSalt,id,context);
+    await settleAgents(job,(await planOf(id)).stored);
+    return job;
+  };
   // An archive's contacts are continued and undone with the archive, never as a separate CSV import.
   const finish=async<T extends {id:string;state:string}>(job:T,context:D1ImportContext,plan?:ImportPlan)=>{
     if(!['completed','undone','rolled_back'].includes(job.state))return job;
     let fingerprint=plan?.fingerprint;
     if(!plan){
-      const key=await db.prepare(importKey).bind(job.id,job.id).first<{operation_key:string}>();
-      fingerprint=key?.operation_key;
-      const stored=fingerprint?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(fingerprint).first<{fingerprint:string;plan_json:string}>():null;
-      if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);
+      const {key,stored}=await planOf(job.id);
+      fingerprint=key;
+      await settleAgents(job,stored);
+      if(!(stored&&isAgentPlan(stored.plan_json))&&stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);
     }
     if(plan){if(job.state==='completed')await applySourceExtras(platform,plan,context.authorization.principalId);else await undoSourceExtras(platform,plan);}
     if(job.state==='completed'&&fingerprint)await recordSourceImportCompletion(db,fingerprint,job.id,audienceImportActor(context));
@@ -79,15 +95,24 @@ export function createAudienceImportService(platform: Platform) {
      * row still applies its opt-out to it. archive: a contact that existed before an archive
      * move-in keeps its name (the exported name stays in the import observation). */
     async review(input: ImportInput, context: D1ImportContext, previewDb: D1Database = db, options: {archive?: boolean;incumbentSources?:Record<string,IncumbentFile>} = {}) {
-      const csvProof=options.incumbentSources?[]:await csvAttestations(input,previewDb);
-      const csvSources=Object.fromEntries(input.files.flatMap(file=>{const id=sourceIdentity(file.preset,file.name),record=csvProof.find(r=>r.sourceKey===id.sourceKey);return record?[[file.name,{...record,exportCreatedAt:record.exportCreatedAt}]]:[];}));
+      const {normalized,effects,source,now}=await this.readRows(input,context,previewDb,options);
+      const plan = await planD1Import(source,{version:context.mappingVersion,map:record=>{
+        const row=record.payload as unknown as typeof normalized.rows[number];
+        return {effects:effects.has(record.sourceId)?[effects.get(record.sourceId)!]:[],...(row.reason?{rejection:row.reason}:{})};
+      }},{...context,storage:{...context.storage,database:previewDb}});
+      return {normalized,effects,source,plan,now};
+    },
+    /** What each row would do, before it is planned as one reviewed import. */
+    async readRows(input: ImportInput, context: D1ImportContext, previewDb: D1Database = db, options: {archive?: boolean;incumbentSources?:Record<string,IncumbentFile>;agent?:{planId:string;proof:PlannedAttestation[]}} = {}) {
+      // agent: files an agent sent through the agent door. The owner's answers cover every one of them.
+      const csvProof=options.agent?.proof??(options.incumbentSources?[]:await csvAttestations(input,previewDb));
+      const csvSources=Object.fromEntries(input.files.filter(file=>heldConsent(file.preset)).flatMap(file=>{const id=sourceIdentity(file.preset,file.name),record=csvProof.find(r=>r.sourceKey===id.sourceKey);return record?[[file.name,{...record,exportCreatedAt:record.exportCreatedAt}]]:[];}));
       const incumbentSources=options.incumbentSources??csvSources;
-      const normalized = normalizeImport(input,incumbentSources);
+      const normalized = normalizeImport(input,incumbentSources,options.agent&&new Set(input.files.filter(file=>csvProof.some(record=>record.accepted&&record.sourceKey===sourceIdentity(file.preset,file.name).sourceKey)).map(file=>file.name)));
       const brevoFiles = new Set(input.files.filter(file => isBrevoPreset(file.preset)).map(file => file.name));
       if(input.sourceExtras&&normalized.rows.length)normalized.rows[0].sourceExtras=input.sourceExtras;
       for(const proof of csvProof){const file=input.files.find(f=>sourceIdentity(f.preset,f.name).sourceKey===proof.sourceKey);const row=normalized.rows.find(r=>r.file===file?.name);if(row)row.sourceAttestation=proof;}
-      const previewContext = {...context,storage:{...context.storage,database:previewDb}};
-       const effects = new Map<string,TargetEffect>(); const now = Date.now();
+      const effects = new Map<string,TargetEffect>(); const now = Date.now();
       // One native effect per canonical identity, across every file. All restrictive
       // rows are handled before any sendable row, including between resume calls.
       const winners = new Map<string,typeof normalized.rows[number]>();
@@ -109,7 +134,7 @@ export function createAudienceImportService(platform: Platform) {
         if(previous && restrictiveRank[row.smsStatus]>restrictiveRank[previous.smsStatus]){previous.smsStatus=row.smsStatus;previous.values={...previous.values,...Object.fromEntries(Object.entries(row.values).filter(([key])=>key.startsWith('sms_')))};}
         if(previous && restrictiveRank[previous.smsStatus]>restrictiveRank[row.smsStatus]){row.smsStatus=previous.smsStatus;row.values={...row.values,...Object.fromEntries(Object.entries(previous.values).filter(([key])=>key.startsWith('sms_')))};}
         if(previous?.optedOut||row.optedOut&&previous)previous.optedOut=row.optedOut=[...new Set([...(previous.optedOut??[]),...(row.optedOut??[])])];
-        const replacesPrevious = !previous || restrictiveRank[row.status] > restrictiveRank[previous.status];
+        const replacesPrevious = !previous || restrictiveRank[row.status] > restrictiveRank[previous.status] || row.status === previous.status && previous.unconfirmed?.email && !row.unconfirmed?.email;
         const duplicate = replacesPrevious ? previous : row;
         if (duplicate && brevoFiles.has(duplicate.file)) {
           duplicate.warnings.push('Brevo attributes from this duplicate row were kept in the source CSV only.');
@@ -136,7 +161,7 @@ export function createAudienceImportService(platform: Platform) {
       // A later export often holds one file unchanged beside files that did change. Each reviewed set of
       // files, scope and answers names its own rows, so that file never collides with its earlier import.
       const {attestations:_nonces,...reviewed}=sourceReplayInput(input,normalized.columns,sourceIdentity);
-      const origin=input.origin??(mailchimpFiles.size?await sha256(canonicalJson({...reviewed,files:input.files.map(({csv:_csv,...file},index)=>({...file,sha256:artifacts[index].sha256})),answers:(input.attestations??[]).map(({nonce:_nonce,...answer})=>answer)})):undefined);
+      const origin=options.agent?.planId??input.origin??(mailchimpFiles.size?await sha256(canonicalJson({...reviewed,files:input.files.map(({csv:_csv,...file},index)=>({...file,sha256:artifacts[index].sha256})),answers:(input.attestations??[]).map(({nonce:_nonce,...answer})=>answer)})):undefined);
       for (const [index,row] of normalized.rows.entries()) {
         const sourceId = `${origin?`${origin}:`:''}${artifacts.find(artifact=>artifact.name===row.file)!.sha256}:${index}:${row.file}:${row.row}`;
         // An opt-out-only line takes no contact effect: the import writes it when it starts (import-start).
@@ -171,11 +196,7 @@ export function createAudienceImportService(platform: Platform) {
         }
         source.records.push({namespace:context.namespace,kind:'contact',sourceId,payload:row as unknown as Json,payloadHash:await sha256(canonicalJson(row)),artifactHash:artifacts.find(artifact=>artifact.name===row.file)!.sha256,location:{artifact:row.file,row:row.row}});
       }
-      const plan = await planD1Import(source,{version:context.mappingVersion,map:record=>{
-        const row=record.payload as unknown as typeof normalized.rows[number];
-        return {effects:effects.has(record.sourceId)?[effects.get(record.sourceId)!]:[],...(row.reason?{rejection:row.reason}:{})};
-      }},previewContext);
-      return {normalized,effects,source,plan,now};
+      return {normalized,effects,source,now};
     },
     async preview(input: ImportInput, context: D1ImportContext, options: {archive?: boolean;incumbentSources?:Record<string,IncumbentFile>} = {}) {
       const budget = audiencePreviewBudget(db);
@@ -242,6 +263,7 @@ export function createAudienceImportService(platform: Platform) {
       const job=await db.prepare(importKey).bind(id,id).first<{operation_key:string}>();
       const stored=job?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(job.operation_key).first<{fingerprint:string;plan_json:string}>():null;
       if(!stored)throw new Error('The reviewed source is no longer held.');
+      if(isAgentPlan(stored.plan_json))return agentImportReport({id:stored.fingerprint,manifest:JSON.parse(stored.plan_json)});
       const plan = await readAudiencePlan(db,stored);
       return csvReconciliation(plan)+'\n'+await apiImageReport(db,'csv:'+plan.fingerprint);
     },
@@ -252,14 +274,14 @@ export function createAudienceImportService(platform: Platform) {
     resume:async(id:string,context:D1ImportContext)=>{
       context=await sharedAudienceImport(id,context);
       await notArchive(id);
-      if(await abandoning(db,id))return abandonImport(db,platform.config.contactHashSalt,id,context);
+      if(await abandoning(db,id))return abandon(id,context);
       const stream=await isAudienceStream(id,context);
       // An undo continues through Undo's own steps, never the kit's plain resume.
       if((stream?await audienceStreamActions.read(id,context):await readD1ImportJob(id,context)).state==='undoing')return undoImport(db,platform.config.contactHashSalt,id,context);
       return finish(await (stream?audienceStreamActions.resume(id,context):resumeD1Import(id,context)),context);
     },
     undo:async(id:string,context:D1ImportContext)=>{await notArchive(id);const shared=await sharedAudienceImport(id,context);return finish(await undoImport(db,platform.config.contactHashSalt,id,shared),shared);},
-    abandon:async(id:string,context:D1ImportContext)=>{await notArchive(id);return abandonImport(db,platform.config.contactHashSalt,id,await sharedAudienceImport(id,context));},
+    abandon:async(id:string,context:D1ImportContext)=>{await notArchive(id);return abandon(id,await sharedAudienceImport(id,context));},
     abandonments:(ids:string[])=>abandonments(db,ids),
     async jobs() {
       // A stream is published with its page jobs, so it lists at their position.

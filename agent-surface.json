@@ -69,6 +69,13 @@
       "clauses": ["SEG-001", "SEG-002", "SURFACE-002"]
     },
     {
+      "name": "mango.contacts.tag",
+      "scope": "contacts:tag",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CONT-015", "SURFACE-002"]
+    },
+    {
       "name": "mango.issues.draft",
       "scope": "campaigns:write",
       "readOnly": false,
@@ -401,6 +408,27 @@
       "readOnly": true,
       "classes": ["standard"],
       "clauses": ["CAMP-002", "SURFACE-007"]
+    },
+    {
+      "name": "mango.data.import_plan",
+      "scope": "data:import",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CONT-004", "CONT-010", "CONT-038", "SURFACE-002"]
+    },
+    {
+      "name": "mango.data.import_apply",
+      "scope": "data:import",
+      "readOnly": false,
+      "classes": ["standard", "sensitive", "destructive"],
+      "clauses": ["CONT-004", "CONT-010", "CONT-038", "SURFACE-002"]
+    },
+    {
+      "name": "mango.data.import_status",
+      "scope": "data:import",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["CONT-010", "CONT-038", "SURFACE-007"]
     }
   ],
   "notTools": [
@@ -988,6 +1016,42 @@
       "tool": "mango.switchon.read",
       "args": {},
       "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "import-plan",
+      "tool": "mango.data.import_plan",
+      "args": { "files": [{ "name": "unsubscribed.csv", "source": "csv-unsubscribed", "text": "email\nreader@example.test\n" }] },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "import-apply",
+      "tool": "mango.data.import_apply",
+      "args": { "plan_id": { "$from": "import-plan", "pointer": "/plan_id" } },
+      "expect": [
+        { "class": "standard", "facts": { "measure": 1 } },
+        { "class": "sensitive", "facts": { "measure": 1, "kind": "imported records" } }
+      ]
+    },
+    {
+      "id": "import-undo",
+      "tool": "mango.data.import_apply",
+      "args": { "plan_id": { "$from": "import-plan", "pointer": "/plan_id" }, "undo": true },
+      "expect": [
+        { "class": "standard", "facts": { "measure": 1 } },
+        { "class": "destructive", "facts": { "measure": 1, "kind": "imported records" } }
+      ]
+    },
+    {
+      "id": "import-status",
+      "tool": "mango.data.import_status",
+      "args": {},
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "tag-contacts",
+      "tool": "mango.contacts.tag",
+      "args": { "emails": ["reader@example.test"], "add": ["guest"], "remove": ["weekly"] },
+      "expect": [{ "class": "standard", "facts": { "measure": 0 } }]
     }
   ],
   "verification": {

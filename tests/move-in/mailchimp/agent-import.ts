@@ -1,0 +1,58 @@
+import { gzipSync } from 'node:zlib';
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoSeriousAxeViolations } from '../../newsletter-ui/browser-checks';
+import { openPage } from '../../support/navigation';
+import { attest, scope, type Store } from './store';
+
+type File = { name: string; csv: string; preset: string };
+export const permission = 'data:import';
+/** What an agent's own script sends: the export's files, compressed. */
+export const sent = (files: File[]) => files.map(({ name, csv, preset }) => ({ name, source: preset, gzip: gzipSync(csv).toString('base64') }));
+const again = () => ({ idempotency_key: crypto.randomUUID() });
+
+const outline = (value: any) => ({ state: value.state, counts: value.counts, open: value.owner_questions.open, waiting: value.owner_questions.people_waiting, rejected: value.rejected.total, next: value.next });
+export const plan = (store: Store, files: File[]) => store.agent('mango.data.import_plan', { files: sent(files), ...again() }, permission, outline);
+export const planAgain = (store: Store, planId: string) => store.agent('mango.data.import_plan', { plan_id: planId, ...again() }, permission, outline);
+export const status = (store: Store, planId: string) => store.agent('mango.data.import_status', { plan_id: planId }, permission, value => ({ state: value.state, records: value.records, holds_now: value.holds_now }));
+
+/** The owner's own act on the Import page: six answers and the typed name for each group the plan names. */
+export async function answer(store: Store, planned: any, change: (item: any) => any = item => item) {
+  const { plans } = await store.site.api('/api/audience/import-plans'), waiting = plans.find((item: any) => item.id === planned.plan_id);
+  const body = await store.site.api(`/api/audience/import-plans/${planned.plan_id}/answers`, 'PUT', { consent: scope, attestations: waiting.groups.map((group: any) => change(attest(group.sourceKey, group.sourceName))) });
+  store.note('owner', `answers ${waiting.groups.length} consent group(s) on the Import page`, true, body.plan.groups.map((group: any) => [group.sourceName, group.people]));
+  return body.plan;
+}
+
+/** The same act by hand, on the page the agent's answer names. The hosted Worker has no public address, so the browser's requests are passed to it. */
+export async function answerOnPage(page: Page, store: Store, planned: any) {
+  const { site } = store;
+  await page.route(url => url.origin === site.origin, async route => {
+    const request = route.request(), path = request.url().slice(site.origin.length);
+    if (request.method() !== 'GET') return route.fulfill({ json: await site.api(path, request.method(), request.postDataJSON()) });
+    const response = await site.read(path);
+    return route.fulfill({ status: response.status, headers: Object.fromEntries([...response.headers].filter(([name]: string[]) => name !== 'content-encoding')), body: Buffer.from(await response.arrayBuffer()) });
+  });
+  await openPage(page, planned.owner_questions.answer_at);
+  const prepared = page.getByRole('region', { name: /^Import prepared by/ });
+  for (const [label, value] of [['Brand or legal sender', scope.brandOrLegalSender], ['Disclosed frequency', scope.frequencyDisclosure], ['Destination jurisdiction', scope.destinationJurisdiction]]) await prepared.getByLabel(label, { exact: true }).fill(value);
+  await prepared.getByRole('combobox', { name: 'Message category', exact: true }).selectOption(scope.messageCategory);
+  // The page asks the very statements the agent was given.
+  for (const group of planned.owner_questions.groups) await prepared.getByLabel(`Type the source name to confirm: ${group.group}`, { exact: true }).fill(group.group);
+  for (const radio of await prepared.getByRole('radio', { name: 'I attest', exact: true }).all()) await radio.check();
+  await test.info().attach('owner-answers', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await expectNoSeriousAxeViolations(page, 'owner-answers');
+  await prepared.getByRole('button', { name: 'Save answers for your agent' }).click();
+  await expect(prepared.getByRole('status')).toHaveText(/Your answers are saved/);
+  store.note('owner', 'answers on the Import page, by hand', true, await prepared.getByRole('status').innerText());
+  // The page keeps itself up to date; it leaves before the Worker does.
+  await page.goto('about:blank');
+  await page.unrouteAll({ behavior: 'wait' });
+}
+
+/** Repeats the call until the import, or its undo, is done. */
+export async function apply(store: Store, planId: string, undo = false) {
+  for (let calls = 1; ; calls++) {
+    const { refused, value, answer: raw } = await store.agent('mango.data.import_apply', { plan_id: planId, ...(undo ? { undo } : {}), ...again() }, permission);
+    if (refused || value.done) return { refused, value, calls, raw };
+  }
+}

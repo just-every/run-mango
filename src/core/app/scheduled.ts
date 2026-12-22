@@ -6,6 +6,7 @@ import { summariseSignupRefusals } from '@/core/features/audience/signup-refusal
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 import { createCampaignReuseService } from '@/core/features/campaigns/reuse-service';
 import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
+import { expireAgentPlans } from '@/core/features/audience/agent-import/settle';
 import { reconcileSegmentMembership } from '@/core/features/audience/segment-membership';
 
 /** Records the production Worker scheduler entry, never an HTTP read or a deployment. */
@@ -25,6 +26,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
       await withErasureWriteFence(platform.database.$client, () => recurrence.prepareDue(controller.scheduledTime));
       await reconcileSegmentMembership(platform, new Date());
     }
+    await withErasureWriteFence(environment.DB, () => expireAgentPlans(services.platform, controller.scheduledTime));
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
     await sendApprovalRequestMail(services.platform);
     await environment.DB.prepare("DELETE FROM oa_limits WHERE key GLOB 'signup-landing-read:*' AND window<?")

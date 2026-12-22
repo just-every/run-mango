@@ -16,6 +16,7 @@ const known: Record<string, string> = {
   'test-send': 'Sent a test',
   'consent.entered': 'Recorded permission by hand',
   'import.applied': 'Imported contacts',
+  'import.undone': 'Took an import back',
   'audience.exported': 'Exported contacts',
   'campaigns.exported': 'Exported campaigns',
   'link-host.added': 'Added a link host',

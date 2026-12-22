@@ -8,6 +8,7 @@ import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { LoadState } from '@/core/app/client/ui/layout';
 
+import { AgentImports } from './agent-imports';
 import {IncumbentAttestations} from './incumbent-attestations';
 import { AudienceArchiveImports } from './audience-archive-imports';
 import { AudienceArchivePreview } from './audience-archive-preview';
@@ -277,6 +278,7 @@ export function AudienceImportPage() {
       {error ? <p className="inline-error" role="alert">{error}</p> : null}
       {notice ? <p className="action-notice" role="status">{notice}</p> : null}
 
+      <AgentImports categories={presets.data.messageCategories} />
       <SourceApiForm disabled={owner.busy||Boolean(busy)||Boolean(archive.busy)} onExport={value=>{archive.choose(undefined);setFiles(value.files.map(file=>({name:file.name,preset:file.preset,file:new File([file.csv],file.name,{type:'text/csv'})})));setSourceExtras(value.sourceExtras);setAttestations([]);setMappings({});setPreview(undefined);setPreviewIsCurrent(false);setNotice('Source export read. Review the original scope and make the source attestation before applying it.');}}/>
       {sourceExtras?<section className="panel audience-import-panel"><h2>Source outlines and review notes</h2><ul>{sourceExtras.notes.map((note,index)=><li key={index}>{note}</li>)}{sourceExtras.segments.map((segment,index)=><li key={'segment-'+index}>{segment.name}: {segment.conditions}</li>)}</ul><p>{sourceExtras.templates.length} templates and {sourceExtras.history.length} recorded history events wait for the reviewed import.</p></section>:null}
       <AudienceImportSourceForm
