@@ -318,7 +318,7 @@ date the provider's response. All null fields mean unknown.
 | `accepted` | 1 | The transport accepted the handoff. Use `acceptance_recorded_at` only when Mango recorded that acknowledgment. |
 | `rejected` | 1 | A definite rejection was recorded for this attempt. |
 | `uncertain` | 1 | Mango attempted the handoff and could not establish acceptance. A response can be lost after acceptance. |
-| `deferred` | 0 | A preflight deferral at `deferred_at` prevented handoff. Nothing was queued for resend. |
+| `deferred` | 0 | A preflight deferral at `deferred_at` prevented handoff. A public sign-up is sent by itself once the sending pace allows, for up to a day. Read again later. |
 | `unknown` | null | Missing, incomplete or conflicting evidence. Preparation or authorization alone cannot establish an attempt. |
 
 For example, report “Requested at 09:00 UTC. One attempt started at
@@ -328,8 +328,9 @@ outcome. It cannot prove inbox delivery, who clicked, current consent or
 past eligibility. A later unsubscribe leaves history intact. Never resend
 or change eligibility on this evidence.
 
-A repeat while pending can return 202 without creating a second request,
-even after rejection. A fresh capture after withdrawal has its own history.
+A repeat while pending can return 202 without creating a second request.
+A permanent refusal by the mail provider holds repeats back for an hour only.
+A fresh capture after withdrawal has its own history.
 Form submissions, confirmation requests, attempts, confirmations and distinct
 confirmed addresses count different things. None counts unique people.
 Never subtract these totals to infer failed deliveries.

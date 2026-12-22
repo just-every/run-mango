@@ -181,7 +181,7 @@ function audienceDependencies(
         try { result = await adapter.send(request); }
         catch (error) {
           if (error instanceof ProviderDeferredError) {
-            await recordConfirmationDeferral(platform.database, input, error);
+            await recordConfirmationDeferral(platform.database.$client, input.consentId, error.retryAt, !input.subscriberCheck);
             await cancelHandoffCost(platform.database, costContext.key);
             throw error;
           }

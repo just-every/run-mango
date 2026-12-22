@@ -125,9 +125,10 @@ function project(row: Facts, now: number) {
   // Only a settled attempt or positive acknowledgment proves a handoff.
   const outcome = () => {
     if (row.matches > 1 || (row.matches === 1 && !time(row.started))) return 'unknown'
-    if (row.deferred !== null) {
+    // A later authorization belongs to the automatic resend and is judged like a first attempt.
+    if (row.deferred !== null && row.authorized === null) {
       const unsent = !settled || settled === 'not-sent' || settled === 'prepared'
-      return unsent && time(row.deferred) && row.authorized === null && row.acknowledged === null ? 'deferred' : 'unknown'
+      return unsent && time(row.deferred) && row.acknowledged === null ? 'deferred' : 'unknown'
     }
     if (!time(row.authorized)) return 'unknown'
     if (row.acknowledged !== null) {

@@ -228,11 +228,22 @@ remain owner/provider inputs; offline route proofs do not qualify a live account
 
 When the shared email transport rejects an attempt before handoff for pacing or a
 provider hold, the public form keeps its generic acknowledgment. The
-contact history records that no message was handed off and the earliest next
-attempt. Its handoff claim is released; the original pending confirmation and
-signup rate reservation remain, so a public resubmission may also have to wait
-for its current hourly reservation to end. The operator sees the failed attempt in contact history; it is never described as a queued email. A later fresh signup may request new confirmation;
-ambiguous email handoffs retain their claim and are never automatically replayed.
+contact history records that no message was handed off and when Mango tries
+next. The Cron sends that confirmation once, usually within a minute or two,
+also after a restart. It passes the same checks as a first attempt, so a reader
+who opted out while it waited gets nothing. Signing up again while it waits
+sends no second email.
+
+When the confirmation has waited for a day, or the mail provider refuses it for
+good, Mango stops. The owner sees why in the contact history and a
+`delivery-failed` signup refusal, and the reader can sign up again an hour after
+the first try. The public answer stays the same for every outcome, so it never
+reveals anything about an address. It tells the reader to sign up again if no
+email arrives within an hour. Ambiguous email handoffs retain their claim and
+are never automatically replayed.
+
+Confirmations requested through the API, by an operator or through RER's relay
+are not resent by the Cron. Their caller is told about the refusal.
 
 ## Shared tablets and event kiosks
 
