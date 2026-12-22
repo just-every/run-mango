@@ -11,7 +11,7 @@ test('[FORM-001][FORM-004][FORM-005] from zero to affirmative signup, withdrawal
       .filter(row => row.operation === 'confirmation-handoff').reduce((n,row) => n + row.facts,0)
     const before = site.edge.sends.length
     const visible = async () => (await site.tools('forms:read campaigns:write')).map(item => item.name)
-    expect(await visible()).toEqual(['mango.forms.report','mango.issues.discard','mango.issues.draft'])
+    expect(await visible()).toEqual(['mango.forms.report','mango.issues.discard','mango.issues.draft','mango.switchon.load','mango.switchon.record'])
     for (const name of Object.keys(names)) {
       expect((await site.tools(scopes[name])).map(item => item.name)).toEqual([names[name]])
       expect(await site.status(names[name],create,'forms:read campaigns:send campaigns:write')).toBe(403)
