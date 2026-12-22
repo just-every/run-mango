@@ -22,8 +22,8 @@ export function csvRows(csv: string, separator: ',' | ';' = ',', keepEmptyFields
   row.push(field); if ((keepEmptyFields && row.length > 1) || row.some(Boolean)) rows.push(row);
   return rows;
 }
-export function parseCsv(csv: string, decodeMangoEncoding = true): CsvRecord[] {
-  const rows = csvRows(csv, ',', true);
+export function parseCsv(csv: string, decodeMangoEncoding = true, separator: ',' | ';' = ','): CsvRecord[] {
+  const rows = csvRows(csv, separator, true);
   if (rows.length < 2) throw new Error('CSV must include a header and at least one row.');
   const headers = rows[0].map(header => header.trim().toLowerCase());
   if (headers.some(header => !header)) throw new Error('CSV has an empty header.');

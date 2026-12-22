@@ -1,6 +1,6 @@
 import { ulid } from '@/core/shared/ids'
 import { newsletterCopiesPath } from '../move-in/outside-overlap'
-import { copyKey, type OutsideFile } from './outside-rows'
+import { copyKey, maxMessages, type OutsideFile, type OutsideRow } from './outside-rows'
 
 export type NewLoad = { source: string; fileName: string; loadedBy: string; archiveId?: string; from: number | null; to: number | null; complete: boolean; file: OutsideFile }
 const page = 2000
@@ -10,8 +10,15 @@ const listed = 200
 export async function outsideLoad(db: D1Database, salt: string, input: NewLoad, now: number) {
   const id = ulid(now), { file } = input
   const messages = new Map<string, { id: string; campaign: string; subject: string }>()
+  const notes = [...file.notes]
+  // One campaign name can cover many issues, so each keeps its own subject unless subjects are personal.
+  const subjects = (row: OutsideRow) => JSON.stringify([row.campaign, row.subject])
+  const personal = new Set(file.rows.map(subjects)).size > maxMessages
+  if (personal) notes.push(`There are more than ${maxMessages} different subjects, so each campaign shows only one of them.`)
+  const beyond = file.rows.filter(row => input.from !== null && row.at < input.from || input.to !== null && row.at >= input.to).length
+  if (beyond) notes.push(`${beyond} ${beyond === 1 ? 'row was' : 'rows were'} sent outside the dates given for this file. Check the dates.`)
   const copies = file.rows.map(row => {
-    const name = row.campaign || row.subject
+    const name = personal ? row.campaign || row.subject : subjects(row)
     let message = messages.get(name)
     if (!message) messages.set(name, message = { id: ulid(now), campaign: row.campaign, subject: row.subject })
     return { k: copyKey(salt, input.source, row), m: message.id, a: row.at, o: row.outcome, e: row.email }
@@ -26,7 +33,7 @@ export async function outsideLoad(db: D1Database, salt: string, input: NewLoad, 
   const statements = [
     db.prepare(`INSERT INTO switchon_loads(id,source,file_name,loaded_by,archive_id,from_at,to_at,complete,rows_read,rows_kept,rows_repeated,rows_bad,not_in_mango,report_json,loaded_at)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, input.source, input.fileName, input.loadedBy, input.archiveId ?? null, input.from, input.to, input.complete ? 1 : 0,
-      ...Object.values(counts), JSON.stringify({ bad, notes: file.notes }), now),
+      ...Object.values(counts), JSON.stringify({ bad, notes }), now),
     db.prepare(`INSERT INTO switchon_messages(id,load_id,campaign,subject)
       SELECT json_extract(value,'$.id'),?,json_extract(value,'$.campaign'),json_extract(value,'$.subject') FROM json_each(?)`)
       .bind(id, JSON.stringify([...messages.values()])),
@@ -36,7 +43,7 @@ export async function outsideLoad(db: D1Database, salt: string, input: NewLoad, 
     SELECT ?,json_extract(j.value,'$.k'),json_extract(j.value,'$.m'),json_extract(j.value,'$.a'),json_extract(j.value,'$.o'),
       (SELECT id FROM contact_email_addresses WHERE email=json_extract(j.value,'$.e')) FROM json_each(?) j`)
     .bind(id, JSON.stringify(copies.slice(start, start + page))))
-  return { id, statements, result: { load_id: id, ...counts, bad, notes: file.notes } }
+  return { id, statements, result: { load_id: id, ...counts, bad, notes } }
 }
 
 export const removeLoad = (db: D1Database, id: string, agent?: string) =>
