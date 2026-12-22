@@ -1964,7 +1964,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d23bcd6ee8d5a8f595f40f174ec1429b3136229d953a79e22a03879520410891",
+      "sha256": "e8c6f8de5989ffc52f3292f5df9b3d764b756ddabf89f81febe9f49299130a0e",
       "executable": false
     },
     "playwright.config.js": {
@@ -1972,7 +1972,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "ab956f210406dfd6b204d480639204736954057a1a34631f4ba95f416359a724",
+      "sha256": "3c61bd3b7102640a700c32688d909d3288804e014cd2fb05f830a0757f59b1c4",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -10428,7 +10428,7 @@
       "executable": false
     },
     "tests/campaign-results/customer-flows.ts": {
-      "sha256": "f68aeb285a653ee284299f707e2d903f519160745b266a895e0900cad8d0c132",
+      "sha256": "015f32402e2e6861b2d3e687b8d2cbb0c1df46dd2d0c62c3a36f5f6157ed1b89",
       "executable": false
     },
     "tests/campaign-results/delegation.config.js": {

@@ -249,7 +249,9 @@ export async function missingOnNewInstallation() {
     expect(welcome).toMatchObject({ provider: null, limits: null, maximum_usd_cents: null })
     expect(welcome.to_resolve).toEqual(expect.arrayContaining([expect.objectContaining({ blocker: 'owner_delegation_required', who: 'owner' }),
       expect.objectContaining({ blocker: 'mail.sender.v1.configured', who: 'owner' })]))
-    const customer = await preview(await draft({ trigger: 'subscription.canceled', goal_event: 'subscription.created', messages: [mail('Come back', 0)] }))
+    const customer = await preview(await draft({ trigger: 'subscription.canceled', goal_event: 'subscription.created',
+      // Characters cut in half by another tool stay readable HTML.
+      messages: [{ ...mail('Come back', 0), html: '<p>Come back \udc00\udc00 soon.</p>' }] }))
     expect(customer).toMatchObject({ provider: null, reason: null, who: { named_by_trigger: 0 } })
     expect(customer.to_resolve).toContainEqual(expect.objectContaining({ blocker: 'owner_reason_required', who: 'owner' }))
   } finally {

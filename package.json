@@ -73,7 +73,7 @@
     "disposable-email-domains": "1.0.62",
     "drizzle-orm": "^0.45.2",
     "hono": "4.13.16",
-    "parse5": "^8.0.1",
+    "parse5": "^8.1.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "tailwind-merge": "^3.6.0",
