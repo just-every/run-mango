@@ -25,6 +25,10 @@ with `mango.audiences.list`, preview groups with `mango.segments.preview`, and r
 the old product's letters with `{"imported_only":true}` on `mango.newsletter.report`. Its
 `source_figures` are the old product's own numbers. Add `search` to find one letter.
 
+Read `newsletter_time_zone` in `mango.setup.status` before you give a letter a time. The move
+does not bring the old product's zone. While `ask_owner` is not null, ask, then
+[set it](#read-or-change-the-newsletter-time-zone).
+
 ## Check a policy limit
 
 Reload open `/agents` tabs after the Worker update. A local owner can

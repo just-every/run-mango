@@ -22,7 +22,8 @@ Follow this order to move a whole company, whether a person or an agent does the
 2. **Doubtful people.** Ask which people never plainly asked for this email: a prize draw, a bought list, a customer added at the till. Export each such tag or segment on its own.
 3. **Account export** with **Emails** and **Templates** ticked: **Account → Settings → Manage my data**. Mailchimp allows one every 24 hours, so ask early. Leave **Reports** out unless past clicks matter.
 4. **Welcome automation.** Its emails, delays and starting trigger, copied or in screenshots. No export holds them.
-5. **What is scheduled**, and every place the old sign-up form appears: site, checkout, QR code, social profiles.
+5. **What is scheduled**, with its date, time and the time zone Mailchimp shows it in, and every place the old sign-up form appears: site, checkout, QR code, social profiles.
+6. **The newsletter time zone.** Mango reads every local send time in one zone and starts with its own default, not Mailchimp's. The owner chooses it under **Settings → Newsletter time zone**, or names it and an agent sets it with `mango.settings.time_zone`. Settle it before anyone gives a letter a time: a later change never moves a time already set.
 
 ### Import the audience files
 
@@ -53,7 +54,7 @@ Import the account export ZIP next. If the audience has more than 5,000 people, 
 
 1. **Link the two while both send.** After the import, the owner opens **Settings → Mailchimp restrictions** and enters the data center, audience ID and API key there, never in a chat. Mango then reads unsubscribes and bounces before approval and each handoff, and writes its own back. Without this link, import a fresh audience export before each send.
 2. **People halfway through the welcome** stay in Mailchimp. Mailchimp exports neither who is waiting nor at which step. Stop new people entering the automation, but do not pause it: let it finish for those inside. Mango's welcome takes only people who confirm after it is activated, so imported people never enter it.
-3. **The scheduled campaign goes out from one product.** Either let Mailchimp send it and start Mango with the next one, or cancel it in Mailchimp, see it back in drafts, and only then schedule it in Mango. Mango cannot see or cancel a Mailchimp campaign.
+3. **The scheduled campaign goes out from one product.** Either let Mailchimp send it and start Mango with the next one, or cancel it in Mailchimp, see it back in drafts, and only then schedule it in Mango. Check that Mango's newsletter time zone is the one the old time was in, and compare the exact UTC time on the review. Mango cannot see or cancel a Mailchimp campaign.
 4. **Replace the form everywhere it appears.** Until then the old form keeps collecting. Export the audience again and import it with the same presets, the same consent answers and the doubtful file. New people come in, changed people are updated, and unchanged rows are skipped.
 5. **Start small from the new sender.** Finish sender and DNS checks first. Send the first letters to people who joined or clicked recently, by tag or `member_rating`, and widen while bounces and complaints stay low. Mango sends only as fast as the delivery provider allows, so give a large letter time before its deadline.
 

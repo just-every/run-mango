@@ -1032,7 +1032,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4eda15e62a8e4102c9b9027e130f9833e469c0c8f365bbab82bc292bc7973587",
+      "sha256": "58cc0a49345e36179140c4ea3fc00d22dd6d701413b04419bc6d528cf7793a2c",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1076,7 +1076,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "83e736ead68326db2d3a71d4b1aa67d023ac7c4f12ea630726f87ecb467783ef",
+      "sha256": "556f0d43951c621ff20ec4287ec7522160639abb504682a097cf054c890a2beb",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -1148,7 +1148,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "aea6b58e245268c8d1e7b74e7ef32e31bc5b58a3fd824543462f4ba661c8e827",
+      "sha256": "76705a7a795ed9c97c8220edfc95838b58f5fff783e60397e2b092cc25ca59cb",
       "executable": false
     },
     "docs/newsletter-segments.md": {
@@ -1860,7 +1860,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "c74bb5f8ace391ce79aad2ce53242bb904f34769658a432ee38a403c3711f3ef",
+      "sha256": "3b81e57694a2d7c3010b3a0898263b8526afe58a1b62e00878464918edcb4ebc",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -2064,7 +2064,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f5c974e97926d65e6453dfd5d7204c7cf37d6ed4aa252060eda5aa67b39dfd64",
+      "sha256": "7273569bf128ccc02ee8b20215e70bd59bcd9713e3e1aabd58d4c2792ae437f4",
       "executable": false
     },
     "RENDERING.md": {

@@ -439,8 +439,9 @@ contacts to fill them.
 Released in v0.5.44 with two migrations. `0134_company_mail.sql` adds the
 `company_mail_*` tables and changes no existing row.
 `0136_merged_paid_subscriptions.sql` returns a paid plan left behind by an
-earlier merge to the contact that exists now. It adds nothing to the schema
-and can run again without effect.
+earlier merge to the contact that exists now. It adds one trigger that does
+the same when a restore completes, and can run again without effect. A backup
+from .43 or earlier restores into .44 with its paid plans repaired.
 
 Follow [Recovery for v0.5.44](#recovery-for-v0544) first. Never drop the
 tables to undo. **Before the switch let every campaign that goes through
@@ -478,7 +479,10 @@ before any mail. Waiting mail still inside its window went out once each.
 Nobody got a copy twice and no unclear copy was sent again. A paid plan
 stranded by a merge on .43 stays there, because 0136 is applied once. A later
 Stripe event that names the reader's email repairs it, so do not merge
-paying contacts while .43 serves. Mango asks for the end of an accepted copy
+paying contacts while .43 serves. While .43 serves, new local times are read
+in `storeTimezone` from its `src/ext/config.ts`, not in the zone the owner
+chose (from its code, not run). Letters already timed keep their moment, and
+the choice applies again after the return. Mango asks for the end of an accepted copy
 for two days, so a refusal reported later than that is not seen. From the
 code of .43, not run: it never sends a confirmation that waited for the
 sending pace, and that new reader gets no email there until the old request
