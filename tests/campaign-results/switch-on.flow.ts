@@ -36,7 +36,8 @@ export async function switchOn() {
       { to: 'nobody', sent_at: at(-5 * day), subject: 'Oranges are in' },
       { to: readers[1], sent_at: '2026-02-31 09:00', subject: 'Oranges are in' },
     ] })
-    expect(partial).toMatchObject({ rows_read: 4, rows_kept: 2, rows_bad: 2, not_in_mango: 1 })
+    expect(partial).toMatchObject({ rows_read: 4, rows_kept: 2, rows_bad: 2 })
+    expect(partial).not.toHaveProperty('not_in_mango')
     expect(partial.bad.flatMap(item => item.rows).sort()).toEqual([3, 4])
     report = await page()
     expect(report.totals).toMatchObject({ outside: { messages: 1, sent: 2 }, mango: { sent: 0 }, collisions: { state: 'overlap', people: 1, atLeast: true } })
@@ -58,6 +59,15 @@ export async function switchOn() {
     report = await page()
     expect(report.totals.collisions).toEqual({ state: 'overlap', people: 1, atLeast: false })
     expect(report.outside).toMatchObject([{ subject: 'Oranges are in', sent: 2, refused: 1, collides: true }])
+
+    // One broadcast ID covers everyone in it, and the time a row was written is not the time it was sent.
+    await record({ ref: 'autumn', send_at: at(-20 * day), subject: 'Autumn box', words: 'Squash and pears.', audience_id: 'newsletter' })
+    const broadcast = await upload('created_at;id;email;sent_at;subject\n' + readers.map(to =>
+      [at(-60 * day), 'broadcast-7', to, at(-20 * day - hour), 'Squash is in'].join(';')).join('\n'), { from: at(-22 * day), to: at(-18 * day), complete: 'yes' })
+    expect(broadcast).toMatchObject({ status: 201, body: { rows_kept: 3, rows_repeated: 0, rows_bad: 0 } })
+    expect((await page()).proposals.find(item => item.ref === 'autumn')).toMatchObject({ people: 3, collision: { state: 'overlap', people: 3 } })
+    await site.api('/api/switch-on/loads/' + broadcast.body.load_id, 'DELETE')
+    await record({ ref: 'autumn', remove: true })
 
     // Welcome mail reaches each person who confirmed in the window. Replacing a ref never doubles it.
     const welcome = { ref: 'welcome', signed_up_from: at(-day), signed_up_to: at(day), subject: 'Welcome', words: 'Good to have you.' }
