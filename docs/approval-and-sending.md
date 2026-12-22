@@ -86,7 +86,13 @@ Optional `providerPerMinute` restricts the installation's existing limit further
 also requires `carrierPerMinute` and `carrierScope` naming the applicable provider policy.
 Changing credentials invalidates their evidence until the account binding is renewed.
 
-For Resend, supply `lookupWindowMs`, `scopes: ["full_access"]`, the configured `webhookId`
+Resend needs no entry here. Connect it under Settings → Sending, or give its key and
+signed webhook. Resend remembers a message key for only 24 hours, so Mango does not rely
+on it. Each copy is handed over once. A copy Resend clearly refused is retried within the
+hour. A copy with an unclear answer is never sent again. Signed Resend events settle it,
+and the campaign page lists it until then.
+
+To let Mango also look messages up at Resend, supply `lookupWindowMs`, `scopes: ["full_access"]`, the configured `webhookId`
 and `lookupHistorySince` as an ISO timestamp covering this installation's retained event
 history. Resend's published standard account retention is 30 days, distinct from its
 24-hour idempotency keys; Enterprise retention needs the actual account evidence.

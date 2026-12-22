@@ -1114,14 +1114,14 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 #### SEND-001 — Provider hand-off
 
-**Requirement.** Campaign recipient-steps retain the declared provider deduplication guarantee, with SendGrid's explicitly authorized at-most-once exception. [Message and delivery mechanisms](docs/contract/mechanism.md) records the fence and provider correlation details.
+**Requirement.** Campaign recipient-steps retain the declared provider deduplication guarantee, with the explicitly authorized at-most-once exception for SendGrid and Resend email. [Message and delivery mechanisms](docs/contract/mechanism.md) records the fence and provider correlation details.
 
 **Acceptance.**
 1. Email and SMS use their declared adapters, and each recipient-step binds campaign, revision, step and contact in its hand-off identity.
-2. Outside the SendGrid exception, approval requires provider-effective deduplication lasting through the campaign deadline and reconciliation window.
-3. A durable recipient-step fence precedes each at-most-once SendGrid hand-off; a correlation key is never presented as provider deduplication.
+2. Outside the SendGrid and Resend exception, approval requires provider-effective deduplication lasting through the campaign deadline and reconciliation window.
+3. A durable recipient-step fence precedes each at-most-once SendGrid or Resend hand-off; a correlation key is never presented as provider deduplication.
 4. Success persists the provider message identifier before treating the step as handed off.
-5. A definite SendGrid nonacceptance, including a rate rejection, may retry within the existing deadline; accepted or uncertain hand-offs are never automatically retried.
+5. A definite SendGrid or Resend nonacceptance, including a rate rejection, may retry within the existing deadline; accepted or uncertain hand-offs are never automatically retried.
 6. Timeout, connection reset, provider uncertainty or missing message identity, and eviction after the fence remain uncertain with operator review named.
 7. Retried jobs, redelivered queue messages and resumed dispatch create no second provider message.
 
