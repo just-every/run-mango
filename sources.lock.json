@@ -1140,7 +1140,7 @@
       "executable": false
     },
     "docs/integrations.md": {
-      "sha256": "2f0a310aa86340986467106093ae805f6d5a8a1b707ac494cd0d05addb311495",
+      "sha256": "6f3f215a7e4cb4fb67da5d789cab458bb52d9d278793a958a6ecb283bb2a530b",
       "executable": false
     },
     "docs/introduction.md": {
@@ -6852,7 +6852,7 @@
       "executable": false
     },
     "src/core/features/store/stripe/paid-state.ts": {
-      "sha256": "d48e5b360a63566a0a40a9201f72695391e9d95d85666ebcc3e183d21a24dfef",
+      "sha256": "b08284c34e40288bd83eeda67c8e835c75070e652385b01f511a0dd8cfc1ae10",
       "executable": false
     },
     "src/core/features/store/stripe/paid-tier.ts": {
@@ -6924,7 +6924,7 @@
       "executable": false
     },
     "src/core/features/store/ui/settings-paid-tier.tsx": {
-      "sha256": "9f38de158c7f7c05d5041b3f78e992edbf8a41daf1f80d69ddcaade53a7fcbbf",
+      "sha256": "c9739fd60da021c473a672b1cd3425132a4f254d637628c718e46d915d9c6627",
       "executable": false
     },
     "src/core/features/store/ui/settings-properties.tsx": {
@@ -10788,7 +10788,7 @@
       "executable": false
     },
     "tests/go-live/edge.ts": {
-      "sha256": "dd574500ffbdbe3747ea60cde28d27662791501bcdd539fbefad4e9cde893aed",
+      "sha256": "6f572a1806532cc97259fbfd86e4c3c44647769f20d79c0294253fdd990a552d",
       "executable": false
     },
     "tests/go-live/email-size-imports.ts": {
@@ -10936,7 +10936,7 @@
       "executable": false
     },
     "tests/go-live/paid-tier-journey.ts": {
-      "sha256": "9f861060a969a606d5b8f4bb523289637f1249e04f02b92cd6cd799a745529de",
+      "sha256": "9dc34be1486ac181d12a7f4ff744b4a639e18e27951e9f30e4c18ff0c687ebac",
       "executable": false
     },
     "tests/go-live/pause.flow.ts": {
