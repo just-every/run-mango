@@ -106,7 +106,7 @@ export function createCampaignRepository(database: Database,sizeOptions:Advisory
     async uncertainDeliveries(campaignId: string) {
       const rows = await database.$client.prepare(`SELECT id, destination, provider_message_id AS providerMessageId,
         COALESCE(last_error_detail, 'Handoff outcome unknown. Review provider and receiver evidence before taking action.') AS detail
-        FROM recipient_steps WHERE campaign_id = ? AND revision_id = (SELECT active_revision_id FROM campaigns WHERE id = ?) AND transport_disposition = 'handoff-unknown' ORDER BY created_at`)
+        FROM recipient_steps WHERE campaign_id = ? AND revision_id = (SELECT active_revision_id FROM campaigns WHERE id = ?) AND (transport_disposition = 'handoff-unknown' OR (transport_disposition = 'failed' AND last_error_code = 'outcome-unconfirmed')) ORDER BY created_at`)
         .bind(campaignId,campaignId).all<{id:string;destination:string;providerMessageId:string|null;detail:string}>();
       return rows.results;
     },

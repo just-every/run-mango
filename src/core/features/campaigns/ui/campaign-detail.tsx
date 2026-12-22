@@ -66,7 +66,7 @@ export function CampaignDetailPage() {
       {data.campaign.state==='erasure-invalidated'?<section className="notice-warning" role="status"><h2>Review required after contact erasure</h2><p>This saved revision was redacted. Its historical approval no longer authorizes sending. Create and review a new draft before scheduling another campaign.</p><Link to="/app/campaigns" className="button button--secondary">Create new draft</Link></section>:null}
       {data.uncertainDeliveries?.length ? <section role="status" className="notice-warning uncertain-deliveries">
         <h2>Uncertain · operator review required</h2>
-        <p>These messages may have been accepted. Mango will never automatically retry them. Review receiver mail, provider message IDs, and signed events before deciding what to do.</p>
+        <p>These messages may have been accepted. Mango will never automatically retry them. Each counts as received for the mailing limit, so these readers can get your later issues once it clears. Review receiver mail, provider message IDs, and signed events before deciding what to do.</p>
         <ul>{data.uncertainDeliveries.map(message => <li key={message.id}>
           {message.destination} · {message.providerMessageId ?? 'Provider message ID unavailable'} · {message.detail}
         </li>)}</ul>

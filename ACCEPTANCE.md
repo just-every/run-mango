@@ -649,6 +649,7 @@ Core · published · **partial** · Rules D-2
 **Acceptance.**
 1. A contact inside the channel’s frequency window is excluded from that step with a frequency-window reason and is never silently deferred.
 2. The default windows are 24 hours since the last marketing email and 72 hours since the last marketing SMS.
+3. An email whose outcome is unknown counts as received when its handoff started. It is never sent again, and it stops holding later issues once the window and any longer reader interval have passed.
 
 **Evidence.** `src/core/features/audience/eligibility.ts` · `tests/go-live/open-estimates.journeys.ts` · `tests/campaign-results/welcome-limits.journeys.ts` · `tests/campaign-results/welcome-safety.journeys.ts` · `tests/campaign-results/welcome-frequency.ts` · `tests/campaign-results/welcome-history.ts`
 **Gap.** Local Worker journeys cover competing newsletter and welcome email, a recorded frequency exit without deferral, mixed known and unresolved history, late evidence and the longer reader interval. The shared SQL predicate is checked at exactly 24 hours on retained steps. HTTP timing at the precise millisecond and the 72-hour SMS window remain unproved here.

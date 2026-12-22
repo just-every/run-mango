@@ -66,6 +66,19 @@ export async function resendShippedSettings(page:Page) {
     await expect(uncertain.getByRole('listitem')).toHaveCount(1);
     await expect(uncertain).toContainText(lost);
 
+    // The unclear copy counted as received for a day. The same reader now gets
+    // the next issue once, while the first copy stays open and is never repeated.
+    await site.control('/_golive/sender-evidence');
+    const next=await draftCampaign(site,cookie,'Second issue',[lost],new Date((await site.control('/_golive/clock')).now-1000));
+    expect(await json(await site.call(`/api/campaigns/${next.campaignId}/checks`,{method:'POST',cookie,body:{revisionId:next.revisionId}}),200))
+      .toMatchObject({eligibleCount:1,blockers:[]});
+    edge.resend.answerFor(lost);
+    await availableTransport(site);await approve(site,cookie,next);
+    await expect.poll(async()=>(await site.rows(`SELECT transport_disposition,attempt_count FROM recipient_steps WHERE revision_id='${next.revisionId}'`)),{timeout:60000})
+      .toEqual([{transport_disposition:'accepted',attempt_count:1}]);
+    expect(requests()).toEqual([lost,...readers]);
+    expect(await states()).toEqual(['handoff-unknown','skipped','accepted']);
+
     // Resend's signed event settles the copy, even after its key has expired.
     const message=edge.resend.sends.find(send=>send.body.to[0]===lost&&send.body.headers?.['List-Unsubscribe'])!;
     const raw=JSON.stringify({type:'email.delivered',created_at:new Date(message.at).toISOString(),
@@ -74,7 +87,7 @@ export async function resendShippedSettings(page:Page) {
     const signature=createHmac('sha256',Buffer.from(resendWebhookSecret.slice(6),'base64')).update(id+'.'+timestamp+'.'+raw).digest('base64');
     expect((await site.call('/webhooks/mail/resend',{method:'POST',raw,headers:{'svix-id':id,'svix-timestamp':timestamp,'svix-signature':'v1,'+signature}})).status).toBe(204);
     await expect.poll(states,{timeout:60000}).toEqual(['delivered','skipped','accepted']);
-    expect(requests()).toEqual(readers);
+    expect(requests()).toEqual([lost,...readers]);
     expect(edge.unexpected).toEqual([]);
   } finally {await page.goto('about:blank');await page.context().clearCookies();await site.runtime.close();await edge.close();await rm(directory,{recursive:true,force:true});}
 }

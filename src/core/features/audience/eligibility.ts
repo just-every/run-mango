@@ -102,7 +102,6 @@ export function createAudienceEligibility(currentFacts: () => AudienceFacts) {
     inclusionRule?: InclusionRule;
     exclusionRules?: ExclusionRule[];
     lastMarketingAt?: Date;
-    unresolvedHandoff?: boolean;
     frequencyWindowMs?: number;
     now?: Date;
     /** From resolveFrozenCandidates, for the rest of that same evaluation. Dispatch leaves it out. */
@@ -137,9 +136,6 @@ export function createAudienceEligibility(currentFacts: () => AudienceFacts) {
     }
     if ((await dormancy(repository,contact.id,now,input.dormancyPolicyJson)).excluded) {
       return { eligible: false as const, reason: 'dormant', detail: 'No click, order, or consent change was recorded in the dormancy window.' };
-    }
-    if (input.unresolvedHandoff) {
-      return { eligible: false as const, reason: 'frequency-window', detail: 'A prior marketing handoff still needs reconciliation.' };
     }
     if (input.frequencyWindowMs && input.lastMarketingAt && now.getTime() - input.lastMarketingAt.getTime() < input.frequencyWindowMs) {
       return { eligible: false as const, reason: 'frequency-window', detail: 'The channel frequency window has not elapsed.' };

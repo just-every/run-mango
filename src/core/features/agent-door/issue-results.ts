@@ -38,7 +38,8 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
   const scope = [issue.campaignId, issue.revisionId]
   const [delivery, engagement, people, goals, test, groups] = await db.batch([
     db.prepare(`${recipientOutcomeCte}
-      SELECT ${deliveryTotals}
+      SELECT ${deliveryTotals},
+        count(*) FILTER (WHERE transport_disposition='failed' AND last_error_code='outcome-unconfirmed') outcome_unconfirmed
       FROM outcomes WHERE channel='email'`).bind(...scope),
     db.prepare(`WITH clicks AS (
         SELECT f.destination_url, f.automated, c.id person FROM link_click_facts f
@@ -84,7 +85,7 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
   const experiment = test.results[0] as { variants: number; cutoff: number; result: string | null } | undefined
   const buckets = groups.results as { variant: number | null; queued: number; held: number }[]
   const remainder = buckets.find(row => row.variant === null)
-  const counts = delivery.results[0] as Record<string, number>
+  const counts = delivery.results[0] as Record<string, number> & {handoff_unknown: number; outcome_unconfirmed: number}
   // Report a policy or review hold even before the first queue tick.
   const authority = await scheduledAgent(platform, issue.revisionId)
   if (authority && !authority.allowed) {

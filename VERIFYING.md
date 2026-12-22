@@ -305,7 +305,7 @@ check and confirmations. It cannot measure unique reach.
   the first-attempt window unchanged. Never combine the two installations.
 - The original comparison expected another handoff after a lost reply.
   With the [current frequency rule](#newsletter-and-welcome-frequency)
-  an unresolved attempt fences a new approval. A 202 without an ID counts
+  an unresolved attempt holds a new approval for the 24-hour window. A 202 without an ID counts
   as both accepted and uncertain. For the pacing case, freeze the competing
   issue first. Its first pass survives local pacing. Pause it, lose the
   other reply and resume. Expect one frequency skip and zero attempts on
@@ -630,10 +630,12 @@ and null handoff, acceptance and delivery times.
    changed only the welcome. Its occurrence preceded observation and
    neither handoff nor delivery was inferred.
 3. Release both jobs together and invoke two scheduler callbacks. Check
-   for one attempt and one terminal frequency skip. Age only synthetic
-   attempt and deadline clocks past lookup and restart. Review still
-   excludes. A signed delivery from two days earlier restores eligibility
-   until the reader selects seven days via the preference page.
+   for one attempt and one terminal frequency skip. Review excludes the
+   reader, because the unclear copy counts as possibly received. Age only
+   synthetic attempt and deadline clocks past lookup and restart. Review
+   now includes the reader and the unclear copy is not repeated. A signed
+   delivery from two days earlier settles it. The reader stays eligible
+   until they select seven days via the preference page.
 
 Email policy currently returns 24 hours. Approval and final writes bind
 the same runtime value as the checks around claim and apply the longer

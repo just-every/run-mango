@@ -717,8 +717,8 @@ under several reasons, so they need not add up.
 reader. It is measured at each check, so a later `send_at` does not clear it.
 When it alone leaves nobody, the review's `audience.eligible` blocker gives
 the time it clears. Wait until then and review again. Do not change the
-audience. A reader whose earlier email still has an unknown outcome also
-counts here, and waiting does not clear that.
+audience. An earlier email with an unknown outcome counts as received from
+its handoff, so waiting clears that too.
 
 These tools count readers and never name them. To see who clicked an issue, or
 to keep readers who are already in a deal out of it, follow
@@ -821,9 +821,9 @@ retrospective review.
    are not proof of zero cost. Never retry an unknown handoff to find out
    whether it succeeded. Wait for reconciliation or escalate to the owner.
    Newsletter and welcome email share frequency protection. A lost response
-   with no known send time can exclude that reader from either path even
-   after a restart. A frequency exit is final for that step. Late evidence
-   can update the original outcome without reopening the skipped step.
+   counts as received from its handoff, so it holds that reader on either
+   path for the same 24 hours, even after a restart. A frequency exit is
+   final for that step. Late evidence can update the original outcome without reopening the skipped step.
 
 5. Call `mango.flows.pause` with `revision_id`, the reported `version`,
    `action: "pause"` and a fresh key under the same Business, manager, sponsor
@@ -1575,16 +1575,20 @@ decision or attempt is unknown from this report.
   the owner and never treat a count as permission to retry.
 
 For one frozen recipient a lost response can leave zero accepted, zero
-delivered and one uncertain (`handoff_unknown`). Mango excludes an
-unresolved email on the same retained contact at the next review and
-dispatch. Waiting 24 hours does not resolve it. If a second issue passed
+delivered and one uncertain (`handoff_unknown`). The copy may have
+arrived, so Mango counts it as received from its handoff. That reader is
+held at review and dispatch for 24 hours, or for their own longer
+interval, and can then get a later issue. The uncertain copy is never
+sent again. If a second issue passed
 its first check before the loss and waited for pacing, it can retain one
 pass, record one frequency skip and make zero attempts. Late delivery
 changes the first issue’s counts to 0/1/0. A later processed event changes
 them to 1/1/0. Neither event reopens the skip. A 202 without a message ID
 already counts as accepted for frequency protection while still uncertain.
 The shared frequency rule also applies between newsletters and welcome
-email in either order. Keep unresolved outcomes open for the owner.
+email in either order. Keep unresolved outcomes open for the owner. With
+`campaign_id`, `mango.newsletter.report` gives `uncertain_readers_url`,
+the page that names the affected readers to signed-in staff.
 
 For example, Market can show two acceptances from two attempts while
 Harvest has one acceptance in each of two sample variants and two readers

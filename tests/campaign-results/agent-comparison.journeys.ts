@@ -394,10 +394,12 @@ for (const timing of ['lost', 'paced', 'ID-less 202']) {
       if (!paced) {
         const current = await site.review(second.campaign_id)
         expect(current).toMatchObject({ eligible_recipients: 0, audience: { excluded_count: 1 } })
-        // Only a known send has a time to wait for. An unknown outcome never becomes a wait or a zero.
+        // An unknown outcome counts as received for the limit, so both have a time to wait for.
         const held = current.blockers.find(row => row.check === 'audience.eligible')
-        expect(held.says).toMatch(idless ? /1 messaged too recently.*after \d{4}-\d\d-\d\d \d\d:\d\d UTC/ : /earlier message whose outcome is unknown/)
-        expect(held.next_step).toMatch(idless ? /later send time does not clear it/ : /Waiting does not clear this/)
+        expect(held.says).toMatch(/1 messaged too recently.*after \d{4}-\d\d-\d\d \d\d:\d\d UTC/)
+        if (idless) expect(held.says).not.toContain('outcome is unknown')
+        else expect(held.says).toContain('1 had an earlier email whose outcome is unknown. It counts as received here and is never sent again.')
+        expect(held.next_step).toMatch(/later send time does not clear it/)
         const { token } = await site.api('/api/settings/integrations', 'POST', { name: 'CRM', scopes: ['clicks:read'] })
         const clicks = await site.request(site.origin + '/api/integrations/v1/campaigns/' + first.campaign_id + '/clicks',
           { headers: { Authorization: 'Bearer ' + token } })

@@ -615,6 +615,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 **Acceptance.**
 1. A contact inside the channel’s frequency window is excluded from that step with a frequency-window reason and is never silently deferred.
 2. The default windows are 24 hours since the last marketing email and 72 hours since the last marketing SMS.
+3. An email whose outcome is unknown counts as received when its handoff started. It is never sent again, and it stops holding later issues once the window and any longer reader interval have passed.
 
 #### AUD-005 — Dispatch recheck
 
