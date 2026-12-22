@@ -292,6 +292,20 @@ export function createAudienceRepository(database: Database) {
       await database.insert(consentConfirmations).values(values);
     },
 
+    /** A claimed handoff may have reached the reader, so its link never changes. */
+    async replaceUnsentConfirmationLink(id: string, tokenDigest: string, now: Date) {
+      const replaced = await database.$client.prepare(`UPDATE consent_confirmations SET token_digest=?,updated_at=? WHERE id=? AND confirmed_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=consent_confirmations.id)`).bind(tokenDigest, now.getTime(), id).run();
+      return replaced.meta.changes === 1;
+    },
+
+    /** The landing page a sign-up came from. A version published after the sign-up never matches. */
+    async landingCapturePage(evidenceId: string, occurredAt: Date) {
+      const page = await database.$client.prepare(`SELECT p.id,p.published_at publishedAt FROM signup_landing_captures l
+        JOIN signup_landing_pages p ON p.id=l.page_id WHERE l.consent_id=? AND p.published_at<=?`).bind(evidenceId, occurredAt.getTime()).first<{ id: string; publishedAt: number }>();
+      return page ?? { id: '', publishedAt: 0 };
+    },
+
     getConfirmationByTokenDigest(tokenDigest: string) {
       return database
         .select()

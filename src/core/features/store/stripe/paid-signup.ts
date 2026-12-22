@@ -8,6 +8,7 @@ import {countSignupRefusal, type SignupRefusalReason} from '@/core/features/audi
 import {senderIdentitySchema} from '@/core/features/settings/sender-validation';
 import {sha256} from '@/core/shared/ids';
 import {settleRelaySignupFailure} from '@/core/features/audience/relay-signup';
+import {settleSignupFailure} from '@/core/features/audience/confirmation-resume';
 import type {PaidTier} from './paid-tier';
 
 export class PaidSignupCapacityError extends Error {
@@ -100,9 +101,14 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
         if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return;}
         await db.prepare("UPDATE audience_signup_requests SET status=? WHERE id=?").bind(captured?.confirmation?'sent':'failed',evidenceId).run();
       } catch (error) {
-        // An uncertain confirmation is never retried automatically.
-        await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
-        if(admitted.subscriberCheck)await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+        // A confirmation that never left Mango waits for the Cron. An uncertain one is never retried automatically.
+        if(admitted.subscriberCheck) {
+          await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
+          await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+        } else {
+          if(await settleSignupFailure(db,evidenceId,error)==='waiting')return;
+          await countSignupRefusal(db,'hosted','delivery-failed');
+        }
         await audience.recordPublicSignupRefusal(email,'Paid checkout confirmation could not be established; no automatic retry.');
       }
     },
