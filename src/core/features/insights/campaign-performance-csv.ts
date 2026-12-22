@@ -9,6 +9,7 @@ export function campaignPerformanceCsv(report: CampaignPerformanceReport) {
     'Attribution policy', 'Conversion metric', 'Email click window (days)', 'SMS click window (days)',
     'Net attributed revenue by currency', 'Net revenue per recipient by currency (rounded)',
     ...(report.openEstimatesEnabled ? ['Open-rate estimate (image loads / email recipients)'] : []),
+    'Erased recipient-steps (left out of rates)',
   ], report.rows.map(row => [
     row.campaignId, row.name, row.revisionId, row.revision, row.state, row.activeRevision, row.channel, row.topic,
     row.scheduledAt, row.lastScheduledAt, row.recipients, row.delivered, row.totalClicks, row.uniqueClicks,
@@ -16,5 +17,6 @@ export function campaignPerformanceCsv(report: CampaignPerformanceReport) {
     report.attributionPolicy.policy, report.attributionPolicy.metricLabel, report.attributionPolicy.clickWindowDays.email, report.attributionPolicy.clickWindowDays.sms,
     performanceRevenue(row), performanceRevenue(row, true),
     ...(report.openEstimatesEnabled ? [performanceRate(row.openRateEstimate ?? null)] : []),
+    row.erased,
   ]));
 }

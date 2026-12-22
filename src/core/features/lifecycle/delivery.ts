@@ -11,7 +11,7 @@ import {programme,smsWindow,smsLocationFresh,nextPermittedSmsInstant} from '@/co
 import {ProviderDeferredError} from '@/core/shared/provider-deferred-error';
 import {recordProviderHold,activeProviderHolds,importSendgridAccountEvents} from './provider-holds';
 import {notifyProviderOutages} from './provider-notices';
-import {refreshDeliveryProgress,nextDispatchDelay} from './delivery-progress';
+import {refreshDeliveryProgress,nextDispatchDelay,paceWait} from './delivery-progress';
 import { cancelHandoffCost, prepareHandoffCost, settleHandoffCost, settleHandoffFailure } from '@/core/features/insights/cost-handoff';
 import {privateInboxFact} from './provider-inbox-privacy';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
@@ -38,6 +38,10 @@ const retrySeconds = [60, 180, 600, 900, 1_200];
 const unavailableRecipientBatchSize = 100;
 
 
+// Statements kept to record one handoff and finish the run: its receipt and
+// cost, a late recheck, the next command, progress and the step's state.
+const closingStatements = 75;
+
 export function createDeliveryService(runtime: LifecycleRuntime, repository: LifecycleRepository) {
   const sender = (channel: Channel) => channel === 'email' ? runtime.platform.mailer : runtime.platform.sms;
   const adapterName = (channel: Channel) => channel === 'email' ? 'mail.sender.v1' : 'sms.sender.v1';
@@ -49,6 +53,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       : module.detail;
   };
 
+  const statementsLeft = runtime.statementsLeft ?? (() => 1000);
   const recheck=(envelope:NonNullable<Awaited<ReturnType<typeof repository.getDeliveryEnvelope>>>,now:Date)=>recheckDeliveryEligibility(runtime,repository,envelope,now);
 
   async function agentHold(revisionId: string, channel: Channel, now: Date) {
@@ -216,6 +221,11 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       provider: capabilities.provider ?? (claimed.channel === 'email' ? runtime.platform.config.mailProvider ?? 'unreported' : 'mobile-message'), operation: 'provider-handoff' as const,
       campaignId: claimed.campaignId, recipientStepId: claimed.id, occurredAt: new Date(),
     };
+    // Never hand a message over without room to record the provider's answer.
+    if (statementsLeft() < closingStatements) {
+      await repository.deferRecipient(claimed.id, claimed.leaseToken, new Date(), 'run-statement-limit', new Date());
+      return;
+    }
     await prepareHandoffCost(runtime.platform.database, adapter, request, costContext);
     const config = runtime.platform.config;
     const credential = claimed.channel === 'email' ? config.mailProviderApiKey
@@ -332,7 +342,18 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     await decideSubjectTest(runtime.platform, stepId, revisionId, now);
     await refreshDeliveryProgress(runtime,channel);
     const recipientIds = await repository.listDueRecipientIds(stepId, now, Math.min(rate,100));
+    let dearest = 120, refreshed = Date.now(), wait = 0, full = false;
     for (const recipientId of recipientIds) {
+      // Stop between messages while the dearest one so far still fits. The
+      // command below continues with whoever is left, once each.
+      const before = statementsLeft();
+      full = before < dearest + closingStatements;
+      if (full) break;
+      // Checks made before the pace allows a message would only be repeated.
+      wait = await paceWait(runtime.platform, channel);
+      if (wait > 10000) break;
+      if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+      wait = 0;
       const work=dispatchRecipient(recipientId,new Date()).then(outcome=>({ok:true as const,outcome}),error=>({ok:false as const,error}));
       for(;;) {
         let timer:ReturnType<typeof setTimeout>|undefined;
@@ -344,10 +365,17 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
           break;
         }
         await refreshDeliveryProgress(runtime,channel);
+        refreshed = Date.now();
       }
-      await refreshDeliveryProgress(runtime,channel);
+      dearest = Math.max(dearest, before - statementsLeft());
+      if (Date.now() - refreshed >= 15000) {
+        await refreshDeliveryProgress(runtime,channel);
+        refreshed = Date.now();
+      }
     }
-    const nextDelay=await nextDispatchDelay(runtime.platform,stepId);
+    const due=await nextDispatchDelay(runtime.platform,stepId);
+    // A full run hands over at once. Anything else waits for its own time.
+    const nextDelay=due===undefined?undefined:full&&due===1?0:Math.max(due,Math.ceil(wait/1000));
     if(nextDelay!==undefined&&!await repository.channelOutage(adapterName(channel),channel))await runtime.platform.jobs.retry({kind:'campaign.dispatch',idempotencyKey:`dispatch:${stepId}`,payload},Math.min(nextDelay,43_200));
     await refreshDeliveryProgress(runtime,channel);
     await repository.completeStep(stepId, new Date());

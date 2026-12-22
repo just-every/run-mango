@@ -126,7 +126,9 @@ test('[REPORT-002][RESULT-001] follow a saved signup cohort through approval, de
     let { receipt } = await api('/api/contacts/' + contacts[0].id, 'DELETE')
     while (receipt.state === 'pending') receipt = (await api('/api/audience/erasures/' + receipt.reference + '/resume', 'POST')).receipt
     expect(receipt.state).toBe('complete')
-    expect(await primary.results()).toMatchObject({ ...outcomes, unique_clickers: 0, human_clicks: 0, click_coverage: 'erased', click_rate: null })
+    expect(await primary.results()).toMatchObject({ ...outcomes, unique_clickers: 0, human_clicks: 0,
+      // Only the bounced reader is left, so there is nothing to rate.
+      click_coverage: 'erased', erased_recipients: 1, click_rate: null })
     const history = await report({ campaign_id: primary.campaign_id, history_only: true })
     expect(history.revision_history.rows).toMatchObject([{ ...retained, clicked: 0, click_coverage: 'erased' }])
     expect(JSON.stringify(history)).not.toContain(contacts[0].id)

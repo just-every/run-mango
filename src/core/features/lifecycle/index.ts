@@ -43,6 +43,13 @@ export async function consumeLifecycleQueue(batch: LifecycleQueueBatch, runtime:
     if (acknowledgeHealthProbe(message)) continue;
     if (only && !only.includes(message.body.kind)) {message.retry(); continue;}
     try {
+      // The batch shares one run's statements. Hand on what no longer fits as
+      // a new command: a retry would use up the few that failures have.
+      if (runtime.statementsLeft && runtime.statementsLeft() < 250) {
+        await runtime.platform.jobs.retry(message.body, 1);
+        message.ack();
+        continue;
+      }
       if(message.body.kind==='contact.bulk'){await advanceBulkJob(runtime.platform,String(message.body.payload.id??''));message.ack();continue;}
       if(message.body.kind==='contact.erase'){await continueErasure(runtime.platform,String(message.body.payload.reference??''));message.ack();continue;}
       if(await pendingErasure(runtime.platform.database.$client)){message.retry({delaySeconds:30});continue;}

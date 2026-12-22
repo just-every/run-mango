@@ -15,17 +15,19 @@ export const peopleChecked = 10000
 export const primaryAddress = (contact: string) => `(SELECT x.id FROM contact_email_addresses x JOIN contacts xc ON xc.id=x.contact_id
   WHERE x.contact_id=${contact} ORDER BY x.email=xc.email DESC,x.channel_status_at DESC,x.id LIMIT 1)`
 
-// A person who used the unsubscribe link in any customer message has left
-// these messages, whichever kind they were.
-export const leftHere = (contact: string) => `EXISTS(SELECT 1 FROM public_action_tokens t JOIN recipient_steps lr ON lr.id=t.recipient_step_id
-  JOIN customer_flow_nodes ln ON ln.revision_id=lr.revision_id WHERE t.contact_id=${contact} AND t.used_at IS NOT NULL)`
+// A person who left through any customer message has left these messages,
+// whichever kind they were: by its link, its preference page or their mail provider.
+export const leftHere = (contact: string) => `(EXISTS(SELECT 1 FROM public_action_tokens t JOIN recipient_steps lr ON lr.id=t.recipient_step_id
+  JOIN customer_flow_nodes ln ON ln.revision_id=lr.revision_id WHERE t.contact_id=${contact} AND t.used_at IS NOT NULL)
+  OR EXISTS(SELECT 1 FROM recipient_steps lr JOIN customer_flow_nodes ln ON ln.revision_id=lr.revision_id
+    WHERE lr.contact_id=${contact} AND lr.message_unsubscribed_at IS NOT NULL))`
 
 /**
  * Who may be written to under this reason now. Newsletter consent is neither
  * needed nor touched. A suppression, complaint, bounce, owner block or erasure
  * stops both kinds. Marketing also stops on any opt-out, pause, topic choice or
  * holdout. A service message passes an earlier newsletter opt-out, and stops
- * on one made after the event it is about, or made from a customer message.
+ * on one made after what it is about (at), or made from a customer message.
  */
 export async function writable(platform: Platform, kind: Kind, sender: string, people: Person[], now: number) {
   const db = platform.database.$client, answers = new Map<string, { destination: string } | { reason: string }>()
@@ -102,12 +104,12 @@ export async function previewPeople(platform: Platform, rules: CustomerRules, fl
   const db = platform.database.$client, facts = triggerFacts(rules)
   const goal = recorded(rules.goalEvent, 'f.contact_id', 'f.goal_from')
   const { results } = await db.prepare(`WITH facts AS (${facts.sql})
-    SELECT f.contact_id id,f.at,${goal.sql} goal,${onPath('f.contact_id')} started,${elsewhere('f.contact_id', 'f.at')} other
+    SELECT f.contact_id id,f.at,f.since,${goal.sql} goal,${onPath('f.contact_id')} started,${elsewhere('f.contact_id', 'f.at')} other
     FROM facts f ORDER BY f.at DESC,f.contact_id LIMIT ${peopleChecked + 1}`)
     .bind(...facts.params, ...goal.params, flowId, keyOf(rules.trigger), flowId)
-    .all<Person & { goal: number; started: number; other: number }>()
+    .all<Person & { since: number; goal: number; started: number; other: number }>()
   const truncated = results.length > peopleChecked, people = results.slice(0, peopleChecked)
-  const permitted = await writable(platform, reason?.kind ?? 'marketing', sender, people, now)
+  const permitted = await writable(platform, reason?.kind ?? 'marketing', sender, people.map(({ id, since }) => ({ id, at: since })), now)
   return { truncated, people: people.map(person => {
     const due = person.at + firstDueHours * hour, answer = permitted.get(person.id)!
     const why = person.started ? 'already-in-this-flow'

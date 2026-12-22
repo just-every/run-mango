@@ -11,6 +11,7 @@ type Revision = {
   accepted_steps: number
   accepted_recipients: number | null
   erased: number
+  known_delivered: number
 }
 
 // Older deletions replaced every frozen key with the receipt. If another
@@ -37,7 +38,8 @@ export async function issueCoverage(db: D1Database, revisionIds: string[]) {
         v.exclusion_rules_json exclusionRulesJson, v.tracking_enabled tracking,
         EXISTS (SELECT 1 FROM campaign_revision_links l WHERE l.revision_id=v.id) has_links,
         count(r.id) accepted_steps, ${acceptedReaders('r')},
-        count(*) FILTER (WHERE r.destination='') erased
+        count(*) FILTER (WHERE r.destination='') erased,
+        count(*) FILTER (WHERE r.destination<>'' AND r.transport_disposition='delivered') known_delivered
       FROM campaign_revisions v LEFT JOIN recipient_steps r ON r.revision_id=v.id
         AND r.campaign_id=v.campaign_id AND r.channel='email' AND r.provider_accepted_at IS NOT NULL
       WHERE v.id IN (SELECT value FROM json_each(?))
@@ -57,13 +59,18 @@ export async function issueCoverage(db: D1Database, revisionIds: string[]) {
       : revision.accepted_steps !== issue.recipients ? 'partial'
       : !issue.delivered && !issue.uniqueClicks ? 'no_delivery_or_click'
       : 'tracked'
+    // An erased reader's clicks are gone, not zero. The rate leaves them out of
+    // both sides, and holds only if the readers still known are fully covered.
+    const known = coverage === 'tracked' || (coverage === 'erased'
+      && revision!.accepted_steps === issue.recipients && (revision!.known_delivered > 0 || issue.uniqueClicks > 0))
     return {
       revision_id: issue.revisionId,
       signup_cohort: cohort?.signup_cohort ?? null,
       audience_id: revision?.draftAudienceId?.startsWith('signup:') ? cohort?.id ?? null : revision?.draftAudienceId ?? null,
       accepted_recipients: revision?.accepted_recipients ?? null,
       click_coverage: coverage,
-      click_rate: coverage === 'tracked' ? issue.clickRate : null,
+      erased_recipients: issue.erased,
+      click_rate: known ? issue.clickRate : null,
     }
   }
 }

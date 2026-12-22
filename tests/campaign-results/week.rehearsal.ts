@@ -91,8 +91,9 @@ test('a marketing agent runs one working week', async () => {
     }
     const handled = new Set<unknown>()
     /** Cron runs and the provider's edge takes everything due. Returns only the new messages. */
+    // The timer fires every five seconds, not every minute. Faster only piles up status checks: each run of the queue sends a few messages.
     const deliver = async (expected: number) => {
-      await expect.poll(async () => { await office.tick(); return office.marketing().length - handled.size }, { timeout: 180000, intervals: [1000] }).toBe(expected)
+      await expect.poll(async () => { await office.tick(); return office.marketing().length - handled.size }, { timeout: 180000, intervals: [5000] }).toBe(expected)
       const sent = office.marketing().filter(send => !handled.has(send))
       for (const send of sent) handled.add(send)
       note('provider', `accepts ${sent.length} messages`)
@@ -193,7 +194,7 @@ test('a marketing agent runs one working week', async () => {
       `Out: ${count('unsubscribe')} opted out, ${count('suppression')} stopped after a hard bounce or complaint, ${count('erasure')} erased on request.`,
       `Welcome: ${welcomed.steps[0].delivered} delivered, ${welcomed.steps[0].clicked} clicked. Its cost is not recorded.`,
       `Tuesday's letter: ${letter.accepted} accepted, ${letter.delivered} delivered, ${letter.bounced} bounced (${letter.hard_bounces} for good), ${letter.complaints} complaint, `
-        + `${letter.unsubscribes} opt-outs. ${letter.unique_clickers} known readers clicked. The rate is unknown since the erasure. ${dollars(letter)} after refunds.`,
+        + `${letter.unsubscribes} opt-outs. ${letter.unique_clickers} readers clicked, ${(letter.click_rate * 100).toFixed(1)}% without the ${letter.erased_recipients} erased since. ${dollars(letter)} after refunds.`,
       `The tea drew ${link(letter, 1).unique_clickers} readers, the guide ${link(letter, 2).unique_clickers} and the sampler ${link(letter, 3).unique_clickers}. `
         + `The sampler brought ${link(letter, 3).attributed_goals} orders and the tea ${link(letter, 1).attributed_goals}. These are small numbers.`,
       `Thursday's follow-up: ${brewing.delivered} delivered to people who clicked, ${brewing.unique_clickers} clicked again, ${brewing.unsubscribes} opted out. ${dollars(brewing)}.`,
@@ -213,8 +214,8 @@ test('a marketing agent runs one working week', async () => {
     expect(confirmed_opt_ins).toMatchObject({ confirmed:24, confirmation_rate:{ numerator:24, denominator:30 } })
     expect(tasting).toMatchObject({ confirmed_signups:10, pending:2 })
     expect(welcomed.steps[0]).toMatchObject({ enrolled:24, delivered:24, clicked:2 })
-    expect(before.issues[0].results).toMatchObject({ unique_clickers:72, click_coverage:'tracked' })
-    expect(after.issues[0].results).toMatchObject({ unique_clickers:71, click_coverage:'erased', click_rate:null })
+    expect(before.issues[0].results).toMatchObject({ unique_clickers:72, click_coverage:'tracked', erased_recipients:0, click_rate:72 / 550 })
+    expect(after.issues[0].results).toMatchObject({ unique_clickers:71, click_coverage:'erased', erased_recipients:1, click_rate:71 / 549 })
     expect(letter).toMatchObject({ recipients:550, delivered:543, bounced:7, hard_bounces:5, complaints:1, unsubscribes:6, automated_requests:6 })
     expect(brewing).toMatchObject({ recipients:72, delivered:72, unique_clickers:15, unsubscribes:1 })
     // 48 (refunded) + 36 + 24 + 24, then 24 + 24 + 48. The 50 dollar order followed no click.

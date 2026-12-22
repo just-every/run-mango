@@ -149,6 +149,8 @@ export type LifecycleRuntime = {
   synchronizeCommerce?: (payload: Record<string, unknown>) => Promise<unknown>;
   platform: LifecyclePlatform;
   audience: LifecycleAudience;
+  /** D1 statements this Worker run may still use. Set only for a queue run. */
+  statementsLeft?: () => number;
 };
 
 export type LifecycleApp = Hono<any>;

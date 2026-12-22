@@ -99,13 +99,15 @@ export async function customerEligibility(platform: Platform, repository: Lifecy
   const rules = JSON.parse(flow.rules) as CustomerRules, facts = triggerFacts(rules, JSON.stringify([contactId]))
   const goal = recorded(rules.goalEvent, 'f.contact_id', 'f.goal_from')
   const reply = recorded(replyEvent, 'f.contact_id', String(flow.at + flow.first_hours * hour))
-  const current = await db.prepare(`SELECT f.at,${goal.sql} goal,${reply.sql} reply FROM (${facts.sql}) f`)
-    .bind(...goal.params, ...reply.params, ...facts.params).first<{ at: number; goal: number; reply: number }>()
+  const current = await db.prepare(`SELECT f.at,f.since,${goal.sql} goal,${reply.sql} reply FROM (${facts.sql}) f`)
+    .bind(...goal.params, ...reply.params, ...facts.params).first<{ at: number; since: number; goal: number; reply: number }>()
   // A repeated report of the same event may carry a slightly later time.
   if (!current || Math.abs(current.at - flow.at) >= 24 * hour) return refuse('trigger-no-longer-true', 'membership')
   if (current.goal) return refuse('goal-recorded', 'membership')
   if (current.reply) return refuse('replied', 'membership')
-  const answer = (await writable(platform, flow.kind, envelope.revision.senderName, [{ id: contactId, at: flow.at }], +now)).get(contactId)!
+  // A dated reminder is about the date held, months before the hour it falls due.
+  const about = Math.min(flow.at, current.since)
+  const answer = (await writable(platform, flow.kind, envelope.revision.senderName, [{ id: contactId, at: about }], +now)).get(contactId)!
   if ('reason' in answer) return refuse(answer.reason, 'permission')
   if (answer.destination !== envelope.recipient.destination) return refuse('address-changed')
   const [history, restriction, contact, definitions, fields] = await Promise.all([
