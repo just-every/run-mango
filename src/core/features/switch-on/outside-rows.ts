@@ -18,7 +18,7 @@ const columns = Object.entries({
   subject: ['subject', 'subject_line', 'title', 'email_subject'],
   campaign: ['campaign', 'campaign_id', 'campaign_name', 'template', 'type', 'message_type'],
   status: ['status', 'state', 'result', 'outcome', 'disposition', 'event'],
-  id: ['message_id', 'provider_message_id', 'msg_id', 'copy_id', 'id'],
+  id: ['message_id', 'messageid', 'sg_message_id', 'provider_message_id', 'msg_id', 'copy_id', 'id'],
 })
 
 const outcomes: Record<string, Outcome> = {}
@@ -124,8 +124,10 @@ export function readOutsideCsv(text: string, options: { offset?: string; now: nu
   }
   const found = new Set(names.values())
   if (!found.has('to') || !found.has('sent_at')) throw new OutsideFileRefused('The file needs an email column and a sent_at column. It can also have subject, campaign, status and id.')
-  return readOutsideRows(parsed.map(row => row[csvRowError] ?? Object.fromEntries([...names].map(([header, field]) => [field, row[header]]))),
+  const file = readOutsideRows(parsed.map(row => row[csvRowError] ?? Object.fromEntries([...names].map(([header, field]) => [field, row[header]]))),
     { ...options, firstRow: 2, hasStatus: found.has('status') })
+  if (parsed.some(row => ['cc', 'bcc'].some(name => line(row[headers.get(name) ?? ''])))) file.notes.push('Addresses in a cc or bcc column were not read. Give each person a row.')
+  return file
 }
 
 /** reports/newsletter-copies-v1.json, the copy report an archive import already carries (move-in/outside-overlap). */
