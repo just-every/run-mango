@@ -8,23 +8,25 @@ export type OutsideFile = { rows: OutsideRow[]; read: number; repeated: number; 
 export class OutsideFileRefused extends Error {}
 
 export const maxOutsideRows = 50_000
-const maxMessages = 500
+export const maxMessages = 500
+const day = 86_400_000
 
-const columns: Record<string, string> = {}
-for (const [field, names] of Object.entries({
-  to: ['to', 'email', 'email_address', 'recipient', 'address', 'to_email', 'recipient_email'],
-  sent_at: ['sent_at', 'sent', 'date', 'time', 'timestamp', 'sent_time', 'send_time', 'created_at', 'datetime'],
+// The most exact name comes first, because a log can hold several of them.
+const columns = Object.entries({
+  to: ['to', 'email', 'email_address', 'recipient', 'to_email', 'recipient_email', 'address'],
+  sent_at: ['sent_at', 'sent_time', 'send_time', 'timestamp', 'datetime', 'date', 'time', 'sent', 'created_at'],
   subject: ['subject', 'subject_line', 'title', 'email_subject'],
   campaign: ['campaign', 'campaign_id', 'campaign_name', 'template', 'type', 'message_type'],
   status: ['status', 'state', 'result', 'outcome', 'disposition', 'event'],
-  id: ['id', 'message_id', 'copy_id', 'msg_id', 'provider_message_id'],
-})) for (const name of names) columns[name] = field
+  id: ['message_id', 'provider_message_id', 'msg_id', 'copy_id', 'id'],
+})
 
 const outcomes: Record<string, Outcome> = {}
 for (const [outcome, words] of Object.entries({
   accepted: ['accepted', 'sent', 'delivered', 'ok', 'success', 'processed', 'open', 'opened', 'click', 'clicked', '200', '202', 'true'],
-  rejected: ['rejected', 'failed', 'bounced', 'bounce', 'dropped', 'error', 'blocked', 'skipped', 'false'],
+  rejected: ['rejected', 'failed', 'bounced', 'bounce', 'dropped', 'error', 'blocked', 'skipped', 'suppressed', 'false'],
 })) for (const word of words) outcomes[word] = outcome as Outcome
+const engaged = new Set(['open', 'opened', 'click', 'clicked'])
 
 const clock = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?(\.\d+)?\s*(Z|UTC|GMT|[+-]\d{2}:?\d{2})?$/i
 export const zoneOffset = /^[+-](?:0\d|1[0-4]):[0-5]\d$/
@@ -55,11 +57,12 @@ export function readOutsideRows(records: Array<Source | string>, options: { offs
   if (!records.length) throw new OutsideFileRefused('This file has no rows.')
   if (records.length > maxOutsideRows) throw new OutsideFileRefused(`Load up to ${maxOutsideRows.toLocaleString('en-AU')} rows at a time. Split the file by date.`)
   const bad = new Map<string, number[]>(), seen = new Map<string, OutsideRow>(), messages = new Set<string>()
-  let repeated = 0, disagreed = 0, unstated = 0
+  const found: Array<{ row: OutsideRow; word: string }> = [], latest = new Map<string, { row: OutsideRow; word: string }>()
+  let repeated = 0, disagreed = 0, unstated = 0, opens = 0
   records.forEach((record, index) => {
     const reject = (reason: string) => { const rows = bad.get(reason); if (rows) rows.push(index + options.firstRow); else bad.set(reason, [index + options.firstRow]) }
     if (typeof record === 'string') return reject(record)
-    const email = line(record.to).toLowerCase()
+    const email = line(record.to).replace(/^[^<>@,;]*<([^<>\s]+)>$/, '$1').toLowerCase()
     if (!email) return reject('No email address')
     if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) return reject('Email address is not valid')
     const at = instant(record.sent_at, options.offset)
@@ -68,37 +71,56 @@ export function readOutsideRows(records: Array<Source | string>, options: { offs
     const word = line(record.status).toLowerCase()
     const outcome = !options.hasStatus ? 'accepted' : Object.hasOwn(outcomes, word) ? outcomes[word]! : 'unknown'
     if (outcome === 'unknown') unstated++
-    const row: OutsideRow = { email, at, outcome, campaign: line(record.campaign).slice(0, 200), subject: line(record.subject).slice(0, 250), copy: line(record.id).slice(0, 300) }
-    const key = copyIdentity(row), prior = seen.get(key)
-    if (!prior) { seen.set(key, row); messages.add(row.campaign || row.subject); return }
-    repeated++
-    prior.at = Math.min(prior.at, at)
-    if (prior.outcome === outcome || outcome === 'unknown') return
-    if (prior.outcome === 'unknown') prior.outcome = outcome
-    else { prior.outcome = 'unknown'; disagreed++ }
+    if (engaged.has(word) && !line(record.id)) opens++
+    found.push({ word, row: { email, at, outcome, campaign: line(record.campaign).slice(0, 200), subject: line(record.subject).slice(0, 250), copy: line(record.id).slice(0, 300) } })
   })
+  // Oldest first, so a copy keeps the time of its first row.
+  for (const item of found.sort((a, b) => a.row.at - b.row.at)) {
+    const { row } = item, key = copyIdentity(row), person = JSON.stringify([row.copy, row.email]), before = row.copy ? latest.get(person) : undefined
+    const prior = seen.get(key) ?? (before && sameCopy(before, item) ? before.row : undefined)
+    if (!prior) { seen.set(key, row); latest.set(person, item); messages.add(row.campaign || row.subject); continue }
+    repeated++
+    if (prior.outcome === row.outcome || row.outcome === 'unknown') continue
+    if (prior.outcome === 'unknown') prior.outcome = row.outcome
+    else { prior.outcome = 'unknown'; disagreed++ }
+  }
   if (messages.size > maxMessages) throw new OutsideFileRefused(`This file names more than ${maxMessages} different messages. Add a campaign column so that copies of one message share a name.`)
   return { rows: [...seen.values()], read: records.length, repeated, bad, notes: [
     ...(options.hasStatus ? [] : ['There was no status column, so every row counts as sent.']),
     ...(unstated ? [`${unstated} ${unstated === 1 ? 'row does' : 'rows do'} not say clearly whether the message was sent.`] : []),
+    ...(opens ? [`${opens} ${opens === 1 ? 'row records' : 'rows record'} an open or a click without a message ID, so each counts as a send.`] : []),
     ...(disagreed ? [`${disagreed} repeated ${disagreed === 1 ? 'row disagrees' : 'rows disagree'} about whether the message was sent, so the result is unknown.`] : []),
   ] }
 }
 
-/** What makes two rows the same copy: the sender's own message ID, or else person, moment and message. */
-const copyIdentity = (row: OutsideRow) => JSON.stringify(row.copy ? ['id', row.copy] : ['row', row.email, row.at, (row.campaign || row.subject).toLowerCase()])
-/** An ID is only unique within the script that made it. */
+/** What makes two rows the same copy: person, moment and message. A script's ID may name an issue or a
+ * subscriber instead of one copy, so it only stands in for the exact moment within a day. */
+const copyIdentity = (row: OutsideRow) => JSON.stringify(row.copy
+  ? ['id', row.copy, row.email, (row.subject || row.campaign).toLowerCase(), Math.floor(row.at / day)]
+  : ['row', row.email, row.at, row.campaign.toLowerCase(), row.subject.toLowerCase()])
+/** Is a later row with the same ID and person another event of the same copy, or a new send? */
+function sameCopy(before: { row: OutsideRow; word: string }, later: { row: OutsideRow; word: string }) {
+  for (const field of ['subject', 'campaign'] as const) if (before.row[field] && later.row[field]) {
+    if (before.row[field].toLowerCase() !== later.row[field].toLowerCase()) return false
+    break
+  }
+  return engaged.has(later.word) || later.row.at - before.row.at < 3 * day && !(later.word === before.word && later.row.outcome === 'accepted')
+}
+/** An ID without a message name is only unique within the script that made it. */
 export const copyKey = (salt: string, source: string, row: OutsideRow) => createHash('sha256')
-  .update(`${salt}:switch-on:${row.copy ? source.toLowerCase() : ''}:${copyIdentity(row)}`).digest('hex')
+  .update(`${salt}:switch-on:${row.copy && !row.subject && !row.campaign ? source.toLowerCase() : ''}:${copyIdentity(row)}`).digest('hex')
 
 /** A CSV send log with a header row. */
 export function readOutsideCsv(text: string, options: { offset?: string; now: number }) {
   let parsed
-  try { parsed = parseCsv(text) } catch (error) { throw new OutsideFileRefused(error instanceof Error ? error.message : 'This CSV cannot be read.') }
+  // Excel saves semicolons where a comma is the decimal mark.
+  const header = text.slice(0, text.search(/[\r\n]|$/))
+  try { parsed = parseCsv(text, true, header.includes(';') && !header.includes(',') ? ';' : ',') } catch (error) { throw new OutsideFileRefused(error instanceof Error ? error.message : 'This CSV cannot be read.') }
+  const headers = new Map([...new Set(parsed.flatMap(row => Object.keys(row)))].map(header => [header.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''), header]))
   const names = new Map<string, string>()
-  for (const header of new Set(parsed.flatMap(row => Object.keys(row)))) {
-    const field = columns[header.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')]
-    if (field && ![...names.values()].includes(field)) names.set(header, field)
+  for (const [field, known] of columns) {
+    const name = known.find(name => headers.has(name))
+    if (name) names.set(headers.get(name)!, field)
   }
   const found = new Set(names.values())
   if (!found.has('to') || !found.has('sent_at')) throw new OutsideFileRefused('The file needs an email column and a sent_at column. It can also have subject, campaign, status and id.')
