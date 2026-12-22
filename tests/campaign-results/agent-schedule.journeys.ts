@@ -83,6 +83,32 @@ test('[SURFACE-005][SEND-001] a scoped agent commits the reviewed issue and foll
     expect(attempts.every(row => row.at >= due)).toBe(true)
     expect(attempts.map(row => row.to).sort()).toEqual([readers[4], readers[0], readers[1]])
     expect(site.marketing().map(row => row.to).sort()).toEqual(readers.slice(0, 2))
+
+    // The owner asks about one period, not the last 30 days. Earlier time was never recorded.
+    const period = async (from: number, to: number) => (await site.tool('mango.newsletter.report',
+      { from: new Date(from).toISOString(), to: new Date(to).toISOString() }, 'reports:read')).list.window
+    const now = Date.now(), current = await period(now - 1, now + 60000)
+    expect(current).toMatchObject({ status: 'partial', net: 0, changes: [] })
+    expect(current.subscribed_at_end).toBe(4)
+    const [joined, left] = ['subscription', 'unsubscribe'].map(kind => async () =>
+      (await period(now - 3600000, now + 60000)).changes.find(change => change.kind === kind)?.count)
+    expect([await joined(), await left()]).toEqual([6, 1])
+    expect(await period(0, 86400000)).toMatchObject({ status: 'unavailable', net: null, changes: null, subscribed_at_start: null })
+
+    // A list of hundreds reaches a schedule through the same calls.
+    const db = await site.database('DB')
+    const again = { id: "id||'-'||n", contact_id: "contact_id||'-'||n", email: "n||'-'||email", destination: "n||'-'||destination" }
+    for (const table of ['contacts', 'contact_email_addresses', 'consent_evidence']) {
+      const from = `FROM ${table} WHERE ${table === 'contacts' ? 'id' : 'contact_id'}=(SELECT id FROM contacts WHERE email='outside@example.test')`
+      const columns = Object.keys(await db.prepare('SELECT * ' + from).first())
+      await db.prepare(`INSERT INTO ${table}(${columns}) WITH RECURSIVE copies(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM copies WHERE n<600)
+        SELECT ${columns.map(name => again[name] ?? name)} ${from.replace(' WHERE', ' CROSS JOIN copies WHERE')}`).run()
+    }
+    const large = await site.draft({ audience_id: 'newsletter', send_at: sendTime(Date.now() + 86400000) })
+    const checked = await site.review(large.campaign_id)
+    expect(checked.blockers).toEqual([])
+    expect(checked.eligible_recipients).toBeGreaterThan(600)
+    expect((await site.send(commit(checked))).result.structuredContent).toMatchObject({ scheduled: true, recipients: checked.eligible_recipients })
   })
 })
 

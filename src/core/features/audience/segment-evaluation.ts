@@ -1,8 +1,8 @@
 import { persistLinkHostSources } from '@/core/features/settings/link-hosts';
 import { createStoreRepository } from '@/core/features/store/repository';
 import { createStoreService } from '@/core/features/store/service';
-import { sha256 } from '@/core/shared/ids';
 import type { Platform } from '@/core/shared/platform';
+import { audienceFacts } from './audience-facts';
 import { audienceRuleFreshness, readAudienceRules } from './audience-rule-sources';
 import { selectedChannel } from './eligibility';
 import { createAudienceRepository } from './repository';
@@ -12,19 +12,17 @@ type Contact = Awaited<ReturnType<ReturnType<typeof createAudienceRepository>['l
 
 /** Membership applies saved rules and their exclusions, independent of campaign send eligibility. */
 export function createSegmentEvaluator(platform: Platform, now: Date) {
-  const repository = createAudienceRepository(platform.database);
-  const store = createStoreService(createStoreRepository(platform.database), () => persistLinkHostSources(platform));
+  const recorded = createAudienceRepository(platform.database);
+  const records = createStoreService(createStoreRepository(platform.database), () => persistLinkHostSources(platform));
 
   return {
-    repository,
+    repository: recorded,
     async prepare(segment: { inclusionRuleJson: string; exclusionRulesJson: string }) {
+      const { repository, store, isSuppressed } = audienceFacts(recorded, records, () => platform.config.contactHashSalt);
       const rules = await readAudienceRules(repository, segment.inclusionRuleJson, segment.exclusionRulesJson);
       if (!rules.ok) return { status: 'unavailable' as const, detail: rules.detail };
       const { inclusion, exclusions } = rules;
-      const matcher = createRuleMatcher(repository, store, now, (id, channel) => selectedChannel(
-        repository, id, channel, now,
-        async (kind, destination) => repository.hasDestinationSuppression(await sha256(`${platform.config.contactHashSalt}:${destination}`), kind),
-      ));
+      const matcher = createRuleMatcher(repository, store, now, (id, channel) => selectedChannel(repository, id, channel, now, isSuppressed));
       const campaignIssue = await matcher.campaignRuleIssue(inclusion, exclusions);
       if (campaignIssue) return { status: 'unavailable' as const, detail: campaignIssue };
       const issues = await audienceRuleFreshness(repository, store, rules, now);

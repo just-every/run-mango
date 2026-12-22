@@ -64,6 +64,7 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
           now:audience.asOf,
           ...history.get(`${candidate.contactId}:${channel}`),
           frequencyWindowMs: marketingFrequencyWindowMs(channel,runtime.platform.config),
+          facts: audience.facts,
         }))));
       let recheckIndex = 0;
       for (const candidate of group) {
@@ -101,6 +102,14 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
           else frequencyHeld.unresolved++;
         }
       }
+    }
+    // The shared reads span several statements. A store change between them
+    // leaves nobody eligible, as it does for one contact at handoff.
+    if (audience.facts && candidates.length && await audience.facts.changed()) {
+      const reason = 'source-authority-changed';
+      exclusionCounts.set(reason, (exclusionCounts.get(reason) ?? 0) + candidates.length);
+      blockingEligibility.add(reason);
+      candidates.length = 0;
     }
   }
   return {parsedRules,selectedChannels,audience,candidates,exclusionCounts,blockingEligibility,personalisations,frequencyHeld};

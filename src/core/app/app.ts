@@ -240,7 +240,7 @@ export function createAppServices(platform: Platform, queueIdentity: object = pl
     synchronizeIncumbent,
     audience: {...audience,
       async resolveFrozenCandidates(input) {await synchronizeIncumbent();return audience.resolveFrozenCandidates(input);},
-      async recheckHandoffEligibility(input) {await synchronizeIncumbent();return audience.recheckHandoffEligibility(input);},
+      async recheckHandoffEligibility(input) {if(!input.facts)await synchronizeIncumbent();return audience.recheckHandoffEligibility(input);},
     },
     synchronizeCommerce: platform.commerce
       ? createCommerceSynchronizer(platform.commerce, storeService, audienceService)

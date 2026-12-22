@@ -8,14 +8,14 @@ import {createSegmentFacts} from './segment-facts';
 import {activeHoldout, mergedIntoContact, mergeSourcesBySurvivor} from './global-holdout';
 import {listGrowthEvents} from '@/core/features/insights/schema';
 import {recipientOptOutSql, recipientSuppressionSql} from './public-resubscribe-policy';
-import { followupMember } from './followup-membership';
+import { followupMembers } from './followup-membership';
 import { consentCaptureMetadata } from './consent-metadata';
 import { createSuppressionWriter } from './suppression-writer';
 import { createPublicCaptureWriter } from './public-capture-writer';
 import { createConfirmationHandoff } from './confirmation-handoff';
 import { claimPortableRestrictions, recordPortableHash } from './portable-hashes';
 import { fencedInsert, syncWritePredicate, type SyncWriteFence } from '@/core/features/store/sync-write-fence';
-import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql, type AnyColumn } from 'drizzle-orm';
 
 import type { Database } from '@/core/platform/db/client';
 
@@ -40,6 +40,9 @@ import {
 } from './schema';
 
 type Channel = 'email' | 'sms';
+
+// One bound value for any number of ids. D1 allows 100 bound values per statement.
+const listed = (column: AnyColumn, values: string[]) => sql`${column} IN (SELECT value FROM json_each(${JSON.stringify(values)}))`;
 
 export function createAudienceRepository(database: Database) {
   async function contactForEmail(email: string) {
@@ -89,7 +92,8 @@ export function createAudienceRepository(database: Database) {
     async recordPhoneLocation(phone:string,timeZone:string,source:string,at:Date){await database.update(contactPhones).set({timeZone,locationSource:source,locationRecordedAt:at}).where(eq(contactPhones.phoneE164,phone));},
     claimConfirmationHandoff: createConfirmationHandoff(database),
     async followupExists(cohort:string){return Boolean(await database.$client.prepare('SELECT id FROM campaign_followups WHERE id=?').bind(cohort).first());},
-    followupMember:(cohort:string,contactId:string)=>followupMember(database.$client,cohort,contactId),
+    followupMembers:(cohort:string,contactIds:string[])=>followupMembers(database.$client,cohort,contactIds),
+    async followupMember(cohort:string,contactId:string){return (await this.followupMembers(cohort,[contactId])).has(contactId);},
     listContacts() {
       return database.select().from(contacts).orderBy(asc(contacts.displayName), asc(contacts.id));
     },
@@ -140,11 +144,19 @@ export function createAudienceRepository(database: Database) {
     },
 
     listEmails(contactId: string) {
-      return database.select().from(contactEmailAddresses).where(eq(contactEmailAddresses.contactId, contactId));
+      return this.listEmailsFor([contactId]);
+    },
+
+    listEmailsFor(contactIds: string[]) {
+      return database.select().from(contactEmailAddresses).where(listed(contactEmailAddresses.contactId, contactIds));
     },
 
     listPhones(contactId: string) {
-      return database.select().from(contactPhones).where(eq(contactPhones.contactId, contactId));
+      return this.listPhonesFor([contactId]);
+    },
+
+    listPhonesFor(contactIds: string[]) {
+      return database.select().from(contactPhones).where(listed(contactPhones.contactId, contactIds));
     },
 
     async destinationStatus(channel: Channel, destination: string) {
@@ -219,41 +231,60 @@ export function createAudienceRepository(database: Database) {
     },
 
     async lastQualifyingActivity(contactId: string, now: Date) {
-      const row = await database.$client.prepare(`SELECT MAX(at) at FROM (
-        SELECT CASE WHEN e.confirmed_at<=? THEN e.confirmed_at
-          WHEN l.time_quality IN ('OPTIN_TIME','CONFIRM_TIME') AND a.revoked_at IS NULL AND l.evidence_at<=? THEN l.evidence_at END at
-        FROM consent_evidence e LEFT JOIN incumbent_consent_links l ON l.id=e.id LEFT JOIN consent_attestations a ON a.id=l.attestation_id WHERE e.contact_id=?
-        UNION ALL SELECT occurred_at FROM contact_history WHERE contact_id=? AND kind IN ('consent-captured','consent-confirmed','opt-out') AND occurred_at<=?
-        UNION ALL SELECT c.occurred_at FROM link_click_facts c JOIN recipient_steps r ON r.id=c.recipient_step_id WHERE r.contact_id=? AND c.automated=0 AND c.occurred_at<=?
-        UNION ALL SELECT f.occurred_at FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=? AND f.kind='click' AND f.occurred_at<=? AND a.state='applied'
-        UNION ALL SELECT purchased_at FROM commerce_orders WHERE contact_id=? AND qualifying=1 AND purchased_at<=?
-      )`).bind(now.getTime(),now.getTime(),contactId,contactId,now.getTime(),contactId,now.getTime(),contactId,now.getTime(),contactId,now.getTime()).first<{at:number|null}>();
-      return row?.at == null ? undefined : new Date(row.at);
+      return (await this.lastQualifyingActivityFor([contactId], now)).get(contactId);
+    },
+
+    async lastQualifyingActivityFor(contactIds: string[], now: Date) {
+      const rows = await database.$client.prepare(`WITH ids AS MATERIALIZED (SELECT value id FROM json_each(?1))
+        SELECT contact_id, MAX(at) at FROM (
+        SELECT e.contact_id, CASE WHEN e.confirmed_at<=?2 THEN e.confirmed_at
+          WHEN l.time_quality IN ('OPTIN_TIME','CONFIRM_TIME') AND a.revoked_at IS NULL AND l.evidence_at<=?2 THEN l.evidence_at END at
+        FROM consent_evidence e LEFT JOIN incumbent_consent_links l ON l.id=e.id LEFT JOIN consent_attestations a ON a.id=l.attestation_id WHERE e.contact_id IN (SELECT id FROM ids)
+        UNION ALL SELECT contact_id, occurred_at FROM contact_history WHERE contact_id IN (SELECT id FROM ids) AND kind IN ('consent-captured','consent-confirmed','opt-out') AND occurred_at<=?2
+        UNION ALL SELECT r.contact_id, c.occurred_at FROM link_click_facts c JOIN recipient_steps r ON r.id=c.recipient_step_id WHERE r.contact_id IN (SELECT id FROM ids) AND c.automated=0 AND c.occurred_at<=?2
+        UNION ALL SELECT f.contact_id, f.occurred_at FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id IN (SELECT id FROM ids) AND f.kind='click' AND f.occurred_at<=?2 AND a.state='applied'
+        UNION ALL SELECT contact_id, purchased_at FROM commerce_orders WHERE contact_id IN (SELECT id FROM ids) AND qualifying=1 AND purchased_at<=?2
+      ) WHERE at IS NOT NULL GROUP BY contact_id`).bind(JSON.stringify(contactIds),now.getTime()).all<{contact_id:string;at:number}>();
+      return new Map(rows.results.map(row => [row.contact_id, new Date(row.at)]));
     },
 
     async importedHistoryWindow(contactId:string,now:Date,cutoff:number) {
-      // A Brevo export carries no engagement history. Completion starts the
-      // grace window without treating the export timestamp as contact activity.
-      const coverage=await database.$client.prepare(`SELECT min(started) started, max(has_history) hasHistory FROM (
-        SELECT a.applied_at AS started, h.has_history FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id
-        WHERE h.contact_id=?1 AND a.state='applied' AND a.applied_at<=?2
-        UNION ALL
-        SELECT completion.occurred_at, 0 FROM consent_evidence e
-        JOIN incumbent_consent_links l ON l.id=e.id JOIN consent_attestations a ON a.id=l.attestation_id
-        JOIN lifecycle_audit_entries completion ON completion.operation_key=?3 || substr(a.archive_id,5)
-        WHERE e.contact_id=?1 AND a.wording_version=?4 AND completion.occurred_at<=?2
-      )`).bind(contactId,now.getTime(),brevoCompletionKey,brevoAttestationVersion).first<{started:number|null;hasHistory:number|null}>();
-      const opens=await database.$client.prepare(`SELECT 1 FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id=? AND a.state='applied' AND f.kind='open' AND f.occurred_at>=? AND f.occurred_at<=? LIMIT 1`)
-        .bind(contactId,cutoff,now.getTime()).first();
-      return {noHistory:coverage?.started!=null&&!coverage.hasHistory&&coverage.started>cutoff,importedOpens:Boolean(opens)};
+      return (await this.importedHistoryWindowFor([contactId],now,cutoff)).get(contactId)!;
     },
 
-    async listConsent(contactId: string) {
+    async importedHistoryWindowFor(contactIds:string[],now:Date,cutoff:number) {
+      const ids=JSON.stringify(contactIds);
+      // A Brevo export carries no engagement history. Completion starts the
+      // grace window without treating the export timestamp as contact activity.
+      const coverage=await database.$client.prepare(`SELECT contact_id, min(started) started, max(has_history) hasHistory FROM (
+        SELECT h.contact_id, a.applied_at AS started, h.has_history FROM move_in_contact_history h JOIN move_in_archives a ON a.id=h.archive_id
+        WHERE h.contact_id IN (SELECT value FROM json_each(?1)) AND a.state='applied' AND a.applied_at<=?2
+        UNION ALL
+        SELECT e.contact_id, completion.occurred_at, 0 FROM consent_evidence e
+        JOIN incumbent_consent_links l ON l.id=e.id JOIN consent_attestations a ON a.id=l.attestation_id
+        JOIN lifecycle_audit_entries completion ON completion.operation_key=?3 || substr(a.archive_id,5)
+        WHERE e.contact_id IN (SELECT value FROM json_each(?1)) AND a.wording_version=?4 AND completion.occurred_at<=?2
+      ) GROUP BY contact_id`).bind(ids,now.getTime(),brevoCompletionKey,brevoAttestationVersion).all<{contact_id:string;started:number|null;hasHistory:number|null}>();
+      const opens=await database.$client.prepare(`SELECT DISTINCT f.contact_id FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id IN (SELECT value FROM json_each(?)) AND a.state='applied' AND f.kind='open' AND f.occurred_at>=? AND f.occurred_at<=?`)
+        .bind(ids,cutoff,now.getTime()).all<{contact_id:string}>();
+      const covered=new Map(coverage.results.map(row=>[row.contact_id,row])),opened=new Set(opens.results.map(row=>row.contact_id));
+      return new Map(contactIds.map(id=>{
+        const row=covered.get(id);
+        return [id,{noHistory:row?.started!=null&&!row.hasHistory&&row.started>cutoff,importedOpens:opened.has(id)}];
+      }));
+    },
+
+    listConsent(contactId: string) {
+      return this.listConsentFor([contactId]);
+    },
+
+    async listConsentFor(contactIds: string[]) {
       const [evidence,links]=await Promise.all([
-        database.select().from(consentEvidence).where(eq(consentEvidence.contactId, contactId)).orderBy(desc(consentEvidence.occurredAt)),
-        database.$client.prepare('SELECT l.id,l.attestation_id,l.evidence_at,l.time_quality,a.revoked_at FROM incumbent_consent_links l JOIN consent_attestations a ON a.id=l.attestation_id WHERE l.contact_id=?').bind(contactId).all<{id:string;attestation_id:string;evidence_at:number;time_quality:string;revoked_at:number|null}>(),
+        database.select().from(consentEvidence).where(listed(consentEvidence.contactId, contactIds)).orderBy(desc(consentEvidence.occurredAt)),
+        database.$client.prepare('SELECT l.id,l.attestation_id,l.evidence_at,l.time_quality,a.revoked_at FROM incumbent_consent_links l JOIN consent_attestations a ON a.id=l.attestation_id WHERE l.contact_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(contactIds)).all<{id:string;attestation_id:string;evidence_at:number;time_quality:string;revoked_at:number|null}>(),
       ]);
-      return evidence.map(row=>{const link=links.results.find(link=>link.id===row.id);return {...row,attestationId:link?.attestation_id,evidenceKind:link?'incumbent-held':undefined,timeQuality:link?.time_quality,incumbentAt:link&&link.revoked_at===null?new Date(link.evidence_at):undefined};});
+      const linked=new Map(links.results.map(link=>[link.id,link]));
+      return evidence.map(row=>{const link=linked.get(row.id);return {...row,attestationId:link?.attestation_id,evidenceKind:link?'incumbent-held':undefined,timeQuality:link?.time_quality,incumbentAt:link&&link.revoked_at===null?new Date(link.evidence_at):undefined};});
     },
 
     async createConfirmation(values: typeof consentConfirmations.$inferInsert) {
@@ -376,6 +407,13 @@ export function createAudienceRepository(database: Database) {
 
     async listDestinationOptOuts(destinationHash: string, channel: Channel) {
       return database.select().from(survivingOptOuts).where(and(eq(survivingOptOuts.destinationHash,destinationHash),eq(survivingOptOuts.channel,channel)));
+    },
+
+    /** Which of these destination hashes are suppressed on this channel. */
+    async suppressedDestinations(destinationHashes: string[], channel: Channel) {
+      const rows = await database.select({hash: contactSuppressions.destinationHash}).from(contactSuppressions)
+        .where(and(listed(contactSuppressions.destinationHash, destinationHashes), eq(contactSuppressions.channel, channel)));
+      return new Set(rows.map(row => row.hash));
     },
 
     async hasDestinationSuppression(destinationHash: string, channel: Channel) {
