@@ -19,7 +19,7 @@ function Totals({ totals }: { totals: SwitchOnReport['totals'] }) {
     <div><dt>Your manager would have sent</dt><dd>{proposed.messages}</dd><dd className="switch-on-detail">{proposed.messages ? `${copies(proposed.copies)}${proposed.uncounted ? `, and ${proposed.uncounted} not counted` : ''}` : 'Nothing recorded yet'}</dd></div>
     <div><dt>Your scripts sent</dt><dd>{outside.loaded ? outside.messages : 'Unknown'}</dd><dd className="switch-on-detail">{outside.loaded ? `${copies(outside.sent)}${outside.refused ? `, ${outside.refused.toLocaleString('en-AU')} not accepted` : ''}${outside.unknown ? `, ${outside.unknown.toLocaleString('en-AU')} unclear` : ''}` : 'Nothing loaded yet'}</dd></div>
     <div><dt>Mango sent</dt><dd>{mango.messages}</dd><dd className="switch-on-detail">{copies(mango.sent)}{mango.unknown ? `, ${mango.unknown.toLocaleString('en-AU')} unclear` : ''}</dd></div>
-    <div className={`switch-on-twice switch-on-twice--${collisions.state}`}><dt>People written to twice</dt><dd>{twice}</dd><dd className="switch-on-detail">{collisions.state === 'clear' ? 'Everything sent is loaded and nobody overlaps' : collisions.state === 'none-recorded' ? 'Needs something from your manager to compare' : 'If your scripts and your manager had both been on'}</dd></div>
+    <div className={`switch-on-twice switch-on-twice--${collisions.state}`}><dt>People written to twice</dt><dd>{twice}</dd><dd className="switch-on-detail">{collisions.state === 'clear' ? 'Every send within a day is loaded and nobody overlaps' : collisions.state === 'none-recorded' ? 'Needs something from your manager to compare' : 'If your scripts and your manager had both been on'}</dd></div>
   </dl>
 }
 
@@ -38,7 +38,7 @@ function Comparison({ report }: { report: SwitchOnReport }) {
   }
   for (const row of report.proposals) slot(row.from).would.push(row)
   for (const row of report.outside) slot(row.first).went.push({ ...row, name: row.subject || row.campaign, from: row.source })
-  for (const row of report.mango) slot(row.first).went.push({ ...row, name: row.subject, from: 'Mango', refused: 0, notInMango: 0, collides: false })
+  for (const row of report.mango) slot(row.first).went.push({ ...row, name: row.subject, from: 'Mango', refused: 0, notInMango: 0 })
   const shown = [...days.entries()].sort(([left], [right]) => right.localeCompare(left))
   return <section className="panel" aria-labelledby="switch-on-days">
     <div className="section-heading"><h2 id="switch-on-days">Day by day</h2></div>
@@ -76,7 +76,7 @@ function Period({ days, onDays }: { days: number; onDays: (days: number) => void
     </header>
     {error ? <p className="inline-error" role="alert">{error}</p> : null}
     <section aria-label="Totals"><Totals totals={data.totals} />
-      <p className="muted-copy">Since {formatDate(data.from)}. Twice means two messages to one person within 24 hours, or the same subject within 30 days.</p></section>
+      <p className="muted-copy">Since {formatDate(data.from)}. People are those Mango would allow when your manager recorded this, not on the day. Twice means one person gets your manager’s message and another from your scripts or Mango within 24 hours, or with the same subject in the 30 days either side, where those sends are loaded.</p></section>
     {data.needs.length ? <section className="notice-note switch-on-needs" aria-labelledby="switch-on-needs"><h2 id="switch-on-needs">{count(data.needs.length, 'thing')} needed from you</h2>
       <ul>{data.needs.map((need, index) => <li key={index}>{need.text} <small>{need.from}</small></li>)}</ul></section> : null}
     <Comparison report={data} />
