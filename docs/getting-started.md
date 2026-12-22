@@ -46,7 +46,7 @@ To run Mango's own checks, install the headless browser its tests use with `pnpm
 
 To deploy it yourself, you need a Cloudflare account, its account ID, an API token scoped for the work, and an account with SendGrid or Resend.
 
-First, set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`. Schedules use `storeTimezone`; the default is Australia/Brisbane. Commit that configuration edit locally before running either deploy command; no push is needed:
+First, set `organizationName` and `landingSummary` in `src/ext/config.ts`. The newsletter's time zone needs no edit here: Mango asks the owner for it at first set-up, and it can be changed later in Settings. Commit that configuration edit locally before running either deploy command; no push is needed:
 
 ```sh
 git add src/ext/config.ts
@@ -94,7 +94,7 @@ rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
 - `deploy` finds or creates the Worker, D1 database, R2 bucket and Queue for the selected environment, applies remote migrations, uploads the Worker and its assets, then verifies bindings and health after a real database ping. A scheduled job that runs every minute is part of the Worker. Cloudflare can take a while to start a new Worker's first scheduled run, so Mango also queues each approved letter for its exact send time (up to 12 hours ahead); it leaves on time either way.
 - `deploy` automatically claims the first owner through native bootstrap, then removes the one-time setup token from the Worker. Repeat deployment keeps the existing owner. No separate claim command is required.
 
-`deploy` records owned resources and the canonical HTTPS origin in `.rer/deploy/<environment>.json`. Back that file up with the matching private inputs: later deployment needs it, and same-named unowned resources are refused. No manually guessed origin is needed. Open the deployed site, request an email sign-in link as `OWNER_EMAIL`, confirm it and save your business sender details in **Set up your sender identity**.
+`deploy` records owned resources and the canonical HTTPS origin in `.rer/deploy/<environment>.json`. Back that file up with the matching private inputs: later deployment needs it, and same-named unowned resources are refused. No manually guessed origin is needed. Open the deployed site, request an email sign-in link as `OWNER_EMAIL`, confirm it and save your business sender details and newsletter time zone in **Set up your sender identity**. The page offers your browser's time zone.
 
 ### Update the same installation
 

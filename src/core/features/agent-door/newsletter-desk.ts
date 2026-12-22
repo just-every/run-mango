@@ -9,6 +9,7 @@ import { approvalFindingDescription, findingNextStep, frequencyNextStep } from '
 import { createLifecycleServices } from '@/core/features/lifecycle'
 import { outsideOffCheck } from '@/core/features/company-mail/approval'
 import { askOnce } from '@/core/features/company-mail/ask-once'
+import { localScheduleTime } from '@/core/features/lifecycle/schedule'
 import { approvalPolicyEnabled } from '../auth/campaign-approval-policy'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { postalAddressWait } from '../settings/sender-validation'
@@ -68,7 +69,8 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         note: 'This campaign is no longer a draft. Read mango.newsletter.report with campaign_id for outcomes.',
       }
       const step = editable.steps.length === 1 ? editable.steps[0] : undefined
-      const [identity, restriction, choice, provider, preview] = await Promise.all([
+      const [newsletterZone, identity, restriction, choice, provider, preview] = await Promise.all([
+        authoring.newsletterZone(),
         audienceIdentity(platform.database.$client, ctx.agent.id, revision.draftAudienceId, revision),
         scheduleRestriction(campaignId),
         agentDelegation(ctx.db),
@@ -149,6 +151,10 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         } : null,
         review_digest: preview.issueReviewDigest, open_tracking_enabled: preview.openTracking,
         scheduled_at: step?.scheduledAt.toISOString() ?? null, send_by: step?.sendByAt.toISOString() ?? null,
+        // A step keeps the zone it was timed in, which can be older than the newsletter's current one.
+        local_schedule: step ? { time_zone: step.timezone, send_at: localScheduleTime(step.scheduledAt, step.timezone),
+          send_by: localScheduleTime(step.sendByAt, step.timezone) } : null,
+        newsletter_time_zone: newsletterZone,
         revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, sender_name: revision.senderName,
         postal_address_present: Boolean(revision.physicalAddress.trim()),
         audience: { ...identity, selection_recorded: revision.draftAudienceId !== null, ...counts },

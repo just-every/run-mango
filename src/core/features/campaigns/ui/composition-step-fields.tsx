@@ -7,7 +7,7 @@ import type { DraftComposition, DraftStep } from './draft-composition';
 
 export function CompositionStepFields({steps, setSteps}: {steps:DraftComposition['steps'];setSteps:(steps:DraftStep[])=>void}) {
   const hydrated = useHydrated();
-  const { modules } = useLoaderData({ from: '/app' });
+  const { modules, newsletterZone: { timeZone: newsletterZone } } = useLoaderData({ from: '/app' });
   const update = (index:number, changes:Partial<DraftStep>) => setSteps(steps.map((step,i)=>i===index?{...step,...changes}:step));
   const localChange = (index:number, step:DraftStep, local:string, deadline=false) => {
     const resolved = resolveLocalInstant(local,step.timezone);
@@ -47,7 +47,7 @@ export function CompositionStepFields({steps, setSteps}: {steps:DraftComposition
           <Field name={`steps.${index}.scheduleMode`} label={`Step ${index+1} delivery time basis`}>
             <select aria-label="Delivery time basis" value={recipientLocal ? 'recipient-local' : 'fixed'} onChange={event=>{
               const scheduleMode = event.target.value as DraftStep['scheduleMode'];
-              changeZone(scheduleMode === 'recipient-local' ? productConfig.storeTimezone : step.timezone, {scheduleMode});
+              changeZone(scheduleMode === 'recipient-local' ? newsletterZone : step.timezone, {scheduleMode});
             }}>
               <option value="fixed">One time zone</option>
               <option value="recipient-local">Each recipient's time zone</option>
@@ -56,12 +56,13 @@ export function CompositionStepFields({steps, setSteps}: {steps:DraftComposition
         </label> : null}
         {recipientLocal ? <p>Use the same local send time and deadline for each recipient. Newsletter fallback zone is {step.timezone}.</p> :
           <label>Time zone<Field name={`steps.${index}.timezone`} label={`Step ${index+1} time zone`} required live validate={() => {try {new Intl.DateTimeFormat("en", {timeZone:step.timezone});return undefined;} catch {return "Choose a time zone.";}}}><select aria-label="Time zone" value={step.timezone} onChange={event=>changeZone(event.target.value)}>{zoneList(hydrated,step.timezone).map(name=><option key={name} value={name}>{name.replaceAll('_',' ')}</option>)}</select></Field></label>}
+        {step.timezone === newsletterZone ? null : <p className="muted-copy">This step keeps its own time zone, {step.timezone}. The newsletter time zone is {newsletterZone}. <button type="button" className="text-link" onClick={()=>changeZone(newsletterZone)}>Read these local times in {newsletterZone}</button></p>}
         <label>Local send date and time (required)<Field name={`steps.${index}.scheduledAt`} label={`Step ${index+1} send time`} required live validate={() => sendError}><input aria-label="Local send date and time" type="datetime-local" value={local} onChange={event=>localChange(index,step,event.target.value)} required /></Field></label>
         <label>Local send-by date and time (required)<Field name={`steps.${index}.sendByAt`} label={`Step ${index+1} deadline`} required live validate={() => endError ?? (Date.parse(step.sendByAt) <= Date.parse(step.scheduledAt) ? "Choose a deadline after the send time." : undefined)}><input aria-label="Local send-by date and time" type="datetime-local" value={deadline} onChange={event=>localChange(index,step,event.target.value,true)} required /></Field></label>
         <label>Why this time (required)<Field name={`steps.${index}.whyThisTime`} label={`Step ${index+1} timing reason`} required><textarea aria-label="Why this time" value={step.whyThisTime} onChange={event=>update(index,{whyThisTime:event.target.value})} rows={2}/></Field></label>
         <button type="button" className="text-link edit-action" onClick={()=>setSteps(steps.filter((_,i)=>i!==index))}>Remove step {index+1}</button>
       </div>;
     })}
-    <Field name="steps" label="Channel steps" advisory validate={() => steps.length ? undefined : "Add a channel step before approval."}><button type="button" className="text-link edit-action edit-action--add" onClick={()=>setSteps([...steps,{channel:'email',timezone:productConfig.storeTimezone,scheduledAt:'',sendByAt:'',localScheduledAt:'',localSendByAt:'',whyThisTime:'Selected by the operator.'}])}>Add email step</button></Field>
+    <Field name="steps" label="Channel steps" advisory validate={() => steps.length ? undefined : "Add a channel step before approval."}><button type="button" className="text-link edit-action edit-action--add" onClick={()=>setSteps([...steps,{channel:'email',timezone:newsletterZone,scheduledAt:'',sendByAt:'',localScheduledAt:'',localSendByAt:'',whyThisTime:'Selected by the operator.'}])}>Add email step</button></Field>
   </fieldset>;
 }

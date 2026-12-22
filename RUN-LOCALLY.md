@@ -234,7 +234,7 @@ legacy local mail records, private settings and transient runtime state are excl
 transfer is unsupported by the maintained references and fails visibly.
 
 Real deployment uses the owner-account procedure and its private credentials.
-Set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`,
+Set `organizationName` and `landingSummary` in `src/ext/config.ts`,
 then commit locally with `git add src/ext/config.ts` and
 `git commit -m "Configure Mango installation"` before deploying. No push is
 needed; deploy refuses uncommitted tracked changes.

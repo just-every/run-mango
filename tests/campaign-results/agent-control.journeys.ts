@@ -56,6 +56,30 @@ test('[SURFACE-006][AUD-007] company controls cancellation and aggregate evidenc
     const refused = await site.tool(cancel, { campaign_id: human.campaign_id, revision_id: human.revision_id, ...fresh() }, 'campaigns:cancel')
     expect(refused.cancelled).toBe(false)
     expect((await site.report(human.campaign_id)).state).toBe('scheduled')
+
+    // The agent moves the newsletter to Dublin. The approved letter keeps its moment; what it proposes next is read there.
+    const zone = 'mango.settings.time_zone', dublin = { time_zone: 'Europe/Dublin', ...fresh() }
+    const setting = async () => (await site.tool('mango.setup.status', {}, 'setup:read')).newsletter_time_zone
+    expect(await setting()).toMatchObject({ time_zone: 'Australia/Brisbane', chosen_by_owner: false, ask_owner: expect.stringMatching(/Ask the owner/) })
+    const denied = await site.call(zone, dublin, 'setup:read campaigns:write')
+    expect(denied.status).toBe(403)
+    expect(JSON.stringify(denied.body)).toContain('settings:write')
+    const moment = async () => (await site.owner(human.campaign_id)).steps[0].scheduledAt
+    const approved = await moment()
+    expect(approved).toBe(human.scheduled_at)
+    const proposed = await site.draft({ subject: 'Spring planting', send_at })
+    expect(await site.tool(zone, dublin, 'settings:write')).toMatchObject({ time_zone: 'Europe/Dublin', previous_time_zone: 'Australia/Brisbane',
+      scheduled_letters_unchanged: 1, timed_drafts_unchanged: 1, recurring_schedules_unchanged: 0,
+      note: expect.stringMatching(/1 scheduled or approved letter keeps the exact moment/) })
+    expect(await setting()).toEqual({ time_zone: 'Europe/Dublin', chosen_by_owner: true, ask_owner: null })
+    expect(await moment()).toBe(approved)
+    expect(await site.review(proposed.campaign_id)).toMatchObject({ scheduled_at: approved,
+      local_schedule: { time_zone: 'Australia/Brisbane', send_at }, newsletter_time_zone: 'Europe/Dublin' })
+    const year = new Date().getUTCFullYear() + 1
+    for (const [local, utc] of [['01-15T10:00', '01-15T10:00:00.000Z'], ['07-15T10:00', '07-15T09:00:00.000Z']]) {
+      expect(await site.draft({ campaign_id: proposed.campaign_id, send_at: `${year}-${local}` })).toMatchObject({
+        scheduled_at: `${year}-${utc}`, local_schedule: { time_zone: 'Europe/Dublin', send_at: `${year}-${local}` } })
+    }
     await site.api('/api/campaigns/' + human.campaign_id + '/cancel', 'POST', {})
     await site.revokeConsent()
     expect(await site.status(cancel, args, 'campaigns:cancel')).toBe(401)

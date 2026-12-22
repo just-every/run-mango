@@ -9,6 +9,5 @@ export const Route = createFileRoute('/setup')({
   component: SetupRoute,
 });
 function SetupRoute() {
-  const {identity, ownerEmail} = Route.useLoaderData();
-  return <SetupPage identity={identity} ownerEmail={ownerEmail} />;
+  return <SetupPage {...Route.useLoaderData()} />;
 }

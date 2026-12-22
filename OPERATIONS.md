@@ -204,7 +204,7 @@ NODE
 
    `MANGO_TEST_EMAIL_ALLOWLIST` is optional: tests can go to every active operator’s sign-in address, including other operators, as well as the explicit extra destinations. Fill it with extra comma-separated test addresses, and with the receiver's address when a connector is configured. This allowlist may also be configured without a receiver; it never grants sign-in access. The receiver alone cannot verify provider/DNS authority, and without receiver evidence the owner's inbox confirmation in Settings is the sender evidence. Optional design generation uses the pair described below.
 
-3. Set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`, then commit that edit locally. Commit other intentional tracked edits before deploying (mail settings are never one: they go in the env file, see [Where mail settings go](#where-mail-settings-go)); deploy refuses uncommitted tracked changes. No push is needed. Keep private inputs untracked:
+3. Set `organizationName` and `landingSummary` in `src/ext/config.ts`, then commit that edit locally. The owner chooses the newsletter time zone in the app. Commit other intentional tracked edits before deploying (mail settings are never one: they go in the env file, see [Where mail settings go](#where-mail-settings-go)); deploy refuses uncommitted tracked changes. No push is needed. Keep private inputs untracked:
 
 ```sh
 git add src/ext/config.ts

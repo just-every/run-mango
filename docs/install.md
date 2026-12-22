@@ -33,7 +33,7 @@ To run Mango's own checks, install the headless browser its tests use with `pnpm
 
 To deploy it yourself, you need a Cloudflare account, its account ID, an API token scoped for the work, and an account with SendGrid or Resend.
 
-First, set `storeTimezone`, `organizationName` and `landingSummary` in `src/ext/config.ts`. Schedules use `storeTimezone`; the default is Australia/Brisbane. Commit that configuration edit locally before running either deploy command; no push is needed:
+First, set `organizationName` and `landingSummary` in `src/ext/config.ts`. The newsletter's time zone needs no edit here: Mango asks the owner for it at first set-up, and it can be changed later in Settings. Commit that configuration edit locally before running either deploy command; no push is needed:
 
 ```sh
 git add src/ext/config.ts

@@ -61,7 +61,12 @@ test('[OPER-001] fresh install completes sender setup after one-click owner sign
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByLabel('Business display name',{exact:true})).toBeFocused();
     expect(senderWrites).toBe(0);
+    // The owner is asked for the newsletter's time zone and offered this browser's. It counts only once they save it.
+    await expect(page.getByRole('combobox',{name:'Newsletter time zone (required)',exact:true})).toHaveValue(await page.evaluate(()=>new Intl.DateTimeFormat().resolvedOptions().timeZone));
+    const newsletterZone=async()=>(await page.request.get(runtime.url+'/api/settings/newsletter-time-zone')).json();
+    expect(await newsletterZone()).toMatchObject({chosen:false});
     await finishSetup(page,{postalAddress:''});
+    expect(await newsletterZone()).toMatchObject({timeZone:'Australia/Brisbane',chosen:true});
     expect(senderWrites).toBe(1);
     const sender=await (await page.request.get(runtime.url+'/api/settings/sender')).json();
     expect(sender.identity.physicalAddress).toBe('');

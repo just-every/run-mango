@@ -24,7 +24,8 @@ const known: Record<string, string> = {
   'link-host.source-added': 'Added a link host source',
   'link-host.source-removed': 'Removed a link host source',
   'brand-kit.saved': 'Saved the brand kit',
-  'newsletter.published': 'Published a letter to the archive',
+  'newsletter.time-zone-changed': 'Changed the newsletter time zone',
+  'newsletter.published':'Published a letter to the archive',
   'newsletter.unpublished': 'Took a letter off the archive',
   'agent.draft-prepared': 'Drafted a newsletter issue for the owner',
 };

@@ -58,7 +58,7 @@ export function OperatorLayout() {
       {destinations.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
       <form method="post" action="/auth/signout" className="operator-signout"><input type="hidden" name="returnTo" value="/signin" /><span>{operator.displayName}</span><button type="submit" className="operator-nav__link">Sign out</button></form>
     </nav>
-  </header><main id="main" tabIndex={-1} className="operator-main">{operator.locationKey === locationKey ? operator.snapshot === undefined ? <Suspense key={locationKey} fallback={null}><Await promise={operator.resources}>{content}</Await></Suspense> : content(operator.snapshot) : null}</main><footer className="operator-footer"><TimeZonePicker /></footer></div>;
+  </header><main id="main" tabIndex={-1} className="operator-main">{operator.locationKey === locationKey ? operator.snapshot === undefined ? <Suspense key={locationKey} fallback={null}><Await promise={operator.resources}>{content}</Await></Suspense> : content(operator.snapshot) : null}</main><footer className="operator-footer"><TimeZonePicker newsletterZone={operator.newsletterZone.timeZone} /></footer></div>;
 }
 
 export function LoadState({ error, children }: { error?: string; children?: ReactNode }) {

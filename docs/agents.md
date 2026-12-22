@@ -82,6 +82,7 @@ delegated path for an eligible issue.
 | Tool | Scope | Effect | Policy class | Contract |
 | --- | --- | --- | --- | --- |
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
+| `mango.settings.time_zone` | `settings:write` | Changes the newsletter time zone, moves no letter | standard | MGMT-001, CAMP-006, SURFACE-002 |
 | `mango.newsletter.report` | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.segments.preview` | `segments:read` | Inspect a managed segment or count a proposal | standard | SEG-001, SEG-002, AUD-002 |
@@ -632,6 +633,10 @@ can remain. A later read cannot reconstruct what the manager knew then.
    everyone who signed up before it, and signing up again changes nothing
    for someone already subscribed. To reach them, the owner restores the
    earlier name and repeats the inbox check, then you save a new draft.
+   The same answer carries `newsletter_time_zone`, the zone every newsletter
+   local time is read in. When its `ask_owner` is not null, nobody has chosen
+   one yet. Ask the owner, then
+   [set it](#read-or-change-the-newsletter-time-zone).
 3. **Publish the page** and share its link, as described in
    [Open a newsletter signup page](#open-a-newsletter-signup-page).
 4. **Wait for readers to confirm.** Preview `newsletter` with
@@ -1052,6 +1057,33 @@ eligibility for the draft’s sender and each current destination. Opt-outs,
 suppressions and other exclusions can reduce the count. An erased signup
 cannot qualify a new reader using the same address. No step approves or sends.
 
+## Read or change the newsletter time zone
+
+`mango.setup.status` with `setup:read` returns the setting as
+`newsletter_time_zone`: `time_zone`, `chosen_by_owner` and, while nobody has
+chosen, `ask_owner`. `mango.issues.review` gives it too, beside
+`local_schedule`, which holds the issue's own `send_at`, `send_by` and the
+`time_zone` they are in.
+
+Call `mango.settings.time_zone` with `settings:write` and the zone the owner
+named:
+
+```json
+{ "name": "mango.settings.time_zone",
+  "arguments": { "time_zone": "Europe/Dublin", "idempotency_key": "zone-1" } }
+```
+
+Without `settings:write` the call returns HTTP 403 `insufficient_scope` and
+names the missing scope. The setting stays readable through `setup:read`.
+
+The change moves no letter. The answer gives `scheduled_letters_unchanged`,
+`timed_drafts_unchanged` and `recurring_schedules_unchanged`, and a `note` to
+pass on to the owner. Those letters, drafts and schedules keep their exact
+moment and their own time zone. To retime a draft, pass `send_at` again: it is
+read in the current zone. A draft with a `send_at` that still waits for policy
+approval when the zone changes is refused as changed evidence, so propose it
+again.
+
 ## Schedule a ready issue
 
 Discover the tools with MCP `tools/list`. Send the following `tools/call`
@@ -1059,7 +1091,7 @@ parameters to the paired installation. For an existing draft, start with
 review. For a new issue, choose an ID from `mango.audiences.list` with
 `{}` or use the cohort above. This example explicitly selects the whole
 newsletter list. Replace the proposed time with a local minute in the
-newsletter time zone (Australia/Brisbane in the seed).
+[newsletter time zone](#read-or-change-the-newsletter-time-zone).
 
 ```json
 {

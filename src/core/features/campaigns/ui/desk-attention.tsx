@@ -5,6 +5,7 @@ import { SignupRefusalAlert } from '@/core/features/audience/ui/signup-refusal-r
 import { usePermissions } from '@/core/features/auth/ui/permissions';
 import { SenderRenewalCard } from '@/core/features/sender-verification/ui/renewal-card';
 import { SendingConnectionAlert } from '@/core/features/sending/alert';
+import { NewsletterZoneQuestion } from '@/core/features/settings/newsletter-zone-fields';
 import { pausedCampaigns } from './desk-work-model';
 import type { SourceCapabilities } from './source-freshness';
 
@@ -46,5 +47,6 @@ export function DeskAttention({ campaigns, sources, capabilities, store }: { cam
     {campaigns ? <PausedLine campaigns={campaigns} /> : null}
     {store && sources ? <StoreSyncLine sources={sources} capabilities={capabilities} /> : null}
     <SignupRefusalAlert />
+    <NewsletterZoneQuestion />
   </div>;
 }
