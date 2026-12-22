@@ -51,10 +51,10 @@ export function createDeliveryFactRepository(database: Database) {
       if (stored.detail_json !== JSON.stringify(fact.detail)) await client.prepare('UPDATE provider_fact_inbox SET detail_json = ? WHERE identity_key = ? AND payload_digest = ?').bind(JSON.stringify(fact.detail), fact.identity, fact.payloadDigest).run();
     },
 
-    async readMarketingHistory(contactId: string, channel: Channel) {
+    async readMarketingHistory(contactId: string, channel: Channel, exceptRecipientStepId = '') {
       const row = await client.prepare(
-        `SELECT ${marketingHistorySql} FROM recipient_steps WHERE contact_id = ? AND channel = ?`,
-      ).bind(contactId, channel).first<MarketingHistoryRow>();
+        `SELECT ${marketingHistorySql} FROM recipient_steps WHERE contact_id = ? AND channel = ? AND id <> ?`,
+      ).bind(contactId, channel, exceptRecipientStepId).first<MarketingHistoryRow>();
       if (!row) throw new Error('Marketing frequency evidence unavailable.');
       return marketingHistory(row);
     },

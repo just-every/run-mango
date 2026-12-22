@@ -1,4 +1,5 @@
 import {liveCatalogValues,CatalogBlocked} from '@/core/features/campaigns/catalog-values';
+import {relayAddsFooter,withoutFooter} from '@/core/features/company-mail/content';
 import {catalogBlocks,type CatalogRenderings} from '@/core/features/campaigns/catalog-blocks';
 import {CatalogDeliverySkip} from '@/core/features/campaigns/catalog-outcomes';
 import {inspectRevisionLinks} from './link-checks';
@@ -35,14 +36,17 @@ export async function prepareDeliveryRequest(
   eligibility: EligibleContact,
   now: Date,
 ) {
-  if (envelope.recipient.outboundRequestJson && (!envelope.recipient.outboundRequestJson.includes('\"catalog\":') || envelope.recipient.attemptCount>0)) {
+  const relayFooter = envelope.recipient.channel === 'email' && relayAddsFooter(runtime.platform.config);
+  // Mail prepared for another provider carries, or lacks, the footer this one needs. It never left, so prepare it again.
+  const sameFooter = !envelope.recipient.outboundRequestJson || (parseDeliveryRequest(envelope.recipient.outboundRequestJson).footer === 'relay') === relayFooter;
+  if (envelope.recipient.outboundRequestJson && sameFooter && (!envelope.recipient.outboundRequestJson.includes('\"catalog\":') || envelope.recipient.attemptCount>0)) {
     const request=parseDeliveryRequest(envelope.recipient.outboundRequestJson);
     // Keep the provider's idempotent request byte-for-byte stable. Revocation is
     // enforced when an existing pixel is fetched, without changing saved mail.
-    return { request, trackedLinks: [] };
+    return { request, trackedLinks: [], requestJson: envelope.recipient.outboundRequestJson };
   }
   let catalog:CatalogRenderings|undefined;
-  const revision=envelope.recipient.channel==='email'?envelope.revision:{...envelope.revision,emailBody:'',emailText:''};
+  const revision=relayFooter?{...envelope.revision,...withoutFooter(envelope.revision)}:envelope.recipient.channel==='email'?envelope.revision:{...envelope.revision,emailBody:'',emailText:''};
   const demoOrigin=demoLinkOrigin(runtime.platform.config);
   const blocks=catalogBlocks(revision.emailBody);
   if(blocks.length){
@@ -75,7 +79,7 @@ export async function prepareDeliveryRequest(
     : undefined;
   const unsubscribeUrl = `${publicBaseUrl}${confirmationUnsubscribePath(unsubscribe.token)}`;
   const oneClickUrl = `${publicBaseUrl}${oneClickUnsubscribePath(unsubscribe.token)}`;
-  const preferenceUrl = envelope.recipient.channel === 'email' && envelope.revision.preferenceLinkEnabled ? publicBaseUrl + preferencePath(await runtime.audience.issuePreferenceLink({
+  const preferenceUrl = envelope.recipient.channel === 'email' && !relayFooter && envelope.revision.preferenceLinkEnabled ? publicBaseUrl + preferencePath(await runtime.audience.issuePreferenceLink({
     contactId: envelope.recipient.contactId, recipientStepId: envelope.recipient.id, expiresAt,
   }, now)) : undefined;
   const rendered = renderMessageContent(revision, {catalog,analytics:tracking.analytics, values: eligibility.contact.personalisation, unsubscribeUrl, preferenceUrl, rewrittenLinks: rewritten, catalogRewrites: catalogTracking?.rewritten});
@@ -86,11 +90,12 @@ export async function prepareDeliveryRequest(
     ? {
         subject: rendered.subject, preheader: rendered.preheader, html: await appendOpenPixel(runtime.platform,envelope.recipient.id,rendered.html,new Date(now.getTime()+30*86400000)), text: rendered.text,
         from: {name: envelope.revision.senderName, email: envelope.revision.fromEmail}, replyTo: envelope.revision.replyToEmail,
-        headers: {'List-Unsubscribe': `<${oneClickUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'},
+        ...(relayFooter ? {} : {headers: {'List-Unsubscribe': `<${oneClickUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'}}),
       }
     : {text: managedSmsText(rendered.sms,smsPolicy!,smsApproval!.sender)};
   const request: DeliveryRequest = {
     purpose:'marketing',
+    ...(relayFooter?{footer:'relay' as const}:{}),
     ...(catalog?{catalog:{readAt:Object.values(catalog)[0].readAt,hidden:blocks.flatMap(row=>catalog![row.key].hidden),emptyBlocks:blocks.filter(row=>catalog![row.key].items.length===0).length}}:{}),
     ...(smsApproval?{smsAuthority:{policyDigest:smsApproval.policy_digest,expiresAt:envelope.recipient.sendByAt.getTime()}}:{}),
     recipientStepId: envelope.recipient.id,
@@ -103,7 +108,7 @@ export async function prepareDeliveryRequest(
     callbackUrl: `${publicBaseUrl}/webhooks/${envelope.recipient.channel === 'email' ? 'mail' : 'sms'}/status`,
     handoffStartedAt: now,
   };
-  return { request, trackedLinks: [
+  return { request, requestJson: serializeDeliveryRequest(request), trackedLinks: [
     ...trackedLinks,
     ...catalogTracking?.trackedLinks.map(link => ({...link, catalogOnly:true})) ?? [],
   ] };

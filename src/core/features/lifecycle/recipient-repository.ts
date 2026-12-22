@@ -319,9 +319,9 @@ export function createRecipientLifecycleRepository(database: Database) {
       ).bind(link.tokenDigest, input.id, link.destinationUrl, link.expiresAt.getTime(), input.now.getTime(), link.originalDestinationUrl??link.destinationUrl,
         input.id, link.originalDestinationUrl??link.destinationUrl, Number(link.catalogOnly ?? false)));
       statements.push(client.prepare(
-        `UPDATE recipient_steps SET outbound_request_json = CASE WHEN attempt_count=0 AND handoff_started_at IS NULL AND json_type(outbound_request_json,'$.catalog')='object' THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
+        `UPDATE recipient_steps SET outbound_request_json = CASE WHEN handoff_started_at IS NULL AND ((attempt_count=0 AND json_type(outbound_request_json,'$.catalog')='object') OR json_extract(outbound_request_json,'$.footer') IS NOT json_extract(?,'$.footer')) THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
          WHERE id = ? AND lease_token = ? AND transport_disposition = 'queued'`,
-      ).bind(input.requestJson, input.requestJson, input.now.getTime(), input.id, input.leaseToken));
+      ).bind(input.requestJson, input.requestJson, input.requestJson, input.now.getTime(), input.id, input.leaseToken));
       const results = await client.batch(statements);
       return results.at(-1)?.meta.changes === 1;
     },
@@ -458,10 +458,28 @@ export function createRecipientLifecycleRepository(database: Database) {
       ).bind(detail, now.getTime(), id, leaseToken).run();
     },
 
+    /** Takes an unanswered hand-off for one repeat of the same request, only while its campaign may still send. */
+    async claimUnanswered(id: string, now: Date, leaseMs = 60_000) {
+      const leaseToken = crypto.randomUUID();
+      const claimed = await client.prepare(`UPDATE recipient_steps SET lease_token=?,lease_expires_at=? WHERE id=? AND transport_disposition='handoff-unknown'
+        AND outbound_request_json IS NOT NULL AND send_by_at>? AND (lease_expires_at IS NULL OR lease_expires_at<=?)
+        AND EXISTS(SELECT 1 FROM campaigns c WHERE c.id=recipient_steps.campaign_id AND c.active_revision_id=recipient_steps.revision_id AND c.state='dispatching')`)
+        .bind(leaseToken, now.getTime() + leaseMs, id, now.getTime(), now.getTime()).run();
+      return claimed.meta.changes ? leaseToken : undefined;
+    },
+
+    /** The last read before a repeat leaves: Pause, Stop or the send-by time may have come since the claim. */
+    async stillDispatching(id: string, leaseToken: string, now: Date) {
+      return Boolean(await client.prepare(`SELECT 1 FROM recipient_steps r JOIN campaigns c ON c.id=r.campaign_id AND c.active_revision_id=r.revision_id
+        WHERE r.id=? AND r.lease_token=? AND r.transport_disposition='handoff-unknown' AND r.send_by_at>? AND c.state='dispatching'`)
+        .bind(id, leaseToken, now.getTime()).first());
+    },
+
     async listUnresolved(now: Date, limit = 100) {
       const rows = await client.prepare(
         `SELECT * FROM recipient_steps
          WHERE transport_disposition IN ('handoff-unknown', 'handed-off', 'accepted')
+           AND NOT (transport_disposition='accepted' AND provider='rer')
          ORDER BY updated_at LIMIT ?`,
       ).bind(limit).all<Row>();
       return rows.results.map(recipientFromRow).map((item) => ({ ...item, expired: Boolean(item.reconcileUntil && item.reconcileUntil <= now) }));
@@ -473,6 +491,12 @@ export function createRecipientLifecycleRepository(database: Database) {
            last_error_detail = 'Provider lookup window expired without a confirmed outcome.', terminal_at = ?, updated_at = ?
          WHERE id = ? AND transport_disposition IN ('handoff-unknown', 'handed-off', 'accepted')`,
       ).bind(now.getTime(), now.getTime(), id).run();
+    },
+
+    /** Accepted by the relay, then ended there without going. */
+    async noteRefusedAfterAcceptance(id: string, reason: string, now: Date) {
+      await client.prepare(`UPDATE recipient_steps SET last_error_code=?,last_error_detail='Run Edit Run accepted this email and then did not send it.',updated_at=?
+        WHERE id=? AND transport_disposition='failed'`).bind(reason, now.getTime(), id).run();
     },
 
     async saveReconciliationCursor(id: string, cursor: string | undefined, now: Date) {

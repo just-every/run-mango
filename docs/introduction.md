@@ -31,7 +31,7 @@ To send real newsletters you need:
 - a physical postal address, which every email carries in its footer;
 - a public HTTPS address for the deployment.
 
-Managed hosting supplies sign-in and subscription-confirmation mail through Run Edit Run. Sending newsletters still requires your own separate SendGrid or Resend marketing connection and verified business sender.
+Managed hosting supplies sign-in and subscription-confirmation mail through Run Edit Run. A Mango deployed by your Business can send newsletters through it too, once you turn on mail to customers and prospects. Otherwise newsletters need your own separate SendGrid or Resend marketing connection and verified business sender.
 
 If upgrading an existing installation, back up first and run `rer build` before making a fresh post-upgrade export. Add each website that embeds your signup form under Audience → Allowed embed origins; existing forms in iframes stay blocked until you allow their origins.
 

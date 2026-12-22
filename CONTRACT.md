@@ -3594,13 +3594,17 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 *Tier:* Core · *From:* new · *Cites:* BASE-DATA-005, BASE-DATA-004, BASE-MAIL-001
 
-**Requirement.** Supersedes `BASE-DATA-005` only for the owner-selected Managed transactional-mail connection. The exception is limited to sign-in and subscription confirmation; its authorization and failure boundary are recorded in [Managed mail](docs/contract/managed-mail.md).
+**Requirement.** Supersedes `BASE-DATA-005` only for the owner-selected Managed transactional-mail connection. The exception covers sign-in and subscription confirmation, and newsletters and campaigns when the key is a Business tool’s; its authorization and failure boundary are recorded in [Managed mail](docs/contract/managed-mail.md).
 
 **Acceptance.**
-1. The configured RER relay receives only the transactional message’s one recipient, subject, text and optional HTML with the installation credential; it owns that sending identity.
+1. The configured RER relay receives only one message’s recipient, subject, text, optional HTML, reply-to and message key, the addresses whose opt-out or subscription Mango checks or reports, and the installation credential; it owns that sending identity.
 2. Free and Assisted installations keep their own-provider choices and have no RER relay dependency.
 3. Inactive Managed service, revoked credentials or a relay failure is visible through the normal delivery policy and never causes provider substitution or a local outbox.
-4. This connection grants no newsletter sender, authentication, unsubscribe, deduplication or delivery-evidence authority; MSG-001 to MSG-003 and SEND-001/SEND-008 retain their separate gates.
+4. An installation key grants no newsletter sender, authentication, unsubscribe, deduplication or delivery-evidence authority; MSG-001 to MSG-003 and SEND-001/SEND-008 retain their separate gates.
+5. With a Business tool’s key the relay supplies the MSG-001 From address and postal footer, the MSG-002 signing and the MSG-003 unsubscribe channel, so Mango adds none of its own. Consent, suppression, approval, Pause and Stop still decide first.
+6. Mail to anyone who did not confirm through the relay, and was not carried in, waits for the company owner’s switch. While it is off approval is refused with that reason, no agent can change it, and an agent is told to ask once.
+7. One message key per campaign email reaches each person once. A lost reply is repeated only under the same key and route, a limit leaves the rest queued, and acceptance is never shown as delivery.
+8. An opt-out given to Mango or to the relay ends list and outside mail in both. Mango’s existing opt-outs are given before the first send, and only a later confirmed subscription opens the list again.
 
 ### Agent surface
 

@@ -25,6 +25,6 @@ export async function senderBinding(config: AppConfig, connectorId?: string): Pr
   const credentialGeneration = await hmacSha256(config.sessionSigningKey, JSON.stringify(['sender-credential-v2', deployment, config.mailProviderApiKey, config.mailboxReceiptUrl ?? null, config.mailboxReceiptRecipient ?? null]));
   return { deployment, from: configuredFrom(config), mailbox: mailbox(config.mailSender.fromEmail),
     domain: domainName(config.mailSender.fromEmail.split('@')[1]), provider: config.mailProvider ?? 'resend',
-    accountScope: credentialGeneration, credentialGeneration, transport: config.mailProvider === 'sendgrid' ? 'base-sendgrid-single-attempt:v1' : transportVersion, connectorId: connectorId ?? null };
+    accountScope: credentialGeneration, credentialGeneration, transport: config.mailProvider === 'sendgrid' ? 'base-sendgrid-single-attempt:v1' : config.mailProvider === 'rer' ? 'run-edit-run-relay:v1' : transportVersion, connectorId: connectorId ?? null };
 }
 export const digest = (value: unknown) => sha256(JSON.stringify(value));
