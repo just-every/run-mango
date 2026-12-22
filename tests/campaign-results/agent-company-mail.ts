@@ -49,6 +49,10 @@ export async function ownerTurnsMailOn() {
     const ready = await review()
     expect(ready).toMatchObject({ ready_to_schedule: true, blockers: [] })
     expect(ready.owner_request).toBeUndefined()
+    // Run Edit Run vouches for the sender, so nobody is sent to renew a check that does not exist.
+    const vouched = { in_force: true, ends_at: null, renew_url: null }
+    expect(ready.sender_check).toMatchObject({ ...vouched, warning: null })
+    expect((await site.tool('mango.setup.status', {}, 'setup:read')).mail.sender_check).toMatchObject(vouched)
     const later = await flowPreview()
     expect(later.owner_request).toBeUndefined()
     expect(later.advisories.join(' ')).not.toContain('outside your company')

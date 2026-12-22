@@ -2,8 +2,10 @@ import type { Platform } from '@/core/shared/platform'
 import { landingBlocker } from '../audience/landing-pages/publication'
 import { loadNewsletterFirstContent } from '../audience/first-content'
 import { activeProviderHolds } from '../lifecycle/provider-holds'
+import { inspectionUnread, senderCheckEnd } from '../sender-verification/check-end'
 import { configuredFrom } from '../sender-verification/identity'
 import { senderReasonText } from '../sender-verification/reason-text'
+import type { SenderInspection } from '../sender-verification/types'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { postalAddressWait, senderIdentitySchema, senderProfileSchema } from '../settings/sender-validation'
 
@@ -57,12 +59,13 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
       : 'Ask the owner to save the business name, From address, reply-to and postal address in Settings → Sender identity.' })
   else if (landingBlocker(platform, true)) missing.push({ needs: 'signup_verification', stops: ['signup_pages'],
     ask_owner: 'Ask the owner to deploy both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY for this hostname.' })
-  let unknown = false
+  let unknown = false, inspected: { inspection?: SenderInspection } | undefined
   if (complete && capabilities.configured && capabilities.canSendMarketing) {
     const inspection = await platform.mailer.inspectSender?.(configuredFrom(platform.config))
+    inspected = { inspection }
     if (!inspection?.ready || !inspection.lease) {
       // A provider or DNS read that failed is not evidence that anything is missing.
-      unknown = !inspection || inspection.provider.state === 'unknown' || (inspection.provider.state === 'passed' && inspection.dns.state === 'unknown')
+      unknown = inspectionUnread(inspection)
       missing.push({ needs: unknown ? 'sender_check_unknown' : 'sender_check', stops: ['newsletters'],
         ask_owner: senderReasonText(inspection?.reason ?? 'verification-unavailable')
           + (unknown ? '' : ' The owner clears this in Settings → Sender identity.') })
@@ -80,6 +83,8 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
     signup_confirmations: stopped('signup_confirmations') ? 'blocked' : 'configured',
     newsletters: stopped('newsletters') ? 'blocked' : unknown ? 'unknown' : 'ready',
     missing, before_first_signup,
+    // Read after the inspection, which withdraws a check the provider or DNS no longer supports.
+    sender_check: await senderCheckEnd(platform, Date.now(), inspected),
     note: 'Configured and ready describe settings and sender checks, never delivery. Drafts, audiences and private signup pages work while mail is blocked. mango.issues.review still decides each issue.',
   }
 }

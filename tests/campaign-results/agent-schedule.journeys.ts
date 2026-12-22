@@ -210,6 +210,33 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     await expect.poll(async () => (await site.report(month.campaign_id)).results.accepted, { timeout: 30000 }).toBe(1)
     await site.tick()
     expect(site.marketing()).toHaveLength(2)
+
+    // The owner's sender check ends before the next issue goes out. The agent and the person are told in time.
+    await site.optOut('third@example.test')
+    await site.signup('fourth@example.test')
+    const senderCheck = async () => (await site.tool('mango.setup.status', {}, 'setup:read')).mail.sender_check
+    const { in_force, ends_at, local_ends_at, time_zone, renew_url, says } = await senderCheck()
+    expect(in_force).toBe(true)
+    expect(says).toContain(`${ends_at} (${local_ends_at} ${time_zone})`)
+    const beyond = await site.draft({ send_at: sendTime(Date.now() + 30.75 * 86400000) })
+    expect(beyond).toMatchObject({ ready_to_schedule: true, sender_check: { ends_at, warning: expect.stringContaining('will not be sent unless an owner renews') } })
+    const past = commit(beyond), unanswered = await site.send(past)
+    expect(unanswered.result.inputRequests.approval.params.message).toContain(`ends at ${ends_at}. If the yes comes after that, nothing is scheduled`)
+    const shown = await site.person('/agents/api/approvals/' + unanswered.result._meta[request].id)
+    expect(shown.approval.summary.items).toContainEqual(expect.stringMatching(/^Sender check: .* a yes starts nothing/))
+    await site.advance(86400000)
+    expect((await site.decide(unanswered)).body.approval.state).toBe('executed')
+    const missed = (await site.send(past)).result.structuredContent
+    expect(missed).toMatchObject({ scheduled: false, sender_check: { in_force: false, ends_at } })
+    expect(missed.next).toMatch(/^Nothing was scheduled or sent.*The approval came after that\. Ask an owner/)
+    expect(missed.next).toContain(renew_url)
+
+    // A renewal between the request and the yes keeps that yes good.
+    const asked = commit(await site.review(beyond.campaign_id)), second = await site.send(asked)
+    await site.checkSender()
+    expect((await senderCheck()).in_force).toBe(true)
+    expect((await site.decide(second)).body.approval.state).toBe('executed')
+    expect((await site.send(asked)).result.structuredContent).toMatchObject({ scheduled: true, sender_check: { in_force: true, warning: null } })
   }, { movableClock: true })
 })
 

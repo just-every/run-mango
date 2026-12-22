@@ -16,6 +16,8 @@ import { postalAddressWait } from '../settings/sender-validation'
 import { audienceIdentity } from './issue-audiences.ts'
 import { audienceExclusions } from './segment-definition.ts'
 import { providerWait } from './mail-readiness'
+import { senderCheckEnd } from '../sender-verification/check-end'
+import { issueWarning } from './sender-check'
 
 /** The desk actions the agent door's newsletter tools share: the same services the owner's pages call. */
 export function newsletterDesk(platform: Platform, runtime: Runtime) {
@@ -23,6 +25,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
   const { approval, repository } = createLifecycleServices(services.lifecycleRuntime)
   const authoring = createAuthoringService(platform, services.lifecycleRuntime, services.storeService)
   const origin = platform.config.publicBaseUrl.origin
+  const senderCheck = () => senderCheckEnd(platform, Date.now())
   async function scheduleRestriction(campaignId: string) {
     const row = await platform.database.$client.prepare(`SELECT ${approvalPolicyEnabled} secondPerson,
       proposal_id IS NOT NULL OR EXISTS(SELECT 1 FROM newsletter_sponsorships WHERE campaign_id=campaigns.id) managed
@@ -41,6 +44,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
   }
   return {
     services, approval, repository, scheduleRestriction,
+    senderCheck,
     emailAudience,
     welcomeDecision: (ctx: ToolContext, classes: ClassAndFacts[]) =>
       decisionPreview(runtime,ctx,classes,'flows:activate','mango.flows.activate',true),
@@ -136,6 +140,9 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         && schedulableAudience(revision.draftAudienceId, revision)
         && identity.id === revision.draftAudienceId && step?.channel === 'email' && step.scheduleMode === 'fixed'
       const ready = canSchedule && blockers.length === 0
+      // Read after the preview above, which inspected the sender.
+      const check = await senderCheck()
+      const warning = step?.channel === 'email' ? issueWarning(check, step.scheduledAt.toISOString(), step.sendByAt.toISOString()) : null
       const test = revision.subjectTest && testPreview(revision.subjectTest, counts.eligible_count)
       return { ...base, ...evidence, delegation_id: choice.id, authority: { ...policy, ...pending,
         can_request_now: ready && policy.scope_present, subject_tests_enabled: choice.subjectTests,
@@ -155,6 +162,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         local_schedule: step ? { time_zone: step.timezone, send_at: localScheduleTime(step.scheduledAt, step.timezone),
           send_by: localScheduleTime(step.sendByAt, step.timezone) } : null,
         newsletter_time_zone: newsletterZone,
+        sender_check: { ...check, warning },
         revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, sender_name: revision.senderName,
         postal_address_present: Boolean(revision.physicalAddress.trim()),
         audience: { ...identity, selection_recorded: revision.draftAudienceId !== null, ...counts },
@@ -166,7 +174,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         note: pending.pending_approvals ? 'Check pending requests at /agents. Approval can start scheduling immediately. Do not submit another request.'
           : blockers.length ? 'Clear the blockers and review again before scheduling.'
           : canSchedule
-            ? `Use ${policy.tool} with ${policy.required_scope} to request scheduling. This preview reserved nothing.`
+            ? `${warning ? `${warning} ` : ''}Use ${policy.tool} with ${policy.required_scope} to request scheduling. This preview reserved nothing.`
             : 'Agent scheduling needs an explicit audience and one fixed email step. The owner can review this issue on the Decision Desk.' }
     },
   }

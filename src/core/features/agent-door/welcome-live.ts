@@ -9,6 +9,7 @@ import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { execution } from './issue-schedule'
 import { changed, digest, outputSchema, planFor, proposed, redact, revision, target, welcomeClasses } from './welcome-tools'
 import type { NewsletterDesk } from './newsletter-desk'
+import { cardWarning, flowWarning, heldNote, senderBlocked, type HeldNote } from './sender-check'
 
 const version = {type:'integer',minimum:0}
 const activation = {...proposed,version,review_digest:digest}
@@ -21,7 +22,7 @@ const lastSend = (plan:CustomerPlan) => plan.review.version
 const isCustomerFlow = async (db:D1Database, id:string) =>
   !!await db.prepare('SELECT 1 FROM customer_flow_runs WHERE revision_id=?').bind(id).first()
 
-export function welcomeActivate(desk:()=>NewsletterDesk) {
+export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
   const name = 'mango.flows.activate'
   let plan: WelcomePlan | CustomerPlan
   return defineTool({
@@ -36,13 +37,14 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
       plan = await planFor(desk(),args)
       if (plan.review.review_digest !== args.review_digest || plan.review.version !== args.version
         || plan.blockers.includes('superseded')) throw changed()
+      hold(heldNote(await desk().senderCheck(),plan.endsAt))
       return welcomeClasses(plan)
     },
-    summary:args=>({
+    summary:async (args,ctx)=>({
       target:{id:plan.review.revision_id,name:(args.version?'Resume ':'Activate ')+('key' in plan?'customer flow':'welcome')},
       // A company with mail off has no payee yet. It is left out, never sent empty.
       ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},...(plan.provider ? {payee:plan.provider} : {})} : {}),
-      items:'key' in plan ? [
+      items:[...('key' in plan ? [
         // A yes can arrive days later, so what it was shown must not move with the clock.
         `Up to ${plan.review.max_contacts} customers because of ${plan.key}, until ${plan.rules.goalEvent}, ${plan.exposure} emails, last possible send ${lastSend(plan)}.`,
         `${plan.reason?.kind==='service'?'Service messages':'Marketing to customers'}. Owner reason ${plan.reason?.id ?? 'missing'}: ${redact(plan.reason?.words ?? '')}`,
@@ -52,7 +54,8 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
       ] : [`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails over 30 days.`,
         `Delegation ${plan.settings.id}, up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
-        ...plan.messages.map(m=>`After ${m.delay} hours — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`],
+        ...plan.messages.map(m=>`After ${m.delay} hours — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`]),
+        ...await cardWarning(ctx,desk().senderCheck,plan.endsAt)],
     }),
     async run(_args,ctx) {
       const work = desk(), platform = work.services.lifecycleRuntime.platform
@@ -62,7 +65,11 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
       const nodes = await checkWelcome(plan,platform,work.repository)
       const blockers = [...plan.blockers,...nodes.flatMap(node=>node.blockers)]
       const {revision_id,version} = plan.review
-      if (blockers.length) return {result:{activated:false,revision_id,version,blockers}}
+      // Read after the message checks above, which inspected the sender.
+      const check = await work.senderCheck(), sender_check = {...check,warning:flowWarning(check,plan.endsAt)}
+      if (blockers.length) return {result:{activated:false,revision_id,version,blockers,sender_check,
+        next:senderBlocked(check,blockers,ctx,'Then read mango.flows.preview and ask again with a new idempotency_key.')
+          ?? 'Read mango.flows.preview for the current checks. Clear blockers before a new request.'}}
       const commitment = {
         batch:nativeBatch(ctx),id:ctx.agent.id,name:ctx.agent.name,operationId:ctx.operationId,executionId:id,
         approvedBy:ctx.approvers.map(p=>p.id),reviewDigest:plan.review.review_digest,
@@ -72,7 +79,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk) {
         ? await activateCustomerFlow(platform,work.repository,plan,nodes,{...commitment,delegationId:plan.reason!.id,audienceId:'customer:'+plan.key},ctx.person.id)
         : await activateWelcome(platform,work.repository,plan,nodes,{...commitment,delegationId:plan.settings.id,audienceId:'confirmed-newsletter-signup'},ctx.person.id)
       if (!activated) throw changed()
-      return {result:{activated,revision_id,version:version+1,decision,operation_id:ctx.operationId,
+      return {result:{activated,sender_check,revision_id,version:version+1,decision,operation_id:ctx.operationId,
         delivery:decision==='review'?'awaiting_review':'scheduled',maximum_messages:plan.exposure,maximum_usd_cents:plan.amount},
         undo:{revision_id,decision:id,version:version+1}}
     },

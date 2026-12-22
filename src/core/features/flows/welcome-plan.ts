@@ -90,7 +90,7 @@ export async function welcomePlan(platform: Platform, id: string, contacts: numb
   const review = { revision_id:id, max_contacts:contacts, tracking_enabled:clicks, version,
     review_digest:await digestJson([digest,version]) }
   return { saved, name:graph.data.name, messages, sender, opens, analytics, dormancy, settings, blockers, digest,
-    exposure, amount, review, provider:settings.provider,
+    exposure, amount, review, provider:settings.provider, endsAt:version ? run!.ends_at : Date.now() + lifetime,
     step:{ category:'newsletter', audience:'New confirmed newsletter signup', why:'Welcome after confirmation or prior handoff', windowMs } }
 }
 export type WelcomePlan = NonNullable<Awaited<ReturnType<typeof welcomePlan>>>

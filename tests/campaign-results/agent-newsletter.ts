@@ -39,8 +39,11 @@ export async function newsletter(readers: string[], journey, installation = {}) 
       await response.body.cancel()
     }
     await api('/api/settings/sender', 'PUT', sender)
-    await api('/api/settings/sender/confirmation', 'POST', {})
-    await confirm(/https:\/\/\S+\/sender-check\/\S+/)
+    const checkSender = async () => {
+      await api('/api/settings/sender/confirmation', 'POST', {})
+      await confirm(/https:\/\/\S+\/sender-check\/\S+/)
+    }
+    await checkSender()
     // Confirmation and marketing handoffs share the installation's clock.
     // A deferred public signup still returns success and sends no link.
     const waitForHandoff = async () => waitForMailBudget(await site.database('DB'))
@@ -85,7 +88,7 @@ export async function newsletter(readers: string[], journey, installation = {}) 
     const evidence = ({ campaign_id, revision_id }) =>
       api('/api/campaigns/' + campaign_id + '/results?eligibilityRevisionId=' + revision_id)
     const tick = () => site.scheduled({ cron: '* * * * *' })
-    await journey({ ...site, subscribe, signup, waitForHandoff, draft, review, report, marketing, notify, edge, optOut, send, owner, evidence, tick })
+    await journey({ ...site, checkSender, subscribe, signup, waitForHandoff, draft, review, report, marketing, notify, edge, optOut, send, owner, evidence, tick })
     expect(edge.unexpected).toHaveLength(0)
   } finally {
     try { await site?.close() } finally { await edge.close() }

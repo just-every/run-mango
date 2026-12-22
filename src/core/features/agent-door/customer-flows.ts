@@ -12,6 +12,7 @@ import { summarize } from '../flows/customer-report'
 import { keyOf, knownTriggers, replyEvent, triggerKey, usualEvents, type CustomerRules } from '../flows/customer-triggers'
 import { checkWelcome } from '../flows/welcome-plan'
 import type { NewsletterDesk } from './newsletter-desk'
+import { flowWarning } from './sender-check'
 import { redact, welcomeClasses } from './welcome-tools'
 
 const eventInput = { type: 'string', minLength: 1, maxLength: 100 }
@@ -128,7 +129,10 @@ export async function customerPreview(work: NewsletterDesk, args: Record<string,
     ...(!reason ? ['Who would get it is counted as marketing until a reason is attached.'] : []),
     ...(others.results.length ? ['Another flow uses this trigger. A person written to by one is not written to by the other about the same event.'] : []),
   ]
+  // Read after the message checks above, which inspected the sender.
+  const check = await work.senderCheck()
   return {
+    sender_check: { ...check, warning: flowWarning(check, plan.endsAt) },
     authority, activation: review, draft_stamp: plan.saved.stamp, blockers, to_resolve: [...new Set(blockers)].map(explainBlocker), advisories,
     ...(ownerRequest ? { owner_request: ownerRequest } : {}),
     trigger: plan.key, trigger_rule: rules.trigger, goal_event: rules.goalEvent, goal_lookback_days: rules.goalLookbackDays,
