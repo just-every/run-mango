@@ -7,6 +7,7 @@ import {useState} from 'react';
 import {ContactDelete,ContactErasureReceipt} from './contact-delete';
 import type {ErasureReceipt} from '../erasure/types';
 import { ContactMerge } from './contact-merge';
+import { ContactAddressChange, type AddressChangeRequest } from './contact-address-change';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 
 import { titleCase } from '@/core/app/client/lib/format';
@@ -22,6 +23,7 @@ import type { ContactProfile } from '../contact-profile';
 type ContactDetail = {
   masked?:boolean;
   profile?:ContactProfile;
+  addressChange?:AddressChangeRequest|null;
   emails:Array<{id:string;email:string;channelStatus:string}>;
   smsServices?:Array<{id:string;purpose:string;state:string;reason:string|null;provider_message_id:string|null;created_at:number}>;
   contact: Contact & {emailTimeZone?:string|null;emailTimeZoneSource?:string|null;emailTimeZoneRecordedAt?:string|null};
@@ -73,6 +75,7 @@ function ContactPage() {
       </section>
       <div className="contact-layout">
         <div className="contact-layout__records">
+          <ContactAddressChange key={data.contact.id} change={data.addressChange} reload={reload}/>
           <ContactProfilePanels data={data} reload={reload}/>
           {data.contact.emailStatus === 'subscribed' ? <Can permission="form.manage"><ContactReferralLink key={id} id={id} /></Can> : null}
           <Can permission="report.read"><ContactRetention contactId={id} /></Can>

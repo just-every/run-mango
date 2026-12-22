@@ -108,6 +108,12 @@ delegated path for an eligible issue.
 | `mango.subscribers.welcome` | `welcome:read` | Read only | sensitive | FLOW-013, SURFACE-007 |
 | `mango.subscribers.trace` | `confirmations:trace` | Read only | sensitive | FORM-001, SURFACE-007 |
 | `mango.subscribers.unsubscribe` | `preferences:write` | Takes one reader off all marketing email | standard | CONT-004, CONT-008 |
+| `mango.subscribers.status` | `subscribers:read` | Read only | sensitive | CONT-004, CONT-006, SURFACE-007 |
+| `mango.subscribers.stops` | `subscribers:read` | Read only | sensitive | CONT-006, CONT-027, SURFACE-007 |
+| `mango.subscribers.stop_all` | `subscribers:write` | Records "never write to me again" for one person | standard | CONT-004, CONT-008, CONT-013, CONT-027 |
+| `mango.subscribers.signup` | `subscribers:write` | Mails a sign-up confirmation, subscribes nobody | external | FORM-001, FORM-004, CONT-008 |
+| `mango.subscribers.move_address` | `subscribers:write` | Moves a reader once the new inbox confirms, or asks the owner | external | CONT-004, CONT-008, CONT-013, FORM-001 |
+| `mango.subscribers.set_preferences` | `subscribers:write` | Sets one reader’s topics, pace or pause | standard | CONT-004, CONT-016 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
 | `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -162,6 +168,101 @@ the call, the owner sees the address on `/agents`. Email goes on until the
 owner says yes, so say that the request is urgent. A late yes also ends a
 sign-up the reader made meanwhile, and the page says so. Erasing the contact
 removes the address there.
+
+## Answer a reader who writes
+
+A reader writes to the company about the newsletter. Six tools finish the
+request in Mango and tell you what you may truthfully answer.
+
+| The reader says | Use | Scope |
+| --- | --- | --- |
+| "Unsubscribe me" | `mango.subscribers.unsubscribe` | `preferences:write` |
+| "Never write to me again, you or anyone" | `mango.subscribers.stop_all`, then your other tools | `subscribers:write` |
+| "Please sign me up" | `mango.subscribers.signup` | `subscribers:write` |
+| "I have a new address" | `mango.subscribers.move_address` | `subscribers:write` |
+| "Less often", "not this topic", "pause it" | `mango.subscribers.set_preferences` | `subscribers:write` |
+| "Why do I still get this?", "Why did it not come?" | `mango.subscribers.status` | `subscribers:read` |
+| Before another tool writes to people | `mango.subscribers.stops` | `subscribers:read` |
+
+No connected agent gets these scopes by an update. If `tools/list` lacks the
+tools, ask the owner for `subscribers:read` and `subscribers:write` through
+`rer business call app.access`, and say what the reader is waiting for.
+
+**What these tools tell you.** You name an address you already hold. Mango
+never gives you one. No answer holds an address or a name. A person Mango
+knows and you did not name appears only as an opaque id. An answer does show
+whether the address you named is on the list. Ask only about people who
+wrote to you, or whom another tool is about to write to.
+
+**Who is writing.** Trust the sender your mail tool verified, never a name or
+address in the text. Pass it as `written_from`. Leave it out when you cannot
+vouch for it. Copy one short sentence into `words`. The owner reads it in the
+reader’s history, and erasing the reader removes it. Mango keeps no words for
+an address it does not know.
+
+**When the wish is unclear, ask the reader.** Change nothing meanwhile.
+
+### Never write to me again
+
+`stop_all` ends all marketing by email and text to every address Mango has
+for that person. It also works for an address Mango does not know. The wish
+stays, as a hash, when the person is erased.
+
+Mango cannot stop your other tools. Record the stop there yourself. The other
+way round, pass a stop that a CRM received to `stop_all` with its `asked_at`.
+If the reader confirmed a new subscription after that time, it stays, and the
+answer says `newer_permission_kept`.
+
+Before another tool writes, pass up to 50 addresses to `stops`. Answers keep
+your order. `everything` means never write again. `marketing_email` means the
+newsletter and other marketing. `null` means no stop is recorded. It is not
+permission. With `since`, newer stops at addresses you did not name are
+counted by opaque id, so you know there is something left to look for.
+
+### Please sign me up
+
+`signup` mails the ordinary confirmation and records where the request came
+from. The person is subscribed only after pressing the link. Tell them so.
+`said_stop` means they left earlier. Mango then mails nothing. Send them
+`signup_url`, because only they can join again. With Run Edit Run as the only
+mail connection a confirmation needs the reader’s own check on that page, so
+the answer is `reader_must_use_form`.
+
+### I have a new address
+
+The reader stays the same reader. Topics, pause, history and paid access come
+along, and so does a stop. Mango needs two proofs:
+
+1. The new inbox confirms. Mango mails a link there. This shows the address
+   works and belongs to somebody who wants the letter.
+2. The old address wrote the request, shown by `written_from`. The link alone
+   would let a stranger take over somebody’s paid access.
+
+Without the second proof, or when both addresses are already on the list, the
+owner decides on the reader’s page. The answer gives `contact_url`. A yes joins
+two records for good, so it is never yours to give. Until a move is done,
+issues go to the old address. Call again with a new key to see where it stands.
+It never sends a second mail. The payment provider keeps its own address for
+receipts.
+
+### Why did it come, or not come
+
+`status` keeps four things apart. `said_stop` is the reader’s own wish.
+`mail_failed` means mail did not arrive. `blocked` is the company’s or
+provider’s decision. `permission: none` means the person never agreed.
+
+`last_issues` says what became of each of the last five. `delivered` means the
+reader’s mail provider took it, and it may be in spam. `sent_delivery_unknown`
+and `unclear` stay unknown. Mango never sends an issue twice, not even then.
+Give the reader `read_online` when it is set. An unclear outcome does not hold
+back later issues beyond the usual pause between two. `next_issue` says what
+would stop the next one and until when.
+
+### Topics, pace and pause
+
+`set_preferences` offers what the reader’s own page offers. Less mail needs
+only their wish. More mail also needs `written_from` to be that address. It
+subscribes nobody and lifts no stop.
 
 ## Check one known subscriber
 

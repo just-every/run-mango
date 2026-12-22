@@ -41,7 +41,8 @@ type DirectRow = { list: string; addresses: number }
 export async function confirmedOptIns(db: D1Database, window: Window, list: string | undefined, now: number) {
   const asOf = now, through = Math.min(window.to, asOf)
   const base = { window: { from: iso(window.from), to: iso(window.to) }, as_of: iso(asOf), source, definition: confirmedOptInsDefinition }
-  const only = list === undefined ? '' : ' AND e.message_category=?'
+  // A reader who moved to a new address is not a new opt-in.
+  const only = ` AND e.capture_method<>'address-change'${list === undefined ? '' : ' AND e.message_category=?'}`
   const bind = (...values: unknown[]) => list === undefined ? values : [...values, list]
   let rows
   try {

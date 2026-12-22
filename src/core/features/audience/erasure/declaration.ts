@@ -137,9 +137,12 @@ export const contactErasureTables:ErasureTable[]=[
   // for approval still carries its rows, so the held request goes with anyone it names.
   ...['switchon_proposals','switchon_needs','switchon_loads','switchon_messages'].map(table=>({table,literal:true,mode:'redact' as const})),
   ...['switchon_people','switchon_copies'].map(table=>({table,where:()=>({sql:'0',params:[]})})),
-  {table:'agent_door_approvals',where:s=>({sql:"json_extract(saved,'$.tool')='mango.switchon.load' AND EXISTS(SELECT 1 FROM json_each(?) WHERE instr(lower(saved),lower(value))>0)",params:[JSON.stringify(s.emails)]})},
+  // A held reader request also carries what the reader wrote.
+  {table:'agent_door_approvals',where:s=>({sql:"json_extract(saved,'$.tool') IN ('mango.switchon.load','mango.subscribers.stop_all','mango.subscribers.signup','mango.subscribers.move_address','mango.subscribers.set_preferences') AND EXISTS(SELECT 1 FROM json_each(?) WHERE instr(lower(saved),lower(value))>0)",params:[JSON.stringify(s.emails)]})},
   // The owner's own words can name a person. Flow runs and usage hold none.
   {table:'customer_reasons',literal:true,mode:'redact'},
   // An agent's held or reviewed opt-out keeps the address it named.
   ...['agent_door_approvals','agent_door_reviews'].map(table=>({table,literal:true,mode:'redact' as const})),
+  // A move names two addresses, and the other one can be this person's. The hashed stops in reader_stops stay.
+  {table:'reader_address_changes',where:s=>({sql:'contact_id IN (SELECT value FROM json_each(?)) OR from_email IN (SELECT value FROM json_each(?)) OR to_email IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.emails),JSON.stringify(s.emails)]})},
 ];

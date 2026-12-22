@@ -6,7 +6,8 @@ import {programme} from '@/core/features/sms/policy';
 import {manualEntrySchema as consentCapture} from './manual-entry-schema';
 import {loadSignupDescription} from './signup-routes';
 import {SenderAuthorityChanged, senderWriteAuthority} from '@/core/features/settings/sender-authority';
-import {sendingWait} from '@/core/features/settings/sender-persistence';
+import {loadSenderSettings, sendingWait} from '@/core/features/settings/sender-persistence';
+import {confirmationMail} from './confirmation-mail';
 import {loadOptInMode} from './opt-in-modes';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import type {Platform,AppBindings} from '@/core/shared/platform';
@@ -121,7 +122,9 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     const smsServices=(await database.prepare('SELECT id,purpose,state,reason,provider_message_id,created_at,updated_at FROM sms_service_messages WHERE contact_id=? ORDER BY created_at DESC LIMIT 100').bind(parsed.data.id).all()).results;
     const timeline=await readContactTimeline(database,parsed.data.id,detail);
     const profile=await (await import('./contact-profile')).readContactProfile(platform,parsed.data.id);
-    return context.json({...detail,profile,timeline,campaignHistory,importObservations,smsServices,consent:detail.consent.map(evidence=>({...evidence,captureIp:metadata.find(row=>row.id===evidence.id)?.capture_ip ?? null,confirmationIp:metadata.find(row=>row.id===evidence.id)?.confirmation_ip ?? null}))});
+    const change=await service.addressChanges.latest(parsed.data.id);
+    const addressChange=change?.state==='owner'?{id:change.id,from:change.from_email,to:change.to_email,reason:change.reason,requestedAt:change.requested_at}:null;
+    return context.json({...detail,profile,addressChange,timeline,campaignHistory,importObservations,smsServices,consent:detail.consent.map(evidence=>({...evidence,captureIp:metadata.find(row=>row.id===evidence.id)?.capture_ip ?? null,confirmationIp:metadata.find(row=>row.id===evidence.id)?.confirmation_ip ?? null}))});
   });
   routes.get('/audience/sms-services',async context=>context.json({messages:(await database.prepare('SELECT id,contact_id,purpose,state,reason,provider_message_id,expires_at,next_at,created_at,updated_at FROM sms_service_messages ORDER BY created_at DESC LIMIT 100').all()).results}));
   routes.post('/contacts/consent', async (context) => {
@@ -180,6 +183,18 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
       return context.json({ contact });
     } catch (error) {
       return context.json({ error: 'contact_merge_failed', detail: error instanceof Error ? error.message : 'Contact merge failed.' }, 409);
+    }
+  });
+  routes.post('/contacts/address-changes/:id', async context => {
+    const parsed = await readJson(context, z.object({ allow: z.boolean() }).strict());
+    if ('error' in parsed) return parsed.error;
+    const [mail, description, sender] = await Promise.all([confirmationMail(platform), loadSignupDescription(platform), loadSenderSettings(platform)]);
+    try {
+      const decided = await service.addressChanges.decide(context.req.param('id'), parsed.data.allow, context.get('operator').id,
+        { sender: sender.displayName, frequencyDisclosure: description.frequencyDisclosure }, !mail.byForm && !mail.ask_owner);
+      return decided ? context.json(decided) : context.json({ error: 'address_change_closed', detail: 'This request was already decided or replaced. Reload the page.' }, 409);
+    } catch (error) {
+      return context.json({ error: 'address_change_failed', detail: error instanceof Error ? error.message : 'The address could not be changed.' }, 409);
     }
   });
   routes.delete('/contacts/:id', async (context) => {

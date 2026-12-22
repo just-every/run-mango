@@ -20,6 +20,14 @@ const recipient = `
     AND t.channel='email' AND r.channel='email' AND r.first_attempt_at IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM contact_merges m WHERE m.survivor_contact_id=c.id AND m.occurred_at>=r.first_attempt_at)`;
 
+const named = `
+  FROM contacts c JOIN contact_email_addresses a ON a.contact_id=c.id
+  WHERE a.email=? AND c.merge_lock IS NULL`;
+
+/** Who may change these choices, as the FROM clause every write checks again. */
+type Source = { from: string; key: (string | number)[]; label: string };
+type PreferenceContact = { id: string; email: string | null; displayName: string; destination: string; sender: string; revision: string };
+
 export type PreferenceForm = { revision: string; settingsRevision: string } & (
   | { action: 'unsubscribe' }
   | { action: 'save'; topics: Record<string, boolean>; frequency?: number; pause: number; displayName?: string; fields: Record<string, string> }
@@ -42,12 +50,25 @@ export function createPreferenceCenter(
     const verified = await dependencies?.publicTokens.verifyPublicToken(token, purpose);
     if (!verified) return { kind: 'invalid' as const };
     const digest = await sha256(token);
-    const key = [verified.id, digest, now.getTime()] as const;
+    const source: Source = { from: recipient, key: [verified.id, digest, now.getTime()], label: 'Subscriber preference center' };
     const contact = await db.prepare(`SELECT c.id, c.email, c.display_name AS displayName, r.destination, v.sender_name AS sender,
       COALESCE((SELECT revision FROM subscriber_preferences WHERE contact_id=c.id),'') AS revision ${recipient}`)
-      .bind(...key).first<{ id: string; email: string | null; displayName: string; destination: string; sender: string; revision: string }>();
+      .bind(...source.key).first<PreferenceContact>();
     if (!contact) return { kind: 'invalid' as const };
     if (await repository.takePublicTokenAllowance(digest, now) > seed.limits.preferenceRequestsPerMinutePerToken) return { kind: 'rate-limited' as const };
+    return load(source, contact, now);
+  }
+
+  /** The same choices for a reader who wrote to the company, found by the address they wrote about. */
+  async function readFor(email: string, sender: string, now: Date) {
+    const source: Source = { from: named, key: [email], label: 'Reader request' };
+    const contact = await db.prepare(`SELECT c.id, c.email, c.display_name AS displayName, a.email AS destination, ? AS sender,
+      COALESCE((SELECT revision FROM subscriber_preferences WHERE contact_id=c.id),'') AS revision ${named}`)
+      .bind(sender, ...source.key).first<PreferenceContact>();
+    return contact ? load(source, contact, now) : { kind: 'invalid' as const };
+  }
+
+  async function load(source: Source, contact: PreferenceContact, now: Date) {
     const [settings, state, evidence, withdrawn, definitions, values] = await Promise.all([
       loadPreferenceSettings(db),
       db.prepare('SELECT email_interval_days AS frequency, paused_until AS pausedUntil FROM subscriber_preferences WHERE contact_id=?')
@@ -58,13 +79,13 @@ export function createPreferenceCenter(
       preferenceTextFields(db),
       readPropertyFields(db, contact.id),
     ]);
-    if (!await db.prepare(`SELECT 1 ${recipient}`).bind(...key).first()) return { kind: 'invalid' as const };
+    if (!await db.prepare(`SELECT 1 ${source.from}`).bind(...source.key).first()) return { kind: 'invalid' as const };
     const available = [...new Set(evidence.filter(row => row.channel === 'email' && row.destination === contact.destination
       && row.brandOrLegalSender === contact.sender && ((row.confirmedAt && row.confirmedAt <= now) || (row.incumbentAt && row.incumbentAt <= now)))
       .map(row => row.messageCategory))].sort();
     const optedOut = new Set(withdrawn.results.map(row => row.topic));
     return {
-      kind: 'ready' as const, key, contact, settings,
+      kind: 'ready' as const, source, contact, settings,
       topics: available.map(name => ({ name, checked: !optedOut.has(name) })),
       displayName: settings.options.displayName ? (contactPersonalisation(contact, contact.destination).displayName ?? '').replace(/[\r\n]/g, '').trim() : undefined,
       fields: definitions.filter(field => settings.options.textFields.includes(field.key))
@@ -75,8 +96,11 @@ export function createPreferenceCenter(
 
   async function confirm(token: string, form: PreferenceForm, now: Date) {
     const page = await read(token, now);
-    if (page.kind !== 'ready') return page;
-    const { contact, key } = page;
+    return page.kind === 'ready' ? apply(page, form, now) : page;
+  }
+
+  async function apply(page: Extract<Awaited<ReturnType<typeof load>>, { kind: 'ready' }>, form: PreferenceForm, now: Date) {
+    const { contact, source: { from, key, label } } = page;
     if (contact.revision !== form.revision || page.settings.revision !== form.settingsRevision) return { kind: 'stale' as const };
     const at = now.getTime(), operation = ulid(at);
     const isSave = form.action === 'save';
@@ -113,7 +137,7 @@ export function createPreferenceCenter(
         const values = Object.fromEntries(Object.entries(form.fields).map(([field, value]) => [field, value || null]));
         try {
           const properties = await propertyWriteStatements(db, contact.id, values,
-            { kind: 'recipient', label: 'Subscriber preference center' }, at, false, recorded);
+            { kind: 'recipient', label }, at, false, recorded);
           changes.push(...properties.statements);
         } catch (error) {
           if (error instanceof PropertyError) return { kind: 'stale' as const };
@@ -128,13 +152,13 @@ export function createPreferenceCenter(
     try {
       results = await db.batch([
         db.prepare(`INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at)
-          SELECT ?,c.id,?,?,?,?,? ${recipient}
+          SELECT ?,c.id,?,?,?,?,? ${from}
             AND COALESCE((SELECT revision FROM subscriber_preferences WHERE contact_id=c.id),'')=?
             AND COALESCE((SELECT revision FROM subscriber_preference_settings WHERE id=1),'')=?
             ${optOut ? `AND (${optOut.guard.sql})` : ''}`)
           .bind(operation, isSave ? 'subscriber-preferences' : 'preference-unsubscribe',
-            JSON.stringify(isSave ? { source: 'Subscriber preference center', sender: contact.sender, topics: topicChanges, frequency, pausedUntil }
-              : { source: 'Subscriber preference center', action: 'unsubscribe-all' }), at, at, at,
+            JSON.stringify(isSave ? { source: label, sender: contact.sender, topics: topicChanges, frequency, pausedUntil }
+              : { source: label, action: 'unsubscribe-all' }), at, at, at,
             ...key, form.revision, form.settingsRevision, ...(optOut?.guard.params ?? [])),
         db.prepare(`INSERT INTO subscriber_preferences(contact_id,email_interval_days,paused_until,revision,updated_at)
           SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM contact_history WHERE id=?)
@@ -158,5 +182,5 @@ export function createPreferenceCenter(
     return { kind: isSave ? 'saved' as const : 'unsubscribed' as const };
   }
 
-  return { issue, read, confirm };
+  return { issue, read, confirm, readFor, apply };
 }

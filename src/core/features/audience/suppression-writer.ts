@@ -22,6 +22,10 @@ export function createSuppressionWriter(database: Database) {
     const identityValue = providerEventId ?? id;
     const guard = `EXISTS (SELECT 1 FROM contact_suppressions WHERE ${identity} AND destination_hash = ? AND channel = ? AND cause = ? AND occurred_at = ?)`;
     const guardValues = [identityValue, destinationHash, channel, cause, time];
+    // A late bounce at an address the reader has left says nothing about the one they moved to. A complaint still ends mail to the person.
+    const movedOn = channel === 'email' && ['hard', 'three-consecutive-soft-bounces'].includes(cause)
+      ? ` AND NOT EXISTS (SELECT 1 FROM reader_address_changes m WHERE m.contact_id = contacts.id AND m.state = 'done'
+          AND m.from_email = ? AND contacts.email <> m.from_email)` : '';
     const result = await client.batch([
       client.prepare(`INSERT INTO contact_suppressions
         (id, contact_id, channel, destination_hash, cause, occurred_at, provider_event_id, created_at, updated_at)
@@ -38,7 +42,7 @@ export function createSuppressionWriter(database: Database) {
         WHERE ${addressColumn} = ? AND ${guard}`).bind(time, time, destination, ...guardValues),
       client.prepare(`UPDATE contacts SET ${contactStatus} = 'suppressed',
         ${contactStatusAt} = MAX(COALESCE(${contactStatusAt}, 0), ?), updated_at = MAX(updated_at, ?)
-        WHERE id = ${owner} AND ${guard}`).bind(time, time, ...ownerValues, ...guardValues),
+        WHERE id = ${owner} AND ${guard}${movedOn}`).bind(time, time, ...ownerValues, ...guardValues, ...(movedOn ? [destination] : [])),
       client.prepare(`INSERT INTO contact_history (id, contact_id, kind, detail, occurred_at, created_at, updated_at)
         SELECT ?, id, 'suppression', ?, ?, ?, ? FROM contacts WHERE id = ${owner} AND ${guard} ON CONFLICT(id) DO NOTHING`)
         .bind(providerEventId ?? `${id}_history`, cause, time, time, time, ...ownerValues, ...guardValues),

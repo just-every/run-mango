@@ -34,13 +34,16 @@ export async function settleSignupFailure(db: D1Database, evidenceId: string, er
   return row?.status === 'deferred' ? 'waiting' : row?.status === 'failed' ? 'uncertain' : 'unsent';
 }
 
-type Audience = Pick<ReturnType<typeof createAudienceService>, 'resumeSignupConfirmation' | 'recordPublicSignupRefusal'>;
+type Audience = Pick<ReturnType<typeof createAudienceService>, 'resumeSignupConfirmation' | 'recordPublicSignupRefusal' | 'addressChanges'>;
 type Waiting = { id: string; email: string; method: string; created: number };
 
 /** Sends the confirmations of sign-ups that met the sending pace, a provider hold or a restart. Every attempt
  * passes the same checks and once-only claim as the first one. With RER's relay they end unsent instead. */
 export async function resumeSignupConfirmations(platform: Platform, audience: () => Promise<Audience>) {
   const db = platform.database.$client, started = Date.now();
+  if (await db.prepare("SELECT 1 FROM reader_address_changes WHERE state='confirm' LIMIT 1").first() && !await pendingErasure(db)) {
+    await withErasureWriteFence(db, async () => (await audience()).addressChanges.maintain());
+  }
   const rows = (await db.prepare(`SELECT e.id,e.destination email,e.capture_method method,r.created_at created
     FROM consent_evidence e JOIN audience_signup_requests r ON r.id=e.id
     LEFT JOIN contact_history d ON d.id=e.id||'_confirmation:deferred'
