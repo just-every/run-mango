@@ -1,9 +1,12 @@
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
+import type { MailReadiness } from './mail-readiness'
 
-export const setupStatus = defineTool({
+export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadiness>) => defineTool({
   name: 'mango.setup.status',
-  title: 'Mango setup status',
-  description: 'Read which native setup steps are complete.',
+  title: 'What is set up, and what mail still needs',
+  description: 'Start here on a new installation. mail says whether signup pages, signup confirmations and newsletters can work now. '
+    + 'Each mail.missing entry names what is absent, what it stops and what to ask the owner for. '
+    + 'before_first_signup is a decision to settle before sharing a signup page, or null.',
   scope: 'setup:read',
   readOnly: true,
   classes: ['standard'],
@@ -14,8 +17,9 @@ export const setupStatus = defineTool({
     properties: {
       ownerClaimed: { type: 'boolean' },
       senderProfileSaved: { type: 'boolean' },
+      mail: { type: 'object' },
     },
-    required: ['ownerClaimed', 'senderProfileSaved'],
+    required: ['ownerClaimed', 'senderProfileSaved', 'mail'],
     additionalProperties: false,
   },
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
@@ -24,9 +28,11 @@ export const setupStatus = defineTool({
       EXISTS(SELECT 1 FROM oa_bootstrap WHERE singleton=1) AS ownerClaimed,
       EXISTS(SELECT 1 FROM sender_settings WHERE id='business') AS senderProfileSaved
     `).first<Record<string, number>>()
+    const senderProfileSaved = state?.senderProfileSaved === 1
     return { result: {
       ownerClaimed: state?.ownerClaimed === 1,
-      senderProfileSaved: state?.senderProfileSaved === 1,
+      senderProfileSaved,
+      mail: await mail(senderProfileSaved),
     } }
   },
 })

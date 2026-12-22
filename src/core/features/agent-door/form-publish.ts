@@ -13,7 +13,10 @@ async function selection(platform: Platform, ctx: ToolContext, args: Record<stri
   const form = await ownedForm(ctx,args)
   if (form.id !== args.revision_id) throw changed()
   const review = await reviewForm(platform,ctx,form)
-  if (review.blockers.length || review.review_digest !== args.review_digest) throw changed()
+  if (review.blockers.length) throw new ToolRefusal('approval_evidence_changed',
+    'This revision cannot be published now. ' + review.blocker_details.map(item => item.says).join(' '),
+    { next: 'Clear what the message names, then read mango.forms.review for a fresh review_digest. Repeating this request changes nothing.' })
+  if (review.review_digest !== args.review_digest) throw changed()
   return { form, review }
 }
 

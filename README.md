@@ -204,5 +204,6 @@ The local `rer export --output FILE` and `rer import --input FILE --yes` command
 
 Pair Mango through your Business using the installation owner. Connect the agent to
 `/mcp` at the installation origin with a Business-issued credential carrying
-`setup:read`. Call `mango.setup.status` to see which setup steps are complete.
+`setup:read`. Call `mango.setup.status` first. It lists completed setup steps, what mail still
+needs and what to ask the owner for.
 Review the policy and audit trail at `/agents` in an owner session.
