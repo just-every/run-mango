@@ -1327,7 +1327,8 @@ nobody and change no consent, segment, approval or schedule.
    `campaigns:write`. Give your own `ref`, `send_at`, `subject`, `words` and an
    `audience_id` from `mango.audiences.list`, or a `campaign_id` to use a saved
    draft. The same `ref` replaces your earlier record. Mango counts the people
-   its approval check would allow now, not on the past date.
+   its approval check would allow now, apart from its 24-hour frequency limit,
+   not on the past date.
 2. Record welcome mail with `signed_up_from`, `signed_up_to` and `delay_hours`.
    Mango finds who first confirmed the newsletter in that time.
 3. Load what the company's own scripts sent with `mango.switchon.load`, one row

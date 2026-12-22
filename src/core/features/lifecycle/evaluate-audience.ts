@@ -5,7 +5,7 @@ import type { LifecycleRepository } from './repository';
 import type { Channel, FrozenCandidate, LifecycleRuntime } from './types';
 
 /** One eligibility calculation for saved segments, draft estimates and approval review. */
-export async function evaluateAudience(runtime:LifecycleRuntime,_repository:LifecycleRepository,input:{recipientLocal?:boolean;campaignId?:string;messageCategory?:string;senderName?:string;dormancyPolicyJson?:string;inclusionRuleJson:string;exclusionRulesJson:string;channels:Channel[]},now:Date) {
+export async function evaluateAudience(runtime:LifecycleRuntime,_repository:LifecycleRepository,input:{recipientLocal?:boolean;ignoreFrequency?:boolean;campaignId?:string;messageCategory?:string;senderName?:string;dormancyPolicyJson?:string;inclusionRuleJson:string;exclusionRulesJson:string;channels:Channel[]},now:Date) {
   const parsedRules = parseStructuredRules(input.inclusionRuleJson, input.exclusionRulesJson);
   const selectedChannels = [...new Set(input.channels)];
   const preferenceCampaign = input.messageCategory && input.senderName
@@ -32,7 +32,8 @@ export async function evaluateAudience(runtime:LifecycleRuntime,_repository:Life
     const productIds = productIdsFromRules(parsedRules.inclusion, parsedRules.exclusions);
     const frequencyExcluded=new Set<string>();
     const matchedContactIds = audience.matchedContactIds ?? audience.candidates.map(c=>c.contactId);
-    const history = await audienceMarketingHistory(runtime.platform.database,
+    // A past week replayed now is not limited by what Mango sent since.
+    const history = input.ignoreFrequency ? new Map<string, never>() : await audienceMarketingHistory(runtime.platform.database,
       [...matchedContactIds, ...audience.candidates.map(candidate=>candidate.contactId)], selectedChannels);
     for(const contactId of matchedContactIds) {
       for(const channel of selectedChannels) {

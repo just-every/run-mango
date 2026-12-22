@@ -22,11 +22,11 @@ function time(args: Record<string, unknown>, field: string) {
 
 type Audience = { inclusionRuleJson: string; exclusionRulesJson: string; messageCategory: string; name: string }
 
-/** The people Mango's own approval check would allow today, with their addresses kept inside Mango. */
+/** The people Mango's own approval check would allow today, apart from its 24-hour limit, with their addresses kept inside Mango. */
 async function count(work: NewsletterDesk, audience: Audience, now: number) {
   const [sender, dormancy] = await Promise.all([work.loadSender(), installationDormancyPolicy(work.services.platform.database.$client)])
   const { parsedRules, audience: result, candidates } = await evaluateAudience(work.services.lifecycleRuntime, work.repository, {
-    ...audience, senderName: sender.displayName, dormancyPolicyJson: JSON.stringify(dormancy), channels: ['email'] }, new Date(now))
+    ...audience, senderName: sender.displayName, dormancyPolicyJson: JSON.stringify(dormancy), channels: ['email'], ignoreFrequency: true }, new Date(now))
   if (!parsedRules.ok) throw refused('audience_id', parsedRules.detail)
   if (result.status !== 'ok') throw refused('audience_id', `Mango cannot count this segment now: ${result.detail} Pass people with your own number instead.`)
   return candidates.map(candidate => candidate.channels.email!.destination)
@@ -76,7 +76,7 @@ export const switchOnRecord = (desk: () => NewsletterDesk) => defineTool({
   title: 'Record what you would have sent',
   description: 'For the owner’s “Before you switch on” page. Record one issue or run of welcome mail you would have sent, under your own ref. Recording the same ref again replaces it, and remove takes it away. '
     + 'It sends nothing, enrols nobody and works with sending off. For an issue pass send_at. For welcome mail pass signed_up_from, signed_up_to and delay_hours, and Mango finds who first confirmed then. '
-    + 'Give the segment by audience_id so that Mango counts the people as its approval check would today, or pass campaign_id to use a saved draft. '
+    + 'Give the segment by audience_id so that Mango counts the people as its approval check would today, apart from its 24-hour frequency limit, or pass campaign_id to use a saved draft. '
     + 'Without a segment Mango knows, pass people, and overlap with other mail stays unknown. needs_from_owner replaces your whole list of what you need from the owner, and can be sent alone.',
   scope: 'campaigns:write', readOnly: false, classes: ['standard'], clauses: ['CAMP-002', 'SURFACE-002'],
   inputSchema: {
@@ -126,16 +126,16 @@ const rowsMax = 5000
 export const switchOnLoad = (desk: () => NewsletterDesk) => defineTool({
   name: 'mango.switchon.load',
   title: 'Load what went out outside Mango',
-  description: `Give the “Before you switch on” page what scripts or other tools sent, up to ${rowsMax} rows a call. Use one row per message to one person. Split a longer log by date, each call with its own from and to. `
-    + 'It adds no contact, changes no consent and never enters Mango’s own sent counts. Addresses Mango does not hold are counted, not kept. Bad rows come back with their row numbers. '
+  description: `Give the “Before you switch on” page what scripts or other tools sent, up to ${rowsMax} rows and 1 MB a call. Use one row per message to one person. Split a longer log by date, each call with its own from and to. `
+    + 'It adds no contact, changes no consent and never enters Mango’s own sent counts. Addresses Mango does not hold are counted for the owner, not kept. Bad rows come back with their row numbers. '
     + 'Set complete only when these rows are every message sent outside Mango between from and to, otherwise a missing collision stays unknown. The same copy loaded twice counts once. Pass remove_load_id alone to take back a load you made.',
   scope: 'campaigns:write', readOnly: false, classes: ['standard'], clauses: ['CAMP-002', 'SURFACE-002'],
   inputSchema: {
     type: 'object', additionalProperties: false,
     properties: {
       source: text(120, 'The script or tool that sent these. Keep the same name on every load from it.'),
-      from: text(40, 'Start of the time these rows cover, with its zone.'),
-      to: text(40, 'End of the time these rows cover, with its zone.'),
+      from: text(40, 'Start of the time these rows cover, inclusive, with its zone.'),
+      to: text(40, 'End of the time these rows cover, exclusive, with its zone. The next load can start here.'),
       complete: { type: 'boolean', description: 'True only if nothing else was sent outside Mango between from and to.' },
       rows: { type: 'array', minItems: 1, maxItems: rowsMax, description: 'Rows are checked one by one. A bad row never stops the others.', items: { type: 'object', additionalProperties: false, properties: {
         to: { type: 'string', maxLength: 1000, description: 'The recipient’s email address.' },
@@ -169,14 +169,16 @@ export const switchOnLoad = (desk: () => NewsletterDesk) => defineTool({
     catch (error) { if (error instanceof OutsideFileRefused) throw refused('rows', error.message); throw error }
     const load = await outsideLoad(ctx.db, desk().services.platform.config.contactHashSalt, { source: args.source, fileName: '', loadedBy: 'agent:' + ctx.agent.id, from, to, complete: args.complete === true, file }, now)
     await nativeBatch(ctx)(load.statements)
-    return { result: { ...load.result, complete: args.complete === true, owner_file_limit: maxOutsideRows } }
+    // How many addresses Mango holds would tell a caller whether a known address is one of them.
+    const { not_in_mango: _owner, ...result } = load.result
+    return { result: { ...result, complete: args.complete === true, owner_file_limit: maxOutsideRows } }
   },
 })
 
 export const switchOnRead = defineTool({
   name: 'mango.switchon.read',
   title: 'Read the switch-on comparison',
-  description: 'Read back your proposals beside what went out: your scripts’ loaded messages, Mango’s own sends, bad rows and what is still needed. near lists messages that went out within a day of each proposal. '
+  description: 'Read back your proposals beside what went out: your scripts’ loaded messages, Mango’s own sends, and bad rows. near lists messages that went out within a day of each proposal. '
     + 'Who would have been written to twice is on the owner’s page only, so never read near as proof that the same people got both.',
   scope: 'campaigns:read', readOnly: true, untrusted: true, classes: ['standard'], clauses: ['CAMP-002', 'SURFACE-007'],
   inputSchema: { type: 'object', additionalProperties: false, properties: { days: { type: 'integer', minimum: 1, maximum: 90, description: 'How many days back. 30 when left out.' } } },
@@ -185,10 +187,11 @@ export const switchOnRead = defineTool({
   async run(args, ctx) {
     const report = await switchOnReport(ctx.db, args.days as number | undefined ?? 30, ctx.now())
     const went = report.outside.map(row => ({ source: row.source, campaign: row.campaign || null, subject: row.subject || null, first_sent_at: iso(row.first), last_sent_at: iso(row.last), sent: row.sent, refused: row.refused, result_unknown: row.unknown }))
-    const { proposed, outside, mango } = report.totals
+    const { outside, mango } = report.totals, mine = report.proposals.filter(row => row.agentId === ctx.agent.id)
+    const proposed = { messages: mine.length, copies: mine.reduce((n, row) => n + (row.people ?? 0), 0), uncounted: mine.filter(row => row.people === null).length }
     return { result: {
       as_of: iso(report.asOf), from: iso(report.from), totals: { proposed, outside, mango },
-      proposals: report.proposals.filter(row => row.agentId === ctx.agent.id).map(row => ({
+      proposals: mine.map(row => ({
         ref: row.ref, kind: row.kind, subject: row.subject, audience: row.audience, would_send_from: iso(row.from), would_send_to: iso(row.to), people: row.people, counted_by: row.counted ? 'mango' : 'you', note: row.note,
         outside_known: outside.loaded, near: went.filter((_, index) => report.outside[index]!.last > row.from - nearMs && report.outside[index]!.first < row.to + nearMs) })),
       outside: went, mango: report.mango.map(row => ({ campaign_id: row.campaignId, subject: row.subject, first_sent_at: iso(row.first), sent: row.sent, result_unknown: row.unknown })),
