@@ -82,8 +82,8 @@ export const issueAudiences = (desk: () => NewsletterDesk) => defineTool({
       const identity = scope ? signupIdentity(scope) : await audienceIdentity(db, agent.id, id, rules)
       const work = desk()
       const [sender, dormancy] = await Promise.all([work.loadSender(), installationDormancyPolicy(db)])
-      const counts = await work.emailAudience({ messageCategory: 'newsletter', ...rules, senderName: sender.displayName, dormancyPolicyJson: JSON.stringify(dormancy) })
-      return { result: { preview: { ...identity, ...counts } } }
+      const { exclusions, ...counts } = await work.emailAudience({ messageCategory: 'newsletter', ...rules, senderName: sender.displayName, dormancyPolicyJson: JSON.stringify(dormancy) })
+      return { result: { preview: { ...identity, ...counts }, audience_exclusions: exclusions } }
     }
     const now = Date.now(), window = optInWindow(args, now)
     const [newsletter, segments, optIns] = await Promise.all([

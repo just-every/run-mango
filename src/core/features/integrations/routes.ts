@@ -1,6 +1,7 @@
 import {PropertyError} from '@/core/features/audience/properties/types';
 import type {Platform} from '@/core/shared/platform';
 import {readProfileMemberships} from './profile-memberships';
+import {readIssueClicks} from './clicks';
 import {customEventInput,recordCustomEvent} from './custom-events';
 import {integrationOpenApi} from './openapi';
 import {clientSource} from './client-source';
@@ -12,7 +13,7 @@ import { z } from 'zod';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import type { Credential } from './credentials';
 import type { createIntegrationService } from './service';
-import { contactInput, credentialInput, integrationScopes, IntegrationError, pageInput, sendInput, suppressionInput, type IntegrationScope } from './schema';
+import { clicksInput, contactInput, credentialInput, integrationScopes, IntegrationError, pageInput, sendInput, suppressionInput, type IntegrationScope } from './schema';
 
 type Service = ReturnType<typeof createIntegrationService>;
 type Environment = {Variables: AuthVariables & {integrationCredential: Credential; integrationTarget: string}};
@@ -35,6 +36,7 @@ function operation(context: IntegrationContext, settings: boolean) {
   const path = context.req.path;
   const endpoint = settings ? path.endsWith('/audit') ? 'audit' : 'credentials'
     : /\/campaigns\/[^/]+\/send$/.test(path) ? 'campaigns.send'
+    : /\/campaigns\/[^/]+\/clicks$/.test(path) ? 'campaigns.clicks'
     : ['contacts', 'segments', 'events', 'suppressions'].find(name => path.endsWith(`/${name}`)) ?? 'unknown';
   return `${settings ? 'settings' : 'api'}.${endpoint}.${context.req.method.toLowerCase()}`;
 }
@@ -115,6 +117,10 @@ export function createIntegrationApiRoutes(service: Service, platform: Platform)
   router.get('/events', scope('events:read'), async context => {
     const input = query(context, pageInput.strict());
     return context.json(await service.events(input.cursor, input.limit));
+  });
+  router.get('/campaigns/:id/clicks', scope('clicks:read'), async context => {
+    if (context.req.param('id').length > 160) throw new IntegrationError('invalid_request', 400);
+    return context.json(await readIssueClicks(platform.database.$client, context.req.param('id'), query(context, clicksInput)));
   });
   router.post('/campaigns/:id/send', scope('campaigns:send'), async context => {
     if (context.req.param('id').length > 160) throw new IntegrationError('invalid_request', 400);

@@ -10,6 +10,7 @@ import { createLifecycleServices } from '@/core/features/lifecycle'
 import { approvalPolicyEnabled } from '../auth/campaign-approval-policy'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { audienceIdentity } from './issue-audiences.ts'
+import { audienceExclusions } from './segment-definition.ts'
 
 /** The desk actions the agent door's newsletter tools share: the same services the owner's pages call. */
 export function newsletterDesk(platform: Platform, runtime: Runtime) {
@@ -26,7 +27,8 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
   }
   async function emailAudience(rules: Omit<Parameters<typeof authoring.audience>[0], 'channels' | 'stepCounts'>) {
     const counts = await authoring.audience({ ...rules, channels: ['email'] })
-    return { status: counts.status, candidate_count: counts.candidateCount, excluded_count: counts.excludedCount, eligible_count: counts.eligibleCount }
+    return { status: counts.status, candidate_count: counts.candidateCount, excluded_count: counts.excludedCount, eligible_count: counts.eligibleCount,
+      exclusions: audienceExclusions('exclusions' in counts ? counts.exclusions : null) }
   }
   return {
     services, approval, repository, scheduleRestriction,
@@ -67,13 +69,14 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
       // For a single email the counts and digest must come from the very same
       // population. Unscheduled and mixed-channel drafts still need a separate
       // email estimate because their approval checks cover different channels.
-      const counts = step?.channel !== 'email' ? await emailAudience({ ...revision, campaignId })
+      const { exclusions, ...counts } = step?.channel !== 'email' ? await emailAudience({ ...revision, campaignId })
         : preview.blockers.some(check => check.kind === 'audience.recheck')
-          ? { status: 'stale', candidate_count: null, excluded_count: null, eligible_count: null }
+          ? { status: 'stale', candidate_count: null, excluded_count: null, eligible_count: null, exclusions: null }
           : {
               status: preview.sourceStatus, candidate_count: preview.candidateCount, eligible_count: preview.eligibleCount,
               excluded_count: preview.candidateCount === null || preview.eligibleCount === null
                 ? null : preview.candidateCount - preview.eligibleCount,
+              exclusions: audienceExclusions(preview.exclusions),
             }
       const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)
         // The staff finding can quote individual readers' recorded consent scopes.
@@ -121,6 +124,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, sender_name: revision.senderName,
         postal_address_present: Boolean(revision.physicalAddress.trim()),
         audience: { ...identity, selection_recorded: revision.draftAudienceId !== null, ...counts },
+        audience_exclusions: exclusions,
         ready_to_approve: nativeReady, ready_to_schedule: ready,
         checks_passed: preview.checks.filter(check => check.status === 'passed' && !check.blocking).length,
         eligible_recipients: step?.channel === 'email' ? counts.eligible_count : preview.eligibleCount, blockers, advisories: findings(check => !check.blocking && check.status !== 'passed'),

@@ -674,6 +674,18 @@ by passing just `{"audience_id":"newsletter"}` or a saved segment ID.
 Preview uses the current sender and newsletter category. Review the saved
 draft again before committing.
 
+`audience_exclusions` in this preview and in an issue review, and `exclusions`
+in `mango.segments.preview`, say why readers were left out. Each has a `reason` and a `count`: your own
+rule's reason, or a check such as `frequency-window`, where the reader was
+mailed too recently, and `suppressed`. `null` means the reasons are unknown.
+One reader can count under several reasons, so they need not add up.
+An `eligible_count` of zero caused only by `frequency-window` needs a later
+time, not a different audience.
+
+These tools count readers and never name them. To see who clicked an issue, or
+to keep readers who are already in a deal out of it, follow
+[Work beside a CRM](integrations.md#work-beside-a-crm).
+
 For issue history start with `mango.newsletter.report` and `{"limit":50}`.
 Pass `next_offset` as `offset` until null. `issue_total` counts all campaigns.
 Concurrent edits can reorder pages, so check IDs and reread a particular

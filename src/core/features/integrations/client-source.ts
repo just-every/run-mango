@@ -19,6 +19,7 @@ export function createMangoClient({baseUrl,token,transport=fetch}) {
     segments:()=>request('/segments'),
     track:input=>request('/events','POST',input),
     changes:query=>request('/events?'+new URLSearchParams(query)),
+    clicks:(campaignId,query={})=>request('/campaigns/'+encodeURIComponent(campaignId)+'/clicks?'+new URLSearchParams(query)),
     suppress:input=>request('/suppressions','POST',input),
   };
 }

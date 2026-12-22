@@ -7,6 +7,7 @@ An integration credential lets an application such as Coffer keep contacts and e
 | `contacts:read` | Read contacts, fields, tags and integration lists. |
 | `contacts:write` | Upsert contacts into its lists and suppress email. |
 | `events:read` | Read unsubscribe, bounce, complaint and suppression changes. |
+| `clicks:read` | Read which contacts clicked a sent issue, and which links. |
 | `campaigns:send` | Dispatch a due campaign already approved by a person for the credential's exact saved segment. |
 
 A credential grants no operator sign-in, campaign editing or approval. Every request is recorded in **Settings → Integration activity**, including refused requests. Revocation stops the next request. Create a replacement and update the client before revoking an old credential when rotating access.
@@ -33,6 +34,32 @@ curl --fail-with-body "$MANGO_URL/api/integrations/v1/contacts?email=donor%40exa
   -H "Authorization: Bearer $MANGO_TOKEN"
 ```
 
+### Add or remove one tag
+
+`tags` replaces the whole set, including tags another application or a person put there. To change only your own, send `addTags` or `removeTags` instead. The rest stay as they are, and repeating the request changes nothing more.
+
+```sh
+curl --fail-with-body "$MANGO_URL/api/integrations/v1/contacts" \
+  -X PUT -H "Authorization: Bearer $MANGO_TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"email":"donor@example.test","addTags":["in-deal"],"removeTags":["prospect"]}'
+```
+
+A tag change needs no list. Without `segmentName` or `segmentId` it only changes a contact Mango already holds: an unknown address returns `404 contact_not_found` and nothing is created. A tag never subscribes anyone.
+
+## See who clicked an issue
+
+An issue's report gives an agent counts, never people. To know who showed interest, use a credential with `clicks:read` and the issue's `campaign_id`:
+
+```sh
+curl --fail-with-body "$MANGO_URL/api/integrations/v1/campaigns/CAMPAIGN_ID/clicks?limit=100" \
+  -H "Authorization: Bearer $MANGO_TOKEN"
+```
+
+Each entry in `clickers` has the contact's `email`, current `emailStatus`, number of `clicks`, first and last click times, and the `links` they opened. Known automated clicks are left out. `unnamedClicks` counts human clicks with no contact left to name. Follow `nextCursor` until it is `null`.
+
+Read `coverage` first. `tracked` means every accepted email had tracked links; `partial` means some did not, so others may have clicked unseen. With `tracking_off` or `not_sent`, `clickers` is `null`: nobody knows who clicked, which is not the same as nobody clicking. A click shows interest. It is not a reply, a request to be contacted or consent.
+
 ## Stop email in both applications
 
 When someone chooses no email in Coffer, record that refusal there first, then suppress the destination in Mango. Keep the same idempotency key when retrying the same refusal after a network failure. Suppressions work even before the contact arrives and block every marketing send through Mango's existing eligibility checks.
@@ -54,6 +81,20 @@ curl --fail-with-body "$MANGO_URL/api/integrations/v1/events?cursor=0&limit=50" 
 Each event has a stable `id`, increasing `sequence`, `type` (`unsubscribe`, `bounce`, `complaint` or `suppression`), `channel`, `email`, `contactId`, `cause` and `occurredAt` in milliseconds since the Unix epoch. An empty page keeps the cursor. Deduplicate by event ID, record no-email against the matching donor, and save the page cursor in the same durable client operation where possible. Re-reading a cursor gives the same events, so interruption is safe. Events erased with a contact disappear; sequence gaps are normal. An unmatched provider event can have no readable email, to preserve Mango's erasure protection; skip it when no destination is available. Email bounces are delivered as facts, including soft bounces: the client can conservatively mark no-email or use the cause to apply its own policy. Mango's own suppression policy still governs its sends.
 
 This feed includes confirmed unsubscribe clicks, mailbox one-click unsubscribes and verified provider events. It is a pull API; Mango does not offer outbound signed webhooks here. Poll it before preparing an audience and before sending from the client. Do not reflect an imported refusal into an endless new refusal event.
+
+## Work beside a CRM
+
+An agent can turn readers into leads by carrying a few facts between Mango and a CRM. Neither product needs to know about the other. The owner issues one credential with `contacts:read`, `contacts:write`, `events:read`, `events:write` and `clicks:read`; the agent keeps it privately, beside its Mango connection.
+
+The CRM calls below are for [Run Orbit](https://github.com/just-every/run-orbit). Another CRM needs the same four facts: the person, where they came from, whether they are in a deal, and any refusal.
+
+1. **Carry refusals first, both ways.** Read `/events` from your saved cursor and record each `unsubscribe`, `complaint` and `suppression` in the CRM. Send each CRM refusal to `/suppressions`. In Orbit, a refusal is a contact with `contactability` set to `do_not_contact`: use `orbit.records.update`, or `orbit.records.create` for someone it does not hold. Orbit then stops all outreach to that person, so for a customer or someone in an open deal who only left the newsletter, follow company policy first.
+2. **Find the interested readers.** Read `/campaigns/CAMPAIGN_ID/clicks`. Replies go to the company's own mailbox, not to Mango: match them by subject, then find the reader with `/contacts?email=`.
+3. **Add the right ones once.** Call `orbit.prospects.add` with one `source` for the issue. Give it a name no other issue shares, such as `Mango 2026-10-06: Three small offices`, `kind` `newsletter`, and the issue's review URL. Use a stable `deliveryKey` for each person. Orbit answers `added`, `existing`, `duplicate` or `suppressed` for each; only `added` is a new lead.
+4. **Hold people in a deal out of the wrong mail.** Send `addTags: ["in-deal"]` for each, and give the segment you mail an exclusion for that tag. Mango checks it again at sending, so a tag added after approval still holds that person out. Use `removeTags` when the deal closes. An issue sent to all newsletter subscribers has no such exclusion, and neither does a welcome series.
+5. **Show what an issue started.** `orbit.prospects.list` with `includeLeads: true` groups leads, open deals and won deals by the source name from step 3. To show the sale in Mango too, send one [conversion event](#web-analytics-tagging) for the won deal, with the deal's ID as its `eventId`. The owner first chooses that event's metric as the conversion in Insights. Mango credits an issue only when that person clicked it inside the attribution window, so a deal that began with a reply stays unattributed there. The CRM's source is the record for those.
+
+Before drafting, read `exclusions` in `mango.segments.preview`. It says how many people each rule held out, including your own rule by its reason. One person can count under several reasons.
 
 ## Dispatch an approved segment campaign
 
@@ -127,7 +168,7 @@ const mango = createMangoClient({baseUrl: mangoApiUrl, token: serverHeldKey});
 await mango.track(event);
 ```
 
-Methods are `identify`, `profiles`, `memberships`, `segments`, `track`, `changes` and `suppress`. There is no automatic tracking, browser storage or automatic retry. A website must send through its own authenticated, consent-aware server proxy; omit `token` in its browser client and point `baseUrl` at that proxy. Never embed an installation key in public JavaScript. Mango does not grant cross-origin browser admission or collect anonymous visitors through this API. Host and server-proxy authorization are the website operator's responsibility.
+Methods are `identify`, `profiles`, `memberships`, `segments`, `clicks`, `track`, `changes` and `suppress`. There is no automatic tracking, browser storage or automatic retry. A website must send through its own authenticated, consent-aware server proxy; omit `token` in its browser client and point `baseUrl` at that proxy. Never embed an installation key in public JavaScript. Mango does not grant cross-origin browser admission or collect anonymous visitors through this API. Host and server-proxy authorization are the website operator's responsibility.
 
 ## Mailchimp restrictions during a parallel run
 

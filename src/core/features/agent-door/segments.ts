@@ -3,7 +3,7 @@ import { defineTool, type ToolContext } from '../../../vendor/base/agent-door/in
 import { createSegmentEvaluator } from '../audience/segment-evaluation'
 import { installationDormancyPolicy } from '../audience/dormancy-policy'
 import type { NewsletterDesk } from './newsletter-desk'
-import { checkedDefinition, definitionInput, describeSegment, segmentInput, segmentSchemas } from './segment-definition'
+import { audienceExclusions, checkedDefinition, definitionInput, describeSegment, segmentInput, segmentSchemas } from './segment-definition'
 import { handoverInput } from './segment-handover'
 import { changeSegment, managedSegment, segmentConflict } from './segment-changes'
 
@@ -55,6 +55,7 @@ export const segmentPreview = (platform: Platform, desk: () => NewsletterDesk) =
       candidate_count: available ? counts.candidateCount : null,
       excluded_count: available ? counts.excludedCount : null,
       eligible_count: available ? counts.eligibleCount : null,
+      exclusions: available && 'exclusions' in counts ? audienceExclusions(counts.exclusions) : null,
       consent_scope_matches: available && 'consentScopeMatches' in counts ? counts.consentScopeMatches ?? null : null,
     } }
   },

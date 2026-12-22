@@ -43,7 +43,12 @@ export function createIntegrationContacts(db: D1Database, audience: ReturnType<t
       if(input.fields)input={...input,fields:validatePropertyFields(await propertyDefinitions(db),input.fields) as ContactInput['fields']};
       if (input.consent && Date.parse(input.consent.occurredAt) > now) throw new IntegrationError('consent_in_future', 400);
       if (input.segmentId) await ownedSegment(credentialId, input.segmentId);
-      const segmentId = input.segmentId ?? `integration_${(await sha256(input.segmentName!)).slice(0, 40)}`;
+      const segmentId = input.segmentId ?? (input.segmentName ? `integration_${(await sha256(input.segmentName)).slice(0, 40)}` : null);
+      const held = await db.prepare(`SELECT COALESCE(p.tags_json,'[]') tags FROM contact_email_addresses a
+        LEFT JOIN integration_contact_profiles p ON p.contact_id=a.contact_id WHERE a.email=?`).bind(input.email).first<{tags: string}>();
+      // A tag change without a list only updates a contact Mango already holds.
+      if (!segmentId && !held) throw new IntegrationError('contact_not_found', 404);
+      if (input.addTags && new Set([...JSON.parse(held?.tags ?? '[]').filter((tag: string) => !input.removeTags?.includes(tag)), ...input.addTags]).size > 50) throw new IntegrationError('too_many_tags', 400);
       const {contact} = await audience.ensureContact({email: input.email, displayName: input.displayName}, new Date(now));
       if (contact.mergeLock) throw new IntegrationError('contact_merge_in_progress', 409);
       const statements: D1PreparedStatement[] = [];
@@ -57,13 +62,18 @@ export function createIntegrationContacts(db: D1Database, audience: ReturnType<t
           VALUES(?,?,?,'[]',?,?,?) ON CONFLICT(id) DO NOTHING`).bind(segmentId, input.segmentName, emptyRule, `integration:${credentialId}`, now, now),
         db.prepare('INSERT INTO integration_segments(segment_id,credential_id,name) VALUES(?,?,?) ON CONFLICT DO NOTHING').bind(segmentId, credentialId, input.segmentName));
       }
-      statements.push(db.prepare('INSERT INTO integration_segment_members(segment_id,contact_id) VALUES(?,?) ON CONFLICT DO NOTHING').bind(segmentId, contact.id),
+      if (segmentId) statements.push(db.prepare('INSERT INTO integration_segment_members(segment_id,contact_id) VALUES(?,?) ON CONFLICT DO NOTHING').bind(segmentId, contact.id),
         db.prepare(`UPDATE audience_segments SET inclusion_rule_json=json_object('version',1,'operator','all','predicates',json_array(json_object(
           'sourceType','contact','field','id','comparator','in','value',json((SELECT json_group_array(contact_id) FROM
-          (SELECT contact_id FROM integration_segment_members WHERE segment_id=? ORDER BY contact_id)))))),updated_at=? WHERE id=?`).bind(segmentId, now, segmentId),
-        db.prepare(`INSERT INTO integration_contact_profiles(contact_id,fields_json,tags_json) VALUES(?,?,?) ON CONFLICT(contact_id)
+          (SELECT contact_id FROM integration_segment_members WHERE segment_id=? ORDER BY contact_id)))))),updated_at=? WHERE id=?`).bind(segmentId, now, segmentId));
+      statements.push(db.prepare(`INSERT INTO integration_contact_profiles(contact_id,fields_json,tags_json) VALUES(?,?,?) ON CONFLICT(contact_id)
           DO UPDATE SET fields_json=CASE WHEN ? THEN excluded.fields_json ELSE fields_json END,tags_json=CASE WHEN ? THEN excluded.tags_json ELSE tags_json END`)
-          .bind(contact.id, JSON.stringify(input.fields ?? {}), JSON.stringify(input.tags ?? []), input.fields !== undefined ? 1 : 0, input.tags !== undefined ? 1 : 0));
+          .bind(contact.id, JSON.stringify(input.fields ?? {}), JSON.stringify(input.tags ?? input.addTags ?? []), input.fields !== undefined ? 1 : 0, input.tags !== undefined ? 1 : 0));
+      // Change the stored set inside the batch, so another application's tags survive.
+      if (input.addTags || input.removeTags) statements.push(db.prepare(`UPDATE integration_contact_profiles SET tags_json=(
+        SELECT json_group_array(value) FROM (SELECT value FROM json_each(tags_json) WHERE value NOT IN (SELECT value FROM json_each(?))
+          UNION SELECT value FROM json_each(?) ORDER BY value)) WHERE contact_id=?`)
+        .bind(JSON.stringify(input.removeTags ?? []), JSON.stringify(input.addTags ?? []), contact.id));
       try{await db.batch(statements);}catch(error){if(String(error).includes('ik_d1_assertions'))throw new PropertyError('property_write_conflict',contact.id,409);throw error;}
       if(input.subscribe&&input.consent){
         const consent=input.consent,evidenceId=`integration-consent:${await sha256(stableJson({credentialId,email:input.email,consent}))}`;

@@ -97,7 +97,7 @@ test('[CONT-014][CONT-026][CONT-025] [INT-007][INT-014][INT-011][OPER-007][CONT-
     const sent = await json(await site.call('/api/campaigns', {method: 'POST', cookie, body: {}}), 201);
     const inclusionRuleJson = JSON.stringify({version: 1, operator: 'all', predicates: [{sourceType: 'contact', field: 'id', comparator: 'in', value: [first.contact.id]}]});
     await json(await site.call(`/api/campaign-revisions/${sent.revisionId}`, {method: 'PATCH', cookie, body: {
-      name: 'Thank you donors', emailSubject: 'Thank you for growing with us', preheader: 'A note from the garden', emailBody: '<p>Thank you for supporting the garden.</p>',
+      name: 'Thank you donors', emailSubject: 'Thank you for growing with us', preheader: 'A note from the garden', emailBody: '<p>Thank you for supporting the garden. <a href="https://shop.example.test/visit">Plan a visit</a></p>', trackingEnabled: true,
       audienceRule: 'Coffer donors', inclusionRuleJson, exclusionRulesJson: '[]', messageCategory: 'newsletter',
       steps: [{channel: 'email', timezone: 'Australia/Brisbane', scheduledAt: firstDue.toISOString(), sendByAt: new Date(firstDue.getTime() + 3600000).toISOString(), whyThisTime: 'Owner chose this time'}],
     }}), 200);
@@ -115,6 +115,20 @@ test('[CONT-014][CONT-026][CONT-025] [INT-007][INT-014][INT-011][OPER-007][CONT-
     const delivered = edge.sends.findLast(send => send.to === 'alex@example.test' && send.body.headers?.['List-Unsubscribe'])!;
     const html = delivered.body.content.find((part: any) => part.type === 'text/html').value;
     const unsubscribe = /href="(https:\/\/[^\"]+\/unsubscribe\/[^\"]+)"[^>]*>Unsubscribe<\/a>/.exec(html)![1].replaceAll('&amp;', '&');
+    // A CRM agent learns who showed interest without an operator session; a reader the report only counts is named here.
+    const interest = await json(await site.call('/api/settings/integrations', {method: 'POST', cookie, body: {name: 'CRM agent', scopes: ['clicks:read']}}), 201);
+    const clicks = (token = interest.token) => site.call(`/api/integrations/v1/campaigns/${sent.campaignId}/clicks`, {headers: {Authorization: `Bearer ${token}`}});
+    expect(await json(await clicks(reader.token), 403)).toEqual({error: 'insufficient_scope', requiredScope: 'clicks:read'});
+    expect(await json(await clicks(), 200)).toMatchObject({coverage: 'tracked', clickers: [], unnamedClicks: 0});
+    const visit = /href="(https:\/\/[^"]+\/l\/[^"]+)"/.exec(html)![1].replaceAll('&amp;', '&');
+    for (const agent of ['Mozilla/5.0 Garden reader', 'Barracuda LinkProtect']) expect((await fetch(site.local(visit), {redirect: 'manual', headers: {'User-Agent': agent}})).status).toBe(302);
+    expect(await json(await clicks(), 200)).toMatchObject({coverage: 'tracked', unnamedClicks: 0, nextCursor: null, clickers: [
+      {contactId: first.contact.id, email: 'alex@example.test', emailStatus: 'subscribed', clicks: 1, links: [{destinationUrl: expect.stringContaining('https://shop.example.test/visit'), clicks: 1}]}]});
+    // Another application's tag survives, a repeat changes nothing, and a tag alone never creates a contact.
+    for (let repeat = 0; repeat < 2; repeat++) expect((await json(await api('/contacts', 'PUT', {email: 'alex@example.test', addTags: ['in-deal']}), 200)).contact).toMatchObject({emailStatus: 'subscribed', tags: ['donor', 'in-deal']});
+    expect((await json(await api('/contacts', 'PUT', {email: 'alex@example.test', removeTags: ['in-deal']}), 200)).contact.tags).toEqual(['donor']);
+    expect(await json(await api('/contacts', 'PUT', {email: 'stranger@example.test', addTags: ['in-deal']}), 404)).toEqual({error: 'contact_not_found'});
+    expect(await destinationRecords('stranger@example.test')).toEqual([]);
     const nextDue = new Date((await site.control('/_golive/clock')).now + 7000);
     const queued = await draftCampaign(site, cookie, 'Next donor update', ['blair@example.test'], nextDue);
     await approve(site, cookie, queued);

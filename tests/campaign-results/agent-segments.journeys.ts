@@ -60,7 +60,10 @@ test('[SEG-001][AUD-002][CAMP-004] dynamic membership, private rule copies and a
     await api('/api/contacts/segment-reader-10/opt-out', 'POST', { channel: 'email' })
     const counts = { status: 'ok', member_count: 7, candidate_count: 8, excluded_count: 6, eligible_count: 2, consent_scope_matches: true }
     expect(await check()).toMatchObject(counts)
+    const heldOut = [{ reason: 'On hold', count: expect.any(Number) }]
+    expect((await check()).exclusions).toEqual(expect.arrayContaining(heldOut))
     const first = await call(draft, { ...issue, ...audience, ...fresh() })
+    expect(first.audience_exclusions).toEqual(expect.arrayContaining(heldOut))
     const campaign = { campaign_id: first.campaign_id }
     const review = () => call('mango.issues.review', campaign)
     const native = () => api('/api/campaigns/' + first.campaign_id + '/review')

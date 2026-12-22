@@ -5,6 +5,16 @@ import { summarizeAudienceRules } from '../campaigns/audience-summary'
 // Use the editor's versioned language, restricted to audience facts. In particular
 // a contact ID list, name, address, arbitrary event path or link is never a rule here.
 const label = { type: 'string', minLength: 1, maxLength: 80, pattern: '^(?!.*(?:[0-9][ ._-]*){7})[A-Za-z0-9][A-Za-z0-9 _.-]*$' }
+/** Say why readers were left out. Staff can write any rule reason, so an unsafe label becomes audience-rule. */
+export function audienceExclusions(rows?: { reason: string; count: number }[] | null) {
+  if (!rows) return null
+  const safe = new RegExp(label.pattern), counts = new Map<string, number>()
+  for (const { reason, count } of rows) {
+    const shown = reason.length <= label.maxLength && safe.test(reason) ? reason : 'audience-rule'
+    counts.set(shown, (counts.get(shown) ?? 0) + count)
+  }
+  return [...counts].map(([reason, count]) => ({ reason, count }))
+}
 const channel = { enum: ['email', 'sms'] }
 const equality = { enum: ['eq', 'neq'] }
 const numeric = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte']
