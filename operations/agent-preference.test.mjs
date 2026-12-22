@@ -86,8 +86,37 @@ test('equal newsletter totals cannot distinguish two private sender/topic choice
 });
 
 test('an operator withdrawal supersedes confirmation and erasure closes the reference', async t => {
-  const { c, add, read, path } = await site(t);
+  const { c, add, read, path, grant, database } = await site(t);
   const id = 'private-reader', args = await add(id);
+  // The company's policy holds an agent's opt-out. Only the owner's page names the reader.
+  await c.adopt({ ...autonomousPolicy(), rules: [{ id: 'sign', class: '*', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }] });
+  const db = await database(), writer = await grant({ scope: 'preferences:write' });
+  const leave = (name, key = crypto.randomUUID()) => c.tool('mango.subscribers.unsubscribe',
+    { email: name + '@example.test', reason: 'support', idempotency_key: key }, writer);
+  await add('leaving-reader');
+  const key = crypto.randomUUID(), held = await leave('leaving-reader', key);
+  assert.equal(held.result.resultType, 'input_required');
+  assert.ok(!JSON.stringify(held.body).includes('leaving-reader'));
+  const status = name => db.prepare('SELECT channel_status FROM contact_email_addresses WHERE contact_id=?').bind(name).first('channel_status');
+  assert.equal(await status('leaving-reader'), 'subscribed');
+  assert.equal((await c.decideApproval(held)).body.approval.state, 'executed');
+  assert.equal(await status('leaving-reader'), 'unsubscribed');
+  assert.equal((await leave('leaving-reader', key)).result.structuredContent.status, 'opted_out');
+  assert.deepEqual(await db.prepare("SELECT actor_type,actor_id,entity_id,detail_json FROM lifecycle_audit_entries WHERE action='contact.opt-out-recorded'").first(),
+    { actor_type: 'agent', actor_id: c.agentId, entity_id: 'leaving-reader', detail_json: '{"channel":"email","reason":"support"}' });
+  // This one is still waiting when the reader is erased.
+  await leave(id);
+  const named = () => db.prepare("SELECT count(*) n FROM agent_door_approvals WHERE instr(saved,'private-reader@')>0").first('n');
+  assert.equal(await named(), 1);
+  await c.adopt(autonomousPolicy());
+  // A reader who signed up again and asks once more is a new request. Repeats of it are not.
+  const requests = () => db.prepare("SELECT count(*) n FROM contact_history WHERE contact_id='leaving-reader' AND kind='opt-out'").first('n');
+  await leave('leaving-reader');
+  assert.equal(await requests(), 1);
+  await db.prepare("UPDATE consent_evidence SET occurred_at=? WHERE id='leaving-reader'").bind(Date.now()).run();
+  await leave('leaving-reader');
+  await leave('leaving-reader');
+  assert.equal(await requests(), 2);
   assert.equal((await read(args)).preference.state, 'confirmed_subscription');
   const contact = '/api/contacts/' + id;
   const withdrawal = await c.personRequest(contact + '/opt-out', { method: 'POST', body: '{"channel":"email"}' });
@@ -106,6 +135,7 @@ test('an operator withdrawal supersedes confirmation and erasure closes the refe
     assert.equal(response.status, receipt.state === 'complete' ? 200 : 202);
   }
   assert.equal(receipt.state, 'complete');
+  assert.equal(await named(), 0);
   assert.deepEqual(await read(args), { status: 'unavailable' });
   assert.equal((await c.personRequest(path(id))).status, 404);
   await checkChangeAtReturn(t);

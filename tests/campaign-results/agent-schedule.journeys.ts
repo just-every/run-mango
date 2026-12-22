@@ -58,7 +58,28 @@ test('[SURFACE-005][SEND-001] a scoped agent commits the reviewed issue and foll
     const native = await site.owner(campaign_id)
     expect(native.attribution.revisionApprover).toBeNull()
     expect(native.attribution.scheduledBy.agentName).toBe(native.attribution.preparedBy.agentName)
-    await site.optOut(readers[2])
+    // The third reader asks by mail to stop. The agent takes them off the scheduled issue.
+    const unsubscribe = 'mango.subscribers.unsubscribe'
+    const leaving = { email: ' Leave@Example.test ', reason: 'email' }
+    const { contacts: [leaver] } = await site.api('/api/contacts/search?address=' + encodeURIComponent(readers[2]))
+    const reader = () => site.api('/api/contacts/' + leaver.id)
+    const eligible = async () => (await site.tool('mango.audiences.list', { audience_id }, 'campaigns:read')).preview.eligible_count
+    expect(await eligible()).toBe(5)
+    expect(await site.status(unsubscribe, { ...leaving, ...fresh() }, 'preferences:read campaigns:write segments:write')).toBe(403)
+    const answered = await site.tool(unsubscribe, { ...leaving, ...fresh() }, 'preferences:write')
+    expect(answered).toMatchObject({ status: 'opted_out', channel: 'email' })
+    expect(await eligible()).toBe(4)
+    const recorded = await reader()
+    expect(recorded.contact.emailStatus).toBe('unsubscribed')
+    expect(recorded.history.filter(item => item.kind === 'opt-out')).toMatchObject([{ detail: 'The reader asked by email. Recorded by an agent.' }])
+    // Repeating it, or naming a stranger, gives the same answer and changes no record.
+    expect(await site.tool(unsubscribe, { email: readers[2], reason: 'phone', ...fresh() }, 'preferences:write')).toEqual(answered)
+    expect(await site.tool(unsubscribe, { email: 'stranger@example.test', reason: 'support', ...fresh() }, 'preferences:write')).toEqual(answered)
+    // No input leads back onto the list. The door drops fields the tool does not have.
+    expect(await site.tool(unsubscribe, { ...leaving, status: 'subscribed', channel: 'sms', ...fresh() }, 'preferences:write')).toEqual(answered)
+    expect(await reader()).toEqual(recorded)
+    for (const extra of [{ reason: 'resubscribe' }, { email: 'not an address' }])
+      expect(error(await site.call(unsubscribe, { ...leaving, ...extra, ...fresh() }, 'preferences:write'))).toBe('invalid_arguments')
     const preview = await site.api('/api/audience/import-preview', 'POST', {
       files: [{ name: 'cleaned.csv', preset: 'csv-cleaned', csv: 'Email Address,First Name\n' + readers[3] + ',Removed' }],
     })

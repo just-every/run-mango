@@ -218,7 +218,23 @@ export function createAudienceService(
     });
   }
 
-  async function optOut(input: { contactId?: string; destination?: string; channel: Channel; reason: string; occurredAt: Date; stableId?: string }) {
+  /** Whether an opt-out the company recorded for this address still stands, with nothing newer from the reader. */
+  async function recordedEmailOptOut(email: string) {
+    let destination: string | undefined;
+    try { destination = canonicalEmail(email); } catch { return undefined; }
+    if (!destination) return undefined;
+    const [contact, address, optOuts] = await Promise.all([
+      repository.findContactByEmail(destination), repository.destinationStatus('email', destination),
+      repository.listDestinationOptOuts(await hashDestination(destination), 'email'),
+    ]);
+    const recorded = optOuts.find((row) => row.reason === 'operator-recorded-opt-out');
+    const statuses = [address?.channelStatus, contact?.email === destination ? contact.emailStatus : undefined];
+    const stands = recorded !== undefined && statuses.every((status) => !status || ['unsubscribed', 'suppressed'].includes(status))
+      && !await repository.hasConsentSince('email', destination, recorded.occurredAt);
+    return { destination, contactId: contact?.id, stands };
+  }
+
+  async function optOut(input: { contactId?: string; destination?: string; channel: Channel; reason: string; detail?: string; occurredAt: Date; stableId?: string }) {
     let destination = input.destination;
     let contact = input.contactId ? await repository.getContact(input.contactId) : undefined;
     if (!destination && contact) {
@@ -236,7 +252,7 @@ export function createAudienceService(
     }, normalized);
     if (contact) {
       await repository.setDestinationStatus(input.channel, normalized, 'unsubscribed', input.occurredAt);
-      await recordHistory(contact.id, 'opt-out', input.reason, input.occurredAt, input.stableId);
+      await recordHistory(contact.id, 'opt-out', input.detail ?? input.reason, input.occurredAt, input.stableId);
     }
     await dependencies?.restrictionChanged?.(normalized,input.channel);
     return { contact, destination: normalized };
@@ -728,6 +744,7 @@ export function createAudienceService(
     previewUnsubscribeToken,
     unsubscribeWithToken,
     recordChannelOptOut: optOut,
+    recordedEmailOptOut,
     recordProviderSuppression,
     recordBounce,
     recordProviderDelivery,

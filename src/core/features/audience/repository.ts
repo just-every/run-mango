@@ -16,7 +16,7 @@ import { createPublicCaptureWriter } from './public-capture-writer';
 import { createConfirmationHandoff } from './confirmation-handoff';
 import { claimPortableRestrictions, recordPortableHash } from './portable-hashes';
 import { fencedInsert, syncWritePredicate, type SyncWriteFence } from '@/core/features/store/sync-write-fence';
-import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql, type AnyColumn } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql, type AnyColumn } from 'drizzle-orm';
 
 import type { Database } from '@/core/platform/db/client';
 
@@ -422,6 +422,12 @@ export function createAudienceRepository(database: Database) {
 
     async listDestinationOptOuts(destinationHash: string, channel: Channel) {
       return database.select().from(survivingOptOuts).where(and(eq(survivingOptOuts.destinationHash,destinationHash),eq(survivingOptOuts.channel,channel)));
+    },
+
+    async hasConsentSince(channel: Channel, destination: string, since: Date) {
+      const rows = await database.select({id: consentEvidence.id}).from(consentEvidence).where(and(eq(consentEvidence.channel, channel),
+        eq(consentEvidence.destination, destination), or(gte(consentEvidence.occurredAt, since), gte(consentEvidence.confirmedAt, since)))).limit(1);
+      return rows.length > 0;
     },
 
     /** Which of these destination hashes are suppressed on this channel. */
