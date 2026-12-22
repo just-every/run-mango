@@ -321,13 +321,14 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     expect(privateTerms.some(value => stored.includes(String(value)))).toBe(false)
   }
   await site.policy([automatic])
-  if (page) expect((await desk.page()).status).toBe(404)
+  // The policy changed under the page, so it is closed for now. The earlier build answers as if it never existed.
+  if (page) expect((await desk.page()).status).toBe(503)
   const withdrawn = await pair(accepted,'preference',2)
-  const retained = async () => {
+  const retained = async (closed = 503) => {
     const current = await site.tool('mango.subscribers.preference',withdrawn,'preferences:read')
     expect(current.preference.state).toBe('unsubscribed')
     expect((await access.call(name,third)).status).toBe(401)
-    if (page) expect((await desk.page()).status).toBe(404)
+    if (page) expect((await desk.page()).status).toBe(closed)
     const db = await site.database('DB')
     expect(await db.prepare('SELECT count(*) n FROM recipient_steps').first('n')).toBe(0)
     expect(await db.prepare('SELECT count(*) n FROM consent_confirmations').first('n')).toBe(5)
@@ -343,7 +344,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   if (rollback) {
     await rollback()
     expect(await earlierBuild()).toEqual(earlier)
-    await retained()
+    await retained(404)
     await upgrade()
     expect(await discover()).toEqual([name])
     await retained()

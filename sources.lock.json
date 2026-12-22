@@ -10452,7 +10452,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-confirmation.journeys.ts": {
-      "sha256": "10bcf9db0329eba7705bb5ce53f6e0d57fb7991314cc9d3ce2e3bb4add532cda",
+      "sha256": "6e6e77b668af88301c29bc4988da6bfc1985284b4b386b4bfbe247971baebf1f",
       "executable": false
     },
     "tests/campaign-results/agent-control.journeys.ts": {
@@ -11316,7 +11316,7 @@
       "executable": false
     },
     "tests/go-live/signup-forms.journeys.ts": {
-      "sha256": "e7fc37c4a45d9fa54abe070fc5b77b605e79f631058ff083154f4f981b62976f",
+      "sha256": "6dfda7f5cb85bf4e6bf9666836328d537eb4b137164ee6a0e6cc2d6ecb51bd6c",
       "executable": false
     },
     "tests/go-live/signup-guide.journeys.ts": {

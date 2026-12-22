@@ -39,7 +39,11 @@ test('[FORM-005] equal hosted signup traffic produces separate copy funnels and 
     expect(emailCopy).not.toBe(socialCopy);
     await submit(emailPage,'pending-form@example.test');
     const allowance = await responseJson(await ownerRequest(site,'/api/audience/signup-allowance'));
-    for (let attempt=0; attempt<=allowance.destinationPerDay; attempt++) await submit(socialPage,returning);
+    for (let attempt=0; attempt<=allowance.destinationPerDay; attempt++) {
+      // One hour, one address, one mail: each later request comes after that hour.
+      if (attempt) await site.control('/_kiosk/next-hour',{});
+      await submit(socialPage,returning);
+    }
     const links = await messagesFor(site,returning);
     expect(links).toHaveLength(1+allowance.destinationPerDay);
     const confirmation = confirmationLink(site,links.at(-1)!);
