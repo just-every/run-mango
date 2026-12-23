@@ -23,7 +23,8 @@ Under each step is a list of recipient outcomes, each with a count:
 - **Queued**, **Handed off**, **Accepted**, **Delivered**, **Bounced** and **Failed**;
 - **Waiting for confirmation**, for handoffs whose outcome is not yet known;
 - **Skipped**, followed by the reason, such as "unsubscribed, suppressed or without confirmed consent", "frequency protection", "no recent activity", "send window closed" or "campaign cancelled";
-- separate lines for **Complaints** and **Suppressions**, and each distinct failure with its message and code.
+- separate lines for **Complaints** and **Suppressions**;
+- one line for each kind of failure, with its count: a short sentence from Mango that names your mail provider, such as "SendGrid rejected the submission.", and a code. Mango does not show the provider's own words for a refusal; look those up in your provider's dashboard.
 
 The counts are kept separate. Mango never adds them into a single success figure.
 
