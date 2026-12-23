@@ -19,7 +19,7 @@ function ReplacesLine() {
   );
 }
 
-/** The page's one h1, the lead, the calls to action, what sending needs and the paper scene. */
+/** The page's one h1, the lead, the calls to action, what sending needs (the run site only) and the paper scene. */
 export function Hero() {
   const runSite = useRunSite();
   return (
@@ -33,7 +33,7 @@ export function Hero() {
           {runSite ? <a href="https://demo.run-mango.com/" className="site-button site-button--line"><span>Try the demo</span></a> : null}
           <ButtonLink to={sitePaths.docs} tone="line">{hero.secondary}</ButtonLink>
         </div>
-        <p className="hero-needs">{hero.needs}</p>
+        {runSite ? <p className="hero-needs">{hero.needs}</p> : null}
       </div>
       <HeroArt />
     </section>

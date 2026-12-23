@@ -2,16 +2,18 @@
 .mango-landing .timetable-art, .mango-landing .report-art, .mango-landing .account-art { aspect-ratio: 410 / 300; }
 
 /* Schedule: sizes in cqw of a 410px scene. */
-.mango-landing .t-card { --x: 4%; --y: 15%; --w: 70%; --h: 76%; --r: -2.5deg; z-index: 2; }
+.mango-landing .t-card { --x: 4%; --y: 13%; --w: 70%; --h: 83%; --r: -2.5deg; z-index: 2; }
 .mango-landing .t-card .paper-face { display: flex; flex-direction: column; padding: 4.6cqw 5cqw; }
 .mango-landing .t-title { font-family: var(--ms-serif); font-size: 5.2cqw; letter-spacing: -0.01em; }
 .mango-landing .t-zone { display: inline-flex; align-items: center; gap: 1.4cqw; margin-top: 1.4cqw; color: #5c574f; font-size: 3.2cqw; }
 .mango-landing .t-zone-icon { width: 3.6cqw; height: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .mango-landing .t-step { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; margin-top: 3.4cqw; padding: 2.6cqw 3cqw; border: 1px solid rgb(165 156 138 / 0.5); border-radius: 1.4cqw; background: #fffefb; }
-.mango-landing .t-when { display: grid; gap: 0.6cqw; font-size: 3.4cqw; }
-.mango-landing .t-when b { font-weight: 500; }
-.mango-landing .t-when small { color: #5c574f; font-size: 2.9cqw; }
+.mango-landing .t-when { font-size: 3.4cqw; font-weight: 500; }
 .mango-landing .t-state { padding: 1cqw 2.2cqw; border-radius: 4cqw; background: #fff1bf; color: #4d3d0c; font-size: 3cqw; font-weight: 500; }
+.mango-landing .t-fact { display: flex; justify-content: space-between; margin-top: 2.4cqw; padding: 0 3cqw; color: #5c574f; font-size: 3.1cqw; }
+.mango-landing .t-fact b { color: var(--ms-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.mango-landing .t-actions { display: flex; gap: 2.4cqw; margin-top: auto; }
+.mango-landing .t-actions span { flex: 1; padding: 1.7cqw 0; border: 1px solid #8e8676; border-radius: 1.2cqw; background: #fffefb; font-size: 3.1cqw; font-weight: 500; text-align: center; white-space: nowrap; }
 /* The letter the schedule will send, stamped but not yet posted, tucked behind the card and turned against it, its
    stamped corner showing above and to the right with room round it. */
 .mango-landing .t-envelope { --x: 47%; --y: 7%; --w: 50%; --h: 37.5%; --r: 3.5deg; z-index: 1; }
@@ -43,18 +45,18 @@
 }
 
 /* Your account, its stamp, and the CSV sliding out. */
-.mango-landing .o-account { --x: 4%; --y: 8%; --w: 56%; --h: 66%; --r: -3deg; z-index: 1; }
+.mango-landing .o-account { --x: 4%; --y: 4%; --w: 56%; --h: 66%; --r: -3deg; z-index: 1; }
 .mango-landing .o-account .paper-face { display: flex; flex-direction: column; gap: 2.2cqw; padding: 4.6cqw 4.6cqw; }
 .mango-landing .o-title { display: inline-flex; align-items: center; gap: 1.6cqw; margin-bottom: 1cqw; font-family: var(--ms-serif); font-size: 5.2cqw; letter-spacing: -0.01em; }
 .mango-landing .o-title-icon { width: 5cqw; height: auto; fill: none; stroke: var(--ms-leaf-deep); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mango-landing .o-row { display: flex; align-items: center; gap: 2cqw; padding: 1.8cqw 2.4cqw; border-radius: 1.2cqw; background: #f6f0e3; color: #3d3933; font-size: 3.3cqw; }
 .mango-landing .o-row i { width: 2.2cqw; aspect-ratio: 1; border-radius: 50%; background: var(--ms-leaf); }
-.mango-landing .o-stamp { --x: 46%; --y: 2%; --w: 12%; --r: 8deg; z-index: 2; }
+.mango-landing .o-stamp { --x: 46%; --y: -2%; --w: 12%; --r: 8deg; z-index: 2; }
 .mango-landing .o-arrow { --x: 62%; --y: 29%; --w: 12%; --r: 38deg; z-index: 3; }
-.mango-landing .o-sheet { --x: 39%; --y: 46%; --w: 59%; --h: 43%; --r: 4deg; z-index: 2; }
+.mango-landing .o-sheet { --x: 31%; --y: 54%; --w: 67%; --h: 43%; --r: 4deg; z-index: 2; }
 .mango-landing .o-sheet .paper-face { display: flex; flex-direction: column; gap: 2cqw; padding: 3.4cqw 3.8cqw; }
 .mango-landing .o-sheet-name { display: inline-flex; align-items: center; gap: 1.4cqw; font-size: 3.4cqw; font-weight: 500; }
 .mango-landing .o-sheet-icon { width: 3.8cqw; height: auto; fill: none; stroke: var(--ms-leaf-deep); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.mango-landing .o-grid { display: grid; grid-template-columns: 2.3fr 1fr 1.35fr; border-top: 1px solid #d9d1c0; border-left: 1px solid #d9d1c0; font-size: 2.3cqw; }
+.mango-landing .o-grid { display: grid; grid-template-columns: 1.26fr 1fr 1.4fr; border-top: 1px solid #d9d1c0; border-left: 1px solid #d9d1c0; font-size: 2.3cqw; }
 .mango-landing .o-grid > * { overflow: hidden; padding: 0.9cqw 1cqw; border-right: 1px solid #d9d1c0; border-bottom: 1px solid #d9d1c0; color: #4f4a43; white-space: nowrap; text-overflow: clip; }
 .mango-landing .o-grid b { background: #fbf1d4; color: var(--ms-ink); font-weight: 500; }
