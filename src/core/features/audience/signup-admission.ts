@@ -2,7 +2,7 @@ import {databaseNow,type CapacityLevels} from './signup-capacity';
 import type {SignupRefusalReason} from './signup-refusals';
 
 type Counter={key:string;seconds:number;limit:number;reason:SignupRefusalReason};
-type Input={id:string;destinationHash:string;networkKey:string;kiosk:boolean;challenged:boolean;confirmation:boolean;destinationCounterKey?:string;oncePerHour?:boolean;levels:CapacityLevels};
+type Input={id:string;destinationHash:string;networkKey:string;kiosk:boolean;challenged:boolean;confirmation:boolean;networkBlockKey?:string;destinationCounterKey?:string;oncePerHour?:boolean;levels:CapacityLevels};
 
 /** The unique request claim and all accepted counters are one D1 transaction.
  * Duplicate losers never reserve capacity; no provider work precedes this claim. */
@@ -16,6 +16,12 @@ function counterPlan(input:Input) {
     {key:input.challenged?'signup-challenged-global':'signup-global',seconds:3600,limit:input.challenged?l.globalHour:l.unchallengedHour,reason:'global-allowance'},
     {key:input.challenged?'signup-challenged-minute':'signup-global-minute',seconds:60,limit:input.challenged?l.globalMinute:l.unchallengedMinute,reason:'global-allowance'},
   ];
+  // Without a challenge the /48 around an IPv6 network leaves two thirds of each shared pool to everyone else.
+  if(!input.kiosk&&!input.challenged&&input.networkBlockKey){
+    const share=(pool:number)=>Math.max(l.networkUnchallenged,Math.floor(pool/3));
+    counters.push({key:`signup-block:${input.networkBlockKey}`,seconds:3600,limit:share(l.unchallengedHour),reason:'network-rate-limit'},
+      {key:`signup-block-minute:${input.networkBlockKey}`,seconds:60,limit:share(l.unchallengedMinute),reason:'network-rate-limit'});
+  }
   if(input.confirmation)counters.push({key:input.destinationCounterKey??`signup-email:${input.destinationHash}`,seconds:86400,limit:3,reason:'daily-allowance'});
   return counters;
 }
@@ -74,11 +80,12 @@ const markSeen=(source:string)=>`INSERT INTO oa_limits(key,window,count) SELECT 
 /** A request that is acknowledged but captures nothing still counts as one address asked for by this network, once an hour.
  * Otherwise what the network has left would tell a stranger whether Mango knows the address. The shared pools stay unspent. */
 export async function countAcknowledged(db:D1Database,input:Omit<Input,'id'>) {
-  const [network]=counterPlan({...input,id:''}),window=`CAST((${databaseNow})/${network.seconds*1000} AS INTEGER)`;
+  const [network,...rest]=counterPlan({...input,id:''}),own=[network,...rest.filter(counter=>counter.reason==='network-rate-limit')];
   await db.batch([
     db.prepare(markSeen(' WHERE 1')).bind(seenKey(input)),
-    db.prepare(`INSERT INTO oa_limits(key,window,count) SELECT ?,${window},1 WHERE changes()=1
-      ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN oa_limits.window=excluded.window THEN oa_limits.count+1 ELSE 1 END`).bind(network.key),
+    // Each statement writes one row or none, so changes() carries the first answer down the list.
+    ...own.map(counter=>db.prepare(`INSERT INTO oa_limits(key,window,count) SELECT ?,CAST((${databaseNow})/${counter.seconds*1000} AS INTEGER),1 WHERE changes()=1
+      ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN oa_limits.window=excluded.window THEN oa_limits.count+1 ELSE 1 END`).bind(counter.key)),
   ]);
 }
 

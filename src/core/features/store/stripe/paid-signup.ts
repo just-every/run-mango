@@ -1,7 +1,7 @@
 import type {Platform} from '@/core/shared/platform';
 import type {createAudienceService, SubscriberCheck} from '@/core/features/audience/service';
 import {loadSignupDescription} from '@/core/features/audience/signup-routes';
-import {signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relaySubscriberCheck, relayPlainAddress} from '@/core/features/audience/signup-security';
+import {signupNetwork, networkBlockKey, dailyConfirmationKey, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relaySubscriberCheck, relayPlainAddress} from '@/core/features/audience/signup-security';
 import {signupCapacity} from '@/core/features/audience/signup-capacity';
 import {admitSignup, countAcknowledged, refundSignup, signupCapacityRefusal} from '@/core/features/audience/signup-admission';
 import {countSignupRefusal, type SignupRefusalReason} from '@/core/features/audience/signup-refusals';
@@ -49,6 +49,7 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
       const ip=request.headers.get('CF-Connecting-IP')??'', network=signupNetwork(ip);
       if (!network) throw new Error('Complete signup verification before continuing.');
       const networkKey=await sha256(`${platform.config.contactHashSalt}:signup:${network}`);
+      const blockKey=await networkBlockKey(platform.config.contactHashSalt,network);
       // RER's relay verifies its own widget's token when it takes the confirmation (MAIL_SUBSCRIBE_SITE_KEY).
       const subscriberCheck=relaySubscriberCheck(platform,input['cf-turnstile-response'],ip);
       const capacity=await signupCapacity(db), challenged=Boolean(description.turnstileSiteKey)&&!relaySubscribeSiteKey(platform);
@@ -66,19 +67,20 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
       }
       if (input.website) {await badAttempt();throw new Error('Signup refused.');}
       if (subscriberCheck&&!relayPlainAddress(input.email.trim().toLowerCase())) {await badAttempt();throw new Error('Use your plain email address, without a +tag or other alias.');}
-      const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey,kiosk:false,challenged,confirmation:false,levels:capacity.levels});
+      const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey,networkBlockKey:blockKey,kiosk:false,challenged,confirmation:false,levels:capacity.levels});
       if(blocked)return refused(blocked.reason,blocked.retryAfter);
-      return {description,ip,networkKey,challenged,...(subscriberCheck?{subscriberCheck}:{})};
+      return {description,ip,networkKey,blockKey,challenged,...(subscriberCheck?{subscriberCheck}:{})};
     },
-    async capture(input: PaidSignupInput, sessionId: string, admitted: {description: Awaited<ReturnType<typeof loadSignupDescription>>; ip: string; networkKey: string; challenged: boolean; subscriberCheck?: SubscriberCheck} | undefined) {
+    async capture(input: PaidSignupInput, sessionId: string, admitted: {description: Awaited<ReturnType<typeof loadSignupDescription>>; ip: string; networkKey: string; blockKey?: string; challenged: boolean; subscriberCheck?: SubscriberCheck} | undefined) {
       if (!admitted) return;
       const email=input.email.trim().toLowerCase();
       const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`), capacity=await signupCapacity(db);
-      const acknowledge=()=>countAcknowledged(db,{destinationHash,networkKey:admitted.networkKey,kiosk:false,challenged:admitted.challenged,confirmation:false,levels:capacity.levels});
+      const destinationCounterKey=await dailyConfirmationKey(platform.config.contactHashSalt,email);
+      const acknowledge=()=>countAcknowledged(db,{destinationHash,networkKey:admitted.networkKey,networkBlockKey:admitted.blockKey,kiosk:false,challenged:admitted.challenged,confirmation:false,levels:capacity.levels});
       if (await audience.publicSignupState(email)==='refused') return acknowledge();
       const evidenceId='paid-checkout_'+await sha256(`${sessionId}:${email}`);
       if (await db.prepare('SELECT id FROM audience_signup_requests WHERE id=?').bind(evidenceId).first()) return acknowledge();
-      const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:admitted.networkKey,kiosk:false,challenged:admitted.challenged,confirmation:true,levels:capacity.levels});
+      const reservation=await admitSignup(db,{id:evidenceId,destinationHash,destinationCounterKey,networkKey:admitted.networkKey,networkBlockKey:admitted.blockKey,kiosk:false,challenged:admitted.challenged,confirmation:true,levels:capacity.levels});
       if(reservation.kind==='duplicate')return acknowledge();
       if(reservation.kind==='refused'){
         await countSignupRefusal(db,'hosted',reservation.reason);
@@ -104,7 +106,7 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
         // A confirmation that never left Mango waits for the Cron. An uncertain one is never retried automatically.
         if(admitted.subscriberCheck) {
           await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
-          await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+          await settleRelaySignupFailure(db,evidenceId,error,{key:destinationCounterKey,reservedAt:now});
         } else {
           if(['waiting','known'].includes(await settleSignupFailure(db,evidenceId,error)))return;
           await countSignupRefusal(db,'hosted','delivery-failed');

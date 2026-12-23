@@ -8,6 +8,7 @@ import { domainSpellings } from '../audience/import-address'
 import { emailRestrictions, rejoinedSql } from '../audience/reader-standing'
 import { admitSignup, refundSignup } from '../audience/signup-admission'
 import { signupCapacity } from '../audience/signup-capacity'
+import { dailyConfirmationKey } from '../audience/signup-security'
 import { loadSignupDescription } from '../audience/signup-routes'
 import { confirmationMail, signupPage } from '../audience/confirmation-mail'
 import { preferenceDay } from '../audience/preference-options'
@@ -151,7 +152,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
       : 'A confirmation is already on its way or in the reader’s inbox. Ask them to look in spam. Mango does not send a second one.', form)
     await authorize(ctx, 'contact.signup-requested', reader?.id, { how: args.how })
     const capacity = await signupCapacity(ctx.db), id = `reader-request_${ctx.operationId}`
-    const admitted = await admitSignup(ctx.db, { id, destinationHash, networkKey: await sha256(`${salt}:signup:${ctx.agent.id}`), kiosk: false, challenged: false, confirmation: true, levels: capacity.levels })
+    const admitted = await admitSignup(ctx.db, { id, destinationHash, destinationCounterKey: await dailyConfirmationKey(salt, email), networkKey: await sha256(`${salt}:signup:${ctx.agent.id}`), kiosk: false, challenged: false, confirmation: true, levels: capacity.levels })
     if (admitted.kind !== 'accepted') return answer('too_many_confirmations', 'Mango’s limit on confirmations is reached. Nothing was sent. Try again in an hour, or send the reader signup_url.', form)
     const description = await loadSignupDescription(platform), sender = (await loadSenderSettings(platform)).displayName, now = new Date(admitted.now)
     let status = 'confirmation_accepted'

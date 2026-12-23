@@ -90,7 +90,8 @@ Mango stores accepted-signup allowances durably, so restarting does not reset a 
 - unchallenged traffic has a separate pool at those same floors, so it cannot use challenged capacity;
 - each ordinary network has one count of valid addresses per UTC hour: an unchallenged request is admitted below 30, and a verified request below 120 (IPv6 addresses share a /64);
 - a separate network counter admits up to 60 refused attempts per UTC hour; after that, unchallenged requests are refused, while a freshly verified request can still proceed;
-- each destination keeps three confirmation reservations per UTC day;
+- unchallenged IPv6 addresses in one /48, which often belongs to a single customer, together take at most a third of the unchallenged pools (333 per hour and 33 per minute at the floors), so everyone else keeps room;
+- each mailbox keeps three confirmation reservations per UTC day; addresses that differ only in a +tag share them, as do Gmail addresses that differ only in dots;
 - kiosks have independent 300-per-network and 300-installation-wide hourly pools and never spend the ordinary pools.
 
 Only an Owner changes an allowance, never below its floor or above the email hand-off ceiling (3,000 per minute, or its hourly equivalent). An Admin receives a named refusal. A change starts with the next UTC window and records the operator and effective time in Activity.

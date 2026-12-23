@@ -1,4 +1,5 @@
 import {sha256} from '@/core/shared/ids';
+import {mailbox} from './identity';
 import type { Platform } from '@/core/shared/platform';
 
 // URL's IPv6 parser canonicalizes valid alternate forms; explicit character and
@@ -21,6 +22,14 @@ export function signupNetwork(ip: string): string | undefined {
   if (words.slice(0,5).every(word=>word===0) && words[5]===0xffff) return [words[6]>>8,words[6]&255,words[7]>>8,words[7]&255].join('.');
   return `${words.slice(0,4).map(word=>word.toString(16)).join(':')}::/64`;
 }
+
+/** The /48 around an IPv6 network, hashed like the network itself. One customer often holds all 65,536 networks in it. */
+export async function networkBlockKey(salt: string, network: string) {
+  return network.endsWith('::/64') ? sha256(`${salt}:signup:${network.split(':').slice(0,3).join(':')}::/48`) : undefined;
+}
+
+/** The key of a mailbox's three confirmations a day. An address with a +tag shares the one of its plain address. */
+export const dailyConfirmationKey = async (salt: string, email: string) => `signup-email:${await sha256(`${salt}:signup-email:${mailbox(email)}`)}`;
 
 const reservationTimeSql = "CAST(strftime('%s','now') AS INTEGER)*1000 + CAST(substr(strftime('%f','now'),4,3) AS INTEGER)";
 
@@ -47,7 +56,7 @@ export async function reserveSignupAllowance(db: D1Database, key: string, period
 
 /** Per-visitor counters whose window has passed. Without this they stay for every address that ever asked. */
 export async function clearPassedAllowances(db: D1Database) {
-  const passed: [string, number][] = [['signup-landing-read:', 60], ['open:', 60], ['signup:', 3600], ['signup-refused:', 3600],
+  const passed: [string, number][] = [['signup-landing-read:', 60], ['open:', 60], ['signup-block-minute:', 60], ['signup-block:', 3600], ['signup:', 3600], ['signup-refused:', 3600],
     ['signup-kiosk:', 3600], ['signup-paid:', 3600], ['signup-seen:', 3600], ['signup-email:', 86400], ['signup-sms:', 86400]];
   // These two are kept by the second: a used challenge until its token has expired, a refusal for the last hour's count.
   const bySecond: [string, number][] = [['signup-challenge:', 300], ['signup-refusal-alert:', 3600]];

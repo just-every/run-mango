@@ -7,7 +7,7 @@ import { z } from 'zod';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from '@/core/features/audience/service';
 import { sha256 } from '@/core/shared/ids';
-import { signupNetwork, reserveSignupAllowance, verifySignupChallenge } from '@/core/features/audience/signup-security';
+import { signupNetwork, networkBlockKey, reserveSignupAllowance, verifySignupChallenge } from '@/core/features/audience/signup-security';
 import { programme } from './policy';
 import { limitedBody } from '@/core/features/audience/signup-routes';
 const capture=z.object({phone:z.string().regex(/^\+61\d{9}$/),consent:z.literal(true),timeZone:z.string().min(1).max(100),disclosure:z.string(),website:z.string().optional(),'cf-turnstile-response':z.string().optional()});
@@ -37,7 +37,7 @@ export function createSmsSignupRoutes(platform:Platform,service:ReturnType<typeo
   const description=smsSignupDescription(platform)!,policy=programme(platform);
   if(input.disclosure!==description.disclosure){await badAttempt();return context.json({error:'signup_disclosure_changed'},409);}
   try{if(!input.timeZone.startsWith('Australia/'))throw new Error();new Intl.DateTimeFormat('en',{timeZone:input.timeZone});}catch{await badAttempt();return context.json({error:'invalid_sms_time_zone'},400);}
-  const plan={networkKey:networkHash,kiosk:false,challenged,confirmation:true,destinationHash:hash,destinationCounterKey:`signup-sms:${hash}`,levels:capacity.levels};
+  const plan={networkKey:networkHash,networkBlockKey:await networkBlockKey(platform.config.contactHashSalt,network),kiosk:false,challenged,confirmation:true,destinationHash:hash,destinationCounterKey:`signup-sms:${hash}`,levels:capacity.levels};
   const blocked=await signupCapacityRefusal(db,{...plan,id:''});if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
   const acknowledge=async()=>{await countAcknowledged(db,plan);return success();};
   const status=await db.prepare('SELECT channel_status FROM contact_phones WHERE phone_e164=?').bind(input.phone).first<{channel_status:string}>();
