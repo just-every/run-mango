@@ -1,6 +1,7 @@
 import {testSendAllowance} from './test-send-allowance';
 import {productAuthority} from '@/core/features/auth/product-roles';
 import { canonicalEmail, canonicalPhone } from '@/core/features/audience/identity';
+import { saidOn, whereSaid } from '@/core/features/company-stops/said';
 import { sha256 } from './digest';
 import { boundPolicy } from './transport-policy';
 import type { LifecycleRuntime, Channel } from './types';
@@ -19,7 +20,10 @@ export async function testDestinationBlock(runtime: LifecycleRuntime, channel: C
     AND NOT EXISTS(SELECT 1 FROM consent_evidence e WHERE e.destination=? AND e.channel=o.channel
       AND e.confirmed_at IS NOT NULL AND e.occurred_at>o.occurred_at)
     UNION ALL SELECT cause FROM contact_suppressions WHERE destination_hash=? AND channel=? LIMIT 1`).bind(hash,channel,to,hash,channel).first<{reason:string}>();
-  if (restriction) return `${to}: unsubscribed or suppressed (${restriction.reason}).`;
+  if (restriction) {
+    const said = channel === 'email' ? await whereSaid(db, hash) : null;
+    return `${to}: unsubscribed or suppressed (${restriction.reason}).${said ? ` This person said stop on ${saidOn(said.at)}: ${said.said_to}.` : ''}`;
+  }
   const identity = channel === 'email'
     ? await db.prepare(`SELECT channel_status AS status FROM contact_email_addresses WHERE email=?
       UNION ALL SELECT email_status FROM contacts WHERE email=?`).bind(to,to).all<{status:string}>()

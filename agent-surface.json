@@ -289,6 +289,20 @@
       "clauses": ["CONT-004", "CONT-016"]
     },
     {
+      "name": "mango.stops.read",
+      "scope": "stops:read",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["CONT-004", "CONT-006", "CONT-013", "CONT-027"]
+    },
+    {
+      "name": "mango.stops.take",
+      "scope": "stops:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["CONT-004", "CONT-006", "CONT-013", "CONT-027"]
+    },
+    {
       "name": "mango.forms.draft",
       "scope": "forms:write",
       "readOnly": false,
@@ -576,6 +590,18 @@
       "id": "reader-preferences",
       "tool": "mango.subscribers.set_preferences",
       "args": { "email": "asking@example.test", "how": "email", "words": "Please pause for a month.", "pause_days": 30 },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "company-stops-take",
+      "tool": "mango.stops.take",
+      "args": { "stops": [{ "email": "elsewhere@example.test", "at": "2026-03-31", "said_to": "Another tool, a reply to a letter" }], "since": "" },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "company-stops-read",
+      "tool": "mango.stops.read",
+      "args": {},
       "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {

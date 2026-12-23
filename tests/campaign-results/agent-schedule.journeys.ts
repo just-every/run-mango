@@ -5,6 +5,7 @@ import { readableDetail } from '../../src/core/features/campaigns/approval-findi
 import { sender } from '../go-live/harness'
 import { commit, error, fresh, newsletter, schedule, sendScope, sendTime, independentSteps } from './agent-newsletter'
 import { answerReaders } from './agent-readers'
+import { companyStops } from './company-stops'
 import { letterProducts } from './letter-products'
 import { followDepartures } from './reader-departures'
 import { sameForEveryAddress } from './same-for-every-address'
@@ -462,7 +463,7 @@ test('[SEND-001][SURFACE-002] a policy change during handoff preserves the first
   })
 })
 
-test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] Business Stop and revocations hold due work for owner cancellation, and readers’ letters to an agent decide who gets the next issue', async ({}, info) => {
+test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][CONT-027][FORM-001] Business Stop and revocations hold due work for owner cancellation, and readers’ letters to an agent decide who gets the next issue', async ({}, info) => {
   test.setTimeout(360000)
   const changes = ['Business Stop', 'consent revoked', 'agent revoked']
   await independentSteps([...changes.map((stop): [string, () => Promise<void>] => [
@@ -492,5 +493,6 @@ test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] 
     }),
   ]), ['an agent finishes readers’ letters', answerReaders], ['no answer tells whether an address is on the list', sameForEveryAddress],
   ['an agent lists who has left, and how', followDepartures], ['a waiting copy follows a reader who moves', followMovedReaders],
-  ['an owner reads a letter with its products from the shop where the request waits, and that form leaves', () => letterProducts(info)]])
+  ['an owner reads a letter with its products from the shop where the request waits, and that form leaves', () => letterProducts(info)],
+  ['a stop said to any tool of the company ends Mango’s letters, and Mango hands its own on', companyStops]])
 })
