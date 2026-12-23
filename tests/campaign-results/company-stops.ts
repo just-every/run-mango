@@ -27,10 +27,10 @@ export async function companyStops() {
     expect(error(await site.send(commit(await site.draft({ audience_id: 'newsletter' }))))).toBeUndefined()
     const said = { email: elsewhere, at: new Date().toISOString(), said_to: 'Another tool, a reply to a letter' }
     const first = await take([said, { ...said, email: ` <MAILTO:Spelled@Example.TEST> `, at: ago(-day) }, { ...said, email: 'stranger@example.test', at: '2026-01-05' },
-      { ...said, email: stays, at: '2020-01-01' }, { ...said, email: 'nobody' }, { ...said, at: 'spring' }, { email: 'x@example.test', at: said.at, said_to: ' ' }], '')
+      { ...said, email: stays, at: '2020-01-01' }, { ...said, email: 'nobody' }, { ...said, at: '2026-02-31T10:00:00Z' }, { email: 'x@example.test', at: said.at, said_to: ' ' }], '')
     expect(first).toMatchObject({ taken: 3, already: 0, newer_yes: [{ email: stays }], stops: [], more: false,
       unreadable: [{ row: 4, why: 'address' }, { row: 5, why: 'day' }, { row: 6, why: 'said_to' }] })
-    expect(await take([{ ...said, at: ago(day) }, said, { ...said, email: 'STRANGER@example.test' }], first.mark)).toMatchObject({ taken: 0, already: 2, stops: [], mark: first.mark })
+    expect(await take([{ ...said, at: ago(day) }, said, { ...said, email: 'STRANGER@example.test', at: '2026-01-05' }], first.mark)).toMatchObject({ taken: 0, already: 2, stops: [], mark: first.mark })
     const listed = await read()
     expect(listed.stops).toHaveLength(3)
     expect(listed.stops).toContainEqual(said)
@@ -68,6 +68,11 @@ export async function companyStops() {
     await site.signup(stays)
     expect((await status(stays)).subscription.state).toBe('subscribed')
     expect((await read()).stops.map(stop => stop.email)).toEqual(expect.arrayContaining([back, stays]))
+
+    // Somebody who says it again later may have said yes to another tool in between. The later time is handed on.
+    const again = { ...said, email: 'stranger@example.test', at: new Date().toISOString() }
+    expect(await take([again])).toMatchObject({ taken: 1, already: 0 })
+    expect((await read()).stops).toContainEqual(again)
 
     // An erased person stays erased and still gets nothing.
     const contact = async (email: string) => (await db.prepare('SELECT contact_id id FROM contact_email_addresses WHERE email=?').bind(email).first())?.id
