@@ -39,9 +39,31 @@ export const walk1 = async()=>{
   try{
     await seedShopify(f.fixture);const session=await f.owner();
     for(const type of ['product','variant','order','refund'])expect(await sync(f,session,type)).toEqual([expect.objectContaining({ack:true})]);
+    await orderFilingJourney(f,session);
     await observationLogJourney(f,session);
   }finally{await f.close();}
 };
+/** An order stands with the reader whose address it carries. A shared phone number decides only when it has none. */
+async function orderFilingJourney(f,session){
+  await sync(f,session,'customer');
+  const orders=[[161,'partner@example.test'],[162,null]].map(([n,email])=>({...order,id:id('Order',n),refunds:[],returns:{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}},
+    customer:{...customer,id:id('Customer',n),email,firstName:'Robin',lastName:'Partner'}}));
+  await f.fixture('orders:',{data:{orders:{nodes:orders,pageInfo:{hasNextPage:false,endCursor:null}}}});
+  const filed=async()=>{expect(await sync(f,session,'order')).toEqual([expect.objectContaining({ack:true})]);
+    return Object.fromEntries((await f.db.prepare("SELECT s.provider_source_id source,c.email FROM source_records s LEFT JOIN contacts c ON c.id=s.contact_id WHERE s.source_type='order'").all()).results.map(row=>[row.source.split('/').at(-1),row.email]));};
+  expect(await filed()).toMatchObject({161:'partner@example.test',162:customer.email});
+  expect((await f.db.prepare('SELECT c.email,c.display_name FROM contact_phones p JOIN contacts c ON c.id=p.contact_id WHERE p.phone_e164=?').bind(customer.phone).all()).results).toEqual([{email:customer.email,display_name:'Test Customer'}]);
+  // An order an earlier version filed by its phone number is not moved by a sync. The owner can find it and release it.
+  const holder=(await f.db.prepare('SELECT id FROM contacts WHERE email=?').bind(customer.email).first()).id;
+  await f.db.prepare("UPDATE source_records SET contact_id=? WHERE provider_source_id=?").bind(holder,orders[0].id).run();
+  expect(await filed()).toMatchObject({161:customer.email});
+  const misfiled=await f.db.prepare(`SELECT s.id,s.provider_source_id source FROM source_records s WHERE s.source_type='order' AND s.contact_id IS NOT NULL AND json_extract(s.payload,'$.customer.email') IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM contact_email_addresses e WHERE e.contact_id=s.contact_id AND e.email=lower(trim(json_extract(s.payload,'$.customer.email'))))`).all();
+  expect(misfiled.results).toEqual([{id:expect.any(String),source:orders[0].id}]);
+  await f.db.prepare('UPDATE source_records SET contact_id=NULL WHERE id=?').bind(misfiled.results[0].id).run();
+  expect(await filed()).toMatchObject({161:'partner@example.test',162:customer.email});
+  await f.fixture('orders:',{data:{orders:{nodes:[order],pageInfo:{hasNextPage:false,endCursor:null}}}});
+}
 async function observationLogJourney(f,session){
   const audience=async(sourceType,lookbackDays)=>(await (await f.call('/api/campaign-authoring/audience',{method:'POST',cookie:session,body:{exclusionRulesJson:'[]',channels:['email'],
     inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType,field:'productId',comparator:'eq',value:id('Product',21),lookbackDays}]})}})).json());

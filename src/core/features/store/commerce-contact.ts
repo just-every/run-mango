@@ -11,7 +11,7 @@ const inputSql=`WITH a AS (SELECT json_extract(?1,'$.id') id,json_extract(?1,'$.
  * its source/receipt/money statements; native ownership guards reject races. */
 export function commerceContactPlanner(db:D1Database,salt:string|undefined,now:Date){
   const planned=new Map<string,string>();
-  return async(input:ContactInput,sourceType:string)=>{
+  return async(input:ContactInput,sourceType:string,filed?:{contactId:string|null;email:string|null}|null)=>{
     if(!salt)throw new Error('Commerce identity import requires the contact hash salt.');
     let email=canonicalEmail(input.email),phone=canonicalPhone(input.phone);
     if(!email&&!phone)throw new Error('A contact requires an email address or E.164 phone number.');
@@ -20,11 +20,14 @@ export function commerceContactPlanner(db:D1Database,salt:string|undefined,now:D
     const byEmail=[...(emailOwner?.results.map(row=>row.id)??[]),email?planned.get(`email:${email}`):undefined].filter((id):id is string=>!!id);
     const byPhone=phoneOwner?.id??(phone?planned.get(`phone:${phone}`):undefined);
     if(new Set(byEmail).size>1)throw new Error('The supplied email identifies different contacts; merge them before linking identities.');
-    // The record belongs to the contact with that email address, otherwise to the one with that phone number.
-    // A contact already here keeps the address and number the business holds. A person can add one or merge two contacts.
-    const known=byEmail[0]??byPhone,existed=byEmail.length?!!emailOwner?.results.length:!!phoneOwner;
-    const id=known??ulid(now.getTime()),knownByPhone=!byEmail.length&&!!byPhone;
-    if(known&&byPhone!==known)phone=undefined;
+    // The record belongs to the contact with that email address. A phone number, which a household can share, decides
+    // only for a record without an address. A contact already here keeps the address and number the business holds.
+    // An earlier version also filed a new address by its phone number. A sync leaves such a record where it stands:
+    // only a changed address, or a person, moves it.
+    const stays=!!email&&!!byPhone&&filed?.contactId===byPhone&&!byEmail.includes(byPhone)&&filed.email?.trim().toLowerCase()===email;
+    const knownByPhone=!!byPhone&&(!email||stays),known=knownByPhone?byPhone:byEmail[0];
+    const id=known??ulid(now.getTime()),existed=knownByPhone?!!phoneOwner:!!emailOwner?.results.length;
+    if((known||byPhone)&&byPhone!==known)phone=undefined;
     if(knownByPhone)email=undefined;
     if(email)planned.set(`email:${email}`,id);if(phone)planned.set(`phone:${phone}`,id);
     const emailHash=email?await sha256(`${salt}:${email}`):null,phoneHash=phone?await sha256(`${salt}:${phone}`):null;
