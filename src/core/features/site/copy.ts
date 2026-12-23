@@ -5,7 +5,9 @@ export const siteCopy = {
   footer: {
     label: 'Footer',
     docs: 'Docs',
-    contract: 'Contract',
+    contract: 'Roadmap',
+    // The run site speaks for Mango itself; an installed Mango's footer names its owner (src/ext/config.ts).
+    runSite: { name: 'Mango', summary: 'Free, open source newsletter software you run yourself.' },
     signIn: 'Operator sign-in',
     poweredBy: 'Powered by',
     creditLabel: 'runeditrun.com',

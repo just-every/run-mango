@@ -26,6 +26,8 @@ export const copy = {
     // The run site's primary action (run-mango.com), to its Run page.
     run: 'Run Mango',
     secondary: 'Read the docs',
+    // Everything Mango needs from someone else before it can send, named once, beside the first thing a visitor can press.
+    needs: 'Try it on your own computer first; nothing is sent from there. To send, put it online with a Cloudflare account, your own web domain and a SendGrid or Resend account. Those services may charge you.',
     // The scene drops the audience list on a phone (hero-phone.css), so each layout has its own description.
     art: {
       wide: 'A newsletter on its way: a draft in the editor, the approved letter locked, the envelope stamped with a mango and postmarked APPROVED, a new subscriber confirmed, an audience of four confirmed readers, and 1,204 letters delivered as confirmed by the mail provider.',
@@ -97,6 +99,6 @@ export const copy = {
   },
   closing: {
     title: 'Write the first one today.',
-    line: 'Set up Mango and send a newsletter people are glad to get.',
+    line: 'One line starts Mango on your computer. Put it online when you are ready to send.',
   },
 } as const;
