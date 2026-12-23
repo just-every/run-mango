@@ -36,7 +36,7 @@ export async function withApprovalDetail(request: Request, response: Response, p
       if (publication) summary.append(`<p><img src="/agents/approvals/${match[1]}/picture" alt="The picture this page would show" width="320"></p>`, { html: true })
     } })
     // The door reports a request it cannot prove unfinished as uncertain, never as refused with this code.
-    .on('[data-approval-state="refused"][data-approval-code="approval_evidence_changed"]', { element(state) {
+    .on('[data-approval-state="refused"][data-approval-code="approval_evidence_changed"],[data-approval-state="refused"][data-approval-code="erasure_in_progress"]', { element(state) {
       state.after('<p>This request did nothing. Nothing was sent, scheduled or published by it. The agent has to ask again.</p>', { html: true })
     } })
     .transform(response)
