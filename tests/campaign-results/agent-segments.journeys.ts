@@ -65,6 +65,8 @@ test('[SEG-001][AUD-002][CAMP-004][CONT-015] dynamic membership, private rule co
     expect((await check()).audience_exclusions).toEqual(expect.arrayContaining(heldOut))
     const first = await call(draft, { ...issue, ...audience, ...fresh() })
     expect(first.audience_exclusions).toEqual(expect.arrayContaining(heldOut))
+    // Without a send time nothing can go out yet, though readers are there.
+    expect(first.blockers.find(row => row.check === 'audience.eligible').next_step).toContain('waits for a send time. 2 readers could receive it now.')
     const campaign = { campaign_id: first.campaign_id }
     const review = () => call('mango.issues.review', campaign)
     const native = () => api('/api/campaigns/' + first.campaign_id + '/review')
