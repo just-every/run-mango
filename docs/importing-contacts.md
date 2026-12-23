@@ -22,7 +22,7 @@ Up to 10 files, 10 MB in total, and 50,000 rows per review. Files must end in `.
 
 ## When your agent imports
 
-An agent you gave the `data:import` and `subscribers:read` permissions can preview, start, read back and undo an import of the same files. It cannot answer for consent. Open **Audience**, then **Import contacts**: **Prepared by your agent** shows what it read and asks you the consent questions once for each group. Press **Save answers for your agent** and ask it to go on. **No**, **Not sure** or no answer keeps those people not subscribed. The import then appears under **Imports**, where you can undo it. The agent sees counts, reasons and row numbers, never addresses. See [Import an audience](./agents.md#import-an-audience).
+An agent you gave the `data:import` and `subscribers:read` permissions can preview, start, read back and undo an import of the same files. It cannot answer for consent. Open **Audience**, then **Import contacts**: **Prepared by your agent** shows what it read and asks you the consent questions once for each group. Press **Save answers for your agent** and ask it to go on. **No**, **Not sure** or no answer keeps those people not subscribed. If you do not want the import, press **Withdraw import** before it starts: it cannot start any more, and the files the agent sent are deleted. Once it has started it appears under **Imports**, where you can undo it. The agent sees counts, reasons and row numbers, never addresses. See [Import an audience](./agents.md#import-an-audience).
 
 ## How consent is kept
 

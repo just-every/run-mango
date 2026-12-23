@@ -17,6 +17,7 @@ const known: Record<string, string> = {
   'consent.entered': 'Recorded permission by hand',
   'import.applied': 'Imported contacts',
   'import.undone': 'Took an import back',
+  'import.withdrawn': 'Withdrew an import before it started',
   'audience.exported': 'Exported contacts',
   'campaigns.exported': 'Exported campaigns',
   'link-host.added': 'Added a link host',

@@ -88,7 +88,10 @@ files, so ask again; until then nobody already subscribed is taken off.
 
 To take an import back, call `mango.data.import_apply` with `"undo": true` until `done` is true.
 It works at any point, the latest import first. Every opt-out stays. Somebody who unsubscribed or was
-edited after the import stays as they are and is counted in `kept`.
+edited after the import stays as they are and is counted in `kept`. Before the import has started the
+same call withdraws the plan: the state is `cancelled` and nobody was written. The owner can withdraw a
+waiting plan too, on the Import page. `import_apply` then answers `import_refused`, and
+`import_status` says who withdrew it. Ask the owner before you send those files again.
 
 An import sends no mail and starts no welcome series or flow. No answer holds an address. Mango
 deletes what you sent when the import starts, when it is taken back, or after seven days without a

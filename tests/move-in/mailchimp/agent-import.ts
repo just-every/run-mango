@@ -23,8 +23,8 @@ export async function answer(store: Store, planned: any, change: (item: any) => 
   return body.plan;
 }
 
-/** The same act by hand, on the page the agent's answer names. The hosted Worker has no public address, so the browser's requests are passed to it. */
-export async function answerOnPage(page: Page, store: Store, planned: any) {
+/** The owner's Import page. The hosted Worker has no public address, so the browser's requests are passed to it. */
+async function importPage(page: Page, store: Store, planned: any) {
   const { site } = store;
   await page.route(url => url.origin === site.origin, async route => {
     const request = route.request(), path = request.url().slice(site.origin.length);
@@ -33,7 +33,33 @@ export async function answerOnPage(page: Page, store: Store, planned: any) {
     return route.fulfill({ status: response.status, headers: Object.fromEntries([...response.headers].filter(([name]: string[]) => name !== 'content-encoding')), body: Buffer.from(await response.arrayBuffer()) });
   });
   await openPage(page, planned.owner_questions.answer_at);
-  const prepared = page.getByRole('region', { name: /^Import prepared by/ }).filter({ hasText: planned.files[0].name });
+  return page.getByRole('region', { name: /^Import prepared by/ }).filter({ hasText: planned.files[0].name });
+}
+/** The page keeps itself up to date; it leaves before the Worker does. */
+async function leave(page: Page) {
+  await page.goto('about:blank');
+  await page.unrouteAll({ behavior: 'wait' });
+}
+
+/** The owner takes a prepared import back by hand, after looking at what that means. */
+export async function withdrawOnPage(page: Page, store: Store, planned: any) {
+  const prepared = await importPage(page, store, planned);
+  await prepared.getByRole('button', { name: 'Withdraw import' }).click();
+  await prepared.getByRole('button', { name: 'Keep import' }).click();
+  await prepared.getByRole('button', { name: 'Withdraw import' }).click();
+  await test.info().attach('owner-withdraws', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  await prepared.getByRole('button', { name: 'Confirm withdrawal' }).click();
+  await expect(prepared.getByRole('status')).toHaveText('You withdrew this import before it started. Nobody was imported, and the files are deleted.');
+  // Nothing on the page asks about it any more.
+  await expect(prepared.getByRole('button')).toHaveCount(0);
+  await expect(prepared.getByRole('radio')).toHaveCount(0);
+  await expectNoSeriousAxeViolations(page, 'owner-withdraws');
+  await leave(page);
+}
+
+/** The same act by hand, on the page the agent's answer names. */
+export async function answerOnPage(page: Page, store: Store, planned: any) {
+  const prepared = await importPage(page, store, planned);
   for (const [label, value] of [['Brand or legal sender', scope.brandOrLegalSender], ['Disclosed frequency', scope.frequencyDisclosure], ['Destination jurisdiction', scope.destinationJurisdiction]]) await prepared.getByLabel(label, { exact: true }).fill(value);
   await prepared.getByRole('combobox', { name: 'Message category', exact: true }).selectOption(scope.messageCategory);
   // The page asks the very statements the agent was given.
@@ -52,9 +78,7 @@ export async function answerOnPage(page: Page, store: Store, planned: any) {
   // Nothing on the page asks for a second save once every answer is there.
   if (!status.includes('creation time')) await expect(prepared).not.toContainText('Save your answers, then');
   store.note('owner', 'answers on the Import page, by hand', true, status);
-  // The page keeps itself up to date; it leaves before the Worker does.
-  await page.goto('about:blank');
-  await page.unrouteAll({ behavior: 'wait' });
+  await leave(page);
   return status;
 }
 

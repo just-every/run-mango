@@ -24,7 +24,8 @@ export type Manifest = {
   agent: { id: string; name: string };
   plannedAt: number; review: Review;
   chunks?: number; answers?: OwnerAnswers; startedAt?: number; undoAt?: number;
-  settled?: { state: 'applied' | 'undone'; at: number };
+  /** withdrawnBy: taken back before it wrote anybody, and by whom. */
+  settled?: { state: 'applied' | 'undone'; at: number; withdrawnBy?: 'owner' | 'agent' };
 };
 export type AgentPlan = { id: string; manifest: Manifest };
 

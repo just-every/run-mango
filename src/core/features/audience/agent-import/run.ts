@@ -11,7 +11,7 @@ import { attestationsApplied } from './answers';
 import { storedFiles } from './files';
 import { agentStream, onlyIfWritten, open, readAgentPlan, unsettled, type AgentPlan } from './manifest';
 import { reviewAgentFiles, type AgentReview } from './review';
-import { dropFiles, settleAgentImport } from './settle';
+import { dropFiles, settleAgentImport, withdrawal } from './settle';
 import { contactsToMeet, contactsToRestore, readTogether } from './targets';
 
 export type Caller = {
@@ -57,14 +57,18 @@ function changesOf({ plan }: AgentReview, planId: string) {
 
 const answeredSince = () => new AgentImportRefusal('answers_changed', 'The owner answered after this plan was made, so its counts are out of date.',
   'Call mango.data.import_plan with this plan_id: it reads the same files again with the owner’s answers. Then call mango.data.import_apply.');
-const takenBackAlready = () => new AgentImportRefusal('import_taken_back', 'This import was taken back.', 'Send the files to mango.data.import_plan again to import them afresh.');
+/** How an import that was taken back ended, and what the agent does about it. */
+export const takenBackWords = ({ settled }: AgentPlan['manifest']): [message: string, next: string] => settled?.withdrawnBy === 'owner'
+  ? ['The owner withdrew this import before it started. Nobody was written, and its files are deleted.', 'Ask the owner before you send these files again.']
+  : [settled?.withdrawnBy ? 'This import was withdrawn before it started. Nobody was written, and its files are deleted.' : 'This import was taken back. Every opt-out stays.', 'Send the files to mango.data.import_plan again to import them afresh.'];
+const takenBackAlready = (manifest: AgentPlan['manifest']) => new AgentImportRefusal('import_taken_back', ...takenBackWords(manifest));
 
 /** Reading the files takes seconds, and the owner or another call may act meanwhile. Every write of a
  * start holds only for the plan as it was read, so the later step wins and nobody is written. */
 async function overtaken(caller: Caller, plan: AgentPlan, startedAt: number | undefined) {
   const db = caller.platform.database.$client, now = (await readAgentPlan(db, caller.principalId, plan.id))?.manifest;
   if (!now) return new AgentImportRefusal('plan_not_found', 'Mango no longer holds this plan.', 'Send the files to mango.data.import_plan again.');
-  if (now.undoAt || now.settled?.state === 'undone') return takenBackAlready();
+  if (now.undoAt || now.settled?.state === 'undone') return takenBackAlready(now);
   if (now.answers?.at !== plan.manifest.answers?.at) return answeredSince();
   if (now.settled || now.startedAt !== startedAt || await agentStream(db, caller.principalId, plan.id)) return new AgentImportRefusal('another_call', 'Another call is working on this import.', 'Call again in half a minute with the same plan_id and a new idempotency_key.');
   return undefined;
@@ -140,9 +144,15 @@ async function pages(caller: Caller, began: number, streamId: string, step: (con
 export async function applyAgentPlan(caller: Caller, plan: AgentPlan): Promise<Standing> {
   const began = Date.now(), { platform, principalId, context } = caller, db = platform.database.$client;
   const settled = plan.manifest.settled?.state;
-  if (settled === 'undone') throw takenBackAlready();
+  if (settled === 'undone') throw takenBackAlready(plan.manifest);
   if (settled === 'applied') return { ...await standing(caller, plan), state: 'applied' };
   const stream = await agentStream(db, principalId, plan.id) ?? await start(caller, plan);
+  if (!stream) {
+    // Nothing in the files is new. An import withdrawn at this very moment stays withdrawn.
+    await settleAgentImport(db, plan.id, 'applied', caller.now());
+    const now = (await readAgentPlan(db, principalId, plan.id))?.manifest;
+    if (now && now.settled?.state !== 'applied') throw takenBackAlready(now);
+  }
   await recordActivity(db, { key: `import-applied:${plan.id}`, action: 'import.applied', entityType: 'audience-import', entityId: plan.id, actorId: caller.agent.id, actorType: 'agent', detail: { agent: caller.agent.name, counts: plan.manifest.review.counts }, at: caller.now() });
   if (stream) {
     const before = await audienceStreamActions.read(stream.id, context);
@@ -154,7 +164,6 @@ export async function applyAgentPlan(caller: Caller, plan: AgentPlan): Promise<S
     await finishAgentImport(db, plan.id, stream.id, caller.agent.id, caller.now());
     return now;
   }
-  await settleAgentImport(db, plan.id, 'applied', caller.now());
   return { state: 'applied', done: 0, total: 0 };
 }
 
@@ -166,14 +175,17 @@ export async function finishAgentImport(db: D1Database, planId: string, streamId
 /** Takes the import back, finished or not. Every opt-out and suppression stays. */
 export async function undoAgentPlan(caller: Caller, plan: AgentPlan): Promise<Standing> {
   const began = Date.now(), { platform, principalId, context } = caller, db = platform.database.$client, salt = platform.config.contactHashSalt;
+  if (plan.manifest.settled?.withdrawnBy) return { state: 'cancelled', done: 0, total: 0 };
   if (plan.manifest.settled?.state === 'undone') return { ...await standing(caller, plan), state: 'undone' };
   await caller.first(db.prepare("UPDATE agent_import_plans SET plan_json=json_set(plan_json,'$.undoAt',COALESCE(json_extract(plan_json,'$.undoAt'),?)) WHERE fingerprint=?").bind(caller.now(), plan.id));
   // From here no start can publish this import, so whether there is one to reverse is settled.
   const stream = await agentStream(db, principalId, plan.id);
   if (!stream) {
     await cancelD1ImportStaging(plan.id, context);
-    await settleAgentImport(db, plan.id, 'undone', caller.now());
-    return { state: plan.manifest.settled ? 'undone' : 'cancelled', done: 0, total: 0 };
+    const applied = Boolean(plan.manifest.settled);
+    await settleAgentImport(db, plan.id, 'undone', caller.now(), applied ? undefined : 'agent');
+    if (!applied) await recordActivity(db, withdrawal(plan, { actorId: caller.agent.id, actorType: 'agent' }, caller.now()));
+    return { state: applied ? 'undone' : 'cancelled', done: 0, total: 0 };
   }
   const now = await pages(caller, began, stream.id, attempt => takeBackImport(db, salt, stream.id, attempt), reads => contactsToRestore(reads, stream.id), ['undone'], true);
   if (now.state !== 'undone') return takenBack(db, stream.id, now);

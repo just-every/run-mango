@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { mailchimpEdge, mailchimpMember } from '../go-live/mailchimp-edge';
-import { answer, answerOnPage, apply, permission, plan, planAgain, sent, status } from './mailchimp/agent-import';
+import { answer, answerOnPage, apply, permission, plan, planAgain, sent, status, withdrawOnPage } from './mailchimp/agent-import';
 import { csv } from './mailchimp/company';
 import { open, type Store } from './mailchimp/store';
 
@@ -111,6 +111,30 @@ export async function agentImport(page: Page) {
     const forgotten = (await plan(store, files)).value;
     await site.scheduled({ scheduledTime: Date.now() + 8 * 86_400_000 });
     expect((await start(store, forgotten.plan_id)).answer.result.content[0].text).toContain('files_gone');
+    // The owner withdraws a prepared import: it never starts, its files go, and the agent hears why.
+    const spring = async () => (await plan(store, [{ ...subscribed(range(800, 830)), name: 'spring.csv' }])).value, withdraw = (id: string) => store.owner(`/api/audience/import-plans/${id}/withdraw`);
+    const unwanted = await spring();
+    await withdrawOnPage(page, store, unwanted);
+    expect((await start(store, unwanted.plan_id)).answer.result.content[0].text).toContain('The owner withdrew this import');
+    const ended = await store.agent('mango.data.import_status', { plan_id: unwanted.plan_id }, permission);
+    expect(ended.value).toMatchObject({ state: 'undone', records: { done: 0 }, next: expect.stringContaining('Ask the owner before you send these files again.') });
+    expect(await withdraw(unwanted.plan_id)).toMatchObject({ status: 200, body: { plan: { withdrawnBy: 'owner', canWithdraw: false } } });
+    // The agent that prepared one withdraws it the same way.
+    const own = await spring();
+    expect(own.plan_id).not.toBe(unwanted.plan_id);
+    expect((await apply(store, own.plan_id, true)).value).toMatchObject({ state: 'cancelled', done: true });
+    const said = await store.rows("SELECT entity_id id,actor_type who FROM lifecycle_audit_entries WHERE action='import.withdrawn' ORDER BY occurred_at,rowid");
+    expect(said.slice(-2)).toEqual([{ id: unwanted.plan_id, who: 'operator' }, { id: own.plan_id, who: 'agent' }]);
+    // Withdrawn while it is being started: one of the two happens, whole.
+    for (const pause of [0, 40, 80, 160]) {
+      const raced = (await spring()).plan_id;
+      const [begun, taken] = await Promise.all([start(store, raced), new Promise(done => setTimeout(done, pause)).then(() => withdraw(raced))]);
+      expect([200, 409]).toContain(taken.status);
+      expect(begun.refused).toBe(taken.status === 200);
+      expect(await people(store)).toBe(taken.status === 200 ? 1 : 31);
+      expect((await store.rows(`SELECT count(*) n FROM lifecycle_audit_entries WHERE entity_id='${raced}' AND action='${taken.status === 200 ? 'import.applied' : 'import.withdrawn'}'`))[0].n).toBe(0);
+      if (taken.status === 409) expect((await apply(store, raced, true)).value).toMatchObject({ state: 'undone' });
+    }
     // Nothing the agent sent stays, settled whichever way.
     for (const table of ['agent_import_plan_chunks', 'agent_import_plan_contacts', 'ik_d1_staging']) expect(await store.rows(`SELECT count(*) n FROM ${table}`)).toEqual([{ n: 0 }]);
 

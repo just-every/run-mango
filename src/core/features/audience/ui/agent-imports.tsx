@@ -9,7 +9,7 @@ import { IncumbentAttestations, StopsMail } from './incumbent-attestations';
 
 type Plan = {
   id: string; agent: string; state: 'planned' | 'applying' | 'applied' | 'undoing' | 'undone' | 'cancelled'; done: number; total: number;
-  files: string[]; counts: Record<string, number>; readAgain: boolean;
+  files: string[]; counts: Record<string, number>; readAgain: boolean; canWithdraw: boolean; withdrawnBy: 'owner' | 'agent' | null;
   groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string; undated?: number; waiting?: number }>; stopsMail?: number;
   answers: { consent: ImportConsent; attestations: AttestationInput[] } | null;
 };
@@ -37,6 +37,7 @@ const unaffirmed = (plan: Plan) => plan.groups.filter(group => {
 });
 
 function standing(plan: Plan) {
+  if (plan.withdrawnBy) return `${plan.withdrawnBy === 'owner' ? 'You' : 'Your agent'} withdrew this import before it started. Nobody was imported, and the files are deleted.`;
   const waiting = untimed(plan).reduce((sum, group) => sum + (group.undated ?? 0), 0), ahead = untimed(plan).some(group => timeAhead(savedFor(plan, group)));
   if (plan.state === 'planned' && waiting) return `Your answers are saved, but the export creation time is ${ahead ? 'later than now. It is asked for in UTC, not local time' : 'missing'}. Without it ${waiting === 1 ? '1 person comes in as not subscribed' : `${number(waiting)} people come in as not subscribed`}. Add it below and save again.`;
   const off = plan.answers ? unaffirmed(plan).reduce((sum, group) => sum + group.people, 0) : 0;
@@ -56,7 +57,14 @@ export function AgentImports({ categories }: { categories: string[] }) {
 
 function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: string[]; onSaved: () => Promise<unknown> }) {
   const [consent, setConsent] = useState<ImportConsent>(plan.answers?.consent ?? none), [attestations, setAttestations] = useState<AttestationInput[]>(plan.answers?.attestations ?? []);
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [confirming, setConfirming] = useState(false);
+  const withdraw = async () => {
+    setBusy(true); setError(undefined);
+    const response = await requestJson<{ detail?: string }>(`/api/audience/import-plans/${plan.id}/withdraw`, { method: 'POST' }).catch(() => undefined);
+    setBusy(false); setConfirming(false);
+    if (response?.status !== 200) setError(response?.data.detail ?? 'The import could not be withdrawn. Reload the page and try again.');
+    await onSaved();
+  };
   const asks = plan.groups.length > 0 && (plan.state === 'planned' || plan.state === 'applied' && plan.groups.some(group => !group.accepted));
   const save = async () => {
     setBusy(true); setError(undefined);
@@ -80,9 +88,17 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
         <ImportConsentFields held={!plan.groups.some(plain)} consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
         <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, waiting: undefined, accepted: false, reason: untimed(plan).includes(group) ? timeFault(savedFor(plan, group)) : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after={plan.readAgain && !untimed(plan).length ? 'Ask your agent to go on.' : 'Save your answers, then ask your agent to go on.'}
           onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
-        {error ? <p className="inline-error" role="alert">{error}</p> : null}
-        <button className="primary-action" type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save answers for your agent'}</button>
       </> : null}
+      {error ? <p className="inline-error" role="alert">{error}</p> : null}
+      {asks || plan.canWithdraw && !confirming ? <div className="audience-import-job__actions">
+        {asks ? <button className="primary-action" type="button" onClick={() => void save()} disabled={busy}>{busy && !confirming ? 'Saving…' : 'Save answers for your agent'}</button> : null}
+        {plan.canWithdraw && !confirming ? <button className="danger-action--line" type="button" onClick={() => setConfirming(true)} disabled={busy}>Withdraw import</button> : null}
+      </div> : null}
+      {plan.canWithdraw && confirming ? <div className="audience-import-undo-confirm notice-warning" role="group" aria-label={`Confirm withdrawal of the import prepared by ${plan.agent}`}>
+        <p>Withdraw this import? It cannot start any more, and the files your agent sent are deleted. Nobody in Mango changes.</p>
+        <button className="danger-action" type="button" onClick={() => void withdraw()} disabled={busy}>Confirm withdrawal</button>
+        <button className="secondary-action" type="button" onClick={() => setConfirming(false)} disabled={busy}>Keep import</button>
+      </div> : null}
     </section>
   );
 }

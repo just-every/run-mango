@@ -8,7 +8,7 @@ import { audienceImports, listAgentPlans, readAgentPlan, type AgentPlan } from '
 import { groupQuestions, scopeQuestions } from '../audience/agent-import/answers'
 import { planAgain, planAgentFiles } from '../audience/agent-import/plan'
 import { withoutPeople } from '../audience/agent-import/review'
-import { AgentImportRefusal, applyAgentPlan, standing, undoAgentPlan, type Caller, type Standing } from '../audience/agent-import/run'
+import { AgentImportRefusal, applyAgentPlan, standing, takenBackWords, undoAgentPlan, type Caller, type Standing } from '../audience/agent-import/run'
 import { importedNow, keptByUndo } from '../audience/agent-import/readback'
 import { presetStatuses } from '../audience/import-types'
 import { requireListRead } from './list-knowledge'
@@ -76,6 +76,7 @@ const people = ({ manifest: { review: { counts } } }: AgentPlan) => counts.creat
 function planned(plan: AgentPlan, state: Standing['state'], origin: string) {
   const { manifest } = plan, { counts, stopsMail, rejected, notes, tags, columns } = manifest.review, questions = ownerQuestions(plan, origin)
   const next = state === 'applied' ? 'These files are already applied, and nothing in them is new. There is nothing to apply.'
+    : state === 'undone' ? takenBackWords(manifest).join(' ')
     : state !== 'planned' ? 'This import has started. Go on with mango.data.import_apply and this plan_id.'
       : questions.open ? `Nobody is written yet. Ask the owner the questions in owner_questions, word for word, to answer at ${questions.answer_at}. You cannot answer them. Afterwards call mango.data.import_plan with only this plan_id. Applying before that is allowed: those people arrive not subscribed.`
         : 'Nobody is written yet. Compare the counts with the old tool and tell the owner what is rejected. Then call mango.data.import_apply with this plan_id.'
@@ -135,7 +136,8 @@ export const importApply = (platform: Platform) => defineTool({
     const { startedAt, settled, undoAt } = plan.manifest
     const whole = { measure: people(plan), kind: 'imported records' }
     if (args.undo === true) return undoAt || settled?.state === 'undone' || !startedAt ? [routine] : [routine, { class: 'destructive', facts: whole }]
-    return startedAt ? [routine] : [routine, { class: 'sensitive', facts: whole }]
+    // An import that was taken back starts no more: the call says so, and asks nobody to decide.
+    return startedAt || settled?.state === 'undone' ? [routine] : [routine, { class: 'sensitive', facts: whole }]
   },
   async summary(args, ctx) {
     const plan = await readAgentPlan(platform.database.$client, ctx.person.id, String(args.plan_id))
@@ -179,6 +181,6 @@ export const importStatus = (platform: Platform) => defineTool({
     const plan = await named(platform, ctx, args), { state, done, total } = await standing(by, plan), review = planned(plan, state, origin)
     return { result: { ...review, records: { done, total }, holds_now: state === 'planned' ? null : await importedNow(platform.database, ctx.person.id, plan.id),
       next: state === 'applied' ? review.owner_questions.open ? `Applied. ${review.owner_questions.people_waiting} people are not subscribed because the owner has not confirmed their consent. Once the owner answers at ${review.owner_questions.answer_at}, send the same files to mango.data.import_plan again.` : 'Applied. Compare holds_now with the old tool.'
-        : state === 'undoing' ? 'Go on with mango.data.import_apply and undo true until done is true.' : state === 'undone' ? 'This import was taken back. Every opt-out stays.' : review.next } }
+        : state === 'undoing' ? 'Go on with mango.data.import_apply and undo true until done is true.' : review.next } }
   },
 })
