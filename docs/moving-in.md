@@ -291,6 +291,8 @@ suppression list can still read `active` in the export. Send that list too, as
 **CSV: cleaned**. The same holds for somebody who asked to leave by phone or in
 person and is marked only by a tag or a note: import those addresses as
 **CSV: unsubscribed**, because Mango never reads a tag or a note as an opt-out.
+Mango does not see who leaves in the old tool after the export. Before the first
+issue, look there once more and import whoever has left since, the same way.
 
 Unsubscribed, bounced, cleaned, complained and suppressed states always restrict
 sending, including a separate true `unsubscribed`, `bounced` or `suppressed` flag.
