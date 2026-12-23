@@ -149,6 +149,10 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 ## Work on Mango
 
+To back up, restore, update or mend an installation, follow
+[Keep Mango running](OPERATIONS.md#keep-mango-running). It gives the steps in
+order and replaces the general ones above.
+
 For hosted upgrades and every hosted mutation, retry or restore, follow
 [Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery) first.
 Use the qualified released `rer` launcher first on the actual job PATH.
