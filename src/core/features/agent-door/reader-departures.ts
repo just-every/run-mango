@@ -76,7 +76,7 @@ export const readerDepartures = (platform: Platform) => defineTool({
       UNION ALL SELECT * FROM (SELECT ${columns} AND a.channel_status_at>=?3 AND (a.channel_status_at,a.id)>(?1,?2) ORDER BY a.channel_status_at,a.id LIMIT ?4)
       ORDER BY at,id LIMIT ?4`).bind(from.at, from.id, Math.max(since, from.at, 0), limit + 1).all<Row>()
     const page = results.slice(0, limit)
-    const left = await Promise.all(page.map(async row => departure(row, await emailRestrictions(db, await readerHash(platform, row.email), row.email))))
+    const left = await Promise.all(page.map(async row => departure(row, await emailRestrictions(db, email => readerHash(platform, email), row.email))))
     return { result: { left, more: results.length > limit, cursor: page.length ? mark(page.at(-1)!) : args.cursor ?? null, as_of: iso(ctx.now()) } }
   },
 })

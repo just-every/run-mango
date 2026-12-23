@@ -2,8 +2,9 @@ import { sha256, ulid } from '@/core/shared/ids';
 import { recordActivity } from '@/core/features/auth/activity-record';
 import { settleSignupFailure } from './confirmation-resume';
 import { canonicalEmail } from './identity';
+import { domainSpellings } from './import-address';
 import { ownStopSql } from './public-resubscribe-policy';
-import { emailRestrictions } from './reader-standing';
+import { emailRestrictions, stopSpellings } from './reader-standing';
 import { admitSignup } from './signup-admission';
 import { signupCapacity } from './signup-capacity';
 import type { createAudienceRepository } from './repository';
@@ -61,10 +62,12 @@ export function createAddressChanges(db: D1Database, repository: Repository, too
   async function carryStop(from: string, to: string, at: number, id: string) {
     await tools.optOut({ destination: to, channel: 'email', reason: 'operator-recorded-opt-out',
       detail: 'The reader stopped mail to their earlier address. Their stop covers this one too.', occurredAt: new Date(at), stableId: `${id}_carried-stop` });
-    await db.prepare(`INSERT INTO reader_stops(destination_hash,id,asked_at,recorded_at,asked_how,recorded_by)
-      SELECT ?,?,asked_at,?,asked_how,recorded_by FROM reader_stops WHERE destination_hash=?
+    // Kept under any spelling of the earlier address, it holds for every spelling of the new one.
+    const kept = JSON.stringify(await Promise.all(stopSpellings(from).map(tools.hash)));
+    await db.batch(await Promise.all(domainSpellings(to).map(async (spelling, index) => db.prepare(`INSERT INTO reader_stops(destination_hash,id,asked_at,recorded_at,asked_how,recorded_by)
+      SELECT ?,?,asked_at,?,asked_how,recorded_by FROM reader_stops WHERE destination_hash IN (SELECT value FROM json_each(?)) ORDER BY asked_at DESC LIMIT 1
       ON CONFLICT(destination_hash) DO UPDATE SET asked_at=excluded.asked_at,recorded_at=excluded.recorded_at WHERE excluded.asked_at>reader_stops.asked_at`)
-      .bind(await tools.hash(to), `${id}_stop`, Date.now(), await tools.hash(from)).run();
+      .bind(await tools.hash(spelling), index ? `${id}_stop_${index}` : `${id}_stop`, Date.now(), kept))));
   }
 
   /** Where an open confirmation stands, from the records its sending left. */

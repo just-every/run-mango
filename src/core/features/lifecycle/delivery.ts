@@ -129,8 +129,8 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
     // run checks and prepares it afresh. Any stop, block or failed mail at either address leaves it out.
     const followOrLeaveOut = async (to: string) => {
       const { database, config } = runtime.platform, from = claimed.destination;
-      const standing = await Promise.all([from, to].map(async email =>
-        emailRestrictions(database.$client, await sha256(`${config.contactHashSalt}:${email}`), email)));
+      const standing = await Promise.all([from, to].map(address =>
+        emailRestrictions(database.$client, email => sha256(`${config.contactHashSalt}:${email}`), address)));
       if (!standing.flat().length
         && await repository.followReader({ id: claimed.id, leaseToken: claimed.leaseToken!, from, to, now: new Date() })) return;
       await repository.markSkipped(claimed.id, claimed.leaseToken!, 'destination-changed', new Date(), null, 'other');
