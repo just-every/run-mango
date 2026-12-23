@@ -107,6 +107,38 @@ async function mailchimpFilesJourney(site:Installation,cookie:string) {
   expect(await status(401)).toBe('non-subscribed');
 }
 
+/** Kit's status files: the owner's word makes confirmed readers mailable, nothing loosens a restriction, and a
+ * later export brings only what changed although Kit gives no consent time. */
+async function kitFilesJourney(site:Installation,cookie:string) {
+  const fixtures=['confirmed','unconfirmed','unsubscribed','complained','bounced','blocked'];
+  const texts=await Promise.all(fixtures.map(name=>readFile(new URL(`../audience-import/fixtures/source-b-${name}.csv`,import.meta.url),'utf8')));
+  const kit=(exportCreatedAt:string|undefined,...added:string[]):ImportInput=>{
+    const files=[...fixtures.map((name,index)=>({name:`kit-${name}.csv`,preset:'kit',csv:texts[index]})),
+      {name:'kit-everyone.csv',preset:'kit',csv:['First name,Email address,Created date and time,Status,Tags,Country,school',
+        `Ana,${email(701)},2021-03-01 10:00:00,Confirmed,"Free planner, Leaders",New Zealand,"St Mary's, Karori"`,
+        `Ben,${email(702)},2021-03-01 10:00:00,Confirmed,,Canada,`,`Cy,${email(703)},2021-03-01 10:00:00,Cancelled,,,`,`Di,${email(704)},2021-03-01 10:00:00,Paused,,,`,...added].join('\n')}];
+    return {files,consent:{...consentEvidence,destinationJurisdiction:'New Zealand, Australia',consentText:'',consentVersion:''},attestations:[files[0],files[6]].map(file=>({nonce:crypto.randomUUID(),sourceKey:'kit:'+file.name,
+      typedSource:'Kit — '+file.name,exportCreatedAt,answers:{brand:'yes',category:'yes',frequency:'yes',jurisdiction:'yes',wording:'yes',notPurchased:'yes'}}))};
+  };
+  const preview=async(input:ImportInput)=>json(await site.call('/api/audience/import-preview',{method:'POST',cookie,body:input}),200);
+  const subscribed=(review:any)=>review.rows.filter((row:any)=>row.status==='subscribed').map((row:any)=>row.email).sort();
+  // Only files that hold confirmed people ask for the owner's word, and it needs the time of the export.
+  const unanswered=await preview({...kit(undefined),attestations:undefined});
+  expect(unanswered.attestationSources.map((source:any)=>source.sourceName)).toEqual(['Kit — kit-confirmed.csv','Kit — kit-everyone.csv']);
+  expect(subscribed(unanswered)).toEqual([]);expect(subscribed(await preview(kit(undefined)))).toEqual([]);
+  const first=await apply(site,cookie,kit(new Date(Date.now()-86400000).toISOString()));
+  expect(first.preview.counts).toMatchObject({input:10,created:10,rejected:0,unsubscribed:2,suppressed:3});
+  const status=Object.fromEntries((await site.rows("SELECT email,email_status FROM contacts WHERE email LIKE 'export-%' OR email LIKE 'synthetic-mango-70%'") as any[]).map(row=>[row.email,row.email_status]));
+  const kitPerson=(name:string)=>status[`export-${name}`+'@'+'example.test'];
+  expect(fixtures.map(kitPerson)).toEqual(['subscribed','pending','unsubscribed','suppressed','suppressed','suppressed']);
+  expect([701,702,703,704].map(n=>status[email(n)])).toEqual(['subscribed','non-subscribed','unsubscribed','non-subscribed']);
+  const [profile]=await site.rows(`SELECT detail FROM contact_history JOIN contacts ON contacts.id=contact_history.contact_id WHERE kind='incumbent-profile' AND email='${email(701)}'`) as any[];
+  expect(JSON.parse(profile.detail)).toMatchObject({tags:['Free planner','Leaders'],fields:{school:"St Mary's, Karori",'created date and time':'2021-03-01 10:00:00'}});
+  expect(await site.rows(`SELECT entity_id FROM lifecycle_audit_entries WHERE operation_key LIKE 'kit-import-completed:%'`)).toEqual([{entity_id:first.job.id}]);
+  const later=await apply(site,cookie,kit(new Date(Date.now()-3600000).toISOString(),`Eve,${email(705)},2026-10-01 10:00:00,Confirmed,,,`));
+  expect(later.preview.counts).toMatchObject({created:1,updated:0,rejected:0,unchanged:10});
+}
+
 /** Real CSV doors: canonical update, stable replay, per-row consent, restrictions and undo. */
 export async function csvRulesJourney(page:Page,info:TestInfo) {
   const edge=await providerEdge(),site=await installation(edge,eventSigner(),{sms:true});
@@ -219,5 +251,6 @@ export async function csvRulesJourney(page:Page,info:TestInfo) {
     await record('csv-rules-probe.json',{canonicalId:original.contact.id,updateCounts:update.preview.counts,rerunJob:retried.job.id,undo:undone.job.state,consentCounts:consent.preview.counts,restrictions:outcomes,restrictionUndo:'undone',handoffs:0});
     await mailchimpFilesJourney(site,cookie);
     await restrictionSignals(site,cookie);
+    await kitFilesJourney(site,cookie);
   } finally {await site.runtime.close();await edge.close();}
 }

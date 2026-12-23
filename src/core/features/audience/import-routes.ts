@@ -4,6 +4,7 @@ import {sourceExtrasSchema} from '../move-in/source-extras';
 import {sourcePresets} from '../move-in/csv-sources';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import {isMailchimpPreset,mailchimpLabels} from '../move-in/mailchimp-contacts';
+import {kitPreset} from '../move-in/kit-contacts';
 import {attestationsSchema} from '../move-in/incumbent-policy';
 import {readSignupRefusals} from './signup-refusals';
 import { loadSignupSettings, saveSignupSettings, signupEmbed, signupSettingsSchema } from './signup-settings';
@@ -43,6 +44,10 @@ export function createAudienceImportRoutes(platform: Platform) {
         id, status, label: mailchimpLabels[id],
         description: 'One file of Mailchimp\'s audience export. Tags, groups and audience fields stay on each contact. '
           + (id === 'mailchimp-subscribed' ? 'Subscribed people need your source attestation.' : 'Nobody in this file can be mailed.'),
+      };
+      if (id === kitPreset) return {
+        id, status, label: 'Kit (ConvertKit) subscriber export',
+        description: 'Any file of Kit\'s subscriber export. Its Status column decides who can be mailed; without that column nobody can. Tags and other columns stay on each contact. Confirmed people need your source attestation and the time you exported the file.',
       };
       return {id,status,label:id==='klaviyo'?'Klaviyo API export':sourcePresets[id]?`${sourcePresets[id]} CSV export`:id==='mango'?'Mango audience export':id.replace('csv-','CSV: '),description:sourcePresets[id]?'Original source statuses and attributes are retained. Active rows need your source attestation; every opt-out and suppression stays restricted.':id==='mango'?'Lossless Mango consent ledger':'Choose the status this CSV represents. Preview import then shows how its columns map, and you can change them. Restrictive row statuses always take precedence.'};
     }),

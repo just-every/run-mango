@@ -1,11 +1,12 @@
 import {brevoContactRow,brevoSourceNames,isBrevoPreset} from './brevo-contacts';
 import {isMailchimpPreset,mailchimpContactRow,mailchimpSourceNames} from './mailchimp-contacts';
+import {kitContactRow,kitHoldsConfirmed,kitPreset} from './kit-contacts';
 import type {ImportInput} from '../audience/import-types';
 import {sha256} from '@/core/shared/ids';
 import {planAttestations,type PlannedAttestation} from './incumbent-attestation';
 import type {AttestationScope} from './incumbent-policy';
 import {klaviyoListPreset,klaviyoListRow} from './klaviyo-list';
-export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo',[klaviyoListPreset]:'Klaviyo'};
+export const sourcePresets:Record<string,string>={beehiiv:'beehiiv',omnisend:'Omnisend',customerio:'Customer.io',activecampaign:'ActiveCampaign',klaviyo:'Klaviyo',[klaviyoListPreset]:'Klaviyo',[kitPreset]:'Kit'};
 const key=(s:string)=>s.toLowerCase().replace(/[\s_-]/g,'');
 Object.assign(sourcePresets,brevoSourceNames,mailchimpSourceNames);
 /** Files that can only restrict: nothing in them needs a consent attestation. */
@@ -13,7 +14,7 @@ const restrictiveOnly=new Set(['brevo-blocklisted','mailchimp-unsubscribed','mai
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export const heldConsent=(preset:string)=>Object.hasOwn(sourcePresets,preset)&&!restrictiveOnly.has(preset);
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
-  const files=input.files.filter(f=>heldConsent(f.preset));
+  const files=input.files.filter(f=>heldConsent(f.preset)&&(f.preset!==kitPreset||kitHoldsConfirmed(f.csv)));
   if(!files.length)return [];
   const digest=await sha256(JSON.stringify(files.map(f=>({name:f.name,preset:f.preset,csv:f.csv}))));
   return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);
@@ -31,6 +32,7 @@ const list=(value:string|undefined)=>{if(!value)return [];const parsed=value.tri
 /** Explicit source facts only. Missing and unfamiliar states never imply permission. */
 export function csvSourceRow(preset:string,raw:Record<string,string>,mapped:Record<string,string>) {
   if(preset===klaviyoListPreset)return klaviyoListRow(raw,mapped);
+  if(preset===kitPreset)return kitContactRow(raw,mapped);
   const fields=Object.fromEntries(Object.entries(raw).map(([name,value])=>[key(name),value]));
   if (isBrevoPreset(preset)) return brevoContactRow(preset,raw,mapped);
   const get=(...names:string[])=>names.map(n=>fields[key(n)]).find(v=>v?.trim())??'';

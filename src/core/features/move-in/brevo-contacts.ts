@@ -1,6 +1,6 @@
 import { csvRowError, csvRows, type CsvRecord } from '../audience/csv';
 import type { ImportInput } from '../audience/import-types';
-import { isMailchimpPreset } from './mailchimp-contacts';
+import { isListExport } from './kit-contacts';
 
 // Brevo's Email campaigns subscriptions filter supplies the state for each
 // export. A blocklist may contain opt-outs, complaints or hard bounces.
@@ -47,9 +47,9 @@ export function brevoColumnCanMap(field: string) {
   return ['first_name', 'last_name', 'country'].includes(field) || field.startsWith('property:');
 }
 
-const replays = (preset: string) => isBrevoPreset(preset) || isMailchimpPreset(preset);
+const replays = (preset: string) => isBrevoPreset(preset) || isListExport(preset);
 
-/** Use the effective mapping and answers to find an existing Brevo or Mailchimp job even
+/** Use the effective mapping and answers to find an existing Brevo, Mailchimp or Kit job even
  * when reopening the import form has assigned a new attestation nonce. */
 export function sourceReplayInput(
   input: ImportInput,

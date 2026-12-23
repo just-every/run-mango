@@ -4,6 +4,7 @@ import { recordActivity } from '@/core/features/auth/activity-record';
 export const importCompletionKeys: Record<string, string> = {
   'brevo-subscribed-incumbent.v1': 'brevo-import-completed:',
   'mailchimp-subscribed-incumbent.v1': 'mailchimp-import-completed:',
+  'kit-incumbent.v1': 'kit-import-completed:',
   'beehiiv-incumbent.v1': 'beehiiv-import-completed:',
   'omnisend-incumbent.v1': 'omnisend-import-completed:',
   'customerio-incumbent.v1': 'customerio-import-completed:',
