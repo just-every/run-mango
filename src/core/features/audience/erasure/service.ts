@@ -227,7 +227,7 @@ export function createContactErasure(db:D1Database,salt:string,buckets:Record<st
       }
       const cleanup=await invalidateTransfers(db,transfer,reference);
       if(!cleanup.complete){await progress(cleanup.statements);return receipt((await read(reference))!);}
-      // An agent's saved answers link to a contact by its ID and hold no address. A repeated call then answers subject_erased.
+      // An agent's saved answer about this contact links to its ID. A repeated call then answers subject_erased.
       const done=Date.now(),statements:D1PreparedStatement[]=heldCallErasure(db,scope.ids,done);
       for(const id of scope.ids)statements.push(...await transfer.service.erasureStatements('contacts',{id}),db.prepare('DELETE FROM contacts WHERE id=?').bind(id));
       counts.contacts=Number((await db.prepare('SELECT count(*) AS n FROM contacts WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(scope.ids)).first<{n:number}>())!.n);

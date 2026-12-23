@@ -4,6 +4,8 @@ import type {ErasureScope} from './types';
 export type ErasureTable={table:string;where?:(s:ErasureScope)=>{sql:string;params:unknown[]};literal?:boolean;mode?:'audit'|'recipient'|'redact'|'contact-data'|'invalidate-campaign'|'invalidate-recipient';
   /** A restriction erasure keeps: the assignments that detach each selected row instead of deleting it. */
   retain?:string;
+  /** The one column a redaction changes, where another must stay as it is. */
+  only?:string;
   /** Why a table that names no contact is kept whole. Erasure steps past it without reading its rows. */
   kept?:string};
 /** A restriction erasure keeps holds no free text (CONT-013): its reason or cause stays only when it is
@@ -155,4 +157,10 @@ export const contactErasureTables:ErasureTable[]=[
   // counts and the owner's answers, whose words are redacted.
   ...['agent_import_plan_chunks','agent_import_plan_contacts'].map(table=>({table,where:(s:ErasureScope)=>set('fingerprint',s.plans)})),
   {table:'agent_import_plans',literal:true,where:s=>set('fingerprint',s.plans)},
+  // Saved blocks and the copies placed in emails hold what the owner wrote, which can name a person.
+  ...['reusable_email_blocks','reusable_email_block_placements'].map(table=>({table,literal:true,mode:'redact' as const})),
+  // Another application's segment keeps its own copy of the name. It must stay unique, so it is replaced whole.
+  {table:'integration_segments',literal:true,retain:"name='[erased] '||segment_id"},
+  // A saved answer repeats what the call named, such as a draft's name. The agent's own key stays, or a repeat would run again.
+  {table:'agent_door_calls',literal:true,mode:'redact',only:'outcome'},
 ];
