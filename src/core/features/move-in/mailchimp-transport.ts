@@ -4,7 +4,9 @@ export type MailchimpOptions = {dataCenter:string; audienceId:string; apiKey:str
 export type MailchimpMember = {id:string; email_address:string; status:string; last_changed?:string};
 
 const pageSize = 1000, maxPages = 250, maxBytes = 64_000_000, pageBytes = 1_000_000;
-const failed = () => new Error('Mailchimp request could not be completed.');
+/** closed: Mailchimp itself says that this key or audience is gone. Any other failure can pass. */
+export class MailchimpFailure extends Error { constructor(readonly closed = false) { super('Mailchimp request could not be completed.'); } }
+const failed = () => new MailchimpFailure();
 const hash = (email:string) => createHash('md5').update(email.toLowerCase()).digest('hex');
 const validEmail = (value:unknown):value is string => typeof value === 'string' && value.length <= 320 && /^[^\s@]+@[^\s@]+$/.test(value);
 
@@ -37,7 +39,7 @@ async function request(url:string, apiKey:string, method:'GET'|'PATCH', remainin
         headers:{Authorization:`Bearer ${apiKey}`,Accept:'application/json',...(method === 'PATCH' ? {'Content-Type':'application/json'} : {})},
         ...(method === 'PATCH' ? {body:JSON.stringify({status:'unsubscribed'})} : {})});
       if (method === 'PATCH' && response.status === 404) { void response.body?.cancel().catch(() => {}); return {value:null,size:0,notFound:true}; }
-      if (!response.ok || !response.body) { void response.body?.cancel().catch(() => {}); throw failed(); }
+      if (!response.ok || !response.body) { void response.body?.cancel().catch(() => {}); throw new MailchimpFailure([401,403,404,410].includes(response.status)); }
       reader = response.body.getReader();
       const chunks:Uint8Array[] = []; let size = 0;
       while (true) {
@@ -53,7 +55,7 @@ async function request(url:string, apiKey:string, method:'GET'|'PATCH', remainin
       if (text.includes(apiKey)) throw failed();
       return {value:JSON.parse(text) as unknown,size};
     })()]);
-  } catch { throw failed(); }
+  } catch (error) { throw error instanceof MailchimpFailure ? error : failed(); }
   finally { clearTimeout(timeout); if (controller.signal.aborted) void reader?.cancel().catch(() => {}); }
 }
 

@@ -4,13 +4,14 @@ import type {AuthVariables} from '@/core/features/auth/routes';
 import {activityStatement} from '@/core/features/auth/activity-record';
 import {sha256} from '@/core/shared/ids';
 import {restrictionConnections,restrictionConnectionSchema,sealRestrictionKey} from './restriction-connections';
-import {readMailchimpMembers} from './mailchimp-transport';
+import {MailchimpFailure,readMailchimpMembers} from './mailchimp-transport';
 
 export function restrictionRoutes(platform:Platform,synchronize:()=>Promise<unknown>) {
   const routes=new Hono<{Variables:AuthVariables}>(),db=platform.database.$client;
-  const readable=async(id:string)=>{
-    try {const connection=(await restrictionConnections(platform)).find(item=>item.id===id);if(!connection)return false;await readMailchimpMembers(connection);return true;}
-    catch{return false;}
+  /** Why the connection cannot end yet, or nothing once this key or audience is gone for good. */
+  const stillOpen=async(id:string)=>{
+    try {const connection=(await restrictionConnections(platform)).find(item=>item.id===id);if(!connection)return;await readMailchimpMembers(connection);return 'incumbent_still_readable';}
+    catch(error){return error instanceof MailchimpFailure&&!error.closed?'incumbent_unclear':undefined;}
   };
   routes.get('/settings/incumbent-restrictions',async context=>context.json({connections:(await db.prepare(
     'SELECT id,data_center AS dataCenter,audience_id AS audienceId,connected_at AS connectedAt,last_success_at AS lastSuccessAt,last_error AS lastError FROM incumbent_restriction_connections ORDER BY connected_at').all()).results}));
@@ -39,8 +40,8 @@ export function restrictionRoutes(platform:Platform,synchronize:()=>Promise<unkn
     if(context.get('operator').role!=='owner')return context.json({error:'owner_required'},403);
     const id=context.req.param('id'),withoutSync=context.req.query('withoutSync')==='true';
     // A closed account or a revoked key can never synchronize again, so the owner may end the connection without it.
-    // While Mailchimp still answers, opt-outs can wait there that Mango has not recorded, so it is read to the end.
-    if(withoutSync){if(await readable(id))return context.json({error:'incumbent_still_readable'},409);}
+    // While Mailchimp still answers, or only fails for a moment, opt-outs can wait there that Mango has not recorded, so it is read to the end.
+    if(withoutSync){const error=await stillOpen(id);if(error)return context.json({error},409);}
     else try {await synchronize();}catch{return context.json({error:'pending_restrictions'},409);}
     await db.batch([db.prepare('DELETE FROM incumbent_restriction_receipts WHERE connection_id=?').bind(id),
       db.prepare('DELETE FROM incumbent_restriction_connections WHERE id=?').bind(id),
