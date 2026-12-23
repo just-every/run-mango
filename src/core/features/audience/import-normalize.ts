@@ -18,6 +18,8 @@ export type NormalizedImportRow = {
   values: Record<string, string>; propertyColumns?:Record<string,string>; ledger?: AudienceSnapshot;
   sourceExtras?:SourceExtras;
   sourceAttestation?:PlannedAttestation;
+  /** Subscribed in Mango now, and no longer once this import is applied, though the person did not opt out. */
+  stopsMail?:boolean;
   incumbent?: {id:string;evidenceAt:number;timeQuality:string;source:string;facts:Record<string,string>};
   /** The channels the source itself says this person unsubscribed from, also when a stricter block decides the status. */
   optedOut?: Array<'email'|'sms'>;

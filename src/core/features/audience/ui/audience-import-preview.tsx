@@ -48,6 +48,7 @@ export function AudienceImportPreview({ preview, isCurrent }: { preview: ImportP
           </div>
         </div>
         {!isCurrent ? <p className="unsaved-notice" role="status">This preview is out of date. Review the changed fields again before starting the import.</p> : null}
+        {preview.stopsMail ? <p className="notice-warning" role="alert"><strong>{count(preview.stopsMail)}</strong> {preview.stopsMail === 1 ? 'person who gets' : 'people who get'} your emails now would stop getting them. If you do not want that, check the consent answers and the export time, which is in UTC, and preview again before you start.</p> : null}
         {preview.warnings.length ? (
           <div className="audience-import-warnings notice-warning" role="status" aria-label="Import warnings">
             <p className="eyebrow">Review warnings</p>

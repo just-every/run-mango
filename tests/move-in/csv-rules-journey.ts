@@ -131,6 +131,11 @@ async function kitFilesJourney(site:Installation,cookie:string) {
   expect(await site.rows(`SELECT entity_id FROM lifecycle_audit_entries WHERE operation_key LIKE 'kit-import-completed:%'`)).toEqual([{entity_id:first.job.id}]);
   const later=await apply(site,cookie,kit(new Date(Date.now()-3600000).toISOString(),`Eve,${email(705)},2026-10-01 10:00:00,Confirmed,,,,`));
   expect(later.preview.counts).toMatchObject({created:1,updated:0,rejected:0,unchanged:10});
+  expect(later.preview.stopsMail).toBeUndefined();
+  // Local time typed where UTC belongs is still to come: the preview says who would stop getting mail, and why.
+  const early=await preview(kit(new Date(Date.now()+13*3600000).toISOString()));
+  expect(early.stopsMail).toBe(2);
+  expect(early.attestationSources.map((source:any)=>source.reason)).toEqual(['source-evidence-time-in-future','source-evidence-time-in-future']);
 }
 
 /** Real CSV doors: canonical update, stable replay, per-row consent, restrictions and undo. */

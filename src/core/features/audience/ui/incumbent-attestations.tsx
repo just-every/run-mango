@@ -20,7 +20,8 @@ export function IncumbentAttestations({sources,scope,values,onChange,disabled,ti
           <label>Type the source name to confirm: {source.sourceName}<input value={value?.typedSource??''} onChange={event=>update({typedSource:event.currentTarget.value})}/></label>
           <label>Export creation time (UTC, for rows with no recorded time)<input type="datetime-local" value={value?.exportCreatedAt?.slice(0,16)??''} onChange={event=>update({exportCreatedAt:event.currentTarget.value?event.currentTarget.value+':00Z':undefined})}/></label>
         </div>
-        <p className="quiet-caption">{source.accepted?'Attestation affirmed in the current preview.':`Preview reason: ${source.reason??'attestation-missing'}.`} Preview again after changing answers.</p>
+        <p className="quiet-caption">{source.accepted?source.reason==='source-evidence-time-in-future'?'The export creation time is later than now, so nobody is subscribed. Enter it in UTC, not local time.'
+          :source.reason==='source-export-creation-time-missing'?'Rows with no recorded time stay non-subscribed until you enter the export creation time.':'Attestation affirmed in the current preview.':`Preview reason: ${source.reason??'attestation-missing'}.`} Preview again after changing answers.</p>
       </fieldset>;
     })}
   </section>;
