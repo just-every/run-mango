@@ -187,6 +187,8 @@ export const readerStatus = (desk: () => NewsletterDesk, platform: Platform) => 
     + 'A missed issue is never sent twice. When read_online is set, give the reader that page. The answer holds no address.',
   scope: 'subscribers:read',
   readOnly: true,
+  // Topic names and issue titles can come from another application or an import.
+  untrusted: true,
   classes: ['sensitive'],
   clauses: ['CONT-004', 'CONT-006', 'SURFACE-007'],
   inputSchema: { type: 'object', properties: { email: { ...readerEmail, description: 'The reader’s address. You must already hold it. Mango never looks one up for you.' } },
