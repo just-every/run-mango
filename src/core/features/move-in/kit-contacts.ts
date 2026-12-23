@@ -33,6 +33,7 @@ export function kitContactRow(raw: Record<string, string>, mapped: Record<string
   const fields = Object.fromEntries(Object.entries(raw).filter(([name, value]) => value.trim() && !heldElsewhere.has(name)));
   return {
     status: status ?? 'non-subscribed', unknown: !status, warnings: [], smsStatus: undefined,
-    values: { ...mapped, source_status: word || 'source-status-missing', source_properties_json: JSON.stringify(fields), source_tags_json: JSON.stringify(tagNames(raw.tags ?? '')) },
+    // Kit greets by first name. A last name is a custom field there, so it stays one.
+    values: { ...mapped, last_name: '', source_status: word || 'source-status-missing', source_properties_json: JSON.stringify(fields), source_tags_json: JSON.stringify(tagNames(raw.tags ?? '')) },
   };
 }

@@ -106,9 +106,9 @@ async function kitFilesJourney(site:Installation,cookie:string) {
   const texts=await Promise.all(fixtures.map(name=>readFile(new URL(`../audience-import/fixtures/source-b-${name}.csv`,import.meta.url),'utf8')));
   const kit=(exportCreatedAt:string|undefined,...added:string[]):ImportInput=>{
     const files=[...fixtures.map((name,index)=>({name:`kit-${name}.csv`,preset:'kit',csv:texts[index]})),
-      {name:'kit-everyone.csv',preset:'kit',csv:['First name,Email address,Created date and time,Status,Tags,Country,school',
-        `Ana,${email(701)},2021-03-01 10:00:00,Confirmed,"Free planner, Leaders",New Zealand,"St Mary's, Karori"`,
-        `Ben,${email(702)},2021-03-01 10:00:00,Confirmed,,Canada,`,`Cy,${email(703)},2021-03-01 10:00:00,Cancelled,,,`,`Di,${email(704)},2021-03-01 10:00:00,Paused,,,`,...added].join('\n')}];
+      {name:'kit-everyone.csv',preset:'kit',csv:['First name,Email address,Created date and time,Status,Tags,Country,school,last_name',
+        `Ana,${email(701)},2021-03-01 10:00:00,Confirmed,"Free planner, Leaders",New Zealand,"St Mary's, Karori","Walker, Jr"`,
+        `Ben,${email(702)},2021-03-01 10:00:00,Confirmed,,Canada,,`,`Cy,${email(703)},2021-03-01 10:00:00,Cancelled,,,,`,`Di,${email(704)},2021-03-01 10:00:00,Paused,,,,`,...added].join('\n')}];
     return {files,consent:{...consentEvidence,destinationJurisdiction:'New Zealand, Australia',consentText:'',consentVersion:''},attestations:[files[0],files[6]].map(file=>({nonce:crypto.randomUUID(),sourceKey:'kit:'+file.name,
       typedSource:'Kit — '+file.name,exportCreatedAt,answers:{brand:'yes',category:'yes',frequency:'yes',jurisdiction:'yes',wording:'yes',notPurchased:'yes'}}))};
   };
@@ -125,9 +125,11 @@ async function kitFilesJourney(site:Installation,cookie:string) {
   expect(fixtures.map(kitPerson)).toEqual(['subscribed','pending','unsubscribed','suppressed','suppressed','suppressed']);
   expect([701,702,703,704].map(n=>status[email(n)])).toEqual(['subscribed','non-subscribed','unsubscribed','non-subscribed']);
   const [profile]=await site.rows(`SELECT detail FROM contact_history JOIN contacts ON contacts.id=contact_history.contact_id WHERE kind='incumbent-profile' AND email='${email(701)}'`) as any[];
-  expect(JSON.parse(profile.detail)).toMatchObject({tags:['Free planner','Leaders'],fields:{school:"St Mary's, Karori",'created date and time':'2021-03-01 10:00:00'}});
+  // Kit greets by first name, so the letters still do.
+  expect(await site.rows(`SELECT display_name FROM contacts WHERE email='${email(701)}'`)).toEqual([{display_name:'Ana'}]);
+  expect(JSON.parse(profile.detail)).toMatchObject({tags:['Free planner','Leaders'],fields:{school:"St Mary's, Karori",last_name:'Walker, Jr','created date and time':'2021-03-01 10:00:00'}});
   expect(await site.rows(`SELECT entity_id FROM lifecycle_audit_entries WHERE operation_key LIKE 'kit-import-completed:%'`)).toEqual([{entity_id:first.job.id}]);
-  const later=await apply(site,cookie,kit(new Date(Date.now()-3600000).toISOString(),`Eve,${email(705)},2026-10-01 10:00:00,Confirmed,,,`));
+  const later=await apply(site,cookie,kit(new Date(Date.now()-3600000).toISOString(),`Eve,${email(705)},2026-10-01 10:00:00,Confirmed,,,,`));
   expect(later.preview.counts).toMatchObject({created:1,updated:0,rejected:0,unchanged:10});
 }
 
