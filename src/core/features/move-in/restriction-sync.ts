@@ -1,6 +1,7 @@
 import type {Platform} from '@/core/shared/platform';
 import type {createAudienceService} from '@/core/features/audience/service';
 import {canonicalEmail} from '@/core/features/audience/identity';
+import {domainSpellings} from '@/core/features/audience/import-address';
 import {createAudienceRepository} from '@/core/features/audience/repository';
 import {sha256} from '@/core/shared/ids';
 import {restrictionConnections,type RestrictionConnection} from './restriction-connections';
@@ -21,7 +22,8 @@ async function note(platform:Platform,id:string,error:boolean,readAt=Date.now())
 export async function writeRestriction(platform:Platform,destination:string,channel:'email'|'sms') {
   if(channel!=='email')return;
   for(const connection of await restrictionConnections(platform)) {
-    try {await unsubscribeMailchimpMember(connection,destination);}
+    // Mailchimp can hold an accented domain in its other spelling. An address it does not hold changes nothing there.
+    try {for(const spelling of domainSpellings(destination))await unsubscribeMailchimpMember(connection,spelling);}
     catch {await note(platform,connection.id,true);}
   }
 }
@@ -73,7 +75,7 @@ export function createRestrictionSync(platform:Platform,audience:ReturnType<type
     for(const member of arriving.slice(0,perRead)) {
       const {destination,occurredAt,eventId}=member;
       if(member.status==='unsubscribed')await audience.recordChannelOptOut({destination,channel:'email',reason:'import-unsubscribed',occurredAt,stableId:eventId});
-      else await audience.recordProviderSuppression({destination,channel:'email',cause:'import-cleaned-or-bounced',occurredAt,providerEventId:eventId});
+      else for(const [index,spelling] of domainSpellings(destination).entries())await audience.recordProviderSuppression({destination:spelling,channel:'email',cause:'import-cleaned-or-bounced',occurredAt,providerEventId:index?`${eventId}:${index}`:eventId});
       await receipt([member]);incoming++;
     }
     // A verified fresh resubscribe may supersede a recipient opt-out locally;

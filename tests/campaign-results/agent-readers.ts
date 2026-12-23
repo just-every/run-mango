@@ -82,8 +82,8 @@ export async function answerReaders() {
     expect(await site.api('/api/contacts/address-changes/' + addressChange.id, 'POST', { allow: true })).toMatchObject({ outcome: 'moved' })
     expect(await contact(first)).toBe(survivor)
 
-    // Never again, for a reader and for a stranger. Both stay apart from "never agreed".
-    for (const email of [never, 'unknown@example.test']) expect(await act('stop_all', { email, words })).toMatchObject({ status: 'stopped', how_far: 'everything', words_kept: email === never })
+    // Never again, for a reader and for a stranger. Both stay apart from "never agreed". A mail program writes the address in brackets.
+    for (const email of [never, 'unknown@example.test']) expect(await act('stop_all', { email: `<${email}>`, words })).toMatchObject({ status: 'stopped', how_far: 'everything', words_kept: email === never })
     const since = new Date(Date.now() - 3600000).toISOString()
     const stops = await site.tool('mango.subscribers.stops', { emails: [never, 'nobody@example.test', stays], since }, read)
     expect(stops.answers).toMatchObject([{ position: 1, stop: { how_far: 'everything' } }, { position: 2, stop: null }, { position: 3, stop: null }])

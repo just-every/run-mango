@@ -1,6 +1,7 @@
 import { nativeBatch } from './native-batch'
 import { invalid, standard } from './form-record'
 import type { NewsletterDesk } from './newsletter-desk'
+import { address } from './reader-status'
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 
 /** How the reader asked. Codes only, so a call can never store the reader's own words. */
@@ -40,7 +41,7 @@ export const subscriberOptOut = (desk: () => NewsletterDesk) => defineTool({
   async run(args, ctx) {
     const { audienceService } = desk().services
     const reason = args.reason as keyof typeof asked
-    const reader = await audienceService.recordedEmailOptOut(args.email as string)
+    const reader = await audienceService.recordedEmailOptOut(await address(ctx.db, args.email))
     if (!reader) throw invalid('Pass one valid email address.')
     if (!reader.stands) {
       const now = new Date(ctx.now()), id = 'agent-opt-out:' + ctx.operationId

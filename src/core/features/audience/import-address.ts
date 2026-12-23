@@ -17,6 +17,8 @@ export function writtenAddress(value:string|undefined){
 const accented=(email:string)=>/[^\x00-\x7f]|[@.]xn--/u.test(email);
 const asciiDomain=(email:string)=>{const at=email.lastIndexOf('@')+1;try{return email.slice(0,at)+new URL(`http://${email.slice(at)}`).hostname;}catch{return email;}};
 const unicodeDomain=(email:string)=>{const at=email.lastIndexOf('@')+1;return email.slice(0,at)+(domainToUnicode(email.slice(at))||email.slice(at));};
+/** An address, and the same one with its accented domain written the other way. Both reach one mailbox, so a stop holds for both. */
+export const domainSpellings=(email:string)=>accented(email)?[...new Set([email,asciiDomain(email),unicodeDomain(asciiDomain(email))])]:[email];
 /** The cell as it was written, which is how an earlier import can have saved it. */
 const cell=(row:NormalizedImportRow)=>{try{return canonicalEmail(row.values.email);}catch{return undefined;}};
 /** Every other spelling under which Mango can hold this row's person: as the cell had it, in brackets, or with the

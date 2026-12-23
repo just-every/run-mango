@@ -4,6 +4,7 @@ import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import type { MoveOutcome } from '../audience/address-change'
 import { settleSignupFailure } from '../audience/confirmation-resume'
+import { domainSpellings } from '../audience/import-address'
 import { emailRestrictions, rejoinedSql } from '../audience/reader-standing'
 import { admitSignup, refundSignup } from '../audience/signup-admission'
 import { signupCapacity } from '../audience/signup-capacity'
@@ -75,7 +76,7 @@ export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) =>
   summary: args => ({ target: { name: 'Never write again to', email: args.email as string },
     items: [asked[args.how as Asked], 'Approving ends all marketing to every address and phone number Mango has for this reader', ...(args.asked_at ? [`Asked for at ${args.asked_at}`] : [])] }),
   async run(args, ctx) {
-    const email = address(args.email), now = ctx.now(), at = args.asked_at === undefined ? now : Date.parse(args.asked_at as string)
+    const email = await address(ctx.db, args.email), now = ctx.now(), at = args.asked_at === undefined ? now : Date.parse(args.asked_at as string)
     if (!Number.isFinite(at) || at > now + 60_000 || at < Date.UTC(2000, 0)) throw invalid('Pass asked_at as a past UTC time such as 2026-01-31T09:00:00Z.')
     const { audienceService } = desk().services, reader = await findReader(ctx, email)
     const [emails, phones] = reader ? (await ctx.db.batch<{ value: string }>([
@@ -85,7 +86,7 @@ export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) =>
     const newer = await ctx.db.prepare(`SELECT 1 FROM json_each(?1) j WHERE ${rejoinedSql('j.value', '?2')}`).bind(JSON.stringify(emails), at).first()
     await authorize(ctx, 'contact.never-write-recorded', reader?.id, { how: args.how, asked_at: at, newer_permission: Boolean(newer) })
     // The wish itself comes first, so a retry after an interruption finds it and finishes the rest.
-    await ctx.db.batch(await Promise.all(emails.map(async (value, index) => ctx.db.prepare(`INSERT INTO reader_stops(destination_hash,id,asked_at,recorded_at,asked_how,recorded_by)
+    await ctx.db.batch(await Promise.all([...new Set(emails.flatMap(domainSpellings))].map(async (value, index) => ctx.db.prepare(`INSERT INTO reader_stops(destination_hash,id,asked_at,recorded_at,asked_how,recorded_by)
       VALUES(?,?,?,?,?,?) ON CONFLICT(destination_hash) DO UPDATE SET asked_at=excluded.asked_at,recorded_at=excluded.recorded_at,asked_how=excluded.asked_how,recorded_by=excluded.recorded_by
       WHERE excluded.asked_at>reader_stops.asked_at`).bind(await readerHash(platform, value), `${ctx.operationId}_${index}`, at, now, args.how as string, ctx.agent.id))))
     if (!newer) for (const [channel, destinations] of [['email', emails], ['sms', phones]] as const) {
@@ -127,7 +128,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
     // A review keeps this summary after an erasure, with only addresses and names taken out. So the reader's own words stay off it.
     items: [asked[args.how as Asked], `Came from: ${(args.came_from as string).trim()}`, 'The person is subscribed only after pressing the link in that mail'] }),
   async run(args, ctx) {
-    const email = address(args.email), { audienceService } = desk().services, form = await signupPage(platform)
+    const email = await address(ctx.db, args.email), { audienceService } = desk().services, form = await signupPage(platform)
     const answer = (status: string, note: string, more = {}) => ({ result: { status, subscribed: status === 'already_subscribed', ...more, note, as_of: iso(ctx.now()) } })
     const reader = await findReader(ctx, email), restrictions = await emailRestrictions(ctx.db, await readerHash(platform, email), email)
     const current = await ctx.db.prepare(`SELECT c.email_status contact,a.channel_status address FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id WHERE a.email=?`)
@@ -231,8 +232,8 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => sa
     items: [`To ${args.new_email}`, asked[args.how as Asked], 'The new address is used only after its inbox confirms',
       ...await writtenLine(ctx, args, args.old_email, 'the address they move away from. Check that the message is real: after your yes, only the new inbox still has to confirm')] }),
   async run(args, ctx) {
-    const from = address(args.old_email, 'old_email'), to = address(args.new_email, 'new_email')
-    const written = args.written_from === undefined ? undefined : address(args.written_from, 'written_from')
+    const from = await address(ctx.db, args.old_email, 'old_email'), to = await address(ctx.db, args.new_email, 'new_email')
+    const written = args.written_from === undefined ? undefined : await address(ctx.db, args.written_from, 'written_from')
     const reader = await findReader(ctx, from), mail = await confirmationMail(platform)
     await authorize(ctx, 'contact.address-change-requested', reader?.id, { how: args.how, written_from_old_address: written === from })
     const description = await loadSignupDescription(platform), sender = (await loadSenderSettings(platform)).displayName
@@ -292,7 +293,7 @@ export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform
     ...(args.pause_until === undefined ? [] : [`Pause until ${args.pause_until}, when that day starts`]),
     ...await writtenLine(ctx, args, args.email, 'that address. Check that the message is real when this means more mail')] }),
   async run(args, ctx) {
-    const email = address(args.email), { audienceService } = desk().services, now = ctx.now()
+    const email = await address(ctx.db, args.email), { audienceService } = desk().services, now = ctx.now()
     const off = args.topics_off as string[] | undefined ?? [], on = args.topics_on as string[] | undefined ?? []
     const pace = args.at_most_every_days as number | undefined, asksPause = await pauseEnd(args, ctx.db, now)
     if (!off.length && !on.length && pace === undefined && asksPause === undefined) throw invalid('Pass at least one of topics_off, topics_on, at_most_every_days, pause_days and pause_until.')
@@ -310,7 +311,7 @@ export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform
       offered: page.settings.options.frequencies, note: 'The company does not offer that pace. Nothing was changed.' } }
     const paused = page.pausedUntil > now, end = asksPause ?? page.pausedUntil
     const more = on.some(topic => !page.topics.find(item => item.name === topic)!.checked) || (pace !== undefined && pace < page.frequency) || (paused && end < page.pausedUntil)
-    if (more && (args.written_from === undefined || address(args.written_from, 'written_from') !== email)) return { result: { status: 'needs_the_readers_own_message', changed: false,
+    if (more && (args.written_from === undefined || await address(ctx.db, args.written_from, 'written_from') !== email)) return { result: { status: 'needs_the_readers_own_message', changed: false,
       note: 'This would send the reader more mail, so it needs a message from that very address in written_from. Nothing was changed. The reader can also use the preference link in any issue.' } }
     await authorize(ctx, 'contact.preferences-requested', status.id, { how: args.how, more_mail: more })
     const saved = await audienceService.preferences.apply(page, { action: 'save', revision: page.contact.revision, settingsRevision: page.settings.revision,
