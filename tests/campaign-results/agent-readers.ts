@@ -102,8 +102,8 @@ export async function answerReaders() {
     expect((await status(stays)).subscription.state).toBe('subscribed')
     // An earlier import can have saved the brackets with the address. The plain one still finds that reader.
     const saved = '<bracketed@example.test>', then = Date.now() - 86400000
-    await db.batch([db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,email_status_at,created_at,updated_at) VALUES('bracketed',?,'Bracketed','subscribed','non-subscribed',?2,?2,?2)").bind(saved, then),
-      db.prepare("INSERT INTO contact_email_addresses(id,contact_id,email,channel_status,channel_status_at,created_at,updated_at) VALUES('bracketed_email','bracketed',?,'subscribed',?2,?2,?2)").bind(saved, then)])
+    await db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,email_status_at,created_at,updated_at) VALUES('bracketed',?1,'Bracketed','subscribed','non-subscribed',?2,?2,?2)").bind(saved, then).run()
+    await db.prepare("INSERT INTO contact_email_addresses(id,contact_id,email,channel_status,channel_status_at,created_at,updated_at) VALUES('bracketed_email','bracketed',?1,'subscribed',?2,?2,?2)").bind(saved, then).run()
     expect(await act('stop_all', { email: 'bracketed@example.test', words })).toMatchObject({ status: 'stopped', words_kept: true })
     expect(await status('bracketed@example.test')).toMatchObject({ subscription: { state: 'stopped' }, said_stop: { how_far: 'everything' } })
     // The stop follows the person to a new address, and nobody mails it.

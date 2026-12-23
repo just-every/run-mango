@@ -11072,7 +11072,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-readers.ts": {
-      "sha256": "cae3d74cb950a2d3da002b4446e1564966e9bc98dca817f29ffb1a4b5b0f4c46",
+      "sha256": "a40a89a9aecceda18f4a19d2b067949bc47ae00c99dd3e41615063a930c78850",
       "executable": false
     },
     "tests/campaign-results/agent-receipts.journeys.ts": {
@@ -11232,7 +11232,7 @@
       "executable": false
     },
     "tests/campaign-results/letter-products.ts": {
-      "sha256": "eb1b9e6838b620a3da8a114a41349be57745ccd3b620ebad4f3315ca6b884f15",
+      "sha256": "ff7730338108cec43026e2170ea2cc47e62e3761a26e6fe1dff6250b0a51ce4c",
       "executable": false
     },
     "tests/campaign-results/links-during-erasure.ts": {
