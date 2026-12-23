@@ -1,5 +1,5 @@
 import {proveCustomProperties} from './custom-property-journey';
-import {mailchimpEdge} from './mailchimp-edge';
+import {mailchimpEdge,mailchimpMember} from './mailchimp-edge';
 import {optOutPrecedenceJourney} from './opt-out-precedence-journey';
 import AxeBuilder from '@axe-core/playwright';
 import {openPage} from '../support/navigation';
@@ -10,9 +10,50 @@ import { test, expect } from '@playwright/test';
 import { providerEdge } from './edge';
 import { event, eventSigner } from './sendgrid-events';
 import { activityJourney } from './activity-log';
-import { installation, json, sender, availableTransport, draftCampaign, approve, dispatch, signedPost } from './harness';
+import { installation, json, sender, availableTransport, confirmedContact, draftCampaign, approve, dispatch, signedPost } from './harness';
+
+/** A Mailchimp unsubscribe under the other spelling of an accented domain stops the reader, also after they joined again.
+ * Its own installation: joining again takes the database's time, which the longer journey below leaves behind. */
+async function accentedMailchimpJourney() {
+  const incumbent = mailchimpEdge({pageSize: 2}), edge = await providerEdge({incumbent: incumbent.handle});
+  const site = await installation(edge, eventSigner(), {networkHosts: ['us24.api.mailchimp.com']});
+  try {
+    const cookie = await site.open();
+    const confirm = async (to: string, page: string) => {
+      const message = edge.sends.findLast(send => send.to === to)!;
+      const link = new RegExp(`https://\\S+/${page}/\\S+`).exec(message.body.content.find((part: any) => part.type === 'text/plain').value)![0];
+      expect((await fetch(site.local(link), {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'confirm=true'})).status).toBe(200);
+    };
+    await json(await site.call('/api/settings/sender', {method: 'PUT', cookie, body: sender}), 200);
+    await json(await site.call('/api/settings/sender/confirmation', {method: 'POST', cookie, body: {}}), 202);
+    await confirm('owner@example.test', 'sender-check');
+    await json(await site.call('/api/settings/incumbent-restrictions', {method: 'POST', cookie,
+      body: {dataCenter: incumbent.dataCenter, audienceId: incumbent.audienceId, apiKey: 'synthetic-mango-2499', consent: true}}), 201);
+    const [here, there] = ['xn--bcher-kva.example', 'b\u00fccher.example'].map(domain => ['synthetic-mango-2408', domain].join('@'));
+    const member = mailchimpMember(there, 'unsubscribed');
+    const status = async () => (await site.rows(`SELECT email_status FROM contacts WHERE email='${here}'`)).map(row => row.email_status);
+    const unsubscribeThere = async () => {
+      member.last_changed = new Date((await site.control('/_golive/clock')).now).toISOString();
+      await json(await site.call('/api/settings/incumbent-restrictions/sync', {method: 'POST', cookie}), 200);
+      expect(await status()).toEqual(['unsubscribed']);
+    };
+    await confirmedContact(site, edge, cookie, here, 'Accented garden reader');
+    incumbent.members.push(member);
+    await unsubscribeThere();
+    await availableTransport(site);
+    const asked = () => edge.sends.filter(send => send.to === here).length, before = asked();
+    const {disclosure} = await json(await site.call('/subscribe/info'), 200);
+    await json(await site.call('/subscribe', {method: 'POST', headers: {'CF-Connecting-IP': '198.51.100.61'}, body: {email: here, consent: true, disclosure}}), 202);
+    await expect.poll(asked, {timeout: 20_000}).toBe(before + 1);
+    await confirm(here, 'consent/confirm');
+    expect(await status()).toEqual(['subscribed']);
+    await unsubscribeThere();
+    expect(edge.unexpected).toEqual([]);
+  } finally {await site.runtime.close(); await edge.close();}
+}
 
 test('[CONT-014][CONT-026][CONT-025] [INT-007][INT-014][INT-011][OPER-007][CONT-004][CONT-006] scoped custom events and client sync, replayable refusals and last-moment send suppression', async ({page: browserPage}, info) => {
+  await test.step('A Mailchimp unsubscribe in either spelling of an accented domain', accentedMailchimpJourney);
   const incumbent=mailchimpEdge({pageSize:2});
   const edge = await providerEdge({incumbent:incumbent.handle}), signer = eventSigner(), site = await installation(edge, signer,{sms:true,networkHosts:['us24.api.mailchimp.com']});
   try {

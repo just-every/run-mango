@@ -11772,7 +11772,7 @@
       "executable": false
     },
     "tests/go-live/opt-out-precedence-journey.ts": {
-      "sha256": "8a982dfe71016d36957e78cb428c8e9ddb840b20c775ab8d73aab159e56899ca",
+      "sha256": "d7cddb118d47a2718d6ddb09a297ceee91d13a2a9a7b5856aa26143315a5160f",
       "executable": false
     },
     "tests/go-live/opt-out-reasons.journeys.ts": {
@@ -12044,7 +12044,7 @@
       "executable": false
     },
     "tests/go-live/sync-integrations.journeys.ts": {
-      "sha256": "1779b3797d8bf571c911f21efe2428cead3f75b27ea84636867c93909a29f48c",
+      "sha256": "520caa8338de7630d74a6ffd46cba7eb5348598920d1d79c5a5a38f517beac19",
       "executable": false
     },
     "tests/go-live/template-conversion.ts": {

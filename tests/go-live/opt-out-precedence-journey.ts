@@ -90,17 +90,6 @@ export async function optOutPrecedenceJourney(site:Installation,edge:Awaited<Ret
   incumbent.members[0].status='subscribed';incumbent.members[1].status='subscribed';
   await json(await site.call('/api/settings/incumbent-restrictions/sync',{method:'POST',cookie}),200);
   expect(incumbent.members.slice(0,2).map(member=>member.status)).toEqual(['unsubscribed','unsubscribed']);
-  // Mailchimp may write an accented domain the other way. An unsubscribe there stops this reader, also when an earlier stop is still on record.
-  const [here,there]=['xn--bcher-kva.example','b\u00fccher.example'].map(domain=>['synthetic-mango-2408',domain].join('@'));
-  incumbent.members.push(mailchimpMember(there,'unsubscribed'));
-  const accented=incumbent.members.at(-1)!;
-  // The second time, the reader had joined again in between.
-  for(let time=0;time<2;time++) {
-    await confirmedContact(site,edge,cookie,here,'Accented garden reader');
-    accented.last_changed=new Date((await site.control('/_golive/clock')).now).toISOString();
-    await json(await site.call('/api/settings/incumbent-restrictions/sync',{method:'POST',cookie}),200);
-    expect(await site.rows(`SELECT email_status FROM contacts WHERE email='${here}'`)).toEqual([{email_status:'unsubscribed'}]);
-  }
   await restrictionScreens(page,info,'parallel');
   await openPage(page,site.runtime.url+'/docs/integrations#mailchimp-restrictions-during-a-parallel-run');
   for(const width of [1440,390]) {
