@@ -1,5 +1,6 @@
 import { answerFor, type AnswerEntry, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
 import { catalogInWords } from '../campaigns/catalog-notes'
+import { showMarks } from './card-text'
 import { readMoment, type SenderCheckEnd } from '../sender-verification/check-end'
 
 /** What a held request adds to its answer. Kept for one request, like the reads that wait for approval. */
@@ -62,7 +63,7 @@ async function shownLines(ctx: ToolContext, start: string) {
 /** A line whose words may change between the request and the yes, with the update of Mango or with a setting such as
  * the newsletter's zone. A held call repeats what was shown, so new words never void a yes to the same facts. */
 export const cardLines = async (ctx: ToolContext, start: string, line: string | null) =>
-  await shownLines(ctx, start) ?? (line === null ? [] : [start + line])
+  await shownLines(ctx, start) ?? (line === null ? [] : [start + showMarks(line)])
 
 /** An email's text on the card, with products from the shop in words: their names and prices are read when the page
  * opens and are not part of what a yes binds. A request held with the raw text repeats it, so its yes still counts. */
