@@ -2,6 +2,7 @@ import { canonicalJson } from '@/vendor/base/import-kit/src/d1/index';
 import type { ImportPlan } from '@/vendor/base/import-kit/src/types';
 import type { NativeRow } from './import-types';
 import type { NormalizedImportRow } from './import-normalize';
+import { ledgerTime } from './import-validation';
 import { claimPortableRestrictions, portableHash } from './portable-hashes';
 
 // An opt-out or suppression whose address no contact holds (its contact was undone, abandoned or
@@ -61,7 +62,7 @@ export function optOutLedger(value: unknown): OptOutLine | undefined {
       if (typeof row.id !== 'string' || !row.id || ids.has(row.id)) throw new Error('Invalid or duplicate ledger identity.');
       ids.add(row.id);
       if (row.destination_hash !== line.hash || !['email', 'sms'].includes(String(row.channel))) throw new Error('Opt-out is outside its ledger identity.');
-      if (['occurred_at', 'created_at', 'updated_at'].some(key => !Number.isSafeInteger(row[key]) || Number(row[key]) < 0)) throw new Error('Invalid ledger timestamp.');
+      if (['occurred_at', 'created_at', 'updated_at'].some(key => !ledgerTime(row[key]))) throw new Error('Invalid ledger timestamp.');
       const named = table === 'surviving_opt_outs' ? row.reason : row.cause;
       if (typeof named !== 'string' || !named) throw new Error('An opt-out ledger names each reason.');
       if (table === 'contact_suppressions' && (row.contact_id !== null || !(row.provider_event_id === null || typeof row.provider_event_id === 'string'))) throw new Error('Invalid contact_suppressions columns.');

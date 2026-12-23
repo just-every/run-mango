@@ -18,6 +18,8 @@ const columns:Record<string,string>= {
  consent_capture_metadata:'id,contact_id,capture_ip,confirmation_ip,created_at,updated_at',
 };
 const statuses=new Set(['subscribed','pending','non-subscribed','unsubscribed','suppressed']);
+/** A moment a date can show. Permission given on paper can be older than 1970. */
+export const ledgerTime=(value:unknown)=>Number.isSafeInteger(value)&&Math.abs(Number(value))<=8.64e15;
 export function validateLedger(snapshot:AudienceSnapshot){
  const contact=snapshot.tables.contacts[0];
  for(const [table,rows] of Object.entries(snapshot.tables)){
@@ -42,7 +44,7 @@ export function validateLedger(snapshot:AudienceSnapshot){
    if(typeof row.id!=='string'||!row.id||ids.has(row.id))throw new Error('Invalid or duplicate ledger identity.');ids.add(row.id);
    if('contact_id' in row && row.contact_id!==contact.id && !(table==='contact_suppressions'&&row.contact_id===null))throw new Error('Cross-contact ledger ownership is invalid.');
    for(const [key,value] of Object.entries(row)){
-    if(key.endsWith('_at')&&value!==null&&(!Number.isSafeInteger(value)||Number(value)<0))throw new Error('Invalid ledger timestamp.');
+    if(key.endsWith('_at')&&value!==null&&!ledgerTime(value))throw new Error('Invalid ledger timestamp.');
     if(['email_status','sms_status','channel_status'].includes(key)&&!statuses.has(String(value)))throw new Error('Unknown channel status.');
    }
   }
