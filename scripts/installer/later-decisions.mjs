@@ -9,7 +9,8 @@ import { archiveRecords } from './transfer-archive.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const stopped = ['unsubscribed', 'suppressed'];
 const wanted = ['contacts', 'contact_email_addresses', 'contact_phones', 'contact_merges', 'lifecycle_audit_entries',
-  'audience_portable_hashes', 'surviving_opt_outs', 'reader_stops', 'contact_suppressions', 'subscriber_topic_opt_outs', 'subscriber_preferences'];
+  'audience_portable_hashes', 'surviving_opt_outs', 'reader_stops', 'contact_suppressions', 'subscriber_topic_opt_outs', 'subscriber_preferences',
+  'integration_credentials'];
 
 /** Reads and authenticates a whole archive, keeping only the rows that say who left, stopped or was blocked. */
 async function decisions(path) {
@@ -71,6 +72,9 @@ async function carryStops(db, rows) {
       `ON CONFLICT(contact_id) DO UPDATE SET email_interval_days=excluded.email_interval_days,paused_until=excluded.paused_until,
         revision=excluded.revision,updated_at=excluded.updated_at WHERE excluded.updated_at>subscriber_preferences.updated_at`),
   ];
+  // A key revoked since stays revoked, or the application that held it could read and change contacts here.
+  for (const row of rows.integration_credentials) if (row.revoked_at !== null) statements.push(
+    db.prepare('UPDATE integration_credentials SET revoked_at=?1 WHERE id=?2 AND revoked_at IS NULL').bind(row.revoked_at, row.id));
   // The contact page dates a status by the row's last change.
   const changed = 'updated_at=max(updated_at,coalesce(?2,updated_at))';
   const profile = (channel, where) => `UPDATE contacts SET ${channel}_status=?1,${channel}_status_at=?2,${changed} WHERE ${where} AND ${channel}_status NOT IN ('suppressed',?1)`;

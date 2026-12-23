@@ -36,7 +36,7 @@ A backup is two things kept together: the archive and the private settings. With
 rer import --input exports/old.rer --journal exports/latest.rer --yes
 ```
 
-Mango then deletes the same people again and keeps every later unsubscribe, stop and block. People who joined after the old backup are not added, and the notes of who recorded an unsubscribe stay behind. A letter that waited in the old backup waits again, also when it has gone out since: compare with the later copy and cancel it in the restored one. The old archive still holds the deleted people, so remove it when the owner agrees. Without `--journal` it can do neither, and says so. If no later backup exists, tell the owner, and ask who asked to be deleted or to stop since that day before anything is sent.
+Mango then deletes the same people again, keeps every later unsubscribe, stop and block, and leaves revoked integration credentials revoked. People who joined after the old backup are not added, and the notes of who recorded an unsubscribe stay behind. A letter that waited in the old backup waits again, also when it has gone out since: compare with the later copy and cancel it in the restored one. The old archive still holds the deleted people, so remove it when the owner agrees. Without `--journal` it can do neither, and says so. If no later backup exists, tell the owner, and ask who asked to be deleted or to stop since that day before anything is sent.
 
 **Not in the archive.** After a restore the owner invites the team again, connects the sending account, Stripe, WooCommerce and reviews again, gives agents access again, allows link hosts again and repeats the sender check. Letters that were waiting when the backup was made wait again.
 
