@@ -11704,7 +11704,7 @@
       "executable": false
     },
     "tests/go-live/managed-mail.flow.ts": {
-      "sha256": "cc38b4ff73505a6cff2d8db38b63025180aa0b019f3a3034bd01ca4095787091",
+      "sha256": "f59abb007bb4a74372d1fbdb27a9a0b9f0c9b2a86b0a0307e85e79565ddaa775",
       "executable": false
     },
     "tests/go-live/managed-mail.journeys.ts": {
