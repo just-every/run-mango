@@ -46,6 +46,8 @@ git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -
 
 That one line installs `rer`, clones Mango and starts it. Run the same line from the same folder to start it again. The [getting-started guide](https://run-mango.com/docs/getting-started) covers local setup; the [hosting guide](https://run-mango.com/docs/hosting) explains putting it online. Add `$HOME/.local/bin` to your PATH if you installed rer there and want to run `rer` directly in a new terminal.
 
+Moving from Mailchimp or another tool? Follow the [move-in guide](https://run-mango.com/docs/moving-in) before you import anything. Your own Mango serves it at `/docs/moving-in`. It lists the files to ask for, the order of the steps and when the old tool can stop.
+
 Already in a checkout? Follow [Install from a checkout](RUN-LOCALLY.md#install-from-a-checkout) to install rer and use the pinned Node and pnpm versions. Run the following from the checkout root to choose the local owner.
 
 ```sh
@@ -185,7 +187,7 @@ Focused local authoring proof: `pnpm exec playwright test --config tests/campaig
 
 ## Newsletter audience imports
 
-Use **Audience → Import contacts** to move in from a Klaviyo list or segment CSV or a Mailchimp account ZIP. Generic CSV presets let the operator map columns and choose the source status. A subscribed filename alone never establishes consent or marketing eligibility. The [move-in guide](docs/moving-in.md) covers each export, consent review and reconciliation.
+Use **Audience → Import contacts** to move in from a Klaviyo list or segment CSV or a Mailchimp account ZIP. Generic CSV presets let the operator map columns and choose the source status. A subscribed filename alone never establishes consent or marketing eligibility. The [move-in guide](https://run-mango.com/docs/moving-in) covers each export, consent review and reconciliation.
 
 Hosted newsletter signup and embeddable capture require recorded explicit consent and an explicit confirmation POST. Signup preserves existing subscription, opt-out and suppression states through guarded database writes and rechecks them at confirmation-mail handoff; atomic database reservations enforce five network reservations per UTC hour after parsed-body and challenge validation, three confirmation reservations per destination per UTC day and fifty confirmation reservations globally per UTC hour. Signup embeds use a persisted exact-origin allowlist that starts empty. Optional Turnstile requires paired site and secret keys and validated hostname/action; its script loads after a trusted keyboard or pointer interaction and verification sends Cloudflare the challenge token and visitor IP. CSV exports retain the twelve base contact fields, any configured property columns and the versioned `__mango_csv_encoding` marker for lossless spreadsheet-safe apostrophe escaping; foreign imports without that marker retain their literal values. Named saved segments, restrictive contact merge controls and operator invitation management are included in the local newsletter surface. Segments copy rules into drafts without changing later saved/approved revisions; merge retains evidence and excludes removed identities from dispatch; operator removal revokes sessions and preserves attribution. Erasure controls remain outside the certified surface, and all privacy, consent and session guarantees remain binding.
 
