@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { waitForMailBudget } from './cost-base-mail-proof'
 import { providerEdge } from '../go-live/edge'
+import type { chosenCatalogEdge } from '../go-live/chosen-catalog-edge'
 import { event, eventSigner } from '../go-live/sendgrid-events'
 import { sender } from '../go-live/harness'
 import { agentInstallation } from './agent-installation.mjs'
@@ -24,12 +25,12 @@ export async function independentSteps(steps: [string, () => Promise<void>][]) {
   if (errors.length) throw new AggregateError(errors, 'Independent newsletter checks failed')
 }
 
-export async function newsletter(readers: string[], journey, installation = {}) {
-  const edge = await providerEdge()
+export async function newsletter(readers: string[], journey, { shop, ...installation }: { shop?: ReturnType<typeof chosenCatalogEdge>; [option: string]: unknown } = {}) {
+  const edge = await providerEdge(shop && { commerce: request => shop.commerce(request), links: shop.links })
   let site
   try {
     const signer = eventSigner()
-    site = await agentInstallation(edge, signer, installation)
+    site = await agentInstallation(edge, signer, { shop: !!shop, ...installation })
     const { api, tool, request } = site
     const confirm = async (pattern: RegExp) => {
       const text = edge.sends.at(-1)!.body.content.find(part => part.type === 'text/plain').value

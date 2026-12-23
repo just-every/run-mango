@@ -3,6 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { sender } from '../go-live/harness'
 import { commit, error, fresh, newsletter, schedule, sendScope, sendTime, independentSteps } from './agent-newsletter'
 import { answerReaders } from './agent-readers'
+import { letterProducts } from './letter-products'
 import { sameForEveryAddress } from './same-for-every-address'
 
 const automatic = { id: 'all', class: '*', do: 'autonomous' }
@@ -304,6 +305,10 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     await site.draft({ campaign_id: implicit.campaign_id })
     expect((await site.api('/api/campaigns/' + implicit.campaign_id + '/review')).revision.senderName).toBe('Mango Orchard')
   }, { movableClock: true })
+})
+
+test('[SURFACE-005][SEND-001] an owner reads a letter with its products from the shop where the request waits, and that form leaves', async ({}, info) => {
+  await letterProducts(info)
 })
 
 test('[SURFACE-006][SEND-001] daily limits cover competing commitments and review holds the queue until marked', async () => {
