@@ -1147,9 +1147,11 @@ Issue, form and reporting grants do not authorize these tools.
 ### Set the boundary once
 
 The paired owner verifies the sender and chooses **Flows → Delegate welcome
-sending**. Set a subscriber ceiling per series, a shared attempt ceiling per
-UTC day, a maximum price in whole USD cents per attempt, and whether clicks
-may be tracked. Check the provider terms first. Zero explicitly attests a
+sending**. Set a subscriber ceiling per series, the days one series runs, a
+shared attempt ceiling per UTC day, a maximum price in whole USD cents per
+attempt, and whether clicks may be tracked. A series runs 30 days unless the
+owner sets another number, up to 365. Changing any limit retires the running
+series, so ask for enough days and readers at the start. Check the provider terms first. Zero explicitly attests a
 no-charge route. Leave delegation off if cost is unknown. A changed provider
 connection needs a fresh owner decision. The owner controls privacy-sensitive
 open estimates separately. A native two-person approval requirement blocks
@@ -1181,7 +1183,7 @@ retrospective review.
    }
    ```
 
-   Use one to four emails. Start at zero and wait 24 to 168 whole hours
+   Use one to ten emails. Start at zero and wait 24 to 168 whole hours
    between messages. Mango generates plain text and manages the footer.
    Save the returned `revision_id` and `draft_stamp`. An edit uses a new key,
    the new draft input, the old ID as `previous_id` and its stamp. That
@@ -1241,7 +1243,10 @@ retrospective review.
    and end time. To replace a series, use `action: "retire"` first. Retirement
    is permanent. There is no automatic migration or resend of old work.
 
-Only one series can be live or paused. Its 30 days include waits. The
+Only one series can be live or paused. Its days include waits: when they are
+over it retires by itself, and readers partway through get no more of it. The
+preview gives `lifetime_days` and `complete_for_signups_before`, the last moment
+to confirm and still get every email. Activate a new draft once it has retired. The
 scheduler looks for a first newsletter signup submitted and confirmed
 through `/subscribe` or a [managed newsletter signup page](#open-a-newsletter-signup-page)
 after activation. Publishing a page and activating a series require separate

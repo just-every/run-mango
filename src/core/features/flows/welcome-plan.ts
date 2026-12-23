@@ -18,8 +18,10 @@ import { flowStarters } from './starters'
 import { welcomeSettings } from './welcome-settings'
 
 export const day = 86400000
-export const lifetime = 30 * day
+// A delegation saved without a number of days was given for 30.
+export const usualRunDays = 30
 export const windowMs = 6 * 3600000
+export const mostEmails = 10
 
 // Interpret the saved edges, never array order or a human label. Other
 // native and imported graphs remain editable but cannot run through here.
@@ -33,7 +35,7 @@ export function emails(graph: FlowGraph, footer?: string) {
   const nodes = new Map(graph.nodes.map(node => [node.id,node]))
   let node = graph.nodes.find(n => n.kind === 'trigger')
   const result = []
-  while (node && node.next.length === 1 && result.length < 4) {
+  while (node && node.next.length === 1 && result.length < mostEmails) {
     let delay = 0
     node = nodes.get(node.next[0])
     if (result.length || (customer && node?.kind === 'delay')) {
@@ -74,7 +76,7 @@ export async function welcomePlan(platform: Platform, id: string, contacts: numb
       .first<{revision_id:string;version:number;state:string;review_digest:string;ends_at:number}>(),
   ])
   const limit = settings.limits
-  const exposure = contacts * messages.length
+  const exposure = contacts * messages.length, lifetime = (limit?.runDays ?? usualRunDays) * day
   const amount = limit ? exposure * 6 * limit.usdCentsPerAttempt : null
   const digest = await digestJson([messageRendererVersion,saved.stamp,messages,sender,opens,analytics,dormancy,
     settings,contacts,clicks,lifetime,windowMs,newsletterInclusionRuleJson,platform.config.allowedLinkHosts])
@@ -90,7 +92,7 @@ export async function welcomePlan(platform: Platform, id: string, contacts: numb
   const review = { revision_id:id, max_contacts:contacts, tracking_enabled:clicks, version,
     review_digest:await digestJson([digest,version]) }
   return { saved, name:graph.data.name, messages, sender, opens, analytics, dormancy, settings, blockers, digest,
-    exposure, amount, review, provider:settings.provider, endsAt:version ? run!.ends_at : Date.now() + lifetime,
+    exposure, amount, review, lifetime, provider:settings.provider, endsAt:version ? run!.ends_at : Date.now() + lifetime,
     step:{ category:'newsletter', audience:'New confirmed newsletter signup', why:'Welcome after confirmation or prior handoff', windowMs } }
 }
 export type WelcomePlan = NonNullable<Awaited<ReturnType<typeof welcomePlan>>>

@@ -121,7 +121,7 @@ Give `emails.csv` the columns `id`, `title`, `subject` and `sent at`, then any f
 
 1. **The scheduled letter goes out from one product.** Let Kit send it and start Mango with the next one, or cancel it in Kit first. Mango cannot see or cancel a Kit broadcast.
 2. **People halfway through a sequence** finish in Kit. Stop new people entering it, but keep it running and keep the Kit plan that runs it. Imported people never enter Mango's welcome.
-3. **New readers** get Mango's [welcome series](./agents.md#manage-a-welcome-series). It starts for everyone who confirms through a Mango form or page, whichever one it was.
+3. **New readers** get Mango's [welcome series](./agents.md#manage-a-welcome-series): up to ten emails, one to seven days apart. It starts for everyone who confirms through a Mango form or page, whichever one it was. A series stops by itself after 30 days unless the owner sets more, up to 365, so ask for that before turning it on.
 4. **The free download.** The owner attaches the PDF under **Audience → Signup landing pages** as a lead magnet, or under **Audience → Hosted form and embed → Signup guide**. The page a reader sees after confirming then offers it. See [Offer a downloadable guide](./signup-and-consent.md#offer-a-downloadable-guide).
 5. **Replace every form and link.** Until then Kit keeps collecting. Mango has no live link to Kit, so before each Mango letter export every status again and import the files with the same preset and answers. New people come in, an unsubscribe made in Kit is applied, and unchanged rows are skipped. Someone who leaves through Mango must also be unsubscribed in Kit while Kit still writes to them.
 6. **Start small from the new sender**, by tag, and widen while bounces and complaints stay low.

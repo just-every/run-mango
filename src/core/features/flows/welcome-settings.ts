@@ -13,6 +13,7 @@ export const limits = z.object({
   dailyAttempts: z.number().int().min(1).max(40000),
   usdCentsPerAttempt: z.number().int().min(0).max(10000),
   allowClicks: z.boolean(),
+  runDays: z.number().int().min(1).max(365).optional(),
 }).strict()
 const settings = z.object({ expectedId: z.string().min(1).max(64), limits: limits.nullable() }).strict()
 

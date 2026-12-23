@@ -3,7 +3,7 @@ import { requestJson } from '@/core/app/client/lib/api'
 import { useResource } from '@/core/app/client/lib/use-resource'
 
 const endpoint = '/api/settings/welcome'
-type Limits = { maxContacts:number; dailyAttempts:number; usdCentsPerAttempt:number; allowClicks:boolean }
+type Limits = { maxContacts:number; dailyAttempts:number; usdCentsPerAttempt:number; allowClicks:boolean; runDays?:number }
 type Settings = { id:string; limits:Limits|null; provider?:string; current:{revision_id:string;state:string;version:number}|null }
 
 function OwnerLimits() {
@@ -30,17 +30,19 @@ function OwnerLimits() {
   return <div className="flow-editor">
     <p>{limits?'Delegated':'Disabled'} · {provider ?? 'No provider selected'}
       {current ? ' · '+current.state+' revision '+current.revision_id.slice(0,8)+' (version '+current.version+')' : ' · No active welcome'}</p>
-    <p>Allow a paired Business manager to activate one welcome series for up to 30 days.
+    <p>Allow a paired Business manager to activate one welcome series at a time. It stops by itself after the number of days you set, and readers partway through get no more of it.
       Changing limits or withdrawing permission permanently stops the current series. Mail already handed off cannot be recalled.</p>
     <form className="flow-editor" key={id} onSubmit={event=>{
       event.preventDefault()
       const values = new FormData(event.currentTarget)
       void save({maxContacts:Number(values.get('contacts')),dailyAttempts:Number(values.get('daily')),
-        usdCentsPerAttempt:Number(values.get('price')),allowClicks:values.has('clicks')})
+        usdCentsPerAttempt:Number(values.get('price')),allowClicks:values.has('clicks'),
+        runDays:Number(values.get('days'))})
     }}>
       <fieldset disabled={saving}>
         <legend>Welcome sending limits</legend>
         <label>New subscribers per series<input required type="number" min={1} max={10000} name="contacts" defaultValue={limits?.maxContacts}/></label>
+        <label>Days one series runs, waits included<input required type="number" min={1} max={365} name="days" defaultValue={limits?.runDays ?? 30}/></label>
         <label>Attempts per UTC day across all series<input required type="number" min={1} max={40000} name="daily" defaultValue={limits?.dailyAttempts}/></label>
         <label>Maximum USD cents per attempt<input required type="number" min={0} max={10000} name="price" defaultValue={limits?.usdCentsPerAttempt}/></label>
         <p>Check your provider terms. Enter zero only for a no-charge connection. Mango reserves up to six attempts per email for policy review. Leave delegation off if the cost is unknown.</p>
