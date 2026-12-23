@@ -1,10 +1,13 @@
 import { all, insist, quote, PortabilityError } from './storage.mjs';
 import { canonicalJson, base64, unbase64, utf8 } from './hash.mjs';
+import { editionSchemaGuards } from './edition-schema.mjs';
 import { schemaIdentityOf } from './schema-identity.mjs';
 import { platformTables, platformTable, identifier, matches } from './bookkeeping.mjs';
+import { installationSeals } from '../dependencies/installation-seals/declaration.mjs';
+import { sealGuardObject } from './installation-seals.mjs';
 /** Platform bookkeeping is mandatory; operator identity remains a seed choice. */
-export const excludedTables=Object.freeze([...platformTables,'oa_%','oc_%']);
-const fields=['product','excludeTables','includeTables','derivedTables','secretColumns','exportRow','importSafety','importRow','replaceableTables','requiredConfiguration','validateStaged','acceptedSchemas','buckets','extraPayloads','partBytes'];
+export const excludedTables=Object.freeze([...platformTables,'oa_%','oc_owner_claims','oc_idp_grants']);
+const fields=['product','editionSchema','installationSeals','excludeTables','includeTables','derivedTables','secretColumns','exportRow','importSafety','importRow','replaceableTables','requiredConfiguration','validateStaged','restoredStaffAdmission','acceptedSchemas','buckets','extraPayloads','partBytes'];
 const name=value=>typeof value==='string' && value.length>0 && value.length<=512 && !/[\x00-\x1f]/.test(value);
 const names=value=>Array.isArray(value) && value.every(name) && new Set(value).size===value.length;
 const record=value=>value && typeof value==='object' && !Array.isArray(value) && [Object.prototype,null].includes(Object.getPrototypeOf(value));
@@ -15,13 +18,19 @@ const safeCell=value=>{
 };
 export function policy(input) {
   insist(input && typeof input==='object' && Object.keys(input).every(k=>fields.includes(k)) && name(input.product),'invalid_policy');
+  insist(input.editionSchema===undefined || typeof input.editionSchema==='string' && /^[a-f0-9]{64}$/.test(input.editionSchema),'invalid_policy_editionSchema');
   const result={excludeTables:[],includeTables:[],derivedTables:[],secretColumns:{},importSafety:{},replaceableTables:[],requiredConfiguration:[],acceptedSchemas:{},buckets:{},extraPayloads:{},partBytes:16*1024*1024,...input};
+  if (input.installationSeals !== undefined) {
+    try { result.installationSeals = installationSeals(input.installationSeals).map(store => ({...store})); }
+    catch { throw new PortabilityError('invalid_policy_installationSeals'); }
+  }
   for(const key of ['excludeTables','includeTables','derivedTables','replaceableTables','requiredConfiguration']) insist(names(result[key]),'invalid_policy_'+key);
   for(const table of result.includeTables) if(platformTable(table)) {
     const error=new PortabilityError('platform_table:'+table);
     error.message='includeTables cannot include platform-owned table "'+table+'".';throw error;
   }
   for(const key of ['exportRow','importRow','validateStaged']) insist(result[key]===undefined || typeof result[key]==='function','invalid_policy_'+key);
+  insist(result.restoredStaffAdmission===undefined || result.restoredStaffAdmission==='seed','invalid_policy_restoredStaffAdmission');
   insist(record(result.importSafety),'invalid_policy_importSafety');
   const safety=Object.create(null);
   for(const [table,columns] of Object.entries(result.importSafety)) {
@@ -51,22 +60,43 @@ export function policy(input) {
   return {...result,excludeTables:[...excludedTables,...result.excludeTables]};
 }
 /** Platform tables are always excluded; explicit includes override only optional exclusions. */
-export const excludedTable=(table,input={})=>platformTable(table) || (!(input.includeTables??[]).includes(table) && [...excludedTables,...(input.excludeTables??[])].some(pattern=>matches(table,pattern)));
+export function excludedTable(table,input={}) {
+  if(platformTable(table))return true;
+  if((input.includeTables??[]).includes(table))return false;
+  if([...excludedTables,...(input.excludeTables??[])].some(pattern=>matches(table,pattern)))return true;
+  if(matches(table,'oc_%')) {
+    const error=new PortabilityError('identity_table_undeclared:'+table,409);
+    error.message='Table "'+table+'" shares the owner-claim prefix. Declare it in includeTables to transfer its rows or excludeTables to omit them.';
+    throw error;
+  }
+  return false;
+}
 async function archived(db,config) {
   const objects=await all(db,"SELECT name,sql,type,tbl_name FROM sqlite_master WHERE sql IS NOT NULL AND substr(lower(name),1,7) <> 'sqlite_' AND substr(lower(name),1,4) <> '_cf_' ORDER BY name");
   const kinds=await all(db,'PRAGMA table_list');
+ return archivedInventory({objects,kinds},config);
+}
+function archivedInventory({objects:input,kinds},config) {
+ const objects=[...input];
   const derived=config.derivedTables;
   const excluded=objects.filter(x=>x.type==='table' && (excludedTable(x.name,config) || (!config.includeTables.includes(x.name) &&
     derived.some(p=>x.name===p || (kinds.find(k=>k.name===x.name)?.type==='shadow' && x.name.startsWith(p+'_'))))));
   objects.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:a.type<b.type?-1:a.type>b.type?1:0);
   // Row exclusions never erase behavioral schema evidence, even for objects
   // attached to excluded tables. Only literal engine-internal names are exempt.
-  const schemaObjects=objects.filter(x=>['index','view','trigger'].includes(x.type)).map(({name,type,tbl_name,sql})=>({name,type,table:tbl_name,sql}));
+  // Installation-key write fences are installation-local schema; a restore still drops and recreates them as live triggers.
+  const schemaObjects=objects.filter(x=>['index','view','trigger'].includes(x.type)).map(({name,type,tbl_name,sql})=>({name,type,table:tbl_name,sql})).filter(object=>!sealGuardObject(object));
   return {objects,kinds,excluded,schemaObjects,entries:objects.filter(x=>x.type==='table' && !excluded.some(y=>y.name===x.name))};
 }
 // The archive schema identity alone, for databases that need not satisfy the policy.
 export async function schemaIdentity(db,config,{legacyExcludedObjects=false,tablesOnly=false}={}) {
-  const {entries,excluded,schemaObjects}=await archived(db,config);
+  return inventoryIdentity(await archived(db,config),{legacyExcludedObjects,tablesOnly});
+}
+// Build evidence and live SQLite use exactly the same policy projection.
+export function inventorySchemaIdentity(inventory,config,options) {
+  return inventoryIdentity(archivedInventory(inventory,config),options);
+}
+function inventoryIdentity({entries,excluded,schemaObjects},{legacyExcludedObjects=false,tablesOnly=false}={}) {
   // Acknowledged v1 recovery places an old backup using its historical
   // projection; acknowledged recovery of a version 2 archive without an object
   // inventory compares tables only. Current archives always retain the
@@ -75,17 +105,21 @@ export async function schemaIdentity(db,config,{legacyExcludedObjects=false,tabl
   return schemaIdentityOf(entries,objects);
 }
 export async function catalogue(db,config) {
+  const schemaGuards=await editionSchemaGuards(db,config);
   const {objects,kinds,excluded,entries,schemaObjects}=await archived(db,config);
-  const tables=[];
+  for(const entry of entries)insist(!/^CREATE\s+VIRTUAL\s+TABLE/i.test(entry.sql) && kinds.find(x=>x.name===entry.name)?.type!=='shadow','virtual_table:'+entry.name);
+  // Every request that opens the service reads this: two D1 calls, however many tables there are.
+  const listed=JSON.stringify(entries.map(entry=>entry.name)),tables=[];
+  const cells=Map.groupBy(await all(db,'SELECT t.value AS owner,c.name,c.type,c."notnull",c.pk,c.hidden FROM json_each(?) t JOIN pragma_table_xinfo(t.value) c ORDER BY t.key,c.cid',listed),c=>c.owner);
+  const references=Map.groupBy(await all(db,'SELECT t.value AS owner,f."table" FROM json_each(?) t JOIN pragma_foreign_key_list(t.value) f ORDER BY t.key,f.id,f.seq',listed),f=>f.owner);
   for(const entry of entries) {
-    insist(!/^CREATE\s+VIRTUAL\s+TABLE/i.test(entry.sql) && kinds.find(x=>x.name===entry.name)?.type!=='shadow','virtual_table:'+entry.name);
-    const columns=(await all(db,`PRAGMA table_xinfo(${quote(entry.name)})`)).map(c=>({name:c.name,type:c.type,notnull:c.notnull,pk:c.pk,hidden:c.hidden}));
+    const columns=(cells.get(entry.name)??[]).map(c=>({name:c.name,type:c.type,notnull:c.notnull,pk:c.pk,hidden:c.hidden}));
     insist(columns.every(c=>[0,2,3].includes(c.hidden) && !c.name.startsWith('rer_portability_')),'unsupported_column:'+entry.name);
     columns.forEach(c=>{if(c.hidden)c.generated=c.hidden===2?'virtual':'stored';delete c.hidden;});
     // Both archived base cells and visible staging reads must fit D1's SQL
     // limit, with room for copy names and joins.
     insist([false,true].every(encoded=>utf8(projectedColumns({columns},encoded)).length+1024+columns.length*64<=100000),'transfer_sql_limit:'+entry.name);
-    const dependencies=[...new Set((await all(db,`PRAGMA foreign_key_list(${quote(entry.name)})`)).map(ref=>objects.find(x=>x.type==='table' && identifier(x.name)===identifier(ref.table))?.name??ref.table))].sort();
+    const dependencies=[...new Set((references.get(entry.name)??[]).map(ref=>objects.find(x=>x.type==='table' && identifier(x.name)===identifier(ref.table))?.name??ref.table))].sort();
     for(const parent of dependencies) insist(!excluded.some(x=>x.name===parent),'excluded_foreign_key:'+entry.name+':'+parent);
     const rowidAlias=columns.some(c=>c.pk)?null:['rowid','_rowid_','oid'].find(alias=>!columns.some(c=>c.name.toLowerCase()===alias));
     insist(rowidAlias!==undefined,'unsupported_rowid:'+entry.name);
@@ -111,7 +145,8 @@ export async function catalogue(db,config) {
     insist(!config.secretColumns[table]?.includes(keyColumn),'reference_column_excluded');
   }
   const identity=await schemaIdentityOf(tables,schemaObjects);
-  return {identity,tables,schemaObjects,excludedTables:excluded.map(x=>x.name).sort(),triggers:objects.filter(x=>x.type==='trigger' && tables.some(t=>t.name===x.tbl_name))};
+  const keyed=new Set(kinds.filter(k=>k.wr).map(k=>k.name));
+  return {identity,tables,keyed,schemaObjects,schemaGuards,excludedTables:excluded.map(x=>x.name).sort(),triggers:objects.filter(x=>x.type==='trigger' && tables.some(t=>t.name.toLowerCase()===x.tbl_name.toLowerCase()))};
 }
 export function affinity(type) {
   const text=type.toUpperCase();

@@ -352,7 +352,7 @@ export const walk0 = async () => {
     expect((await target.call('/api/portability/exports', { method: 'POST', body: {} })).status).toBe(401);
     expect((await target.call('/api/portability/exports', { method: 'POST', cookie: target.cookie, body: {}, origin: 'https://other.example.test' })).status).toBe(403);
     await writeFile(session, target.cookie, { mode: 0o600 });
-    await command(['import', '--origin', target.origin, '--session-file', session, '--from', archive]);
+    await command(['import', '--origin', target.origin, '--session-file', session, '--yes', '--from', archive]);
     expect((await target.db.prepare('SELECT holdout_id, contact_id FROM global_holdout_contacts ORDER BY contact_id').all()).results).toEqual(holdoutMembers);
     expect(await target.db.prepare('SELECT * FROM global_holdouts').first()).toEqual(holdout);
     // Restore and erasure cannot share a running app: only restore mode can

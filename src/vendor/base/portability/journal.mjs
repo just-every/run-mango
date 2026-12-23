@@ -1,4 +1,5 @@
 import { all, statement, state, insist, quote } from './storage.mjs';
+export const sourceIdentity=async db=>(await state(db)).source_identity;
 
 // Mango uses a source-wide floor. A row hash of a portable address key would
 // remain dictionary-testable after deletion, so no row identity is retained.

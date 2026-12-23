@@ -10,6 +10,7 @@ import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fe
 import { expireAgentPlans } from '@/core/features/audience/agent-import/settle';
 import { reconcileSegmentMembership } from '@/core/features/audience/segment-membership';
 import { expireReplayCalls } from '../../vendor/base/agent-door/index.ts';
+import { expireSignInRows } from '../../vendor/base/operator-auth/index.mjs';
 
 /** Records the production Worker scheduler entry, never an HTTP read or a deployment. */
 export async function runScheduled<Environment extends {DB:D1Database; MANGO_RESTORE_MODE?:string}>(
@@ -37,6 +38,8 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
     await sendApprovalRequestMail(services.platform);
     await clearPassedAllowances(environment.DB);
+    // Once an hour: sign-ins that ended more than 30 days ago leave with their links and proofs.
+    if (new Date(controller.scheduledTime).getUTCMinutes() === 17) await withErasureWriteFence(environment.DB, () => expireSignInRows(environment.DB));
     await withErasureWriteFence(environment.DB, async () => {
       // Reward mail goes to readers, so it waits as well.
       if (!unread && !await pendingErasure(environment.DB)) await createReferralRewards(services.platform).deliverQueued();

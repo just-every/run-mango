@@ -14,7 +14,9 @@ test('[RESULT-001][CAMP-007][SURFACE-007] page approved replacements after cance
     const base = '/api/campaigns/' + campaign_id
     const read = (args = {}) => site.tool(report, { campaign_id, ...args }, scope)
     const page = async (args = {}) => {
-      const answer = await read({ history_only: true, revision_limit: 1, ...args })
+      // The door's own note says that a report can hold words from people outside the company.
+      const { _notice, ...answer } = await read({ history_only: true, revision_limit: 1, ...args })
+      expect(_notice).toContain('people outside the company')
       expect(Object.keys(answer)).toEqual(['revision_history'])
       return answer.revision_history
     }

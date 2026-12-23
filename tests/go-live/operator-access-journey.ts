@@ -14,6 +14,8 @@ export async function operatorAccessJourney() {
     await operatorProofJourney(site,site.setupSession,owner);
     console.log('Operator access: confirm teammate');
     const teammate=await confirmedInvite(site,owner,'teammate@example.test');
+    // A colleague cannot make the owner's key.
+    expect((await site.call('/auth/owner-key',{method:'POST',cookie:teammate.cookie,body:{}})).status).toBe(403);
     const invite=async(email:string)=>{
       const response=await site.call('/api/operators',{method:'POST',cookie:owner,body:{email}});
       expect(response.status).toBe(201);

@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import type { AppBindings } from '@/core/shared/platform';
@@ -9,16 +9,24 @@ import type { AuthenticatedOperator, createAuthService } from './service';
 type AuthService = ReturnType<typeof createAuthService>;
 export type AuthVariables = { operator: AuthenticatedOperator };
 
+/** Sign-in mail goes out after the answer, so an answer takes the same time for every address. */
+function afterAnswer(context: Context) {
+  try {
+    const worker = context.executionCtx;
+    return typeof worker.waitUntil === 'function' ? (work: Promise<unknown>) => worker.waitUntil(work) : undefined;
+  } catch { return undefined; } // Outside a Worker the answer waits for the mail.
+}
+
 export function createPublicAuthRoutes(service: AuthService, deployment: AppBindings) {
   const routes = new Hono();
-  routes.all('/auth/*', async context => await service.handle(context.req.raw, deployment) ?? context.notFound());
+  routes.all('/auth/*', async context => await service.handle(context.req.raw, deployment, afterAnswer(context)) ?? context.notFound());
   routes.all('/.well-known/rer-dependencies', async context => await service.handle(context.req.raw, deployment) ?? context.notFound());
   routes.all('/.well-known/rer-link/*', async context => await service.handle(context.req.raw, deployment) ?? context.notFound());
   // Legacy page links never consume credentials on GET. Base owns new links.
   routes.get('/signin/verify/:token', context => context.redirect('/signin?reason=invalid-or-expired-link', 303));
   routes.post('/api/auth/magic-link', async context => {
     const url = new URL(context.req.url); url.pathname = '/auth/magic-link';
-    return await service.handle(new Request(url, context.req.raw), deployment) ?? context.notFound();
+    return await service.handle(new Request(url, context.req.raw), deployment, afterAnswer(context)) ?? context.notFound();
   });
   return routes;
 }

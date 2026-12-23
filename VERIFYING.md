@@ -160,9 +160,9 @@ Released .46 keeps these requests. The
 was the drill for the version that added them.
 
 The whole agent door is recorded at Base commit
-`8a5c7310c9b7404551e078050b19ea5224831b74`, the door of rer 0.2.278.
+`a4492b07312521036c1ae6f57fa4bc959d7721fc`, the door of rer 0.2.282.
 `base-copies.json` lists each file that differs from it. The installed rer is
-0.2.278 and its door conformance checks the built Worker.
+0.2.282 and its door conformance checks the built Worker.
 
 ```sh
 pnpm run build

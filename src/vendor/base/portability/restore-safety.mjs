@@ -1,15 +1,16 @@
 import { all,statement,guard,quote,insist } from './storage.mjs';
-import { canonicalJson } from './hash.mjs';
+import { canonicalJson, sha256 } from './hash.mjs';
 const identifier=value=>value.replace(/[A-Z]/g,c=>c.toLowerCase());
 
 export async function excludedDependentGuards(db,targets,replaceable) {
   if(!replaceable.length)return [];
-  const tables=await all(db,"SELECT name,sql FROM sqlite_master WHERE type='table' AND sql IS NOT NULL ORDER BY name"),references=[];
+  const tables=await all(db,"SELECT name FROM sqlite_master WHERE type='table' AND sql IS NOT NULL ORDER BY name"),references=[];
   // REFERENCES is required in every FK declaration. Tables without that keyword have no
   // FKs, including D1's protected metadata tables which refuse PRAGMA inspection.
-  for(const table of tables.filter(t=>/\bREFERENCES\b/i.test(t.sql)))for(const fk of await all(db,`PRAGMA foreign_key_list(${quote(table.name)})`)) {
+  for(const fk of await all(db,`SELECT m.name AS child,f."table",f.on_delete,f.on_update FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f
+    WHERE m.type='table' AND m.sql LIKE '%REFERENCES%' ORDER BY m.name,f.id,f.seq`)) {
     const parent=tables.find(t=>identifier(t.name)===identifier(fk.table))?.name??fk.table;
-    if([fk.on_delete,fk.on_update].some(action=>['CASCADE','SET NULL','SET DEFAULT'].includes(action)))references.push({child:table.name,parent});
+    if([fk.on_delete,fk.on_update].some(action=>['CASCADE','SET NULL','SET DEFAULT'].includes(action)))references.push({child:fk.child,parent});
   }
   const affected=new Set(replaceable),protectedTables=new Map();
   let changed=true;
@@ -40,12 +41,15 @@ export async function migrationSeeded(db,names,migrations) {
  const requests=[];
  for(const name of names)requests.push({name,columns:(await all(db,`SELECT name FROM pragma_table_info(?)`,name)).map(c=>c.name)});
  // Without a usable replay no seed is vouched for, so those rows count as the installation's own.
- const expected=await migrations().then(replay=>replay.rowImages(requests,MAX_SEED_ROWS),()=>new Map()),seeded=[];
+ const replay=await migrations().catch(()=>null);
+ const hashed=Boolean(replay?.rowHashes);
+ const expected=replay?await (hashed?replay.rowHashes(requests,MAX_SEED_ROWS):replay.rowImages(requests,MAX_SEED_ROWS)):new Map(),seeded=[];
  for(const {name,columns} of requests) {
   const want=expected.get(name);
   if(!want || (await statement(db,`SELECT count(*) AS n FROM ${quote(name)}`).first()).n!==want.length)continue;
   const found=(await all(db,imageSql(name,columns))).map(r=>r.image).sort();
-  if(canonicalJson(found)===canonicalJson(want))seeded.push({name,columns,images:found});
+  const identities=hashed?(await Promise.all(found.map(sha256))).sort():found;
+  if(canonicalJson(identities)===canonicalJson(want))seeded.push({name,columns,images:found});
  }
  return seeded;
 }

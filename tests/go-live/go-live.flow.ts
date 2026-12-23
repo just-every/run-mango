@@ -575,7 +575,7 @@ export const walk2 = async () => {
     installations.push(wrong);
     const wrongSession = join(work, 'wrong-session');
     await writeFile(wrongSession, await wrong.open(), { mode: 0o600 });
-    await expect(transfer(['import', '--origin', wrong.runtime.url, '--session-file', wrongSession, '--from', archive])).rejects.toThrow();
+    await expect(transfer(['import', '--origin', wrong.runtime.url, '--session-file', wrongSession, '--yes', '--from', archive])).rejects.toThrow();
     state.wrongKey = { contacts: await wrong.count('contacts'), deliveryFacts: await wrong.count('delivery_facts'), suppressions: await wrong.count('contact_suppressions') };
     expect(state.wrongKey).toEqual({ contacts: 0, deliveryFacts: 0, suppressions: 0 });
     await wrong.runtime.close();
@@ -589,7 +589,7 @@ export const walk2 = async () => {
     const destinationSession = join(work, 'destination-session');
     await writeFile(destinationSession, destinationCookie, { mode: 0o600 });
     started = Date.now();
-    await transfer(['import', '--origin', restoring.runtime.url, '--session-file', destinationSession, '--from', archive]);
+    await transfer(['import', '--origin', restoring.runtime.url, '--session-file', destinationSession, '--yes', '--from', archive]);
     timing.importMs = Date.now() - started;
     state.duringRestore = { campaigns: (await restoring.call('/api/campaigns', { cookie: destinationCookie })).status,
       webhook: await signedPost(restoring, '/webhooks/mail/sendgrid', Buffer.from('[]'), signer.headers(Buffer.from('[]'))) };

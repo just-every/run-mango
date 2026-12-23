@@ -1,4 +1,4 @@
-import { all,statement,quote,insist } from './storage.mjs';
+import { all,statement,quote,insist,PortabilityError } from './storage.mjs';
 import { projectedColumns,encodedRow,mapRow,bindCell,writableColumns } from './catalogue.mjs';
 import { canonicalJson, utf8 } from './hash.mjs';
 import { generatedCopySQL } from './generated.mjs';
@@ -9,17 +9,21 @@ export function copyRowid(table) {
   insist(alias,'unsupported_copy_rowid:'+table.name);return quote(alias);
 }
 const keys=table=>table.columns.filter(c=>c.pk).sort((a,b)=>a.pk-b.pk);
-const order=table=>keys(table).length?keys(table).map(c=>quote(c.name)).join(','):quote(table.rowidAlias);
+// Rows leave in the order they were written, and a restore writes them back in
+// that order, because products page and break ties by rowid. A WITHOUT ROWID
+// table has no such order, only its primary key.
+const order=(table,keyed)=>keyed.has(table.name)?keys(table).map(c=>quote(c.name)).join(','):copyRowid(table);
 const sum=terms=>terms.length<2?(terms[0]??'0'):`(${sum(terms.slice(0,terms.length>>1))}+${sum(terms.slice(terms.length>>1))})`;
-export function createCopy(db,table,copy,snapshot=false) {
-  const ordering=order(table),meta=quote(sidecar(copy));
+/** `snapshot` copies the table's rows; it names the WITHOUT ROWID tables (catalogue's `keyed`). */
+export function createCopy(db,table,copy,snapshot) {
+  const ordering=snapshot && order(table,snapshot),meta=quote(sidecar(copy));
   const columns=writableColumns(table).map(c=>quote(c.name)).join(',');
   const product=table.columns.some(c=>c.generated)
     ?[db.prepare(generatedCopySQL(table,copy)),...(snapshot?[db.prepare(`INSERT INTO ${quote(copy)} SELECT ${columns} FROM ${quote(table.name)} ORDER BY ${ordering}`)]:[])]
     :[db.prepare(`CREATE TABLE ${quote(copy)} AS SELECT ${table.added?columns:'*'} FROM ${quote(table.name)} ${snapshot?'ORDER BY '+ordering:'WHERE 0'}`)];
   return [...product,
-    db.prepare(`CREATE TABLE ${meta}(rer_portability_row_order INTEGER PRIMARY KEY,rer_portability_copy_rowid INTEGER NOT NULL UNIQUE,rer_portability_source_rowid INTEGER)`),
-    ...(snapshot?[db.prepare(`INSERT INTO ${meta} SELECT ROW_NUMBER() OVER(ORDER BY ${ordering})-1,ROW_NUMBER() OVER(ORDER BY ${ordering}),${table.rowidAlias?quote(table.rowidAlias):'NULL'} FROM ${quote(table.name)}`)]:[])];
+    db.prepare(`CREATE TABLE ${meta}(rer_portability_row_order INTEGER PRIMARY KEY,rer_portability_copy_rowid INTEGER NOT NULL UNIQUE,rer_portability_source_rowid INTEGER,rer_portability_tombstone TEXT)`),
+    ...(snapshot?[db.prepare(`INSERT INTO ${meta} SELECT ROW_NUMBER() OVER(ORDER BY ${ordering})-1,ROW_NUMBER() OVER(ORDER BY ${ordering}),${table.rowidAlias?quote(table.rowidAlias):'NULL'},NULL FROM ${quote(table.name)}`)]:[])];
 }
 export async function readCopy(db,table,copy,offset,limit,encoded=false) {
   const columns=projectedColumns(table,encoded);
@@ -43,6 +47,13 @@ export async function readCopy(db,table,copy,offset,limit,encoded=false) {
   return raw.map((row,i)=>({row,meta:meta[i]}));
 }
 export async function normalizeCopy(context,table,copy) {
+  try { return await normalize(context,table,copy); }
+  catch(error) {
+    if(error instanceof PortabilityError)throw error;
+    throw new PortabilityError('copy_normalization_failed',409);
+  }
+}
+async function normalize(context,table,copy) {
   const {db,config}=context,secrets=config.secretColumns[table.name]??[];
   // Generated reads must reflect exactly the base cells a restore will receive.
   if(table.columns.some(c=>c.generated)&&secrets.length)await db.prepare(`UPDATE ${quote(copy)} SET ${secrets.map(name=>quote(name)+'=NULL').join(',')}`).run();
@@ -58,11 +69,6 @@ export async function normalizeCopy(context,table,copy) {
     }
     if(statements.length)await db.batch(statements);
   }
-  const pk=keys(table);if(!pk.length)return;
-  const normalizedOrder=pk.map(c=>'s.'+quote(c.name)).join(',')+',m.rer_portability_copy_rowid';
-  const temporary=sidecar(copy)+'_sorted';
-  await db.batch([db.prepare(`CREATE TABLE ${quote(temporary)} AS SELECT ROW_NUMBER() OVER(ORDER BY ${normalizedOrder})-1 AS rer_portability_row_order,m.rer_portability_copy_rowid,m.rer_portability_source_rowid FROM ${quote(copy)} s JOIN ${quote(sidecar(copy))} m ON s.${copyRowid(table)}=m.rer_portability_copy_rowid`),
-    db.prepare(`DROP TABLE ${quote(sidecar(copy))}`),db.prepare(`ALTER TABLE ${quote(temporary)} RENAME TO ${quote(sidecar(copy))}`)]);
 }
 export function restoreCopy(db,table,copy) {
   const columns=writableColumns(table).map(c=>quote(c.name)),names=columns.join(','),projection=table.columns.some(c=>c.generated)?columns.map(c=>'s.'+c).join(','):'s.*',meta=quote(sidecar(copy));

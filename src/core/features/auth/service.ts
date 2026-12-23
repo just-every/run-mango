@@ -5,7 +5,7 @@ import {
   createOwnerMailProofHandler,
 } from '@runeditrun/rer/modules/operator-auth';
 import type { InferSelectModel } from 'drizzle-orm';
-import { createOperatorAuth, createAuthHandler, AuthError, securityHeaders, type AuthOptions, type Operator } from '@/vendor/base/operator-auth/index.mjs';
+import { createOperatorAuth, createAuthHandler, AuthError, securityHeaders, OWNER_KEY_PATH, OWNER_KEY_SIGNIN_PATH, type AuthOptions, type Operator } from '@/vendor/base/operator-auth/index.mjs';
 // @ts-expect-error Base's shared wire parser is portable ESM without declarations.
 import { readInput, readParameters } from '@/vendor/base/operator-auth/input.mjs';
 import { createBaseMailSender } from '@/core/platform/adapters/base-mail';
@@ -16,7 +16,6 @@ import type { createAuthRepository } from './repository';
 import type { operators } from './schema';
 import { completeLocalSetup } from './setup-complete';
 import { ownerSignin } from './owner-signin';
-import { createOwnerKeyHandler, OWNER_KEY_PATH, OWNER_KEY_SIGNIN_PATH } from './owner-key.mjs';
 import { dependencyRequest, linkedIdentityResponse } from './dependencies';
 import { productAuthority, assignProductRole } from './product-roles';
 import { hasPermission, type ProductRole } from './permissions';
@@ -86,8 +85,11 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
   const ownerMailProof = createOwnerMailProofHandler(({ request, deployment }: { request: Request; deployment: AppBindings }) => ({
     db, config: authConfig(request), mailSender: mailSender(), mailProofDeployment: mailProofBindings(deployment),
   }));
-  function authOptions(request: Request, deployment?: AppBindings): AuthOptions {
-    return { db, config: authConfig(request, deployment), mailSender: mailSender(),
+  // RER's relay delivers to the owner alone, so somebody else's new sign-in address there is an owner's decision.
+  const relayed = (config.authMail?.provider ?? config.mailProvider) === 'rer';
+  function authOptions(request: Request, deployment?: AppBindings, waitUntil?: AuthOptions['waitUntil']): AuthOptions {
+    return { db, config: authConfig(request, deployment), mailSender: mailSender(), ...(waitUntil ? { waitUntil } : {}),
+      hooks: { mailReaches: ({ email }) => !config.mailOff && (!relayed || config.initialOperatorEmails.includes(email)) },
       clientIp: req => local ? new URL(req.url).hostname : req.headers.get('CF-Connecting-IP') ?? '',
       rolePolicy: async ({ actor, action, target, role }) => {
         const profile = await project(actor);
@@ -105,29 +107,26 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
       },
     };
   }
-  const core = (request: Request) => createOperatorAuth(authOptions(request));
+  const core = (request: Request, waitUntil?: AuthOptions['waitUntil']) => createOperatorAuth(authOptions(request, undefined, waitUntil));
   // The owner key (Base): the signed-in owner makes it at /auth/owner-key and signs in with it at /auth/owner-key/signin,
-  // with mail off and no rer signin link. It completes through the same one-time grant /auth/owner-signin consumes.
-  async function ownerKeyResponse(request: Request) {
-    const handler = createOwnerKeyHandler({ db, config: authConfig(request),
-      async owner(req: Request) {
-        const session = await core(req).getSession(req);
-        if (!session || session.operator.role !== 'owner' || session.operator.status !== 'active') return null;
-        return (await project(session.operator).catch(() => null))?.role === 'owner' ? session.operator.id : null;
-      },
-      signIn(req: Request, token: string) {
-        const headers = new Headers(req.headers);
-        headers.delete('content-type'); headers.delete('content-length');
-        return ownerSignin(new Request(new URL(`/auth/owner-signin?token=${token}`, req.url), { method: 'POST', headers }), db, authConfig(req));
-      } });
-    try { return await handler(request) as Response | null; }
-    catch (error) {
+  // with mail off and no rer signin link. Base knows every colleague as an owner, so the product role decides here.
+  async function ownerKeyResponse(request: Request, waitUntil?: AuthOptions['waitUntil']) {
+    const auth = core(request, waitUntil);
+    try {
+      const session = await auth.getSession(request);
+      if (session && (await project(session.operator).catch(() => null))?.role !== 'owner') {
+        const headers = new Headers(request.headers);
+        headers.delete('Cookie');
+        return await auth.ownerKey(new Request(request, { headers }));
+      }
+      return await auth.ownerKey(request);
+    } catch (error) {
       if (error instanceof AuthError) return Response.json({ error: error.code }, { status: error.status, headers: securityHeaders() });
       throw error;
     }
   }
   return {
-    async handle(request: Request, deployment: AppBindings) {
+    async handle(request: Request, deployment: AppBindings, waitUntil?: AuthOptions['waitUntil']) {
       const { pathname } = new URL(request.url);
       if (pathname === '/auth/environment') return Response.json({ local });
       // Administrative APIs are mediated by Mango's operator policy.
@@ -154,10 +153,10 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
         if (local && normalized.method === 'POST' && normalized.headers.get('Content-Type')?.split(';')[0] === 'application/json') {
           return createAuthHandler(core(normalized))(normalized);
         }
-        return ownerSignin(normalized, db, authConfig(normalized));
+        return ownerSignin(normalized, db, authConfig(normalized), core(normalized));
       }
-      if (pathname === OWNER_KEY_PATH || pathname === OWNER_KEY_SIGNIN_PATH) return (await ownerKeyResponse(normalized))!;
-      const auth = core(normalized);
+      if (pathname === OWNER_KEY_PATH || pathname === OWNER_KEY_SIGNIN_PATH) return (await ownerKeyResponse(normalized, waitUntil))!;
+      const auth = core(normalized, waitUntil);
       const nativeMagicLink = pathname === '/auth/magic-link'
         && request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/x-www-form-urlencoded';
       const response = nativeMagicLink && request.method === 'POST'

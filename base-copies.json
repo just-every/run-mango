@@ -2701,7 +2701,7 @@
     {
       "path": "src/vendor/base/agent-access-revocation/index.ts",
       "originPath": "modules/agent-access-revocation/index.ts",
-      "revision": "8a5c7310c9b7404551e078050b19ea5224831b74",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/agent-access-revocation/index.ts": "7150c3ecb1760ed98c232aa754866849a85aacd05e5c55fbe941c9e5bb9f779c"
       },
@@ -2715,7 +2715,7 @@
     {
       "path": "src/vendor/base/agent-access-revocation/schema.sql",
       "originPath": "modules/agent-access-revocation/schema.sql",
-      "revision": "8a5c7310c9b7404551e078050b19ea5224831b74",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/agent-access-revocation/schema.sql": "7f2df3cef0a5fe965b88a53c9a89787152f42ae1895d057062c9ef5b939674fe"
       },
@@ -2729,21 +2729,22 @@
     {
       "path": "src/vendor/base/agent-door",
       "originPath": "modules/agent-door",
-      "revision": "8a5c7310c9b7404551e078050b19ea5224831b74",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/agent-door/activity.ts": "24dc580cdfb1497fb521c4b42b35af704e87df86d3dd9b934033de50cfcfc3f8",
+        "src/vendor/base/agent-door/activity.ts": "6ed0b68bc526fe48bd424169e5778bdec8ed103299ff350da5ba30f012920f13",
         "src/vendor/base/agent-door/admission.ts": "8b368c747dbc8e3b9a5aff2463b2958fc5aca72b3fab1f25362a6fd9357cdce4",
-        "src/vendor/base/agent-door/ADOPTING.md": "1c89d1f521f07ce8db32f8519f08ff43a5daf81c7e740faf380cde9276f3321c",
+        "src/vendor/base/agent-door/ADOPTING.md": "60157ea491f2258b595d027adb7dc1288ed2157ffec27814715757d1a38049a4",
         "src/vendor/base/agent-door/answers.ts": "316cbfa9df60306d8628b6d26a7c6ccd9e05d695f12b47c7c49bab1b2e70c903",
-        "src/vendor/base/agent-door/approval-execution.ts": "c82eba4bd16e816bac27083c4cd605629ecc8591fc79d59d13e61609ffe42202",
-        "src/vendor/base/agent-door/approval-stages.ts": "70dfe1653eb920558787b9401407c917e457e3b9706d01b9a46db9a509d340d8",
-        "src/vendor/base/agent-door/approvals.ts": "544bbea0a04b6d81876e3d052ef0b8e1e1ac0f0be7166b613383c7691e5ba734",
-        "src/vendor/base/agent-door/arguments.ts": "993b674f976b8cb42f8dc8aa5a65fcfe2a4e492a45581dd59058db97f2f99707",
-        "src/vendor/base/agent-door/audit.ts": "c4aee729e0e1b18ce005f6e888e4792f7129d42029b87d51281acd2e9e04993c",
+        "src/vendor/base/agent-door/approval-execution.ts": "b006e4bd9390d8f43f82afe03b541e6d536000f434e0eaea42c6d4b02d5d1f40",
+        "src/vendor/base/agent-door/approval-stages.ts": "0036e604fa0f69bef36a3ecc77f46a12eb062655f61e22b57e897d66cdc7be61",
+        "src/vendor/base/agent-door/approvals.ts": "802665a8e809386b62e43c4475e6cac12ba5eefc96e04ff47c0c82de8e0aeaa5",
+        "src/vendor/base/agent-door/arguments.ts": "d4d58925acef7a609756c3d3633717abf98c6b4b29370833db1d738e94a5b02b",
+        "src/vendor/base/agent-door/audit.ts": "d6583232cb23231125271c5eec9e30c2c17b45aaa27ba51fb79d880002404c82",
         "src/vendor/base/agent-door/bearer-lifetime.ts": "c26700940c2082817cfd02069754420d3290baec29384cbb3bcc8352c35d411c",
+        "src/vendor/base/agent-door/body.ts": "50adc1dd63d015940bedddfd327789695953b1810fe196336038e194d7d21f4b",
         "src/vendor/base/agent-door/business-pull.ts": "93e217ada5ed5cc0dbf4c13a3b3f8f861f3aa8be7e50705b64ce4a33bcdc8ac9",
         "src/vendor/base/agent-door/business-state.ts": "fdce33b3b16e60856bde4089a9924d6df6c8ce864d48227c04b695764041a18a",
-        "src/vendor/base/agent-door/business-today.ts": "685d2adeb352a250cb7a760064cd5f1c3a98faa14a67dca3603d5dbf9bfadc23",
+        "src/vendor/base/agent-door/business-today.ts": "8338a37233f31bd60354ea8503a892fee85563c02cdfca4db12aed0c100a73f1",
         "src/vendor/base/agent-door/capabilities.d.mts": "af9a1d9f81a15df8caef2ab257c24b031dab60690984df557b9b82022888f339",
         "src/vendor/base/agent-door/capabilities.mjs": "91b2e22470c325bf5ecf0aa8ef9c4e36f05069407101207ca0e5f0c2fa083695",
         "src/vendor/base/agent-door/CLAUSES.md": "f53dbb19afc704f370fdd0217287e5f624b03834bb4f8254d5a1c0fff1df779c",
@@ -2792,31 +2793,40 @@
         "src/vendor/base/agent-door/counting.ts": "64abb4a95f9e70068e8d9916dc650352fdf4d78d3bba654051d1d4fe29f34df5",
         "src/vendor/base/agent-door/credentials.ts": "9820cc22723fdf229de8328cb34d4412db726b14ce76ac19efeb70cddc71861d",
         "src/vendor/base/agent-door/erasure.ts": "fc52530c1b265f28b2202b5e81110fefb128222453407256235dbd6914e2b718",
-        "src/vendor/base/agent-door/errors.ts": "39167a2622ede2bdaa5acf4128da30ccdcbff0e5f28edb312293364b9ff9dd27",
+        "src/vendor/base/agent-door/errors.ts": "94542122d81a06539bc50842a3db58ac73737e345829b5db1be791c9873772a5",
         "src/vendor/base/agent-door/events.ts": "5c7a59bc9a861d31be1360c458c63838a9ef420f5fea6b273947854200e07682",
-        "src/vendor/base/agent-door/execution.ts": "8d33dc0bd509fbcdec10db08616ad459b3ddb3c02bcd77f4213a11491fe88501",
-        "src/vendor/base/agent-door/explain.ts": "c24ecbc52b9f2b2d27a30a76dec75cd292e0f1a402017a0d490394743b73fff4",
-        "src/vendor/base/agent-door/fixed-read.ts": "c725b3dc9269916cf6f36f4425eae43eb4c347c89fdd0c4553a8723dd7c843ad",
-        "src/vendor/base/agent-door/held-payload.ts": "c9a3767606a08f379f034e8933eb06bc8aad1f0f014ca1898dc4fcf59803a22f",
-        "src/vendor/base/agent-door/index.ts": "724bcb6146a99e0e8fb68805b93d3265474ea301d281fbf99c42bd85a30d1c90",
-        "src/vendor/base/agent-door/installer-grants.ts": "a61b3438c551ca7611c159eb3e271d5b77de04356af810c94b3dc72bb02abe27",
+        "src/vendor/base/agent-door/execution.ts": "28c5cd3ebd6ceef4d2ae55d4a190dac377473de10157b79bf0930637f5501c04",
+        "src/vendor/base/agent-door/explain.ts": "50bb57f25f7595dbd786b13695e258eb0b3bbd9dd0358274eff2d993f9f846f4",
+        "src/vendor/base/agent-door/fixed-read.ts": "24c9460c3d5f66fdcb26eebbfcca099436784ec10da443665e160a93dc466e48",
+        "src/vendor/base/agent-door/held-payload.ts": "d01b7c69e4ee52b1023b9647ba2779b1502127ea02f43c0b1aa1d3b8122c371e",
+        "src/vendor/base/agent-door/import-switch.ts": "da3a2e575ddd988f5bece4801ec3344c634975cd2e3d0b0666553b4b903524e0",
+        "src/vendor/base/agent-door/index.ts": "2e22cb6285b925c0091993e94fae684920f9289ea2c935b4497f730741c57407",
+        "src/vendor/base/agent-door/installer-grants.ts": "dcea43f3bc834fdfa37275dd686d1aab4881e8488d66707bba26f10f3c8d6e9c",
         "src/vendor/base/agent-door/json-schema.ts": "448d2bf6f52e80c5a9ad52bb0414092e75df64544ea42dbf7a5cc8e7f44b2bed",
-        "src/vendor/base/agent-door/native-approval-read.ts": "aa9788a761d247823bb49e7acdf7cbf5eb0caa707b64d684d61d660c723410a6",
+        "src/vendor/base/agent-door/lapsed-requests.ts": "45cedb6647ccbec0b4c5189ccab770376c658d093d543b2e84c3bf92e106ffef",
+        "src/vendor/base/agent-door/native-approval-read.ts": "a19d169a16f1a34abbe76866d925dd3378b5c27422cf8a6683c9eac36eb8e319",
         "src/vendor/base/agent-door/native-proof.ts": "dad7004e416ba8b1941d3969829e1c673fca21511b284db40f6a9f49e52c278a",
         "src/vendor/base/agent-door/native-write.ts": "4352b2fafd6219b673eaba4276db1818c8680ecc6196f7ad72642f8e280ed815",
         "src/vendor/base/agent-door/operation.ts": "c19184a76360149cce1c307cf0cd538f203371630055e5dfa52c060a78aa4cab",
-        "src/vendor/base/agent-door/operator-people.ts": "e1a8cded0b53771e92782514ef911dce02478b6cc48e308c633608bd384d3b58",
+        "src/vendor/base/agent-door/operator-people.ts": "230e9332b71978fbdf17ca6926e08f03162f2f3a8b9fe0bff7ba85845b9bed61",
+        "src/vendor/base/agent-door/outside.ts": "ea57eb005eb027ea77dd46f1f150481d8106208e6172d92bdda70ce79f69dc6e",
+        "src/vendor/base/agent-door/own-key-connection.ts": "ba618c417bae0dd7863b4b931e6938a14ee3f05e933942762d303565ee9dd022",
+        "src/vendor/base/agent-door/own-key-script.ts": "5cafedb123d61272c0d5a2b8e9d1aa7d5a1618ae56deaed43dba6dc5b84a6b28",
+        "src/vendor/base/agent-door/own-keys-page.ts": "fe7b4d974b53d9590a265fee1c6a38125a25ef0aba38441e52e89a66ad7b1c61",
+        "src/vendor/base/agent-door/own-keys.ts": "be6e895bdb726269ceceb40b425221113deadacf6a7f10ad9adad4a792b3f7f1",
+        "src/vendor/base/agent-door/page-frame.ts": "ffbc17a71b462ace4d21687555eb7c89782463edd5ad4c370dccae0a73649d79",
         "src/vendor/base/agent-door/page-style.ts": "aa12ccaacf808cb4b0b45729c6a71e8c228815b728875fe8e33cc07a83a884e2",
         "src/vendor/base/agent-door/page-words.ts": "baf8c3a6693ee6e1dc43b7f1fab9a8b048fb6ce0b41694cf25fdb092578664e3",
-        "src/vendor/base/agent-door/pages.ts": "6b6cd54ecdd3a4bcde52bb405fa1e1c1f486adff0a4cc43e90802ab6dba04249",
-        "src/vendor/base/agent-door/pairing.ts": "c5ae68f3e19c1d3bd668dfdc0d81b602533f030802b9855f9198acff26710b1d",
+        "src/vendor/base/agent-door/pages.ts": "e237713671b2cb825c03c77e405d6ad093cc762e335448eb7dd93eb5a5f5b90b",
+        "src/vendor/base/agent-door/pairing.ts": "661a49fea8c4d55cc3973fc407f248a4c668463ca78b3a0c03d78c015f8f5b80",
         "src/vendor/base/agent-door/people.ts": "c4da1bec970f06ddf754c98522bb7bddfa38e58976e76c684c2bcc1e0f196bd2",
-        "src/vendor/base/agent-door/person-doors.ts": "5c365c1d354e561fc7245979679d12f4e57c799d6c45e49fecf0b40c35005336",
-        "src/vendor/base/agent-door/pipeline.ts": "ed29afd1eceb441e9c8167ccfcae8d76bd71794b40078ed42df8c95b6a3e7ddc",
+        "src/vendor/base/agent-door/person-doors.ts": "acc2fdc3ed04329847e055f8bbe106ae7d4ce488e830b1342111dadd913893b0",
+        "src/vendor/base/agent-door/person-proof.ts": "5a5099ad4c8f059fb1f54400cb87c668eecf79ed04e44b9b8bc0e33b980cdf68",
+        "src/vendor/base/agent-door/pipeline.ts": "0f58bfd59e218790339e168a034e6c2a51ce7305d4ff3558bebfb5f21d3a9f44",
         "src/vendor/base/agent-door/policy-event.ts": "dd3e95ab96380ca682057614cad003b5f3548bbb5089bd49cc7e994acd19d375",
-        "src/vendor/base/agent-door/policy-head.ts": "800c5996735d5281e2c55b9cd4d297b8a7e8c2b465eb55db3f94fab2cd7b2120",
-        "src/vendor/base/agent-door/policy-input.ts": "32c8897d6faded235e0b7cd058946971f31c69c48804d72678e75936a8df7226",
-        "src/vendor/base/agent-door/policy-store.ts": "a84af49ab27d55df0963af9c33bc7ab984434420e87d4122c57f85699d551197",
+        "src/vendor/base/agent-door/policy-head.ts": "36c05616c401e79b399b6a3de0e7ee0151e3a0b8d91473d8a6dcb702ff8f3830",
+        "src/vendor/base/agent-door/policy-input.ts": "de8efd03a7202df2a3ad0f5b10588941bb5c410a62f101bd7b576b717b1a2919",
+        "src/vendor/base/agent-door/policy-store.ts": "599a37ba3372eebbae6efa85d7b62fbe9976ac2e7d8bc043de9372094b59ba26",
         "src/vendor/base/agent-door/policy/catalogue.ts": "7c15685b0f2a308da0cc6645f066dd8e64948c1da582550b387f69c230f8d179",
         "src/vendor/base/agent-door/policy/decide.ts": "b88c4b049a3000b5a823178ea400b9d097fcdb45a54c3f3a2c0b2ff7bbbc864d",
         "src/vendor/base/agent-door/policy/document.ts": "6b8c3a47aa12443372f77cfa5f6e4211087a548ff382e8e3e45af3020c7507e9",
@@ -2827,12 +2837,13 @@
         "src/vendor/base/agent-door/principal.ts": "96d87bb532cfc79705ccf93a67249188a4b8ce01261cbe8c62f380a724cb6768",
         "src/vendor/base/agent-door/queue.ts": "0b5ef03a310e3cd1dfe9300311654b610eb4e094f2951ffa41413296cb501c54",
         "src/vendor/base/agent-door/README.md": "22487eb73d9ab123e72bb177866716e3f15e8e4661dac61f2f8e645f9542b9f7",
-        "src/vendor/base/agent-door/registry.ts": "e2f0b53360e7458766ab2033b7d885c8f6bf2de89ed72ca942587c25a3f916a5",
-        "src/vendor/base/agent-door/relay.ts": "ff580448037bcf75b03dea93265904b32ce5a723497e6619acec06ebcafdde21",
-        "src/vendor/base/agent-door/resource-tool.ts": "100e0ff9356dc8c2dc9cd086f294421e2932b807019a2563e43cb6cd554d1305",
+        "src/vendor/base/agent-door/registry.ts": "65fa6d7cd7b30e5608510b8b97d42b5a39fd1e1aaf6063c11401ea2b1baa5a45",
+        "src/vendor/base/agent-door/relay.ts": "6dce53e5ec29bf7e496e3eb348b9a4f63f68339e01a97bea447b566e074c2d61",
+        "src/vendor/base/agent-door/request-reads.ts": "f687c9833ba6df42d99aebbdd6d26ee9b2351f550081a89b75d0da308b0708f0",
+        "src/vendor/base/agent-door/resource-tool.ts": "0c0e1a9f7e69ac74ca8ebfe95c6b3d4e7ff4ee356ef6d81b3ae469d54ef14076",
         "src/vendor/base/agent-door/retired-refs.ts": "a4d189941dc10e66f8dd61e7271ec2f8b357efe45a5481c0661bfac469ca056e",
-        "src/vendor/base/agent-door/reviews.ts": "3d28186e445b10c1daefad1bcb2e8d9576c994aaefbbe7c3ebe83d5fef42d71f",
-        "src/vendor/base/agent-door/saved-authority.ts": "144b32a9d980b0af1b79879df7dabdda719c9d516ebb18a00312e9386c5a466c",
+        "src/vendor/base/agent-door/reviews.ts": "8552ef92af40c46b87dac5206cf804fa13da9972a07d029b4aec7f529b64bf5f",
+        "src/vendor/base/agent-door/saved-authority.ts": "ede6feef9622fabf8e6e56224815ed414b59698424479c778251f260d4b32ee3",
         "src/vendor/base/agent-door/schema-words.ts": "1a71c9061c14cc1112615579626165b7ade19fe00626d4030a546b63e3d17133",
         "src/vendor/base/agent-door/schema/agent-door.sql": "fcc60aafc2407b1b5e437a9b8d4d23654601f20a65224b73c619ef8d9f123d46",
         "src/vendor/base/agent-door/schema/business-stop.sql": "f540d78d2421dd15b8fa5a69770ca690640386ee8cd369d7e723a04dcbb87393",
@@ -2840,12 +2851,13 @@
         "src/vendor/base/agent-door/schema/saved-authority.sql": "fbfb7e862901ea4d5d5c044bb5c18474561b939c787febbc5bb248f40f02bc1b",
         "src/vendor/base/agent-door/schema/standing-approvals.sql": "49d58abec9f02597edb30cc138c434c4e6b9275faaccd8d20c0685c35f7ee295",
         "src/vendor/base/agent-door/standing-wire.ts": "c5f6e434dcbadf0d5bd0c9d6302467ae77a3b29b0edda8adcfbd39ccfb3f2cb5",
-        "src/vendor/base/agent-door/standing.ts": "3cbf30deb4a712e8902dd19d8413cb0d6541a7052026ce6d7047c7ca45e4e320",
+        "src/vendor/base/agent-door/standing.ts": "528345023000d6f8a3253bfbb489345624811f68059254219df44551775855b6",
         "src/vendor/base/agent-door/subscriptions.ts": "201699fe1c776cf3f952dedebdab9f28b566ee2ee2c2c1682a03cf5a171d9db7",
         "src/vendor/base/agent-door/target.ts": "95457282848ec7389cfe8dcf4ede852658b20326568c3d5585db096bead3ca37",
         "src/vendor/base/agent-door/tool-list.ts": "ae52cff03cb0b964a1a1a0690738cdbcf782b64d70bdd049ce3f5b1c00eb3ebd",
-        "src/vendor/base/agent-door/transport.ts": "86f2f6cedec4f8a02f72f3cd43cca094c2856b2c0362c02c28d507fe726a8863",
-        "src/vendor/base/agent-door/types.ts": "ee69b7ee91af13879ebb86e7a2cec7bedf2cbdf3f80862728e6949f00021b3a4",
+        "src/vendor/base/agent-door/transport.ts": "7756422ef19d12ac3b1cf591a764c6ea97248555e2c0f944aeb10cef342566f5",
+        "src/vendor/base/agent-door/types.ts": "0c2ac23afc6921ae5ddc0327168a68b51b4b7e385f564c710b9a70f70e1a4d9c",
+        "src/vendor/base/agent-door/visible-text.ts": "2ac3a248efdf31dfdf92f20f84edca1b53b97973406842da767b4a48b5462245",
         "src/vendor/base/agent-door/waiting.ts": "4591a05aa6183c2eccffecaf70d02418d7892acd7a8a5a5a22fb8253facffe5c",
         "src/vendor/base/agent-door/wire.ts": "5628cd2aa89e14856cbfd49810abf1ecd481273d7aacb1b81814a32358ee3559"
       },
@@ -2860,6 +2872,7 @@
         "src/vendor/base/agent-door/arguments.ts": "100644",
         "src/vendor/base/agent-door/audit.ts": "100644",
         "src/vendor/base/agent-door/bearer-lifetime.ts": "100644",
+        "src/vendor/base/agent-door/body.ts": "100644",
         "src/vendor/base/agent-door/business-pull.ts": "100644",
         "src/vendor/base/agent-door/business-state.ts": "100644",
         "src/vendor/base/agent-door/business-today.ts": "100644",
@@ -2917,20 +2930,29 @@
         "src/vendor/base/agent-door/explain.ts": "100644",
         "src/vendor/base/agent-door/fixed-read.ts": "100644",
         "src/vendor/base/agent-door/held-payload.ts": "100644",
+        "src/vendor/base/agent-door/import-switch.ts": "100644",
         "src/vendor/base/agent-door/index.ts": "100644",
         "src/vendor/base/agent-door/installer-grants.ts": "100644",
         "src/vendor/base/agent-door/json-schema.ts": "100644",
+        "src/vendor/base/agent-door/lapsed-requests.ts": "100644",
         "src/vendor/base/agent-door/native-approval-read.ts": "100644",
         "src/vendor/base/agent-door/native-proof.ts": "100644",
         "src/vendor/base/agent-door/native-write.ts": "100644",
         "src/vendor/base/agent-door/operation.ts": "100644",
         "src/vendor/base/agent-door/operator-people.ts": "100644",
+        "src/vendor/base/agent-door/outside.ts": "100644",
+        "src/vendor/base/agent-door/own-key-connection.ts": "100644",
+        "src/vendor/base/agent-door/own-key-script.ts": "100644",
+        "src/vendor/base/agent-door/own-keys-page.ts": "100644",
+        "src/vendor/base/agent-door/own-keys.ts": "100644",
+        "src/vendor/base/agent-door/page-frame.ts": "100644",
         "src/vendor/base/agent-door/page-style.ts": "100644",
         "src/vendor/base/agent-door/page-words.ts": "100644",
         "src/vendor/base/agent-door/pages.ts": "100644",
         "src/vendor/base/agent-door/pairing.ts": "100644",
         "src/vendor/base/agent-door/people.ts": "100644",
         "src/vendor/base/agent-door/person-doors.ts": "100644",
+        "src/vendor/base/agent-door/person-proof.ts": "100644",
         "src/vendor/base/agent-door/pipeline.ts": "100644",
         "src/vendor/base/agent-door/policy-event.ts": "100644",
         "src/vendor/base/agent-door/policy-head.ts": "100644",
@@ -2948,6 +2970,7 @@
         "src/vendor/base/agent-door/README.md": "100644",
         "src/vendor/base/agent-door/registry.ts": "100644",
         "src/vendor/base/agent-door/relay.ts": "100644",
+        "src/vendor/base/agent-door/request-reads.ts": "100644",
         "src/vendor/base/agent-door/resource-tool.ts": "100644",
         "src/vendor/base/agent-door/retired-refs.ts": "100644",
         "src/vendor/base/agent-door/reviews.ts": "100644",
@@ -2965,6 +2988,7 @@
         "src/vendor/base/agent-door/tool-list.ts": "100644",
         "src/vendor/base/agent-door/transport.ts": "100644",
         "src/vendor/base/agent-door/types.ts": "100644",
+        "src/vendor/base/agent-door/visible-text.ts": "100644",
         "src/vendor/base/agent-door/waiting.ts": "100644",
         "src/vendor/base/agent-door/wire.ts": "100644"
       },
@@ -2984,6 +3008,7 @@
         "modules/agent-door/arguments.ts",
         "modules/agent-door/audit.ts",
         "modules/agent-door/bearer-lifetime.ts",
+        "modules/agent-door/body.ts",
         "modules/agent-door/business-pull.ts",
         "modules/agent-door/business-state.ts",
         "modules/agent-door/business-today.ts",
@@ -3040,20 +3065,29 @@
         "modules/agent-door/explain.ts",
         "modules/agent-door/fixed-read.ts",
         "modules/agent-door/held-payload.ts",
+        "modules/agent-door/import-switch.ts",
         "modules/agent-door/index.ts",
         "modules/agent-door/installer-grants.ts",
         "modules/agent-door/json-schema.ts",
+        "modules/agent-door/lapsed-requests.ts",
         "modules/agent-door/native-approval-read.ts",
         "modules/agent-door/native-proof.ts",
         "modules/agent-door/native-write.ts",
         "modules/agent-door/operation.ts",
         "modules/agent-door/operator-people.ts",
+        "modules/agent-door/outside.ts",
+        "modules/agent-door/own-key-connection.ts",
+        "modules/agent-door/own-key-script.ts",
+        "modules/agent-door/own-keys-page.ts",
+        "modules/agent-door/own-keys.ts",
+        "modules/agent-door/page-frame.ts",
         "modules/agent-door/page-style.ts",
         "modules/agent-door/page-words.ts",
         "modules/agent-door/pages.ts",
         "modules/agent-door/pairing.ts",
         "modules/agent-door/people.ts",
         "modules/agent-door/person-doors.ts",
+        "modules/agent-door/person-proof.ts",
         "modules/agent-door/pipeline.ts",
         "modules/agent-door/policy-event.ts",
         "modules/agent-door/policy-head.ts",
@@ -3070,6 +3104,7 @@
         "modules/agent-door/queue.ts",
         "modules/agent-door/registry.ts",
         "modules/agent-door/relay.ts",
+        "modules/agent-door/request-reads.ts",
         "modules/agent-door/resource-tool.ts",
         "modules/agent-door/retired-refs.ts",
         "modules/agent-door/reviews.ts",
@@ -3105,6 +3140,7 @@
         "modules/agent-door/tests/money-pages.ts",
         "modules/agent-door/tests/money-tools.ts",
         "modules/agent-door/tests/mutation-tools.ts",
+        "modules/agent-door/tests/own-key-flow.ts",
         "modules/agent-door/tests/owner-decisions.ts",
         "modules/agent-door/tests/page-tools.ts",
         "modules/agent-door/tests/paired-delivery.mjs",
@@ -3127,6 +3163,7 @@
         "modules/agent-door/tool-list.ts",
         "modules/agent-door/transport.ts",
         "modules/agent-door/types.ts",
+        "modules/agent-door/visible-text.ts",
         "modules/agent-door/waiting.ts",
         "modules/agent-door/wire.ts"
       ],
@@ -3140,27 +3177,27 @@
       },
       "acknowledged": {
         "src/vendor/base/agent-door/page-words.ts": {
-          "sha256": "1719611257a6ce54bd25e74cb5d4c4c1a9f44513703d8915fbb03b3fe12ceb65",
+          "sha256": "73bc5f57f3223aceb3789122d37b22158e39b87de81afb8e2a6c9408e3752875",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/page-style.ts": {
-          "sha256": "0af716c4111de1b4dae0a92c09aceca0c2fd7a81708a95b4a74eb2ef45445fc5",
+          "sha256": "03c811602faaf686f2491e7982badf7ca408604aa279ef21c3e0f80a1b4c275f",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/events.ts": {
-          "sha256": "0f49025298d0ffc592b2a43af5aecf6cb0759f07ae42bbe6fcc787aee992090b",
+          "sha256": "5363b37538f7b81fe9454a29a43a7ec196f22d0fc17674adc5d802e8fbbc5e01",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/answers.ts": {
-          "sha256": "15209e9cbf68cd20f00f720271442b26d24b9e2127586aef5916092785d530ef",
+          "sha256": "7bed3771fc4c0162a5e5016a4744b54fbd5f6797c93c9020de6ba947b9f3ae5c",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/wire.ts": {
-          "sha256": "30a890fb7985ab9504b13fa8a3806d94791ab0fdf7727dd345d2e5989a008f4d",
+          "sha256": "9f300a9a78e447cd42eb103517c500868ac6b84da465cbd9f03492bc9c7dba17",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/README.md": {
-          "sha256": "b6b116be64693961cb6d1d9a94e53e639a75b39871395bb68dacfda5d6f370a5",
+          "sha256": "62eaa2af53d4c6e646d0b7f3b68e275ccbc42cb56fa07df15812f14ac49c784a",
           "mode": "100644"
         }
       }
@@ -3168,14 +3205,14 @@
     {
       "path": "src/vendor/base/business-settings",
       "originPath": "modules/business-settings",
-      "revision": "c2efb501cbc148c2aee4d5e1107ebdba81469006",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/business-settings/ADOPTING.md": "e6926a3043e81412069c0d7da3273a98a387c88fb5e829d40c8e6d40be31b4d2",
-        "src/vendor/base/business-settings/apply.ts": "eab1947f7285cae5a42f7535f1f54873c6845629228e0c0645a7e4beda5a294a",
-        "src/vendor/base/business-settings/index.ts": "052375df7447f8d572b36e7aa6d3bd097760c76bd6284560e36d0768d907a6df",
+        "src/vendor/base/business-settings/ADOPTING.md": "0f0726ccb9a1f7d0dba209e839a7606abd48ab53be1bed952502d1c5aecb07e5",
+        "src/vendor/base/business-settings/apply.ts": "89db6985aa80d80983e3b3012269c35a9dd443d435e8aee3f1429f67d630ef91",
+        "src/vendor/base/business-settings/index.ts": "c7e17af1ab7aa0f31bc053266620662e6e07372c93fc5f354964863f158ec30d",
         "src/vendor/base/business-settings/json.ts": "884dd25549f8d425e66b5d2e4d32952c5670104fe9e27a04def54394ed7cd5fd",
         "src/vendor/base/business-settings/logo.ts": "068b78c31efcd95452147f312a5a18bcc8ba99d88a952979d4e90b7c7b9d38b0",
-        "src/vendor/base/business-settings/README.md": "7f6d57ccdd2a7a4c6f0575378c4342a716c81cc3b5ed0974962a3515311644bb",
+        "src/vendor/base/business-settings/README.md": "bba47ddf318dbe5f9423eebff55136a62c5626edd5aa70883723426f1eed6ae2",
         "src/vendor/base/business-settings/retire.ts": "9fae02fd215668adf25e03a03c6cc5992acd327f6f243b52077264a8a2258952",
         "src/vendor/base/business-settings/role-domain.d.mts": "4e318e9b1b6fccb9eb7c17e7dbcbd1c3e0d51267dd9de3fbdf0531f48980f091",
         "src/vendor/base/business-settings/role-domain.mjs": "0ea6ac07a8b6c7197327cec34ab7b1b47a09996c3fd77ff175d0def6c06d1b71",
@@ -3184,9 +3221,9 @@
         "src/vendor/base/business-settings/schema/0003_business_retired.sql": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
         "src/vendor/base/business-settings/store.ts": "3645f9e9f282f2aa5fc5f189188ddd7a139de6361ad1966bf50dfad83cee29d5",
         "src/vendor/base/business-settings/team.ts": "bb079af46f6fd78d73457307e6e1bbed1095b42a9a14950943f178b08ff75aa4",
-        "src/vendor/base/business-settings/types.ts": "a99a3171351428688512adc49a6634b69dee5a7bd821b00f3eb01047b77364d9",
-        "src/vendor/base/business-settings/validation.ts": "610a85823641c2a7b87e7bad819ba2d13f309d3a4e3922d356c4be6a7b5cf8a8",
-        "src/vendor/base/business-settings/verify.ts": "021a40087050c4ef1189f80052ef3274e4826be13f21d203021ed138267ad80f"
+        "src/vendor/base/business-settings/types.ts": "8ecf808aecb19bf8948ea365fd76e3b009c0f4cbf0fa37fed7daeb94688c20d2",
+        "src/vendor/base/business-settings/validation.ts": "74dc2efcc7005b075463f6bf2ef8b6f2591523147e23187d2f27e0aa4f783942",
+        "src/vendor/base/business-settings/verify.ts": "9ba7a78d81e2703c9c8b58362def80085fd30c02655f211a4d7278e652e05862"
       },
       "modes": {
         "src/vendor/base/business-settings/ADOPTING.md": "100644",
@@ -3206,37 +3243,68 @@
         "src/vendor/base/business-settings/types.ts": "100644",
         "src/vendor/base/business-settings/validation.ts": "100644",
         "src/vendor/base/business-settings/verify.ts": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/business-settings/ADOPTING.md",
+        "modules/business-settings/README.md",
+        "modules/business-settings/apply.ts",
+        "modules/business-settings/index.ts",
+        "modules/business-settings/json.ts",
+        "modules/business-settings/logo.ts",
+        "modules/business-settings/retire.ts",
+        "modules/business-settings/role-domain.d.mts",
+        "modules/business-settings/role-domain.mjs",
+        "modules/business-settings/schema/0001_business_settings.sql",
+        "modules/business-settings/schema/0002_business_people.sql",
+        "modules/business-settings/schema/0003_business_retired.sql",
+        "modules/business-settings/store.ts",
+        "modules/business-settings/team.ts",
+        "modules/business-settings/testing/fixtures/keys.json",
+        "modules/business-settings/testing/index.mjs",
+        "modules/business-settings/types.ts",
+        "modules/business-settings/validation.ts",
+        "modules/business-settings/verify.ts"
+      ]
     },
     {
       "path": "src/vendor/base/d1-transport",
       "originPath": "modules/d1-transport",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/d1-transport/index.d.mts": "b1dcfba529210c9237fa257faa0da8c9062bef946961ba8edeb8af7e171611f3",
-        "src/vendor/base/d1-transport/index.mjs": "f3de81d8dc2726fca11d401a73edfad6a5f9efc42aa6cd3d63bd3b25be26d2a6"
+        "src/vendor/base/d1-transport/index.mjs": "f3de81d8dc2726fca11d401a73edfad6a5f9efc42aa6cd3d63bd3b25be26d2a6",
+        "src/vendor/base/d1-transport/limits.d.mts": "3ca5258e5f6230b3486610a40d38c362c75e84ab947fedbf4038ab24988808cd",
+        "src/vendor/base/d1-transport/limits.mjs": "fe4d932587adcb8ce50df6d90891ba324c8df27d67ee2d1be0ba86a64aae47f2"
       },
       "modes": {
         "src/vendor/base/d1-transport/index.d.mts": "100644",
-        "src/vendor/base/d1-transport/index.mjs": "100644"
-      }
+        "src/vendor/base/d1-transport/index.mjs": "100644",
+        "src/vendor/base/d1-transport/limits.d.mts": "100644",
+        "src/vendor/base/d1-transport/limits.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/d1-transport/index.d.mts",
+        "modules/d1-transport/index.mjs",
+        "modules/d1-transport/limits.d.mts",
+        "modules/d1-transport/limits.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/demo",
       "originPath": "modules/demo",
-      "revision": "292b029e7baa3ad5675d5721f99a0057044226c3",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/demo/declaration.mjs": "5ae8b487b46ac8483594fa96bd93b3ff1bfdaf8bec6c2d6c8ea945b21cd78c3d",
-        "src/vendor/base/demo/effects.mjs": "e74d46fec165fdb5eafc62e53d6691e3064d5b9b5257c53f3cd6dd9a40386226",
+        "src/vendor/base/demo/effects.mjs": "21569f9a4ce07b63d68ef7866c6c01bc19ee4f74940b80e621a349500cbc3da4",
         "src/vendor/base/demo/index.d.mts": "6d1ac97655746c439dce54e653d11e52a4b94737197d9bfbc5f8accb1eed51f7",
-        "src/vendor/base/demo/index.mjs": "40af888eaa578741a3d7c64fa39afcee0f8e7a23c6be50f3c738ba9febb4cc0a",
+        "src/vendor/base/demo/index.mjs": "e82a3bff4266621a36a9dedcc3ac78560e95a745c675e4dc5ec59c2460be780a",
         "src/vendor/base/demo/input-path.mjs": "be06bad839c05e7ddd5f0f23f21b4e324b14929819d67d1e5dcaa70aef79a465",
         "src/vendor/base/demo/label.d.mts": "f6f859527d589be2104a82348adfce8bfc8f59076e49e5e545c4274be6af4918",
-        "src/vendor/base/demo/label.mjs": "7ca757507f3d3495a8777f3058dfa55d946b1656d6e31bec1c9c774dde1f3fb3",
+        "src/vendor/base/demo/label.mjs": "afeb92a8e2cfb767ad0c33d829af17c0767c70d91af50080fb5ed9a737ffc7ae",
         "src/vendor/base/demo/navigation.mjs": "7fdcc00237d250934c8e9963534c062baa2d326f2de28aacdeb5021841cfca00",
-        "src/vendor/base/demo/owner-claim-status.d.mts": "8874a0f85311eae9d96238f67f0f051d3399c96c8725932117574fc86d29aa60",
-        "src/vendor/base/demo/owner-claim-status.mjs": "c44fa904f620e24b671c39d4e15d360751f91f552757aac5b440c8a88a3ef482",
-        "src/vendor/base/demo/README.md": "13b1eb2d87bae0a95dcd815afe9a33986a57139d0d03354ac0c9ee647fd0af22",
+        "src/vendor/base/demo/owner-claim-status.d.mts": "d7bba112f0705f3e6e1d786bd6e332677003e28adc2e1cb252e0a34100947e37",
+        "src/vendor/base/demo/owner-claim-status.mjs": "e8d9200888ddbb3695303687ecabebd79fbecb7f9e249a1d756d6697d2caf000",
+        "src/vendor/base/demo/README.md": "f6936f654d837509ba4fe602b535c0548623571cf95be223242b26d6aa579561",
         "src/vendor/base/demo/responses.mjs": "f91b6cb14dfde5c30750e6d248820f7218a855353e43e2defbc10fcc25fedc5d",
         "src/vendor/base/demo/run-url.mjs": "b8726c289cb528cde1b885133d138113884ef445358b3a7a1659864e67caa561",
         "src/vendor/base/demo/sockets.mjs": "af88b298b721b3b2a9fe2425b9a8b7c95d842f28b56b3c48cf4366226ec90389",
@@ -3283,24 +3351,30 @@
     {
       "path": "src/vendor/base/dependencies",
       "originPath": "modules/dependencies",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/dependencies/approval.mjs": "7398c2f5ec6c8505f7fa24d5fab7848967dfb3f61720892d1f31494a68237a69",
-        "src/vendor/base/dependencies/auth.mjs": "e1a7f9877f03a3f3e3e7d72485ee65a20610a13e4a3ab9540d9facbdc6e766e1",
+        "src/vendor/base/dependencies/auth.mjs": "39d93ee4aa6345d3da58523cb49d829d75904c66b4b308f36f20661f61d5c9c8",
         "src/vendor/base/dependencies/authority.mjs": "fe89cd1fb7da306cf145b8ef3ebe160902f4e4a82284681eccb97193c68e8750",
         "src/vendor/base/dependencies/crypto.mjs": "2df5bdc44e90b067e8c44514d32e4a67672765a9641d345ebe99cb520dc05040",
         "src/vendor/base/dependencies/custody.mjs": "281acc20689432729a07bb4b9dc8633c839b9088dbbe2897a2133da664e182f0",
         "src/vendor/base/dependencies/index.d.mts": "0528c460eb7f012bae6853bf2d9464aa381e8e1c66d0bd93cb41998eb063198d",
-        "src/vendor/base/dependencies/index.mjs": "27a0aa745fdacac6deae5a58b35744e1db4db6ca3765bc95adffa21e1afa11ab",
+        "src/vendor/base/dependencies/index.mjs": "ef3f34f37a6cd7421758e47f3d861b09e0b1c5d4700ed2bca4c1646d971e13b3",
+        "src/vendor/base/dependencies/installation-seals/declaration.mjs": "550ff9cd320f7a29e9b7fcbb3e528f868ea03f783c1559d296a317fc674afdff",
+        "src/vendor/base/dependencies/installation-seals/envelope.mjs": "19a4ba6b75838048a1f72624863c5f579f839049adc4c85e1c2eb590581e06fc",
+        "src/vendor/base/dependencies/installation-seals/index.d.mts": "438c71a94e4d0c498656fe5b709a78fe81bc51f29064845c1a72f01b8c2c017e",
+        "src/vendor/base/dependencies/installation-seals/index.mjs": "77ff0164b44457e39f593c335e2030e87c5327c801900dee506323867b643c88",
+        "src/vendor/base/dependencies/installation-seals/registry.mjs": "15351030b0f966aceb381ad1cebcb46b9b715252b2e30186bd88c4baf4ccd33e",
+        "src/vendor/base/dependencies/installation-seals/rotate.mjs": "e35607897c1ae0c72a9847e88550000625ec5d132ec9d526fb5cc4724b45e5a2",
         "src/vendor/base/dependencies/logout.mjs": "d2760dc2d9143094ddf9a883cf54f98ed7818c471e7ca99d5e195f524b2ae8b1",
         "src/vendor/base/dependencies/native.mjs": "746b101f850bbf8ab18070352bb4920e2ab7252978b2594e9b4aa66e021534ce",
         "src/vendor/base/dependencies/protocol.mjs": "9d51f351d80d30b37f771110b3f6cb97d383d8128229314ad59cc17947666f14",
-        "src/vendor/base/dependencies/README.md": "79e0eef431e8211ed74a14198a39ba201ad67db3de5e03310ac297834c691d22",
+        "src/vendor/base/dependencies/README.md": "dce04c82df5d0335a9bba17721e7365fee2e511a0ca34c162cd293350113a273",
         "src/vendor/base/dependencies/schema/approval-attempt.sql": "7d3742369189b69ea28bdc000097f150f83221c6474f7e177c7b5590691b67e9",
         "src/vendor/base/dependencies/schema/dependencies.sql": "3481d8aef870a9eda153a1617e99bb71a408e61a25dea92bb132efa7dd1c2526",
         "src/vendor/base/dependencies/schema/keys-sealed.sql": "9c8fa5f94c48a230f326cd4d666cbc2bd1e7d5a18327b89e65b339ac6a533d9a",
         "src/vendor/base/dependencies/sealing.mjs": "e91021a57168c8cd26b3be283ee17e8b5d8822c9c9bd2475e6d563f898fc5b8d",
-        "src/vendor/base/dependencies/store.mjs": "cd3c17373565ff5e4ffd1222299bcc9f8f018ec476db7def8d6d3aef52fa610f"
+        "src/vendor/base/dependencies/store.mjs": "621985e284009d04e994816015d1ab40c25820fbd0ff3a0cf52a06796787210d"
       },
       "modes": {
         "src/vendor/base/dependencies/approval.mjs": "100644",
@@ -3310,6 +3384,12 @@
         "src/vendor/base/dependencies/custody.mjs": "100644",
         "src/vendor/base/dependencies/index.d.mts": "100644",
         "src/vendor/base/dependencies/index.mjs": "100644",
+        "src/vendor/base/dependencies/installation-seals/declaration.mjs": "100644",
+        "src/vendor/base/dependencies/installation-seals/envelope.mjs": "100644",
+        "src/vendor/base/dependencies/installation-seals/index.d.mts": "100644",
+        "src/vendor/base/dependencies/installation-seals/index.mjs": "100644",
+        "src/vendor/base/dependencies/installation-seals/registry.mjs": "100644",
+        "src/vendor/base/dependencies/installation-seals/rotate.mjs": "100644",
         "src/vendor/base/dependencies/logout.mjs": "100644",
         "src/vendor/base/dependencies/native.mjs": "100644",
         "src/vendor/base/dependencies/protocol.mjs": "100644",
@@ -3319,7 +3399,32 @@
         "src/vendor/base/dependencies/schema/keys-sealed.sql": "100644",
         "src/vendor/base/dependencies/sealing.mjs": "100644",
         "src/vendor/base/dependencies/store.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/dependencies/README.md",
+        "modules/dependencies/approval.mjs",
+        "modules/dependencies/auth.mjs",
+        "modules/dependencies/authority.mjs",
+        "modules/dependencies/crypto.mjs",
+        "modules/dependencies/custody.mjs",
+        "modules/dependencies/index.d.mts",
+        "modules/dependencies/index.mjs",
+        "modules/dependencies/installation-seals/declaration.mjs",
+        "modules/dependencies/installation-seals/envelope.mjs",
+        "modules/dependencies/installation-seals/index.d.mts",
+        "modules/dependencies/installation-seals/index.mjs",
+        "modules/dependencies/installation-seals/registry.mjs",
+        "modules/dependencies/installation-seals/rotate.mjs",
+        "modules/dependencies/logout.mjs",
+        "modules/dependencies/native.mjs",
+        "modules/dependencies/protocol.mjs",
+        "modules/dependencies/schema/approval-attempt.sql",
+        "modules/dependencies/schema/dependencies.sql",
+        "modules/dependencies/schema/keys-sealed.sql",
+        "modules/dependencies/sealing.mjs",
+        "modules/dependencies/store.mjs",
+        "modules/dependencies/tests/upgrade.test.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/editor",
@@ -3359,9 +3464,9 @@
     {
       "path": "src/vendor/base/import-kit",
       "originPath": "modules/import-kit",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/import-kit/CONTRACT.md": "dc310d9c91e9b8eca857e5b1a3539694ecb43675ceadc44e8233078839d597ce",
+        "src/vendor/base/import-kit/CONTRACT.md": "71ad38fee0230b336853b049ed5cce11796fe50f22911ab4405ec17458523e61",
         "src/vendor/base/import-kit/extraction.json": "5f14eac5488e1c89a9c5f884b7f4ebc6c3c1e00eda1b64516a54edd91c6d9dcb",
         "src/vendor/base/import-kit/FIXTURES.md": "2f193cf36fce01f7497721f577e4d6aca6dfaeb3cc5615c96be8c847cd6be5f3",
         "src/vendor/base/import-kit/proof/zendesk/compare.ts": "4036a4b4fc9f1a9c14509ea7240329a7f053ee791e1212908a071a2fb127308f",
@@ -3373,68 +3478,70 @@
         "src/vendor/base/import-kit/proof/zendesk/source.ts": "4be0923210ca316ebd3c06f7537d95a4f6db7e495b3e24dde73be6c8f462087d",
         "src/vendor/base/import-kit/proof/zendesk/sqlite.ts": "810ff9b71afb0cd4ae953dd062af7c1743f86e0c2197ada7f24893bf3e9678d6",
         "src/vendor/base/import-kit/proof/zendesk/worker.ts": "9eb7db8b66818368d0e3ee6a5595713ea7f693507a76f4af7c46eba5dbb72c47",
-        "src/vendor/base/import-kit/README.md": "612c5c13ea60d1d84de7682c3798792bfa02c15fed2f7b7a73cfa5efa25a3ada",
+        "src/vendor/base/import-kit/README.md": "149afaacb87d2d8a657ba9d47e8af0d582371911cbe2b55b2cbe58e13006f7b5",
         "src/vendor/base/import-kit/schema/importer-verification-receipt.schema.json": "710740a418fbd1fda5dd7a9017c247040c2bef98a6eadbec2a59220a5afa0ae7",
-        "src/vendor/base/import-kit/schema/importers.schema.json": "70ffac46763ab493388cad8fb0bc40946be819b8e8036274a7bff30cf3b4d9c3",
+        "src/vendor/base/import-kit/schema/importers.schema.json": "a7d33bc0cbec8f95eb415fee3bc23b6b5ef07e880a9585c9cca5e995b229622e",
         "src/vendor/base/import-kit/src/d1/apply-effects.ts": "4d384011459557e64530728be72fc309e1c6f8e2419ae04b9cb1af29923dd553",
-        "src/vendor/base/import-kit/src/d1/apply.ts": "ca224ce45e3df9b35a9dc675e72d14b29d3c840a27fbf5d63b71c7ab6638f5cd",
+        "src/vendor/base/import-kit/src/d1/apply-reads.ts": "0d1a10552f2c1dd6a3b079969c60ca3050c52314262ff93ded0d2735a6733d51",
+        "src/vendor/base/import-kit/src/d1/apply.ts": "361b671805d3fb08db5af59fba06cf28dde3938a82e23c9c12aee115797a9c9f",
         "src/vendor/base/import-kit/src/d1/atomic-prefix.ts": "1be9a47574fb33666d0e5e6f1a71e8c50cfb923cc3214c7642ea0358b0e505b5",
         "src/vendor/base/import-kit/src/d1/budget.ts": "287300276449bc7a4a7e28d351d033cdf15c5c9a0d63be3067d4d9746e51ebc2",
         "src/vendor/base/import-kit/src/d1/column-layout.ts": "411277a146a5237d1ab13edc366761ddfd7352d9f26b91e0c52d5fea31077bad",
         "src/vendor/base/import-kit/src/d1/compressed-plan.ts": "c99ab903f40fd0a8b1ed722adfa9a072610ca369f21007d86e372fddd15c2812",
         "src/vendor/base/import-kit/src/d1/creation.ts": "9d7ffc3a673dc812b2a7a2a6cbece552e0f6ea36abbf89800fc85d8e36a23471",
-        "src/vendor/base/import-kit/src/d1/custody-fence.ts": "22b2a06ecda5f93a551985411941352454e0c6bfe8b5d915a982188ada494dcd",
+        "src/vendor/base/import-kit/src/d1/custody-fence.ts": "6e31cd211d39a746168d993a589480519705fc2932eb2a01c33268e77c3b0bc3",
         "src/vendor/base/import-kit/src/d1/custody-state-schema.ts": "384d12266379b4efdb3a7171756777c26930a86bc4e8a259c446ebf08896bf98",
         "src/vendor/base/import-kit/src/d1/database.ts": "8551fc65186feffbfcd65662f0ce7caa3625efb1b1c5309f4870a7b552b57fd7",
-        "src/vendor/base/import-kit/src/d1/entry-locator.ts": "b758e00dfd10785762c2d65e4368d89e552c12886f386e849ef78b46f8a60b27",
+        "src/vendor/base/import-kit/src/d1/entry-locator.ts": "8882087edfe7d595d3a4660038a990b6ff5633c0fd5a338981bf46fb6738c203",
         "src/vendor/base/import-kit/src/d1/erased-artifacts.ts": "e2766643f0653bef87672698295be3aecf9fd221f0455bba629de9c9503878bd",
         "src/vendor/base/import-kit/src/d1/erased-custody.ts": "64792af544f4f618a5aaed4c5fefcd29db137a47f9aff53d2c70635aa24ab5cc",
         "src/vendor/base/import-kit/src/d1/erased-plan.ts": "ef235b404003131e87af2eb07e8e39c3423c500a28dd9b2fee4b6f2d0eb24248",
-        "src/vendor/base/import-kit/src/d1/erased-reversal.ts": "1e451448d65086e2eb1d20df5c4f9190f7f04aec55d187bcf6adbe66068c61ec",
+        "src/vendor/base/import-kit/src/d1/erased-reversal.ts": "ab486d6aff12cf469bdc77ee9dc1af60bc080fba0912dff3614581900740bc71",
         "src/vendor/base/import-kit/src/d1/erasure-bounded.ts": "d267210753501752609671a3c7e63ae393e3e4ebaa736c3bc662cd9984792381",
         "src/vendor/base/import-kit/src/d1/erasure-claims.ts": "5254f570c850da5fefb213f74a44df73ec5ac5ca0ea3eae3972e60c55a48b022",
         "src/vendor/base/import-kit/src/d1/erasure-compiler.ts": "91c738beb50ca8ec51700c26bd735980bf9b752d7bb40f58bfb4b4d414d42b3f",
         "src/vendor/base/import-kit/src/d1/erasure-disposition.ts": "d6edd39b94d4c063845d92f11ff435dd4f76898588f2d386b2d383e0df0cf045",
         "src/vendor/base/import-kit/src/d1/erasure-fragments.ts": "ae89ece94abd237ce2ebc5776988a0832e2156c39b8bf827a795f77ccee4151f",
-        "src/vendor/base/import-kit/src/d1/erasure-index.ts": "995f8641fff4a7f2060a145be38fc13c7852b8093ea392d1f197936743e16cb4",
+        "src/vendor/base/import-kit/src/d1/erasure-index.ts": "2d7e52806df3a5e7931f54ae6f141f87f88a3cdf38681bba80b6020c23ebd4db",
         "src/vendor/base/import-kit/src/d1/erasure-pages.ts": "f6471fb5d3467d2df8bf62cf78a003672ded6dbbfdee949dd0409f479a4f9285",
         "src/vendor/base/import-kit/src/d1/erasure-progress-schema.ts": "cf0650ba10181b80244a4e5aaf4029afae7863098b02b04c2a270544f6a13c61",
         "src/vendor/base/import-kit/src/d1/erasure-progress.ts": "e47ba101cf7359649eb792e80d1673ccab0bea1b81ddeee5be3ff2f94375418a",
-        "src/vendor/base/import-kit/src/d1/erasure-related.ts": "c07448313510c116c9f2fc96d1d35a415674f284700257bfafadcc94c6dd1f1a",
+        "src/vendor/base/import-kit/src/d1/erasure-publication.ts": "51e46bca4d2d7cc834c28d359dd2c7e520b568e8af8ee669e9c2767fcae6bc4c",
+        "src/vendor/base/import-kit/src/d1/erasure-related.ts": "f6166c39cfb907cd338e774a4a71baaf151d4a5896965a820c5c9183308913b6",
         "src/vendor/base/import-kit/src/d1/erasure-report.ts": "2a8bdb6cab8a13100d2a351f61ff24d0b16aadc6d34fcf79ecad087241d81348",
         "src/vendor/base/import-kit/src/d1/erasure-schema.ts": "582dadabb6c8c010560fb8e5e46521766c72fdf743a3784cd08deb7b63988eef",
-        "src/vendor/base/import-kit/src/d1/erasure-selection.ts": "3159c51e8507885c2f2d73650f64b98c8fdf7b154f037043a37e4512da09fbfc",
+        "src/vendor/base/import-kit/src/d1/erasure-selection.ts": "9d6214dfa117c89396132af542b19a8dbf8bbd0cd63ee6d9edf0cd3d73c903b7",
         "src/vendor/base/import-kit/src/d1/erasure-snapshot.ts": "5a16b9a9bf9ac22c9d22624314218e0f901d3ac511e3f642df11970bb2732244",
-        "src/vendor/base/import-kit/src/d1/erasure-stage.ts": "9e4a69b1373d49269ef38bf3311468102bb94b308391838a8317ca361ddbe42d",
+        "src/vendor/base/import-kit/src/d1/erasure-stage.ts": "6759928f31794b429dd27f4b7aaec02b68b21977993e1be115ff34777527f357",
         "src/vendor/base/import-kit/src/d1/erasure-step.ts": "419335e01d25670a4ae5a0b12ed6991d4badd6019dd5e5bb8dd89fe25a9fd049",
         "src/vendor/base/import-kit/src/d1/erasure-superseded.ts": "c4323c1d8af17120150ce1a526d655c603d7ee28f2c72de8c34c6f9199a46b81",
         "src/vendor/base/import-kit/src/d1/erasure-values.ts": "57ccad1fc84f020c6b8d4d8bed2d2018028455961e38bc793acc5f27865094fe",
         "src/vendor/base/import-kit/src/d1/erasure-writes.ts": "2dc08bead90f4ff95fb338f70eb14aef27d31c14bd474dfb0c71dbd0db8ee084",
-        "src/vendor/base/import-kit/src/d1/erasure.ts": "74b6eb164ac2df0091514bc4faf6871eb8088c77fcbfdba26bee17ff256ae1cf",
+        "src/vendor/base/import-kit/src/d1/erasure.ts": "3fb534c9796ed4bcb1ee32d0dfd98c35735d3a83070d48dd423254ae952b315f",
         "src/vendor/base/import-kit/src/d1/evolutions/0001-preserved-undo.ts": "8def72f17f375aeddfc3fabd4c3756fc26f4e1fed492cd70cf821d48847e0fe1",
         "src/vendor/base/import-kit/src/d1/expected-state.ts": "d7089d28f22ddba823e6edd682d6caca3d025372d8d735976c36fd2066725725",
         "src/vendor/base/import-kit/src/d1/field-redaction.ts": "f7320418e95c0cba58048e526e561b567739b263f6e66299cc159d060fd3566f",
         "src/vendor/base/import-kit/src/d1/guards.ts": "7f8c7d43a1d5f41d88017a24435d88f9c7b5cb58140ca8d9d0a343697ec09e44",
-        "src/vendor/base/import-kit/src/d1/history.ts": "6d4e90a5fa63146a8ad1ee968d4f2e5f5584af7740ec05fb45d1c2c701aebcf4",
-        "src/vendor/base/import-kit/src/d1/index.ts": "ce9ad37e046ddd6fc67a21950c0950ab357f8d9fedf2823bb1876771e266d66c",
-        "src/vendor/base/import-kit/src/d1/integrity.ts": "3f06bf5e3b759bad974088bd41d4667d82adae6e558c69b9c56593f56a9a93ba",
-        "src/vendor/base/import-kit/src/d1/inventory-snapshot.ts": "687f41c9ef55f372e4af0e1c63a70945a9808036d118acfe97978f9c6ec04d6f",
-        "src/vendor/base/import-kit/src/d1/jobs.ts": "c92f901e0e1dd26e1223e8ea297a9f01a786d3791f6638673f86f42656ef6e68",
-        "src/vendor/base/import-kit/src/d1/native-set.ts": "508634ed4bf44d4f14f44f5d55444a654d56ee37fac14fec49d093f71c136fcd",
+        "src/vendor/base/import-kit/src/d1/history.ts": "cfa24ee98947fff13dbbeba3b47e316e94abc66cf6e72a7ad1b110f6f17abfd3",
+        "src/vendor/base/import-kit/src/d1/index.ts": "c7b8f71a60521c764533c841a9a5dcbfa936c4eca3b985960210593992ca1889",
+        "src/vendor/base/import-kit/src/d1/integrity.ts": "bba3c3f251801761e7c1f814ce5d2914063a83614a64cccfa8dbfb6b6307ce25",
+        "src/vendor/base/import-kit/src/d1/inventory-snapshot.ts": "b8c63550f5ef380f5791e9789bf78114e8c34c1a526b9794d0362df94dd6c3bc",
+        "src/vendor/base/import-kit/src/d1/jobs.ts": "1cf1bf69d576e9aafa9707e2e7735170cb3e791fee5d8bb14a9a2e9502240caa",
+        "src/vendor/base/import-kit/src/d1/native-set.ts": "8ccd480bfd52c935d30f2632370338d034d7b2a0e09d9df16ad5ddfa7fc8b441",
         "src/vendor/base/import-kit/src/d1/native-staging-admission.ts": "3ef2ca0bc8e8f2f64d68606f8d61de78cdc1daf8b762cc5952eb05514cb052a7",
         "src/vendor/base/import-kit/src/d1/native-staging-context.ts": "726735c573ba08a308dfb89d50c5be63eb88dfb98e027be180db54032337535d",
         "src/vendor/base/import-kit/src/d1/native-staging-lifecycle.ts": "f404f3fd618e11ae9f37de7ead2f80ed70fbc6d4ce97af62ce0176ba2a154591",
         "src/vendor/base/import-kit/src/d1/native-staging-offset.ts": "4311a193b25f811e7c674d3a4f158383ee548113c161da008ca47d26f13dc525",
-        "src/vendor/base/import-kit/src/d1/native-staging-publication.ts": "fac9a4dd25642d962adcf2e0999a570c7b78d5abec7c98b2c61cd43e6a1191c9",
+        "src/vendor/base/import-kit/src/d1/native-staging-publication.ts": "530eb657349265d0d11a2142ac15f318598a003d9bce373e829b33c555d0f576",
         "src/vendor/base/import-kit/src/d1/native-staging-rows.ts": "4f9ccddf4327575c5720621370e27b1e500bb6c32da079b8c95be4b406eea443",
         "src/vendor/base/import-kit/src/d1/native-staging-schema.ts": "91c42d388b99a27f38f5c966e300e68da3280e0be208da0b946802a83142e0a7",
         "src/vendor/base/import-kit/src/d1/native-staging-state.ts": "d68629de82451055aa022c57131a5fec4db53762b37a6f792c12f74fdddc1ed3",
         "src/vendor/base/import-kit/src/d1/native-staging.ts": "5a91f76b297f059108622c18628fc5d23c0ca8dec01362cf5b5a8096e066573f",
         "src/vendor/base/import-kit/src/d1/original-copies.ts": "1c4d830a36c4a7300879dd842daff3b185b2d14caf6372141144e6c4c74adef6",
-        "src/vendor/base/import-kit/src/d1/original-storage.ts": "affe636899b54d99cd5e383d7b3d6a55f3469f1808de3dc14788df43c6d10387",
+        "src/vendor/base/import-kit/src/d1/original-storage.ts": "0b41dceb839fcde0dee78d7ecc78508ed0277096d6b20e3ee6a3b86146242300",
         "src/vendor/base/import-kit/src/d1/originals.ts": "2419e873aec0f9ff8556e91caeccc321b37456d28474ee1225a703d671772ef7",
         "src/vendor/base/import-kit/src/d1/plan-dictionary.ts": "408ba1ffeb295efc67fae52759da284e2eea627b21a00331d391868ded195782",
-        "src/vendor/base/import-kit/src/d1/plans.ts": "1601f76d14db9ea8b0c7e11e6d9b59469292c197be8c10e335cad97927a62b13",
+        "src/vendor/base/import-kit/src/d1/plans.ts": "1a1c84dc36664e83d6975db623abccb762246608d83a28240eb08c0eab4cb0f1",
         "src/vendor/base/import-kit/src/d1/preparation-fingerprint.ts": "566ffe073ab090265cf3d2d745bad012d355e41bbe3cb454c486824ec6bf9e8c",
         "src/vendor/base/import-kit/src/d1/preparation-header.ts": "9b9f7a678ee0bdfd596bb6e9812c8b018c6b137c4e5e14f1521650250a2469b9",
         "src/vendor/base/import-kit/src/d1/preparation-reader.ts": "4f0a152f7c2a16e0d52eb60260e3fc6213c918accf0cda21d2b7fd7a1e98d0c7",
@@ -3448,38 +3555,42 @@
         "src/vendor/base/import-kit/src/d1/preparation-steps.ts": "d23442e368506740ce0acbfdf1f44c4934f2735db445965c290d30eaa421bb7c",
         "src/vendor/base/import-kit/src/d1/preparations.ts": "3e674caf01c9f104df6bc038563018dfcbac4f25c0e1fe87ddafd7ac94f7d4d2",
         "src/vendor/base/import-kit/src/d1/preserved-preview.ts": "8ee7999f369bd062aefe57bf3992c0865a3982b6224643fd03e1e30014aa654c",
-        "src/vendor/base/import-kit/src/d1/preserved-reverse.ts": "72ea2770b1d7cddb292f50bb2715d02c2edef94be118a1724367545822732170",
+        "src/vendor/base/import-kit/src/d1/preserved-reverse.ts": "51276d8dd14440179d558baf84ea24d7c08280068797bf7a08421aee7725f86c",
         "src/vendor/base/import-kit/src/d1/provenance-set.ts": "4962d7241e93f7ea297a265db91715faf7c25eecb068bf90d6c9a53eeb7e9364",
         "src/vendor/base/import-kit/src/d1/publication-fence.ts": "b8fd1857119e520bec5cf10d07b3c81a2fbc1caf066b05c774394a8f2ba2c14a",
         "src/vendor/base/import-kit/src/d1/publication-receipt-schema.ts": "a8562507cad8506e7c3ceaade0161b6de82a202f5bad368ea322187c62be1929",
         "src/vendor/base/import-kit/src/d1/published-stream.ts": "8e672ca3c1921fce0dc2fe37fa4470a5ada1dd38924a9b39db0cb5a97060a222",
-        "src/vendor/base/import-kit/src/d1/read-fence.ts": "e77cf651e56af1d6d37c78ac68ae339b7a5e98049dad2e3f501b602b01b203b3",
+        "src/vendor/base/import-kit/src/d1/read-fence.ts": "c543f370cfbe0c8fb9bbc61007f38f1d0c4db32253f7fc8d4a99d9296815e871",
         "src/vendor/base/import-kit/src/d1/read-results.ts": "75fe5cb009f41c2aa850941e8db21bfe77261baeccf5a0203505871d4ef66e2d",
-        "src/vendor/base/import-kit/src/d1/README.md": "c3b4cf6387d435b6b8df992f7556acb4f68b897f0fea42caec8522cb9cd826a0",
-        "src/vendor/base/import-kit/src/d1/redacted-custody.ts": "4ff48e38c5063bab4911c4a117fc89fb32898f3924a35d01340e106a87fa2692",
-        "src/vendor/base/import-kit/src/d1/redaction-step.ts": "f80c6181f3941e5c2e9ac9c7618c4b4c87b959eb61aa912e36936c19266d5edd",
-        "src/vendor/base/import-kit/src/d1/referenced-plans.ts": "4f170e199c2b2fed2794b85f216404622931706a1949bdcbc8cb0eca363b2f4a",
+        "src/vendor/base/import-kit/src/d1/README.md": "aaf8e57861d748c641622b4f791d003ac04396ad26301988cd5ece7efe791398",
+        "src/vendor/base/import-kit/src/d1/redacted-custody.ts": "1cfaa554065d02177fa314422f61a12ff152c4e040fb4be6755015671df76859",
+        "src/vendor/base/import-kit/src/d1/redaction-step.ts": "fadf742559251cfc3381569876247a128cf1da67e62a08dcb1596d7b33dded07",
+        "src/vendor/base/import-kit/src/d1/referenced-entries.ts": "e0b0846f68a87173b3b2627b88d5afd74728213b1337e9d685d258eea73b92c3",
+        "src/vendor/base/import-kit/src/d1/referenced-plans.ts": "ac496d60aac4db49550e8b839134674852671198429c54bd6910b508c8c64641",
         "src/vendor/base/import-kit/src/d1/retained-values.ts": "d864ad9edcfe335507dcc64c478bb6133a3633ea5e91040887381bf8e8f2d889",
         "src/vendor/base/import-kit/src/d1/retirement-bounded.ts": "a3bc34ddc4e3975d37f5148d6bb9a178b40169fe653b69abf116149649df433b",
-        "src/vendor/base/import-kit/src/d1/retirement-door.ts": "970ddc2810e275a1be9c578868ee4293b97da4a67878c3afb9303238361ba4f9",
+        "src/vendor/base/import-kit/src/d1/retirement-door.ts": "d8cb26a998550743496b94dc5983bab43b9ba01a8ff662aaf82d5126e16a2d63",
         "src/vendor/base/import-kit/src/d1/retirement-schema.ts": "a32fef20e32a595cdca12f4914d39cfe32013072454c3429dc9e72fe144ce789",
-        "src/vendor/base/import-kit/src/d1/retirement-scope.ts": "243228a0414dcdd580a3c0feba606f9336415de8f72d102063fbfa2f11fd83db",
+        "src/vendor/base/import-kit/src/d1/retirement-scope.ts": "84bdf3a34da7e28b63ce6665085faf0ef40611ae44d3b87766b2d8f5c0960cb7",
         "src/vendor/base/import-kit/src/d1/retirement-steps.ts": "24bb6325cfb725a2c665b12793a53e20333d91a8c84328b9760d923196853223",
-        "src/vendor/base/import-kit/src/d1/retirement-tally.ts": "30904f97a6c38955c10148d820bb077099590fce1422bbaf717a2ad736684985",
-        "src/vendor/base/import-kit/src/d1/retirement.ts": "15f3e0f7feac73c8daf5b3c2a31c0af6547d0b921899932eb4645dd4849bc43e",
+        "src/vendor/base/import-kit/src/d1/retirement-tally.ts": "ae6c9a6f66d0b6a0c3daf568e5fd01a35028b73af1d7ba07e0a331dd4dba423e",
+        "src/vendor/base/import-kit/src/d1/retirement.ts": "279f07aecdfa1676c640cc84be64476056f0af6853023585dc68094bef3a8c79",
         "src/vendor/base/import-kit/src/d1/reversal-conversion-record.ts": "32da3b3f2ef0c0c5a91ef1a93c67679c34617f2cfb1f7da8de6a257241685462",
         "src/vendor/base/import-kit/src/d1/reversal-conversion-schema.ts": "936d3fad4c297fab616e8ada464f738a56c0046dc08ef78a846915496429dabc",
         "src/vendor/base/import-kit/src/d1/reversal-conversion.ts": "37e97dcb3be5ddaa838b8b18424d94190e7bbdc0f08702c7ed6261666bca7a72",
         "src/vendor/base/import-kit/src/d1/reversal-fence-schema.ts": "85850e6eee015c05355769fd4b933b8d8c2175711ca11081e46157bf58ad3cdb",
         "src/vendor/base/import-kit/src/d1/reversal-fence.ts": "fbc9dcde629b75cf19c14f9f97cb18a8c0f040417016170c5cc7cf3d161457d4",
         "src/vendor/base/import-kit/src/d1/reversal-journal.ts": "ff0a626e1e6fce79191a00de53323400f07884f7124aef3e7b6006b0879c9332",
-        "src/vendor/base/import-kit/src/d1/reverse.ts": "e179031882f2de156f8680c77d5e51dff14c825611732598670c6efd88f9d7a7",
+        "src/vendor/base/import-kit/src/d1/reverse.ts": "83562029701f8cede3de139637d2985ece3535e1322105d542b2ae0f200de78a",
         "src/vendor/base/import-kit/src/d1/reviewed-source.ts": "fa3d5a6847476721b0d1d4a0ff3546e394f8d2ab6ecf4ce63a4598a131014b84",
-        "src/vendor/base/import-kit/src/d1/sets.ts": "a8852934880a015c3f9a58dd062ce078256ae40d039294de7d86ec5dc4aa1b9e",
-        "src/vendor/base/import-kit/src/d1/staged-creation.ts": "4bdca5668ea08f7c275498fcdd272e979307343623b638aa909b5267e216bf2a",
+        "src/vendor/base/import-kit/src/d1/selected-import.ts": "00a7eb4f03fcb01b5c5079715b5abc2b6bb2986a9a46edbbc819547a673096bf",
+        "src/vendor/base/import-kit/src/d1/selected-native.ts": "4aee3406106c58c00121a8b1dbd01d39b41e203daa34c2e27fd841e8ebf7f4c6",
+        "src/vendor/base/import-kit/src/d1/sets.ts": "684734c78e7704d1eac0ea006b2c4e10122f4f7bea2e24780ba4224f4ceb2dd1",
+        "src/vendor/base/import-kit/src/d1/snapshot-text.ts": "897102ef7d40325dba49573c2b53be45a19d18d0c81d07244015f2bb87d6e84c",
+        "src/vendor/base/import-kit/src/d1/staged-creation.ts": "3efbbb2867c92baa1f2abef1ebcf9d104ab0dfdd67e77143037c87025d780bd4",
         "src/vendor/base/import-kit/src/d1/staging-admission.ts": "dcf561f9098294c33b0d85c52d3a85d7737f203c5cd09d502db6244a2300b343",
         "src/vendor/base/import-kit/src/d1/staging-control.ts": "4fb9c1677578f06d5f449c9e5b2d16f0698313a2454533b72507dabe13ba5b06",
-        "src/vendor/base/import-kit/src/d1/staging-erasure.ts": "b334d4d6f381c49bec8acad7add6c830e81a5ac1c8ab11fa3a763b461b6051f4",
+        "src/vendor/base/import-kit/src/d1/staging-erasure.ts": "471ff6568d975b8ea6bcc5567b1ebe85a6ec34a8aff5e5a4c1e7c79ff1a000d1",
         "src/vendor/base/import-kit/src/d1/staging-lifecycle.ts": "dbe20b9744dbf374030575c83679d045813d63014c12cc6dc41918745d733fd3",
         "src/vendor/base/import-kit/src/d1/staging-plan.ts": "0a277f2c6f7ff99b142f140962a1f4417f712d9706c0f51ea484063ba5d6f43f",
         "src/vendor/base/import-kit/src/d1/staging-privacy.ts": "68433ca2720cba3563ebe59fbdf7a1e82ccb0f15e5a944492977cbe9d7fd8574",
@@ -3506,43 +3617,52 @@
         "src/vendor/base/import-kit/src/d1/target-guards.ts": "0109367eda7594ab16f0a449cdbfab93627e3c8f8fb3f74a4123383ba60bb716",
         "src/vendor/base/import-kit/src/d1/target-identities.ts": "6bea9b8ae58cc3e9fa5006918ce5649a6fa2967788a4c5459971ea89297846ec",
         "src/vendor/base/import-kit/src/d1/transport.ts": "2aee9daa6d18cb2d43f2e9fe426ba6ab9c2571bda46d450d82c6229c1661584f",
-        "src/vendor/base/import-kit/src/d1/types.ts": "6aa12c766998a259e38675ad69270b32073c9138b8101e6be7ea9cd1e0940e64",
+        "src/vendor/base/import-kit/src/d1/types.ts": "421c0cfc5fd2704f0f3d537311a58aee5a526542d8112464afe2cf9602da63dd",
         "src/vendor/base/import-kit/src/d1/undo-observations.ts": "aa5c7eac0fd202244fe7a5518a95dcab377809b9eda12c52b610fe03b00f9958",
-        "src/vendor/base/import-kit/src/d1/undo-report.ts": "2cb8e87b505fc70cd6e3327bf376bafceedd0db6883b51a479ef7a0a250a13d2",
+        "src/vendor/base/import-kit/src/d1/undo-report.ts": "2574c975dd9493b281494da6c135f1c08fe7ce7f9460a54937e7a4e9d68c25d7",
         "src/vendor/base/import-kit/src/d1/undo-snapshot.ts": "e92301721da9d72c37213a99a308701c94c882657d2fe0a263ad95614d3928d2",
         "src/vendor/base/import-kit/src/d1/undo-state.ts": "640737644d3c5136dd0580b1a9a668f64f7e7ab0e6502307e119b5b632e9723e",
         "src/vendor/base/import-kit/src/d1/undo-types.ts": "7fca5fc80bd8d73e04009a8237e5e6e02c5c1edf074aa3e38447bd78200bba6e",
         "src/vendor/base/import-kit/src/d1/verified-plan.ts": "182e14d710ad7aeb869d7c437023c5481d665165b4f632570f364646f7e52e9c",
-        "src/vendor/base/import-kit/src/door/admission.ts": "d5c3abaf2446ba66dec16c48bef24eec3c049dd009c5c9b63e8fc997d6972678",
-        "src/vendor/base/import-kit/src/door/ADOPTING.md": "14454d30bd29f3a3b7fbd8a5e7f3c57c855dfa720682337ad1ca8285ef1da42f",
-        "src/vendor/base/import-kit/src/door/archive.ts": "51a6b6a7212be2efa0cc8f6fdd310085b1b843cf230401d00c0dd547a72c3db2",
-        "src/vendor/base/import-kit/src/door/authority.ts": "bc5fa04f2c86ef6b5dc09b6c443752ab172774ea11e1688c0b20822b132b11ef",
+        "src/vendor/base/import-kit/src/d1/wave-boundary.ts": "b0b11ba2c810376bcd2b2c66134f2ff40a80077318c37b945d2d5efdc54421d9",
+        "src/vendor/base/import-kit/src/d1/wave-retirement.ts": "2fba86ac00a73f02be7470e003d8eb4593922088dee7d0d9c37e5307341ab98b",
+        "src/vendor/base/import-kit/src/door/admission.ts": "860c288e4f872b1ffd66d3f3aca6011a368224d653e6b96674eda15c3c39eee2",
+        "src/vendor/base/import-kit/src/door/ADOPTING.md": "4d4622d34490dabf503e1a86dfcc630e3071aab29329b509a16f29ace6e84e48",
+        "src/vendor/base/import-kit/src/door/archive.ts": "6444f7beb24e4a9728cdf4b9b0e0b12854799c26ba001dc8c9eae3db2e192401",
+        "src/vendor/base/import-kit/src/door/authority.ts": "6b3d01b1f8ef564be7a9c0b164ed225aed7fc9d2a1e836be49e47a25da414e37",
+        "src/vendor/base/import-kit/src/door/erased.ts": "785e562244017fccf875402f81ce74bded98eca43bebb2e6bc520abb6be1b3a9",
         "src/vendor/base/import-kit/src/door/failures.ts": "74bf5247fb8976924ce4b6de84fabd0aedd82bb8fcf03e4d8aa8b6baa3105f1e",
-        "src/vendor/base/import-kit/src/door/grants.ts": "b14288d1593b8829de219cde92fcfee9075580e8b5a6eeb87cc44f2d39c664f8",
-        "src/vendor/base/import-kit/src/door/handler.ts": "3d44e98510e2ef30d833f6587382b10119a7b249d14f0ad32857aa338c941885",
-        "src/vendor/base/import-kit/src/door/index.ts": "9cdd909cbd29b37cc3a0e87bde63ef1d879b5b398aeb3d51a6a8617757cac117",
+        "src/vendor/base/import-kit/src/door/grants.ts": "b8aa24d055039d0bf59c560148816b8f14c49ea57a33c1b51b3e084d8cc6f88f",
+        "src/vendor/base/import-kit/src/door/handler.ts": "f98dabde90f4639afb7d98f1df79332d6afb52ab2fccd6b33a6b248d05706224",
+        "src/vendor/base/import-kit/src/door/index.ts": "d33b13de5f463e8f7ca6f8a90114991a7b590a5f389ca91e790cdc1c8aad43ae",
         "src/vendor/base/import-kit/src/door/intake-policy.ts": "c8814605021d9bd32b7f36af0d344530154707e736c93c863a3a4bc693021f59",
         "src/vendor/base/import-kit/src/door/intake-upload.ts": "e0c740e9650a649f36d640cdeb8dad5dfa11ed934d2086caa59c2acb58ac8131",
         "src/vendor/base/import-kit/src/door/intake/csv.ts": "5f34704d2e9e3814330342e50e8866471c924c0bab423109470f6bf48165d9f2",
         "src/vendor/base/import-kit/src/door/intake/json.ts": "a5eea8e5c5fd5dae01275a8fe7b6ca1c66841f5ea1b41751da3f0d79e80de415",
         "src/vendor/base/import-kit/src/door/intake/projection.ts": "cd9c439f60c9c5180acea395d8ed0edd285624851a56b942197d3ea2c063a039",
         "src/vendor/base/import-kit/src/door/intake/types.ts": "97fea2ccdb3bfb85bec82f8429fe11ebbdbcff437383ea20b1293d2e147426a1",
-        "src/vendor/base/import-kit/src/door/inventory.ts": "0e080c4d14fb501099bf3dece0a2dcb624c4aa4e3a6ec0fe35fc07a944ef9e46",
-        "src/vendor/base/import-kit/src/door/jobs.ts": "ac369a84252b70c0c1d70114e4d910f0033c547af31161364a9af870373ed6c1",
+        "src/vendor/base/import-kit/src/door/inventory.ts": "99ee4b7d90776ca235c6beba0428d95309fba8c0e1eea9118f64a64835bf914f",
+        "src/vendor/base/import-kit/src/door/jobs.ts": "91f4868eeb90178aa5a974c15844c207c378c83e8362eb856647058ea7e3cbbb",
         "src/vendor/base/import-kit/src/door/limits.ts": "3e9c4c9d6ff062c94531dfb1e8621e9a30983aa23e4893ae664f1cb2bc074b5d",
-        "src/vendor/base/import-kit/src/door/operator.ts": "90b498512e2e661caaaebc6e947a24f3e0815882cbbb930161a0dfae63dc6a15",
-        "src/vendor/base/import-kit/src/door/planning.ts": "c66f10cf1d32fc1153031b4081560b0b64f6844c10078e4e57f6c5e5dfb82fdf",
-        "src/vendor/base/import-kit/src/door/protocol.ts": "69d3a7f33e55d9eef7a64ab6784576d650fdbd6fec1aa808e8ee18c260f8a57c",
-        "src/vendor/base/import-kit/src/door/README.md": "9b52c8c637f81f7cfd40fb9fbe4828446f0108fbf5d2487000f0e32bf2dd07f7",
-        "src/vendor/base/import-kit/src/door/refusals.ts": "ba2e39dbf609f52d83a1e298b4aa62611374decbf58c0658882912ed994ac424",
+        "src/vendor/base/import-kit/src/door/operator.ts": "6876e4affd72f5d6f737c77f19dde2e8a44247e4987dbba9a9701aa3ffe771a5",
+        "src/vendor/base/import-kit/src/door/planning.ts": "ce39ef3493f6d7da530afceb3c44af21857167dc31956f4cabca11eda3d31ddd",
+        "src/vendor/base/import-kit/src/door/protocol.ts": "2c1a9b04609a64b27768cded64bdef3f3155405882c5a74a6c9336fa6a631d4c",
+        "src/vendor/base/import-kit/src/door/raw.ts": "072898fd13f96d391c1f0f90a82765ea4d4746b05af50a1a497a218c7e1e714b",
+        "src/vendor/base/import-kit/src/door/README.md": "b0cb1f634a35ef2467d237eb9fff289594ad85beac202f4f53a1764ffdb0089c",
+        "src/vendor/base/import-kit/src/door/record-reads.ts": "f12c6df8dddbf23d8dc21b08403ecd278b51474e0d24bab06af93fafd7d22b9e",
+        "src/vendor/base/import-kit/src/door/record-schema.ts": "30ca21de5ac9741a444d331e354c70603519e589a00f91d3e4cfcd8e72fbfdb6",
+        "src/vendor/base/import-kit/src/door/record-writes.ts": "66dca647c0319c9ea8c6d0ec11f9a42c5d1f3ed8144cfa18ec468e78c8d70d0c",
+        "src/vendor/base/import-kit/src/door/refusals.ts": "4c8c0c4f3a2c3da2fe666fde2dfb829e4c369032b1062928fac421debe0d2d24",
+        "src/vendor/base/import-kit/src/door/retained-records.ts": "17c8a6f66002c98b13d22eaddfa50f5872e73e05c73f102744b5f9e8b3a30397",
         "src/vendor/base/import-kit/src/door/schema.ts": "51f8231be89be178e31fd78c07198d6f6661fe246d9b38f94236298f35d3d5d7",
-        "src/vendor/base/import-kit/src/door/store.ts": "ab418e02292a52929b3560a241ead4047252873eae685701dad2783010afab69",
-        "src/vendor/base/import-kit/src/door/types.ts": "312d52b42ea72d4db4f90ec2af528cc5d9ce34defef891e5f16c6434d9d93177",
+        "src/vendor/base/import-kit/src/door/store.ts": "351c40b9f94503423a57c2a5a4f1fc0a6143f87490e0d29e7699aec12f9f793b",
+        "src/vendor/base/import-kit/src/door/types.ts": "40523cbfadc93c7761b9a6e334bf5dceb3c029ccf471ff34e958ddf6e19b73b6",
+        "src/vendor/base/import-kit/src/door/undo-refusals.ts": "fc38ea380a1952f495d538bf2b0ef414aadcb475e27d827293fc1c4e47f6026d",
         "src/vendor/base/import-kit/src/door/uploads.ts": "31b6ae6e7d1a615ed3f348209d907fd160b1a331af0efb0e7e8ba71782d44c82",
         "src/vendor/base/import-kit/src/engine/apply.ts": "f7b73708e4ecd05b7835cd384595bcf577239bf4e36fbffdf49609cedc8e6c2a",
         "src/vendor/base/import-kit/src/engine/index.ts": "b7570a4ab5a12e9df4eb427aec3ab3bdc2c55330c50fefcd42815ad76cd7c91f",
         "src/vendor/base/import-kit/src/engine/reverse.ts": "d9471fdfece79d7419a6832014cd9f6fe9b0349922968f8f82b1e7b4425d2a81",
-        "src/vendor/base/import-kit/src/index.ts": "3d6c29b0cd2449988f6973da43ba44ef1d5d1ff66ec99a99d0a4daf556e718c6",
+        "src/vendor/base/import-kit/src/index.ts": "360565bf200008b589f4c83403dd7209c64526aacfa6f4f750e7953337051381",
         "src/vendor/base/import-kit/src/journal/authority.ts": "45934861cf653954615329c2ac003a106d8abad33a8e42c633cde43832af7b37",
         "src/vendor/base/import-kit/src/journal/boundary.ts": "ee0ef90f37adaae55859d4875b56c12bf9de8eabbbcac892f9fc91d76c79cde0",
         "src/vendor/base/import-kit/src/journal/jobs.ts": "0108321240af0073d0f6c136929c9063dfe311e7d0cf5023142f61587ac1f440",
@@ -3553,7 +3673,7 @@
         "src/vendor/base/import-kit/src/provenance/canonical-hash.ts": "e0acc9e93bacbe75ccc8f71f2c5297fb6a7772c832c20ad77a8f97e80d46b964",
         "src/vendor/base/import-kit/src/provenance/canonical-stream.ts": "94b9bef088d1d907edd4de44b74132ba257fa488a1ca447ad2cceb0f1d049890",
         "src/vendor/base/import-kit/src/provenance/credential-names.ts": "51c836f11d6c8a938c724a9ceb07746dfbbdd8f1474627ece80fbd917634f01f",
-        "src/vendor/base/import-kit/src/provenance/credentials.ts": "13cc5d10682ad95763d6056c80deb89f6576cdc7c83d19f201102d6ed9641eaa",
+        "src/vendor/base/import-kit/src/provenance/credentials.ts": "df7a932b16ab7d7144ba4a216898ec8ec325d75ed2d22edb7f0e07da9fc934a8",
         "src/vendor/base/import-kit/src/provenance/identity.ts": "924dacb8c3599456a724b7c743226509e97cdf67f524c988f91f7a8b2207627e",
         "src/vendor/base/import-kit/src/provenance/json-snapshot.ts": "0f966fc02c2605bdb055b9db13fb954d499f64439ab5e4873137c8d825c4b212",
         "src/vendor/base/import-kit/src/provenance/numeric-credentials.ts": "dd21174c30a70a93e984a06a30f1045d1d36ca0d6a789c676c1cc183605f66c4",
@@ -3561,28 +3681,34 @@
         "src/vendor/base/import-kit/src/provenance/validate-json.ts": "43d2424fb804f11b10b716504bf1f0ab9c03381372e2c9fe5eb7500224449007",
         "src/vendor/base/import-kit/src/readers/api-policy.ts": "ebbe7df062cc4dee2e2fc42e1d7c8aa40570c39b2f7f4ff1fd505278b38b9380",
         "src/vendor/base/import-kit/src/readers/api.ts": "e7ffd06ea57383553296e5904d1e5773ab7fc101f1e9022e4388a05a587f6747",
-        "src/vendor/base/import-kit/src/readers/bytes.ts": "deedcee195b9755a1cc531b1332ce8e7a1df0b4760f2bd86f04e849e705c9e5c",
+        "src/vendor/base/import-kit/src/readers/bytes.ts": "feec13f86d0681ebfd0b9324a81bc7ac032b2aae754b91201fb0f0adb87ba6f1",
         "src/vendor/base/import-kit/src/readers/errors.ts": "c62106d8041b5416afccfcd3ff1315756fd6417e4e008f87885a156ef8be8436",
-        "src/vendor/base/import-kit/src/readers/file.ts": "759691291ec53e544254185646d4f4092fc4eb3358384fa48f59b4e4f686ab99",
+        "src/vendor/base/import-kit/src/readers/file.ts": "ee150255cacc9e2e3a811624aecc3fdfda9d3125a9abb22336fac10d13c1017c",
         "src/vendor/base/import-kit/src/readers/index.ts": "706ad319e14d9765dd4516548db083a59aced86cdb16a734142236d76262fe36",
         "src/vendor/base/import-kit/src/readers/json.ts": "027363a82d7a1e2a343cfc9a6a464bccee0f397bdb34c63acb68f5e36de06aa7",
         "src/vendor/base/import-kit/src/readers/numeric-lexemes.ts": "7db8e41a1660d86be02468fb6bb3b5f38fed31c2c84b3a65ef02ceea2a4c311b",
         "src/vendor/base/import-kit/src/readers/original.ts": "dd24c02854f80d86005d4f2677945a55ad736c478b752583e719bdd5141227a6",
-        "src/vendor/base/import-kit/src/readers/README.md": "a219b8979a5a94f7d4be3ad62b4be8c4ef822c70496ce03f8a41928c825ae74e",
-        "src/vendor/base/import-kit/src/readers/records.ts": "70ae03031d410934836528223239fd4c30921ffe8e9a024002d9f41feb601814",
+        "src/vendor/base/import-kit/src/readers/README.md": "c19d41cd55d73328870d786f6f3586c583fc06b95bfe938e808ca6423854024b",
+        "src/vendor/base/import-kit/src/readers/records.ts": "f6ed5b1afc9178092f2de34dec3c0c23a534de2ae0576f5f58d0e27a9aaf4b0b",
+        "src/vendor/base/import-kit/src/receipt/encoding.ts": "2e408d84dfeea6251d9f4406469688e09c1bd37b24e2f1be687a9219e0d1b410",
+        "src/vendor/base/import-kit/src/receipt/index.ts": "874cafbaeb509f7a7eb465aadd6d5587caef209a235787ab2c5866a29d51f9e0",
+        "src/vendor/base/import-kit/src/receipt/policy.ts": "ea954dfdbd0518c19addd13d94c7ed1f56e116eb690ee46b91a749ab00069695",
+        "src/vendor/base/import-kit/src/receipt/types.ts": "338a32b4ba184236c37211a1902c4dd3aeb50b063882199b11db0871c3fbe87d",
+        "src/vendor/base/import-kit/src/receipt/uri.ts": "39622c514ee2561dbada81a693a3a0b0766d5391cbc3d77f0e3e4cb2445cc961",
+        "src/vendor/base/import-kit/src/receipt/validation.ts": "ba8554d180c988c3ea7110685e3ffa2a069db0006ddc3c23a4d13201a70a0308",
         "src/vendor/base/import-kit/src/reconcile/index.ts": "0d73e5867657405de295b20e3aaaf659062a4f2e357b3a3ae18d1b5289d54f54",
         "src/vendor/base/import-kit/src/status/encoding.ts": "27c23888a400c38e63fad8febda18d339d9a6114a3f2fa6db79d3e1c7e18c49d",
-        "src/vendor/base/import-kit/src/status/evidence.ts": "f253b3e73ba183fec6c9a15da2f476bac35e9bdf70778cd081b00cdc9ef7f362",
-        "src/vendor/base/import-kit/src/status/index.ts": "ae8a6d4e5081f29407a407d0d028f030ad5a8abffade573bd3985a80830aa225",
-        "src/vendor/base/import-kit/src/status/schema.ts": "00a0255dd540b42140218f6b4832590d8be18ad8f7f70b6c414310d257d33f17",
-        "src/vendor/base/import-kit/src/status/types.ts": "c77fdb0801f3b49fefa302540cfb42bccd421dc94e61fa047e511a252d4d4138",
+        "src/vendor/base/import-kit/src/status/evidence.ts": "5980e098112d2c66e71ecd7d2d05efe383274e3725afc331c95b3d05ed4b2861",
+        "src/vendor/base/import-kit/src/status/index.ts": "60cbee9fe31ab009ffcd2e450faf3056ad77f4c67f350318069a46bd8546988d",
+        "src/vendor/base/import-kit/src/status/schema.ts": "100e7d02b4bb312f7d5d2266e907de3a1ea2819a0fde8d8e0391b35682830a56",
+        "src/vendor/base/import-kit/src/status/types.ts": "26a11746635dca16db18fdb8af8a855866719d75859804becbbb8be70be0fe42",
         "src/vendor/base/import-kit/src/storage/cleanup.ts": "d07d231a526948e59ec89ef5113b01cf4a7b25b8e897e53bc6ede19183cdb58e",
         "src/vendor/base/import-kit/src/storage/integrity.ts": "d9dc5e580e97e6355e7b092bedaf9e6ecc395e53dd085f10f0fb440ac1cdf5c4",
         "src/vendor/base/import-kit/src/storage/originals.ts": "66a12da0328088340c4791454c2689a3b536faeb2058273fa7f478ba34700041",
         "src/vendor/base/import-kit/src/storage/provenance.ts": "3451afc924b65570aff588773c75223d3a1b956c7e599b0573777c93aa611047",
         "src/vendor/base/import-kit/src/storage/schema.ts": "4173d0e3d1c02ee49899cbe651986363c4bb5d8a8c7d59fc068313d4c00ad5df",
         "src/vendor/base/import-kit/src/storage/sqlite.ts": "e13a6a0902ea266a40e5db7a95c32017e0c4341b8ad7c0d7587d3919729f545c",
-        "src/vendor/base/import-kit/src/types.ts": "05032f757310fffa07ef9bd8168047fd4fe855d895a31fb3d1f81677b6f025c9"
+        "src/vendor/base/import-kit/src/types.ts": "5440345d9f2f0e516e687d5288a14798cc3742b4da1a2b103a098fa881f6e458"
       },
       "modes": {
         "src/vendor/base/import-kit/CONTRACT.md": "100644",
@@ -3601,6 +3727,7 @@
         "src/vendor/base/import-kit/schema/importer-verification-receipt.schema.json": "100644",
         "src/vendor/base/import-kit/schema/importers.schema.json": "100644",
         "src/vendor/base/import-kit/src/d1/apply-effects.ts": "100644",
+        "src/vendor/base/import-kit/src/d1/apply-reads.ts": "100644",
         "src/vendor/base/import-kit/src/d1/apply.ts": "100644",
         "src/vendor/base/import-kit/src/d1/atomic-prefix.ts": "100644",
         "src/vendor/base/import-kit/src/d1/budget.ts": "100644",
@@ -3624,6 +3751,7 @@
         "src/vendor/base/import-kit/src/d1/erasure-pages.ts": "100644",
         "src/vendor/base/import-kit/src/d1/erasure-progress-schema.ts": "100644",
         "src/vendor/base/import-kit/src/d1/erasure-progress.ts": "100644",
+        "src/vendor/base/import-kit/src/d1/erasure-publication.ts": "100644",
         "src/vendor/base/import-kit/src/d1/erasure-related.ts": "100644",
         "src/vendor/base/import-kit/src/d1/erasure-report.ts": "100644",
         "src/vendor/base/import-kit/src/d1/erasure-schema.ts": "100644",
@@ -3682,6 +3810,7 @@
         "src/vendor/base/import-kit/src/d1/README.md": "100644",
         "src/vendor/base/import-kit/src/d1/redacted-custody.ts": "100644",
         "src/vendor/base/import-kit/src/d1/redaction-step.ts": "100644",
+        "src/vendor/base/import-kit/src/d1/referenced-entries.ts": "100644",
         "src/vendor/base/import-kit/src/d1/referenced-plans.ts": "100644",
         "src/vendor/base/import-kit/src/d1/retained-values.ts": "100644",
         "src/vendor/base/import-kit/src/d1/retirement-bounded.ts": "100644",
@@ -3699,7 +3828,10 @@
         "src/vendor/base/import-kit/src/d1/reversal-journal.ts": "100644",
         "src/vendor/base/import-kit/src/d1/reverse.ts": "100644",
         "src/vendor/base/import-kit/src/d1/reviewed-source.ts": "100644",
+        "src/vendor/base/import-kit/src/d1/selected-import.ts": "100644",
+        "src/vendor/base/import-kit/src/d1/selected-native.ts": "100644",
         "src/vendor/base/import-kit/src/d1/sets.ts": "100644",
+        "src/vendor/base/import-kit/src/d1/snapshot-text.ts": "100644",
         "src/vendor/base/import-kit/src/d1/staged-creation.ts": "100644",
         "src/vendor/base/import-kit/src/d1/staging-admission.ts": "100644",
         "src/vendor/base/import-kit/src/d1/staging-control.ts": "100644",
@@ -3737,10 +3869,13 @@
         "src/vendor/base/import-kit/src/d1/undo-state.ts": "100644",
         "src/vendor/base/import-kit/src/d1/undo-types.ts": "100644",
         "src/vendor/base/import-kit/src/d1/verified-plan.ts": "100644",
+        "src/vendor/base/import-kit/src/d1/wave-boundary.ts": "100644",
+        "src/vendor/base/import-kit/src/d1/wave-retirement.ts": "100644",
         "src/vendor/base/import-kit/src/door/admission.ts": "100644",
         "src/vendor/base/import-kit/src/door/ADOPTING.md": "100644",
         "src/vendor/base/import-kit/src/door/archive.ts": "100644",
         "src/vendor/base/import-kit/src/door/authority.ts": "100644",
+        "src/vendor/base/import-kit/src/door/erased.ts": "100644",
         "src/vendor/base/import-kit/src/door/failures.ts": "100644",
         "src/vendor/base/import-kit/src/door/grants.ts": "100644",
         "src/vendor/base/import-kit/src/door/handler.ts": "100644",
@@ -3757,11 +3892,17 @@
         "src/vendor/base/import-kit/src/door/operator.ts": "100644",
         "src/vendor/base/import-kit/src/door/planning.ts": "100644",
         "src/vendor/base/import-kit/src/door/protocol.ts": "100644",
+        "src/vendor/base/import-kit/src/door/raw.ts": "100644",
         "src/vendor/base/import-kit/src/door/README.md": "100644",
+        "src/vendor/base/import-kit/src/door/record-reads.ts": "100644",
+        "src/vendor/base/import-kit/src/door/record-schema.ts": "100644",
+        "src/vendor/base/import-kit/src/door/record-writes.ts": "100644",
         "src/vendor/base/import-kit/src/door/refusals.ts": "100644",
+        "src/vendor/base/import-kit/src/door/retained-records.ts": "100644",
         "src/vendor/base/import-kit/src/door/schema.ts": "100644",
         "src/vendor/base/import-kit/src/door/store.ts": "100644",
         "src/vendor/base/import-kit/src/door/types.ts": "100644",
+        "src/vendor/base/import-kit/src/door/undo-refusals.ts": "100644",
         "src/vendor/base/import-kit/src/door/uploads.ts": "100644",
         "src/vendor/base/import-kit/src/engine/apply.ts": "100644",
         "src/vendor/base/import-kit/src/engine/index.ts": "100644",
@@ -3794,6 +3935,12 @@
         "src/vendor/base/import-kit/src/readers/original.ts": "100644",
         "src/vendor/base/import-kit/src/readers/README.md": "100644",
         "src/vendor/base/import-kit/src/readers/records.ts": "100644",
+        "src/vendor/base/import-kit/src/receipt/encoding.ts": "100644",
+        "src/vendor/base/import-kit/src/receipt/index.ts": "100644",
+        "src/vendor/base/import-kit/src/receipt/policy.ts": "100644",
+        "src/vendor/base/import-kit/src/receipt/types.ts": "100644",
+        "src/vendor/base/import-kit/src/receipt/uri.ts": "100644",
+        "src/vendor/base/import-kit/src/receipt/validation.ts": "100644",
         "src/vendor/base/import-kit/src/reconcile/index.ts": "100644",
         "src/vendor/base/import-kit/src/status/encoding.ts": "100644",
         "src/vendor/base/import-kit/src/status/evidence.ts": "100644",
@@ -3807,7 +3954,253 @@
         "src/vendor/base/import-kit/src/storage/schema.ts": "100644",
         "src/vendor/base/import-kit/src/storage/sqlite.ts": "100644",
         "src/vendor/base/import-kit/src/types.ts": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/import-kit/CONTRACT.md",
+        "modules/import-kit/FIXTURES.md",
+        "modules/import-kit/README.md",
+        "modules/import-kit/extraction.json",
+        "modules/import-kit/proof/zendesk/README.md",
+        "modules/import-kit/proof/zendesk/compare.ts",
+        "modules/import-kit/proof/zendesk/port.ts",
+        "modules/import-kit/proof/zendesk/run.ts",
+        "modules/import-kit/proof/zendesk/runtime.ts",
+        "modules/import-kit/proof/zendesk/source-manifest.json",
+        "modules/import-kit/proof/zendesk/source.ts",
+        "modules/import-kit/proof/zendesk/sqlite.ts",
+        "modules/import-kit/proof/zendesk/worker.ts",
+        "modules/import-kit/schema/importer-verification-receipt.schema.json",
+        "modules/import-kit/schema/importers.schema.json",
+        "modules/import-kit/src/d1/README.md",
+        "modules/import-kit/src/d1/apply-effects.ts",
+        "modules/import-kit/src/d1/apply-reads.ts",
+        "modules/import-kit/src/d1/apply.ts",
+        "modules/import-kit/src/d1/atomic-prefix.ts",
+        "modules/import-kit/src/d1/budget.ts",
+        "modules/import-kit/src/d1/column-layout.ts",
+        "modules/import-kit/src/d1/compressed-plan.ts",
+        "modules/import-kit/src/d1/creation.ts",
+        "modules/import-kit/src/d1/custody-fence.ts",
+        "modules/import-kit/src/d1/custody-state-schema.ts",
+        "modules/import-kit/src/d1/database.ts",
+        "modules/import-kit/src/d1/entry-locator.ts",
+        "modules/import-kit/src/d1/erased-artifacts.ts",
+        "modules/import-kit/src/d1/erased-custody.ts",
+        "modules/import-kit/src/d1/erased-plan.ts",
+        "modules/import-kit/src/d1/erased-reversal.ts",
+        "modules/import-kit/src/d1/erasure-bounded.ts",
+        "modules/import-kit/src/d1/erasure-claims.ts",
+        "modules/import-kit/src/d1/erasure-compiler.ts",
+        "modules/import-kit/src/d1/erasure-disposition.ts",
+        "modules/import-kit/src/d1/erasure-fragments.ts",
+        "modules/import-kit/src/d1/erasure-index.ts",
+        "modules/import-kit/src/d1/erasure-pages.ts",
+        "modules/import-kit/src/d1/erasure-progress-schema.ts",
+        "modules/import-kit/src/d1/erasure-progress.ts",
+        "modules/import-kit/src/d1/erasure-publication.ts",
+        "modules/import-kit/src/d1/erasure-related.ts",
+        "modules/import-kit/src/d1/erasure-report.ts",
+        "modules/import-kit/src/d1/erasure-schema.ts",
+        "modules/import-kit/src/d1/erasure-selection.ts",
+        "modules/import-kit/src/d1/erasure-snapshot.ts",
+        "modules/import-kit/src/d1/erasure-stage.ts",
+        "modules/import-kit/src/d1/erasure-step.ts",
+        "modules/import-kit/src/d1/erasure-superseded.ts",
+        "modules/import-kit/src/d1/erasure-values.ts",
+        "modules/import-kit/src/d1/erasure-writes.ts",
+        "modules/import-kit/src/d1/erasure.ts",
+        "modules/import-kit/src/d1/evolutions/0001-preserved-undo.ts",
+        "modules/import-kit/src/d1/expected-state.ts",
+        "modules/import-kit/src/d1/field-redaction.ts",
+        "modules/import-kit/src/d1/guards.ts",
+        "modules/import-kit/src/d1/history.ts",
+        "modules/import-kit/src/d1/index.ts",
+        "modules/import-kit/src/d1/integrity.ts",
+        "modules/import-kit/src/d1/inventory-snapshot.ts",
+        "modules/import-kit/src/d1/jobs.ts",
+        "modules/import-kit/src/d1/native-set.ts",
+        "modules/import-kit/src/d1/native-staging-admission.ts",
+        "modules/import-kit/src/d1/native-staging-context.ts",
+        "modules/import-kit/src/d1/native-staging-lifecycle.ts",
+        "modules/import-kit/src/d1/native-staging-offset.ts",
+        "modules/import-kit/src/d1/native-staging-publication.ts",
+        "modules/import-kit/src/d1/native-staging-rows.ts",
+        "modules/import-kit/src/d1/native-staging-schema.ts",
+        "modules/import-kit/src/d1/native-staging-state.ts",
+        "modules/import-kit/src/d1/native-staging.ts",
+        "modules/import-kit/src/d1/original-copies.ts",
+        "modules/import-kit/src/d1/original-storage.ts",
+        "modules/import-kit/src/d1/originals.ts",
+        "modules/import-kit/src/d1/plan-dictionary.ts",
+        "modules/import-kit/src/d1/plans.ts",
+        "modules/import-kit/src/d1/preparation-fingerprint.ts",
+        "modules/import-kit/src/d1/preparation-header.ts",
+        "modules/import-kit/src/d1/preparation-reader.ts",
+        "modules/import-kit/src/d1/preparation-schema.ts",
+        "modules/import-kit/src/d1/preparation-state.ts",
+        "modules/import-kit/src/d1/preparation-step-combine.ts",
+        "modules/import-kit/src/d1/preparation-step-control.ts",
+        "modules/import-kit/src/d1/preparation-step-hash.ts",
+        "modules/import-kit/src/d1/preparation-step-pages.ts",
+        "modules/import-kit/src/d1/preparation-steps-schema.ts",
+        "modules/import-kit/src/d1/preparation-steps.ts",
+        "modules/import-kit/src/d1/preparations.ts",
+        "modules/import-kit/src/d1/preserved-preview.ts",
+        "modules/import-kit/src/d1/preserved-reverse.ts",
+        "modules/import-kit/src/d1/provenance-set.ts",
+        "modules/import-kit/src/d1/publication-fence.ts",
+        "modules/import-kit/src/d1/publication-receipt-schema.ts",
+        "modules/import-kit/src/d1/published-stream.ts",
+        "modules/import-kit/src/d1/read-fence.ts",
+        "modules/import-kit/src/d1/read-results.ts",
+        "modules/import-kit/src/d1/redacted-custody.ts",
+        "modules/import-kit/src/d1/redaction-step.ts",
+        "modules/import-kit/src/d1/referenced-entries.ts",
+        "modules/import-kit/src/d1/referenced-plans.ts",
+        "modules/import-kit/src/d1/retained-values.ts",
+        "modules/import-kit/src/d1/retirement-bounded.ts",
+        "modules/import-kit/src/d1/retirement-door.ts",
+        "modules/import-kit/src/d1/retirement-schema.ts",
+        "modules/import-kit/src/d1/retirement-scope.ts",
+        "modules/import-kit/src/d1/retirement-steps.ts",
+        "modules/import-kit/src/d1/retirement-tally.ts",
+        "modules/import-kit/src/d1/retirement.ts",
+        "modules/import-kit/src/d1/reversal-conversion-record.ts",
+        "modules/import-kit/src/d1/reversal-conversion-schema.ts",
+        "modules/import-kit/src/d1/reversal-conversion.ts",
+        "modules/import-kit/src/d1/reversal-fence-schema.ts",
+        "modules/import-kit/src/d1/reversal-fence.ts",
+        "modules/import-kit/src/d1/reversal-journal.ts",
+        "modules/import-kit/src/d1/reverse.ts",
+        "modules/import-kit/src/d1/reviewed-source.ts",
+        "modules/import-kit/src/d1/selected-import.ts",
+        "modules/import-kit/src/d1/selected-native.ts",
+        "modules/import-kit/src/d1/sets.ts",
+        "modules/import-kit/src/d1/snapshot-text.ts",
+        "modules/import-kit/src/d1/staged-creation.ts",
+        "modules/import-kit/src/d1/staging-admission.ts",
+        "modules/import-kit/src/d1/staging-control.ts",
+        "modules/import-kit/src/d1/staging-erasure.ts",
+        "modules/import-kit/src/d1/staging-lifecycle.ts",
+        "modules/import-kit/src/d1/staging-plan.ts",
+        "modules/import-kit/src/d1/staging-privacy.ts",
+        "modules/import-kit/src/d1/staging-publication.ts",
+        "modules/import-kit/src/d1/staging-schema.ts",
+        "modules/import-kit/src/d1/staging-statements.ts",
+        "modules/import-kit/src/d1/staging-transport.ts",
+        "modules/import-kit/src/d1/stream-boundary.ts",
+        "modules/import-kit/src/d1/stream-create.ts",
+        "modules/import-kit/src/d1/stream-identity-admission.ts",
+        "modules/import-kit/src/d1/stream-input.ts",
+        "modules/import-kit/src/d1/stream-layout.ts",
+        "modules/import-kit/src/d1/stream-origin.ts",
+        "modules/import-kit/src/d1/stream-page-integrity.ts",
+        "modules/import-kit/src/d1/stream-partition.ts",
+        "modules/import-kit/src/d1/stream-plan.ts",
+        "modules/import-kit/src/d1/stream-receipt.ts",
+        "modules/import-kit/src/d1/stream-revision-schema.ts",
+        "modules/import-kit/src/d1/stream-snapshot.ts",
+        "modules/import-kit/src/d1/stream-stage.ts",
+        "modules/import-kit/src/d1/stream-state.ts",
+        "modules/import-kit/src/d1/stream-working-set.ts",
+        "modules/import-kit/src/d1/streams.ts",
+        "modules/import-kit/src/d1/target-guards.ts",
+        "modules/import-kit/src/d1/target-identities.ts",
+        "modules/import-kit/src/d1/transport.ts",
+        "modules/import-kit/src/d1/types.ts",
+        "modules/import-kit/src/d1/undo-observations.ts",
+        "modules/import-kit/src/d1/undo-report.ts",
+        "modules/import-kit/src/d1/undo-snapshot.ts",
+        "modules/import-kit/src/d1/undo-state.ts",
+        "modules/import-kit/src/d1/undo-types.ts",
+        "modules/import-kit/src/d1/verified-plan.ts",
+        "modules/import-kit/src/d1/wave-boundary.ts",
+        "modules/import-kit/src/d1/wave-retirement.ts",
+        "modules/import-kit/src/door/ADOPTING.md",
+        "modules/import-kit/src/door/README.md",
+        "modules/import-kit/src/door/admission.ts",
+        "modules/import-kit/src/door/archive.ts",
+        "modules/import-kit/src/door/authority.ts",
+        "modules/import-kit/src/door/erased.ts",
+        "modules/import-kit/src/door/failures.ts",
+        "modules/import-kit/src/door/grants.ts",
+        "modules/import-kit/src/door/handler.ts",
+        "modules/import-kit/src/door/index.ts",
+        "modules/import-kit/src/door/intake-policy.ts",
+        "modules/import-kit/src/door/intake-upload.ts",
+        "modules/import-kit/src/door/intake/csv.ts",
+        "modules/import-kit/src/door/intake/json.ts",
+        "modules/import-kit/src/door/intake/projection.ts",
+        "modules/import-kit/src/door/intake/types.ts",
+        "modules/import-kit/src/door/inventory.ts",
+        "modules/import-kit/src/door/jobs.ts",
+        "modules/import-kit/src/door/limits.ts",
+        "modules/import-kit/src/door/operator.ts",
+        "modules/import-kit/src/door/planning.ts",
+        "modules/import-kit/src/door/protocol.ts",
+        "modules/import-kit/src/door/raw.ts",
+        "modules/import-kit/src/door/record-reads.ts",
+        "modules/import-kit/src/door/record-schema.ts",
+        "modules/import-kit/src/door/record-writes.ts",
+        "modules/import-kit/src/door/refusals.ts",
+        "modules/import-kit/src/door/retained-records.ts",
+        "modules/import-kit/src/door/schema.ts",
+        "modules/import-kit/src/door/store.ts",
+        "modules/import-kit/src/door/types.ts",
+        "modules/import-kit/src/door/undo-refusals.ts",
+        "modules/import-kit/src/door/uploads.ts",
+        "modules/import-kit/src/engine/apply.ts",
+        "modules/import-kit/src/engine/index.ts",
+        "modules/import-kit/src/engine/reverse.ts",
+        "modules/import-kit/src/index.ts",
+        "modules/import-kit/src/journal/authority.ts",
+        "modules/import-kit/src/journal/boundary.ts",
+        "modules/import-kit/src/journal/jobs.ts",
+        "modules/import-kit/src/journal/originals.ts",
+        "modules/import-kit/src/plan/budget.ts",
+        "modules/import-kit/src/plan/index.ts",
+        "modules/import-kit/src/plan/size.ts",
+        "modules/import-kit/src/provenance/canonical-hash.ts",
+        "modules/import-kit/src/provenance/canonical-stream.ts",
+        "modules/import-kit/src/provenance/credential-names.ts",
+        "modules/import-kit/src/provenance/credentials.ts",
+        "modules/import-kit/src/provenance/identity.ts",
+        "modules/import-kit/src/provenance/json-snapshot.ts",
+        "modules/import-kit/src/provenance/numeric-credentials.ts",
+        "modules/import-kit/src/provenance/resumable-sha256.ts",
+        "modules/import-kit/src/provenance/validate-json.ts",
+        "modules/import-kit/src/readers/README.md",
+        "modules/import-kit/src/readers/api-policy.ts",
+        "modules/import-kit/src/readers/api.ts",
+        "modules/import-kit/src/readers/bytes.ts",
+        "modules/import-kit/src/readers/errors.ts",
+        "modules/import-kit/src/readers/file.ts",
+        "modules/import-kit/src/readers/index.ts",
+        "modules/import-kit/src/readers/json.ts",
+        "modules/import-kit/src/readers/numeric-lexemes.ts",
+        "modules/import-kit/src/readers/original.ts",
+        "modules/import-kit/src/readers/records.ts",
+        "modules/import-kit/src/receipt/encoding.ts",
+        "modules/import-kit/src/receipt/index.ts",
+        "modules/import-kit/src/receipt/policy.ts",
+        "modules/import-kit/src/receipt/types.ts",
+        "modules/import-kit/src/receipt/uri.ts",
+        "modules/import-kit/src/receipt/validation.ts",
+        "modules/import-kit/src/reconcile/index.ts",
+        "modules/import-kit/src/status/encoding.ts",
+        "modules/import-kit/src/status/evidence.ts",
+        "modules/import-kit/src/status/index.ts",
+        "modules/import-kit/src/status/schema.ts",
+        "modules/import-kit/src/status/types.ts",
+        "modules/import-kit/src/storage/cleanup.ts",
+        "modules/import-kit/src/storage/integrity.ts",
+        "modules/import-kit/src/storage/originals.ts",
+        "modules/import-kit/src/storage/provenance.ts",
+        "modules/import-kit/src/storage/schema.ts",
+        "modules/import-kit/src/storage/sqlite.ts",
+        "modules/import-kit/src/types.ts",
+        "modules/import-kit/tests/zendesk/native.test.ts"
+      ]
     },
     {
       "path": "src/vendor/base/LICENSE",
@@ -4069,6 +4462,20 @@
       }
     },
     {
+      "path": "src/vendor/base/mail/src/sender-test.mjs",
+      "originPath": "modules/mail/src/sender-test.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/mail/src/sender-test.mjs": "8a9b2e8509a39731ba4b4057be4ca4aed7b18ec3380f1af1c351bb3946613d85"
+      },
+      "modes": {
+        "src/vendor/base/mail/src/sender-test.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/mail/src/sender-test.mjs"
+      ]
+    },
+    {
       "path": "src/vendor/base/mail/src/sender.mjs",
       "originPath": "modules/mail/src/sender.mjs",
       "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
@@ -4106,61 +4513,75 @@
     {
       "path": "src/vendor/base/operator-auth",
       "originPath": "modules/operator-auth",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/operator-auth/accounts/adapter.mjs": "989fca51e86ecc80cb150661b6d6cb8b6a57f82a85eb408d1fa6286a8372a3aa",
-        "src/vendor/base/operator-auth/accounts/admin.mjs": "654cebd373d88d11cd089b8de71b8b75b4acafbedc65484d1ef02f4cea043560",
+        "src/vendor/base/operator-auth/accounts/admin.mjs": "42247f95db4782c89c710f9ad5f529078513b6b2968ae2c8ad6fbd9bedb13d0c",
         "src/vendor/base/operator-auth/accounts/audit.mjs": "0861a959a6f3838f573029ce70a74aaed4530e4af6f71affb1bb50a68400cf44",
-        "src/vendor/base/operator-auth/accounts/business-team.mjs": "2074b728bc0856a4fb4bc87199944e0f1f30b10da1cf217fef1a456456527ebc",
+        "src/vendor/base/operator-auth/accounts/business-open.mjs": "eeb44c8036b83c895a9f1277c00434e9b0814bed14508dcbb6855e6d342d35e1",
+        "src/vendor/base/operator-auth/accounts/business-team.mjs": "ce97628407595a37afbbd0e1cc600e1fb5edbd86f7366af3c78ed609e4453668",
         "src/vendor/base/operator-auth/accounts/credentials.mjs": "2f3d762e2e16145d56d45ab1ce53797a2a05fa818f2a796f086effe4c49f3e02",
+        "src/vendor/base/operator-auth/accounts/delegated.mjs": "842ae762f64da83366ef2bd5a9290e8391d61696e0e37907dbd39b41d1e521e5",
         "src/vendor/base/operator-auth/accounts/display-name.mjs": "f4134112fb448f2baa75e9f7f4a4a54b90594ba14d64cc3bbcd0858afdaaadbb",
         "src/vendor/base/operator-auth/accounts/domain-audit.mjs": "43a832463e6caea4d6205f5535c302c32862bb8de319486f6416fdf54d8db519",
         "src/vendor/base/operator-auth/accounts/editor-owner.mjs": "ed47e235de1fc52aa4b92e9ab60be5f7fbb07d8f29a5fc3d3c0b3e86702c4da7",
-        "src/vendor/base/operator-auth/accounts/email-change.mjs": "882d20980978bdb739d5d335d250feedb98cc393b91f121bad7bf806f649ce4b",
+        "src/vendor/base/operator-auth/accounts/email-change.mjs": "1d90f1bc2a4f26fb9e31fb3d6c9c93e2d09d819d1588f6e765374c6a88c75939",
+        "src/vendor/base/operator-auth/accounts/expired-rows.mjs": "2b32acb54409b0450a82f83dcf4264a8665535cc0bef4db6e36a03ce2d20a6dd",
         "src/vendor/base/operator-auth/accounts/index.d.mts": "bea6399182774eaa7a2269aa1575679af98ec5d3340325098edac4aac2445cc0",
         "src/vendor/base/operator-auth/accounts/index.mjs": "f6510c4c973812299256c9ecaf5a8e6736f874400eeddf1cba98ae548e754ebd",
-        "src/vendor/base/operator-auth/accounts/native.d.mts": "ab920e7d3d35119dec57cc80ade5e8e9144e0a7a5c79880dc2b2511c52544051",
-        "src/vendor/base/operator-auth/accounts/native.mjs": "ded4a19388082fc7792840de8bc203743b86e77e3e525f5acf3c894ea770cdf0",
-        "src/vendor/base/operator-auth/accounts/oa.mjs": "84508f8c507d12d3df4cd0d683baa8bbd5a3b60522bd08d31cf49ebb92a72aa1",
-        "src/vendor/base/operator-auth/accounts/one-click.mjs": "54569eaa85085d6adc6877b832c9a651b003ecfa2f68949569e0e4fc21833416",
-        "src/vendor/base/operator-auth/accounts/owner-signin.mjs": "20a538bf6b343edc3209718174f63f7b2015d98f64c19fe5b5f878e02e83b3a0",
+        "src/vendor/base/operator-auth/accounts/native.d.mts": "0a386347db8b46813718621fb362a335a680fe70ffcec6ddcf6fd07ea13e6106",
+        "src/vendor/base/operator-auth/accounts/native.mjs": "d280a9d0b16043b9f4b5c4cbf83621d28a001a83ce0c5b0c4a989a1813144086",
+        "src/vendor/base/operator-auth/accounts/oa.mjs": "f35d83076a25f859d98b97f9c9a2132de15a7f704b21589cfba46adb311c5264",
+        "src/vendor/base/operator-auth/accounts/one-click.mjs": "110642000c26401426790371d1a0aed4016f75c2446c1d67ab54e6753e8d38aa",
+        "src/vendor/base/operator-auth/accounts/open-cookie.mjs": "989e6b841009bfe959796db9cd639289bba2e63ec06bf3aa7fa753f57278c273",
+        "src/vendor/base/operator-auth/accounts/owner-mailbox.mjs": "63da08d080fc825e51c06c600f9a87a33951c34479bcbcf47e892da711014d84",
+        "src/vendor/base/operator-auth/accounts/owner-signin.mjs": "bac366389a408120e232b7fce5a3ce0399804671f96b828ed36d468eec56aba6",
+        "src/vendor/base/operator-auth/accounts/person-proof.mjs": "143ede2d99cd23b0295ea4d4e8b70a9c048252d4c7ac70616779f6afef2c61f4",
         "src/vendor/base/operator-auth/accounts/provider-control.mjs": "4bb01cf08c3d7ebeb7eeb4068f11ba10d0c55e3f3bb7aeb336dfbf2b90e50efe",
         "src/vendor/base/operator-auth/accounts/provider-pin.mjs": "ebc398d4c8dc573fdc724c3d1a7d790b9b9fbb7e18043eafdc4400ffce84aac6",
         "src/vendor/base/operator-auth/accounts/provider-setup.mjs": "ea40b86f6698e75f32e85d3ef14ff722b7c6b5e09c48c43b0bd2bf6f4193fdc7",
         "src/vendor/base/operator-auth/accounts/roles.mjs": "9c4ab78154db3c38bac35e101b3411afe610c3892f58384a84d9e8516384810e",
+        "src/vendor/base/operator-auth/accounts/schema/business-open.sql": "e29badeca151e4680e8613a6c7838f0064b1db3bff8085209fae579249fdc161",
         "src/vendor/base/operator-auth/accounts/schema/dependency-setup.sql": "7b36f7e1fb0991fe3e808613d911393bbad3386ead06427082c69a48c5738108",
         "src/vendor/base/operator-auth/accounts/schema/dev-sessions.sql": "18754583983c09f3624038131c1b03fadecb8375dddb0a5d09c449a4238ce298",
         "src/vendor/base/operator-auth/accounts/schema/domain-rules-step-up.sql": "e41c7f1381f547582148cdf247b521d7f166461ab24058ace95acdf21839e815",
         "src/vendor/base/operator-auth/accounts/schema/invitation-cancellation.sql": "2130793483660155aaa1851b6111e51a7aeaf1f8ceb86d467d42ba684c35b562",
         "src/vendor/base/operator-auth/accounts/schema/last-signin.sql": "289f99fd90e5263e9bb421f14887b0540e0686f7c7aa72110dd1ad20374bc945",
+        "src/vendor/base/operator-auth/accounts/schema/legacy-mail-proof.mjs": "5d2007cb992ffebac01168c6b7b30575f4e2cf024d6aaef2f7bc5812cdace272",
+        "src/vendor/base/operator-auth/accounts/schema/local-mail-authority.sql": "06c952e8b55cfed24e12ed1bb8f6652e5544dec0c4bc2175ddaa87a94dc68f8f",
         "src/vendor/base/operator-auth/accounts/schema/operator-auth.sql": "e4cf66f7258c5b85876c16f18fb78fe3c9bd998244634ee267bb921403d01912",
+        "src/vendor/base/operator-auth/accounts/schema/owner-mailboxes.sql": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
         "src/vendor/base/operator-auth/accounts/schema/owner-signin.sql": "98da904e768e35b43fb1be83d9dcc9c9b5d86ab3a795234ed5223c4fddc567d9",
         "src/vendor/base/operator-auth/accounts/schema/provider-control.sql": "f19cc7a792538a8ff36d87760a3cad58fccab0316984488d1834af14fbf37cfe",
         "src/vendor/base/operator-auth/accounts/schema/provider-pins.sql": "f0cfb6b3740869fd098ee449efb25807f8b1ef51c353fd07bafeb00ce38aeb63",
         "src/vendor/base/operator-auth/accounts/schema/scheduled-policy-hardening.sql": "71726d5009fd671101a49a0071982f710e429b976779fb10ce3d57fe2cb6750f",
         "src/vendor/base/operator-auth/accounts/schema/scheduled-policy.sql": "377fa07ed05a95b64385af865b66d695c127a1086c0d85fe093c3eb5bebf3ebe",
         "src/vendor/base/operator-auth/accounts/settings-page.mjs": "8eecbcf219a666cdae4425e9f516710358994cde2248a768363c237c2abd628e",
-        "src/vendor/base/operator-auth/accounts/status.mjs": "fb9ee41353b49eb41009a9de00e2ed530df8564b9aaec85641f840bfceba2152",
-        "src/vendor/base/operator-auth/accounts/store.mjs": "463f7e544eefa86035e9c23d72d60e04101834c6337738b9cbf7ffed23d2bb44",
-        "src/vendor/base/operator-auth/branding.mjs": "a5d229f160df1fa4e7a7caba123856e649866b22f536ec23b7bc69746ace96ba",
+        "src/vendor/base/operator-auth/accounts/status.mjs": "d3194cc7e19e9f150eddb82b5ed9258a86b496e82f88c7b1e88a8bf84af9980e",
+        "src/vendor/base/operator-auth/accounts/store.mjs": "7201bbd140620a0de5f4563c7711eed3095d5823d77095e6afd352f04c1d6984",
+        "src/vendor/base/operator-auth/branding.mjs": "50ca6b08985af53d6d7c828c90ef30b92bc3d2c3c8a78714b2e73a159b122460",
         "src/vendor/base/operator-auth/business-settings.mjs": "dc753078a93a6560cebde2e31a6a53a1927581163cbcd6698ec485f14b245f98",
-        "src/vendor/base/operator-auth/config.mjs": "5741effe188be9e49a6c4c98ff41d5de05db0f2edad17eb06229d2bfdf44b555",
+        "src/vendor/base/operator-auth/config.mjs": "12c44954e27ba9de28e0749dd7dd15a678dba2810199db51af335a081188870f",
         "src/vendor/base/operator-auth/conformance/index.d.mts": "46bf3dace091c27d2308629d53116cf45021979b1aa6e18cd4c9da3d46735a71",
-        "src/vendor/base/operator-auth/conformance/index.mjs": "60e925f31c3c927889aae0dfeb82809e3f325cb572d4c31efe591d5ddc0a5010",
-        "src/vendor/base/operator-auth/conformance/presentation.mjs": "d4751f564d40b748919d8a7d87ecfaa98e97bc652f53e32a2bc8eed7d81d21dc",
-        "src/vendor/base/operator-auth/conformance/README.md": "e8701354df0890f30629c6f4d965ba2503f6a4ef9cc696f37f93038608d7cd26",
-        "src/vendor/base/operator-auth/crypto.mjs": "c9a843518d9223ec91698060bacd5a44cd0c4361adaa6b09c05be69f11a828b8",
+        "src/vendor/base/operator-auth/conformance/index.mjs": "5efb5addcccff01915470c7ab3435f17c879deb96b1471784c1dac6a3bb05163",
+        "src/vendor/base/operator-auth/conformance/presentation.mjs": "efad2d49e5621c854450fad766593beb5dafe0b53efff0cf5f7e0c4226732ab8",
+        "src/vendor/base/operator-auth/conformance/README.md": "9d81d272ad5e30f56bd8d7add6b7905753d37f28bae798fd773593ceff8dd7bb",
+        "src/vendor/base/operator-auth/crypto.mjs": "d4670bfa74125b7de22526c30de1a5dbaedacacfe36a009b83672f3a85057332",
         "src/vendor/base/operator-auth/csp.mjs": "7cf7cca59410434708213945cb762f6a9fa302b5eaf7575b903ca3f171264d8d",
-        "src/vendor/base/operator-auth/dev-admission.d.mts": "4fa20898bba75ecf5a09005fd4ea3ae520f8a43b4b2cca5ecb5069443cd72d1d",
-        "src/vendor/base/operator-auth/dev-admission.mjs": "d8c59cea293b24364961dc0a9a1f2bfb615ffee73cd48507147f37b577cc0ef8",
-        "src/vendor/base/operator-auth/dev-gate.mjs": "e92f9db391137f4860e7e9483bcfb8b837e2ed3548cffb85810c08f5b8d31b77",
+        "src/vendor/base/operator-auth/dev-admission.d.mts": "a2ca09d933278f74ea89be9df8e901eb9e4f4d98039c4fe23a4ba294ae8f9377",
+        "src/vendor/base/operator-auth/dev-admission.mjs": "f150b6ba28bdd7fc6fa233b9807577fead5850fd40ea103554079ec93c4d2399",
+        "src/vendor/base/operator-auth/dev-gate-script.mjs": "9bc63203567a420e3d3754cfc043aa0f9d7976e6acbb52ef27084980a7ddf247",
+        "src/vendor/base/operator-auth/dev-gate.mjs": "8318c4d1d23722f0b46a6b5a5dba040dbbd11864df3d014c5e382bc9f43c4886",
         "src/vendor/base/operator-auth/dev/cli-session.mjs": "dcce619ef8984d0cb10a629123a560602f870dcbefac6e4542effc5d377b9162",
         "src/vendor/base/operator-auth/dev/index.d.mts": "7bd9b7a4082d367a8fb9f330906d97e647f05977491ebf3abbdd6940ff02821c",
-        "src/vendor/base/operator-auth/dev/index.mjs": "fdf32e07f34130fd1a16ab0870bf8c73fb85c63575397e17d65a9761f9a8e2e3",
+        "src/vendor/base/operator-auth/dev/index.mjs": "4b52319eeadff561de375a7846b9165928881e4fde4603feb473656eae4d8db8",
+        "src/vendor/base/operator-auth/dev/invited.mjs": "54f5f042c592924937eb1e47ca6d751b6ddb59b76dc0b1e74962dfb2c2727d42",
+        "src/vendor/base/operator-auth/dev/persona-entry.mjs": "af6a25a73e3447dc5efe5f892171f7f1c630780a553d494420434312f2f617e6",
+        "src/vendor/base/operator-auth/dev/persona-grant.mjs": "a53d87bf414dd56dbe574b6f5b84223561d73f635020ff1a3f0a5fc4c32f1266",
         "src/vendor/base/operator-auth/dev/personas.mjs": "888afa951b9520376cd1b0cdbe13e75b002213c368be26652e514eca0ca2e485",
         "src/vendor/base/operator-auth/dev/refusal.mjs": "8769e0122454322bc3ab1854d053b26f5ef82a3eb5576108955d30f571e34eed",
         "src/vendor/base/operator-auth/dev/sign-in-as.d.mts": "e566a2c11c117ee408c3a4203326eecea4805478894f705a19f1c6edb08df992",
-        "src/vendor/base/operator-auth/dev/sign-in-as.mjs": "c41b8030fc95b3fa401976322fb433ad547ff659471d5d5344eb120849e9b34a",
+        "src/vendor/base/operator-auth/dev/sign-in-as.mjs": "64bf012f6220e9a3e08fc4c599d9477143a999a9d138c3923a87cba7dcd61c67",
         "src/vendor/base/operator-auth/docs/native-accounts.md": "9aca0b540aff3f134cef296d48267e4dd1536e5631119c5c49b4dc59e6ba6df0",
         "src/vendor/base/operator-auth/docs/README.md": "fb67546feb7e63ef53608e88bf8a937abb3db31d497291734c5e7c99ac70e649",
         "src/vendor/base/operator-auth/docs/tanstack-start.md": "d4ab9098ba759feb75a81ee76829af2e66a0b08cf0ef96a6f13aa6fd5e964f35",
@@ -4171,42 +4592,46 @@
         "src/vendor/base/operator-auth/icon-head.mjs": "f9be2dab471d011cec8ba5da66bdb8b1974a65edfd6050679cf18f7893e6a941",
         "src/vendor/base/operator-auth/identity/admission.mjs": "a9247a655bf71c606cb1a9a3eae97202f7e4cde8695252f06ab4dff151e1dd39",
         "src/vendor/base/operator-auth/identity/after-confirm.mjs": "cb43ccb5fdb90ad1739ac581d5deb6b15fd4e490f91a658c06693d7e8f83b2d4",
-        "src/vendor/base/operator-auth/identity/email-link/confirmation.mjs": "b6b2006fc646a2fc6fd28a01e8be050269e59c8360b9dd07a695417c5bd75826",
+        "src/vendor/base/operator-auth/identity/email-link/confirmation.mjs": "6ead042443bce1779ec54c05e0fd040132523748985326712450f995b52f88f2",
         "src/vendor/base/operator-auth/identity/email-link/expiry.mjs": "dca4a31a3796a04e4192325f1427f1d5c5d70338e59e78786c0f3d814a25889b",
-        "src/vendor/base/operator-auth/identity/email-link/index.d.mts": "0c6209f3f74a0b483f428d5a457b8f9fa60c1ed8249b819f0098603947353f97",
-        "src/vendor/base/operator-auth/identity/email-link/index.mjs": "11219256c68c79178865a59bb19c489539591d403656b4cddad16b3ac64d2fea",
-        "src/vendor/base/operator-auth/identity/email-link/message.mjs": "d076de1231d45890683595cc2889b32cc1fa15958c1d55a313cbb811821a0f65",
+        "src/vendor/base/operator-auth/identity/email-link/index.d.mts": "8ec1d883f6e3db06b351524f73a41937832aef1143492c3d669b371337ae67f0",
+        "src/vendor/base/operator-auth/identity/email-link/index.mjs": "e98b6ff3119de67f936b7a936255a5df3769f0b9df990a01f40d3ee44c2c0fe1",
+        "src/vendor/base/operator-auth/identity/email-link/message.mjs": "6bf9c2d4c5f977d15296b18047b602868449b860dee1333a3eac3a65e0c198e6",
         "src/vendor/base/operator-auth/identity/index.d.mts": "5c7b8c2bf70f7a1e57dd53110ab88e4be8a46297d8838405763a3e95870a0b88",
         "src/vendor/base/operator-auth/identity/index.mjs": "0b68a78d59ecf553a1cacc182e280071f9554b37271249cfc037afcbf2d54cfb",
         "src/vendor/base/operator-auth/identity/oidc/admin-audit.mjs": "666db8c483d4c3a1f24d87a67ececf36863c60da855f809ae738f88cd9afd8cd",
         "src/vendor/base/operator-auth/identity/oidc/aes-gcm.mjs": "afe49eda22b936c7582c2db203c529861f16492fd96267fe6daca91683aee103",
         "src/vendor/base/operator-auth/identity/oidc/client-auth.mjs": "061ac35699976c075b120891f7eacb4b1c893b9081faff1e5b3bd0a5834d97ef",
-        "src/vendor/base/operator-auth/identity/oidc/config.mjs": "008b3b62ed186be001ada722a50292837c51672cc50958995bae23aad8538083",
+        "src/vendor/base/operator-auth/identity/oidc/config.mjs": "58b5dbca71433340494ebb5d4b52ac91cb48cd39c70e15f95daaa7d04089e348",
         "src/vendor/base/operator-auth/identity/oidc/crypto.mjs": "51fa925f5467544784514f727ab4d27797e2486533c9edca896623566da93db2",
         "src/vendor/base/operator-auth/identity/oidc/errors.mjs": "09b4452714fdbd7382d1ce71162c17cf41fd7a3e6c2ea74be768a156ec1e138d",
         "src/vendor/base/operator-auth/identity/oidc/index.d.mts": "db7179a81563b8b34e85b580cfcbbe8522b1a19994132f701f7c333c36245dfd",
-        "src/vendor/base/operator-auth/identity/oidc/index.mjs": "e176aa4b31fd681039507bec49dabab491e4b21e084c3225f09a1c879282572b",
+        "src/vendor/base/operator-auth/identity/oidc/index.mjs": "52b9d1c9cadc40e49715b9feac5a81c62168d5d146df1029faa2f30d0c0cf6c1",
         "src/vendor/base/operator-auth/identity/oidc/jwt.mjs": "3a0e5c5ce7df5a9784fdd732c2f57e5760bddc5aa8566c608bf05e580d0c808c",
         "src/vendor/base/operator-auth/identity/oidc/network.mjs": "34a1951457d6aff44e1ea5eb2b7a9ac1d63062a33eb3540ff2f3a4a18380c098",
         "src/vendor/base/operator-auth/identity/oidc/presets.mjs": "8fdfa82f855de54cd984ff700a396a2a89c870f724faeaa4f74a6dcd131c240c",
-        "src/vendor/base/operator-auth/identity/oidc/README.md": "5e03d2ef26aee1b96ef658c3dda90fe2b4781417ff1c9f32dff0d56105f7472b",
+        "src/vendor/base/operator-auth/identity/oidc/README.md": "df87b1fdc24eb020436f93c5d3e17d7823d7fc1ebcf9471368dac53d585b6a09",
         "src/vendor/base/operator-auth/identity/oidc/schema/oidc.sql": "f879fb86b079e591dfe4a8513752a8e0394e252b940aa35d3f7430f27b7382c6",
         "src/vendor/base/operator-auth/identity/oidc/store.mjs": "8b3b863a5324467d758e780e9c9b0053fc47851632413a93655b536913b2d36c",
         "src/vendor/base/operator-auth/identity/principal.mjs": "6b949a826dab8f63d70da4603e4da9d50d9071faf0e18684a66f86beec63ab03",
-        "src/vendor/base/operator-auth/index.d.mts": "2178bfb091e169d6d6fd76f420d240a6ef462b765d6676f1f3e489519990200d",
-        "src/vendor/base/operator-auth/index.mjs": "d788203c0e82f4d4e22df8884f592bc9134bdbedaee29bb416f7eee9fc82b0c1",
+        "src/vendor/base/operator-auth/index.d.mts": "682e1388795d8ef7591d276b6a3984b83616bab084f2903c1d8303fc0c329631",
+        "src/vendor/base/operator-auth/index.mjs": "74b8db59591253115cc88adefbcc854dcca62f649e9270f85315ad8ddeb874a5",
         "src/vendor/base/operator-auth/input.mjs": "0b668bdbdce75d31acc6a2918ed8131d6baeff948d91048bde9fd58fb52a91e8",
         "src/vendor/base/operator-auth/local-cli.mjs": "b10dafbf33fc4f342e2c3c6db343afd353c3e6264208216a6155d50e71d1f19a",
         "src/vendor/base/operator-auth/loopback.mjs": "13b32a076bce23a3124be1745202c18eda553f298fad3d9f5cb93ac61aee3115",
-        "src/vendor/base/operator-auth/owner-signin-grant.mjs": "739808e5ad58b982d7d40a0ce2dc3836b90d57f515d8ce904cf6cf90965ed745",
-        "src/vendor/base/operator-auth/page.mjs": "546ff9279dcd282c7d4f2444e48297961634cfb03d7a2c0416fd63f15d342a42",
+        "src/vendor/base/operator-auth/mail-proof-reservation.mjs": "42ce1f4fa017a4b2311cd4c184db4669efafc4b6bd79c76b4967c60c69225799",
+        "src/vendor/base/operator-auth/mail-proof-route.mjs": "a5db19841d0442c37ab120148bcf6a202ab58fbc55d4b4929d9add5ae5f7031c",
+        "src/vendor/base/operator-auth/mail-proof.mjs": "abff3c795f15d4ccc8bc8c8ee22bc9feaff97236f00c5aa39feacedc15611dd5",
+        "src/vendor/base/operator-auth/owner-key.mjs": "734bf9da22f5834d21050692329b10ddcf5d6f24442c692554d97d996445df29",
+        "src/vendor/base/operator-auth/owner-signin-grant.mjs": "5ac4a4d8521c8d3227754c18bdbf41df30165d6d0293239932919f5ed1ae6eaf",
+        "src/vendor/base/operator-auth/page.mjs": "c17c0a1e508780a96b392c8b2985a76cf7e7b6bf07e73466a52ab74f313b8497",
         "src/vendor/base/operator-auth/policy.d.mts": "c0e46fcab9ce8626b8da53f88561eb00a1e83e9460fd91407a32a2daf605c4cf",
         "src/vendor/base/operator-auth/policy.mjs": "d535aba35621d333cd6faae49fc3c6cb72e1d5718741f02d363cbe3e8eaf153c",
-        "src/vendor/base/operator-auth/README.md": "59b4c3ec244d2ed043f587f5a4622ed3dc1ddcc4cb5b21b6a52a64d1bd364016",
+        "src/vendor/base/operator-auth/README.md": "f22b784f2803ee1d58867258aa37d199f59bda73d09e3358d5a8952f27c842c5",
         "src/vendor/base/operator-auth/rejected-response.mjs": "38c4e7621901173d0bca9bc62587486951ce24d2e0e31e97f26e1dfe406c9726",
         "src/vendor/base/operator-auth/representation.mjs": "206c3ae542e00687c2ee6c09a2e3466827c7eb58a97d10779cbeca1af945dcb3",
-        "src/vendor/base/operator-auth/routes.mjs": "ae375d3c64605d96a79f8e192c7f15a5dc76e17b8e16ebe9d31e3c7a83250c5d",
-        "src/vendor/base/operator-auth/SCHEDULED-POLICY.md": "59c8fb08ab84dbcb720086fce458ef07b94933737c5777e07b79909d95b27862",
+        "src/vendor/base/operator-auth/routes.mjs": "515ff17cd95c458cbbb71ee9de93b440740f2ea0f81de1e0194ef74bfc78feef",
+        "src/vendor/base/operator-auth/SCHEDULED-POLICY.md": "634e470b3bbe164da87220d7155cec968d1dd2a5155b3037456bc87cd07bb5cc",
         "src/vendor/base/operator-auth/scheduled/definition.mjs": "36330a77503bbcf8281fa36347a8d9e9f82a02e8c48ea9b2602b6a51f8249d18",
         "src/vendor/base/operator-auth/scheduled/expiry.mjs": "48cd273ca4db3cb170b3bf73ad3096f41f7e082ad8f6ac471320a22d76796db0",
         "src/vendor/base/operator-auth/scheduled/fence.mjs": "5b1e9b260c7f8207afebd0dfff4af206a97755bba0632f878b7e9af0b474e272",
@@ -4214,38 +4639,50 @@
         "src/vendor/base/operator-auth/scheduled/index.d.mts": "a67bccea082655647aade78a09787b7996c5d3a8a6a0c78edfbcdf8f8396195a",
         "src/vendor/base/operator-auth/scheduled/index.mjs": "e5ed6721a8726c1393904da78c350875d317c3fbce6a6a24de9adc9410775926",
         "src/vendor/base/operator-auth/scheduled/runner.mjs": "d44cf0c25910197b6881697b450d804c4bcd7dc9de8a8245dfd63795a343c3be",
-        "src/vendor/base/operator-auth/service.mjs": "875de0949972d678a5e808e44bc8b1ba5fa6ba3736796099bb67f171dd85d465",
-        "src/vendor/base/operator-auth/signin/index.d.mts": "9acad80108b974454b1473c761222ba7daaeceb13b7c9842107cbf1b15745c10",
-        "src/vendor/base/operator-auth/signin/index.mjs": "edb64847c2c6a15fd78893eb1cd2e5990bf43e7e89510d925a1f21dd7a66af13",
-        "src/vendor/base/operator-auth/signin/one-click.mjs": "afb305c3055eb395e0d575f72c8c332dc56b2247848ba9940886dc1615eead40"
+        "src/vendor/base/operator-auth/service.mjs": "8d74f8cc4451ad7b85ac7a9122cf583a2ecb54fd1bcd2d6e26ad8832dc072e1e",
+        "src/vendor/base/operator-auth/signin/index.d.mts": "68a41fb9cadbf9ddae3b93cc3519d4177ac1742fb27958f6aeb47124e0ddfcf6",
+        "src/vendor/base/operator-auth/signin/index.mjs": "f2401c82d062ac4b81059c0b21d018cc3d4d9a9d86cbd179459ab8082e869de4",
+        "src/vendor/base/operator-auth/signin/one-click.mjs": "6082bf5da18b31f591b67a655d9d5105344a3133a2c513b97dd5dfef30edbe3e",
+        "src/vendor/base/operator-auth/source-network.mjs": "920e3a5846ff1709ff28b5632f511e7a2c810067f831a92e0681be7313602483",
+        "src/vendor/base/operator-auth/terminal-guidance.mjs": "43f302632eb951fe6dad47d32e5f35b5ba159067f0b1b3445a28960a1fb29487"
       },
       "modes": {
         "src/vendor/base/operator-auth/accounts/adapter.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/admin.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/audit.mjs": "100644",
+        "src/vendor/base/operator-auth/accounts/business-open.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/business-team.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/credentials.mjs": "100644",
+        "src/vendor/base/operator-auth/accounts/delegated.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/display-name.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/domain-audit.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/editor-owner.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/email-change.mjs": "100644",
+        "src/vendor/base/operator-auth/accounts/expired-rows.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/index.d.mts": "100644",
         "src/vendor/base/operator-auth/accounts/index.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/native.d.mts": "100644",
         "src/vendor/base/operator-auth/accounts/native.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/oa.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/one-click.mjs": "100644",
+        "src/vendor/base/operator-auth/accounts/open-cookie.mjs": "100644",
+        "src/vendor/base/operator-auth/accounts/owner-mailbox.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/owner-signin.mjs": "100644",
+        "src/vendor/base/operator-auth/accounts/person-proof.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/provider-control.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/provider-pin.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/provider-setup.mjs": "100644",
         "src/vendor/base/operator-auth/accounts/roles.mjs": "100644",
+        "src/vendor/base/operator-auth/accounts/schema/business-open.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/dependency-setup.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/dev-sessions.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/domain-rules-step-up.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/invitation-cancellation.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/last-signin.sql": "100644",
+        "src/vendor/base/operator-auth/accounts/schema/legacy-mail-proof.mjs": "100644",
+        "src/vendor/base/operator-auth/accounts/schema/local-mail-authority.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/operator-auth.sql": "100644",
+        "src/vendor/base/operator-auth/accounts/schema/owner-mailboxes.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/owner-signin.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/provider-control.sql": "100644",
         "src/vendor/base/operator-auth/accounts/schema/provider-pins.sql": "100644",
@@ -4265,10 +4702,14 @@
         "src/vendor/base/operator-auth/csp.mjs": "100644",
         "src/vendor/base/operator-auth/dev-admission.d.mts": "100644",
         "src/vendor/base/operator-auth/dev-admission.mjs": "100644",
+        "src/vendor/base/operator-auth/dev-gate-script.mjs": "100644",
         "src/vendor/base/operator-auth/dev-gate.mjs": "100644",
         "src/vendor/base/operator-auth/dev/cli-session.mjs": "100644",
         "src/vendor/base/operator-auth/dev/index.d.mts": "100644",
         "src/vendor/base/operator-auth/dev/index.mjs": "100644",
+        "src/vendor/base/operator-auth/dev/invited.mjs": "100644",
+        "src/vendor/base/operator-auth/dev/persona-entry.mjs": "100644",
+        "src/vendor/base/operator-auth/dev/persona-grant.mjs": "100644",
         "src/vendor/base/operator-auth/dev/personas.mjs": "100644",
         "src/vendor/base/operator-auth/dev/refusal.mjs": "100644",
         "src/vendor/base/operator-auth/dev/sign-in-as.d.mts": "100644",
@@ -4310,6 +4751,10 @@
         "src/vendor/base/operator-auth/input.mjs": "100644",
         "src/vendor/base/operator-auth/local-cli.mjs": "100644",
         "src/vendor/base/operator-auth/loopback.mjs": "100644",
+        "src/vendor/base/operator-auth/mail-proof-reservation.mjs": "100644",
+        "src/vendor/base/operator-auth/mail-proof-route.mjs": "100644",
+        "src/vendor/base/operator-auth/mail-proof.mjs": "100644",
+        "src/vendor/base/operator-auth/owner-key.mjs": "100644",
         "src/vendor/base/operator-auth/owner-signin-grant.mjs": "100644",
         "src/vendor/base/operator-auth/page.mjs": "100644",
         "src/vendor/base/operator-auth/policy.d.mts": "100644",
@@ -4329,29 +4774,212 @@
         "src/vendor/base/operator-auth/service.mjs": "100644",
         "src/vendor/base/operator-auth/signin/index.d.mts": "100644",
         "src/vendor/base/operator-auth/signin/index.mjs": "100644",
-        "src/vendor/base/operator-auth/signin/one-click.mjs": "100644"
-      }
+        "src/vendor/base/operator-auth/signin/one-click.mjs": "100644",
+        "src/vendor/base/operator-auth/source-network.mjs": "100644",
+        "src/vendor/base/operator-auth/terminal-guidance.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/operator-auth/README.md",
+        "modules/operator-auth/SCHEDULED-POLICY.md",
+        "modules/operator-auth/accounts/adapter.mjs",
+        "modules/operator-auth/accounts/admin.mjs",
+        "modules/operator-auth/accounts/audit.mjs",
+        "modules/operator-auth/accounts/business-open.mjs",
+        "modules/operator-auth/accounts/business-team.mjs",
+        "modules/operator-auth/accounts/credentials.mjs",
+        "modules/operator-auth/accounts/delegated.mjs",
+        "modules/operator-auth/accounts/display-name.mjs",
+        "modules/operator-auth/accounts/domain-audit.mjs",
+        "modules/operator-auth/accounts/editor-owner.mjs",
+        "modules/operator-auth/accounts/email-change.mjs",
+        "modules/operator-auth/accounts/expired-rows.mjs",
+        "modules/operator-auth/accounts/index.d.mts",
+        "modules/operator-auth/accounts/index.mjs",
+        "modules/operator-auth/accounts/native.d.mts",
+        "modules/operator-auth/accounts/native.mjs",
+        "modules/operator-auth/accounts/oa.mjs",
+        "modules/operator-auth/accounts/one-click.mjs",
+        "modules/operator-auth/accounts/open-cookie.mjs",
+        "modules/operator-auth/accounts/owner-mailbox.mjs",
+        "modules/operator-auth/accounts/owner-signin.mjs",
+        "modules/operator-auth/accounts/person-proof.mjs",
+        "modules/operator-auth/accounts/provider-control.mjs",
+        "modules/operator-auth/accounts/provider-pin.mjs",
+        "modules/operator-auth/accounts/provider-setup.mjs",
+        "modules/operator-auth/accounts/roles.mjs",
+        "modules/operator-auth/accounts/schema/business-open.sql",
+        "modules/operator-auth/accounts/schema/dependency-setup.sql",
+        "modules/operator-auth/accounts/schema/dev-sessions.sql",
+        "modules/operator-auth/accounts/schema/domain-rules-step-up.sql",
+        "modules/operator-auth/accounts/schema/invitation-cancellation.sql",
+        "modules/operator-auth/accounts/schema/last-signin.sql",
+        "modules/operator-auth/accounts/schema/legacy-mail-proof.mjs",
+        "modules/operator-auth/accounts/schema/local-mail-authority.sql",
+        "modules/operator-auth/accounts/schema/operator-auth.sql",
+        "modules/operator-auth/accounts/schema/owner-mailboxes.sql",
+        "modules/operator-auth/accounts/schema/owner-signin.sql",
+        "modules/operator-auth/accounts/schema/provider-control.sql",
+        "modules/operator-auth/accounts/schema/provider-pins.sql",
+        "modules/operator-auth/accounts/schema/scheduled-policy-hardening.sql",
+        "modules/operator-auth/accounts/schema/scheduled-policy.sql",
+        "modules/operator-auth/accounts/settings-page.mjs",
+        "modules/operator-auth/accounts/status.mjs",
+        "modules/operator-auth/accounts/store.mjs",
+        "modules/operator-auth/branding.mjs",
+        "modules/operator-auth/business-settings.mjs",
+        "modules/operator-auth/config.mjs",
+        "modules/operator-auth/conformance/README.md",
+        "modules/operator-auth/conformance/index.d.mts",
+        "modules/operator-auth/conformance/index.mjs",
+        "modules/operator-auth/conformance/presentation.mjs",
+        "modules/operator-auth/crypto.mjs",
+        "modules/operator-auth/csp.mjs",
+        "modules/operator-auth/dev-admission.d.mts",
+        "modules/operator-auth/dev-admission.mjs",
+        "modules/operator-auth/dev-gate-script.mjs",
+        "modules/operator-auth/dev-gate.mjs",
+        "modules/operator-auth/dev/cli-session.mjs",
+        "modules/operator-auth/dev/index.d.mts",
+        "modules/operator-auth/dev/index.mjs",
+        "modules/operator-auth/dev/invited.mjs",
+        "modules/operator-auth/dev/persona-entry.mjs",
+        "modules/operator-auth/dev/persona-grant.mjs",
+        "modules/operator-auth/dev/personas.mjs",
+        "modules/operator-auth/dev/refusal.mjs",
+        "modules/operator-auth/dev/sign-in-as.d.mts",
+        "modules/operator-auth/dev/sign-in-as.mjs",
+        "modules/operator-auth/docs/README.md",
+        "modules/operator-auth/docs/native-accounts.md",
+        "modules/operator-auth/docs/tanstack-start.md",
+        "modules/operator-auth/docs/vite-spa.md",
+        "modules/operator-auth/errors.mjs",
+        "modules/operator-auth/http.mjs",
+        "modules/operator-auth/icon-head.d.mts",
+        "modules/operator-auth/icon-head.mjs",
+        "modules/operator-auth/identity/admission.mjs",
+        "modules/operator-auth/identity/after-confirm.mjs",
+        "modules/operator-auth/identity/email-link/confirmation.mjs",
+        "modules/operator-auth/identity/email-link/expiry.mjs",
+        "modules/operator-auth/identity/email-link/index.d.mts",
+        "modules/operator-auth/identity/email-link/index.mjs",
+        "modules/operator-auth/identity/email-link/message.mjs",
+        "modules/operator-auth/identity/index.d.mts",
+        "modules/operator-auth/identity/index.mjs",
+        "modules/operator-auth/identity/oidc/README.md",
+        "modules/operator-auth/identity/oidc/admin-audit.mjs",
+        "modules/operator-auth/identity/oidc/aes-gcm.mjs",
+        "modules/operator-auth/identity/oidc/client-auth.mjs",
+        "modules/operator-auth/identity/oidc/config.mjs",
+        "modules/operator-auth/identity/oidc/crypto.mjs",
+        "modules/operator-auth/identity/oidc/errors.mjs",
+        "modules/operator-auth/identity/oidc/index.d.mts",
+        "modules/operator-auth/identity/oidc/index.mjs",
+        "modules/operator-auth/identity/oidc/jwt.mjs",
+        "modules/operator-auth/identity/oidc/network.mjs",
+        "modules/operator-auth/identity/oidc/presets.mjs",
+        "modules/operator-auth/identity/oidc/schema/oidc.sql",
+        "modules/operator-auth/identity/oidc/store.mjs",
+        "modules/operator-auth/identity/oidc/tests/fake-runtime.mjs",
+        "modules/operator-auth/identity/oidc/tests/fake-worker.mjs",
+        "modules/operator-auth/identity/oidc/tests/idp.mjs",
+        "modules/operator-auth/identity/oidc/tests/runtime.mjs",
+        "modules/operator-auth/identity/principal.mjs",
+        "modules/operator-auth/index.d.mts",
+        "modules/operator-auth/index.mjs",
+        "modules/operator-auth/input.mjs",
+        "modules/operator-auth/local-cli.mjs",
+        "modules/operator-auth/loopback.mjs",
+        "modules/operator-auth/mail-proof-reservation.mjs",
+        "modules/operator-auth/mail-proof-route.mjs",
+        "modules/operator-auth/mail-proof.mjs",
+        "modules/operator-auth/owner-key.mjs",
+        "modules/operator-auth/owner-signin-grant.mjs",
+        "modules/operator-auth/page.mjs",
+        "modules/operator-auth/policy.d.mts",
+        "modules/operator-auth/policy.mjs",
+        "modules/operator-auth/rejected-response.mjs",
+        "modules/operator-auth/representation.mjs",
+        "modules/operator-auth/routes.mjs",
+        "modules/operator-auth/scheduled/definition.mjs",
+        "modules/operator-auth/scheduled/expiry.mjs",
+        "modules/operator-auth/scheduled/fence.mjs",
+        "modules/operator-auth/scheduled/history.mjs",
+        "modules/operator-auth/scheduled/index.d.mts",
+        "modules/operator-auth/scheduled/index.mjs",
+        "modules/operator-auth/scheduled/runner.mjs",
+        "modules/operator-auth/service.mjs",
+        "modules/operator-auth/signin/index.d.mts",
+        "modules/operator-auth/signin/index.mjs",
+        "modules/operator-auth/signin/one-click.mjs",
+        "modules/operator-auth/signin/tests/login-hint.test.mjs",
+        "modules/operator-auth/signin/tests/mark.test.mjs",
+        "modules/operator-auth/signin/tests/one-click-admission.test.mjs",
+        "modules/operator-auth/signin/tests/one-click.test.mjs",
+        "modules/operator-auth/signin/tests/page-browser.test.mjs",
+        "modules/operator-auth/source-network.mjs",
+        "modules/operator-auth/terminal-guidance.mjs",
+        "modules/operator-auth/tests/apply-sql.mjs",
+        "modules/operator-auth/tests/business-issuer.mjs",
+        "modules/operator-auth/tests/business-open.mjs",
+        "modules/operator-auth/tests/cancellation-runtime.mjs",
+        "modules/operator-auth/tests/cancellation-upgrade.test.mjs",
+        "modules/operator-auth/tests/cancellation-worker.mjs",
+        "modules/operator-auth/tests/core.test.mjs",
+        "modules/operator-auth/tests/dev-runtime.mjs",
+        "modules/operator-auth/tests/dev-sessions-upgrade.test.mjs",
+        "modules/operator-auth/tests/dev-worker.mjs",
+        "modules/operator-auth/tests/fixtures/dev-sessions/rows.sql",
+        "modules/operator-auth/tests/fixtures/pre-ledger/owner-state.mjs",
+        "modules/operator-auth/tests/fixtures/pre-ledger/rows.sql",
+        "modules/operator-auth/tests/fixtures/pre-ledger/schema.sql",
+        "modules/operator-auth/tests/native/accounts.mjs",
+        "modules/operator-auth/tests/native/dependencies.mjs",
+        "modules/operator-auth/tests/native/email.mjs",
+        "modules/operator-auth/tests/native/mail-adoption.mjs",
+        "modules/operator-auth/tests/native/proofs.mjs",
+        "modules/operator-auth/tests/native/provider-edge.mjs",
+        "modules/operator-auth/tests/native/schema.sql",
+        "modules/operator-auth/tests/pre-ledger-assertions.mjs",
+        "modules/operator-auth/tests/pre-ledger-runtime.mjs",
+        "modules/operator-auth/tests/pre-ledger-upgrade.test.mjs",
+        "modules/operator-auth/tests/pre-ledger-worker.mjs",
+        "modules/operator-auth/tests/runtime.mjs",
+        "modules/operator-auth/tests/session-renewal.mjs",
+        "modules/operator-auth/tests/signed-open.mjs",
+        "modules/operator-auth/tests/vendor/axe-core/axe.min.js",
+        "modules/operator-auth/tests/worker.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/owner-claim",
       "originPath": "modules/owner-claim",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
+        "src/vendor/base/owner-claim/business-open.d.mts": "efeabd647189ebe4c744e0c2dee4d873e37c2fd3f9a7443af2651f331640e493",
+        "src/vendor/base/owner-claim/business-open.mjs": "ef75b750b3675b9e6a1040e963b97af1449d6646d05c452e8203c6c99e13085f",
         "src/vendor/base/owner-claim/idp.mjs": "edb09dfeb0b66849cd84b651099d46c6420d1dc3f270446ae96595d91754d3e6",
-        "src/vendor/base/owner-claim/index.d.mts": "33fc8d1b756cb2c0a4317ea4dbc29ae704dd137f76993278859d98ae5e9ad184",
-        "src/vendor/base/owner-claim/index.mjs": "71e4b0f9f967981146dd1daa5f6b14ab30f577adac4901c8e3d47bb8a5a76991",
-        "src/vendor/base/owner-claim/page.mjs": "98f76844f55e2726654a1ff5030268b4a8327f7cf460a446856964989dfb4542",
-        "src/vendor/base/owner-claim/README.md": "ab3ead07f6a21347c4f084c48acbdd5d62ee9abc711982cc09ffb1c53f239459",
+        "src/vendor/base/owner-claim/import-switch.d.mts": "d5cdbd8af92ed543fc3dc32b4acbf207cbbb3815af4720bf3ce066fb40dcde3f",
+        "src/vendor/base/owner-claim/import-switch.mjs": "c7d4006dd18551ceeb7aeb56cd7003a1b2963fca9e0da7ac70ec0eebe5da1cc1",
+        "src/vendor/base/owner-claim/index.d.mts": "2f222f66519836c8fdc2bf6615bc26c479e8c620e3a94a0a4636f181695d6dcb",
+        "src/vendor/base/owner-claim/index.mjs": "e28664eff0a52a5fa12f3c0bdbd9301ed6beaf5c49b09204877352660965ee54",
+        "src/vendor/base/owner-claim/mail-authority.mjs": "1da1d99623fca87b55e3cc3d804d8554add472c3d0fe4259eafcf6f785e80019",
+        "src/vendor/base/owner-claim/page.mjs": "f1ba29327ceefd0447fd0a708fdaf65d475bbfa8ef0f93cd84a7b2b1f69d4503",
+        "src/vendor/base/owner-claim/README.md": "f80d3b2297b27649b006b3cbcb499e5c4ba4529e823eaa7d7be8ba344ad394bc",
         "src/vendor/base/owner-claim/schema/idp.sql": "a870102648a2226b18a2fe8168d096389b698af88333d112fa8137e582fc2b33",
         "src/vendor/base/owner-claim/schema/owner-claim.sql": "c3ffe653727bb4867b064dc2489df5013613f08f4b5998d2fe2b6a8485cdb815",
-        "src/vendor/base/owner-claim/transaction.mjs": "56f9cf605a5a4afae2be22012e84035e661fb38c07612ec7d4f8cdc39526aa54",
+        "src/vendor/base/owner-claim/transaction.mjs": "61f570e89ec590c1291ebd078ba192ef2515bb6e107b2dcfb6254b14e7b39d5a",
         "src/vendor/base/owner-claim/verify.d.mts": "2af3697c67421d2105e2f45cedcced5b1ed562978b7007003189f93d0dd597c5",
         "src/vendor/base/owner-claim/verify.mjs": "a1cc5094a30415c60f739b67ad2eda40750e8d963d199fad45bdd562f7d0248b"
       },
       "modes": {
+        "src/vendor/base/owner-claim/business-open.d.mts": "100644",
+        "src/vendor/base/owner-claim/business-open.mjs": "100644",
         "src/vendor/base/owner-claim/idp.mjs": "100644",
+        "src/vendor/base/owner-claim/import-switch.d.mts": "100644",
+        "src/vendor/base/owner-claim/import-switch.mjs": "100644",
         "src/vendor/base/owner-claim/index.d.mts": "100644",
         "src/vendor/base/owner-claim/index.mjs": "100644",
+        "src/vendor/base/owner-claim/mail-authority.mjs": "100644",
         "src/vendor/base/owner-claim/page.mjs": "100644",
         "src/vendor/base/owner-claim/README.md": "100644",
         "src/vendor/base/owner-claim/schema/idp.sql": "100644",
@@ -4366,529 +4994,973 @@
       },
       "acknowledged": {
         "src/vendor/base/owner-claim/verify.mjs": {
-          "sha256": "12624275593def7bc0e7bf5a705c9e4f480a1d3340e2c9163ef51580c90d9e23",
+          "sha256": "c8798243708e4c1647ce44d008c00394064e3ec1e05116a73557e9a7e8372f26",
           "mode": "100644"
         },
         "src/vendor/base/owner-claim/verify.d.mts": {
-          "sha256": "73a18431473199c8a01aa0199294b61d3e1469b29d62e3e11043b1d82f567cb9",
+          "sha256": "6e5924720b39d2f7406fa929f0fa54af241aaac4332773726c9f26eb6c188a54",
           "mode": "100644"
         }
-      }
+      },
+      "originFiles": [
+        "modules/owner-claim/README.md",
+        "modules/owner-claim/business-open.d.mts",
+        "modules/owner-claim/business-open.mjs",
+        "modules/owner-claim/idp.mjs",
+        "modules/owner-claim/import-switch.d.mts",
+        "modules/owner-claim/import-switch.mjs",
+        "modules/owner-claim/index.d.mts",
+        "modules/owner-claim/index.mjs",
+        "modules/owner-claim/mail-authority.mjs",
+        "modules/owner-claim/page.mjs",
+        "modules/owner-claim/schema/idp.sql",
+        "modules/owner-claim/schema/owner-claim.sql",
+        "modules/owner-claim/transaction.mjs",
+        "modules/owner-claim/verify.d.mts",
+        "modules/owner-claim/verify.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/archive-step.mjs",
+      "originPath": "modules/portability/archive-step.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/archive-step.mjs": "be90f9089b03dfc5e9b597942cbfb57dc85eab30aaf07ff542c7fde4f46a7bc3"
+      },
+      "modes": {
+        "src/vendor/base/portability/archive-step.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/archive-step.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/backfill-sources.mjs",
       "originPath": "modules/portability/backfill-sources.mjs",
-      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/backfill-sources.mjs": "756d07cd7e0488ef75c999a3b4dedd5c1e559f874e57c99af6d66a2a82da1916"
       },
       "modes": {
         "src/vendor/base/portability/backfill-sources.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/backfill-sources.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/backfills.mjs",
       "originPath": "modules/portability/backfills.mjs",
-      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/backfills.mjs": "477066b5a8383f723c531c946258ce8643f36857a935284242f97b2899b397ee"
       },
       "modes": {
         "src/vendor/base/portability/backfills.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/backfills.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/bookkeeping.mjs",
       "originPath": "modules/portability/bookkeeping.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/bookkeeping.mjs": "463159369ea8d6a03ebe4308bf7282f0a003d6d32764873456a74001bec7a27d"
+        "src/vendor/base/portability/bookkeeping.mjs": "5c5cf2b3d8761b9c27f34a9f07ca2f295eaab1649d147e5d7324723ede13293f"
       },
       "modes": {
         "src/vendor/base/portability/bookkeeping.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/bookkeeping.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/bridge.mjs",
       "originPath": "modules/portability/bridge.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/bridge.mjs": "d3c5b9c126c16e9e002a59c811501f44ad221e19e867aaa3a081d4c13d3621e7"
+        "src/vendor/base/portability/bridge.mjs": "568b0ddc3ed32bcc90e752846a01a29272ac8c92eb44414f41a70e90d1b02a46"
       },
       "modes": {
         "src/vendor/base/portability/bridge.mjs": "100644"
       },
-      "adapted": {
-        "src/vendor/base/portability/bridge.mjs": "25d370982f5bd8afbe650b82cb58adc2137d10e9"
-      },
-      "acknowledged": {
-        "src/vendor/base/portability/bridge.mjs": {
-          "sha256": "edd41f79df7a93aab97cccb72561fdbb9b22d9f11e0a4f97ba8b18d830c5ee58",
-          "mode": "100644"
-        }
-      }
+      "originFiles": [
+        "modules/portability/bridge.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/catalogue.mjs",
       "originPath": "modules/portability/catalogue.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/catalogue.mjs": "8f0c4e9797ed45eb4da7549aa57c021d57d019c28025510092340011564fbd0c"
+        "src/vendor/base/portability/catalogue.mjs": "3933b2fb0c619db5c4a3c4731713335851e20d14c98026abb752694747a4c2e3"
       },
       "modes": {
         "src/vendor/base/portability/catalogue.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/catalogue.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/checkout-history.mjs",
+      "originPath": "modules/portability/checkout-history.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/checkout-history.mjs": "cc4934ab84ef64d468edee6c0fef643bf29275a78d6406779291c821cc0767ee"
+      },
+      "modes": {
+        "src/vendor/base/portability/checkout-history.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/checkout-history.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/cli-options.mjs",
       "originPath": "modules/portability/cli-options.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/cli-options.mjs": "b9f966f13711e879b3dbc7ed036f1c607ee81d47f8a48ba2edd4eb2a33275526"
+        "src/vendor/base/portability/cli-options.mjs": "855f1569e3320e5073f4e689c937e73ab368f7bdc02f0c34802eead3fe23bef5"
       },
       "modes": {
         "src/vendor/base/portability/cli-options.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/cli-options.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/cli.mjs",
       "originPath": "modules/portability/cli.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/cli.mjs": "ad48337cbd0d977670239f21ec93f8207d06c682895ec8e8347de20c02f3d185"
+        "src/vendor/base/portability/cli.mjs": "1eb4244fc637a94603321770cdfd70ec417d041e60570d2a14d958a137ff7b78"
       },
       "modes": {
         "src/vendor/base/portability/cli.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/cli.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/column-copies.mjs",
       "originPath": "modules/portability/column-copies.mjs",
-      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/column-copies.mjs": "dff219d16a58bfb58e38339bd1890f29635488f9e0b27a1eea53225a237abb5b"
       },
       "modes": {
         "src/vendor/base/portability/column-copies.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/column-copies.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/copies.mjs",
+      "originPath": "modules/portability/copies.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/copies.mjs": "4e3f386220823c3d236a02e672d1cb441fbe7ebf7371e85553af1d40137a0a1d"
+      },
+      "modes": {
+        "src/vendor/base/portability/copies.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/copies.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/derived.mjs",
+      "originPath": "modules/portability/derived.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/derived.mjs": "71c14a3aa115be21ba6a6ea19b69d227adb1d56cdb9137affc1a07a2c4c0211e"
+      },
+      "modes": {
+        "src/vendor/base/portability/derived.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/derived.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/dev-data.mjs",
       "originPath": "modules/portability/dev-data.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/dev-data.mjs": "2627e3e19d677b3aee90917e40ec24f3ba3b5ae63b7052e0ff2103e1d8101b79"
       },
       "modes": {
         "src/vendor/base/portability/dev-data.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/dev-data.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/diff.mjs",
       "originPath": "modules/portability/diff.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/diff.mjs": "39535327c3aab2ca4231e26d086a8415f6ced81b4bf24a56b5a0b37eb8737e98"
       },
       "modes": {
         "src/vendor/base/portability/diff.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/diff.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/edition-schema-error.mjs",
+      "originPath": "modules/portability/edition-schema-error.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/edition-schema-error.mjs": "2b910bdcaa47bd39b0a963d97b4c7db1f38313c6bcb500acb79ca9152dec9ee2"
+      },
+      "modes": {
+        "src/vendor/base/portability/edition-schema-error.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/edition-schema-error.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/edition-schema.mjs",
+      "originPath": "modules/portability/edition-schema.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/edition-schema.mjs": "7ea71d9d0c57f336fa23ba2891d74a71101c9e1e38dcc97aff1711d2e0b174c2"
+      },
+      "modes": {
+        "src/vendor/base/portability/edition-schema.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/edition-schema.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/erased-rows.mjs",
+      "originPath": "modules/portability/erased-rows.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/erased-rows.mjs": "51e8d7de52491faf885f0f2e3da6c17262c4f98375de74f3fff0509b1bd796c1"
+      },
+      "modes": {
+        "src/vendor/base/portability/erased-rows.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/erased-rows.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/export.mjs",
       "originPath": "modules/portability/export.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/export.mjs": "8057c4c55852ef1578fc16a3852720dead72f9de2de4a81f24436b58b4012cd7"
+        "src/vendor/base/portability/export.mjs": "8bb3e866026a56084b3df6dd4fce07b910c01a1adabcfa9c24273d348e345699"
       },
       "modes": {
         "src/vendor/base/portability/export.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/export.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/files.mjs",
       "originPath": "modules/portability/files.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/files.mjs": "78e51ddb564e5945f1f760a1829cfd34fba5732ab6c1bf741cdf1a0c4ab2650d"
+        "src/vendor/base/portability/files.mjs": "52d0374c77aafbdf20935260a99204abf83157de7a4474ca45c7d0d593b4a680"
       },
       "modes": {
         "src/vendor/base/portability/files.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/files.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/first-run-rows.mjs",
+      "originPath": "modules/portability/first-run-rows.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/first-run-rows.mjs": "8024f73dce2f7a1ad6cd62051c24825159071cb6502c79080a3fd92a7e88b380"
+      },
+      "modes": {
+        "src/vendor/base/portability/first-run-rows.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/first-run-rows.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/first-run-safety.mjs",
+      "originPath": "modules/portability/first-run-safety.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/first-run-safety.mjs": "edeaac8fb5ff4d5df137c73e51ba101ef29231a2d426ec75ce07986e7ce492bc"
+      },
+      "modes": {
+        "src/vendor/base/portability/first-run-safety.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/first-run-safety.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/format.mjs",
       "originPath": "modules/portability/format.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/format.mjs": "63d2d56eaa11c6b0db4ea15b2919313b82834a85e4f569bfd8eb153f4869b8c4"
+        "src/vendor/base/portability/format.mjs": "1bbc3d7d6c0cf3abfdb7859f252d0b8e6d474001ec8e11081bd735375f473446"
       },
       "modes": {
         "src/vendor/base/portability/format.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/format.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/generated.mjs",
       "originPath": "modules/portability/generated.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/generated.mjs": "2f48d914dd57d577e2ae66ae71770b3473dfa8549d86c9ef855be7f93b3c96c9"
       },
       "modes": {
         "src/vendor/base/portability/generated.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/generated.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/hash.mjs",
       "originPath": "modules/portability/hash.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/hash.mjs": "cebcd71801f57eac68099fe412769f2bf07bd225dac0e6d93ea1921997854510"
       },
       "modes": {
         "src/vendor/base/portability/hash.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/hash.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/http-client.mjs",
       "originPath": "modules/portability/http-client.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/http-client.mjs": "4f9623396cdba0b7e4ee1d2cc52ba3636b3fbf5ee2da4a513b1d816ec15ba72b"
+        "src/vendor/base/portability/http-client.mjs": "531f5554e79b450a9b97d2fac5a97a6b2cb33115970c33af18894e94423dd95b"
       },
       "modes": {
         "src/vendor/base/portability/http-client.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/http-client.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/http-errors.mjs",
       "originPath": "modules/portability/http-errors.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/http-errors.mjs": "b7d0ab905e81728c9b5cda2e7f7e045c872b0bb07fc0943d98cd8faca557664c"
+        "src/vendor/base/portability/http-errors.mjs": "845d3c243d9cf69c47c28c4997d686eae0a574c6ae87f1ed7043d9078f7d6a34"
       },
       "modes": {
         "src/vendor/base/portability/http-errors.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/http-errors.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/http.mjs",
       "originPath": "modules/portability/http.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/http.mjs": "f3bf0d4dcc1c394ab6f12ea04ec82fce076356ad9c5ae926e7b22fc852312d80"
+        "src/vendor/base/portability/http.mjs": "cd50709a3ed62ca62ec6ff605085ae94450adeb48a396258e70e8d9ab2c638a5"
       },
       "modes": {
         "src/vendor/base/portability/http.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/http.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/import-lease.mjs",
       "originPath": "modules/portability/import-lease.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/import-lease.mjs": "bc0cf968df07ff6fdefe10c347241ae8c468d4bf054a7096cf5e9194619d8d52"
+        "src/vendor/base/portability/import-lease.mjs": "3927e765318a8046f9634577e1c337ed41e882c6eeb4c006e49208bb280f2cf1"
       },
       "modes": {
         "src/vendor/base/portability/import-lease.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/import-lease.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/import-safety.mjs",
       "originPath": "modules/portability/import-safety.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/import-safety.mjs": "7e2ad8cf632526856174747d19892e8702710d8d671f90ade1e05a560b3ebec4"
+        "src/vendor/base/portability/import-safety.mjs": "9e6353c789b5a41734027fa990251cb83d175fc5ce0752a08e9c531b26530494"
       },
       "modes": {
         "src/vendor/base/portability/import-safety.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/import-safety.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/import-staging.mjs",
       "originPath": "modules/portability/import-staging.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/import-staging.mjs": "54e08876ce1eb15f28b60a3101a17129cc75e897b76450d5ae866cd3c6a17987"
+        "src/vendor/base/portability/import-staging.mjs": "9ac2aba358ecd32e3f79c451a5f87cb1aa349b3aaa437328960842647126de9a"
       },
       "modes": {
         "src/vendor/base/portability/import-staging.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/import-staging.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/import.mjs",
+      "originPath": "modules/portability/import.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/import.mjs": "aec371774be70800ee6b0f9a0ef6b36d7e76333ce8736d5d987cf8d7a3e736ec"
+      },
+      "modes": {
+        "src/vendor/base/portability/import.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/import.mjs"
+      ],
+      "adapted": {
+        "src/vendor/base/portability/import.mjs": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+      },
+      "acknowledged": {
+        "src/vendor/base/portability/import.mjs": {
+          "sha256": "5c04cb0535072829b8eee0d6e83c5e6952b7e29facb3b9e88ce36374c0317dac",
+          "mode": "100644"
+        }
       }
     },
     {
       "path": "src/vendor/base/portability/index.d.mts",
       "originPath": "modules/portability/index.d.mts",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/index.d.mts": "1b91089fc2688b91fa44d5b331aab584919acbc82fd20eb769bf8f6533102c3f"
+        "src/vendor/base/portability/index.d.mts": "cb229253759d9aaa9e887f4a31bf3ee77475a6b63a4ed331a585573119486019"
       },
       "modes": {
         "src/vendor/base/portability/index.d.mts": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/index.d.mts"
+      ]
     },
     {
       "path": "src/vendor/base/portability/index.mjs",
       "originPath": "modules/portability/index.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/index.mjs": "bdecec0b4db9df24ac2bb972d1fc9595f4753ccd74293f8055dcb03a67d40267"
+        "src/vendor/base/portability/index.mjs": "fb6b740b3d8ec64435a7ad651c58b109a57c2f3a202ba9040226806f6a7a4473"
       },
       "modes": {
         "src/vendor/base/portability/index.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/index.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/installation-seals.mjs",
+      "originPath": "modules/portability/installation-seals.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/installation-seals.mjs": "9bcd96bd245420f5c8b5b827c5f051fe73e0090c9d8043d1486e987940a697d0"
+      },
+      "modes": {
+        "src/vendor/base/portability/installation-seals.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/installation-seals.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/journal.mjs",
+      "originPath": "modules/portability/journal.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/journal.mjs": "099d6b1f86e6ffbbcc28e38d02764e23b2a942f677670d7df0d3b6048d8b4357"
+      },
+      "modes": {
+        "src/vendor/base/portability/journal.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/journal.mjs"
+      ],
+      "adapted": {
+        "src/vendor/base/portability/journal.mjs": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+      },
+      "acknowledged": {
+        "src/vendor/base/portability/journal.mjs": {
+          "sha256": "917b9e52c680a097b36ebbc8302d579d4be45ca430a7e31636f9d99c89dd01bc",
+          "mode": "100644"
+        }
       }
     },
     {
       "path": "src/vendor/base/portability/ledgers.mjs",
       "originPath": "modules/portability/ledgers.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/ledgers.mjs": "7a0a2ed823edc17305696ba624e85c38b9b405341d4886d7a43e30252abe3a04"
+        "src/vendor/base/portability/ledgers.mjs": "cfcbf2a151a82ec8ddcb4a343cf44957a56ac8032df52e41aab6d85c53607411"
       },
       "modes": {
         "src/vendor/base/portability/ledgers.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/ledgers.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/legacy-files.mjs",
       "originPath": "modules/portability/legacy-files.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/legacy-files.mjs": "ecaebacab08d5d2e600e7437fc257edc485ff9281797010f1808d867c8ca4793"
+        "src/vendor/base/portability/legacy-files.mjs": "30788e1daddcb876eab6be27bb6781ab311d6dcb157d1e357445bdfedbfe1962"
       },
       "modes": {
         "src/vendor/base/portability/legacy-files.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/legacy-files.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/legacy-safety.mjs",
       "originPath": "modules/portability/legacy-safety.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/legacy-safety.mjs": "e3d61016ac811b61e6ce9a5f07582b6879da59656e8d1d5f625b6d40bf102457"
+        "src/vendor/base/portability/legacy-safety.mjs": "9a90d4e2715b429df1f7894fe4d92d102301cb10741e631901584a586c4d13fe"
       },
       "modes": {
         "src/vendor/base/portability/legacy-safety.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/legacy-safety.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/library-history.mjs",
+      "originPath": "modules/portability/library-history.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/library-history.mjs": "ac5cb919337a9a3e72b6a9720db58d2c02516033263f6b2700190b70fd878184"
+      },
+      "modes": {
+        "src/vendor/base/portability/library-history.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/library-history.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/lines.mjs",
       "originPath": "modules/portability/lines.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/lines.mjs": "63b23f3414962ba89abccb3d57a15d5c8dd0df953e7426b13c998242c35158b9"
       },
       "modes": {
         "src/vendor/base/portability/lines.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/lines.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/migration-history.mjs",
       "originPath": "modules/portability/migration-history.mjs",
-      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/migration-history.mjs": "952f5a92839fe2a40900e23a13b37532b063ad2f5cea5ed5906f3bd559846e33"
       },
       "modes": {
         "src/vendor/base/portability/migration-history.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/migration-history.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/migration-sql.mjs",
       "originPath": "modules/portability/migration-sql.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/migration-sql.mjs": "8bda4ab14f193dac4cdc5e9ee3e2d4f98dd14d7fe2b81031d36bb8e6479e9366"
       },
       "modes": {
         "src/vendor/base/portability/migration-sql.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/migration-sql.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/migration-statements.mjs",
       "originPath": "modules/portability/migration-statements.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/migration-statements.mjs": "f4c3f6895f499cc988dbf81492d8a477d63ef754d7a5b3e515761930370733a1"
       },
       "modes": {
         "src/vendor/base/portability/migration-statements.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/migration-statements.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/object-inventory.mjs",
+      "originPath": "modules/portability/object-inventory.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/object-inventory.mjs": "b6b53fca838d7c17697dfecc9643973d1b33354426085540ec5988ea10acefaa"
+      },
+      "modes": {
+        "src/vendor/base/portability/object-inventory.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/object-inventory.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/owner-history.mjs",
+      "originPath": "modules/portability/owner-history.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/owner-history.mjs": "a007d00619a8a60a6f067145f0ee0e0187026bd8ffd39b41403af7837c80e37d"
+      },
+      "modes": {
+        "src/vendor/base/portability/owner-history.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/owner-history.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/payloads.mjs",
       "originPath": "modules/portability/payloads.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/payloads.mjs": "bcfb978b8c0a0ac1d5dfb5fbccc9f2ed5c3c20c7d6286f0ab6bcadc95ea691a2"
       },
       "modes": {
         "src/vendor/base/portability/payloads.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/payloads.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/policy-data.mjs",
       "originPath": "modules/portability/policy-data.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/policy-data.mjs": "647f6784b44860b6842bd65d7f954961450253345dc63b27d9b40cbdfef99d2a"
       },
       "modes": {
         "src/vendor/base/portability/policy-data.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/policy-data.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/progress.mjs",
       "originPath": "modules/portability/progress.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/progress.mjs": "b25a4ce74922dea84cd51077d0e5f00d7eda2f9f47e0014a4117466a8d658fff"
+        "src/vendor/base/portability/progress.mjs": "d9837921e890941e67c24c9ad939155a8e8f32785fd48441e7531e3ed4e15caa"
       },
       "modes": {
         "src/vendor/base/portability/progress.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/progress.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/provider-data.mjs",
       "originPath": "modules/portability/provider-data.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/provider-data.mjs": "705cbebbb02df1f4ed4e01f0fa0e7c5ea94fc70c1907ee82cd350d082a075505"
       },
       "modes": {
         "src/vendor/base/portability/provider-data.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/provider-data.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/README.md",
       "originPath": "modules/portability/README.md",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/README.md": "c0a41c6ebb25b2e40aad834151ed2aadea3e2860d63d0ae824dbea62371e901a"
+        "src/vendor/base/portability/README.md": "97e91b6427d2572704605590ac42d9b6198aa026c43722f6055e6ebef0e8ca2b"
       },
       "modes": {
         "src/vendor/base/portability/README.md": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/README.md"
+      ]
     },
     {
       "path": "src/vendor/base/portability/rebuilds.mjs",
       "originPath": "modules/portability/rebuilds.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/rebuilds.mjs": "625f28cbe8ac7fc73acb5f6cb6497a3342be24143c2dfb7450f3718dd5968344"
       },
       "modes": {
         "src/vendor/base/portability/rebuilds.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/rebuilds.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/references.mjs",
       "originPath": "modules/portability/references.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/references.mjs": "e8aa6eeb72efd1dc95da27a4845632695297ab5c8c4e3734ff44459c26e00063"
       },
       "modes": {
         "src/vendor/base/portability/references.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/references.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/replay-views.mjs",
       "originPath": "modules/portability/replay-views.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/replay-views.mjs": "86fe27bce062825e399cea780efaf0c0d29870f4ec14733a960a15b404d1ce9b"
       },
       "modes": {
         "src/vendor/base/portability/replay-views.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/replay-views.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/restore-empty.mjs",
+      "originPath": "modules/portability/restore-empty.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/restore-empty.mjs": "92590bfbde8117177f92ac08b119a3d18157415e8cc4f51a5ac76096560fe6d4"
+      },
+      "modes": {
+        "src/vendor/base/portability/restore-empty.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/restore-empty.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/restore-safety.mjs",
       "originPath": "modules/portability/restore-safety.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/restore-safety.mjs": "5144c97ad7679f2c119f71fe7ebc3ac823276d3bab7dbfbcc1c80257a39d5900"
+        "src/vendor/base/portability/restore-safety.mjs": "dadc66d06f622879c0ecde65e70fe838f8c4b089ccac16e50df6a5b95d68d745"
       },
       "modes": {
         "src/vendor/base/portability/restore-safety.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/restore-safety.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/restored-staff.mjs",
+      "originPath": "modules/portability/restored-staff.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/restored-staff.mjs": "f1b07bc4b05ee0bdfbbf6716fb3cffab527d409fa1ea24fba0a41902f4c04353"
+      },
+      "modes": {
+        "src/vendor/base/portability/restored-staff.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/restored-staff.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/runtime-tables.mjs",
+      "originPath": "modules/portability/runtime-tables.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/runtime-tables.mjs": "0990b4bfd937d4105a98163d170162a4a588889a99e5531d429beada24191f34"
+      },
+      "modes": {
+        "src/vendor/base/portability/runtime-tables.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/runtime-tables.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/schema-identity.mjs",
       "originPath": "modules/portability/schema-identity.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/schema-identity.mjs": "7758fc4c6086b97be280023486ca2e99229eae7172b00507f9c0e9e4732ceba0"
       },
       "modes": {
         "src/vendor/base/portability/schema-identity.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/schema-identity.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/schema-legacy.mjs",
       "originPath": "modules/portability/schema-legacy.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/schema-legacy.mjs": "880f96f757facbe3f97734a00fb718bad66b641d4b571c20ffbef6d12d59b0c2"
       },
       "modes": {
         "src/vendor/base/portability/schema-legacy.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/schema-legacy.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/schema/portability.sql",
       "originPath": "modules/portability/schema/portability.sql",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/schema/portability.sql": "c7db9042f6d5c571e10297c02df858ad2f3466beb4fa85649fee407cc228747b"
       },
       "modes": {
         "src/vendor/base/portability/schema/portability.sql": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/schema/portability.sql"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/seal-inventory.mjs",
+      "originPath": "modules/portability/seal-inventory.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/seal-inventory.mjs": "820d149007bda3af9ba77d93ba1bcb116f54c4b5ab7ccabb1cacbe9dc7040328"
+      },
+      "modes": {
+        "src/vendor/base/portability/seal-inventory.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/seal-inventory.mjs"
+      ]
+    },
+    {
+      "path": "src/vendor/base/portability/snapshot-objects.mjs",
+      "originPath": "modules/portability/snapshot-objects.mjs",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/base/portability/snapshot-objects.mjs": "a4b5aa23c870927109431d057d010e1cba32ba71d8d71506673fa9da9da7c5d1"
+      },
+      "modes": {
+        "src/vendor/base/portability/snapshot-objects.mjs": "100644"
+      },
+      "originFiles": [
+        "modules/portability/snapshot-objects.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/sql-text.mjs",
       "originPath": "modules/portability/sql-text.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/sql-text.mjs": "19cd8578a841aa2cdfb40b6acc7cdf3ac73bdd579a60f9ca6819f3f5d2739c18"
       },
       "modes": {
         "src/vendor/base/portability/sql-text.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/sql-text.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/sqlite-tokens.mjs",
       "originPath": "modules/portability/sqlite-tokens.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/sqlite-tokens.mjs": "b0a7ae8bfb77a561662337bfa52779b5963afbd825044632c1a7ab9828de4446"
       },
       "modes": {
         "src/vendor/base/portability/sqlite-tokens.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/sqlite-tokens.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/storage.mjs",
       "originPath": "modules/portability/storage.mjs",
-      "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
-        "src/vendor/base/portability/storage.mjs": "33b0585d9c38658c647c5785231c87397cec26d4630c16eab2405db59d317355"
+        "src/vendor/base/portability/storage.mjs": "9e85c3f68451cfac4c8a77668e05e0c86e7f9033c646ee03fbf3ab1416c222f8"
       },
       "modes": {
         "src/vendor/base/portability/storage.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/storage.mjs"
+      ]
     },
     {
       "path": "src/vendor/base/portability/transient-tables.mjs",
       "originPath": "modules/portability/transient-tables.mjs",
-      "revision": "48515b6b0f88483c2c6651d2961fd51d83422a56",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "src/vendor/base/portability/transient-tables.mjs": "ab979701cb97593daab22d623c6b6dc413c35efdc20ac7a5cebbd9d62b12cbdd"
       },
       "modes": {
         "src/vendor/base/portability/transient-tables.mjs": "100644"
-      }
+      },
+      "originFiles": [
+        "modules/portability/transient-tables.mjs"
+      ]
     },
     {
       "path": "src/vendor/foundation/runtime/icon-head.ts",

@@ -1,4 +1,5 @@
 import { ToolRefusal } from './errors.ts'
+import type { Returned } from './standing.ts'
 import type { SchemaProblem } from './types.ts'
 
 /** What a refused or held call tells the agent: what happened, and the call, field or time that moves it on. */
@@ -19,9 +20,18 @@ const undeclared = (f: Record<string, unknown>) => {
 const agentsPage = (origin: unknown) => `${origin ?? ''}/agents`
 const stopForOwner = (origin: unknown) => `Stop calling tools here. Ask the owner to check any unresolved earlier action in ${agentsPage(origin)} and the native record. Do not repeat the action.`
 
+const returnedYes = ({ at, message, again_from }: Returned) => `The yes given at ${at} carried nothing out: ${message.replace(/[^.!?]$/, '$&.')} The request waits for a person again${again_from ? `, and a yes can work from ${again_from}` : ''}.`
+
 // Admission can fail before a saved outcome is returned. Do not infer or
 // disclose whether a previous call exists from the current refusal.
 const reconcile = 'For an unresolved earlier call, keep its original key and arguments. For a schedule, use existing reports:read access to call mango.newsletter.report with campaign_id and match revision_id in revision_history. Otherwise ask the owner to check the native record and /agents. Do not repeat the action, switch keys or widen policy to get a result.'
+
+/** A request that waited for a person while what it rests on changed. It ended before anything ran, so asking again is safe. */
+const lapsed = (f: Record<string, unknown>): DoorAnswer => ({
+  message: `${Array.isArray(f.changed) ? `Changed after this was asked: ${list(f.changed)}.`
+    : `After this was asked, the revision it was checked against moved from ${f.asked_revision} to ${f.current_revision}. That can be this record or another one that shares its revision.`} Nothing ran, and this request is closed.`,
+  next: `Read it again. If the work is still wanted, make the call once more as it should be now, with a new idempotency_key${f.current_revision === undefined ? '' : ' and the revision you read as expected_revision'}: a person is asked again.`,
+})
 
 const parts = 'Send a file in parts that fit, each as its own call with its own idempotency_key. Split a table by rows and repeat its heading line in every part.'
 
@@ -33,8 +43,8 @@ const parts = 'Send a file in parts that fit, each as its own call with its own 
 export const doorAnswers = {
   // Approval and review
   approval_required: f => f.url ? {
-    message: `${f.approvers} must approve ${f.action} at ${f.url} before ${f.expires_at}. This request is pending.${f.first ? ' The door asks because the owner has not given a lasting yes to this way of writing to customers. Their answer covers either this one only, or this one and later ones of its kind; the receipt says which.' : ''}`,
-    next: `${f.business_tool ? `Once, so that the owner is told, put it on their Today: pass the arguments of business_request in this answer, unchanged, to ${f.business_tool} at the Business, then the need it returns to session.report. ` : ''}Wait for the decision. Approval can start the action immediately. Check the decision at /agents. Keep the original arguments and idempotency_key for a change${f.requestState ? `, or requestState "${f.requestState}" for a read` : ''}. Current policy still applies. Do not repeat the action.`,
+    message: `${f.approvers} must approve ${f.action} at ${f.url} before ${f.expires_at}. This request is pending.${f.returned ? ` ${returnedYes(f.returned as Returned)}` : ''}${f.first ? ' The door asks because the owner has not given a lasting yes to this way of writing to customers. Their answer covers either this one only, or this one and later ones of its kind; the receipt says which.' : ''}`,
+    next: `${f.business_tool ? `Once, so that the owner is told, put it on their Today: pass the arguments of business_request in this answer, unchanged, to ${f.business_tool} at the Business, then the need it returns to session.report. ` : ''}${f.returned ? 'Tell the person you work for why, and when a yes can work. ' : ''}Wait for the decision. Approval can start the action immediately. Check the decision at /agents. Keep the original arguments and idempotency_key for a change${f.requestState ? `, or requestState "${f.requestState}" for a read` : ''}. Current policy still applies. Do not repeat the action.`,
   } : f.method ? {
     message: `Company policy asks a person to approve everyday work, and ${f.method} cannot open an approval request.`,
     next: 'For new work, use an authorized tool that can request approval. Check any unresolved action with the owner first.',
@@ -44,6 +54,8 @@ export const doorAnswers = {
   },
   held_call_too_large: f => ({ message: `A person must approve this call, and a waiting call can carry at most ${f.max_bytes} bytes of arguments. These are ${f.sent_bytes} bytes. Nothing ran and nobody was asked.`,
     next: `${parts} Each part asks for its own approval.` }),
+  too_many_waiting: f => ({ message: `A person must approve this call, and ${f.waiting} calls from this agent already wait for one, with ${f.waiting_bytes} bytes of arguments. At most ${f.max_waiting} calls and ${f.max_bytes} bytes can wait. This call has ${f.sent_bytes} bytes. It did not run and nobody was asked. Every request that waits still waits.`,
+    next: `Send no more calls that need approval until some of these are answered or end. Ask the person you work for to answer them, and to decline those that are no longer needed, at ${agentsPage(f.origin)}. ${f.business_request ? `If the owner was not told yet, pass the arguments of business_request in this answer, unchanged, to ${(f.business_request as { tool: string }).tool} at the Business, then the need it returns to session.report: it is for the request that ends first. ` : ''}Then make this call again with the same arguments and idempotency_key. A call that already waits is still found by its own idempotency_key, or its requestState for a read.` }),
   approval_unbound: { message: 'This older request lacks the original Business authorization. It cannot run.',
     next: `Leave this request closed. ${reconcile}` },
   approval_authority_lost: { message: 'The original Business authorization for this approval is no longer valid.',
@@ -62,7 +74,7 @@ export const doorAnswers = {
     next: 'Check the native record. If nothing was sent and it is still wanted, make the same call again with the same key: it then waits for the owner.' },
   approval_expired: { message: 'This approval request is no longer available for a decision.',
     next: `Leave this request closed. ${reconcile}` },
-  approval_evidence_changed: { message: 'The record, policy or approvers changed. This approval no longer applies.',
+  approval_evidence_changed: f => Array.isArray(f.changed) ? lapsed(f) : { message: 'The record, policy or approvers changed. This approval no longer applies.',
     next: `Read the current record and check the terms before proposing new work. ${reconcile}` },
   review_required: { message: 'Current review rules prevent this call from returning a result. Any earlier action may have taken effect.',
     next: reconcile },
@@ -81,7 +93,10 @@ export const doorAnswers = {
     message: `Company policy has no answer yet for ${classes(f.unanswered)}, so calls in ${Array.isArray(f.unanswered) && f.unanswered.length === 1 ? 'it' : 'them'} are refused.`,
     next: `Report the missing policy. ${reconcile}`,
   }),
-  policy_blocked: f => ({
+  policy_blocked: f => f.again_from ? {
+    message: `The limit company policy sets${f.rule ? ` before rule ${f.rule}` : ''} is used up for today. Nothing ran.`,
+    next: `The limit starts again at ${f.again_from}. Do not split the work or switch keys to get around it.`,
+  } : ({
     message: `Company policy${f.rule ? ` rule ${f.rule}` : ''} blocks ${classes(f.class)}${f.revision === null || f.revision === undefined ? '' : ` (policy revision ${f.revision})`}. This attempt was refused before execution. Earlier calls may have taken effect.`,
     next: `Report the block and continue with permitted work. ${reconcile}`,
   }),
@@ -132,17 +147,20 @@ export const doorAnswers = {
     next: reconcile },
   call_in_progress: { message: 'This call cannot confirm a final outcome.',
     next: reconcile },
-  revision_conflict: f => ({ message: `This call failed its revision check. The current revision is ${f.current_revision}.`,
+  revision_conflict: f => Array.isArray(f.changed) || f.asked_revision !== undefined ? lapsed(f) : ({ message: `This call failed its revision check. The current revision is ${f.current_revision}.`,
     next: `Read the record again. For a new change, set expected_revision to the revision you checked. ${reconcile}` }),
   decision_busy: { message: 'The app was busy with another policy decision and did not admit this call.',
     next: `Allow the other decision to finish. ${reconcile}` },
   target_invalid: { message: 'The app returned an invalid target for this call.',
     next: 'Report target_invalid with the tool name to the person you work for and carry on with other tools.' },
+  summary_invalid: { message: 'The app could not describe this action for a person to read, so the call did not run. Nothing was changed.',
+    next: 'Report summary_invalid with the tool name to the person you work for and carry on with other tools.' },
   output_invalid: f => ({ message: 'The tool ran but its result failed validation. The effect is unconfirmed.',
     next: `Report output_invalid${f.decision_id ? ` with decision ${f.decision_id}` : ''}. Check the native record with an authorized read. Do not repeat the action.` }),
-  execution_failed: f => ({ message: `The tool stopped after it started. Its effect is unknown${f.decision_id ? ` (decision ${f.decision_id})` : ''}.`,
+  execution_failed: f => f.started === false ? { message: `The app failed before this approved action started${f.decision_id ? ` (decision ${f.decision_id})` : ''}. Nothing ran, and the request is closed.`,
+    next: 'Report execution_failed with the tool name. If the work is still wanted, call again with a new idempotency_key: a person is asked again.' } : ({ message: `The tool stopped after it started. Its effect is unknown${f.decision_id ? ` (decision ${f.decision_id})` : ''}.`,
     next: 'Check the native record with an authorized read or ask the operator to verify it. Do not repeat the action.' }),
-  subject_erasure_in_progress: { message: 'A person this call concerns is being erased from this app right now, so the call did not run.',
+  subject_erasure_in_progress: { message: 'A person this call concerns has been erased from this app, or their erasure is still running, so the call did not run.',
     next: 'Leave that person\'s records alone and carry on with other work.' },
   subject_erased: { message: 'The person this call concerns was erased from this app; only a tombstone of the call remains.',
     next: 'Do not resend or recreate their data. If the call was also about other people, send it without this person as new work.' },
@@ -182,4 +200,4 @@ export function answerFor(code: string, fields: Record<string, unknown> = {}, se
 }
 
 /** A refusal Base raises from inside a tool run: the table's message, with the fields it names. */
-export const refused = (code: DoorCode, details: Record<string, unknown> = {}) => new ToolRefusal(code, answerFor(code, details)!.message, details)
+export const refused = (code: DoorCode, details: Record<string, unknown> = {}) => new ToolRefusal(code, answerFor(code, details)!.message, details, { untrusted: false })
