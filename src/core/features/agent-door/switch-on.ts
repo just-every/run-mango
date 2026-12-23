@@ -91,7 +91,7 @@ export const switchOnRecord = (desk: () => NewsletterDesk) => defineTool({
       signed_up_to: text(40, 'Welcome mail: end of the signups it covers, exclusive.'),
       delay_hours: { type: 'integer', minimum: 0, maximum: 2160, description: 'Welcome mail: hours after each person confirmed.' },
       subject: text(250, 'The subject line.'),
-      words: text(50000, 'The email as plain text.'),
+      words: text(50000, 'The email as plain text. Needed unless campaign_id gives it. If it was never written, say in a line what it would have been about.'),
       campaign_id: text(200, 'A saved issue whose subject, words, segment and time to use where you leave them out.'),
       audience_id: text(256, 'An id from mango.audiences.list. Welcome mail uses the newsletter list when left out.'),
       audience: text(200, 'The segment’s name as the owner should read it. Mango’s own name when left out.'),

@@ -172,7 +172,7 @@ export const importStatus = (platform: Platform) => defineTool({
         const { state, done, total } = await standing(by, plan), { manifest } = plan
         return { plan_id: plan.id, state, records: { done, total }, files: manifest.files.map(item => item.name), counts: manifest.review.counts,
           open_questions: ownerQuestions(plan, origin).open, planned_at: new Date(manifest.plannedAt).toISOString(), ...(manifest.settled ? { settled_at: new Date(manifest.settled.at).toISOString() } : {}) }
-      })), next: plans.length ? 'Read one with its plan_id.' : 'No agent has prepared an import here. Send the files to mango.data.import_plan.' } }
+      })), next: plans.length ? 'Read one with its plan_id.' : 'No agent has prepared an import here. Send the files to mango.data.import_plan. An import the owner started on their own page is not listed: mango.newsletter.report counts its readers as they arrive.' } }
     }
     const plan = await named(platform, ctx, args), { state, done, total } = await standing(by, plan), review = planned(plan, state, origin)
     return { result: { ...review, records: { done, total }, holds_now: state === 'planned' ? null : await importedNow(platform.database, ctx.person.id, plan.id),

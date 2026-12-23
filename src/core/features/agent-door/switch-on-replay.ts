@@ -88,7 +88,7 @@ export async function replay(work: NewsletterDesk, ctx: ToolContext, report: Swi
     { label: 'People left out because they opted out or never agreed, as of now', old: 'unknown',
       new: `${number(optedOut + neverAgreed)} (${number(optedOut)} opted out, ${number(neverAgreed)} never agreed)`, better: null },
     { label: 'Issues that would have waited for your yes', old: null, new: planned(waited), better: null },
-    { label: 'Script sends with nothing recorded for Mango within a day', old: outside.loaded ? number(missing) : 'unknown', new: planned('0'), better: compared && missing ? 'old' : null },
+    { label: 'Script sends with nothing recorded for Mango within a day', old: outside.loaded ? number(missing) : 'unknown', new: outside.loaded ? planned('0') : null, better: compared && missing ? 'old' : null },
   ]
   const headline = !compared
     ? `Nothing is recorded that Mango would have sent in this period${outside.loaded ? `, and the loaded log shows ${count(outside.sent, 'email')} from your scripts` : ' and no log of what your scripts sent is loaded'}, so there is nothing to compare yet.`
