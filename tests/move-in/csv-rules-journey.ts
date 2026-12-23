@@ -73,6 +73,9 @@ async function restrictionSignals(site:Installation,cookie:string) {
   const spelled=await apply(site,cookie,attested([file('spelled.csv','mailchimp-subscribed',head+',OPTIN_TIME',`Reader <${email(610)}>,,${at}`,`synthetic-mango-611@xn--bcher-kva.example,,${at}`)]));
   expect(spelled.preview.counts.rejected).toBe(0);
   expect((await site.rows("SELECT email_status FROM contacts WHERE email LIKE '%synthetic-mango-610@%' OR email LIKE '%synthetic-mango-611@%'")).map(row=>row.email_status)).toEqual(['unsubscribed','unsubscribed']);
+  // beehiiv calls a reader who unsubscribed Inactive. In Omnisend's export the word says nothing of the kind.
+  await apply(site,cookie,{files:[file('beehiiv.csv','beehiiv','email,status',`${email(611)},Inactive`,`${email(612)},Pending`),file('omnisend.csv','omnisend','email,status',`${email(613)},inactive`)]});
+  await check([[611,'unsubscribed',['email import-unsubscribed']],[612,'non-subscribed',[]],[613,'non-subscribed',[]]]);
 }
 
 /** Mailchimp's own audience files, large enough for the stepped path, then a later export with one file unchanged. */

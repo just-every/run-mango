@@ -284,6 +284,11 @@ Use the original `email` (or `Email Address`) and marketing `status`,
 subscribed states can carry source-held email evidence after the separate source
 attestation. Customer.io's `unsubscribed=false` alone does not assert a subscription;
 without an explicit subscribed state the contact stays non-subscribed.
+beehiiv calls a reader who unsubscribed `inactive`, so Mango records an opt-out
+for them. beehiiv does not tell those apart from readers it switched off for
+showing no activity: they can join again themselves. An address on beehiiv's
+suppression list can still read `active` in the export. Send that list too, as
+**CSV: cleaned**.
 
 Unsubscribed, bounced, cleaned, complained and suppressed states always restrict
 sending, including a separate true `unsubscribed`, `bounced` or `suppressed` flag.

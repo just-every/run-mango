@@ -24,6 +24,8 @@ export function consentGroup(preset:string,name:string){return {sourceKey:preset
 export const agentAttestations=(files:{name:string;preset:string}[],digest:string,input:Pick<ImportInput,'consent'|'attestations'>,db:D1Database)=>
   planAttestations(files.map(f=>({name:f.name,...consentGroup(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);
 const statuses:Record<string,string>={active:'subscribed',subscribed:'subscribed',unsubscribed:'unsubscribed',bounced:'suppressed','hard-bounced':'suppressed',cleaned:'suppressed',suppressed:'suppressed',complained:'suppressed',inactive:'non-subscribed',pending:'non-subscribed','non-subscribed':'non-subscribed',nonsubscribed:'non-subscribed',never_subscribed:'non-subscribed',never:'non-subscribed',unconfirmed:'non-subscribed'};
+/** A tool's own word for a state where it means something else there. beehiiv says Inactive when a reader unsubscribed, or was taken off by hand. */
+const ownStatuses:Record<string,Record<string,string>>={activecampaign:{'1':'subscribed','2':'unsubscribed','3':'suppressed','0':'non-subscribed'},beehiiv:{inactive:'unsubscribed'}};
 const rank:Record<string,number>={subscribed:0,'non-subscribed':1,unsubscribed:2,suppressed:3};
 const list=(value:string|undefined)=>{if(!value)return [];const parsed=value.trim().startsWith('[')?JSON.parse(value):value.split(/[;,]/);if(!Array.isArray(parsed)||parsed.some(v=>typeof v!=='string'))throw new Error('Source tags and lists must be names.');return [...new Set(parsed.map(v=>v.trim()).filter(Boolean))];};
 /** Explicit source facts only. Missing and unfamiliar states never imply permission. */
@@ -34,7 +36,7 @@ export function csvSourceRow(preset:string,raw:Record<string,string>,mapped:Reco
   const get=(...names:string[])=>names.map(n=>fields[key(n)]).find(v=>v?.trim())??'';
   const sourceStates=Object.entries(fields).filter(([name])=>['status','emailstatus','emailmarketingstatus','subscriptionstatus','subscriptionstate','emailconsent','emailconsentstatus',...(isMailchimpPreset(preset)?['marketingstatus']:[])].includes(name)).map(([,v])=>v.trim().toLowerCase().replace(/\s+/g,'-')).filter(Boolean);
   let status=sourceStates.length?'subscribed':'non-subscribed',unknown=false;
-  for(const value of sourceStates){const state=preset==='activecampaign'?({'1':'subscribed','2':'unsubscribed','3':'suppressed','0':'non-subscribed'}[value]??statuses[value]):statuses[value];if(!state){unknown=true;status=rank[status]>1?status:'non-subscribed';}else if(rank[state]>rank[status])status=state;}
+  for(const value of sourceStates){const state=ownStatuses[preset]?.[value]??statuses[value];if(!state){unknown=true;status=rank[status]>1?status:'non-subscribed';}else if(rank[state]>rank[status])status=state;}
   if(isMailchimpPreset(preset))return mailchimpContactRow(preset,raw,mapped,sourceStates.length?{status,unknown}:undefined,rank);
   const attributes=get('attributes','properties');let properties:Record<string,unknown>={...raw};
   if(attributes){const parsed=JSON.parse(attributes);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Source attributes must be an object.');properties={...properties,...parsed};}
