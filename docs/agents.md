@@ -913,8 +913,11 @@ retrospective review.
    whether it succeeded. Wait for reconciliation or escalate to the owner.
    Newsletter and welcome email share frequency protection. A lost response
    counts as received from its handoff, so it holds that reader on either
-   path for the same 24 hours, even after a restart. A frequency exit is
-   final for that step. Late evidence can update the original outcome without reopening the skipped step.
+   path for the same 24 hours, even after a restart. A frequency exit
+   ends that reader's path, so the later steps are skipped as `earlier_exits`.
+   A newsletter therefore ends the series for a reader whose next step falls due
+   in the 24 hours after it. Tell the owner before you schedule one. Late
+   evidence can update the original outcome without reopening the skipped step.
 
 5. Call `mango.flows.pause` with `revision_id`, the reported `version`,
    `action: "pause"` and a fresh key under the same Business, manager, sponsor
