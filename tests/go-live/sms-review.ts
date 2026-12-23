@@ -51,4 +51,21 @@ export async function smsReviewJourney(site: Installation, edge: Awaited<ReturnT
     await preview.locator('xpath=..').screenshot({path:info.outputPath(`sms-review-${width}.png`)});
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  // The store knew this number under a name. Whoever joins by text from it never gave one.
+  await json(await site.call('/api/contacts/consent', {method:'POST', cookie:owner, body:{...consent,
+    contact:{email:'earlier-holder@example.test', phone:'+61422222222', displayName:'Earlier holder'}, occurredAt:new Date(clock.now).toISOString()}}), 201);
+  // They join a minute later. The held clock would also keep the carrier's pause between two texts from passing.
+  await site.control('/_golive/clock', {advanceMs:60_000, hold:true});
+  const texts = edge.sms.sends.length, form = await json(await site.call('/subscribe/info'), 200);
+  expect((await site.call('/subscribe/sms', {method:'POST', headers:{'CF-Connecting-IP':'192.0.2.61'}, body:{phone:'+61422222222', consent:true,
+    timeZone:'Australia/Brisbane', disclosure:form.sms.disclosure}})).status).toBe(202);
+  await site.control('/_golive/cron');
+  await expect.poll(async () => edge.sms.sends.length, {timeout:60000, intervals:[1000]}).toBe(texts + 1);
+  const link = /https:\/\/\S+\/consent\/confirm\/\S+/.exec(edge.sms.sends.at(-1)!.body.messages[0].message)![0];
+  expect((await fetch(site.local(link), {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'confirm=true'})).status).toBe(200);
+  await json(await site.call(`/api/campaign-revisions/${revisionId}`, {method:'PATCH', cookie:owner, body:{
+    smsBody:`Hello {{displayName | fallback: gardener}}. ${smsBody}`, inclusionRuleJson:rule(['sms-reader@example.test','earlier-holder@example.test'])}}), 200);
+  await json(await site.call(`/api/campaigns/${campaignId}/checks`, {method:'POST', cookie:owner, body:{revisionId}}), 200);
+  const greeted = (await json(await site.call(`/api/campaigns/${campaignId}/review`, {cookie:owner}), 200)).smsPreview.examples.map((entry:{text:string}) => /Hello [^.]+/.exec(entry.text)?.[0]);
+  expect(greeted.sort()).toEqual(['Hello SMS reader', 'Hello gardener']);
 }

@@ -7,7 +7,7 @@ import {segmentAvailability} from './segment-availability';
 import { audienceRuleFreshness, readAudienceRules, storeSourceType } from './audience-rule-sources';
 import {readDormancyPolicy} from './dormancy-policy';
 import {globalHoldoutReason, isContactHeldOut} from './global-holdout';
-import { contactPersonalisation } from './contact-personalisation';
+import { contactPersonalisation, joinedByTextOnly } from './contact-personalisation';
 import {productCoverage,ruleCoverage} from './source-coverage';
 import {commerceExclusions} from './commerce-exclusions';
 import type { ExclusionRule, FrozenCandidate, InclusionRule } from '@/core/features/lifecycle';
@@ -156,7 +156,8 @@ export function createAudienceEligibility(currentFacts: () => AudienceFacts) {
     const included = !input.inclusionRule || await matcher.groupMatches(contact.id,input.inclusionRule,contact);
     const exclusions:string[]=[];
     for(const rule of input.exclusionRules??[])if(await matcher.predicateMatches(contact.id,rule.predicate,contact))exclusions.push(rule.reason);
-    const personalisation={...await repository.propertyPersonalisation(contact.id),...contactPersonalisation(contact,channelData.destination)};
+    const unnamed=input.channel==='sms'&&joinedByTextOnly(contact,await repository.listConsent(contact.id),channelData.destination);
+    const personalisation=unnamed?{}:{...await repository.propertyPersonalisation(contact.id),...contactPersonalisation(contact,channelData.destination)};
     // The audience evaluation makes this check once, after its last contact.
     if(!input.facts&&await facts.changed()) return {eligible:false as const,reason:'source-authority-changed',detail:'Store authority changed while eligibility was being checked.',retryAt:new Date(now.getTime()+60_000)};
     if (!included) return {
