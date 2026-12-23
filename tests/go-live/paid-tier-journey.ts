@@ -179,6 +179,9 @@ export async function paidTierJourney(input: {site: Installation; page: Page; in
   // An approved paid-only send is rechecked at hand-off: cancellation moves the
   // reader back to the free topic before it, and replays change nothing.
   await approve(site, owner, campaign);
+  // A refund by itself ends nothing at Stripe, so the plan stays until Stripe reports its end.
+  await deliver(event('evt_refunded', 'charge.refunded', {id: 'ch_paid', customer: 'cus_paid', amount: 1080, currency: 'usd'}));
+  expect(await readers()).toMatchObject({paidTopic: 1, canceled: 0});
   edge.stripe.subscriptions.sub_paid.status = 'canceled';
   await deliver(event('evt_canceled', 'customer.subscription.deleted', subscription('paid')));
   expect(await readers()).toEqual({paidTopic: 0, consentMissing: 2, paymentFailed: 0, statusUnconfirmed: 0, canceled: 1});
