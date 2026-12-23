@@ -54,7 +54,8 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
       target:{id:plan.review.revision_id,name:(args.version?'Resume ':'Activate ')+('key' in plan?'customer flow':'welcome')},
       recipients:[`Up to ${plan.review.max_contacts} ${'key' in plan?'customers':'new confirmed subscribers'}`],
       // Every email of the flow, as its reader gets it. The review digest binds them.
-      text:plan.messages.map(m=>`${redact(m.subject)}\n\n${cardText(redact(m.text),plan.sender.physicalAddress)}`).join('\n\n---\n\n'),
+      // Only an agent's answers leave addresses out. The person who decides reads every word.
+      text:plan.messages.map(m=>`${m.subject}\n\n${cardText(m.text,plan.sender.physicalAddress)}`).join('\n\n---\n\n'),
       // A company with mail off has no payee yet. It is left out, never sent empty.
       ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},...(plan.provider ? {payee:plan.provider} : {})} : {}),
       items:[...('key' in plan ? [
@@ -63,12 +64,12 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
         `${plan.reason?.kind==='service'?'Service messages':'Marketing to customers'}. Owner reason ${plan.reason?.id ?? 'missing'}: ${redact(plan.reason?.words ?? '')}`,
         `Up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
-        ...plan.messages.map(m=>`${m.delay} hours after the trigger — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`,
+        ...plan.messages.map(m=>`${m.delay} hours after the trigger — ${m.subject}`),`Review ${plan.review.review_digest}`,
       ] : [`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails over 30 days.`,
         `Delegation ${plan.settings.id}, up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
-        ...plan.messages.map(m=>`After ${m.delay} hours — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`]),
-        // The email text above leaves out its links. The person approving sees where each one leads.
+        ...plan.messages.map(m=>`After ${m.delay} hours — ${m.subject}`),`Review ${plan.review.review_digest}`]),
+        // Where each email leads, once more on a line of its own.
         ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Links in email ${i+1}: `,
           [...new Set(message.links.map(link=>link.destinationUrl))].join(' , ') || null)))).flat(),
         ...await cardWarning(ctx,desk().senderCheck,plan.endsAt)],
