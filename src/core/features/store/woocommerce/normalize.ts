@@ -24,7 +24,9 @@ export function normalizeWoo(type: 'customer'|'product'|'order'|'refund', raw: u
   const lines = (input: unknown) => {
     if (!Array.isArray(input)) throw new Error('WooCommerce order lines are missing.');
     return input.map(rawLine => {const line = object(rawLine); if (!Number.isSafeInteger(line.quantity)) throw new Error('WooCommerce line quantity is invalid.'); return {
-      id: wooIdentity(connectionId, 'line', line.id), productId: wooIdentity(connectionId, 'product', line.product_id), quantity: line.quantity, name: text(line.name),
+      id: wooIdentity(connectionId, 'line', line.id),
+      // WooCommerce writes 0 when the line names no product, such as one deleted since.
+      productId: line.product_id === 0 ? null : wooIdentity(connectionId, 'product', line.product_id), quantity: line.quantity, name: text(line.name),
     };});
   };
   let payload: WooObject = {schema: 'woocommerce-record-v1', id, createdAt, updatedAt};
