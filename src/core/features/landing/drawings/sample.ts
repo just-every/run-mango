@@ -28,7 +28,7 @@ export const sample = {
   },
   schedule: {
     title: 'Spring letter',
-    zone: 'Europe/London',
+    zone: 'Times shown in Europe/London',
     step: { when: '13 Oct 2026, 9:00 am', state: 'Scheduled' },
     facts: [['Send window closes at', '11:59 pm'], ['Queued', '1,212']],
     actions: ['Pause campaign', 'Cancel campaign'],

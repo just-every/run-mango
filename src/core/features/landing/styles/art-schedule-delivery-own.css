@@ -57,6 +57,6 @@
 .mango-landing .o-sheet .paper-face { display: flex; flex-direction: column; gap: 2cqw; padding: 3.4cqw 3.8cqw; }
 .mango-landing .o-sheet-name { display: inline-flex; align-items: center; gap: 1.4cqw; font-size: 3.4cqw; font-weight: 500; }
 .mango-landing .o-sheet-icon { width: 3.8cqw; height: auto; fill: none; stroke: var(--ms-leaf-deep); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.mango-landing .o-grid { display: grid; grid-template-columns: 1.26fr 1fr 1.4fr; border-top: 1px solid #d9d1c0; border-left: 1px solid #d9d1c0; font-size: 2.3cqw; }
+.mango-landing .o-grid { display: grid; grid-template-columns: 1.34fr 1fr 1.36fr; border-top: 1px solid #d9d1c0; border-left: 1px solid #d9d1c0; font-size: 2.15cqw; }
 .mango-landing .o-grid > * { overflow: hidden; padding: 0.9cqw 1cqw; border-right: 1px solid #d9d1c0; border-bottom: 1px solid #d9d1c0; color: #4f4a43; white-space: nowrap; text-overflow: clip; }
 .mango-landing .o-grid b { background: #fbf1d4; color: var(--ms-ink); font-weight: 500; }
