@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { commit, error, fresh, newsletter, independentSteps } from './agent-newsletter'
 import { control, enable, limits, preview, report, save, settings, start } from './welcome'
-import { competingJobs, newsletterFirst } from './welcome-frequency'
+import { competingJobs, letterBetween, newsletterFirst } from './welcome-frequency'
 import { ownerTurnsMailOn } from './agent-company-mail'
 import { missingOnNewInstallation, nextDayCustomerYes } from './customer-flows'
 
@@ -83,6 +83,7 @@ test('[FLOW-009][AUD-004] an ordinary campaign uses the same frequency window an
   await independentSteps([
     ['An accepted issue stops a queued welcome', ordinaryCampaign],
     ['Lost issue responses and a definite refusal before welcome', newsletterFirst],
+    ['A weekly letter only delays the rest of a seven-letter welcome', letterBetween],
     ['Older known handoff, newer lost response and retained return', mixedHistory],
     ['Simultaneous issue and welcome jobs, lookup expiry and late delivery', competingJobs],
   ])

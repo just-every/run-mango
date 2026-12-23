@@ -8,6 +8,7 @@ import { openTrackingSettings } from '../insights/open-tracking'
 import { loadAnalyticsPolicy } from '../settings/analytics-settings'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { digestJson } from '../lifecycle/digest'
+import { welcomeWindowMs as windowMs } from '../lifecycle/flow-revisions'
 import { runApprovalChecks } from '../lifecycle/checks'
 import type { LifecycleRepository } from '../lifecycle/repository'
 import type { CampaignRevisionSnapshot } from '../lifecycle/types'
@@ -20,7 +21,7 @@ import { welcomeSettings } from './welcome-settings'
 export const day = 86400000
 // A delegation saved without a number of days was given for 30.
 export const usualRunDays = 30
-export const windowMs = 6 * 3600000
+export { windowMs }
 export const mostEmails = 10
 
 // Interpret the saved edges, never array order or a human label. Other

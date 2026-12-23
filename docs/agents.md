@@ -909,8 +909,12 @@ retrospective review.
    whether it succeeded. Wait for reconciliation or escalate to the owner.
    Newsletter and welcome email share frequency protection. A lost response
    counts as received from its handoff, so it holds that reader on either
-   path for the same 24 hours, even after a restart. A frequency exit is
-   final for that step. Late evidence can update the original outcome without reopening the skipped step.
+   path for the same 24 hours, even after a restart. When an issue reaches a
+   reader less than 24 hours before their next welcome email, that email waits
+   for the gap and the rest of the series follows it. An issue does not wait: it
+   skips a reader who had a welcome email in the 24 hours before. The first
+   welcome email does not wait either. Its frequency exit is
+   final and ends the path. Late evidence can update the original outcome without reopening the skipped step.
 
 5. Call `mango.flows.pause` with `revision_id`, the reported `version`,
    `action: "pause"` and a fresh key under the same Business, manager, sponsor
@@ -936,7 +940,8 @@ captures. Use the flow controls to stop existing paths.
 Earlier, unconfirmed, imported and returning subscriptions cannot start
 a new path. The first window is
 six hours from confirmation. Each later window is six hours from its due
-time after the prior successful handoff. A missed window or an ineligible
+time after the prior successful handoff, or from the end of the 24-hour gap it
+waited for. A missed window or an ineligible
 step ends that path. The shared 24-hour marketing frequency rule, sender,
 permission, suppression, reputation and provider pacing checks still apply.
 Even a local pacing deferral can consume a daily attempt. Stop, revocation,

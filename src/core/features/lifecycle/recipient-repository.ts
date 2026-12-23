@@ -1,6 +1,6 @@
 import {recipientHandoffGuard} from './recipient-handoff-guard';
 import {installationValues} from './schedule-authority';
-import {flowRunning} from './flow-revisions';
+import {flowRunning,welcomeWindowMs} from './flow-revisions';
 import type {Platform} from '@/core/shared/platform';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
 import type { SenderLease } from '@/core/features/sender-verification/types';
@@ -380,6 +380,11 @@ export function createRecipientLifecycleRepository(database: Database) {
     async deferRecipient(id: string, leaseToken: string, retryAt: Date, reason: string, now: Date) {
       const due=Number.isFinite(retryAt.getTime())?retryAt.getTime():Number.MAX_SAFE_INTEGER;
       const deadlineReason=['sms-quiet-window','quiet-hours-deadline'].includes(reason)?'quiet-hours-deadline':reason==='sms-frequency-window'?'frequency-window-deadline':'send-window-expired';
+      // A welcome email that waits for the gap after an issue gets its usual window from the end of that gap.
+      if(reason==='frequency-window')await client.prepare(`UPDATE recipient_steps AS r SET
+        send_by_at=max(r.send_by_at,min(w.ends_at,?)),reconcile_until=max(r.reconcile_until,min(w.ends_at,?)+n.reconciliation_ms)
+        FROM welcome_nodes n JOIN welcome_runs w ON w.revision_id=n.flow_id
+        WHERE n.revision_id=r.revision_id AND r.id=? AND r.lease_token=?`).bind(due+welcomeWindowMs,due+welcomeWindowMs,id,leaseToken).run();
       await client.prepare(`UPDATE recipient_steps SET
         transport_disposition=CASE WHEN MAX(?,?)>=send_by_at THEN 'skipped' ELSE 'queued' END,
         next_attempt_at=CASE WHEN MAX(?,?)>=send_by_at THEN NULL ELSE ? END,
