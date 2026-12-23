@@ -6,7 +6,7 @@ import { marketingFrequencyWindowMs } from '../lifecycle/policies'
 import { digestJson } from '../lifecycle/digest'
 import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { latestWelcome, sameManager, validNodes } from './welcome-authority'
-import { lifetime, type checkWelcome, type WelcomePlan } from './welcome-plan'
+import { type checkWelcome, type WelcomePlan } from './welcome-plan'
 
 // No intermediate editable campaign is published. The checked bytes, native
 // approval and the flow-to-revision association all commit or all roll back.
@@ -62,7 +62,7 @@ export async function stageMessages(platform: Platform, repository: LifecycleRep
 
 export async function activateWelcome(platform: Platform, repository: LifecycleRepository, plan: WelcomePlan,
   nodes: Awaited<ReturnType<typeof checkWelcome>>, agent: IssueCommitment, sponsor: string) {
-  const db = platform.database.$client, now = Date.now(), ends = now + lifetime
+  const db = platform.database.$client, now = Date.now(), ends = now + plan.lifetime
   const {revision_id:id, version, max_contacts} = plan.review
   const limits = plan.settings.limits
   if (!limits || plan.blockers.length || nodes.some(node => node.blockers.length)) return false

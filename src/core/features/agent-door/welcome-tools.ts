@@ -4,7 +4,7 @@ import { customerGraph, saveFlowDraft, welcomeGraph, type WelcomeMessage } from 
 import { customerInput, customerPreview, customerRulesFrom, explainBlocker } from './customer-flows'
 import { customerPlan } from '../flows/customer-plan'
 import { customerReport } from '../flows/customer-report'
-import { checkWelcome, welcomePlan, type WelcomePlan } from '../flows/welcome-plan'
+import { checkWelcome, day, mostEmails, welcomePlan, type WelcomePlan } from '../flows/welcome-plan'
 import { welcomeReport } from '../flows/welcome-report'
 import type { NewsletterDesk } from './newsletter-desk'
 import { flowWarning } from './sender-check'
@@ -38,7 +38,7 @@ export async function planFor(work: NewsletterDesk, args: Record<string,unknown>
     args.max_contacts as number,args.tracking_enabled as boolean] as const
   const plan = await customerPlan(...input) ?? await welcomePlan(...input)
   if (!plan) throw new ToolRefusal('invalid_arguments',
-    'Choose a saved welcome with one to four emails, a 24–168 hour delay between messages and a final exit, or a customer flow saved with a trigger.')
+    'Choose a saved welcome with one to ten emails, a 24–168 hour delay between messages and a final exit, or a customer flow saved with a trigger.')
   return plan
 }
 export const welcomeClasses = (plan: Pick<WelcomePlan,'amount'|'exposure'|'review'|'provider'>): ClassAndFacts[] => {
@@ -54,11 +54,11 @@ const standard = (): ClassAndFacts[] => [{class:'standard',facts:{measure:1}}]
 
 export const welcomeDraft = (platform:()=>Platform) => defineTool({
   name:'mango.flows.draft', title:'Save a welcome series or a customer flow',
-  description:'Without a trigger, save a welcome for new newsletter subscribers: the native starter, or messages in order with delay_hours 0 first, then 24–168. With trigger or date_trigger, save a customer flow that starts from a recorded event or a date held on a contact, needs goal_event and messages, rests on a reason the owner recorded, and may wait up to 8760 hours before any message. Read mango.flows.options first. Mango generates plain text and compliance footers. Pass previous_id and its draft_stamp together to supersede a draft. Never sends.',
+  description:'Without a trigger, save a welcome for new newsletter subscribers: the native starter, or up to ten messages in order with delay_hours 0 first, then 24–168. With trigger or date_trigger, save a customer flow that starts from a recorded event or a date held on a contact, needs goal_event and messages, rests on a reason the owner recorded, and may wait up to 8760 hours before any message. Read mango.flows.options first. Mango generates plain text and compliance footers. Pass previous_id and its draft_stamp together to supersede a draft. Never sends.',
   scope:'flows:write',readOnly:false,classes:['standard'],clauses:['FLOW-001','FLOW-002','FLOW-004','FLOW-007','FLOW-012','FLOW-015','SURFACE-002'],
   inputSchema:{type:'object',properties:{
     name:{type:'string',minLength:1,maxLength:100},previous_id:revision,draft_stamp:digest,
-    messages:{type:'array',minItems:1,maxItems:4,items:{type:'object',properties:{
+    messages:{type:'array',minItems:1,maxItems:mostEmails,items:{type:'object',properties:{
       subject:{type:'string',minLength:1,maxLength:250},preheader:{type:'string',minLength:1,maxLength:250},
       html:{type:'string',minLength:1,maxLength:50000},delay_hours:{type:'integer',minimum:0,maximum:8760},
     },required:['subject','preheader','html','delay_hours'],additionalProperties:false}},
@@ -107,7 +107,8 @@ export const welcomePreview = (desk:()=>NewsletterDesk) => defineTool({
       delegation_id:plan.settings.id, limits:plan.settings.limits, provider:plan.provider ?? null,
       maximum_usd_cents:plan.amount, maximum_messages:plan.exposure, open_estimates:plan.opens.enabled,
       analytics_tags:plan.analytics.enabled, trigger:'First new confirmed newsletter signup after activation',
-      sender_name:redact(plan.sender.displayName),frequency_hours:24,lifetime_days:30,send_window_hours:6,
+      sender_name:redact(plan.sender.displayName),frequency_hours:24,lifetime_days:plan.lifetime/day,send_window_hours:6,
+      complete_for_signups_before:new Date(plan.endsAt-plan.messages.reduce((hours,m)=>hours+m.delay,0)*3600000).toISOString(),
       messages:plan.messages.map((m,i)=>({
         position:i+1,delay_hours:m.delay,subject:redact(m.subject),preheader:redact(m.preheader),
         text:redact(m.text),links:m.links.length,blockers:nodes[i].blockers,

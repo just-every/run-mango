@@ -27,7 +27,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
   let plan: WelcomePlan | CustomerPlan
   return defineTool({
     name,title:'Activate or resume a reviewed flow',
-    description:'Copy activation unchanged from mango.flows.preview. For a welcome, authorizes up to max_contacts new confirmed readers for 30 days including waits. For a customer flow, authorizes up to max_contacts people named by its trigger, under the owner reason in the preview, until its last possible send. A paused version resumes under a fresh full policy decision. Review holds all handoffs. Reconcile in mango.flows.report.',
+    description:'Copy activation unchanged from mango.flows.preview. For a welcome, authorizes up to max_contacts new confirmed readers for the preview’s lifetime_days, waits included. For a customer flow, authorizes up to max_contacts people named by its trigger, under the owner reason in the preview, until its last possible send. A paused version resumes under a fresh full policy decision. Review holds all handoffs. Reconcile in mango.flows.report.',
     scope:'flows:activate',readOnly:false,classes:['commitment','external','live','money'],
     clauses:['FLOW-008','FLOW-009','SURFACE-005','SURFACE-006'],
     inputSchema:{type:'object',properties:activation,required:Object.keys(activation),additionalProperties:false},
@@ -51,7 +51,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
         `Up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
         ...plan.messages.map(m=>`${m.delay} hours after the trigger — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`,
-      ] : [`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails over 30 days.`,
+      ] : [`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails over ${plan.lifetime/86_400_000} days.`,
         `Delegation ${plan.settings.id}, up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
         ...plan.messages.map(m=>`After ${m.delay} hours — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`]),
