@@ -2297,6 +2297,15 @@ evidence. Never reapprove, replay or recreate that send.
      covers all issues even when `campaign_id` selects one issue below.
    - Pass `campaign_id` for the active email revision's accepted, bounced,
      failed, skipped and unresolved counts. Unsubscribes can overlap delivery.
+     After a bounce, `bounces_by_domain` gives recipients, delivered, bounced,
+     `hard_bounces` and the reasons per mail domain, so a block at one mail
+     service shows. A `null` domain sums domains with fewer than 10 recipients
+     and erased readers.
+     Do not resend. A soft bounce does not stop the next issue, but three in a
+     row stop mail to that address, so settle a block before the third. You
+     cannot choose readers by address. Ask the owner to edit the audience
+     segment under **Audience** and exclude an email address that contains
+     `@` and the domain. Review again, and remove it when the block is lifted.
      `unique_clickers` counts people across steps. `human_clicks` includes
      repeats and excludes automated requests.
    - Match `links[].positions` to the one-based order of links in the saved
