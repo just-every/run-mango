@@ -97,5 +97,12 @@ export async function waitingConfirmations(h:Awaited<ReturnType<typeof native>>)
     await f.db.exec("UPDATE oa_limits SET window=window-180 WHERE key GLOB 'signup-answered:*'");
     await Promise.all([resume(),resume()]);await resume();
     expect([await failures(),await answered(),asked]).toEqual([before+1,[],[waiting,stopped]]);
+    // So is one whose Worker stopped between its claim and its record. It ends, so the reader can ask again.
+    const claimed=(id:string,age:number)=>f.db.prepare("INSERT INTO audience_signup_requests(id,destination_hash,status,created_at) VALUES(?,'interrupted','sending',?)").bind(id,Date.now()-age);
+    await f.db.batch([claimed('interrupted-now',1000),claimed('interrupted',180000)]);
+    await Promise.all([resume(),resume()]);await resume();
+    expect(await failures()).toBe(before+2);
+    expect((await f.db.prepare("SELECT id,status FROM audience_signup_requests WHERE destination_hash='interrupted' ORDER BY id").all()).results)
+      .toEqual([{id:'interrupted',status:'unsent'},{id:'interrupted-now',status:'sending'}]);
   } finally {globalThis.fetch=network;}
 }

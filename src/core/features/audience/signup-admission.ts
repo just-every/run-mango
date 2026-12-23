@@ -78,17 +78,6 @@ const seenKey=(input:Pick<Input,'destinationHash'|'networkKey'>)=>`signup-seen:$
 const markSeen=(source:string)=>`INSERT INTO oa_limits(key,window,count) SELECT ?,CAST((${databaseNow})/3600000 AS INTEGER),1${source}
   ON CONFLICT(key) DO UPDATE SET window=excluded.window WHERE oa_limits.window<excluded.window`;
 
-/** A request that is acknowledged but captures nothing still counts as one address asked for by this network, once an hour.
- * Otherwise what the network has left would tell a stranger whether Mango knows the address. The shared pools stay unspent. */
-export async function countAcknowledged(db:D1Database,input:Omit<Input,'id'>) {
-  const [network]=counterPlan({...input,id:''}),window=`CAST((${databaseNow})/${network.seconds*1000} AS INTEGER)`;
-  await db.batch([
-    db.prepare(markSeen(' WHERE 1')).bind(seenKey(input)),
-    db.prepare(`INSERT INTO oa_limits(key,window,count) SELECT ?,${window},1 WHERE changes()=1
-      ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN oa_limits.window=excluded.window THEN oa_limits.count+1 ELSE 1 END`).bind(network.key),
-  ]);
-}
-
 const answeredPrefix='signup-answered:';
 // An answered request that settled nothing by now lost its Worker (confirmation-resume.ts uses the same time).
 const unfinishedSeconds=120;
@@ -157,6 +146,22 @@ export async function countUnfinishedSignups(db:D1Database,now:number) {
       ON CONFLICT(hour,form,reason) DO UPDATE SET refusals=refusals+1`)
       .bind(Math.floor(now/3_600_000),key.startsWith(`${answeredPrefix}kiosk:`)?'kiosk':'hosted','delivery-failed' satisfies SignupRefusalReason,key),
     db.prepare('DELETE FROM oa_limits WHERE key=?').bind(key),
+  ]);
+}
+
+// A claimed request whose Worker stopped before the sign-up was recorded. Nothing was sent, and nothing else would end it.
+const uncaptured=`status='sending' AND created_at BETWEEN ?-86400000 AND ? AND NOT EXISTS(SELECT 1 FROM consent_evidence e WHERE e.id=audience_signup_requests.id)
+  AND NOT EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=audience_signup_requests.id||'_confirmation')`;
+const uncapturedSignups=async(db:D1Database,now:number,rows:number)=>(await db.prepare(`SELECT id FROM audience_signup_requests WHERE ${uncaptured} LIMIT ?`)
+  .bind(now,now-unfinishedSeconds*1000,rows).all<{id:string}>()).results;
+export const hasUncapturedSignups=async(db:D1Database,now:number)=>(await uncapturedSignups(db,now,1)).length>0;
+
+/** Counts those requests once and ends them, so the reader can ask again. The form is not on record: it counts as the hosted one. */
+export async function endUncapturedSignups(db:D1Database,now:number) {
+  for(const {id} of await uncapturedSignups(db,now,20))await db.batch([
+    db.prepare(`INSERT INTO signup_refusal_hours(hour,form,reason,refusals) SELECT ?,'hosted',?,1 WHERE EXISTS(SELECT 1 FROM audience_signup_requests WHERE id=? AND status='sending')
+      ON CONFLICT(hour,form,reason) DO UPDATE SET refusals=refusals+1`).bind(Math.floor(now/3_600_000),'delivery-failed' satisfies SignupRefusalReason,id),
+    db.prepare("UPDATE audience_signup_requests SET status='unsent' WHERE id=? AND status='sending'").bind(id),
   ]);
 }
 

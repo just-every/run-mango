@@ -5,7 +5,7 @@ import { withErasureWriteFence } from './erasure/write-fence';
 import { pendingErasure } from './erasure/maintenance';
 import { recordConfirmationDeferral } from './confirmation-deferred';
 import { countSignupRefusal } from './signup-refusals';
-import { countUnfinishedSignups, unfinishedSignups } from './signup-admission';
+import { countUnfinishedSignups, endUncapturedSignups, hasUncapturedSignups, unfinishedSignups } from './signup-admission';
 import { recordRelayConfirmationRequest } from './relay-confirmations';
 import { relaySubscribeSiteKey } from './signup-security';
 import type { createAudienceService } from './service';
@@ -52,9 +52,10 @@ async function traceInterruptedSignups(platform: Platform, audience: () => Promi
     FROM audience_signup_requests r JOIN consent_evidence e ON e.id=r.id
     WHERE r.status='sending' AND r.created_at<? AND e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at IS NULL
       AND EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=e.id||'_confirmation') LIMIT ?`).bind(before, rowsPerTick).all<Waiting & { answered: number }>()).results : [];
-  if (!lost.length && !await unfinishedSignups(db, now) || await pendingErasure(db)) return;
+  if (!lost.length && !await unfinishedSignups(db, now) && !await hasUncapturedSignups(db, now) || await pendingErasure(db)) return;
   await withErasureWriteFence(db, async () => {
     await countUnfinishedSignups(db, now);
+    await endUncapturedSignups(db, now);
     const service = lost.length ? await audience() : undefined;
     for (const row of lost) {
       // The read-back row is written once the relay took the request, or by the settling that marks it failed first.

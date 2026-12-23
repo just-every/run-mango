@@ -51,4 +51,11 @@ export async function smsReviewJourney(site: Installation, edge: Awaited<ReturnT
     await preview.locator('xpath=..').screenshot({path:info.outputPath(`sms-review-${width}.png`)});
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+  // The public form answers a number on the list and a new one alike. Only the new one is asked to confirm.
+  const signUp = (phone: string) => site.call('/subscribe/sms', {method:'POST', body:{phone, consent:true, timeZone:'Australia/Brisbane', disclosure:smsDisclosure()}});
+  const [known, fresh] = [await signUp('+61411111111'), await signUp('+61422222222')];
+  expect([known.status, await known.text()]).toEqual([202, await fresh.text()]);
+  const captured = () => site.rows("SELECT e.destination,r.status FROM consent_evidence e JOIN audience_signup_requests r ON r.id=e.id WHERE e.capture_method='hosted-sms-signup'");
+  await expect.poll(captured, {timeout:20000}).toEqual([{destination:'+61422222222', status:'sent'}]);
+  expect(await site.rows("SELECT key FROM oa_limits WHERE key GLOB 'signup-answered:*'")).toEqual([]);
 }
