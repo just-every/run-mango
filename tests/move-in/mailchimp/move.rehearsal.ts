@@ -71,8 +71,9 @@ test('the move: everyone, their tags and two years of letters, a second run, a l
     expect(await written()).toEqual(before);
     // A later export holds the same letters: each is reported once, with the newer figures.
     expect((await importArchive(store, company.laterContent())).archive.state).toBe('applied');
-    expect((await store.agent('mango.newsletter.report', { imported_only: true, search: 'gift guide' }, 'reports:read')).value)
-      .toMatchObject({ imported_issue_total: 1, imported_issues: [{ title: 'Gift guide 2025', source_figures: { 'unique clicks': String(sent.clicks + 1) } }] });
+    const newer = (await readLetters('mango.newsletter.report', { imported_only: true, search: 'gift guide' })).result.structuredContent;
+    expect(JSON.stringify(newer)).not.toContain('@');
+    expect(newer).toMatchObject({ imported_issue_total: 1, imported_issues: [{ title: 'Gift guide 2025', source_figures: { 'unique clicks': String(sent.clicks + 1) } }] });
 
     // Five days later: 14 people joined on the old form, 9 left and 2 bounced. One file has not changed at all.
     const later = await importCsv(store, files(company.delta, company.raffle));
