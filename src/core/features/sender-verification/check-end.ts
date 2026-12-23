@@ -57,7 +57,7 @@ export async function senderCheckEnd(platform: Platform, now: number, inspected?
   const renewal = { time_zone, renew_url, how_to_renew: `An owner opens ${renew_url}, sends a new check under Sender identity, and presses “Yes, it reached my inbox” in the email that arrives. `
     + 'That starts a new 30 days, also while the earlier check is still in force. An agent cannot do this.' }
   if (!stored) return { in_force: false, ends_at: null, local_ends_at: null, ...renewal,
-    says: 'No sender check is in force, so no newsletter is sent. Nobody has done one, or the last one stopped counting because the sender, mail provider or DNS records changed or failed.' }
+    says: 'No sender check is in force, so no newsletter is sent. Nobody has done one, or the last one stopped counting because the sender, mail provider, its API key or DNS records changed or failed.' }
   const end = new Date(stored.expires_at), reads = readMoment(stored.expires_at, time_zone), lapsed = stored.expires_at <= now
   const failing = !lapsed && inspected && !inspected.inspection?.ready
   const unread = failing && inspectionUnread(inspected.inspection)
@@ -68,5 +68,5 @@ export async function senderCheckEnd(platform: Platform, now: number, inspected?
     says: `A receiving mailbox confirmed this sender, not an owner. That evidence ${lapsed ? 'ended at' : 'counts until'} ${reads}. Mango reads it again itself, so there is no fixed end date.${live}` }
   return { in_force, ends_at: end.toISOString(), local_ends_at: localScheduleTime(end, time_zone), ...renewal,
     says: lapsed ? `The owner’s sender check ended at ${reads}. No newsletter is sent until an owner renews it.`
-      : `The owner’s sender check lasts until ${reads}, or ends sooner if the sender, mail provider or DNS records change. After that no newsletter is sent until an owner renews it.${live}` }
+      : `The owner’s sender check lasts until ${reads}, or ends sooner if the sender, mail provider, its API key or DNS records change. After that no newsletter is sent until an owner renews it.${live}` }
 }
