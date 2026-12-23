@@ -21,8 +21,10 @@ your own grant, extend expiry or substitute an owner session.
 
 ## Move a company to Mango
 
-Start with [Move from Mailchimp](./moving-in.md#move-from-mailchimp) or
-[Move from Kit](./moving-in.md#move-from-kit) (formerly ConvertKit). Each lists what to ask
+Begin with [Start here](./moving-in.md#start-here) in the move-in guide, whichever product the company
+comes from, then follow its section for that product, such as
+[Mailchimp](./moving-in.md#move-from-mailchimp), [Kit](./moving-in.md#move-from-kit) (formerly
+ConvertKit) or [beehiiv](./moving-in.md#move-from-beehiiv). It lists what to ask
 the owner for, which steps are theirs, and when the old product can stop. With `data:import`
 you [import the audience yourself](#import-an-audience), but for the owner's answers about consent.
 Afterwards check the counts with `mango.audiences.list`, preview groups with
@@ -38,16 +40,19 @@ scope includes it. Sending files also needs `subscribers:read`, because the coun
 addresses Mango already knows. Without it a preview answers `insufficient_scope` and reads nothing.
 
 1. **Plan.** Send every file of the export in one `mango.data.import_plan` call, each with its
-   `name`, its `source` (`mailchimp-subscribed`, `mailchimp-unsubscribed` and so on) and its content.
+   `name`, its `source` and its content. Mailchimp and Brevo give one file per status
+   (`mailchimp-subscribed`, `mailchimp-unsubscribed` and so on). `kit`, `beehiiv`, `omnisend`,
+   `customerio` and `activecampaign` read each person's status in the file.
    Nobody is written. You get counts, the rows Mango leaves out with the reason and row numbers,
-   tags, how each column is read, and the owner's open questions.
+   tags, how each column is read, and the owner's open questions. `stops_mail` appears when people who
+   get mail now would stop getting it, though they did not opt out. Tell the owner before you apply.
 2. **Ask the owner.** Pass on `owner_questions` word for word with the `answer_at` link. The owner
    answers there, signed in, once for each group. You cannot answer. **Not sure** and no answer
    both keep those people not subscribed. Where a file holds no sign-up time, one question asks
    when the export was made. Give the owner the date and the clock time in UTC. After the owner
    saved, the page shows the group as confirmed only once you have planned again.
-   **Consent version** and **Original consent text** may stay empty. An empty text
-   makes the owner state that the old tool holds the wording. Where people read different wordings, a
+   For a file from an old tool, **Consent version** and **Original consent text** may stay empty. An
+   empty text makes the owner state that the old tool holds the wording. A plain `csv-subscribed` file needs both. Where people read different wordings, a
    paper list at a counter among them, the owner enters each one and where it was shown.
    People who never plainly asked for the mail, such as addresses typed in from business cards,
    go into one more file as `mailchimp-non-subscribed`, or `csv-non-subscribed` from any other tool,

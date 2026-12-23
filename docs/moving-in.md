@@ -1,35 +1,76 @@
 # Moving in from an email tool
 
-Use **Audience → Import contacts** to review a CSV or account archive before applying it. The examples use synthetic files based on the providers' published formats. Review your own headers, statuses and original consent records before importing.
+Bring your whole list and your past letters to Mango, keep everybody who left off the list, and send the first letter to everybody it should reach. Begin with [Start here](#start-here), whichever tool you come from. Then follow the section for your tool: [Mailchimp](#move-from-mailchimp), [Kit](#move-from-kit), [beehiiv](#move-from-beehiiv), [Omnisend](#move-from-omnisend), [Customer.io](#move-from-customerio), [Brevo](#move-from-brevo), [Klaviyo](#move-from-klaviyo) or [ActiveCampaign](#move-from-activecampaign). For any other tool, use the generic CSV presets in [Importing contacts](./importing-contacts.md).
 
-## Prepare and review
+## Start here
 
-1. Export your email contacts, including opt-outs and suppressions. Unzip the download and keep each status file separate. Choose CSV files, not campaign reports or SMS exports.
-2. Choose the preset listed for your export. A preset establishes how Mango reads that file's consent and restrictions.
-3. Press **Preview import**. Review the suggested field mapping, change it if needed, then refresh the preview. Suggestions ignore case, spaces and underscores; absent fields stay unmapped.
-4. Check the created, updated, rejected, unsubscribed and suppressed counts and every warning. Preview saves a review plan but changes no contacts. A rejected row, such as one without a usable address, is left out and does not stop the others. Correct it and preview again only if you need that person.
-5. Press **Start import**. The journal shows progress and offers resume or retry after an interruption. Repeating the same reviewed file is safe. Use **Undo import** to reverse that job's changes; a later opt-out or other conflicting edit prevents undo from overwriting it.
+Every move takes the same five steps in this order. A section below says only what is different for that tool.
 
-See [Importing contacts](./importing-contacts.md) for limits, evidence requirements, resume and undo details.
+1. **Ask the owner once** for everything only they can fetch or know: an export of every status, people who never plainly asked for this email, past letters, running automations with who is inside, what is scheduled with its date, time and zone, and every place the old sign-up form appears.
+2. **Import the people**, those who left included.
+3. **Bring the letters**, if they are wanted.
+4. **Change over without sending twice.**
+5. **Switch the old tool off** when its list of conditions is met.
+
+### Settle these before the first letter
+
+- **The newsletter time zone.** Mango reads every local send time in one zone and starts with its own default, not the old tool's. The owner chooses it under **Settings → Newsletter time zone**, or names it and an agent sets it with `mango.settings.time_zone`. A later change never moves a time already set.
+- **Links in the letters.** Mango blocks an issue that links to a host the owner has not allowed, their own website included. The owner allows it under **Settings → Allowed link hosts**. `newsletter_links` in `mango.setup.status` tells an agent whether the website is still missing.
+- **The first yes of each kind.** Where the company's policy names no rule for mail to customers, the first sign-up confirmation, address confirmation and issue an agent asks for each wait for the owner at `/agents`. Tell the owner to expect them.
+
+### Who does what
+
+An agent with the `data:import` and `subscribers:read` permissions can [import the CSV files of any tool itself](./agents.md#import-an-audience). Signing in to the old tool, answering for consent, entering keys, DNS records and importing a ZIP are the owner's.
+
+### How the people come in
+
+1. Unzip the download and keep each file separate. Choose the email contacts, not campaign reports or SMS exports.
+2. Under **Audience → Import contacts** choose all the files together and give each the preset for its tool. The preset decides how Mango reads that file's consent and restrictions.
+3. Fill in **Email consent evidence** and press **Preview import**. Review the suggested field mapping. Suggestions ignore case, spaces and underscores; absent fields stay unmapped.
+4. Check the created, updated, rejected, unsubscribed and suppressed counts and every warning. Preview saves a plan but changes no contacts. A rejected row, such as one without a usable address, is left out and does not stop the others.
+5. Press **Start import**. More than 100 rows are written in small steps: 9,000 contacts take several minutes. Repeating the same reviewed file is safe. **Undo import** reverses an import and keeps every opt-out. Undo the latest one first.
+
+What holds for every tool:
+
+- **Whoever left stays off.** Unsubscribed, bounced, cleaned, complained, blocked and suppressed always restrict sending, in this file and in every later one. A missing or unfamiliar status never makes anybody subscribed. Mango never reads a tag or a note as an opt-out: put people who left by phone or in person into a file of their own as **CSV: unsubscribed**.
+- **The owner's word on consent.** The old tools export little or no proof of consent. Under **Source-held consent** the owner answers for sender, category, frequency, countries, wording and source, then types the source name. Preview again after answering. **Not sure**, or no answer, keeps those people non-subscribed. The contact shows permission held by the old tool, never a confirmation Mango collected.
+- **The export time.** A file without any consent time also needs the time it was made, in UTC, such as `2026-01-31 09:00`. Mango then records the consent time as unknown. Without it, or with a time later than now, those people stay non-subscribed. When people who get your emails now would stop getting them, the preview says how many: do not start until that number is what you want.
+- **Doubtful people.** Put people who never plainly asked for this email, such as a prize draw or a bought list, into one more file as **CSV: non-subscribed** and add it to **every** later import too. They stay off although the main file holds them as well.
+- **People who come back.** Import before you send anybody the new sign-up form. An unsubscribed row counts from the moment it is imported, so somebody who left the old tool and has already joined again in Mango would be taken off. If that has happened, leave their row out.
+- **Tags and fields.** Tags become tags; every other column becomes a profile field. Both work in segments. Field names become lower case and values are text, so ask for `member_rating` **is** `5`, not a numeric comparison.
+- **First names.** The saved name is first and last name together. To greet by first name only, the owner adds a property with the key `first_name` and the type text under **Settings → Custom properties**. It reads the imported First name, and `{{first_name | fallback: "there"}}` then works in letters. Another column works the same way: `skill_level` reads Skill Level.
+- **Phones** stay a profile field unless they are in international form and belong to one person. They never carry SMS permission.
+- **The year of silence.** Mango leaves out readers who did nothing for 12 months. These files hold no clicks, so for people whose permission the owner attested to, the 12 months start when the import finishes, and the first letter reaches them. A Klaviyo file with its own consent time counts from that time.
+- **Later exports.** Until the old tool is off, export again and import with the same presets, the same answers and the doubtful file. New people come in, changed people are updated, unchanged rows are skipped and whoever left is taken off.
+
+See [Importing contacts](./importing-contacts.md) for limits, evidence, resume and undo.
+
+### Letters from any tool
+
+Mailchimp's account export brings its letters by itself. For another tool, lay the letters out like this, make a ZIP and choose it under **Audience → Import contacts**:
+
+```text
+emails/emails.csv                       one row per letter
+emails/campaigns_content/<id>.html      the letter's own HTML
+```
+
+Give `emails.csv` the columns `id`, `title`, `subject` and `sent at`, then any figures to keep, such as `recipients`, `opens` and `clicks`. Give it no email address column. One ZIP holds up to 500 letters. They become read-only imported history with the old tool's own figures and send nothing. An agent finds one with `mango.newsletter.report` and `{"imported_only":true,"search":"reading corners"}`, and reads its message when the search matches only that letter.
+
+### When a file has other headings
+
+These paths are **documented formats, tested on synthetic files, not on a real export**. A tool can name its columns differently from what its help says. Look at the preview: a column Mango did not recognise as the address, status or tags stays a plain field, and people without a recognised status stay non-subscribed. Rename the heading in a copy of the file to one Mango understands. Your tool's section lists them.
 
 ## Move from Mailchimp
 
-Follow this order to move a whole company, whether a person or an agent does the work. An agent with the `data:import` and `subscribers:read` permissions can [import the audience files itself](./agents.md#import-an-audience). Signing in to Mailchimp, answering for consent, entering the Mailchimp key, DNS records and importing the account export ZIP are the owner's.
-
-### Ask the owner once
+### Mailchimp: ask the owner once
 
 1. **Audience export.** In Mailchimp open the audience, choose **Export Audience**, then download the ZIP. [Mailchimp's export help](https://mailchimp.com/help/view-export-contacts/) says it holds one CSV per status and stays available for 30 days. Unzip it and use the email files, never the SMS folder.
 2. **Doubtful people.** Ask which people never plainly asked for this email: a prize draw, a bought list, a customer added at the till. Export each such tag or segment on its own.
 3. **Account export** with **Emails** and **Templates** ticked: **Account → Settings → Manage my data**. Mailchimp allows one every 24 hours, so ask early. Leave **Reports** out unless past clicks matter.
 4. **Welcome automation.** Its emails, delays and starting trigger, copied or in screenshots. No export holds them.
 5. **What is scheduled**, with its date, time and the time zone Mailchimp shows it in, and every place the old sign-up form appears: site, checkout, QR code, social profiles.
-6. **The newsletter time zone.** Mango reads every local send time in one zone and starts with its own default, not Mailchimp's. The owner chooses it under **Settings → Newsletter time zone**, or names it and an agent sets it with `mango.settings.time_zone`. Settle it before anyone gives a letter a time: a later change never moves a time already set.
-7. **Links in the letters.** Mango blocks an issue that links to a host the owner has not allowed, their own website included. The owner allows it under **Settings → Allowed link hosts**. `newsletter_links` in `mango.setup.status` tells an agent whether the website is still missing.
-8. **The first yes of each kind.** Where the company's policy names no rule for mail to customers, the first sign-up confirmation, address confirmation and issue an agent asks for each wait for the owner at `/agents`. Tell the owner to expect them.
 
-### Import the audience files
-
-Choose all the files together under **Audience → Import contacts**:
+### Mailchimp: import the people
 
 | Email contact file | Mango preset | Result |
 | --- | --- | --- |
@@ -39,22 +80,16 @@ Choose all the files together under **Audience → Import contacts**:
 | Cleaned | Mailchimp cleaned file | Suppressed |
 | Doubtful people, by tag or segment | Mailchimp non-subscribed file | Non-subscribed, even though they are in the subscribed file too |
 
-Add the doubtful file to **every** later import as well. Without it, the subscribed file alone would make those people subscribed.
+Without the doubtful file, the subscribed file alone would make those people subscribed.
 
-- **Consent.** Mailchimp exports a time and an IP address, not the wording people saw. In **Source-held consent** the owner answers for sender, category, frequency, countries, wording and source, then types the source name. **Not sure** is a valid answer: it keeps that file non-subscribed. The contact shows permission held by Mailchimp, never a confirmation Mango collected. `CONFIRM_TIME`, then `OPTIN_TIME`, then `LAST_CHANGED` gives the evidence time.
-- **People who come back.** Import before you send anybody the new sign-up form. An unsubscribed row counts as an opt-out from the moment it is imported, so somebody who left in Mailchimp and has already joined again in Mango would be taken off. If that has happened, leave their row out.
-- **Tags** become tags, including names with commas. **Groups and every other column** become profile fields. Both work in segments. Field names become lower case and values are text, so ask for `member_rating` **is** `5`, not a numeric comparison.
-- **First names.** The saved name is first and last name together. To greet by first name only, the owner adds a property with the key `first_name` and the type text under **Settings → Custom properties**. It reads the imported First Name, and `{{first_name | fallback: "there"}}` then works in letters. Another column works the same way: `skill_level` reads Skill Level.
-- **Phones** stay a profile field unless they are in international form and belong to one person. They never carry SMS permission.
-- **Dormancy.** These files hold no opens or clicks. The no-history window therefore starts when the import finishes, and old sign-up dates do not make people dormant.
+- **Consent time.** Mailchimp exports a time and an IP address, not the wording people saw. `CONFIRM_TIME`, then `OPTIN_TIME`, then `LAST_CHANGED` gives the evidence time, so no export time is asked for unless a row holds none.
+- **Tags** can hold commas. **Groups** become profile fields.
 
-Preview shows every count and rejected row before anything is written. More than 100 rows are written in small steps. Keep the page open until the import says it is complete: 9,000 contacts take several minutes. When an agent imports, the owner only answers for consent: the same page shows what the agent prepared and asks the same questions.
-
-### Bring the letters and templates
+### Mailchimp: bring the letters
 
 Import the account export ZIP next. Take the `audiences` folder out of the ZIP first: the people are already in, and that folder cannot take the doubtful file with it, so it could make those people subscribed. If Mango says the ZIP expands to too much text or has too many engagement rows, take out `reports/granular_activity` too. Letters keep their total figures without it. What is lost is who clicked what. Sent emails become imported history with Mailchimp's own result figures. An agent reads them with `mango.newsletter.report` and `{"imported_only":true,"search":"gift guide"}`, and reads one letter's message when the search matches only that letter. They are Mailchimp's counts, never Mango's results. See [Mailchimp full account export](#mailchimp-full-account-export).
 
-### Change over without sending twice
+### Mailchimp: change over without sending twice
 
 1. **Link the two while both send.** After the import, the owner opens **Settings → Mailchimp restrictions** and enters the data center, audience ID and API key there, never in a chat. Mango then reads unsubscribes and bounces before approval and each handoff, and writes its own back. Without this link, import a fresh audience export before each send.
 2. **People halfway through the welcome** stay in Mailchimp. Mailchimp exports neither who is waiting nor at which step. Stop new people entering the automation, but do not pause it: let it finish for those inside. Mango's welcome takes only people who confirm after it is activated, so imported people never enter it.
@@ -62,7 +97,7 @@ Import the account export ZIP next. Take the `audiences` folder out of the ZIP f
 4. **Replace the form everywhere it appears.** Until then the old form keeps collecting. Export the audience again and import it with the same presets, the same consent answers and the doubtful file. New people come in, changed people are updated, and unchanged rows are skipped.
 5. **Start small from the new sender.** Finish sender and DNS checks first. Send the first letters to people who joined or clicked recently, by tag or `member_rating`, and widen while bounces and complaints stay low. Mango sends only as fast as the delivery provider allows, so give a large letter time before its deadline.
 
-### Switch Mailchimp off
+### Mailchimp: switch it off
 
 It is safe when all of these are true:
 
@@ -72,26 +107,21 @@ It is safe when all of these are true:
 - at least 30 days have passed since the last Mailchimp send, because its unsubscribe links must keep working;
 - the owner has saved the exports and ended the link with **End parallel connection**.
 
-**Undo import** reverses a completed import and keeps every opt-out. Undo the latest import first. Undo does not recall mail.
-
-These paths are a **documented format, tested on synthetic files shaped from the published help page, not on a real export**. The generic CSV presets still work for a file you have edited. They keep only mapped columns and need full consent evidence on each row.
-
 ## Move from Kit
 
-Kit was called ConvertKit. Follow this order, whether a person or an agent does the work. Signing in to Kit, answering for consent, publishing the download and pressing **Start import** are the owner's. Mango offers no agent tool for the import itself.
+Kit was called ConvertKit. Its preset is **Kit (ConvertKit) subscriber export**; an agent names it `kit`.
 
-### Ask the owner for these
+### Kit: ask the owner once
 
 1. **Subscriber export.** [Kit exports the people a filter shows](https://help.kit.com/en/articles/2502489-how-to-export-subscribers-in-kit) as a CSV and emails a link that lasts five days. Export every [status](https://help.kit.com/en/articles/2502651-the-subscriber-profile-page-and-status): Confirmed, Unconfirmed, Unsubscribed, Bounced, Complained and Blocked. A large list arrives as several files. Ask **when** each file was exported: Kit gives no consent time, so Mango needs that one. First rename any tag with a comma in its name, because the Tags column separates tags with commas.
 2. **Doubtful people.** Ask which people never plainly asked for this email. Export each such tag on its own.
 3. **Sequences.** Every email, its wait, what starts it, and who is inside now. No file holds them. The owner copies them or reads them through Kit's API.
-4. **Past letters**, if they are wanted. See [below](#bring-the-letters-from-kit).
+4. **Past letters**, if they are wanted, read through Kit's API with a key the owner creates.
 5. **What is scheduled**, with its date, time and zone, and every place a Kit form, landing page or download link appears.
-6. **The newsletter time zone.** Set it with `mango.settings.time_zone` or under **Settings → Newsletter time zone** before any letter gets a time.
 
-### Import the subscriber files
+### Kit: import the people
 
-Choose all the files together under **Audience → Import contacts** and give every one the preset **Kit (ConvertKit) subscriber export**. The Status column decides, not the file's name:
+Give every file the Kit preset. The Status column decides, not the file's name:
 
 | Status in Kit | In Mango |
 | --- | --- |
@@ -101,24 +131,16 @@ Choose all the files together under **Audience → Import contacts** and give ev
 | Bounced, complained or blocked | Suppressed |
 | Missing, or any other word | Non-subscribed |
 
-- **Consent.** Fill in **Email consent evidence**: sender, category `newsletter`, frequency and countries. Name every country found in the files, separated by commas. Kit estimates the location, but a person placed outside the named countries still stays non-subscribed. Press **Preview import**. Under **Source-held consent**, each file with confirmed people then asks for the typed source name, such as `Kit — confirmed.csv`, the **export creation time in UTC**, and **I attest** or **Not sure** on six statements: the sender above collected this audience; the consent covered that category; that was the disclosed frequency; it covered those countries; the consent wording you entered is the original, or Kit holds it; and the list was not purchased, rented or scraped. Preview again after answering. A time later than now, such as local time typed in New Zealand, makes everybody in that file non-subscribed. When people who get your emails now would stop getting them, the preview says how many: do not start until that number is what you want. **Not sure** is a valid answer. Use it for a doubtful file: those people stay non-subscribed even though they are in the confirmed file too.
-- **What it records.** Permission held by Kit, never a confirmation Mango collected, with an unknown consent time. **Created date and time** stays a profile field. It is not a consent time.
-- **Tags** become tags. Location, attribution and custom fields become profile fields. Both work in segments.
-- **Greetings.** Kit's first name becomes the contact's name, and a last name stays a profile field. Kit's `{{ subscriber.first_name }}` is `{{displayName | fallback: there}}` in Mango. A reader with no name gets the fallback.
-- **Dormancy.** The files hold no opens or clicks, so the no-history window starts when the import finishes. An old created date makes nobody dormant.
+- **Consent.** Only a file with confirmed people asks for the owner's word, and it always needs the export time. **Created date and time** stays a profile field: it is not a consent time. A local time typed in New Zealand is later than now in UTC.
+- **Countries.** Name every country found in the files, separated by commas. Kit estimates the location, but a person placed outside the named countries still stays non-subscribed.
+- **Greetings.** Kit's `{{ subscriber.first_name }}` becomes `{{first_name | fallback: "there"}}` once the owner has added the [first_name property](#how-the-people-come-in).
+- **Headings.** Kit's help names the columns without publishing their exact headings. Mango reads **Email address** or **Email**, **First name**, **Last name**, **Status** and **Tags**. If a real file uses another heading for one of these, rename it in a copy.
 
-### Bring the letters from Kit
+### Kit: bring the letters
 
-Kit has no file export for broadcasts. Its [API](https://developers.kit.com) reads each one with its content, send time and statistics, using a key the owner creates in Kit. Lay out what it returns as below, make a ZIP, and import it under **Audience → Import contacts**:
+Kit has no file export for broadcasts. Its [API](https://developers.kit.com) reads each one with its content, send time and statistics. Lay out what it returns as in [Letters from any tool](#letters-from-any-tool).
 
-```text
-emails/emails.csv                       one row per letter
-emails/campaigns_content/<id>.html      the letter's own HTML
-```
-
-Give `emails.csv` the columns `id`, `title`, `subject` and `sent at`, then any figures to keep, such as `recipients`, `opens` and `clicks`. Give it no email address column. One ZIP holds up to 500 letters. They become read-only imported history with Kit's figures and send nothing. An agent finds one with `mango.newsletter.report` and `{"imported_only":true,"search":"reading corners"}`.
-
-### Change over without sending anything twice
+### Kit: change over without sending twice
 
 1. **The scheduled letter goes out from one product.** Let Kit send it and start Mango with the next one, or cancel it in Kit first. Mango cannot see or cancel a Kit broadcast.
 2. **People halfway through a sequence** finish in Kit. Stop new people entering it, but keep it running and keep the Kit plan that runs it. Imported people never enter Mango's welcome.
@@ -127,7 +149,7 @@ Give `emails.csv` the columns `id`, `title`, `subject` and `sent at`, then any f
 5. **Replace every form and link.** Until then Kit keeps collecting. Mango has no live link to Kit, so before each Mango letter export every status again and import the files with the same preset and answers. New people come in, an unsubscribe made in Kit is applied, and unchanged rows are skipped. Someone Mango has but no fresh file holds changed address or was deleted in Kit: the files cannot say so, and Mango would keep writing to the old address, so look for them. Someone who leaves through Mango must also be unsubscribed in Kit while Kit still writes to them.
 6. **Start small from the new sender**, by tag, and widen while bounces and complaints stay low.
 
-### Switch Kit off
+### Kit: switch it off
 
 It is safe when all of these are true:
 
@@ -137,7 +159,103 @@ It is safe when all of these are true:
 - at least 30 days have passed since Kit's last email, because its unsubscribe links must keep working;
 - the owner has saved the exports and the old letters.
 
-This is a **documented format, tested on synthetic files shaped from the published help page, not on a real export**. Kit's help names the columns without publishing their exact headings. Mango reads **Email address**, **First name**, **Status** and **Tags**. If a real file uses another heading for one of these, rename it in a copy.
+## Move from beehiiv
+
+1. **Ask the owner once.** Besides [what every move needs](#start-here): the subscriber export, the **suppression list** as a file of its own, and when each was made.
+2. **Import the people.** Give the export the preset **beehiiv CSV export** and the suppression list **CSV: cleaned**. An address on that list can still read `active` in the export, so never leave it out. `active` is subscribed when the owner attests to the consent. beehiiv calls a reader who unsubscribed `inactive`, so Mango records an opt-out for them. beehiiv does not tell those apart from readers it switched off for showing no activity: they can join again themselves. `subscription_tier` and other columns stay profile fields.
+3. **Bring the letters** as in [Letters from any tool](#letters-from-any-tool).
+4. **Change over without sending twice.** Mango has no live link to beehiiv and does not see who leaves there. Follow [the change-over for a tool without a live link](#change-over-from-a-tool-without-a-live-link).
+5. **Switch it off** when [these conditions](#switch-off-a-tool-without-a-live-link) are met.
+
+beehiiv's exact column names could not be checked at the source. [These headings](#headings-mango-understands) are read.
+
+## Move from Omnisend
+
+1. **Ask the owner once.** [What every move needs](#start-here), and when the export was made. Export contacts of every email status.
+2. **Import the people** with the preset **Omnisend CSV export**. `subscribed` is subscribed when the owner attests to the consent. `unsubscribed`, `bounced` and `complained` stay off; `nonSubscribed` is non-subscribed.
+3. **Bring the letters** as in [Letters from any tool](#letters-from-any-tool).
+4. **Change over without sending twice** as for [a tool without a live link](#change-over-from-a-tool-without-a-live-link).
+5. **Switch it off** when [these conditions](#switch-off-a-tool-without-a-live-link) are met.
+
+[These headings](#headings-mango-understands) are read.
+
+## Move from Customer.io
+
+1. **Ask the owner once.** [What every move needs](#start-here), and when the export was made. Ask for a column that says who is subscribed, not only who is not.
+2. **Import the people** with the preset **Customer.io CSV export**. `unsubscribed=false` alone does not say that somebody subscribed: without an explicit subscribed status the person stays non-subscribed. A true `unsubscribed`, `bounced` or `suppressed` always keeps them off.
+3. **Bring the letters** as in [Letters from any tool](#letters-from-any-tool).
+4. **Change over without sending twice** as for [a tool without a live link](#change-over-from-a-tool-without-a-live-link).
+5. **Switch it off** when [these conditions](#switch-off-a-tool-without-a-live-link) are met.
+
+[These headings](#headings-mango-understands) are read.
+
+## Move from Brevo
+
+1. **Ask the owner once.** Besides [what every move needs](#start-here), two exports and when each was made. In Brevo go to **CRM → Contacts** and choose **Add filter → Marketing → Email → Email campaigns subscriptions**. Export **Subscribed** and **Blocklisted** separately: select all matching contacts and choose **More actions → Export**. Include **EMAIL** and any attributes to keep, such as **FIRSTNAME**, **LASTNAME**, **LAST CHANGED** and custom fields. Choose comma or semicolon. [Brevo export instructions](https://help.brevo.com/hc/en-us/articles/5310065850642-Export-your-contacts-from-Brevo) · [Brevo blocklist instructions](https://help.brevo.com/hc/en-us/articles/5311015528594-View-your-blocklisted-contacts-unsubscriptions-complaints-hard-bounces)
+2. **Import the people** with the Brevo preset that matches each file's filter. Blocklisted addresses are suppressed, also when they appear in the subscribed file. Brevo's last-change and creation dates remain profile fields, never consent times. The import applies the email campaign status only.
+3. **Bring the letters** as in [Letters from any tool](#letters-from-any-tool).
+4. **Change over without sending twice** as for [a tool without a live link](#change-over-from-a-tool-without-a-live-link).
+5. **Switch it off** when [these conditions](#switch-off-a-tool-without-a-live-link) are met.
+
+The heading **EMAIL** is required. Every other column keeps its own name.
+
+## Move from Klaviyo
+
+1. **Ask the owner once.** Besides [what every move needs](#start-here): in Klaviyo open **Audience → Lists & segments**, choose the list or segment, then **Manage list** or **Manage segment → Export to CSV**. Select **Email**, **First Name**, **Last Name**, **Email Marketing Consent**, **Email Marketing Consent Timestamp**, **Email Suppressions** and any profile properties to keep. Export **Audience → Profiles → View suppressed profiles** too, for people suppressed outside this list. [Klaviyo export instructions](https://help.klaviyo.com/hc/en-us/articles/115005078687) · [Klaviyo consent and suppression](https://help.klaviyo.com/hc/en-us/articles/360037101072)
+2. **Import the people.** Give the suppressed profiles **CSV: cleaned** and the list **Klaviyo list or segment CSV**. Klaviyo can report a suppressed profile as subscribed, so without the suppression column subscribed rows stay non-subscribed. Klaviyo gives the original consent time, so the 12 months of silence count from then: people who agreed more than a year ago can be left out of the first letter as dormant. The campaign review says how many. SMS opt-outs stay tied to the exported phone number; SMS marketing needs its own original evidence. The file holds no segment rules, event history or other lists. For those, [read an API export](#read-an-activecampaign-or-klaviyo-api-export).
+3. **Bring the letters** as in [Letters from any tool](#letters-from-any-tool). The API export brings templates.
+4. **Change over without sending twice** as for [a tool without a live link](#change-over-from-a-tool-without-a-live-link).
+5. **Switch it off** when [these conditions](#switch-off-a-tool-without-a-live-link) are met.
+
+Mango reads the headings named in step 1, with or without Klaviyo's leading `$`.
+
+## Move from ActiveCampaign
+
+1. **Ask the owner once.** [What every move needs](#start-here), and when the export was made, or an API key for [one reviewed API export](#read-an-activecampaign-or-klaviyo-api-export).
+2. **Import the people** with the preset **ActiveCampaign CSV export**. The status can be a word or ActiveCampaign's number: `1` active, `2` unsubscribed, `3` bounced, `0` unconfirmed.
+3. **Bring the letters** as in [Letters from any tool](#letters-from-any-tool).
+4. **Change over without sending twice** as for [a tool without a live link](#change-over-from-a-tool-without-a-live-link).
+5. **Switch it off** when [these conditions](#switch-off-a-tool-without-a-live-link) are met.
+
+[These headings](#headings-mango-understands) are read.
+
+## Tools without a live link
+
+Only Mailchimp has a live link. For every other tool the files keep the two in step.
+
+### Change over from a tool without a live link
+
+1. **The scheduled letter goes out from one product.** Let the old tool send it and start Mango with the next one, or cancel it there first. Mango cannot see or cancel it.
+2. **People halfway through an automation** finish in the old tool. Stop new people entering it. Imported people never enter Mango's welcome.
+3. **Replace every form and link.** Until then the old tool keeps collecting.
+4. **Before each Mango letter, export and import again.** Somebody who leaves through Mango must also be unsubscribed in the old tool while it still sends. Somebody Mango has but no fresh file holds changed address or was deleted there: look for them, because the files cannot say so.
+5. **Start small from the new sender**, by tag, and widen while bounces and complaints stay low.
+
+### Switch off a tool without a live link
+
+- nobody is left inside an automation and nothing is scheduled there;
+- no form, page or link still points to it;
+- a last export of every status, taken after that, has been imported;
+- at least 30 days have passed since its last email, because its unsubscribe links must keep working;
+- the owner has saved the exports and the old letters.
+
+### Headings Mango understands
+
+For beehiiv, Omnisend, Customer.io and ActiveCampaign files, ignoring case, spaces, hyphens and underscores:
+
+| For | Headings |
+| --- | --- |
+| Address | `email`, `email address` |
+| Status | `status`, `email status`, `email marketing status`, `subscription status`, `subscription state`, `email consent`, `email consent status` |
+| Kept off when filled with a yes or a time | `unsubscribed`, `unsubscribed at`, `email unsubscribed`, `unsub time`, `bounced`, `hard bounced`, `suppressed`, `is suppressed`, `clean time` |
+| Name | `first name`, `last name`, or `name`, `full name` |
+| Tags | `tags`, `tag`: names separated by commas or semicolons, or a JSON list |
+| Lists and segments, kept for review only | `lists`, `list name`, `segments` |
+| Consent time | `consent timestamp`, `email consent timestamp`, `subscribed at`, `optin time`, `confirm time` |
+| Last change | `updated at`, `last changed` |
+| Country | `country`, `country code` |
+
+Status words read as subscribed: `active`, `subscribed`. As left or blocked: `unsubscribed`, `bounced`, `hard bounced`, `cleaned`, `suppressed`, `complained`. Any other word keeps the person non-subscribed, and the preview says so. `attributes` or `properties` may hold a JSON object, which becomes profile fields.
 
 ## Mailchimp full account export
 
@@ -313,57 +431,7 @@ Across presets, status columns and duplicate rows, the most restrictive state wi
 
 Only contacts with confirmed consent can enter a send. Campaign review excludes opted-out contacts, and dispatch checks their status again. Importing a file or choosing a preset never grants permission to send.
 
-## beehiiv, Omnisend and Customer.io CSV exports
-
-Under Audience → Import contacts, choose the matching source preset for each CSV.
-Use the original `email` (or `Email Address`) and marketing `status`,
-`subscription_status` or `emailStatus` columns. beehiiv `active` and explicit
-subscribed states can carry source-held email evidence after the separate source
-attestation. Customer.io's `unsubscribed=false` alone does not assert a subscription;
-without an explicit subscribed state the contact stays non-subscribed.
-beehiiv calls a reader who unsubscribed `inactive`, so Mango records an opt-out
-for them. beehiiv does not tell those apart from readers it switched off for
-showing no activity: they can join again themselves. An address on beehiiv's
-suppression list can still read `active` in the export. Send that list too, as
-**CSV: cleaned**. The same holds for somebody who asked to leave by phone or in
-person and is marked only by a tag or a note: import those addresses as
-**CSV: unsubscribed**, because Mango never reads a tag or a note as an opt-out.
-Mango does not see who leaves in the old tool after the export. Before the first
-issue, look there once more and import whoever has left since, the same way.
-
-Unsubscribed, bounced, cleaned, complained and suppressed states always restrict
-sending, including a separate true `unsubscribed`, `bounced` or `suppressed` flag.
-Missing or unfamiliar states stay non-subscribed. A mapping cannot hide those
-source restrictions. Existing Mango opt-outs and suppressions still win.
-
-Each original attribute, including beehiiv's `subscription_tier`, is retained in the
-contact profile; `attributes` or `properties` may contain a JSON object. `tags`
-accepts a JSON array of names or comma/semicolon-separated names. Lists and segments
-are retained as `importedTopics` for review; membership alone grants no consent.
-Original `consent_timestamp`, `email_consent_timestamp`, `subscribed_at` and
-`updated_at` are read as source facts. If no source time exists, explicitly supply
-the export creation time in the attestation; Mango labels that evidence time unknown.
-Without it those people stay non-subscribed. The Import page takes a date with a clock
-time in UTC, such as 2026-01-31 09:00, and says how many people need it. An agent's
-plan asks for it with the other questions.
-
-Preview first. The source-held consent section starts unanswered and requires each
-statement and the typed source name; “Not sure” keeps the source non-subscribed.
-Preview again after changing answers. Preview and the downloadable reconciliation
-report count incumbent-held, confirmed and absent evidence separately. Apply only
-starts the reviewed contact import: it creates no campaign, flow or delivery.
-These presets read CSV files; they do not pull APIs or run parallel synchronization. SMS still requires its independent original evidence and never inherits
-an email subscription.
-
-## Klaviyo list or segment CSV
-
-In Klaviyo, open **Audience → Lists & segments**, choose the list or segment, then choose **Manage list** or **Manage segment → Export to CSV**. Select **Email**, **First Name**, **Last Name**, **Email Marketing Consent**, **Email Marketing Consent Timestamp** and **Email Suppressions**, along with any profile properties you want to keep. The suppression column matters because Klaviyo can report a suppressed profile as subscribed. To also move global suppressions outside this list, export **Audience → Profiles → View suppressed profiles** and apply that file first using **CSV: cleaned**. [Klaviyo export instructions](https://help.klaviyo.com/hc/en-us/articles/115005078687) · [Klaviyo migration instructions](https://help.klaviyo.com/hc/en-us/articles/4401830387099) · [Klaviyo consent and suppression](https://help.klaviyo.com/hc/en-us/articles/360037101072)
-
-In Mango, open **Audience → Import contacts**, upload the list or segment file and choose **Klaviyo list or segment CSV**. Preview the contact mapping, statuses and any rejected rows. Suppression takes precedence over consent, unsubscribe stays in force and never-subscribed profiles stay non-subscribed. If you can attest to the original email consent, complete **Source-held consent** and preview again. Where the suppression column is missing, subscribed rows stay non-subscribed. Imported SMS opt-outs stay tied to the exported phone number. The list export’s SMS status and timestamp are retained for reference, and Mango requires the original SMS collection point and disclosure to enable SMS marketing.
-
-Press **Start import** and check the reconciliation report. Imported profile properties and timestamps, including activity dates and predictive fields if exported, are kept as source profile fields. When duplicate rows are consolidated, the report flags rows whose profile fields stay only in the source file. The first campaign review uses the original consent date and may exclude dormant contacts under its inactivity policy. The separate **CSV: cleaned** import uses the address and suppression state from a global suppression export. Keep that file for its original reasons, timestamps and any unmapped fields.
-
-A list or segment CSV carries the profiles in that export. Klaviyo does not include segment rules, complete event history or other list memberships in this file. Use the API move-in below for reviewable list and segment snapshots and supported history. The CSV path was tested with synthetic files shaped from Klaviyo’s published format.
+When duplicate rows are joined, the reconciliation report flags rows whose profile fields stay only in the source file. Lists and segments are kept as `importedTopics` for review; membership alone grants no consent. Starting a contact import creates no campaign, flow or delivery.
 
 ## Read an ActiveCampaign or Klaviyo API export
 
@@ -402,11 +470,3 @@ per collection, 50 pages per collection and 100 templates per export. Each page 
 are reviewed one-time imports, not a parallel-run synchronization.
 
 API source reads stop at 100 requests for one reviewed export. An incomplete or oversized read is refused as a whole; it does not import a partial audience.
-
-## Brevo email contacts
-
-In Brevo, go to **CRM → Contacts** and choose **Add filter → Marketing → Email → Email campaigns subscriptions**. Export **Subscribed** and **Blocklisted** separately. For each nonempty filter result, select all matching contacts and choose **More actions → Export**. Include **EMAIL** and any attributes you want to keep, such as **CONTACT ID**, **FIRSTNAME**, **LASTNAME**, **LAST CHANGED**, **CREATION DATE** and custom fields. Choose comma or semicolon and download the export from Notifications. [Brevo export instructions](https://help.brevo.com/hc/en-us/articles/5310065850642-Export-your-contacts-from-Brevo) · [Brevo blocklist instructions](https://help.brevo.com/hc/en-us/articles/5311015528594-View-your-blocklisted-contacts-unsubscriptions-complaints-hard-bounces)
-
-In Mango, upload the files in **Audience → Import contacts** and pick the Brevo preset matching each file's filter. Blocklisted addresses are suppressed, including addresses that also appear in the subscribed file. Subscribed addresses need their original consent scope, **Source-held consent** attestation and the CSV export creation time. Brevo's last-change and creation dates remain profile attributes. Mango records the original consent time as unknown. For contacts relying on Brevo consent, the no-history window begins when the import finishes.
-
-Open an imported contact's **Properties** to see the applied row's attributes, including phone and list fields if present. This import applies email campaign status only. Mango reports rows without valid email addresses and identifies duplicate rows whose attributes stay in the source file. Review the rows, press **Start import**, then check the reconciliation report. The Brevo path is tested with synthetic exports based on the documented format.
