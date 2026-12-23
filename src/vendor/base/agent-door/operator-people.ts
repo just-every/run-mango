@@ -4,7 +4,7 @@ import { isActiveOperator, type Operator as NativeOperator } from '../operator-a
 
 interface Operator { id: string; email: string; displayName: string; role: string; status: string }
 /** Business subjects bind through settings; native ids survive changes of address. */
-export function operatorAuthPeople(options: { db: D1Database; allowList?: string[]; session(request: Request): Promise<{ operator: Operator } | null> }): PeopleAdapter {
+export function operatorAuthPeople(options: { db: D1Database; allowList?: string[]; session(request: Request): Promise<{ operator: Operator } | null>; /** operator-auth's own `provesPerson`. */ provesPerson?: PeopleAdapter['provesPerson'] }): PeopleAdapter {
   const person = (operator: Operator): Person => ({ id: operator.id, email: operator.email, name: operator.displayName, role: operator.role, active: isActiveOperator(operator as NativeOperator, options.allowList) })
   const read = async (id: string) => {
     const operator = await options.db.prepare('SELECT id,email,display_name AS displayName,role,status FROM oa_operators WHERE id=?').bind(id).first<Operator>()
@@ -16,6 +16,11 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
   const stopped = async () => await options.db.prepare(`SELECT ${runningPair} AS running`).first('running') !== 1
   return {
     person: read,
+    // oa_operators raises its version with every change of role or status.
+    async accessVersion(id) {
+      const version = await options.db.prepare('SELECT version FROM oa_operators WHERE id=?').bind(id).first<number>('version')
+      return version === null ? null : String(version)
+    },
     businessStopped: stopped,
     businessRunningSql: `${runningPair}
       AND EXISTS(SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='agent_door_approval_stop')`,
@@ -26,15 +31,17 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
         const installationOwner = await owner()
         return installationOwner ? read(installationOwner.id) : null
       }
-      const row = await options.db.prepare("SELECT operator_id FROM bs_team WHERE business_id=? AND state<>'conflict'").bind(sub).first<{ operator_id: string | null }>()
+      // The Business removed an inactive member. An account switched on again in the tool is not its member until it lists them.
+      const row = await options.db.prepare("SELECT operator_id FROM bs_team WHERE business_id=? AND state NOT IN ('conflict','inactive')").bind(sub).first<{ operator_id: string | null }>()
       return row?.operator_id ? read(row.operator_id) : null
     },
     async businessMember(person) {
       if (await stopped()) return null
       const id = await ownerId()
       if (id && (await owner())?.id === person.id) return { id, role: 'owner' }
-      const row = await options.db.prepare("SELECT business_id,business_role FROM bs_team WHERE operator_id=? AND state<>'conflict' AND business_id IS NOT NULL").bind(person.id).first<{ business_id: string; business_role: string }>()
-      return row ? { id: row.business_id, role: row.business_role === 'admin' ? 'editor' : null } : null
+      const row = await options.db.prepare("SELECT business_id,business_role FROM bs_team WHERE operator_id=? AND state NOT IN ('conflict','inactive') AND business_id IS NOT NULL").bind(person.id).first<{ business_id: string; business_role: string }>()
+      // The smaller role counts: a Business admin who is a member in the tool does not approve as an editor.
+      return row ? { id: row.business_id, role: row.business_role === 'admin' && person.role !== 'member' ? 'editor' : null } : null
     },
     async session(request) {
       const session = await options.session(request)
@@ -42,6 +49,7 @@ export function operatorAuthPeople(options: { db: D1Database; allowList?: string
       const current = await read(session.operator.id)
       return current?.active ? current : null
     },
+    ...(options.provesPerson ? { provesPerson: options.provesPerson } : {}),
   }
 }
 

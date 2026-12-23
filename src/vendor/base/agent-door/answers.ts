@@ -1,4 +1,5 @@
 import { ToolRefusal } from './errors.ts'
+import type { Returned } from './standing.ts'
 import type { SchemaProblem } from './types.ts'
 
 /** What a refused or held call tells the agent: what happened, and the call, field or time that moves it on. */
@@ -19,6 +20,8 @@ const undeclared = (f: Record<string, unknown>) => {
 const agentsPage = (origin: unknown) => `${origin ?? ''}/agents`
 const stopForOwner = (origin: unknown) => `Stop calling tools here. Ask the owner to check any unresolved earlier action in ${agentsPage(origin)} and the native record. Do not repeat the action.`
 
+const returnedYes = ({ at, message, again_from }: Returned) => `The yes given at ${at} carried nothing out: ${message.replace(/[^.!?]$/, '$&.')} The request waits for a person again${again_from ? `, and a yes can work from ${again_from}` : ''}.`
+
 // Admission can fail before a saved outcome is returned. Do not infer or
 // disclose whether a previous call exists from the current refusal.
 const reconcile = 'For an unresolved earlier call, keep its original key and arguments. For a schedule, use existing reports:read access to call mango.newsletter.report with campaign_id and match revision_id in revision_history. Otherwise ask the owner to check the native record and /agents. Do not repeat the action, switch keys or widen policy to get a result.'
@@ -33,8 +36,8 @@ const parts = 'Send a file in parts that fit, each as its own call with its own 
 export const doorAnswers = {
   // Approval and review
   approval_required: f => f.url ? {
-    message: `${f.approvers} must approve ${f.action} at ${f.url} before ${f.expires_at}. This request is pending.${f.first ? ' The door asks because the owner has not given a lasting yes to this way of writing to customers. Their answer covers either this one only, or this one and later ones of its kind; the receipt says which.' : ''}`,
-    next: `${f.business_tool ? `Once, so that the owner is told, put it on their Today: pass the arguments of business_request in this answer, unchanged, to ${f.business_tool} at the Business, then the need it returns to session.report. ` : ''}Wait for the decision. Approval can start the action immediately. Check the decision at /agents. Keep the original arguments and idempotency_key for a change${f.requestState ? `, or requestState "${f.requestState}" for a read` : ''}. Current policy still applies. Do not repeat the action.`,
+    message: `${f.approvers} must approve ${f.action} at ${f.url} before ${f.expires_at}. This request is pending.${f.returned ? ` ${returnedYes(f.returned as Returned)}` : ''}${f.first ? ' The door asks because the owner has not given a lasting yes to this way of writing to customers. Their answer covers either this one only, or this one and later ones of its kind; the receipt says which.' : ''}`,
+    next: `${f.business_tool ? `Once, so that the owner is told, put it on their Today: pass the arguments of business_request in this answer, unchanged, to ${f.business_tool} at the Business, then the need it returns to session.report. ` : ''}${f.returned ? 'Tell the person you work for why, and when a yes can work. ' : ''}Wait for the decision. Approval can start the action immediately. Check the decision at /agents. Keep the original arguments and idempotency_key for a change${f.requestState ? `, or requestState "${f.requestState}" for a read` : ''}. Current policy still applies. Do not repeat the action.`,
   } : f.method ? {
     message: `Company policy asks a person to approve everyday work, and ${f.method} cannot open an approval request.`,
     next: 'For new work, use an authorized tool that can request approval. Check any unresolved action with the owner first.',
@@ -81,7 +84,10 @@ export const doorAnswers = {
     message: `Company policy has no answer yet for ${classes(f.unanswered)}, so calls in ${Array.isArray(f.unanswered) && f.unanswered.length === 1 ? 'it' : 'them'} are refused.`,
     next: `Report the missing policy. ${reconcile}`,
   }),
-  policy_blocked: f => ({
+  policy_blocked: f => f.again_from ? {
+    message: `The limit company policy sets${f.rule ? ` before rule ${f.rule}` : ''} is used up for today. Nothing ran.`,
+    next: `The limit starts again at ${f.again_from}. Do not split the work or switch keys to get around it.`,
+  } : ({
     message: `Company policy${f.rule ? ` rule ${f.rule}` : ''} blocks ${classes(f.class)}${f.revision === null || f.revision === undefined ? '' : ` (policy revision ${f.revision})`}. This attempt was refused before execution. Earlier calls may have taken effect.`,
     next: `Report the block and continue with permitted work. ${reconcile}`,
   }),
@@ -140,7 +146,8 @@ export const doorAnswers = {
     next: 'Report target_invalid with the tool name to the person you work for and carry on with other tools.' },
   output_invalid: f => ({ message: 'The tool ran but its result failed validation. The effect is unconfirmed.',
     next: `Report output_invalid${f.decision_id ? ` with decision ${f.decision_id}` : ''}. Check the native record with an authorized read. Do not repeat the action.` }),
-  execution_failed: f => ({ message: `The tool stopped after it started. Its effect is unknown${f.decision_id ? ` (decision ${f.decision_id})` : ''}.`,
+  execution_failed: f => f.started === false ? { message: `The app failed before this approved action started${f.decision_id ? ` (decision ${f.decision_id})` : ''}. Nothing ran, and the request is closed.`,
+    next: 'Report execution_failed with the tool name. If the work is still wanted, call again with a new idempotency_key: a person is asked again.' } : ({ message: `The tool stopped after it started. Its effect is unknown${f.decision_id ? ` (decision ${f.decision_id})` : ''}.`,
     next: 'Check the native record with an authorized read or ask the operator to verify it. Do not repeat the action.' }),
   subject_erasure_in_progress: { message: 'A person this call concerns is being erased from this app right now, so the call did not run.',
     next: 'Leave that person\'s records alone and carry on with other work.' },

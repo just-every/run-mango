@@ -59,6 +59,11 @@ export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Prin
   if (revoked(state, saved)) return null
   return person?.active && person.id === saved.person.id && !agent?.revoked ? narrowPrincipal(rt, { ...saved, person }) : null
 }
+/** One line for a person. The effect has landed by now, so words that do not fit are cut and never refused. */
+const oneSentence = (said: unknown) => {
+  const line = typeof said === 'string' ? said.replace(/\s+/g, ' ').trim() : ''
+  return line.length > 300 ? [...line].slice(0, 299).join('') + '…' : line
+}
 export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, execution?: ApprovalExecution, standing?: StandingGuard): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown; confirmRead?: () => Promise<void> }> {
   const effects: Effect[] = []
   try {
@@ -91,7 +96,8 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
       : await run(fixed ? Object.freeze({ ...ctx, approvedReadId }) : ctx).finally(confirmRead)
     if (fixed && await readBinding(tool, ctx, fixed.saved.summary.nativeTarget, value.fixedRead) !== fixed.saved.evidence.fixedRead) throw refused('approval_evidence_changed')
     if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
-    return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted }, effects, undo: value.undo, confirmRead }
+    const did = execution && oneSentence(value.did)
+    return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted, ...(did ? { did } : {}) }, effects, undo: value.undo, confirmRead }
   } catch (cause) {
     if (cause instanceof ToolRefusal && !execution?.committed) { await removeUsage(rt, usageId); return { result: { ...result, outcome: 'refused', code: cause.code, fields: cause.details, message: cause.message }, effects: [] } }
     throw cause

@@ -152,6 +152,8 @@ export async function usage(rt: Runtime, document: PolicyDocument, principal: Pr
   for (const {id, cls, amount} of totals.results) if (classes.has(cls)) sums[`${id}:${cls}`] = amount
   return sums
 }
+/** When today's limits start again. */
+export const nextDay = (rt: Runtime) => new Date((Math.floor(rt.now() / 86400000) + 1) * 86400000).toISOString()
 export const usageToday = (sums: Record<string, number>) => (rule: Rule, cls: ClassId) => sums[`${rule.id}:${cls}`] ?? 0
 export async function auditPage(rt: Runtime, url: URL) {
   const rows = (await rt.options.db.prepare('SELECT sequence,row,evidence FROM agent_door_audit WHERE sequence>? ORDER BY sequence LIMIT 200').bind(Number(url.searchParams.get('after')) || 0).all<{ sequence: number; row: string; evidence: string | null }>()).results

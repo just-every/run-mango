@@ -4,14 +4,13 @@ import { retire } from './retired-refs.ts'
 import { captureFence, REPLAY_WINDOW_MS } from './erasure.ts'
 import type { SavedApproval, ApprovalMark } from './approvals.ts'
 import type { Person, Runtime } from './types.ts'
-import { audit, newAudit, recordDecision, outcomeRow, usage, usageToday } from './audit.ts'
+import { audit, newAudit, nextDay, recordDecision, outcomeRow } from './audit.ts'
 import { classify, context, livePrincipal, runTool, sameFacts, selfEscalation, summary, revoked, type Effect } from './execution.ts'
 import { appendEvents } from './events.ts'
 import { matchesRef, matchingRefs, preparedBy } from './people.ts'
 import { acquireDecision, releaseDecision, startExecution } from './counting.ts'
-import { decide } from './policy/decide.ts'
-import { companyDecision, holdDecision, restrictDecision } from './company-policy.ts'
-import { ToolRefusal } from './errors.ts'
+import { companyDecision, holdDecision } from './company-policy.ts'
+import { againFrom, ToolRefusal } from './errors.ts'
 import { refused } from './answers.ts'
 import { canonical } from './policy/document.ts'
 import { policyRefusal, policyState, setupUrl } from './policy-store.ts'
@@ -19,7 +18,7 @@ import { savedTool } from './resource-tool.ts'
 import { nativeTarget } from './target.ts'
 import { narrowPrincipal, savedPrincipal } from './principal.ts'
 import { fixedRead, readResult } from './fixed-read.ts'
-import { activeStanding, callKind, dropGrant, EFFECT_CHANGED, giveBack, grantStatements, heldDigest, kindOf, NOT_USED_UP, ownerId, standingApplies, type Yes } from './standing.ts'
+import { activeStanding, callKind, dropGrant, EFFECT_CHANGED, giveBack, grantStatements, heldDigest, kindOf, NOT_USED_UP, ownerId, weigh, type Returned, type Yes } from './standing.ts'
 
 /** Everyone who approved, still active and still entitled to the approval they gave. */
 async function currentApprovers(rt: Runtime, approvals: ApprovalMark[], sponsor: string) {
@@ -36,9 +35,10 @@ const lostScopes = (saved: SavedApproval, tool: { scope: string }, held: readonl
   [...new Set([...saved.principal.scopes, ...tool.scope ? [tool.scope] : []])].filter(scope => !held.includes(scope)).join(' ')
 const named = (people: Person[]) => people.map(({ id, name }) => ({ id, name }))
 
-/** This person request executes once and has an audit separate from the held call. A first send whose yes could not be
- * carried out goes back to waiting, with the marks it had `before`. */
-export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], before: ApprovalMark[]): Promise<{ state: string; code?: string }> {
+/** This person request executes once and has an audit separate from the held call. A yes that carried nothing out, for a reason that says
+ * nothing about the request, is given back: the request waits again, with the marks it had `before`. `closing` is an answer that can only
+ * close the request. */
+export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], before: ApprovalMark[], closing = false): Promise<{ state: string; code?: string; returned?: Returned }> {
   const row = newAudit(rt, saved.principal, saved.tool, saved.door, null)
   const args = saved.args!
   row.decision_id = saved.decision_id
@@ -46,7 +46,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
   row.idempotency_key = saved.key
   if (saved.tool === 'resources/read') row.resource = String(args.uri)
   else row.resource = saved.summary.nativeTarget ?? null
-  let result = { ...saved.result }, locked = false, effects: Effect[] = [], evidence = saved.evidence
+  let result = { ...saved.result }, locked = false, started = false, effects: Effect[] = [], evidence = saved.evidence
   let execution: ApprovalExecution | undefined
   const by = [...new Set(approvals.map(mark => mark.person))]
   let people: Person[] = [], given: { yes?: Yes; standing_approval?: string } | undefined
@@ -56,7 +56,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
     if (tool?.authority === 'none') row.authority = 'none'
     const refusal = policyRefusal(rt, state, tool?.classes)
     if (saved.principal.consent && state.revoked.consents.includes(saved.principal.consent)) result = { ...result, outcome: 'refused', code: 'consent_revoked' }
-    else if (!principal || !tool) result = { ...result, outcome: 'refused', code: 'sponsor_unavailable' }
+    else if (closing || !principal || !tool) result = { ...result, outcome: 'refused', code: 'sponsor_unavailable' }
     else if (lostScopes(saved, tool, scopes)) result = { ...result, outcome: 'refused', code: 'insufficient_scope', fields: { scope: lostScopes(saved, tool, scopes) } }
     else if (refusal) result = { ...result, outcome: 'refused', ...refusal }
     // A fixed read is paid once and collected under the policy it was asked under.
@@ -105,13 +105,9 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
           classes = await classify(tool, args, ctx)
           row.classes = classes
         }
-        const sums = await usage(rt, state.document!, principal)
-        const policy = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
-        const company = policy.result === 'blocked' || policy.result === 'unset' ? undefined : await companyDecision(rt, saved.tool, args, classes, target, policy, ctx)
-        let fresh = restrictDecision(policy, company)
+        const { sums, policy, company, decision, spent, stands } = await weigh(rt, saved, state, principal, classes, target, ctx)
         const first = saved.standing, yes = approvals.at(-1)?.yes, owner = first ? await ownerId(rt, people[0]!) : null
-        const stands = !!first && standingApplies(tool, first.surface, state.document, fresh, { seed: rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id }, company)
-        if (stands) fresh = holdDecision(fresh)
+        const fresh = stands ? holdDecision(decision) : decision
         evidence = { ...(stands ? { firstSend: first!.surface } : {}), document: state.document!, usage: sums, classes, result: fresh.result, rules: fresh.classes, ...(company ? { company_policy: company } : {}) }
         result.decision = { ...(company ? { company_policy: company } : {}), id: saved.decision_id, disposition: fresh.result, revision: state.revision, classes: fresh.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }
         recordDecision(row, result.decision)
@@ -125,7 +121,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         if (first && !kind || !sameFacts(saved.classes, classes) || await heldDigest(shown, kind) !== saved.summary_sha256) throw refused('approval_evidence_changed')
         if (yes === 'standing' && (!stands || tool.standing!.once)) throw refused(EFFECT_CHANGED)
         if (company?.decision === 'deny') throw refused('company_policy_denied', { rule: company.rule, revision: company.revision })
-        if (fresh.result === 'blocked') throw refused('policy_blocked', { class: fresh.deciding!.class, rule: fresh.deciding!.rule, revision: state.revision, setup_url: setupUrl(rt, state) })
+        if (fresh.result === 'blocked') throw refused('policy_blocked', { class: fresh.deciding!.class, rule: fresh.deciding!.rule, revision: state.revision, setup_url: setupUrl(rt, state), ...(spent ? { again_from: nextDay(rt) } : {}) })
         if (fresh.result === 'unset') throw refused('policy_unset', { unanswered: fresh.unset, setup_url: setupUrl(rt, state) })
         for (const ref of fresh.approvers ?? [])
           if (!(await Promise.all(people.map(person => matchesRef(rt, person, principal!.person.id, ref)))).some(Boolean)) throw refused('approval_evidence_changed')
@@ -141,6 +137,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         await startExecution(rt, row, principal, classes, state, evidence, true, undefined, undefined,
           yes === 'standing' ? await grantStatements(rt, state, row.id, id, kind!, owner!, people[0]!) : undefined)
         locked = false
+        started = true
         given = first ? { yes, ...(yes === 'standing' ? { standing_approval: (await activeStanding(rt, state, first.surface))?.id } : {}) } : {}
         const admitted = principal
         execution.runner = { id: row.id, audit: JSON.stringify(row), marks: JSON.stringify(approvals), async recheck() {
@@ -161,12 +158,32 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
     }
   } catch (cause) {
     const kept = ['decision_busy', 'approval_evidence_changed', 'consent_revoked', 'approval_unbound', 'approval_authority_lost', 'sponsor_unavailable']
-    const own = cause instanceof ToolRefusal && (locked || kept.includes(cause.code) || rt.options.companyPolicy && ['company_policy_invalid', 'company_policy_unavailable'].includes(cause.code))
-    if (cause instanceof ToolRefusal && locked) result.fields = cause.details
+    // Until the call starts a refusal is the whole story, the tool's own included: nothing ran.
+    const own = cause instanceof ToolRefusal && (!started || kept.includes(cause.code) || rt.options.companyPolicy && ['company_policy_invalid', 'company_policy_unavailable'].includes(cause.code))
+    if (cause instanceof ToolRefusal && !started) result.fields = cause.details
     result = { ...result, outcome: 'refused', code: own ? cause.code : cause instanceof Error && kept.includes(cause.message) ? cause.message : 'execution_failed', message: own ? cause.message : undefined }
+    // The words of any other error stay in the app. That nothing had started is safe to say.
+    if (!started && result.code === 'execution_failed') result.fields = { started }
   } finally { if (locked) await releaseDecision(rt, row.id) }
-  // Nothing was started, for a reason that says nothing about this request: it waits for the owner again.
-  if (saved.standing && !given && NOT_USED_UP.includes(result.code!) && await giveBack(rt, id, before)) return { state: 'pending', code: result.code }
+  // Nothing was carried out, for a reason that says nothing about this request: it waits for the owner again.
+  const again = result.outcome === 'refused' && !execution?.committed ? againFrom(result.fields) : undefined
+  const { again_from: _again, ...fields } = result.fields ?? {}
+  const returned: Returned | undefined = again === undefined ? undefined
+    : { code: result.code!, message: result.message!, ...(Object.keys(fields).length ? { fields } : {}), again_from: again, at: approvals.at(-1)!.at, name: approvals.at(-1)!.name }
+  if (returned || saved.standing && !started && NOT_USED_UP.includes(result.code!)) {
+    if (await giveBack(rt, id, before, returned, given?.yes === 'standing')) {
+      if (returned) {
+        row.outcome = 'refused'; outcomeRow(row, result); row.approval = { id, by }
+        await audit(rt, row, evidence)
+      }
+      return { state: 'pending', code: result.code, returned }
+    }
+    // Something ended the request meanwhile: that is how it closed, and not the tool's passing reason. A write whose answer was lost landed.
+    const ended = await rt.options.db.prepare("SELECT json_extract(saved,'$.withdrawn') AS code,json_extract(saved,'$.nativeCommitted') AS committed FROM agent_door_approvals WHERE id=?")
+      .bind(id).first<{ code: string | null; committed: number | null }>()
+    if (execution && ended?.committed) execution.committed = true
+    else if (ended?.code) result = { ...saved.result, decision: result.decision, outcome: 'refused', code: ended.code }
+  }
   // A thrown error after dispatch cannot prove that no native effect landed.
   const uncertain = execution?.dispatched && result.outcome !== 'done' &&
     (execution.committed || result.code === 'execution_failed' || result.code === 'output_invalid')

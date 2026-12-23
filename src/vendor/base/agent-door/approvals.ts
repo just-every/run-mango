@@ -1,4 +1,6 @@
-import { authorityGuard, unbound } from './saved-authority.ts'
+import { authorityGuard, businessHold, unbound } from './saved-authority.ts'
+import { businessRunning } from './business-state.ts'
+import { unproven } from './person-proof.ts'
 import type { BusinessAuthority } from './credentials.ts'
 import { retire } from './retired-refs.ts'
 import { erasedResult } from './erasure.ts'
@@ -12,9 +14,10 @@ import { queueResponse, queueWindow } from './queue.ts'
 import { executeApproval } from './approval-execution.ts'
 import { dropFinishedPayloads, payloadDropped } from './held-payload.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
+import { addressees } from './page-words.ts'
 import { savedTool } from './resource-tool.ts'
 import { BUSINESS_REQUEST_TOOL, businessRequest, type BusinessRequest } from './business-today.ts'
-import { EFFECT_CHANGED, isYes, kindWords, yesEffect, type StandingKind, type Yes } from './standing.ts'
+import { EFFECT_CHANGED, isYes, kindWords, yesEffect, type Returned, type StandingKind, type Yes } from './standing.ts'
 
 export interface SavedApproval {
   businessAuthority?: BusinessAuthority
@@ -24,6 +27,8 @@ export interface SavedApproval {
   classes: ClassAndFacts[]; principal: Principal; approvers: string[]; expires_at: string; door: ToolContext['door']; evidence: Evidence
   result: CallResult; expected_revision?: string | number; summary: ApprovalDisplaySummary; summary_sha256: string
   declined?: Declined
+  /** Set while it waits again after a yes that carried nothing out. */
+  returned?: Returned
   /** Set when the door held the first of a kind the tool declared, and not when company policy asked. */
   standing?: StandingKind
   /** Set when the Business can show it to its owner, who alone answers it. Kept after the answer: ids and digests only. */
@@ -79,7 +84,9 @@ export async function approvalReplay(rt: Runtime, result: CallResult): Promise<C
     await dropFinishedPayloads(rt)
     return { ...result, outcome: 'refused', code: 'approval_expired' }
   }
-  return result
+  if (!saved.returned) return result
+  const { name: _name, ...returned } = saved.returned
+  return { ...result, approval: { ...result.approval, returned } }
 }
 /** Results the tool named by a web address a person can open. Record URIs are for agents. */
 function resultLinks(rt: Runtime, result: string | null): Array<{ url: string; name: string }> {
@@ -91,10 +98,14 @@ export function approvalView(rt: Runtime, row: ApprovalRecord) {
   if ((saved as SavedApproval & { tombstone?: object }).tombstone) return { id: row.id, decision_id: '', revision: null, state: row.state, code: 'subject_erased',
     summary: {}, summary_sha256: '', tool: saved.tool, classes: [] as ClassAndFacts[], approvers: [] as string[], approvals: [],
     expires_at: saved.expires_at, prepared_by: { agent: { id: '', name: '' }, for: { id: '', name: '' }, label: '' }, rules: [] as Array<{ class: string; rule: string | null; do: string }> }
-  const legacy = row.state === 'pending' && unbound(saved), stands = row.result ? (JSON.parse(row.result) as CallResult).receipt?.standing_approval as string | undefined : undefined
+  const legacy = row.state === 'pending' && unbound(saved)
+  const result: CallResult | null = row.result ? JSON.parse(row.result) : null, stands = result?.receipt?.standing_approval as string | undefined
   return { id: row.id, decision_id: saved.decision_id, revision: saved.revision, state: legacy ? 'refused' : approvalState(row.state, saved.expires_at, rt.now()),
-    code: legacy ? 'approval_unbound' : row.result ? JSON.parse(row.result).code ?? null : null, summary: saved.summary, summary_sha256: saved.summary_sha256,
+    code: legacy ? 'approval_unbound' : result?.code ?? null, summary: saved.summary, summary_sha256: saved.summary_sha256,
     tool: saved.tool, classes: saved.classes, approvers: saved.approvers, approvals: JSON.parse(row.approvals), expires_at: saved.expires_at,
+    ...(row.state === 'executed' && result?.did ? { did: result.did } : {}),
+    ...(result?.outcome === 'refused' && result.message ? { message: result.message } : {}), ...(result?.fields?.started === false ? { started: false } : {}),
+    ...(saved.returned && approvalState(row.state, saved.expires_at, rt.now()) === 'pending' ? { returned: saved.returned } : {}),
     ...(saved.declined ? { declined: saved.declined } : {}), ...(row.state === 'executed' ? { links: resultLinks(rt, row.result) } : {}),
     ...(saved.standing ? { standing: { surface: saved.standing.surface, words: kindWords(rt, saved.standing.surface) } } : {}), ...(stands ? { standing_approval: stands } : {}),
     prepared_by: preparedBy(saved.principal), rules: saved.result.decision?.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action })) }
@@ -119,7 +130,9 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   if ((saved as any).tombstone && request.method !== 'GET') return error('subject_erased', 409)
   if (request.method === 'GET' && !action) {
     const approval = approvalView(rt, row)
-    return json({ approval: saved.standing && approval.state === 'pending' ? { ...approval, ...await yesEffect(rt, saved, await policyState(rt), person) } : approval })
+    if (saved.standing && approval.state === 'pending') return json({ approval: { ...approval, ...await yesEffect(rt, saved, await policyState(rt), person) } })
+    const ran = approval.state === 'executed' && await rt.options.db.prepare('SELECT at FROM agent_door_audit WHERE id=?').bind(JSON.parse(row.result!).execution_id ?? null).first<string>('at')
+    return json({ approval: ran ? { ...approval, ran_at: ran } : approval })
   }
   if (request.method !== 'POST' || !['approve', 'reject'].includes(action ?? '')) return error('method_not_allowed', 405)
   let body: { revision?: unknown; summary_sha256?: unknown; reason?: unknown; yes?: unknown }
@@ -140,6 +153,10 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const refs = await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)
   if (!refs.length) return error('forbidden', 403)
   if (row.state !== 'pending') return json({ approval: approvalView(rt, row) })
+  // A call whose Business has stopped cannot run any more: any answer closes it. One from a session that only reads
+  // never does more than that, even if the Business is running again a moment later.
+  const unshown = await unproven(rt, request)
+  if (unshown && !(businessHold(saved) && !await businessRunning(rt.options.people))) return unshown
   if (unbound(saved)) {
     // Also close a hold left by an old Worker after the migration ran.
     await rt.options.db.prepare(`UPDATE agent_door_approvals SET saved=json_set(saved,'$.withdrawn','approval_unbound')
@@ -157,14 +174,19 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const before = [...approvals]
   if (action === 'approve') approvals.push(...unsatisfied.map(ref => ({ ref, person: person.id, name: person.name, at: new Date(rt.now()).toISOString(), ...(saved.standing ? { yes } : {}) })))
   const complete = action === 'approve' && saved.approvers.every(ref => approvals.some(mark => mark.ref === ref))
+  // One yes of several closes nothing, so from a session that only reads it is not kept.
+  if (unshown && action === 'approve' && !complete) return unshown
   const nextState = action === 'reject' ? 'rejected' : complete ? 'executing' : 'pending'
   const stored = await retire(rt.options.db, approvals), closed = nextState === 'rejected' ? await declined(rt, saved, person, body.reason as string | undefined) : { sql: 'saved', values: [] }
   const changed = await rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},saved=${closed.sql},version=version+1 WHERE id=? AND version=? AND state=?`)
     .bind(nextState, stored.value, ...closed.values, id, row.version, 'pending').run()
   if (!changed.meta.changes) return error('approval_conflict', 409)
-  const final = complete ? await executeApproval(rt, id, saved, approvals, before) : { state: nextState, code: undefined }
-  if (complete && final.state === 'pending') return error(final.code!, 409, { approval: approvalView(rt, (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!) })
-  await appendEvents(rt, [{ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person', person: { id: person.id, name: person.name } }, data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state: final.state, ...(saved.standing && action === 'approve' ? { yes } : {}), ...(final.code ? { code: final.code } : {}) } }], saved.decision_id)
+  const final: Awaited<ReturnType<typeof executeApproval>> = complete ? await executeApproval(rt, id, saved, approvals, before, !!unshown) : { state: nextState }
   const current = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!
-  return json({ approval: approvalView(rt, current) })
+  if (complete && final.state === 'pending' && !final.returned) return error(final.code!, 409, { approval: approvalView(rt, current) })
+  await appendEvents(rt, [{ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person', person: { id: person.id, name: person.name } }, data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state: final.state, ...(saved.standing && action === 'approve' ? { yes } : {}), ...(final.code ? { code: final.code } : {}) } }], saved.decision_id)
+  if (final.returned) return error(final.code!, 409, { message: final.returned.message, again_from: final.returned.again_from, approval: approvalView(rt, current) })
+  // The closed record keeps nobody's address, so only this answer can tell the person whom it was for.
+  const to = current.state === 'executed' && saved.classes.some(item => item.class === 'external') ? addressees(saved.summary) : []
+  return json({ approval: { ...approvalView(rt, current), ...(to.length ? { to } : {}) } })
 }

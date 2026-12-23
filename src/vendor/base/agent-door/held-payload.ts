@@ -37,13 +37,13 @@ export function keptSummary(summary: ApprovalDisplaySummary): ApprovalDisplaySum
 }
 
 /** The same record in memory, for a hash that must match the stored row. */
-export const withoutPayload = <T extends { args?: unknown; summary: ApprovalDisplaySummary }>({ args: _args, ...saved }: T) =>
+export const withoutPayload = <T extends { args?: unknown; returned?: unknown; summary: ApprovalDisplaySummary }>({ args: _args, returned: _returned, ...saved }: T) =>
   ({ ...saved, summary: keptSummary(saved.summary) })
 
 /** SQL for the `saved` column of a row that can no longer run. Bind value where the SQL is used. */
 export async function payloadDropped(db: D1Database, summary: ApprovalDisplaySummary) {
   const { sql, value } = await retire(db, keptSummary(summary))
-  return { sql: `json_set(json_remove(saved,'$.args'),'$.summary',json(${sql}))`, value }
+  return { sql: `json_set(json_remove(saved,'$.args','$.returned'),'$.summary',json(${sql}))`, value }
 }
 
 // A read made before this rule compares its whole saved record until its deadline.
@@ -64,7 +64,8 @@ export async function dropFinishedPayloads(rt: Store) {
 
 /** Statements that remove one person from held calls and saved answers. Add them to the transaction in which the
  * app erases that person. `values` are what identifies them as stored: ids, email addresses, phone numbers.
- * A waiting call that names them is closed and never runs. A repeated call answers `subject_erased`. */
+ * A waiting call that names them is closed and never runs. One that is running now commits nothing more through `approvalBatch` and
+ * does not wait again. A repeated call answers `subject_erased`. */
 export function heldCallErasure(db: D1Database, values: readonly string[], now = Date.now()): D1PreparedStatement[] {
   // Short text would select other people's calls.
   if (!values.length || values.some(value => typeof value !== 'string' || value.trim().length < 5)) throw new TypeError('Identify the person by values of at least 5 characters')
@@ -72,16 +73,18 @@ export function heldCallErasure(db: D1Database, values: readonly string[], now =
   const people = JSON.stringify(values.map(value => JSON.stringify(value.trim()).slice(1, -1)))
   const refusal = JSON.stringify({ outcome: 'refused', decision: null, code: 'subject_erased' })
   const names = (column: string) => `EXISTS(SELECT 1 FROM json_each(?1) person WHERE instr(lower(${column}),lower(person.value))>0)`
-  // The sponsor and approvers in `saved` are the record of the decision, so only what the call carried and what a
-  // person wrote when declining it are searched.
-  const carried = `(${names("json_extract(saved,'$.args')")} OR ${names("json_extract(saved,'$.summary')")} OR ${names("json_extract(saved,'$.declined.reason')")} OR ${names('result')})`
+  // The sponsor and approvers in `saved` are the record of the decision, so only what the call carried, what the tool
+  // said when it gave a yes back and what a person wrote when declining it are searched.
+  const carried = `(${names("json_extract(saved,'$.args')")} OR ${names("json_extract(saved,'$.summary')")} OR ${names("json_extract(saved,'$.returned')")} OR ${names("json_extract(saved,'$.declined.reason')")} OR ${names('result')})`
   return [
     db.prepare(`UPDATE agent_door_calls SET state='refused',outcome=?2,expires_at=coalesce(expires_at,?3) WHERE ${names('outcome')}
       OR decision_id IN (SELECT json_extract(saved,'$.decision_id') FROM agent_door_approvals WHERE state<>'executing' AND ${carried})`)
       .bind(people, refusal, now + REPLAY_WINDOW_MS),
     db.prepare(`UPDATE agent_door_approvals SET state=CASE state WHEN 'pending' THEN 'refused' ELSE state END,version=version+1,
-      saved=json_set(json_remove(saved,'$.args','$.digest','$.declined.reason','$.standing.fingerprint'),'$.summary',json('{"withheld":["erased"]}'),'$.summary_sha256',''),
+      saved=json_set(json_remove(saved,'$.args','$.returned','$.digest','$.declined.reason','$.standing.fingerprint'),'$.summary',json('{"withheld":["erased"]}'),'$.summary_sha256',''),
       result=CASE WHEN json_extract(result,'$.execution_id') IS NULL THEN ?2 ELSE json_set(?2,'$.execution_id',json_extract(result,'$.execution_id')) END
       WHERE state<>'executing' AND ${carried}`).bind(people, refusal),
+    db.prepare(`UPDATE agent_door_approvals SET saved=json_set(saved,'$.withdrawn','subject_erased') WHERE state='executing'
+      AND json_extract(saved,'$.withdrawn') IS NULL AND json_extract(saved,'$.nativeCommitted') IS NULL AND ${carried}`).bind(people),
   ]
 }

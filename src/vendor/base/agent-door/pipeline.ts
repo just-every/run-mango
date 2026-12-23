@@ -10,7 +10,7 @@ import { canonical } from './policy/document.ts'
 import { durationSeconds } from './policy/document.ts'
 import { validateSchema } from './json-schema.ts'
 import { ignoredArguments, invalidArguments, undeclaredArguments } from './arguments.ts'
-import { ToolRefusal } from './errors.ts'
+import { againFrom, ToolRefusal } from './errors.ts'
 import { businessHold, checkApproval } from './saved-authority.ts'
 import { openApproval, approvalReplay, type SavedApproval } from './approvals.ts'
 import { argumentBytes, HELD_ARGUMENT_BYTES } from './held-payload.ts'
@@ -24,7 +24,7 @@ import { nativeProof } from './native-proof.ts'
 import { hasToolScope, narrowPrincipal } from './principal.ts'
 import { continuationItem, operationKey, resumeOperation, UnfinishedOperation } from './operation.ts'
 import { auditUnfinishedContinuation } from './continuation-audit.ts'
-import { fixedRead, paidRead, verifiedPage } from './fixed-read.ts'
+import { fixedRead, namedAnswer, paidRead, verifiedPage } from './fixed-read.ts'
 import { activeStanding, asGuard, callKind, heldDigest, kindOf, standingApplies, standingGuard, standingOwner, STANDING_WITHDRAWN, type StandingKind, type StandingRow } from './standing.ts'
 
 export interface PipelineAnswer { result: CallResult; status?: number; scope?: string }
@@ -35,7 +35,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
   if (name === 'resources/read') row.resource = String((input as { uri: string }).uri)
   let claimKey: string | null = null
   let confirmRead: (() => Promise<void>) | undefined
-  let notice: CallNotice | undefined
+  let notice: CallNotice | undefined, waits: CallResult | undefined
   let evidence: Evidence | undefined, owned = false, effected = false, locked = false, privateRefusal = false
   let result: CallResult = { outcome: 'refused', decision: null }, status: number | undefined, scope: string | undefined
   // A return inside the try already holds this object when the final checks run.
@@ -101,7 +101,8 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       const ctx = context(rt, principal, door, [], approvers)
       const disposition = { agents_paused: 'paused', policy_unset: 'unset', policy_unavailable: 'unavailable' }[refusal.code] ?? 'none'
       let classes: Awaited<ReturnType<typeof classify>> = []
-      if (validInput) try {
+      // Under Pause no tool code runs. The record names the tool, its agent and person, and no computed facts.
+      if (validInput && refusal.code !== 'agents_paused') try {
         const target = await nativeTarget(tool, args, ctx)
         if (name !== 'resources/read') row.resource = target
         classes = await classify(tool, args, ctx)
@@ -148,6 +149,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (!validInput) return refuse('invalid_arguments', invalidArguments(tool, input, declared))
     const cached = previous?.outcome ? await approvalReplay(rt, JSON.parse(previous.outcome)) : undefined
     if (cached?.code === 'subject_erased') { row.replay_of = previous!.decision_id; return refuse('subject_erased') }
+    if (cached?.outcome === 'pending') waits = cached
     // A successful read replay performs a new native read. The polling
     // credential cannot supply authority missing from the original hold.
     const reread = approvedRead && cached?.outcome === 'done'
@@ -306,7 +308,12 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
           paid ? { ...reread!, readExecutionId: paid.fixedRead } : reread)
         if (fresh.result.outcome !== 'done') { result = fresh.result; return { result } }
         confirmRead = paid ? () => paid.confirm(policy, fresh.confirmRead!) : fresh.confirmRead
-        result = paid ? verifiedPage(fresh.result, cached) : { ...cached, ...fresh.result }
+        if (paid) result = verifiedPage(fresh.result, cached)
+        else {
+          const named = namedAnswer(tool, fresh.result, cached)
+          result = named.result
+          if (named.notice) notice = notice ? { ...notice, message: `${notice.message} ${named.notice.message}` } : named.notice
+        }
       } else result = { ...cached, decision: { ...meta, id: row.id } }
       row.replay_of = previous.decision_id; row.outcome = 'replayed'
       return { result }
@@ -354,7 +361,8 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     return { result }
   } catch (cause) {
-    if (cause instanceof ToolRefusal) return refuse(cause.code, cause.details, cause.message)
+    // A repeat of a waiting request that the tool refuses for now: the request is still there.
+    if (cause instanceof ToolRefusal) return refuse(cause.code, waits && againFrom(cause.details) !== undefined ? { ...cause.details, status: 'pending', approval: waits.approval, ...(waits.business_request ? { business_request: waits.business_request } : {}) } : cause.details, cause.message)
     row.outcome = 'failed'; status = 500
     const failed = refuse('execution_failed')
     if (owned && effected) await saveCall(rt, principal, claimKey, result)

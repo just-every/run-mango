@@ -16,6 +16,8 @@ A fresh or reset installation has no policy row before one of these operations.
 
 An approved local agent can use its granted tool scopes immediately. The default local policy requires owner approval for payments and personal provider steps. A company can configure approval, review or denial for its other tools through the local policy endpoint. A paired installation uses the Business’s signed policy and honors its revocation, pause and expiry.
 
+With `ownKeys`, the owner of a tool lets their own agent in without a Business. On `/agents/keys` they make a key with a name, "Look only" or "Look and work", and an end date at most 90 days ahead, and get the address, the key and the lines that add it to Claude Code and Codex. The key is shown once and kept as a digest. Its calls take the same path as any other agent's: policy, approvals, Pause and audit. It carries no owner's right, so it cannot approve a request or make another key. The owner sees when each key was last used and what it did last, and stops it at once. A key also ends when its maker's role or status changes. [How a seed takes it](ADOPTING.md#let-the-owners-own-agent-in).
+
 ## Routes
 
 | Route | Purpose |
@@ -27,6 +29,7 @@ An approved local agent can use its granted tool scopes immediately. The default
 | `POST /api/rer/agent-policy` | Signed Business policy envelope; body `{"policy":"<JWS>"}`. |
 | `POST /api/rer/agent-grants` | Installer-issued agent grant; body `{"request":"<JWS>"}` signed by the deployer-set `installer` key ring. Dark without one. |
 | `GET /agents` and `GET /agents/approvals/:id` | Signed-in Agents page and exact pending action. |
+| `GET /agents/keys`, `GET` / `POST /agents/api/keys` | With `ownKeys`: the owner lists the keys of agents they run themselves, and makes one with `{"name","access":"look" or "work","days":1..90}`. The 201 answer is the only one that carries the key. 404 without `ownKeys`, 403 for anyone but an owner, and `person_proof_required` to make one from a session that [only reads](ADOPTING.md#let-the-owner-answer-without-mail). |
 | `GET /agents/api/state`, `/agents/api/audit`, `/agents/api/agents` | Private person-session state, audit and agent inventory reads. |
 | `POST /agents/api/agents/:id/revoke` | Owner revocation of a recorded agent. |
 | `GET` / `PUT /agents/api/policy` | Standalone owner policy read and complete-document confirmation; PUT body `{"document":{...}}`. Paired policy is managed by Business. |
@@ -129,6 +132,16 @@ credential and the saved approval must both remain valid. Losing either
 withholds the payload, resource links and receipt. A polling credential can
 expire without cancelling the original approval.
 
+An approval of a read names the records of the answer it was given for. Asking
+again with the same `requestState` reads them anew: a removed record stays away
+and a field of a named record shows its present value. A record that was added
+later is left out, and the answer says so in its notice; the agent sees it by
+making the call without `requestState`, which asks again under the current
+policy. Records are told apart by `id`, `uri` or `email`, else by their whole
+value. If the answer cannot be held to those records, it is refused with
+`approval_evidence_changed`. A `fixedRead` tool keeps its own exact comparison,
+so the pages of one approved report do not ask again.
+
 Only `pending` accepts a decision. During `executing`, a retry reports
 `approval_executing` without another prompt. An unconfirmed execution reports
 `approval_uncertain` and needs native reconciliation. A withdrawal can close
@@ -160,9 +173,10 @@ mapping and re-reads each native operator with the same admission predicate as
 native sessions, including `AUTH_ALLOW_LIST`. Later reads use `people.person(id)`;
 changes of email cannot transfer an agent or pending approval. Local credentials require an explicit edition adapter; a rejected
 recognizable Business credential cannot fall through to it. Local credential
-issuance remains adopter work, except the installer-issued agent grant: with an `installer` option the
+issuance remains adopter work, with two exceptions. With an `installer` option the
 door mints the installing agent its own scoped, audited, owner-revocable grant for a declared job
-([ADOPTING.md](ADOPTING.md#installer-issued-agent-grants)). When Business is stopped (a signed `detached:true` document or the owner's stop)
+([ADOPTING.md](ADOPTING.md#installer-issued-agent-grants)). With `ownKeys` a signed-in owner makes
+[keys for their own agents](ADOPTING.md#let-the-owners-own-agent-in). When Business is stopped (a signed `detached:true` document or the owner's stop)
 the door ends everything it derived from Business: no Business token is admitted for any subject (every method
 answers 401 with its resource-metadata challenge and open subscriptions close on their next tick), a call admitted
 with a Business token (`Principal.source: 'business'`) that was held for approval or waiting for admission is refused
@@ -172,6 +186,11 @@ held through the embedded door as Business-admitted (those versions admitted a B
 never gave a local credential one), so these holds also receive the safe upgrade treatment.
 `sponsor` refs, seed credentials, native sessions and embedded invocations are unchanged, and the subject mapping
 stays, so a validly signed envelope that names Business people is still adopted and its Pause and revoked lists apply.
+`PeopleAdapter.provesPerson(request)` is optional. When an edition supplies it, a session for which it does not answer
+`true` still reads, pauses agents and withdraws access, and gets 403 `person_proof_required` for approve, reject, reviewed, flag, undo,
+letting paused agents go on and making a key for an own agent. The pages show where to open the tool in place of those buttons. A held call whose Business has stopped can
+still be answered, because the answer only closes it. A yes that would leave it waiting for other approvers is refused as well. See [ADOPTING.md](ADOPTING.md#let-the-owner-answer-without-mail).
+
 `PeopleAdapter.businessStopped()` is required. The shared `operatorAuthPeople`
 adapter answers `false` only when the applied settings row has `stopped=0` and
 its Business, issuer, installation subject and application audience match
@@ -364,7 +383,8 @@ the agent carries on with the rest. Embedded `invoke` returns the same `message`
 The words come from one table, `doorAnswers` in `answers.ts`, keyed by code. A seed adds its own codes, or replaces
 the door's words for one, with `createAgentDoor({ answers: { code: { message, next } } })`; an entry can also be a
 function of the refusal's fields. `new ToolRefusal(code, message, details)` requires its message, which names the
-record and replaces the table's; `details.next` replaces the table's `next` for that one refusal. Generic seed codes
+record and replaces the table's; `details.next` replaces the table's `next` for that one refusal,
+and `details.again_from` says that [the reason ends by itself](ADOPTING.md#say-when-a-refusal-ends-by-itself). Generic seed codes
 `not_found`, `forbidden`, `conflict` and the `invalid_*` family have door entries already.
 
 ### Arguments
@@ -437,7 +457,7 @@ browser and native journey are separate evidence.
 
 Remaining work includes full clause and tier and role and UI parity, Business delivery of grant narrowing,
 Business revocation delivery, provider-spend caps and byte budgets, long jobs,
-outside-mail attribution, standalone credential issuance beyond installer grants,
+outside-mail attribution, standalone credential issuance beyond installer grants and owners' own keys,
 self-host delivery, stranger-specialist completion, generated agent docs, and
 adoption of this shared policy source by the platform. Editions must report
 these gaps rather than infer them from passing module checks.
