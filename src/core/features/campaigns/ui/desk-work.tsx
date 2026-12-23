@@ -12,6 +12,7 @@ import { deskGroup, handedOff, metaParts, type DeskGroupKey } from './desk-work-
 const groups: Record<DeskGroupKey, { title: string; empty: string; counted: boolean; more: { label: string; state: string } | null }> = {
   waiting: { title: 'Waiting for approval', empty: 'Nothing waiting for approval.', counted: true, more: { label: 'All drafts', state: 'draft' } },
   scheduled: { title: 'Scheduled', empty: 'Nothing scheduled.', counted: true, more: { label: 'All scheduled', state: 'scheduled' } },
+  unclear: { title: 'Sent, some copies unclear', empty: '', counted: true, more: { label: 'All sending', state: 'dispatching' } },
   sent: { title: 'Sent', empty: 'Nothing sent yet.', counted: false, more: { label: 'All sent', state: 'completed' } },
 };
 
@@ -21,7 +22,7 @@ function DeskRow({ group, campaign }: { group: DeskGroupKey; campaign: CampaignL
   // "passed" is never decided before hydration, so the server HTML and the first client render agree.
   const passed = hydrated && campaign.plannedAt !== null && Date.parse(campaign.plannedAt) < Date.now();
   const parts = metaParts(group, campaign, passed);
-  const pill = campaign.state === 'erasure-invalidated' || campaign.state === 'paused' || campaign.state === 'dispatching'
+  const pill = campaign.state === 'erasure-invalidated' || campaign.state === 'paused' || (campaign.state === 'dispatching' && group !== 'unclear')
     || (campaign.state === 'completed' && !handedOff(campaign));
   const content = <>
     <span className="desk-row__text">
@@ -43,6 +44,9 @@ function DeskRow({ group, campaign }: { group: DeskGroupKey; campaign: CampaignL
 function DeskGroup({ group, campaigns }: { group: DeskGroupKey; campaigns: CampaignListEntry[] }) {
   const { title, empty, counted, more } = groups[group];
   const { rows, total, overflow } = deskGroup(group, campaigns);
+  // Only there when it has something to say.
+  if (group === 'unclear' && !total) return null;
+  const nothing = group === 'sent' && deskGroup('unclear', campaigns).total ? 'No other issue is sent yet.' : empty;
   const link = more && (group === 'sent' ? total > 0 : overflow);
   return <section className="panel desk-group" aria-labelledby={`desk-${group}-title`}>
     <div className="section-heading">
@@ -51,7 +55,7 @@ function DeskGroup({ group, campaigns }: { group: DeskGroupKey; campaigns: Campa
     </div>
     {rows.length
       ? <ul className="desk-rows" role="list">{rows.map(campaign => <DeskRow key={campaign.id} group={group} campaign={campaign} />)}</ul>
-      : <p className="desk-group__empty">{empty}</p>}
+      : <p className="desk-group__empty">{nothing}</p>}
   </section>;
 }
 
@@ -72,6 +76,7 @@ export function DeskWork({ data, loading }: { data?: CampaignCollection; loading
     <DeskGroup group="waiting" campaigns={data.campaigns} />
     <div className="desk-rail">
       <DeskGroup group="scheduled" campaigns={data.campaigns} />
+      <DeskGroup group="unclear" campaigns={data.campaigns} />
       <DeskGroup group="sent" campaigns={data.campaigns} />
     </div>
   </div>;

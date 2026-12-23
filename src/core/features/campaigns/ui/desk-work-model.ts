@@ -1,17 +1,20 @@
 import type { CampaignListEntry } from '@/core/app/client/lib/types';
 import { dispositionLabel } from './result-copy';
 
-export type DeskGroupKey = 'waiting' | 'scheduled' | 'sent';
+export type DeskGroupKey = 'waiting' | 'scheduled' | 'unclear' | 'sent';
 
 /** One part of a row's meta line: text, or a date (`time`) between optional words. */
 export type MetaPart = { text?: string; before?: string; time?: string; after?: string };
 
-const members: Record<DeskGroupKey, readonly string[]> = {
-  waiting: ['erasure-invalidated', 'draft'],
-  scheduled: ['paused', 'scheduled', 'dispatching'],
-  sent: ['completed'],
+/** Everything has left, and the mail service gave no clear answer for some copies: neither still to come nor known to be sent. */
+const unclear = (campaign: CampaignListEntry) => campaign.state === 'dispatching' && campaign.nextScheduledAt === null && campaign.unclearCopies > 0;
+const members: Record<DeskGroupKey, (campaign: CampaignListEntry) => boolean> = {
+  waiting: campaign => ['erasure-invalidated', 'draft'].includes(campaign.state),
+  scheduled: campaign => ['paused', 'scheduled', 'dispatching'].includes(campaign.state) && !unclear(campaign),
+  unclear,
+  sent: campaign => campaign.state === 'completed',
 };
-const limits: Record<DeskGroupKey, number> = { waiting: 5, scheduled: 4, sent: 3 };
+const limits: Record<DeskGroupKey, number> = { waiting: 5, scheduled: 4, unclear: 3, sent: 3 };
 
 const at = (value: string | null) => (value === null ? Infinity : Date.parse(value));
 const lastSent = (row: CampaignListEntry) => Date.parse(row.lastOutcomeAt ?? row.updatedAt);
@@ -20,11 +23,12 @@ const lastSent = (row: CampaignListEntry) => Date.parse(row.lastOutcomeAt ?? row
 const orders: Record<DeskGroupKey, (a: CampaignListEntry, b: CampaignListEntry) => number> = {
   waiting: (a, b) => Number(b.state === 'erasure-invalidated') - Number(a.state === 'erasure-invalidated') || at(a.plannedAt) - at(b.plannedAt),
   scheduled: (a, b) => Number(b.state === 'paused') - Number(a.state === 'paused') || at(a.nextScheduledAt) - at(b.nextScheduledAt),
+  unclear: (a, b) => lastSent(b) - lastSent(a),
   sent: (a, b) => lastSent(b) - lastSent(a),
 };
 
 export function deskGroup(key: DeskGroupKey, campaigns: CampaignListEntry[]) {
-  const rows = campaigns.filter(campaign => members[key].includes(campaign.state)).sort(orders[key]);
+  const rows = campaigns.filter(members[key]).sort(orders[key]);
   return { rows: rows.slice(0, limits[key]), total: rows.length, overflow: rows.length > limits[key] };
 }
 
@@ -46,6 +50,8 @@ export function metaParts(key: DeskGroupKey, campaign: CampaignListEntry, passed
     const drafted: MetaPart[] = campaign.draftedBy ? [{ text: `Drafted by ${campaign.draftedBy}` }] : [];
     return [...drafted, campaign.plannedAt ? { before: 'Planned ', time: campaign.plannedAt, after: passed ? ', passed' : '' } : { text: 'No send time yet' }, channels];
   }
+  if (key === 'unclear') return [{ text: campaign.unclearCopies === 1 ? '1 copy may or may not have arrived' : `${campaign.unclearCopies.toLocaleString('en-US')} copies may or may not have arrived` },
+    { time: campaign.lastOutcomeAt ?? campaign.updatedAt }, channels];
   if (key === 'scheduled') {
     if (campaign.state === 'scheduled') return [campaign.nextScheduledAt ? { before: 'Next send ', time: campaign.nextScheduledAt } : { text: 'No upcoming send' }, channels];
     if (outcome) return [{ text: outcome }, { time: campaign.lastOutcomeAt ?? campaign.updatedAt }, channels];

@@ -330,6 +330,12 @@ export const walk0 = async ({ page }, info) => {
   const handedOff = await dispatch(site, first.campaignId, due);
   state.handoff = handedOff;
   expect(handedOff.map(row => [row.email, row.transport_disposition])).toEqual([['alice@example.test', 'accepted'], ['bob@example.test', 'handoff-unknown']]);
+  // The Desk says what is known of it: gone, with one copy unclear. It is neither still to come nor nothing.
+  await openPage(page, `${site.runtime.url}/app`);
+  const gone = page.getByRole('region', { name: 'Sent, some copies unclear', exact: true });
+  await expect(gone.getByRole('link')).toContainText('1 copy may or may not have arrived');
+  await expect(page.getByRole('region', { name: 'Scheduled', exact: true }).locator('.desk-row')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Sent', exact: true })).toContainText('No other issue is sent yet.');
   await record('campaign-results-uncertain.txt', await screens(page, `${site.runtime.url}/app/campaigns/${first.campaignId}/scheduled`, 'campaign-results-uncertain', info));
 
   // Signed Event Webhook batches, posted through the public route as SendGrid would.
