@@ -91,7 +91,7 @@ export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) =>
     ])).map(result => result.results.map(row => row.value)) : [[email], []]
     const newer = await ctx.db.prepare(`SELECT 1 FROM json_each(?1) j WHERE ${rejoinedSql('j.value', '?2')}`).bind(JSON.stringify(emails.flatMap(domainSpellings)), at).first()
     await authorize(ctx, 'contact.never-write-recorded', reader?.id, { how: args.how, asked_at: at, newer_permission: Boolean(newer) })
-    // An address Mango did not know is kept with its stop, so the company's other tools can be told.
+    // An address Mango did not know is kept with its stop, so the company's other tools can be told. The person's words are not.
     if (!reader) await takeStops(ctx.db, platform.config.contactHashSalt, now, [{ email, at: new Date(at).toISOString(), said_to: `Mango. ${asked[args.how as Asked]}` }], statements => ctx.db.batch(statements))
     // The wish itself comes first, so a retry after an interruption finds it and finishes the rest.
     await ctx.db.batch(await Promise.all([...new Set(emails.flatMap(domainSpellings))].map(async (value, index) => ctx.db.prepare(`INSERT INTO reader_stops(destination_hash,id,asked_at,recorded_at,asked_how,recorded_by)
@@ -101,7 +101,7 @@ export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) =>
       for (const [index, destination] of destinations.entries()) await audienceService.recordChannelOptOut({ destination, channel, reason: 'operator-recorded-opt-out',
         detail: 'The reader asked the company never to write again. Recorded by an agent.', occurredAt: new Date(at), stableId: `reader-stop:${ctx.operationId}:${channel}:${index}` })
     }
-    const kept = await keepWords(ctx, email, 'Never write again.', args)
+    const kept = reader ? await keepWords(ctx, email, 'Never write again.', args) : false
     return { result: newer
       ? { status: 'newer_permission_kept', asked_at: new Date(at).toISOString(), words_kept: kept,
           note: 'The earlier wish is recorded, but the reader confirmed a new subscription after it. Mango left that in place. If they want it to end too, ask them, then call again without asked_at.' }

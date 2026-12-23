@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import verifySignupAudience from './agent-signup-audience.mjs'
 import verifyConfirmedOptIns from './agent-confirmed-opt-ins.mjs'
+import eraseStoppedStrangers from './agent-stopped-strangers.mjs'
 
 const inclusionRuleJson = JSON.stringify({ version: 1, operator: 'all', predicates: [
   { sourceType: 'contact', field: 'emailStatus', comparator: 'eq', value: 'unsubscribed' },
@@ -22,6 +23,7 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
     return answer.result.structuredContent
   }
 
+  await eraseStoppedStrangers({ request, origin, cookie, database })
   // The hosted verifier may supply a postal address. Exercise the saved incomplete profile explicitly.
   await native('/api/settings/sender', 200, { method: 'PUT', body: JSON.stringify({
     displayName: 'Synthetic sender', fromEmail: 'news@example.test', replyToEmail: 'reply@example.test', physicalAddress: '',
