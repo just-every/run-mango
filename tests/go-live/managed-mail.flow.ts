@@ -26,7 +26,8 @@ export const walk0 = async ({browser},info) => {
       await json(await site.call('/api/settings/sender', {method:'PUT', cookie, body:sender}), 200);
       const signin = await site.call('/auth/magic-link', {method:'POST', body:{email:'owner@example.test', returnTo:'/app'},headers:{'CF-Connecting-IP':'192.0.2.10'}});
       expect(signin.status, await signin.text()).toBe(202);
-      expect(edge.relaySends).toHaveLength(1);
+      // The answer is the same for every address and comes before the mail leaves.
+      await expect.poll(() => edge.relaySends.length).toBe(1);
       expect(edge.relaySends[0].authorization).toBe('Bearer managed-relay-test-key');
       expect(edge.relaySends[0].body.to).toBe('owner@example.test');
       await availableTransport(site);
