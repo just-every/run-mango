@@ -36,7 +36,7 @@ A backup is two things kept together: the archive and the private settings. With
 rer import --input exports/old.rer --journal exports/latest.rer --yes
 ```
 
-Mango then deletes the same people again and keeps every later unsubscribe, stop and block. People who joined after the old backup are not added, and the notes of who recorded an unsubscribe stay behind. A letter that waited in the old backup waits again, also when it has gone out since: compare with the later copy and cancel it in the restored one. The old archive still holds the deleted people, so remove it when the owner agrees. Without `--journal` it can do neither, and says so. If no later backup exists, tell the owner, and ask who asked to be deleted or to stop since that day before anything is sent.
+Mango then deletes the same people again and keeps every later unsubscribe, stop and block. If a permission was taken back since, a reader changed address or a merged reader stopped, it restores nothing and says so: restore the latest backup alone, with `rer import --input exports/latest.rer --yes`. People who joined after the old backup are not added, and the notes of who recorded an unsubscribe stay behind. A letter that waited in the old backup waits again, also when it has gone out since: compare with the later copy and cancel it in the restored one. The old archive still holds the deleted people, so remove it when the owner agrees. Without `--journal` it can do neither, and says so. If no later backup exists, tell the owner, and ask who asked to be deleted or to stop since that day before anything is sent.
 
 **Not in the archive.** After a restore the owner invites the team again, connects the sending account, Stripe, WooCommerce and reviews again, gives agents access again, allows link hosts again and repeats the sender check. Letters that were waiting when the backup was made wait again.
 
@@ -110,7 +110,7 @@ npx wrangler d1 execute mango-production-db --remote --command "SELECT r.email_s
 
 ## Source provenance
 
-`edition.json`, `base-copies.json` and `sources.lock.json` identify maintained Base source and the selected immutable revision. `pnpm run source:check` verifies integrity; `pnpm run source:lock` refreshes it after intentional source changes. Mango owns its adapter and contact-authority recovery. The CLI package pin and copied runtime source revision are separate: upgrading the installed CLI does not replace the retained Base auth/mail source under `src/vendor/base`. Only `/auth/setup-complete` imports operator-auth from the installed package for its local completion handshake; ordinary email access continues through the retained runtime source. The installed package supplies both the CLI and deploy kit; neither is vendored in Mango. The shared rer deploy kit is the only deployment implementation. Selected unchanged runtime copies remain byte-exact; portability journal, import and copy handling are Mango adaptations with immutable Base origin mappings. Local guides and reduced environment/diagnostic helpers are adaptations. Base owns its omitted standalone tests and fixtures.
+`edition.json`, `base-copies.json` and `sources.lock.json` identify maintained Base source and the selected immutable revision. `pnpm run source:check` verifies integrity; `pnpm run source:lock` refreshes it after intentional source changes. Mango owns its adapter and contact-authority recovery. The CLI package pin and copied runtime source revision are separate: upgrading the installed CLI does not replace the retained Base auth/mail source under `src/vendor/base`. Only `/auth/setup-complete` imports operator-auth from the installed package for its local completion handshake; ordinary email access continues through the retained runtime source. The installed package supplies both the CLI and deploy kit; neither is vendored in Mango. The shared rer deploy kit is the only deployment implementation. Selected unchanged runtime copies remain byte-exact; the portability journal, import and staged check are Mango adaptations with immutable Base origin mappings. Local guides and reduced environment/diagnostic helpers are adaptations. Base owns its omitted standalone tests and fixtures.
 
 ## Authentication
 
@@ -505,7 +505,7 @@ one optional reporting scope and no migration. From v0.5.41 one call
 takes up to five pairs. For an undo use the adjacent .46 build in
 [recovery](#recovery-for-v0547). It has the same limit. Rediscover it
 after every switch.
-Keep rer 0.2.278, the corresponding restore bridge, Base copies and audit
+Keep the rer version pinned in `package.json`, the corresponding restore bridge, Base copies and audit
 implementation together. Preserve 0093 before 0127. Follow
 [hosted recovery](#hosted-worker-recovery) for any hosted change.
 

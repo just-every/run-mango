@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {authorityRuntime} from './authority-runtime.mjs';
 import {nativeDatabase,seedAuthority} from './authority-data.mjs';
+import {endsMore} from '../../scripts/installer/later-decisions.mjs';
 
 test('[DATA-001] rer upgrades a retained backup, exports private local records and assets, refuses overwrite, restores into an empty installation and retains the backup after reset',async()=>{
   test.setTimeout(900000);
@@ -83,8 +84,16 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
         UPDATE contacts SET email_status='unsubscribed',email_status_at=3 WHERE id='command-contact'`);
     } finally {db.close();}
     await runtime.command(['export','--output','exports/later.jsonl']);
+    // A permission taken back as well is more than the older backup can carry. That restore stops before it writes.
+    db=await nativeDatabase(runtime.checkout);
+    try {db.prepare("INSERT INTO commerce_privacy_controls(contact_id,revoked_at) VALUES('command-contact',4)").run();}finally{db.close();}
+    await runtime.command(['export','--output','exports/withdrawn.jsonl']);
     await runtime.command(['reset','--yes']);
     await writeFile(join(runtime.checkout,'.dev.vars'),settings,{mode:0o600});
+    await expect(runtime.command(['import','--input','exports/restored.jsonl','--journal','exports/withdrawn.jsonl','--yes'])).rejects.toThrow();
+    db=await nativeDatabase(runtime.checkout);
+    try {expect(db.prepare('SELECT count(*) n FROM contacts').get()).toEqual({n:0});}finally{db.close();}
+    decisionsThatNeedTheLaterBackup();
     await runtime.command(['import','--input','exports/restored.jsonl','--journal','exports/later.jsonl','--yes']);
     db=await nativeDatabase(runtime.checkout);
     try {
@@ -92,6 +101,35 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
     } finally {db.close();}
   } finally {await runtime.close();}
 });
+
+/** Which later decisions a restore of an older backup repeats, and for which it asks for the later backup alone. */
+function decisionsThatNeedTheLaterBackup() {
+  type Rows=Record<string,Record<string,unknown>[]>;
+  const none=Object.fromEntries(['contacts','contact_email_addresses','contact_phones','contact_merges','subscriber_topic_opt_outs','subscriber_preferences',
+    'consent_attestations','commerce_privacy_controls','customer_reasons'].map(name=>[name,[]])) as Rows;
+  const person=(id:string,status='subscribed',extra={})=>({id,email:id+'@example.test',email_status:status,sms_status:'non-subscribed',...extra});
+  const at=(contact_id:string,status='subscribed',email=contact_id+'@example.test')=>({contact_id,email,channel_status:status});
+  const two:Rows={...none,contacts:[person('a'),person('b')],contact_email_addresses:[at('a'),at('b')],
+    consent_attestations:[{id:'yes',revoked_at:null}],customer_reasons:[{id:'why',withdrawn_at:null}]};
+  const merged:Rows={...two,contacts:[person('b')],contact_email_addresses:[at('b','subscribed','a@example.test'),at('b')],contact_merges:[{merged_contact_id:'a',survivor_contact_id:'b'}]};
+  const later:[string,boolean,Rows][]=[
+    ['nothing new',false,two],
+    ['a stop',false,{...two,contacts:[person('a','unsubscribed'),person('b')],contact_email_addresses:[at('a','unsubscribed'),at('b')]}],
+    ['a deletion',false,{...two,contacts:[person('b')],contact_email_addresses:[at('b')]}],
+    ['a pause',false,{...two,subscriber_preferences:[{contact_id:'a',updated_at:2}]}],
+    ['a merge',false,merged],
+    ['a merge and a stop at every address',false,{...merged,contacts:[person('b','unsubscribed')],contact_email_addresses:[at('b','unsubscribed','a@example.test'),at('b','unsubscribed')]}],
+    ['a merge and a stop at one address',true,{...merged,contacts:[person('b','unsubscribed')],contact_email_addresses:[at('b','subscribed','a@example.test'),at('b','unsubscribed')]}],
+    ['a merge and a topic left',true,{...merged,subscriber_topic_opt_outs:[{contact_id:'b',sender:'Mango',topic:'news'}]}],
+    ['a merge and a pause',true,{...merged,subscriber_preferences:[{contact_id:'b',updated_at:2}]}],
+    ['a new address',true,{...two,contacts:[person('a','subscribed',{email:'new@example.test'}),person('b')],contact_email_addresses:[at('a','non-subscribed'),at('a','subscribed','new@example.test'),at('b')]}],
+    ['a yes no longer there',true,{...two,contacts:[person('a','non-subscribed'),person('b')],contact_email_addresses:[at('a','non-subscribed'),at('b')]}],
+    ['a list permission taken back',true,{...two,consent_attestations:[{id:'yes',revoked_at:2}]}],
+    ['a customer reason withdrawn',true,{...two,customer_reasons:[{id:'why',withdrawn_at:2}]}],
+    ['a shop permission taken back',true,{...two,commerce_privacy_controls:[{contact_id:'a',revoked_at:2}]}],
+  ];
+  for(const [name,refused,after] of later)expect(endsMore(two,after),name).toBe(refused);
+}
 
 // Use the real 0127 trigger. A restored, unresolved handoff still owns its slot.
 type Database = Awaited<ReturnType<typeof nativeDatabase>>;

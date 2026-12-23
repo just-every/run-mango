@@ -9,7 +9,8 @@ import { archiveRecords } from './transfer-archive.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const stopped = ['unsubscribed', 'suppressed'];
 const wanted = ['contacts', 'contact_email_addresses', 'contact_phones', 'contact_merges', 'lifecycle_audit_entries',
-  'audience_portable_hashes', 'surviving_opt_outs', 'reader_stops', 'contact_suppressions', 'subscriber_topic_opt_outs', 'subscriber_preferences'];
+  'audience_portable_hashes', 'surviving_opt_outs', 'reader_stops', 'contact_suppressions', 'subscriber_topic_opt_outs', 'subscriber_preferences',
+  'consent_attestations', 'commerce_privacy_controls', 'customer_reasons'];
 
 /** Reads and authenticates a whole archive, keeping only the rows that say who left, stopped or was blocked. */
 async function decisions(path) {
@@ -22,6 +23,49 @@ async function decisions(path) {
   return { manifest, rows };
 }
 const erasures = rows => rows.lifecycle_audit_entries.filter(row => row.entity_type === 'contact' && row.action === 'erased').map(row => row.id);
+
+/** True when the later backup ended a permission or a limit that carryStops below does not repeat, so the older
+ * backup would bring it back. A merged person is compared with the contact they became. */
+export function endsMore(before, after) {
+  const by = (rows, key) => new Map(rows.map(row => [row[key], row]));
+  const contacts = by(after.contacts, 'id'), merges = by(after.contact_merges, 'merged_contact_id');
+  const became = id => {
+    for (const seen = new Set(); !contacts.has(id) && merges.has(id) && !seen.has(id); id = merges.get(id).survivor_contact_id) seen.add(id);
+    return id;
+  };
+  const present = row => contacts.has(became(row.contact_id ?? row.id));
+  const ended = (table, column) => {
+    const later = by(after[table], 'id');
+    return before[table].some(row => row[column] == null && (!later.has(row.id) || later.get(row.id)[column] != null));
+  };
+  if (ended('consent_attestations', 'revoked_at') || ended('customer_reasons', 'withdrawn_at')) return true;
+
+  for (const [channel, table, address] of [['email', 'contact_email_addresses', 'email'], ['sms', 'contact_phones', 'phone_e164']]) {
+    const later = by(after[table], address), own = Map.groupBy(before[table], row => row.contact_id);
+    // An address the reader moved away from, or one that lost its permission without a stop.
+    if (before[table].some(row => present(row) && row.channel_status === 'subscribed' && !['subscribed', ...stopped].includes(later.get(row[address])?.channel_status))) return true;
+    for (const row of before.contacts) {
+      if (row[`${channel}_status`] !== 'subscribed' || !present(row)) continue;
+      const now = contacts.get(became(row.id)), status = now[`${channel}_status`];
+      const carried = (now.id === row.id && stopped.includes(status)) || (own.get(row.id) ?? []).some(item => stopped.includes(later.get(item[address])?.channel_status));
+      if (carried) continue;
+      if (status !== 'subscribed' || (channel === 'email' && now.id === row.id && now.email !== row.email)) return true;
+    }
+  }
+
+  const shop = by(after.commerce_privacy_controls, 'contact_id'), shopBefore = by(before.commerce_privacy_controls, 'contact_id');
+  const pace = by(after.subscriber_preferences, 'contact_id'), paceBefore = by(before.subscriber_preferences, 'contact_id');
+  const topic = row => JSON.stringify([row.contact_id, row.sender, row.topic]), topics = new Set(before.subscriber_topic_opt_outs.map(topic));
+  const left = Map.groupBy(after.subscriber_topic_opt_outs, row => row.contact_id);
+  return before.contacts.some(({ id }) => {
+    const now = became(id);
+    if (!contacts.has(now)) return false;
+    if ((shop.get(now)?.revoked_at ?? 0) > (shopBefore.get(id)?.revoked_at ?? 0)) return true;
+    // carryStops finds these two by the contact's own id.
+    return now !== id && ((pace.get(now)?.updated_at ?? 0) > (paceBefore.get(id)?.updated_at ?? 0)
+      || (left.get(now) ?? []).some(row => !topics.has(topic({ ...row, contact_id: id }))));
+  });
+}
 
 /** What a later backup of the same installation decided after this one was made. Refuses before anything is written. */
 export async function laterDecisions(path, journal, policy) {
@@ -40,6 +84,8 @@ export async function laterDecisions(path, journal, policy) {
   // Contacts leave only by deletion, which is always recorded. Never repeat a loss as if it were one.
   if (deleted.length > recorded)
     throw refuse(`The --journal backup lacks ${deleted.length} contacts of the backup you restore, but records only ${recorded} deletions since. It may have lost contacts itself. Choose another later backup. Nothing was restored.`);
+  if (endsMore(before.rows, after.rows))
+    throw refuse('Since the backup you restore, a permission was taken back, a reader changed address or a merged reader stopped. The older backup would undo that. Restore the later backup alone, into a new empty copy: rer import --input LATER --yes. Nothing was restored.');
   return { deleted, rows: after.rows, manifest: after.manifest };
 }
 
