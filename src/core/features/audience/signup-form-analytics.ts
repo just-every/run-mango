@@ -73,9 +73,11 @@ export async function signupFormViewId(db: D1Database, receipt: unknown) {
   return parsed.success ? await db.prepare('SELECT id FROM signup_form_views WHERE receipt=?').bind(parsed.data).first<number>('id') ?? undefined : undefined;
 }
 
-/** Record one POST that named a view and can still answer 202 or capture. */
+/** Record one POST that named a view and can still answer 202 or capture. Only "exactly one" is ever asked, so a view
+ * keeps two rows at most. */
 export function signupFormUse(db: D1Database, viewId: number) {
-  return db.prepare('INSERT INTO signup_form_uses(view_id) VALUES(?)').bind(viewId);
+  return db.prepare(`INSERT INTO signup_form_uses(view_id) SELECT ?1
+    WHERE NOT EXISTS(SELECT 1 FROM signup_form_uses WHERE view_id=?1 LIMIT 1 OFFSET 1)`).bind(viewId);
 }
 
 export function signupFormCapture(db: D1Database, attribution: SignupFormAttribution, evidenceId: string, now: number) {
