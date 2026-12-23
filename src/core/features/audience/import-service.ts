@@ -21,7 +21,8 @@ import {audienceImportActor,sharedAudienceImport} from './import-authority';
 import {createAudienceStream,isAudienceStream,audienceStreamActions} from './import-stream';
 import {readAudiencePlan,saveAudiencePlan} from './import-plans';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
-import {readImportState,useHeldSpelling} from './import-state';
+import {readImportState} from './import-state';
+import {useHeldSpelling} from './import-address';
 import { Buffer } from 'node:buffer';
 import { canonicalJson, planD1Import, createD1ImportJob, applyD1ImportBatches, resumeD1Import, readD1ImportJob, type D1ImportContext } from '@/vendor/base/import-kit/src/d1/index';
 import type { SourceBundle, ImportPlan, TargetEffect, Json } from '@/vendor/base/import-kit/src/types';
@@ -110,7 +111,7 @@ export function createAudienceImportService(platform: Platform) {
       const csvSources=Object.fromEntries(input.files.filter(file=>heldConsent(file.preset)).flatMap(file=>{const id=sourceIdentity(file.preset,file.name),record=csvProof.find(r=>r.sourceKey===id.sourceKey);return record?[[file.name,{...record,exportCreatedAt:record.exportCreatedAt}]]:[];}));
       const incumbentSources=options.incumbentSources??csvSources;
       const normalized = normalizeImport(input,incumbentSources,options.agent&&new Set(input.files.filter(file=>csvProof.some(record=>record.accepted&&record.sourceKey===sourceIdentity(file.preset,file.name).sourceKey)).map(file=>file.name)));
-      await useHeldSpelling(previewDb,normalized.rows);
+      await useHeldSpelling(previewDb,normalized.rows,platform.config.contactHashSalt);
       const brevoFiles = new Set(input.files.filter(file => isBrevoPreset(file.preset)).map(file => file.name));
       if(input.sourceExtras&&normalized.rows.length)normalized.rows[0].sourceExtras=input.sourceExtras;
       for(const proof of csvProof){const file=input.files.find(f=>sourceIdentity(f.preset,f.name).sourceKey===proof.sourceKey);const row=normalized.rows.find(r=>r.file===file?.name);if(row)row.sourceAttestation=proof;}

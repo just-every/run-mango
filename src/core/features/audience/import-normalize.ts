@@ -7,6 +7,7 @@ import { csvRowError, csvRows, parseCsv } from './csv';
 import { brevoColumnCanMap, campaignStatusKeys, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
 import { isMailchimpPreset } from '../move-in/mailchimp-contacts';
 import { canonicalEmail, canonicalPhone } from './identity';
+import { writtenAddress } from './import-address';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
 import { exportedPropertyColumns, resolveHeaderMapping, isStatusHeader, isSmsStatusHeader } from './import-mapping';
 import { maxContactImportRows } from './import-limits';
@@ -123,8 +124,8 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
         if (optOuts) { row.optOuts = optOuts; row.status = optOutStatus(optOuts); values.source_status = row.status; }
         else {
           if(file.preset==='mango' && values.ledger_json)row.ledger=JSON.parse(values.ledger_json);
-          // Copied from a mail program, an address can stand in angle brackets. It is the same address, with the same stop.
-          row.email = canonicalEmail(values.email?.replace(/^\s*<(?:mailto:)?([^<>]+)>\s*$/iu, '$1')) ?? '';
+          // A ledger names its own address, so that one stays exactly as Mango wrote it.
+          row.email = canonicalEmail(row.ledger ? values.email : writtenAddress(values.email)) ?? '';
           // Mailchimp's phone field is whatever people typed. One that is not E.164 stays a profile field.
           const typedPhone = isMailchimpPreset(file.preset) && !/^\s*\+[1-9]\d{7,14}\s*$/.test(values.phone ?? '');
           if (typedPhone && /^\s*\+/.test(values.phone ?? '')) row.warnings.push('This phone number could not be read as an international number; it stays a profile field only.');

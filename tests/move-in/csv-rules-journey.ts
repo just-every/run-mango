@@ -68,6 +68,11 @@ async function restrictionSignals(site:Installation,cookie:string) {
   expect(later.preview.warnings.filter((warning:string)=>warning.endsWith('it stays a profile field only.'))).toHaveLength(2);
   await check([[604,'unsubscribed',['email import-unsubscribed']],[605,'unsubscribed',['email import-unsubscribed']],[606,'non-subscribed',['sms import-unsubscribed']],
     [607,'suppressed',['email import-suppressed','email import-unsubscribed']],[609,'unsubscribed',['email import-suppressed']],[610,'unsubscribed',['email import-unsubscribed']]]);
+  // Another list may write the same address with the person's name, or its accented domain the other way.
+  await apply(site,cookie,{files:[file('accent.csv','mailchimp-unsubscribed',head,'synthetic-mango-611@b\u00fccher.example,')]});
+  const spelled=await apply(site,cookie,attested([file('spelled.csv','mailchimp-subscribed',head+',OPTIN_TIME',`Reader <${email(610)}>,,${at}`,`synthetic-mango-611@xn--bcher-kva.example,,${at}`)]));
+  expect(spelled.preview.counts.rejected).toBe(0);
+  expect((await site.rows("SELECT email_status FROM contacts WHERE email LIKE '%synthetic-mango-610@%' OR email LIKE '%synthetic-mango-611@%'")).map(row=>row.email_status)).toEqual(['unsubscribed','unsubscribed']);
 }
 
 /** Mailchimp's own audience files, large enough for the stepped path, then a later export with one file unchanged. */

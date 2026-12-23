@@ -6,19 +6,6 @@ import type {NormalizedImportRow} from './import-normalize';
 import {readAudienceSnapshots,snapshotTargets} from './import-read';
 import {portableHash} from './portable-hashes';
 
-const asciiDomain=(email:string)=>{const at=email.lastIndexOf('@')+1;try{return email.slice(0,at)+new URL(`http://${email.slice(at)}`).hostname;}catch{return email;}};
-/** A domain such as bücher.example is also written xn--bcher-kva.example. A row takes the spelling Mango already
- * holds, or else the first one in these files, so both are one person with one stop. */
-export async function useHeldSpelling(db:D1Database,rows:NormalizedImportRow[]){
- const written=rows.filter(row=>row.email&&!row.ledger&&/@.*[^\x00-\x7f]|[@.]xn--/u.test(row.email));
- if(!written.length)return;
- const mailboxes=JSON.stringify([...new Set(written.map(row=>row.email.slice(0,row.email.lastIndexOf('@')+1)))]);
- const held=(await db.prepare(['contact_email_addresses','contacts'].map(table=>`SELECT t.email FROM json_each(?1) m JOIN ${table} t ON t.email>=m.value AND t.email<m.value||char(1114111)`).join(' UNION ')).bind(mailboxes).all<{email:string}>()).results.map(row=>row.email);
- const exact=new Set(held),spelling=new Map<string,string>();
- for(const email of [...held,...rows.map(row=>row.email)])if(email&&!spelling.has(asciiDomain(email)))spelling.set(asciiDomain(email),email);
- for(const row of written)if(!exact.has(row.email))row.email=spelling.get(asciiDomain(row.email))??row.email;
-}
-
 export async function readImportState(db:D1Database,rows:NormalizedImportRow[],salt:string,destination:string){
  const identities=[...new Set(rows.flatMap(row=>[row.email,row.phone,...(row.ledger?.identities.map(identity=>identity.destination)??[])]).filter(Boolean))];
  const selected=JSON.stringify(identities);
