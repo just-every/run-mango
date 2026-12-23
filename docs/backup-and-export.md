@@ -6,9 +6,13 @@ Mango can export your contacts in a form that preserves their consent evidence a
 
 Open **Audience** and choose **Download contacts CSV**. You get a file named `audience.csv` with one row per contact and these columns:
 
-`email`, `phone`, `display_name`, `email_status`, `sms_status`, `consent_source`, `consent_timestamp`, `consent_method`, `consent_ip`, `confirmation_timestamp`, `confirmation_ip`, `ledger_json`, any property columns configured by the installation owner, and a final marker column, `__mango_csv_encoding`. Each configured property uses the column name `Property: <key>` and is empty for contacts without a value.
+`email`, `phone`, `display_name`, `email_status`, `sms_status`, `consent_source`, `consent_timestamp`, `consent_method`, `consent_ip`, `confirmation_timestamp`, `confirmation_ip`, `ledger_json`, `tags`, any property columns configured by the installation owner, and a final marker column, `__mango_csv_encoding`. Each configured property uses the column name `Property: <key>` and is empty for contacts without a value.
 
 Use the **Mango audience export** preset for this file. Values in property columns describe the contact at export time. The importer restores property history from the ledger and flags any display value it cannot reproduce. Use a complete local archive to transfer the property definitions and any values held only by an integration profile.
+
+The `tags` column lists the tags a contact has now, separated by commas, for another service to read. Mango ignores it on restore. Imported tags come back from the ledger, but a tag added or removed in Mango does not, so set those again after a restore.
+
+**To move to another service**, use this file. Import only rows whose `email_status` is `subscribed` as subscribers, with `email`, `display_name` and `tags`. Take `unsubscribed` and `suppressed` rows across as people never to write to, before you send anything there. Leave out `pending` and `non-subscribed` rows. Where Mango has no property columns, imported custom fields are in `ledger_json`, in the `contact_history` entries of kind `incumbent-profile`. Letters and their results are not in this file: copy the text of each from its campaign page. Keep Mango running for at least 30 days after its last letter so its unsubscribe links work, then download the file again and carry over anyone who left in the meantime.
 
 **Export selected contacts** produces a smaller CSV for spreadsheet use. An ordinary CSV import can map the names and property values. Preview identifies skipped local contact IDs, and rows with multiple phone numbers require the full Mango audience export. The selected CSV does not include the consent ledger. Existing restrictions still apply and subscribed status alone supplies no permission.
 

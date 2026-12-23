@@ -2,6 +2,7 @@ import {sourceReplayInput,isBrevoPreset} from '../move-in/brevo-contacts';
 import {recordSourceImportCompletion} from '../move-in/brevo-completion';
 import {propertyDefinitions} from './properties/read';
 import {audiencePropertyColumns} from './properties/columns';
+import {createSegmentFacts} from './segment-facts';
 import {reportMangoPropertyColumns} from './properties/import';
 import {exportedPropertyColumns} from './import-mapping';
 import { apiImageReport } from '../move-in/incumbent-images';
@@ -271,13 +272,15 @@ export function createAudienceImportService(platform: Platform) {
       const {propertyColumns:columns = [],propertyValues} = await audiencePropertyColumns(db,targets.map(target=>target.targetId));
       // Every opt-out and suppression leaves: with its contact, or on a line of its own.
       const carried=new Set(targets.flatMap(target=>(['surviving_opt_outs','contact_suppressions'] as const).flatMap(table=>(target.value as unknown as AudienceSnapshot).tables[table].map(row=>`${table}:${row.id}`))));
-      const header=['email','phone','display_name','email_status','sms_status','consent_source','consent_timestamp','consent_method','consent_ip','confirmation_timestamp','confirmation_ip','ledger_json',...columns.map(column=>`Property: ${column.key}`)];
+      // Another service reads tags from this column. Tags changed in Mango are not in the ledger.
+      const profiles=await createSegmentFacts(db).segmentProfilesFor(targets.map(target=>target.targetId));
+      const header=['email','phone','display_name','email_status','sms_status','consent_source','consent_timestamp','consent_method','consent_ip','confirmation_timestamp','confirmation_ip','ledger_json','tags',...columns.map(column=>`Property: ${column.key}`)];
       return encodeCsv([header,...await Promise.all(targets.map(async target=>{
         const snapshot=await portableAudienceSnapshot(target.value as unknown as AudienceSnapshot); const contact=snapshot.tables.contacts[0];
         const evidence=snapshot.tables.consent_evidence.filter(row=>row.channel==='email').sort((a,b)=>Number(b.occurred_at)-Number(a.occurred_at))[0];
         const metadata=snapshot.tables.consent_capture_metadata.find(row=>row.id===evidence?.id);
-        return [contact.email,snapshot.tables.contact_phones[0]?.phone_e164,contact.display_name,contact.email_status,contact.sms_status,evidence?.capture_source,evidence?.occurred_at == null ? null : new Date(Number(evidence.occurred_at)).toISOString(),evidence?.capture_method,metadata?.capture_ip,evidence?.confirmed_at == null ? null : new Date(Number(evidence.confirmed_at)).toISOString(),metadata?.confirmation_ip,canonicalJson(snapshot),...columns.map(column=>propertyValues?.[target.targetId]?.[column.key])];
-      })),...(await optOutLines(db,carried)).map(line=>[...optOutCsvRow(line),...columns.map(()=>'')])]);
+        return [contact.email,snapshot.tables.contact_phones[0]?.phone_e164,contact.display_name,contact.email_status,contact.sms_status,evidence?.capture_source,evidence?.occurred_at == null ? null : new Date(Number(evidence.occurred_at)).toISOString(),evidence?.capture_method,metadata?.capture_ip,evidence?.confirmed_at == null ? null : new Date(Number(evidence.confirmed_at)).toISOString(),metadata?.confirmation_ip,canonicalJson(snapshot),profiles.get(target.targetId)?.tags.join(', '),...columns.map(column=>propertyValues?.[target.targetId]?.[column.key])];
+      })),...(await optOutLines(db,carried)).map(line=>[...optOutCsvRow(line),'',...columns.map(()=>'')])]);
     },
   };
 }

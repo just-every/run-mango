@@ -73,6 +73,12 @@ export async function bulkRouteJourney() {
       await run({contactIds:[people[0].id],action:'tag',value:'market-import'});
       await selected('tag','market-import',[people[0].id]);
       expect((await profile(people[1].id)).tags).not.toContain('market-import');
+      // A company that leaves takes the tags as they are now, not as they were imported.
+      await run({contactIds:[people[0].id],action:'tag',value:'summer stall'});
+      const leaving=parseCsv(await csv('/api/audience/export'),true),tagsOf=(email:string)=>leaving.find(row=>row.email===email)!.tags.split(', ');
+      expect(tagsOf(people[0].email)).toEqual(expect.arrayContaining(['market-import','summer stall']));
+      expect(tagsOf(people[1].email)).not.toContain('market-import');
+      await run({contactIds:[people[0].id],action:'untag',value:'summer stall'});
     });
 
     await test.step('Queued erasure refuses an initiating Owner reassigned to Analyst without deleting contact data',async()=>{
