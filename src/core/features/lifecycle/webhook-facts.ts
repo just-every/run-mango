@@ -50,6 +50,8 @@ export async function parseVerifiedWebhook(channel: Channel, verified: VerifiedW
   if (channel === 'email') {
     const data = record(payload.data, 'Resend webhook is missing its data object.');
     const event = String(payload.type ?? '').replace(/^email\./, '');
+    // Resend still tries a delayed message and reports its end later. Mango subscribes to the event and records nothing for it.
+    if (event === 'delivery_delayed') return [];
     const kindByEvent: Record<string, ProviderFact['kind']> = {
       sent: 'accepted', queued: 'accepted', delivered: 'delivered', bounced: 'bounced', complained: 'complained', suppressed: 'suppressed', failed: 'failed',
     };
