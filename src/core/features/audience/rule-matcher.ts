@@ -33,7 +33,12 @@ export function createRuleMatcher(repository:Repository,store:Store,now:Date,cha
         if (!evidence.consents.some(item => item.category === p.topicId && (!campaign || item.brandOrLegalSender === campaign.senderName))) return false;
         return repository.matchesSignupCohort(p.signupCohort, id, evidence.destination);
       }
-      return Boolean(evidence&&(p.field==='consent'||evidence.consents.some(item=>item.category===p.topicId)));
+      if(!evidence||p.field==='consent')return Boolean(evidence);
+      const consents=evidence.consents.filter(item=>item.category===p.topicId);
+      if(!consents.length||p.channel!=='email')return Boolean(consents.length);
+      // Whoever turned the topic off is no longer a reader of it, whatever the letter to this group is filed under.
+      const off=await repository.segmentTopicsOff(id);
+      return consents.some(item=>!off.some(left=>left.topic===p.topicId&&left.sender===item.brandOrLegalSender));
     }
     if(p.field==='clicked')return repository.segmentClicked(id,p.channel!,new Date(now.getTime()-p.lookbackDays!*dayMs),now);
     // Payment never creates consent: the paid topic needs the contact's own channel evidence.

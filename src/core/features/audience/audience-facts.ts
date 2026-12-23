@@ -63,6 +63,7 @@ export function audienceFacts(repository: Repository, store: Store, salt: () => 
     segmentProfile: async (id: string) => (await page('profile', id, ids => repository.segmentProfilesFor(ids))).get(id)!,
     segmentClicked: async (id: string, channel: Channel, from: Date, now: Date) =>
       (await page(`clicked:${channel}:${from.getTime()}:${now.getTime()}`, id, ids => repository.segmentClickedFor(ids, channel, from, now))).has(id),
+    segmentTopicsOff: async (id: string) => (await page('topics-off', id, ids => repository.segmentTopicsOffFor(ids))).get(id) ?? [],
     segmentPaid: async (id: string) => (await page('paid', id, ids => repository.segmentPaidFor(ids))).has(id),
     segmentCampaignActivity: async (id: string, ...rule: ParametersAfterFirst<Repository['segmentCampaignActivity']>) =>
       (await page(`campaign:${JSON.stringify(rule)}`, id, ids => repository.segmentCampaignActivityFor(ids, ...rule))).has(id),

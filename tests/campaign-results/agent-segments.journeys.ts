@@ -54,6 +54,9 @@ test('[SEG-001][AUD-002][CAMP-004][CONT-015] dynamic membership, private rule co
     const meant = await call(inspect, { definition: promise('No emails until Feb - promised') })
     expect(meant.unmatched_tags).toEqual([{ tag: 'guest', similar: [] }])
     expect(meant.audience_exclusions).toContainEqual({ reason: 'Promised', count: 1 })
+    // Six readers confirmed the newsletter. One of them turned that topic off since and is no reader of it any more.
+    const topic = { version: 1, operator: 'all', predicates: [{ sourceType: 'contact', field: 'topic', comparator: 'eq', channel: 'email', topicId: 'newsletter', value: true }] }
+    expect(await call(inspect, { definition: { name: 'Newsletter readers', inclusion: topic, exclusions: [] } })).toMatchObject({ status: 'ok', member_count: 5, candidate_count: 5 })
     expect((await api('/api/audience/segments')).segments).toHaveLength(0)
     const created = await call(save, { action: 'create', definition: weekly, ...fresh() })
     const { segment_id, revision } = created
