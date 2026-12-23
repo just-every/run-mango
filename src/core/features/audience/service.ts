@@ -257,7 +257,8 @@ export function createAudienceService(
     for (const spelling of spellings) contact ??= input.channel === 'email' ? await repository.findContactByEmail(spelling) : await repository.findContactByPhone(spelling);
     for (const spelling of spellings) await repository.upsertSurvivingOptOut({
       id: ulid(input.occurredAt.getTime()), destinationHash: await hashDestination(spelling), channel: input.channel, reason: input.reason,
-      occurredAt: input.occurredAt, createdAt: input.occurredAt, updatedAt: input.occurredAt,
+      // Learned now, however long ago it was said, so a reader of new stops does not miss a late one.
+      occurredAt: input.occurredAt, createdAt: input.occurredAt, updatedAt: new Date(),
     }, spelling);
     if (contact) {
       for (const spelling of spellings) await repository.setDestinationStatus(input.channel, spelling, 'unsubscribed', input.occurredAt);

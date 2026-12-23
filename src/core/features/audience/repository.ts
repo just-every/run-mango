@@ -465,7 +465,7 @@ export function createAudienceRepository(database: Database) {
       await database.insert(survivingOptOuts).values(values).onConflictDoUpdate({
         target: [survivingOptOuts.destinationHash, survivingOptOuts.channel, survivingOptOuts.reason],
         set: { occurredAt: values.occurredAt, updatedAt: values.updatedAt },
-        where: lte(survivingOptOuts.occurredAt, values.occurredAt),
+        where: lt(survivingOptOuts.occurredAt, values.occurredAt),
       });
     },
 
