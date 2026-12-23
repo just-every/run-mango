@@ -48,17 +48,17 @@ export function letterHtml({ preview, changed, url }: ShownLetter, nonce: string
   if (changed) return note('This letter changed after the agent asked. A yes to this request does nothing. The agent has to ask again.')
   if (!preview) return `<p><a href="${escapeHtml(url)}">See this letter with its products</a></p>`
   const read = preview.readAt ? `Products read from your shop <time datetime="${escapeHtml(preview.readAt)}">${escapeHtml(preview.readAt)}</time>. ` : ''
-  const also = [
+  const also = ['Scroll inside the letter to read all of it.',
     ...(preview.otherPictures ? ['Pictures from other sites are not loaded here. Their place names them.'] : []),
     ...(preview.footerAdded ? ['Your postal address and the unsubscribe link are added below the letter as it is sent.'] : []),
   ].join(' ')
-  const frame = `<p class="meta" data-letter-read>${read}${escapeHtml(catalogReadAgain)}${also ? ` ${escapeHtml(also)}` : ''}</p>
-    <iframe title="The letter as readers get it" sandbox="" referrerpolicy="no-referrer" width="100%" height="640" style="border:1px solid var(--rer-border);border-radius:8px;background:#fff" srcdoc="${
+  const frame = `<p class="meta" data-letter-read>${read}${escapeHtml(catalogReadAgain)} ${escapeHtml(also)}</p>
+    <iframe title="The letter as readers get it" sandbox="" referrerpolicy="no-referrer" width="100%" height="640" style="display:block;margin:12px 0 20px;border:1px solid var(--rer-border);border-radius:8px;background:#fff" srcdoc="${
   // The page's own policy also binds the frame, so its generated styles need this page's nonce.
   escapeHtml(preview.document.replaceAll('<style', `<style nonce="${nonce}"`))}"></iframe>`
   const stop = preview.stop ? `<p class="notice" data-letter-stop>${escapeHtml(preview.stop)}</p>` : ''
   return listed ? `${stop}<details data-letter><summary>The letter as readers get it</summary>${frame}</details>`
-    : `<div data-letter><h2>The letter as readers get it</h2>${stop}${frame}<h3>The same letter as plain text</h3></div>`
+    : `<div data-letter><h2 style="margin-top:20px">The letter as readers get it</h2>${stop}${frame}<h3>The same letter as plain text</h3></div>`
 }
 
 /** Lets the page load exactly the product pictures it shows, and the letter keep its own inline styling. */
