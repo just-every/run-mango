@@ -25,11 +25,13 @@ export function createSmsInboundRoutes(platform:Platform){
   if(payload && typeof payload==='object' && !['inbound','unsubscribe'].includes(payload.type))return deleting?erasureInProgress(context):next();
   const parsed=inbound.safeParse(payload);if(!parsed.success)return context.json({error:'invalid_sms_webhook'},400);
   const value=parsed.data,policy=programme(platform),sender=canonicalPhone(`+${value.to.replace(/^\+/,'')}`)!,destination=canonicalPhone(`+${value.sender.replace(/^\+/,'')}`)!;
-  if(sender!==canonicalPhone(`+${module.config.confirmationSender.replace(/^\+/,'')}`))return context.json({error:'sms_sender_mismatch'},400);
+  const ownNumber=sender===canonicalPhone(`+${module.config.confirmationSender.replace(/^\+/,'')}`);
   const occurred=Date.parse(value.received_at.replace(' ','T')+'Z');
   if(!Number.isFinite(occurred)||occurred>Date.now()+300000||new Date(occurred).toISOString().slice(0,19)!==value.received_at.replace(' ','T'))return context.json({error:'invalid_sms_event_time'},400);
   const keyword=value.message.trim().toUpperCase().split(/[^A-Z]+/)[0];
   const action=value.type==='unsubscribe'||stop.has(keyword)?'opt-out':['HELP','INFO'].includes(keyword)?'help':['START','UNSTOP'].includes(keyword)?'fresh-consent':value.message.trim().toUpperCase()==='YES'?'confirm':'none';
+  // Texts from a number used before told people to reply STOP to it. The account's own signature is on this one, so that stop counts.
+  if(!ownNumber&&action!=='opt-out')return context.json({error:'sms_sender_mismatch'},400);
   const reference=decodeProviderReference(value.original_custom_ref);
   if(!reference&&action!=='opt-out')return context.json({error:'sms_reply_unlinked'},400);
   // A signed text is valid for minutes and may never come again, so a stop does not wait until somebody else is deleted.
@@ -66,7 +68,7 @@ export function createSmsInboundRoutes(platform:Platform){
   const statements=[db.prepare('INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(`${id}:history`,contact.id,'sms-compliance-reply',`SMS ${action} received for ${policy.programme}.`,occurred,now,now),db.prepare('INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM contacts c JOIN contact_phones p ON p.contact_id=c.id WHERE c.id=? AND p.phone_e164=? AND c.merge_lock IS NULL) THEN 1 ELSE 0 END').bind(contact.id,destination),db.prepare('INSERT INTO sms_inbound_receipts(id,contact_id,destination_hash,action,occurred_at,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(id,contact.id,hash,action,occurred,now),
    db.prepare(`INSERT INTO sms_compliance_replies(id,provider_event_id,contact_id,channel,canonical_action,keyword,sender,program,jurisdiction,occurred_at,created_at,updated_at) VALUES(?,?,?,'sms',?,?,?,?,?,?,?,?) ON CONFLICT(provider_event_id) DO NOTHING`).bind(id,id,contact.id,action,stop.has(keyword)||['HELP','INFO','START','UNSTOP'].includes(keyword)?keyword:'OTHER',sender,policy.programme,policy.jurisdiction,occurred,now,now)];
   await db.batch(statements); // restriction is durable before any acknowledgement or response
-  if(action==='none'||policy.providerAlreadyReplies)return context.body(null,204);
+  if(action==='none'||policy.providerAlreadyReplies||!ownNumber)return context.body(null,204);
   const text=action==='opt-out'?`${policy.brand} - ${policy.programme}: you are unsubscribed. No further marketing SMS. Help: ${policy.support}.`
    :action==='help'?`${policy.brand} - ${policy.programme}. ${policy.frequency}. Help: ${policy.support}. Reply STOP to unsubscribe.`
    :`${policy.brand} - ${policy.programme}. To request fresh consent for ${policy.category} (${policy.frequency}), review and confirm at ${new URL('/subscribe?channel=sms',platform.config.publicBaseUrl)}. Reply STOP to unsubscribe.`;

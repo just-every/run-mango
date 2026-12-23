@@ -190,8 +190,9 @@ are checked against the configured sender. HELP/START require the exact original
 recipient handoff. A valid signed STOP also works with empty original-message
 fields, as the provider documents for phones without earlier outbound traffic.
 An unknown originating phone receives a durable portable opt-out without creating
-a contact, so later imports remain restricted. Forged or wrong-sender replies
-cannot update contacts. STOP,
+a contact, so later imports remain restricted. A signed STOP sent to a number you
+used before is kept too, without an answering text. Forged replies and every
+other reply to another number cannot update contacts. STOP,
 STOPALL, END, QUIT, CANCEL, UNSUBSCRIBE, OPTOUT and REVOKE restrict immediately
 before acknowledgement. HELP/INFO return programme and support details.
 START/UNSTOP return the fresh signup form; neither grants consent. Durable event
