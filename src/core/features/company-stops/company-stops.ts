@@ -131,7 +131,9 @@ export function relayStops(env: RelayEnv): RelayStops | undefined {
         const email = stopAddress(item?.email), at = item?.at
         if (email && typeof at === 'string' && !Number.isNaN(Date.parse(at))) times.set(email, new Date(at).toISOString())
       }
-      return { stopped: new Map(answer.opted_out.flatMap(value => { const email = stopAddress(value); return email ? [[email, times.get(email) ?? null] as const] : [] })) }
+      // Somebody said stop, and it is not clear which of these people it is. That never means that none of them did.
+      const asked = new Set(emails.map(email => stopAddress(email) ?? email)), stopped = answer.opted_out.map(value => stopAddress(value) ?? value)
+      return stopped.every(email => asked.has(email)) ? { stopped: new Map(stopped.map(email => [email, times.get(email) ?? null])) } : { problem: 'absent' }
     },
   }
 }
