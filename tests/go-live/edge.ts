@@ -3,6 +3,7 @@ import {providerBehavior} from './provider-behavior';
 import {smsProviderEdge} from './sms-provider-edge';
 import {resendProviderEdge} from './resend-provider-edge';
 import {companyRelay} from './company-relay-edge';
+import {relaySubscribersEdge} from './relay-subscribers-edge';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
@@ -27,7 +28,7 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
   const sms=smsProviderEdge();
   const keys = [dkimKey(), dkimKey()];
   const resend=resendProviderEdge(keys[0]);
-  const relaySubscribers = {calls: [] as {route: string; body: Record<string, any>; authorization: string}[], states: new Map<string, string>()};
+  const relaySubscribers = relaySubscribersEdge();
   // A Business tool's key meets the whole contract; an app's own key keeps the plain relay below.
   const company = options.companyMail ? companyRelay(relaySubscribers.states) : undefined;
   // The relay's company-numbers door (platform mail-relay.md "Numbers"): answers queued by a journey, else 201 recorded.
@@ -90,14 +91,10 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
       return json(response, answer.status, answer.body);
     }
     // A Business tool key's subscriber calls (platform business.md): the relay mails its own confirmation and keeps the state.
-    const subscriberCall = /^\/api\/managed-mail\/subscribers\/(confirm|status)$/.exec(original.pathname);
+    const subscriberCall = /^\/api\/managed-mail\/subscribers\/(check|confirm|status)$/.exec(original.pathname);
     if (original.hostname === 'relay.example.test' && subscriberCall && request.method === 'POST') {
-      const call = JSON.parse(await body(request)), key = `${call.list}:${call.email}`;
-      relaySubscribers.calls.push({route: subscriberCall[1], body: call, authorization: String(request.headers.authorization)});
-      if (subscriberCall[1] === 'status') return json(response, 200, {list: call.list, state: relaySubscribers.states.get(key) ?? 'none'});
-      if (call.turnstileToken === 'spent-token') return json(response, 403, {code: 'subscriber_check_failed'});
-      if (relaySubscribers.states.get(key) !== 'confirmed') relaySubscribers.states.set(key, 'pending');
-      return json(response, 202, {accepted: true});
+      const answer = await relaySubscribers.answer(subscriberCall[1], JSON.parse(await body(request)), String(request.headers.authorization));
+      return answer ? json(response, answer.status, answer.body, answer.headers) : response.destroy();
     }
     behavior.requests.push({method:request.method??'',path:original.pathname,at:Date.now()});
     if(await options.incumbent?.(original,request,response))return;

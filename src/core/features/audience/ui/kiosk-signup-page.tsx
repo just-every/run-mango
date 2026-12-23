@@ -47,7 +47,7 @@ function KioskCapture({info,completed}:{info:SubscribeInfo;completed:()=>void}) 
         body:JSON.stringify({email:email.trim(),displayName:name.trim(),consent,website,disclosure:info.disclosure,'cf-turnstile-response':token})});
       const body=await response.json() as {status?:string;detail?:string;error?:string};
       if(response.status===202&&body.status==='confirmation-required'){completed();return;}
-      setError(response.status===429?'Too many signups right now. Please try again in a few minutes.':body.detail||'The request could not be completed. Please try again.');
+      setError(body.detail||(response.status===429?'Too many signups right now. Please try again in a few minutes.':'The request could not be completed. Please try again.'));
     } catch {setError('The request result could not be confirmed. Please try again.');}
     finally {setBusy(false);setToken('');setAttempt(value=>value+1);}
   }

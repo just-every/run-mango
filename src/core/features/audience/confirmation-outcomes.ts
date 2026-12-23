@@ -62,7 +62,7 @@ export async function settleRelayState(db: D1Database, evidenceId: string, state
       `NOT EXISTS(SELECT 1 FROM audience_signup_requests o WHERE o.destination_hash=r.destination_hash AND o.id<>r.id AND o.status NOT IN ('unsent','duplicate') AND o.created_at<=r.created_at AND o.created_at>r.created_at-${4 * day})`);
     return;
   }
-  // The call itself ends after 15 seconds. A relay link lives three days, so within a day "none" means it was never taken.
+  // The call itself ends within seconds. A relay link lives three days, so within a day "none" means it was never taken.
   if (now - requestedAt < 10 * 60_000 || now - requestedAt > day) return;
   if (await settle(db, evidenceId, ['failed'], 'unsent', 'The relay reported that it never took the confirmation request. The reader can sign up again.', now)) {
     await db.prepare('UPDATE consent_confirmations SET expires_at=MIN(expires_at,?),updated_at=? WHERE consent_evidence_id=? AND confirmed_at IS NULL')

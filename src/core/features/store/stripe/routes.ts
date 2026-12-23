@@ -1,4 +1,4 @@
-import {paidSignupInfo, paidSignupConsent, PaidSignupCapacityError} from './paid-signup';
+import {paidSignupInfo, paidSignupConsent, PaidSignupCapacityError, PaidSignupCheckError} from './paid-signup';
 import {limitedBody} from '@/core/features/audience/signup-routes';
 import {reserveSignupAllowance, signupNetwork} from '@/core/features/audience/signup-security';
 import {Hono} from 'hono';
@@ -103,6 +103,11 @@ export function stripeRoutes(platform: Platform, audience: ReturnType<typeof cre
     try {admitted = await signupConsent.admit(parsed.data, context.req.raw, tier);}
     catch (error) {
       if(error instanceof PaidSignupCapacityError){context.header('Retry-After',String(error.retryAfter));return context.json({error:'rate_limited',reason:error.reason,detail:error.message},429);}
+      if(error instanceof PaidSignupCheckError){
+        const {status,error:reason,detail,retryAfter}=error.refused;
+        if(retryAfter)context.header('Retry-After',String(retryAfter));
+        return context.json({error:reason,detail},status);
+      }
       return context.json({error:'signup_refused',detail:'Review the signup details and verification before continuing.'},400);
     }
     // Every start costs a call to the owner's Stripe account, with or without the newsletter choice.
@@ -113,7 +118,7 @@ export function stripeRoutes(platform: Platform, audience: ReturnType<typeof cre
     }
     try {
       const session = await create('checkout/sessions', await unseal(stored.key_cipher, platform.config.sessionSigningKey), paid.checkout(tier, parsed.data.email, platform.config.publicBaseUrl.origin), parsed.data.requestId ? await sha256(`${parsed.data.email.toLowerCase()}:${tier.priceId}:${parsed.data.requestId}`) : undefined);
-      if (admitted && typeof session.id === 'string' && typeof session.url === 'string' && new URL(session.url).origin === 'https://checkout.stripe.com') await signupConsent.capture(parsed.data, session.id, admitted);
+      if (admitted && typeof session.id === 'string' && typeof session.url === 'string' && new URL(session.url).origin === 'https://checkout.stripe.com') await signupConsent.capture(context, parsed.data, session.id, admitted);
       return typeof session.url === 'string' ? context.json({url: session.url}) : context.json({error: 'checkout_unavailable'}, 502);
     } catch (error) {
       if(error instanceof PaidSignupCapacityError){context.header('Retry-After',String(error.retryAfter));return context.json({error:'rate_limited',reason:error.reason,detail:error.message},429);}

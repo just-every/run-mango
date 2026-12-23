@@ -7,6 +7,7 @@ import { seedReporting } from './reporting-fixture';
 import { presentationPlatform } from './presentation-platform';
 import { acknowledgeHealthProbe } from '../../src/core/features/health/queue-probe';
 import type { LifecycleQueueBatch } from '../../src/core/features/lifecycle';
+import { settledSignup } from '../support/settled-signup';
 import { testIdentity } from '../support/test-identity';
 import { createFixturePlatform } from '../support/local-platform';
 import { createApp } from '../../src/core/app/app';
@@ -68,7 +69,7 @@ export default {async fetch(request:Request,bindings:LocalAppBindings,context:Ex
     resource.headers.get('X-Test-Token')===bindings.LOCAL_BOOTSTRAP_TOKEN
       && new URL(resource.url).pathname===resource.headers.get('X-Test-Unavailable-Resource')
       ? new Response(null,{status:503}) : app.fetch(resource,env,ctx)};
-  return dispatchDocuments(request,bindings,context,platform,transport);
+  return settledSignup(request,context,served=>dispatchDocuments(request,bindings,served,platform,transport));
 },
 // Presentation domain jobs are recorded; only harmless transport probes reach this consumer.
 async queue(batch){

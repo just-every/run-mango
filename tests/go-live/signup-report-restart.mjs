@@ -55,6 +55,8 @@ export async function signupReportRestart() {
     const post = (path, body) => site.fetch(path, {method: 'POST', body: JSON.stringify(body),
       headers: {Origin: site.origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.55'}});
     assert.equal((await post('/subscribe', {email: 'reader@example.test', consent: true, disclosure})).status, 202);
+    // The visitor has the answer before the confirmation leaves.
+    for (let wait = 0; wait < 200 && !link; wait++) await new Promise(resolve => setTimeout(resolve, 50));
     assert.ok(link && link.origin === site.origin);
     assert.equal((await post(link.pathname, {confirm: true})).status, 200);
     const confirmed = await db.prepare("SELECT confirmed_at FROM consent_confirmations WHERE id <> 'prior'").first('confirmed_at');

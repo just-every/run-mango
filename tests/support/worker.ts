@@ -1,5 +1,6 @@
 import { installSignupChallengeEdge } from './signup-challenge-edge';
 import { signupFixtureMailer } from './signup-mail-edge';
+import { settledSignup } from './settled-signup';
 import { dispatchDocuments } from '../../src/core/app/document-dispatch';
 import { createFixturePlatform } from './local-platform';
 import { createLocalApp } from './fixture-app';
@@ -30,6 +31,6 @@ export default {
       platform.confirmationMailer = signupFixtureMailer(() => platform.config.mailSender);
       if (bindings.MANGO_FIXTURE_TURNSTILE === '1') platform.mailer = platform.confirmationMailer;
     }
-    return dispatchDocuments(request, bindings, executionContext, platform, createLocalApp(bindings, platform));
+    return settledSignup(request, executionContext, served => dispatchDocuments(request, bindings, served, platform, createLocalApp(bindings, platform)));
   },
 } satisfies ExportedHandler<FixtureBindings>;

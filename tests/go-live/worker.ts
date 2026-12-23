@@ -1,4 +1,5 @@
 import {fixtureLinkResponse} from './fixture-links';
+import {settledSignup} from '../support/settled-signup';
 import {seedCampaignActivity} from '../audience-controls/campaign-activity-fixture';
 import {loadSendingConnection} from '../../src/core/features/sending/load-connection';
 import {loadWooCommerce} from '../../src/core/features/store/woocommerce/connection';
@@ -202,7 +203,7 @@ const worker = {
     }
     // Links carry the HTTPS public origin while this runtime listens on loopback, so the
     // app's origin check is trusted locally; Base's transfer handler still checks its own.
-    return dispatchDocuments(request, bindings, context, platform, createApp(bindings, platform, undefined, true));
+    return settledSignup(request, context, served => dispatchDocuments(request, bindings, served, platform, createApp(bindings, platform, undefined, true)));
   },
   scheduled(controller:ScheduledController,bindings:Bindings,context:ExecutionContext) {
     initializeHeldClock(bindings.GO_LIVE_INITIAL_HELD_CLOCK);

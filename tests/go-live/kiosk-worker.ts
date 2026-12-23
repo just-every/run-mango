@@ -1,6 +1,7 @@
 import {loadSignupDescription} from '../../src/core/features/audience/signup-routes';
 // Isolated native Worker for FORM-009. Only the paid mail and challenge HTTP
 // edges are doubled; product routing, sessions, D1, consent and SSR are real.
+import {settledSignup} from '../support/settled-signup';
 import {createFixturePlatform} from '../support/local-platform';
 import {createApp,createAppServices} from '../../src/core/app/app';
 import {dispatchDocuments} from '../../src/core/app/document-dispatch';
@@ -58,8 +59,8 @@ export default {
         // consent and delivery. Only the HTTP/provider boundary is a fixture.
         for(let index=0;index<entries.length;index+=2){
           statuses.push(...await Promise.all(entries.slice(index,index+2).map(async entry=>{
-            const response=await app.fetch(new Request(new URL('/subscribe',request.url),{method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':entry.ip},body:JSON.stringify({email:entry.email,consent:true,disclosure:description.disclosure,...(entry.website?{website:entry.website}:{}),...(entry.token?{'cf-turnstile-response':entry.token}:{})})}),bindings,context);
-            return response.status;
+            const signup=new Request(new URL('/subscribe',request.url),{method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':entry.ip},body:JSON.stringify({email:entry.email,consent:true,disclosure:description.disclosure,...(entry.website?{website:entry.website}:{}),...(entry.token?{'cf-turnstile-response':entry.token}:{})})});
+            return (await settledSignup(signup,context,served=>app.fetch(signup,bindings,served))).status;
           })));
         }
         return Response.json({statuses});
@@ -100,6 +101,6 @@ export default {
       }
       return new Response('Not found',{status:404});
     }
-    return dispatchDocuments(request,bindings,context,platform,createApp(bindings,platform,undefined,true));
+    return settledSignup(request,context,served=>dispatchDocuments(request,bindings,served,platform,createApp(bindings,platform,undefined,true)));
   },
 } satisfies ExportedHandler<Bindings>;

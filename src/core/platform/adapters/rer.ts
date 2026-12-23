@@ -10,7 +10,7 @@ import { logRelayRefusal, relaySubscriberStatus, requestRelayConfirmation, type 
 function relayCause(answer: RelayAnswer, otherwise: string) {
   if (answer.code === 'business_mail_subscribers_domain_unproved') return 'The relay mails visitors only after the owner proves the Business\'s domain by DNS or Cloudflare (Business page).';
   if (answer.status === 401) return 'The relay refused MAIL_API_KEY as invalid or revoked; ask mail.sender again and redeploy with its answer.';
-  if (answer.code === 'subscriber_check_failed') return 'The relay refused the visitor\'s Turnstile token (missing, used or not from its subscribe widget).';
+  if (answer.code === 'subscriber_check_pass_refused') return 'The relay no longer took the visitor\'s check (more than 10 minutes old, or asked for with another key).';
   return otherwise;
 }
 
@@ -38,7 +38,7 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
    * subscriber route: the relay sends its own confirmation and link, and the Cron reads back whether it was confirmed. */
   async function requestSubscriberConfirmation(request: Parameters<SenderAdapter['send']>[0]) {
     if (!request.subscriberCheck) return refuse('subscribers/confirm', {}, 'relay_subscriber_check_missing',
-      'The relay confirms only a request from the visitor\'s own signup form with its Turnstile check; this confirmation did not come from one.');
+      'The relay confirms only a request from the visitor\'s own signup form that passed its check; this confirmation did not come from one.');
     const before = await reach('subscribers/status', () => relaySubscriberStatus(relay, request.to));
     if (before.status !== 200 || !before.state) return refuse('subscribers/status', before, before.code ?? `relay_status_${before.status}`,
       relayCause(before, 'The relay did not answer the subscriber status check.'), before.status === 429 || before.status >= 500);

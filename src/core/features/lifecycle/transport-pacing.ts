@@ -13,20 +13,21 @@ import { measureSenderWork } from '@/core/features/sender-verification/timings';
 
 export {ProviderDeferredError} from '@/core/shared/provider-deferred-error';
 /** Every purpose shares both even spacing and an atomic rolling-minute segment
- * budget. Variable-size SMS cannot borrow the next minute's carrier allowance. */
-export async function reserveTransport(database:Pick<Database,'$client'>, scope:string, perMinute:number, units=1, now=Date.now()) {
+ * budget. Variable-size SMS cannot borrow the next minute's carrier allowance.
+ * `admitted` work already passed the provider's own limit: it is counted and moves the next slot, but never waits. */
+export async function reserveTransport(database:Pick<Database,'$client'>, scope:string, perMinute:number, units=1, now=Date.now(), admitted=false) {
   if(!Number.isFinite(perMinute)||perMinute<=0||!Number.isSafeInteger(units)||units<1) throw new Error('Provider pacing policy unavailable.');
   if(units>perMinute)throw new ProviderDeferredError(new Date(now+60000),'message-exceeds-provider-budget');
   const id=ulid(now),client=database.$client;
   const results=await client.batch([
     client.prepare('DELETE FROM provider_pacing_reservations WHERE scope=? AND reserved_at<=?').bind(scope,now-60000),
     client.prepare(`INSERT INTO provider_pacing_reservations(id,scope,reserved_at,units)
-      SELECT ?,?,?,? WHERE COALESCE((SELECT next_at FROM provider_pacing WHERE scope=?),0)<=?
-      AND COALESCE((SELECT SUM(units) FROM provider_pacing_reservations WHERE scope=? AND reserved_at>?),0)+?<=?`)
-      .bind(id,scope,now,units,scope,now,scope,now-60000,units,perMinute),
+      SELECT ?,?,?,? WHERE ? OR (COALESCE((SELECT next_at FROM provider_pacing WHERE scope=?),0)<=?
+      AND COALESCE((SELECT SUM(units) FROM provider_pacing_reservations WHERE scope=? AND reserved_at>?),0)+?<=?)`)
+      .bind(id,scope,now,units,admitted?1:0,scope,now,scope,now-60000,units,perMinute),
     client.prepare(`INSERT INTO provider_pacing(scope,next_at,updated_at)
       SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM provider_pacing_reservations WHERE id=?)
-      ON CONFLICT(scope) DO UPDATE SET next_at=excluded.next_at,updated_at=excluded.updated_at`)
+      ON CONFLICT(scope) DO UPDATE SET next_at=MAX(provider_pacing.next_at,excluded.next_at),updated_at=excluded.updated_at`)
       .bind(scope,now+60000*units/perMinute,now,id),
   ]);
   if(results[1].meta.changes===1)return async () => {
@@ -53,7 +54,22 @@ export function pacedAdapter(adapter:SenderAdapter, database:Database, config:Ap
   const provider=adapter.channel==='email'?config.mailProvider??'resend':'mobile-message';
   const credential=adapter.channel==='email'?config.mailProviderApiKey:config.modules.sms.enabled?config.modules.sms.config.providerApiKey:'';
   const policy=()=>boundPolicy(config.deliveryPolicies?.[provider],credential);
+  async function refuseWhilePaused(sender:string) {
+    const [holds,outage]=await Promise.allSettled([
+      activeProviderHolds(database,provider,adapter.channel,sender),
+      database.$client.prepare("SELECT 1 FROM provider_outages WHERE channel=? AND state='paused'").bind(adapter.channel).first(),
+    ]);
+    if(holds.status==='rejected')throw holds.reason;
+    if(holds.value.length)throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-hold');
+    if(outage.status==='rejected')throw outage.reason;
+    if(outage.value)throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-outage');
+  }
   return {...adapter,
+    async paused(sender:string) {
+      if(config.deliveryPolicies?.[provider]&&!await policy())return true;
+      try {await refuseWhilePaused(sender);return false;}
+      catch(error) {if(error instanceof ProviderDeferredError)return true;throw error;}
+    },
     ...(adapter.inspectSender?{async inspectSender(sender:string) {
       const inspection=await adapter.inspectSender!(sender);
       if(provider==='resend'&&inspection.provider.state==='passed'&&inspection.provider.observedAt) {
@@ -80,14 +96,7 @@ export function pacedAdapter(adapter:SenderAdapter, database:Database, config:Ap
         await recordProviderHold(database,{provider,scope:`sender:${request.sender}`,reason:'sender-unavailable',held:!check.ready,
           effectiveAt:Date.now(),evidenceId:`active-senders:${Date.now()}`,detail:check.detail});
       }
-      const [holds,outage]=await Promise.allSettled([
-        activeProviderHolds(database,provider,adapter.channel,request.content.from?.email??request.sender),
-        database.$client.prepare("SELECT 1 FROM provider_outages WHERE channel=? AND state='paused'").bind(adapter.channel).first(),
-      ]);
-      if(holds.status==='rejected')throw holds.reason;
-      if(holds.value.length)throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-hold');
-      if(outage.status==='rejected')throw outage.reason;
-      if(outage.value)throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-outage');
+      await refuseWhilePaused(request.content.from?.email??request.sender);
       const local=adapter.channel==='email'?config.emailHandoffsPerMinute:config.modules.sms.enabled?config.modules.sms.config.handoffsPerMinute:0;
       if(adapter.channel==='sms'&&(!p?.carrierPerMinute||!p.providerPerMinute)) throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-policy-unavailable');
       const limit=Math.min(local,p?.providerPerMinute??local,p?.carrierPerMinute??local);
@@ -95,7 +104,8 @@ export function pacedAdapter(adapter:SenderAdapter, database:Database, config:Ap
       const units=adapter.channel==='sms'?smsSegments(request.content.text).segments:1;
       const finalSmsGuard=adapter.channel==='sms'?await prepareSmsTransportGuard(database,config,request):undefined;
       try {
-        const settlePacing=await reserveTransport(database,`${provider}:${p?.account??'installation'}`,limit,units);
+        // A relay pass was limited when the relay gave it, and only this visitor's own request can use it: waiting would lose it.
+        const settlePacing=await reserveTransport(database,`${provider}:${p?.account??'installation'}`,limit,units,Date.now(),Boolean(request.subscriberCheck));
         finalSmsGuard?.();
         const handoff=await measureSenderWork('handoff_provider',()=>adapter.send(request)).finally(settlePacing);
         if(handoff.disposition==='accepted')await finalSmsGuard?.accepted();
