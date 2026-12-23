@@ -62,11 +62,12 @@ export function readEntry({detailJson, ...entry}: Omit<ActivityEntry, 'detail'> 
   return {...entry, detail: JSON.parse(detailJson)};
 }
 
-/** A cell that begins like a formula is read by a spreadsheet as one; the leading quote keeps it text. */
+/** A cell that begins like a formula is read by a spreadsheet as one; the leading quote keeps it text. Every cell is
+ * enclosed, because a spreadsheet that splits on semicolons would otherwise start a new cell inside one. */
 export function csvCell(value: unknown) {
   const text = value === null || value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value);
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  const safe = /^\s*[=+\-@]|^[\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
 }
 
 export const csvColumns = ['Time (UTC)', 'Actor type', 'Actor', 'Actor name', 'Action', 'Object type', 'Object', 'Detail'] as const;
