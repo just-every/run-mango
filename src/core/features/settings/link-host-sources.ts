@@ -28,8 +28,11 @@ export async function derivedHostSources(platform:Pick<Platform,'config'|'databa
  const woo=await db.prepare('SELECT id,url FROM woocommerce_connection WHERE slot=1').first<{id:string;url:string}>();
  if(woo){const host=urlHost(woo.url);if(host)rows.push({host,source:'WooCommerce storefront',sourceId:'woocommerce:'+woo.id});
   const sourceId='woocommerce:'+woo.id+':catalog',prefix=`woocommerce:${woo.id}:product:`;
-  const products=(await db.prepare("SELECT DISTINCT json_extract(payload,'$.url') url FROM source_records WHERE provider=? AND source_type='product' AND substr(provider_source_id,1,length(?))=?").bind('woocommerce:'+woo.id,prefix,prefix).all<{url:string}>()).results;
-  const hosts=[...new Set(products.map(product=>urlHost(product.url)).filter((host):host is string=>Boolean(host)))];
+  // Every request asks for these hosts, so the products are read only when they change.
+  const hosts=refreshCatalog
+   ?[...new Set((await db.prepare("SELECT DISTINCT json_extract(payload,'$.url') url FROM source_records WHERE provider=? AND source_type='product' AND substr(provider_source_id,1,length(?))=?").bind('woocommerce:'+woo.id,prefix,prefix).all<{url:string}>()).results
+     .map(product=>urlHost(product.url)).filter((host):host is string=>Boolean(host)))]
+   :(await db.prepare('SELECT host FROM link_host_sources WHERE source_id=?').bind(sourceId).all<{host:string}>()).results.map(row=>row.host);
   for(const host of hosts)rows.push({host,source:'WooCommerce catalog',sourceId});
  }
  return [...new Map(rows.map(row=>[row.host+'|'+row.sourceId,row])).values()];
