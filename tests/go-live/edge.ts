@@ -106,7 +106,7 @@ export async function providerEdge(options:{incumbent?:(url:URL,request:Incoming
     if(linked && request.method==='HEAD') {response.writeHead(linked.status ?? (linked.location ? 302 : 200), linked.location ? {Location:linked.location} : {});response.end();return;}
     if(original.hostname==='mango-test.myshopify.com' && options.commerce) {
       if(original.pathname.startsWith('/products/')) {response.writeHead(200,{'Content-Type':'text/html'});return response.end('<p>Product</p>');}
-      return json(response,200,options.commerce(JSON.parse(await body(request))));
+      return json(response,200,await options.commerce(JSON.parse(await body(request))));
     }
     if (original.hostname === 'links.example.test' && request.method === 'HEAD') {response.writeHead(domainSetup.trackingHttps ? 200 : 503); response.end(); return;}
     if (original.hostname === 'cloudflare-dns.com' && original.searchParams.get('name') === 'links.example.test') return json(response, 200, {Status:0, Answer:[{name:'links.example.test', type:5, TTL:300, data:domainSetup.trackingCname ? 'mango.example.test.' : 'other.example.test.'}]});

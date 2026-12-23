@@ -17,7 +17,14 @@ export async function deliveryCatalog(platform:Platform,revision:LinkCheckInput[
   return {renderings};
 }
 
+// A letter is read from the shop one call after another. The person who decides never waits longer than this for all of them.
+const shownWithinMs=8000;
 /** The same reading for a person who only looks. It checks the products' own links and pictures and leaves the other
- * links of the letter alone, which the approval checks inspect. */
-export const shownDeliveryCatalog=(platform:Platform,emailBody:string)=>deliveryCatalog(platform,
-  {emailBody:catalogBlocks(emailBody).map(block=>catalogBlockContent(block.state)).join(''),emailText:'',smsBody:''},new Date());
+ * links of the letter alone, which the approval checks inspect. A shop that is too slow counts as one that does not answer. */
+export async function shownDeliveryCatalog(platform:Platform,emailBody:string):Promise<CatalogReading> {
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const late=new Promise<CatalogReading>(resolve=>{timer=setTimeout(()=>resolve({renderings:{},skipped:'catalog-unavailable'}),shownWithinMs);});
+  try{return await Promise.race([late,deliveryCatalog(platform,
+    {emailBody:catalogBlocks(emailBody).map(block=>catalogBlockContent(block.state)).join(''),emailText:'',smsBody:''},new Date())]);}
+  finally{clearTimeout(timer);}
+}

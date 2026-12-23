@@ -91,6 +91,7 @@ async function readAndSend(page: Page, info: TestInfo) {
     expect(sent).not.toMatch(/Note for you|synthetic-mango-16[45]/)
 
     const skipped = await held(`<p>Only these.</p>${block([164], 'skip')}`)
+    const long = await held(`<p>All of these.</p>${block([160, 161, 162])}${block([161, 162, 160])}`)
     await open(skipped.id)
     await expect(page.locator('[data-letter-stop]')).toContainText('no reader gets this letter')
     shop.fail()
@@ -98,5 +99,11 @@ async function readAndSend(page: Page, info: TestInfo) {
     await expect(silent.locator('body')).toContainText('Mango could not read them from your shop just now')
     await expect(page.locator('[data-letter-stop]')).toContainText('Mango could not read your shop just now')
     await page.screenshot({ path: info.outputPath('letter-shop-silent.png'), fullPage: true })
+    // Nor does a shop that answers too slowly keep the owner from deciding.
+    shop.slow(5000)
+    const opened = Date.now()
+    await open(long.id)
+    expect(Date.now() - opened).toBeLessThan(20000)
+    await expect(page.locator('[data-letter-stop]')).toContainText('Mango could not read your shop just now')
   }, { shop })
 }

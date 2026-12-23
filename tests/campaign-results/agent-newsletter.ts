@@ -26,7 +26,7 @@ export async function independentSteps(steps: [string, () => Promise<void>][]) {
 }
 
 export async function newsletter(readers: string[], journey, { shop, ...installation }: { shop?: ReturnType<typeof chosenCatalogEdge>; [option: string]: unknown } = {}) {
-  const edge = await providerEdge(shop && { commerce: request => shop.commerce(request), links: shop.links })
+  const edge = await providerEdge(shop && { commerce: async request => { if (shop.delay()) await wait(shop.delay()); return shop.commerce(request) }, links: shop.links })
   let site
   try {
     const signer = eventSigner()
