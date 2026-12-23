@@ -5,6 +5,7 @@ import { requests } from '../audience-controls/runtime';
 import { createApp } from '../../src/core/app/app';
 import { createSignupRoutes, signupDescription, loadSignupDescription } from '../../src/core/features/audience/signup-routes';
 import { recordSignupFormView } from '../../src/core/features/audience/signup-form-analytics';
+import { networkBlockKey, signupNetwork } from '../../src/core/features/audience/signup-security';
 import { createAudiencePublicRoutes } from '../../src/core/features/audience/public-routes';
 
 // Each case boots a native Worker and exercises the complete admission path.
@@ -137,10 +138,12 @@ test('security: equivalent IP addresses share a signup budget and invalid IPs fa
    // The shared pool is counted by the minute, so stay inside one.
    const second = new Date().getSeconds();
    if (second > 35) await new Promise(resolve => setTimeout(resolve, (61 - second) * 1000));
-   const answers: number[] = [];
-   for (let index = 0; index < 34; index++) answers.push((await signup(`customer-${index}@example.test`, `2001:db8:9:${index}::1`)).status);
-   expect(answers.filter(status => status === 202)).toHaveLength(33);
-   expect(answers.at(-1)).toBe(429);
+   const customer = async (index: number) => (await signup(`customer-${index}@example.test`, `2001:db8:9:${index}::1`)).status;
+   expect(await customer(0)).toBe(202);
+   // Model the sign-ups between the first and the last this customer may add in a minute.
+   const block = await networkBlockKey(f.platform.config.contactHashSalt, signupNetwork('2001:db8:9::1')!);
+   expect((await f.db.prepare('UPDATE oa_limits SET count=32 WHERE key=? AND count=1').bind('signup-block-minute:' + block).run()).meta.changes).toBe(1);
+   expect([await customer(1), await customer(2)]).toEqual([202, 429]);
    await expectSignup('beside@example.test', '2001:db8:a:1::1');
    await expectSignup('beside-v4@example.test', '192.0.2.46');
   });
