@@ -247,6 +247,13 @@
       "clauses": ["CONT-006", "CONT-027", "SURFACE-007"]
     },
     {
+      "name": "mango.outside.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["CONT-004", "CONT-006", "SURFACE-007", "SURFACE-009"]
+    },
+    {
       "name": "mango.subscribers.stop_all",
       "scope": "subscribers:write",
       "readOnly": false,
@@ -527,6 +534,12 @@
       "tool": "mango.subscribers.stops",
       "args": { "emails": ["asking@example.test", "leaving@example.test"] },
       "expect": [{ "class": "sensitive", "facts": { "measure": 2, "kind": "reader_stops" } }]
+    },
+    {
+      "id": "outside-events",
+      "tool": "mango.outside.list",
+      "args": { "since": "2026-01-01T00:00:00Z" },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
       "id": "reader-stop-all",

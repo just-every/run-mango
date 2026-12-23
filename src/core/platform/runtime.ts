@@ -68,6 +68,7 @@ export function compose(environment: AppBindings, config: AppConfig, adapters: P
   const { RER_OWNER_CLAIM_ISSUER: issuer, RER_OWNER_CLAIM_INSTALLATION_ID: id, RER_OWNER_CLAIM_PUBLIC_KEYS: keys } = environment;
   return {
     agentInstallation: issuer && id && keys ? {issuer, id, origin: config.publicBaseUrl.origin} : undefined,
+    businessTrust: origin => issuer && id && keys ? {issuer, installationId: id, appOrigin: origin, publicKeys: JSON.parse(keys)} : null,
     database: createDatabase(environment.DB),
     config,
     ...adapters,

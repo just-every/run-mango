@@ -45,6 +45,7 @@ export function createOperatorRoutes(service: AuthService, _options: { secureCoo
       if (context.req.param('id') === context.get('operator').id) {
         const result = await service.signOut(new Request(context.req.raw, { method: 'POST' }));
         context.header('Set-Cookie', result.cookie);
+        if (result.proofCookie) context.header('Set-Cookie', result.proofCookie, { append: true });
       }
       return context.body(null, 204);
     }
@@ -52,7 +53,9 @@ export function createOperatorRoutes(service: AuthService, _options: { secureCoo
   });
   routes.post('/auth/signout', async context => {
     const result = await service.signOut(context.req.raw);
-    context.header('Set-Cookie', result.cookie); return context.body(null, 204);
+    context.header('Set-Cookie', result.cookie);
+    if (result.proofCookie) context.header('Set-Cookie', result.proofCookie, { append: true });
+    return context.body(null, 204);
   });
   return routes;
 }

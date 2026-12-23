@@ -8,6 +8,7 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { createOperatorAuth, createAuthHandler, AuthError, securityHeaders, type AuthOptions, type Operator } from '@/vendor/base/operator-auth/index.mjs';
 // @ts-expect-error Base's shared wire parser is portable ESM without declarations.
 import { readInput, readParameters } from '@/vendor/base/operator-auth/input.mjs';
+import { businessOpenProof } from '@/vendor/base/owner-claim/business-open.mjs';
 import { createBaseMailSender } from '@/core/platform/adapters/base-mail';
 import { runtimeDeploymentHealth } from '@/core/platform/deployment-identity';
 import { renderMessagePage } from '@/core/features/site/message-page';
@@ -51,7 +52,7 @@ async function requestNativeMagicLink(auth: ReturnType<typeof createOperatorAuth
 }
 
 /** Product projection and policy only. Base owns credentials, sessions, limits and transactions. */
-export function createAuthService(repository: ReturnType<typeof createAuthRepository>, platform: Pick<Platform, 'config' | 'mailer'>) {
+export function createAuthService(repository: ReturnType<typeof createAuthRepository>, platform: Pick<Platform, 'config' | 'mailer' | 'businessTrust'>) {
   const { config } = platform;
   const local = config.local === true;
   const db = repository.database.$client;
@@ -87,7 +88,10 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     db, config: authConfig(request), mailSender: mailSender(), mailProofDeployment: mailProofBindings(deployment),
   }));
   function authOptions(request: Request, deployment?: AppBindings): AuthOptions {
-    return { db, config: authConfig(request, deployment), mailSender: mailSender(),
+    const settings = authConfig(request, deployment), trust = platform.businessTrust?.(settings.origin);
+    return { db, config: settings, mailSender: mailSender(),
+      // The owner who opens Mango from the Business can answer an agent at once, without mail.
+      ...(trust ? { businessOpenProof: businessOpenProof({ db, trust }) } : {}),
       clientIp: req => local ? new URL(req.url).hostname : req.headers.get('CF-Connecting-IP') ?? '',
       rolePolicy: async ({ actor, action, target, role }) => {
         const profile = await project(actor);
@@ -106,6 +110,15 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     };
   }
   const core = (request: Request) => createOperatorAuth(authOptions(request));
+  /** A new session projects its operator into Mango's own profile before the first page. */
+  async function entered(auth: ReturnType<typeof createOperatorAuth>, request: Request, response: Response | null) {
+    if (response?.status === 303 && response.headers.has('Set-Cookie')) {
+      const cookie = response.headers.getSetCookie()[0].split(';')[0];
+      const session = await auth.getSession(new Request(request.url, { headers: { Host: new URL(request.url).host, Cookie: cookie } }));
+      if (session) await project(session.operator);
+    }
+    return response;
+  }
   // The owner key (Base): the signed-in owner makes it at /auth/owner-key and signs in with it at /auth/owner-key/signin,
   // with mail off and no rer signin link. It completes through the same one-time grant /auth/owner-signin consumes.
   async function ownerKeyResponse(request: Request) {
@@ -154,6 +167,12 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
         if (local && normalized.method === 'POST' && normalized.headers.get('Content-Type')?.split(';')[0] === 'application/json') {
           return createAuthHandler(core(normalized))(normalized);
         }
+        // The page of an Open from the Business posts here without a token of rer signin.
+        if (normalized.method === 'POST' && !new URL(normalized.url).search
+          && normalized.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/x-www-form-urlencoded') {
+          const response = await createAuthHandler(core(normalized))(normalized);
+          return entered(core(normalized), normalized, response);
+        }
         return ownerSignin(normalized, db, authConfig(normalized));
       }
       if (pathname === OWNER_KEY_PATH || pathname === OWNER_KEY_SIGNIN_PATH) return (await ownerKeyResponse(normalized))!;
@@ -166,7 +185,10 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
           ? await createVerifiedAuthHandler(createVerifiedOperatorAuth(authOptions(normalized, deployment)))(normalized)
           : await createAuthHandler(auth)(normalized);
       if (pathname === '/auth/signout' && request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded') && response?.status === 204) {
-        return new Response(null, {status: 303, headers: {...Object.fromEntries(response.headers), Location: '/signin'}});
+        // Headers keeps both cookies: the session and what an Open from the Business left here.
+        const headers = new Headers(response.headers);
+        headers.set('Location', '/signin');
+        return new Response(null, {status: 303, headers});
       }
       if (nativeMagicLink && response) {
         const ok = response.status === 202;
@@ -183,12 +205,12 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
         answer.set('Content-Type', 'text/html; charset=utf-8');
         return new Response(html, {status: response.status, headers: answer});
       }
-      if (response?.status === 303 && response.headers.has('Set-Cookie')) {
-        const cookie = response.headers.get('Set-Cookie')!.split(';')[0];
-        const session = await auth.getSession(new Request(normalized.url, { headers: { Host: new URL(normalized.url).host, Cookie: cookie } }));
-        if (session) await project(session.operator);
-      }
-      return response;
+      return entered(auth, normalized, response);
+    },
+    /** Whether this session shows that its person is there. A claim, rer signin or the owner key shows only who holds the deployment. */
+    async provesPerson(request: Request) {
+      const normalized = normalize(request);
+      return await core(normalized).provesPerson?.(normalized) ?? false;
     },
     async authenticate(request: Request) {
       const normalized = normalize(request);
