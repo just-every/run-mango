@@ -123,7 +123,8 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
         if (optOuts) { row.optOuts = optOuts; row.status = optOutStatus(optOuts); values.source_status = row.status; }
         else {
           if(file.preset==='mango' && values.ledger_json)row.ledger=JSON.parse(values.ledger_json);
-          row.email = canonicalEmail(values.email) ?? '';
+          // Copied from a mail program, an address can stand in angle brackets. It is the same address, with the same stop.
+          row.email = canonicalEmail(values.email?.replace(/^\s*<(?:mailto:)?([^<>]+)>\s*$/iu, '$1')) ?? '';
           // Mailchimp's phone field is whatever people typed. One that is not E.164 stays a profile field.
           const typedPhone = isMailchimpPreset(file.preset) && !/^\s*\+[1-9]\d{7,14}\s*$/.test(values.phone ?? '');
           if (typedPhone && /^\s*\+/.test(values.phone ?? '')) row.warnings.push('This phone number could not be read as an international number; it stays a profile field only.');
