@@ -1044,7 +1044,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c3f9c28fe53ccaf8d0682d4f607697a034ae6e0d5c41117482aec2b9e080a232",
+      "sha256": "184f4c1173ab8c4bf6b16b31e460d2296498af7ef3c7fefde8af5e25e2ba9792",
       "executable": false
     },
     "DEMO.md": {
@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "docs/approval-and-sending.md": {
-      "sha256": "9e2ec7c5bcd5699d464f91feeb36af3f6a8e9e66b02c4680203ec04935b3eecd",
+      "sha256": "2b93696a42a63211e76c076768f05fcce59c357be97282d18e578e3662526686",
       "executable": false
     },
     "docs/backup-and-export.md": {
@@ -1088,7 +1088,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "17363d014f8ad24c9c43da91d2c2c85dac90f501cd22f2c14d813c7976fa79a1",
+      "sha256": "e90c670ceeb8428f124c7e768a51267109ce6c82bfec4654b61e467ecf463cb7",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -1112,11 +1112,11 @@
       "executable": false
     },
     "docs/contract/mechanism.md": {
-      "sha256": "8c2cde7d32b0653600e8d99424e76d5ee477ba5e7a93525677f747120cd6668b",
+      "sha256": "938bc1667da113d72facb49b97d5ff81493535bc010acdc6341fa0dcf08c0e4f",
       "executable": false
     },
     "docs/delivery-reports.md": {
-      "sha256": "41439efdf80b581d76b4e8c4c7cf6a7fe0bfb15f34138620507383810cd8c815",
+      "sha256": "dd0ed3d29583ae0b5ba4d643f2b30bf11d403608329d6037fe9e2dc1247cd6c0",
       "executable": false
     },
     "docs/first-newsletter.md": {
@@ -1144,7 +1144,7 @@
       "executable": false
     },
     "docs/introduction.md": {
-      "sha256": "cb29a8a8322c91028689c8047f703db28bd3c10e98c589ed5e910a0741db7648",
+      "sha256": "65b8eaf42dbe21ada859344b80eedf98e60762db899ed7e067d0cb1299c7294c",
       "executable": false
     },
     "docs/moving-in.md": {
@@ -6168,7 +6168,7 @@
       "executable": false
     },
     "src/core/features/landing/copy.ts": {
-      "sha256": "85ac9c65b9895607f8815f0fca7114b23d8098a15ba1a65a71507c89e60a7ce4",
+      "sha256": "e1ec68ca2346994ee1e914e8ef46e59a5b8cf32f3728ff1ca53f820f84c27eae",
       "executable": false
     },
     "src/core/features/landing/drawings/AccountArt.tsx": {
@@ -6180,7 +6180,7 @@
       "executable": false
     },
     "src/core/features/landing/drawings/ConsentArt.tsx": {
-      "sha256": "c32fb6617dc1adff95f575e5930c6e4de17eeed25cdb70caa8a9477267f56fd4",
+      "sha256": "4002de9c06317ccc48c1b26419c2ac830b3af7cb55e46965649b7ba7b87858d5",
       "executable": false
     },
     "src/core/features/landing/drawings/decor/Arrow.tsx": {
@@ -6188,15 +6188,15 @@
       "executable": false
     },
     "src/core/features/landing/drawings/glyphs.tsx": {
-      "sha256": "f7b6e428fced7b09defdbc656e0bc997c3f942eb1c7c6f4b27f7779b3156fbc4",
+      "sha256": "f1e147e393b999578c6412e9e8f8c1934d428792b2a3cc5986a290d222a6b32c",
       "executable": false
     },
     "src/core/features/landing/drawings/hero/HeroArt.tsx": {
-      "sha256": "97631051dc5c3b0045764ee0fd932a5ca7e2aefcdf918c63291b43cf67aab449",
+      "sha256": "e9cf0d429d7d54a363d13c8ac5e1ccac25b2e90a4db8a5e6e279028798ed181c",
       "executable": false
     },
     "src/core/features/landing/drawings/hero/HeroCards.tsx": {
-      "sha256": "530e0446ca5334dfc1e817d651764af46a8151abca4c8af39bab8755c9a2162b",
+      "sha256": "1fd70321186a80ef31006e89eb6d9d298581bc9832fb44faef6d2cc8a9bbe4a8",
       "executable": false
     },
     "src/core/features/landing/drawings/mail/SealedEnvelope.tsx": {
@@ -6204,19 +6204,19 @@
       "executable": false
     },
     "src/core/features/landing/drawings/ReportArt.tsx": {
-      "sha256": "5233f5c141b3ab5b87f4cd0b78dafaf9c9865e82b4d5390b2604c8399748abf5",
+      "sha256": "6a21a127e250f49ddfa182655374edcd7e0d981c7f4c8f3bbbe726666365059b",
       "executable": false
     },
     "src/core/features/landing/drawings/sample.ts": {
-      "sha256": "d0292741a09728c3d49dcbf0b34908ed49be32943e82439228132edf576da1db",
+      "sha256": "8f14bc971204514e22efdc0e280d75d2886251e9394a13aee85573d917db1720",
       "executable": false
     },
     "src/core/features/landing/drawings/steps/StepArt.tsx": {
-      "sha256": "26e6bca5c26a68fdcb43ccd62e6835ff8dbf82b39cac8c81955c533594e760b5",
+      "sha256": "aae1ba62a44425ed9068c39cb7292bbf727882d69b2df884123a5f7af0a3e3c9",
       "executable": false
     },
     "src/core/features/landing/drawings/TimetableArt.tsx": {
-      "sha256": "bcba698f3ddf130b173f1e82baf6d2f05130188aa0d64511d95b4d7c5582d4ff",
+      "sha256": "318d3cddfb38e344d5a518e191f3b024697a19f0a71e024f9592b4a137c879bb",
       "executable": false
     },
     "src/core/features/landing/icons/Icon.tsx": {
@@ -6224,7 +6224,7 @@
       "executable": false
     },
     "src/core/features/landing/icons/iconPaths.ts": {
-      "sha256": "2fb9d7d579ad75368f5caecb19a1aed4cfda1caf0d228c14f998fdd06f12e2a0",
+      "sha256": "f9576831ab5f7e89312b8b6acfcadb5b7a20710c08dc4947767a087bb417a743",
       "executable": false
     },
     "src/core/features/landing/Landing.tsx": {
@@ -6248,15 +6248,15 @@
       "executable": false
     },
     "src/core/features/landing/sections/Closing.tsx": {
-      "sha256": "91096fdd79e95acd45ae012364c22d6c67d967dc32e3602dfecc70021606268e",
+      "sha256": "4c923a51d127ee1d7e2734d9d4c0c6623e6d751de522e9a1767e8412d10ff5b5",
       "executable": false
     },
     "src/core/features/landing/sections/Hero.tsx": {
-      "sha256": "9d3eedc93e5cff4144d574c12baab9c297544849b7e9593ed1f49050cc22db37",
+      "sha256": "7edda90e6867de8f964c7ede088db4fe5bf953798d6d4474ed53d549980f8f8b",
       "executable": false
     },
     "src/core/features/landing/sections/How.tsx": {
-      "sha256": "ee4079c76cba431074971384ba9bd12f828d1019d4d498ca1e1db2d18b98c8b1",
+      "sha256": "35492bdb04be3c16414dd9ccbe2695514b1f467d946d6c268ede74ca2695b0ef",
       "executable": false
     },
     "src/core/features/landing/styles/art-consent-approval-tall.css": {
@@ -6264,11 +6264,11 @@
       "executable": false
     },
     "src/core/features/landing/styles/art-consent-approval.css": {
-      "sha256": "a5413226e7f27c0c3d0d31cb2633e148d55af4ce14700c6e3d3a6cb3e4e55742",
+      "sha256": "1b2bcae196f4265709c9a11ab323dc23c69ea55ef67ff334025d5d8b521546c6",
       "executable": false
     },
     "src/core/features/landing/styles/art-schedule-delivery-own.css": {
-      "sha256": "08675ea92b6a1c09f33a44e5bf95037d6f40daf6f66cb6a45b4a414aee03deb9",
+      "sha256": "5be8d7f11a1874b2c25151280f305c1d2fad53e00095f57ab9b5d0b4f85b1161",
       "executable": false
     },
     "src/core/features/landing/styles/bands.css": {
@@ -6284,15 +6284,15 @@
       "executable": false
     },
     "src/core/features/landing/styles/hero-art.css": {
-      "sha256": "cf332848d4d2d4e825b3c30fd379bddacfc086f4b14b9b6645c66885b03658a8",
+      "sha256": "a05e1ae16040f11633905c52dd452644f675304154ef57568dc6a58e86fd938b",
       "executable": false
     },
     "src/core/features/landing/styles/hero-phone.css": {
-      "sha256": "2d54f5db0ad6a0619b6d43beb829d66f5fe0d156b11b96f07b091cc7ed914319",
+      "sha256": "fbf6ad2106f938964da06f16902aa98003b2f3e31f5a9e1bc4a3d258ca7e6f03",
       "executable": false
     },
     "src/core/features/landing/styles/hero.css": {
-      "sha256": "26cdd2edefd065557ff892f4187ed05ffc95a817c3adbf203b780d989839eadc",
+      "sha256": "14dc3b197e4d8e3d64ef2c8404ba2436b1b2fb303a63fd21c16bac364dda35fb",
       "executable": false
     },
     "src/core/features/landing/styles/how.css": {
@@ -6308,7 +6308,7 @@
       "executable": false
     },
     "src/core/features/landing/styles/motion.css": {
-      "sha256": "dead29126130a62e2a76d9ea5410d2b20a2ff4af0f1fccabf5dca7fbcbd1e98b",
+      "sha256": "298cca5fa9df13c5f010d91176004b1cd50ef198c6fc9acbdba3996046be3a1a",
       "executable": false
     },
     "src/core/features/landing/styles/responsive.css": {
@@ -6320,7 +6320,7 @@
       "executable": false
     },
     "src/core/features/landing/styles/steps.css": {
-      "sha256": "58b49296d949bb8e3ce1c36a520cf6aeaf647a9dbe3e06e47bdadac7175ce3c1",
+      "sha256": "1aa0ac3192ea55c3963a6097f7d5ebcaca180992bf57f550f7b13106827de94d",
       "executable": false
     },
     "src/core/features/lifecycle/advisory-acknowledgements.ts": {
@@ -6980,7 +6980,7 @@
       "executable": false
     },
     "src/core/features/site/copy.ts": {
-      "sha256": "abfe67ec148cfe6e9a01f83b056a2b4261be1c8a7c7a8a3085235bcb8c80ab21",
+      "sha256": "486df35349c3de4919c1ef7be2a84016ea07050fd9c910a4620380af7eb6327f",
       "executable": false
     },
     "src/core/features/site/drawings/Art.tsx": {
@@ -7040,7 +7040,7 @@
       "executable": false
     },
     "src/core/features/site/SiteFooter.tsx": {
-      "sha256": "7652aea276b0058e9d6b0715b6f8b4b1bd6c00916ec536ca45d3bba737eec215",
+      "sha256": "41950f7a7de6899e0e1c950596aa2f537c8f8d019ac44c116044ed90fa44cf93",
       "executable": false
     },
     "src/core/features/site/SiteHeader.tsx": {
@@ -7728,7 +7728,7 @@
       "executable": false
     },
     "src/site/run.ts": {
-      "sha256": "5a6fe6b9f1debed540b7263ef6f280ca1b1d314dabf8a935e3a9c7e8edce8064",
+      "sha256": "0ebb427239bcc9aecd442e077e68920631aee4e5f9ad223cf8aaaa2f0ef719e7",
       "executable": false
     },
     "src/vendor/base/agent-access-revocation/index.ts": {
