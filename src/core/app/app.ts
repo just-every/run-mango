@@ -316,7 +316,8 @@ export function createApp(
       && !['/health', '/api/operator', '/api/auth/magic-link', '/api/auth/signout'].includes(path)) {
       return context.json({ error: 'restore_in_progress' }, 503);
     }
-    if(!path.startsWith('/api/')&&!path.startsWith('/auth/')&&!path.startsWith('/app')&&!['/health','/signin','/__dev/key'].includes(path)
+    // A STOP text is read by its own route, which takes it during a deletion and refuses every other text.
+    if(!path.startsWith('/api/')&&!path.startsWith('/auth/')&&!path.startsWith('/app')&&!['/health','/signin','/__dev/key','/webhooks/sms/mobile-message'].includes(path)
       &&!runsBesideErasure()&&!archiveRead(context.req.method,path)&&await pendingErasure(environment.DB))return erasureInProgress(context);
     await next();
   });
