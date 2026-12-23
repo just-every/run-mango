@@ -53,7 +53,8 @@ export async function scanObject(buckets:Record<string,BlobStore>,encoded:string
  const object=await bucket.get(key,scan.size?{range:{offset:begin,length:pageBytes+offset-begin}}:undefined);
  if(!object)throw new Error('An object disappeared during erasure inventory.');
  if(object.etag!==scan.etag)throw new Error('An object changed during erasure inventory.');
- const body='body' in object&&object.body?new TextDecoder().decode(await object.arrayBuffer()):'';
+ // Asking for `body` would use it up where the bucket is reached through a local proxy.
+ const body='arrayBuffer' in object?new TextDecoder().decode(await object.arrayBuffer()):'';
  const found=keyNamesIdentity(key,scope)||containsLiteral({key,metadata:object.customMetadata,http:object.httpMetadata},scope)||personalText(body,scope);
  scan.offset=offset+pageBytes;
  if(found||scan.offset>=(scan.size??0)){

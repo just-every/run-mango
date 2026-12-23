@@ -1,0 +1,121 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runnerImport } from 'vite';
+import { refuse, RerError } from '@runeditrun/rer/errors';
+import { sha256 } from '../../src/vendor/base/portability/index.mjs';
+import { mergeJournal } from '../../src/vendor/base/portability/journal.mjs';
+import { archiveRecords } from './transfer-archive.mjs';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const stopped = ['unsubscribed', 'suppressed'];
+const wanted = ['contacts', 'contact_email_addresses', 'contact_phones', 'contact_merges', 'lifecycle_audit_entries',
+  'audience_portable_hashes', 'surviving_opt_outs', 'reader_stops', 'contact_suppressions', 'subscriber_topic_opt_outs', 'subscriber_preferences'];
+
+/** Reads and authenticates a whole archive, keeping only the rows that say who left, stopped or was blocked. */
+async function decisions(path) {
+  const rows = Object.fromEntries(wanted.map(name => [name, []]));
+  let manifest;
+  for await (const record of archiveRecords(path)) {
+    if (record.kind === 'manifest') manifest = record;
+    else if (record.kind === 'part') for (const item of record.items) if (item.kind === 'row') rows[item.table]?.push(item.row);
+  }
+  return { manifest, rows };
+}
+const erasures = rows => rows.lifecycle_audit_entries.filter(row => row.entity_type === 'contact' && row.action === 'erased').map(row => row.id);
+
+/** What a later backup of the same installation decided after this one was made. Refuses before anything is written. */
+export async function laterDecisions(path, journal, policy) {
+  const [before, after] = await Promise.all([decisions(path), decisions(journal)]);
+  if (after.manifest.sourceIdentity !== before.manifest.sourceIdentity || after.manifest.product !== before.manifest.product)
+    throw refuse('--journal needs a later backup of the same installation. This one comes from another. Nothing was restored.');
+  if (after.manifest.epoch < before.manifest.epoch || !(after.manifest.exportedAt > before.manifest.exportedAt))
+    throw refuse(`--journal needs a backup made after the one you restore. This one is from ${after.manifest.exportedAt}, the other from ${before.manifest.exportedAt}. Nothing was restored.`);
+  // Stops are kept under this installation's private salt: with another one they would match nobody.
+  const authority = await sha256(await policy.extraPayloads['mango-private-authority'].produce());
+  if (after.manifest.payloads.find(entry => entry.name === 'mango-private-authority')?.sha256 !== authority)
+    throw refuse('The --journal backup was made with other private settings than this .dev.vars. Nothing was restored.');
+  const kept = new Set([...after.rows.contacts.map(row => row.id), ...after.rows.contact_merges.map(row => row.merged_contact_id)]);
+  const deleted = before.rows.contacts.map(row => row.id).filter(id => !kept.has(id));
+  const known = new Set(erasures(before.rows)), recorded = erasures(after.rows).filter(id => !known.has(id)).length;
+  // Contacts leave only by deletion, which is always recorded. Never repeat a loss as if it were one.
+  if (deleted.length > recorded)
+    throw refuse(`The --journal backup lacks ${deleted.length} contacts of the backup you restore, but records only ${recorded} deletions since. It may have lost contacts itself. Choose another later backup. Nothing was restored.`);
+  return { deleted, rows: after.rows, manifest: after.manifest };
+}
+
+const quote = name => `"${name}"`;
+async function writeAll(db, statements) {
+  for (let index = 0; index < statements.length; index += 50) await db.batch(statements.slice(index, index + 50));
+}
+
+/** Everyone who stopped or was blocked by the later backup is stopped here too. Nobody becomes reachable again. */
+async function carryStops(db, rows) {
+  const { results } = await db.prepare('SELECT id FROM contacts').all();
+  const present = new Set(results.map(row => row.id));
+  const insert = async (table, values, conflict = '') => {
+    const columns = (await db.prepare(`PRAGMA table_info(${quote(table)})`).all()).results.map(column => column.name);
+    return values.map(row => {
+      const names = columns.filter(name => Object.hasOwn(row, name));
+      return db.prepare(`INSERT ${conflict ? '' : 'OR IGNORE '}INTO ${quote(table)} (${names.map(quote).join(',')}) VALUES (${names.map(() => '?').join(',')}) ${conflict}`)
+        .bind(...names.map(name => row[name]));
+    });
+  };
+  const known = row => present.has(row.contact_id);
+  const statements = [
+    ...await insert('audience_portable_hashes', rows.audience_portable_hashes),
+    ...await insert('surviving_opt_outs', rows.surviving_opt_outs),
+    ...await insert('reader_stops', rows.reader_stops),
+    ...await insert('contact_suppressions', rows.contact_suppressions.map(row => known(row) ? row : { ...row, contact_id: null })),
+    ...await insert('subscriber_topic_opt_outs', rows.subscriber_topic_opt_outs.filter(known)),
+    ...await insert('subscriber_preferences', rows.subscriber_preferences.filter(known),
+      `ON CONFLICT(contact_id) DO UPDATE SET email_interval_days=excluded.email_interval_days,paused_until=excluded.paused_until,
+        revision=excluded.revision,updated_at=excluded.updated_at WHERE excluded.updated_at>subscriber_preferences.updated_at`),
+  ];
+  // The contact page dates a status by the row's last change.
+  const changed = 'updated_at=max(updated_at,coalesce(?2,updated_at))';
+  const profile = (channel, where) => `UPDATE contacts SET ${channel}_status=?1,${channel}_status_at=?2,${changed} WHERE ${where} AND ${channel}_status NOT IN ('suppressed',?1)`;
+  const channels = [['email', 'contact_email_addresses', 'email'], ['sms', 'contact_phones', 'phone_e164']];
+  for (const [channel, table, address] of channels) {
+    for (const row of rows[table]) if (stopped.includes(row.channel_status)) statements.push(
+      db.prepare(profile(channel, `id=(SELECT contact_id FROM ${table} WHERE ${address}=?3)`)).bind(row.channel_status, row.channel_status_at, row[address]),
+      db.prepare(`UPDATE ${table} SET channel_status=?1,channel_status_at=?2,${changed} WHERE ${address}=?3 AND channel_status NOT IN ('suppressed',?1)`)
+        .bind(row.channel_status, row.channel_status_at, row[address]));
+    for (const row of rows.contacts) if (stopped.includes(row[`${channel}_status`])) statements.push(
+      db.prepare(profile(channel, 'id=?3')).bind(row[`${channel}_status`], row[`${channel}_status_at`], row.id));
+  }
+  await writeAll(db, statements);
+}
+
+/** Repeats the later deletions with Mango's own contact deletion. Returns the contacts it could not delete. */
+async function repeatDeletions(db, bucket, salt, deleted, report) {
+  if (!deleted.length) return [];
+  const { module } = await runnerImport(join(root, 'src/core/features/audience/erasure/service.ts'),
+    { root, configFile: false, logLevel: 'error', resolve: { alias: { '@': join(root, 'src') } } });
+  const service = module.createContactErasure(db, salt, { ASSETS_BUCKET: bucket });
+  // The operator who holds this local copy's files and keys asked for the restore.
+  const context = { destination: 'mango', authorization: { principalId: 'restore', predicate: () => ({ sql: '1=1', params: [] }) } };
+  const failed = [];
+  for (const [index, id] of deleted.entries()) {
+    report(`Deleting again: contact ${index + 1} of ${deleted.length}`);
+    let receipt;
+    try { receipt = await service.begin(id, context); }
+    catch (error) { if (!(error instanceof module.ErasureAmbiguousText)) throw error; failed.push(id); continue; }
+    while (receipt?.state === 'pending') receipt = await service.advance(receipt.reference, context);
+  }
+  return failed;
+}
+
+export async function applyLaterDecisions(db, bucket, salt, later, report) {
+  let failed;
+  try {
+    await carryStops(db, later.rows);
+    failed = await repeatDeletions(db, bucket, salt, later.deleted, report);
+    // From here on this copy refuses every backup older than the later one, as the source did.
+    const { epoch } = await db.prepare('SELECT epoch FROM rer_portability_state WHERE id=1').first();
+    await db.batch(mergeJournal(db, later.manifest, { epoch: Math.max(epoch, later.manifest.epoch) }));
+  } catch (error) {
+    report(`Later decisions stopped: ${error.message}`);
+    throw new RerError('restore_incomplete', 'The backup is in, but the later deletions and stops are not all applied. Do not use this copy. Start again in a new empty copy with the same two backups.', 1, { cause: error });
+  }
+  if (failed.length) throw new RerError('restore_incomplete', `The backup and the later stops are in, but ${failed.length} people deleted since are back, because another record holds their name or a note too short to remove safely. Open each contact in this copy, edit that record and delete the contact before you use the copy: ${failed.join(', ')}.`, 1);
+}

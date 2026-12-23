@@ -7,7 +7,7 @@ import {authorityRuntime} from './authority-runtime.mjs';
 import {nativeDatabase,seedAuthority} from './authority-data.mjs';
 
 test('[DATA-001] rer upgrades a retained backup, exports private local records and assets, refuses overwrite, restores into an empty installation and retains the backup after reset',async()=>{
-  test.setTimeout(600000);
+  test.setTimeout(900000);
   const runtime=await authorityRuntime();
   try {
     await restoreRetainedBackup(runtime);
@@ -16,7 +16,7 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
     const settings=await readFile(join(runtime.checkout,'.dev.vars'),'utf8');
     let db=await nativeDatabase(runtime.checkout);
     try {
-      db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at) VALUES('command-contact','contact@example.test','Retained contact','subscribed','non-subscribed',1,1)").run();
+      db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at) VALUES('command-contact','contact@example.test','Retained contact','subscribed','non-subscribed',1,1),('left-contact','left@example.test','Reader who leaves','subscribed','non-subscribed',1,1)").run();
       seedAuthority(db,variables.CONTACT_HASH_SALT,'archive');
       // What the first start of a copy set up with company answers leaves behind: no migration creates it.
       db.exec(`CREATE TABLE IF NOT EXISTS rer_first_run_rows (
@@ -74,6 +74,22 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
     } finally {db.close();}
     store=await proxy();
     try {const object=await store.env.ASSETS_BUCKET.get('command-original');expect(Array.from(new Uint8Array(await object.arrayBuffer()))).toEqual([0,1,7,128,255]);expect(object.customMetadata.purpose).toBe('roundtrip');}finally{await store.dispose();}
+    // After that backup one reader is deleted and another unsubscribes. Restoring it beside a later one keeps both decisions.
+    db=await nativeDatabase(runtime.checkout);
+    try {
+      db.exec(`DELETE FROM contacts WHERE id='left-contact';
+        INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)
+          VALUES('left','left','contact','receipt','erased','system','receipt','{}',2,2);
+        UPDATE contacts SET email_status='unsubscribed',email_status_at=3 WHERE id='command-contact'`);
+    } finally {db.close();}
+    await runtime.command(['export','--output','exports/later.jsonl']);
+    await runtime.command(['reset','--yes']);
+    await writeFile(join(runtime.checkout,'.dev.vars'),settings,{mode:0o600});
+    await runtime.command(['import','--input','exports/restored.jsonl','--journal','exports/later.jsonl','--yes']);
+    db=await nativeDatabase(runtime.checkout);
+    try {
+      expect(db.prepare("SELECT id,email_status FROM contacts WHERE id IN ('left-contact','command-contact')").all()).toEqual([{id:'command-contact',email_status:'unsubscribed'}]);
+    } finally {db.close();}
   } finally {await runtime.close();}
 });
 
