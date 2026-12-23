@@ -34,8 +34,9 @@ export function createSuppressionWriter(database: Database) {
       client.prepare(`INSERT INTO surviving_opt_outs (id, destination_hash, channel, reason, occurred_at, created_at, updated_at)
         SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guard}
         ON CONFLICT(destination_hash, channel, reason) DO UPDATE SET occurred_at = excluded.occurred_at,
-          updated_at = excluded.updated_at WHERE surviving_opt_outs.occurred_at <= excluded.occurred_at`)
-        .bind(`${id}_block`, destinationHash, channel, cause, time, time, time, ...guardValues),
+          updated_at = excluded.updated_at WHERE surviving_opt_outs.occurred_at < excluded.occurred_at`)
+        // Learned now, however long ago it happened, so a reader of new stops does not miss a late one.
+        .bind(`${id}_block`, destinationHash, channel, cause, time, time, Date.now(), ...guardValues),
       recordPortableHash(client, destinationHash, destination),
       client.prepare(`UPDATE ${addressTable} SET channel_status = 'suppressed',
         channel_status_at = MAX(COALESCE(channel_status_at, 0), ?), updated_at = MAX(updated_at, ?)

@@ -249,7 +249,8 @@ export function createAudienceService(
     const destinationHash = await hashDestination(normalized);
     await repository.upsertSurvivingOptOut({
       id: ulid(input.occurredAt.getTime()), destinationHash, channel: input.channel, reason: input.reason,
-      occurredAt: input.occurredAt, createdAt: input.occurredAt, updatedAt: input.occurredAt,
+      // Learned now, however long ago it was said, so a reader of new stops does not miss a late one.
+      occurredAt: input.occurredAt, createdAt: input.occurredAt, updatedAt: new Date(),
     }, normalized);
     if (contact) {
       await repository.setDestinationStatus(input.channel, normalized, 'unsubscribed', input.occurredAt);
