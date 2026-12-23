@@ -28,7 +28,9 @@ export function SettingsIncumbentRestrictions() {
       <div><strong>Audience {connection.audienceId} · {connection.dataCenter}</strong>
         <p>{connection.lastSuccessAt?`Last synchronized ${new Date(connection.lastSuccessAt).toLocaleString()}`:'Awaiting a successful synchronization.'}</p>
         {connection.lastError?<p role="alert">{connection.lastError} Sending waits for recovery.</p>:null}</div>
-      <Can permission="provider.connect"><button className="secondary-action" disabled={busy} onClick={()=>void act('/api/settings/incumbent-restrictions/'+connection.id,'DELETE')}>End parallel connection</button></Can>
+      <Can permission="provider.connect"><button className="secondary-action" disabled={busy} onClick={()=>void act('/api/settings/incumbent-restrictions/'+connection.id,'DELETE')}>End parallel connection</button>
+        {connection.lastError?<><p>If this Mailchimp account is closed or its key was revoked, you can end the connection without a last synchronization. Opt-outs made in Mailchimp since the last one stay unknown to Mango, and Mango’s own are no longer written back.</p>
+          <button className="secondary-action" disabled={busy} onClick={()=>void act('/api/settings/incumbent-restrictions/'+connection.id+'?withoutSync=true','DELETE')}>End without synchronizing</button></>:null}</Can>
     </li>)}</ul>
     {!status.data.connections.length?<p>No parallel audiences connected.</p>:<Can permission="provider.connect"><button className="secondary-action" disabled={busy} onClick={()=>void act('/api/settings/incumbent-restrictions/sync','POST')}>Synchronize restrictions</button></Can>}
     <Can permission="provider.connect"><form className="integration-create" onSubmit={event=>{event.preventDefault();void act('/api/settings/incumbent-restrictions','POST',{dataCenter,audienceId,apiKey,consent});}}>
