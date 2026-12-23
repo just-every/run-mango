@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 // Use the pinned rer conformance host, owner claim and signed Business protocol
 // with the built Worker. Only outbound network requests go to the loopback edge.
-export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false, handoffsPerMinute = 120, provider = 'sendgrid', movableClock = false } = {}) {
+export async function agentInstallation(edge, webhook, { ownerOnly = false, wrangler, challenge = false, handoffsPerMinute = 120, provider = 'sendgrid', movableClock = false, shop = false } = {}) {
   const root = process.cwd()
   const moved = movableClock ? await (await import('../../operations/fixtures/moved-clock.mjs')).movedClockBuild(root) : undefined
   let ahead = 0
@@ -38,7 +38,9 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
         MAIL_API_KEY: 'managed-relay-test-key', MAIL_SUBSCRIBE_SITE_KEY: 'go-live-subscribe-site-key' }
         : { ...(provider === 'none' ? {} : { MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID() }),
           MAIL_WEBHOOK_SECRET: webhook.publicKey, MAIL_WEBHOOK_ID: 'go-live-webhook' }),
-      MANGO_EMAIL_HANDOFFS_PER_MINUTE: String(handoffsPerMinute), MANGO_ALLOWED_LINK_HOSTS: 'shop.example.test',
+      MANGO_EMAIL_HANDOFFS_PER_MINUTE: String(handoffsPerMinute), MANGO_ALLOWED_LINK_HOSTS: shop ? 'myshop.com,cdn.shopify.com' : 'shop.example.test',
+      ...(shop ? { COMMERCE_STORE_URL: 'https://mango-test.myshopify.com', COMMERCE_API_TOKEN: 'synthetic-store-edge-key',
+        COMMERCE_WEBHOOK_SECRET: 'synthetic-store-webhook-key', COMMERCE_EXCLUSIVE_SHOP: 'mango-test.myshopify.com' } : {}),
     },
     async outboundService(req) {
       if (challenge && new URL(req.url).origin === 'https://challenges.cloudflare.com') return challengeEdge.fetch(req)
