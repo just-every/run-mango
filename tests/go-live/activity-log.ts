@@ -108,14 +108,14 @@ export async function activityJourney(site: Installation, edge: Awaited<ReturnTy
   expect(firstPage.entries).toHaveLength(3);
   expect((await json(await site.call(`/api/activity?limit=3&before=${firstPage.nextCursor}`, {cookie: owner}), 200)).entries[0].id).not.toBe(firstPage.entries[0].id);
 
-  // The export is the filtered view, with a formula-like name kept as text.
+  // The export is the filtered view, every cell enclosed and a formula-like name kept as text.
   const csv = await site.call(`/api/activity/export?operator=act-admin&action=draft.saved`, {cookie: owner});
   expect(csv.status).toBe(200);
   expect(csv.headers.get('content-type')).toContain('text/csv');
   const lines = (await csv.text()).trim().split('\r\n');
-  expect(lines[0]).toBe('Time (UTC),Actor type,Actor,Actor name,Action,Object type,Object,Detail');
+  expect(lines[0]).toBe('"Time (UTC)","Actor type","Actor","Actor name","Action","Object type","Object","Detail"');
   expect(lines).toHaveLength(2);
-  expect(lines[1]).toContain(",'=SUM(1+1),draft.saved,campaign-revision,");
+  expect(lines[1]).toContain(`,"'=SUM(1+1)","draft.saved","campaign-revision",`);
   // Only Owner and Admin read it; Authors are refused on both doors, signed-out requests are refused too.
   expect((await site.call('/api/activity', {cookie: author})).status).toBe(403);
   expect((await site.call('/api/activity/export', {cookie: author})).status).toBe(403);
