@@ -294,13 +294,15 @@ export async function missingOnNewInstallation() {
     // is held. There is no mail provider to name as the payee, so none is shown.
     await enable(site)
     await site.policy([automatic, sign])
-    const { activation } = await preview(await draft({}))
+    const { activation } = await preview(await draft({ messages: [{ ...mail('Hello\u200F', 0), html: '<p title="Until Sunday">Hello \u202Bthere\u202C.</p>' }] }))
     const held = await site.call('mango.flows.activate', { ...activation, ...fresh() }, 'flows:activate')
     expect(held.status).toBe(200)
     expect(held.result?.resultType, JSON.stringify(held.body)).toBe('input_required')
     const { approval } = await site.person('/agents/api/approvals/' + held.result._meta['com.runeditrun/approval'].id)
     expect(approval.summary.amount).toMatchObject({ currency: 'USD' })
     expect(approval.summary).not.toHaveProperty('payee')
+    expect(approval.summary.text).toMatch(/^Hello\[direction mark U\+200F\]\n\nHello \[direction mark U\+202B\]there\[direction mark U\+202C\]\./)
+    expect(approval.summary.items).toContain('Shown on hover in email 1: “Until Sunday”')
   } finally {
     try { await site.close() } finally { await edge.close() }
   }

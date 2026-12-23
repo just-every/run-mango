@@ -1,4 +1,5 @@
 import { answerFor, type AnswerEntry, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
+import { showMarks } from './card-text'
 import { readMoment, type SenderCheckEnd } from '../sender-verification/check-end'
 
 /** What a held request adds to its answer. Kept for one request, like the reads that wait for approval. */
@@ -61,7 +62,7 @@ async function shownLines(ctx: ToolContext, start: string) {
 /** A line whose words may change between the request and the yes, with the update of Mango or with a setting such as
  * the newsletter's zone. A held call repeats what was shown, so new words never void a yes to the same facts. */
 export const cardLines = async (ctx: ToolContext, start: string, line: string | null) =>
-  await shownLines(ctx, start) ?? (line === null ? [] : [start + line])
+  await shownLines(ctx, start) ?? (line === null ? [] : [start + showMarks(line)])
 
 /** The line a person reads where they press yes. It stays true after a renewal. What they were shown must
  * match when their yes runs, so a held call repeats the saved line: a renewed check, or a request

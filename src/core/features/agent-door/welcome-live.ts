@@ -9,7 +9,7 @@ import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { execution } from './issue-schedule'
 import { changed, digest, flowKind, outputSchema, planFor, proposed, redact, revision, target, welcomeClasses } from './welcome-tools'
 import type { NewsletterDesk } from './newsletter-desk'
-import { cardPictures, cardText, messageText } from './card-text'
+import { cardHidden, cardHover, cardPictures, cardText, messageText, showMarks } from './card-text'
 import { cardLines, cardWarning, flowWarning, heldNote, senderBlocked, type HeldNote } from './sender-check'
 
 const version = {type:'integer',minimum:0}
@@ -55,7 +55,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
       recipients:[`Up to ${plan.review.max_contacts} ${'key' in plan?'customers':'new confirmed subscribers'}`],
       // Every email of the flow, as its reader gets it. The review digest binds them.
       // Only an agent's answers leave addresses out. The person who decides reads every word.
-      text:plan.messages.map(m=>`${m.subject}\n\n${cardText(messageText(m),plan.sender.physicalAddress)}`).join('\n\n---\n\n'),
+      text:plan.messages.map(m=>`${showMarks(m.subject)}\n\n${cardText(messageText(m),plan.sender.physicalAddress)}`).join('\n\n---\n\n'),
       // A company with mail off has no payee yet. It is left out, never sent empty.
       ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},...(plan.provider ? {payee:plan.provider} : {})} : {}),
       items:[...('key' in plan ? [
@@ -64,16 +64,20 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
         `${plan.reason?.kind==='service'?'Service messages':'Marketing to customers'}. Owner reason ${plan.reason?.id ?? 'missing'}: ${redact(plan.reason?.words ?? '')}`,
         `Up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
-        ...plan.messages.map(m=>`${m.delay} hours after the trigger — ${m.subject}`),`Review ${plan.review.review_digest}`,
+        ...plan.messages.map(m=>`${m.delay} hours after the trigger — ${showMarks(m.subject)}`),`Review ${plan.review.review_digest}`,
       ] : [`Up to ${plan.review.max_contacts} new confirmed newsletter subscribers, ${plan.exposure} emails over 30 days.`,
         `Delegation ${plan.settings.id}, up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
-        ...plan.messages.map(m=>`After ${m.delay} hours — ${m.subject}`),`Review ${plan.review.review_digest}`]),
+        ...plan.messages.map(m=>`After ${m.delay} hours — ${showMarks(m.subject)}`),`Review ${plan.review.review_digest}`]),
         // Inboxes show it beside the subject.
         ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Preview line of email ${i+1}: `,
           message.preheader.trim() || null)))).flat(),
         ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Pictures in email ${i+1}: `,
           cardPictures(message.html))))).flat(),
+        ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Not on every screen in email ${i+1}: `,
+          cardHidden(message.html,plan.sender.physicalAddress))))).flat(),
+        ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Shown on hover in email ${i+1}: `,
+          cardHover(message.html))))).flat(),
         // Where each email leads, once more on a line of its own.
         ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Links in email ${i+1}: `,
           [...new Set(message.links.map(link=>link.destinationUrl))].join(' , ') || null)))).flat(),

@@ -7,7 +7,7 @@ import { openTrackingSettings } from '../insights/open-tracking'
 import { issueReviewDigest } from '../lifecycle/issue-commitment'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { localScheduleTime } from '../lifecycle/schedule'
-import { cardPictures, cardText } from './card-text'
+import { cardHidden, cardHover, cardPictures, cardText, showMarks } from './card-text'
 import { cardLines, cardWarning, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
 
 const changed = () => new ToolRefusal('approval_evidence_changed',
@@ -37,7 +37,7 @@ async function selection(work: NewsletterDesk, delegated: boolean, args: Record<
     retrospective: !!choice?.retrospective,
     sender_name: revision.senderName,
     shown: { subject: revision.emailSubject, preheader: revision.preheader, text: cardText(revision.emailText, revision.physicalAddress),
-      pictures: cardPictures(revision.emailBody) },
+      pictures: cardPictures(revision.emailBody), hidden: cardHidden(revision.emailBody, revision.physicalAddress), hover: cardHover(revision.emailBody) },
     subject_test: revision.subjectTest ? testPreview(revision.subjectTest, candidates.length) : null,
     campaign_id: campaignId, revision_id: revisionId, saved_at: revision.updatedAt.getTime(),
     audience_id: draftAudienceId, scheduled_at: step.scheduledAt.toISOString(), send_by: step.sendByAt.toISOString(),
@@ -120,14 +120,16 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
         ...await cardLines(ctx, 'Subject: ', selected.subject_test ? null : shown.subject),
         // Inboxes show it beside the subject.
         ...await cardLines(ctx, 'Preview line: ', shown.preheader.trim() || null),
-        ...await cardLines(ctx, 'Pictures: ', shown.pictures), `Saved at ${new Date(selected.saved_at).toISOString()}`,
+        ...await cardLines(ctx, 'Pictures: ', shown.pictures),
+        ...await cardLines(ctx, 'Not on every screen: ', shown.hidden),
+        ...await cardLines(ctx, 'Shown on hover: ', shown.hover), `Saved at ${new Date(selected.saved_at).toISOString()}`,
         `${selected.recipients} eligible readers in ${selected.audience_id}`,
         ...(delegated ? [`Delegation ${selected.delegation_id}. Review ${selected.retrospective ? 'does not delay delivery' : 'holds delivery until marked'}.`] : []),
         ...(selected.subject_test ? [
-          `From ${selected.sender_name}. Test ${selected.subject_test.sample} readers (${selected.subject_test.audiencePercent}%). Hold ${selected.subject_test.remainder} for the result.`,
+          `From ${showMarks(selected.sender_name)}. Test ${selected.subject_test.sample} readers (${selected.subject_test.audiencePercent}%). Hold ${selected.subject_test.remainder} for the result.`,
           `Highest unique click rate after ${selected.subject_test.durationMinutes} minutes, minimum ${selected.subject_test.minimumClickPercent}%. Use the default for ties, missing handoffs or a missed threshold.`,
           ...selected.subject_test.subjects.map((subject, index) =>
-            `Variant ${index}${index === selected.subject_test!.defaultVariant ? ' (default)' : ''} — ${subject}`),
+            `Variant ${index}${index === selected.subject_test!.defaultVariant ? ' (default)' : ''} — ${showMarks(subject)}`),
         ] : []),
         `Click tracking ${selected.tracking_enabled ? 'on' : 'off'}, open estimates ${selected.open_tracking_enabled ? 'on' : 'off'}`,
         ...await cardLines(ctx, 'Send at ', `${clock(selected.scheduled_at)} and no later than ${clock(selected.send_by)}, ${zone} time`),

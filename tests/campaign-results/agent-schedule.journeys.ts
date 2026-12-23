@@ -177,6 +177,15 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     expect((await site.today(reference.arguments)).ask.text).not.toContain('{{')
     expect((await site.decide(first, 'reject')).body.approval.state).toBe('rejected')
     expect((await site.today(reference.arguments)).state).toBe('rejected')
+    // A block for one screen only, words on hover and marks that turn text around are all named to the person who decides.
+    const partly = await site.draft({ subject: '\u202BLadders\u202C', send_at: sendTime(Date.now() + 86400000) })
+    await site.api('/api/campaign-revisions/' + partly.revision_id, 'PATCH', { emailMobile: [{ block: 1, hideOnMobile: true }, { block: 2, hideOnDesktop: true }],
+      emailBody: '<p title="Only this week">Blood\u200F oranges.</p><p>Bring a ladder, {{displayName | fallback: friend}}.</p><p>Tap to call.</p>' })
+    const named = await site.send(commit(await site.review(partly.campaign_id))), { ask } = await site.today(named.result._meta[business].arguments)
+    expect(ask).toMatchObject({ text: expect.stringContaining('Blood[direction mark U+200F] oranges.'),
+      lines: expect.arrayContaining(['Subject: [direction mark U+202B]Ladders[direction mark U+202C]', 'Shown on hover: “Only this week”',
+        'Not on every screen: “Bring a ladder, [name, or “friend”].” (only on computers) , “Tap to call.” (only on phones)']) })
+    expect((await site.decide(named, 'reject')).body.approval.state).toBe('rejected')
     const next = await lineup('Summer orchard'), { id } = next.result._meta[business].arguments
     const { approval: { revision, summary_sha256 } } = await site.person('/agents/api/approvals/' + id)
     expect((await site.control(`/agents/api/approvals/${id}/approve`, { revision, summary_sha256, yes: 'standing' })).approval.state).toBe('executed')
