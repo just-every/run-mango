@@ -65,7 +65,7 @@ export function ActivityPage() {
           <tbody>{entries.map(entry => <tr key={entry.id}>
             <td data-label="When"><time dateTime={new Date(entry.occurredAt).toISOString()}>{formatDate(entry.occurredAt)}</time></td>
             <td data-label="Who">{actor(entry)}</td>
-            <td data-label="What">{activityWords(entry.action)}{activityDetail(entry.detail) ? <small>{activityDetail(entry.detail)}</small> : null}</td>
+            <td data-label="What">{activityWords(entry.action, entry.actorType)}{activityDetail(entry.detail) ? <small>{activityDetail(entry.detail)}</small> : null}</td>
           </tr>)}</tbody>
         </table>
       </div> : <p className="muted-copy">{loading ? 'Loading activity…' : Object.values(applied).some(Boolean) ? 'No activity matches these filters.' : 'Nothing has been done yet.'}</p>}

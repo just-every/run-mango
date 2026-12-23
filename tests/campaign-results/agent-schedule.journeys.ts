@@ -1,10 +1,15 @@
 import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
+import { activityDetail, activityWords } from '../../src/core/features/auth/ui/activity-wording'
 import { sender } from '../go-live/harness'
 import { commit, error, fresh, newsletter, schedule, sendScope, sendTime, independentSteps } from './agent-newsletter'
 import { answerReaders } from './agent-readers'
 import { sameForEveryAddress } from './same-for-every-address'
 
+const scheduledInActivity = async (site: any) => {
+  const { entries: [entry] } = await site.api('/api/activity?action=approved')
+  return [activityWords(entry.action, entry.actorType), activityDetail(entry.detail)]
+}
 const automatic = { id: 'all', class: '*', do: 'autonomous' }
 const approval = { id: 'sign', class: 'commitment', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }
 
@@ -59,7 +64,8 @@ test('[SURFACE-005][SEND-001] a scoped agent commits the reviewed issue and foll
     ])
     const native = await site.owner(campaign_id)
     expect(native.attribution.revisionApprover).toBeNull()
-    expect(native.attribution.scheduledBy.agentName).toBe(native.attribution.preparedBy.agentName)
+    expect(native.attribution.scheduledBy).toMatchObject({ agentName: native.attribution.preparedBy.agentName, approvedBy: null })
+    expect(await scheduledInActivity(site)).toEqual(['Scheduled a campaign', 'Allowed by company policy'])
     // The third reader asks by mail to stop. The agent takes them off the scheduled issue.
     const unsubscribe = 'mango.subscribers.unsubscribe'
     const leaving = { email: ' Leave@Example.test ', reason: 'email' }
@@ -226,6 +232,10 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     const approved = await site.send(args)
     expect(approved.result.structuredContent).toMatchObject({ scheduled: true, operation_id: pending.decision.id })
     expect(approved.result._meta['com.runeditrun/receipt'].approved_by).toHaveLength(1)
+    // The owner finds their own yes on the letter's page and in the activity log.
+    const { scheduledBy } = (await site.owner(campaign_id)).attribution
+    expect(scheduledBy.approvedBy).toBe(scheduledBy.forName)
+    expect(await scheduledInActivity(site)).toEqual(['Scheduled a campaign', `Approved by ${scheduledBy.forName}`])
     await site.tick()
     await expect.poll(async () => (await site.report(campaign_id)).results.accepted, { timeout: 30000 }).toBe(1)
     expect(site.marketing().map(row => row.to)).toEqual(['second@example.test'])

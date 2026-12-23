@@ -31,8 +31,9 @@ const known: Record<string, string> = {
   'agent.draft-prepared': 'Drafted a newsletter issue for the owner',
 };
 
-export function activityWords(action: string) {
-  const text = known[action] ?? action.replace(/[._-]+/g, ' ').trim();
+export function activityWords(action: string, actorType?: string) {
+  // An agent only schedules. Whose yes it carried stands beside it.
+  const text = action === 'approved' && actorType === 'agent' ? 'Scheduled a campaign' : known[action] ?? action.replace(/[._-]+/g, ' ').trim();
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -42,6 +43,7 @@ const refusals: Record<string, string> = {denied: 'Refused', rate_limited: 'Slow
 export function activityDetail(detail: unknown) {
   const value = (detail && typeof detail === 'object' ? detail : {}) as Record<string, unknown>;
   if (typeof value.outcome === 'string') return refusals[value.outcome] ?? '';
+  if ('approvedByNames' in value) return value.approvedByNames ? `Approved by ${value.approvedByNames}` : 'Allowed by company policy';
   for (const key of ['name', 'destination', 'host', 'subject']) if (typeof value[key] === 'string' && value[key]) return value[key] as string;
   return '';
 }
