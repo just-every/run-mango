@@ -16,12 +16,12 @@ export function weekClock() {
   const local = (at = Date.now()) => new Date(at + brisbane).toISOString().slice(0, 16)
   return {
     local,
-    /** Move the shared wall clock forward to a Brisbane minute. */
+    /** Move the shared wall clock forward to a Brisbane minute. The shift is in whole seconds, so round up: just before the minute, a report up to now is still open. */
     to(time: string) {
       const target = Date.parse(time + ':00Z') - brisbane
       expect(target, 'The clock only moves forward: ' + time).toBeGreaterThan(Date.now() - 1000)
       const shift = Buffer.alloc(8)
-      shift.writeBigInt64LE(BigInt(Math.round((target - started - (performance.now() - ran)) / 1000)))
+      shift.writeBigInt64LE(BigInt(Math.ceil((target - started - (performance.now() - ran)) / 1000)))
       writeSync(file, shift, 0, 8, 0)
     },
   }
