@@ -129,7 +129,7 @@ function audienceDependencies(
   lifecycle: () => LifecycleRuntime,
 ) {
   return {
-    restrictionChanged:(destination:string,channel:'email'|'sms')=>writeRestriction(platform,destination,channel),
+    restrictionChanged:(destination:string,channel:'email'|'sms',readFrom?:string)=>writeRestriction(platform,destination,channel,readFrom),
     validateConsent(input: import('@/core/features/audience/service').ConsentCapture){if(input.channel==='sms')validateSmsConsent(platform,input);},
     contactHashSalt: platform.config.contactHashSalt,
     referrals: createReferralRewards(platform),

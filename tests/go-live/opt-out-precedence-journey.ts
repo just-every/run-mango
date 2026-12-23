@@ -84,6 +84,8 @@ export async function optOutPrecedenceJourney(site:Installation,edge:Awaited<Ret
   expect(await site.rows("SELECT count(*) AS n FROM surviving_opt_outs WHERE reason='import-unsubscribed' AND destination_hash IN (SELECT destination_hash FROM surviving_opt_outs WHERE reason='three-consecutive-soft-bounces')")).toEqual([{n:1}]);
   expect((await json(await site.call('/api/contacts/'+contacts[0].id,{cookie}),200)).contact.emailStatus).toBe('unsubscribed');
   expect((await json(await site.call('/api/contacts/'+contacts[1].id,{cookie}),200)).contact.emailStatus).toBe('suppressed');
+  // What Mailchimp already knows about an address stays as it was there.
+  expect(incumbent.members.slice(0,2).map(member=>member.status)).toEqual(['unsubscribed','cleaned']);
   // A later subscribed snapshot is marketing input, never recipient re-consent.
   incumbent.members[0].status='subscribed';incumbent.members[1].status='subscribed';
   await json(await site.call('/api/settings/incumbent-restrictions/sync',{method:'POST',cookie}),200);
