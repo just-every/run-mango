@@ -29,6 +29,12 @@ export async function checkOwnKeys(t) {
   assert.equal(refused.status, 403);
   assert.equal(errorCode(refused), 'insufficient_scope');
   ok(await work.call('mango.settings.time_zone', zone));
+  // Both keys read who said stop. Only the one that works takes a stop from another tool.
+  const said = { email: 'other.tool@example.test', at: '2026-01-05T10:00:00.000Z', said_to: 'Another tool' };
+  const take = { stops: [said], idempotency_key: randomUUID() };
+  assert.equal(errorCode(await look.call('mango.stops.take', take)), 'insufficient_scope');
+  assert.equal(ok(await work.call('mango.stops.take', take)).taken, 1);
+  for (const key of [look, work]) assert.deepEqual(ok(await key.call('mango.stops.read')).stops, [said]);
 
   const pending = await work.call('mango.subscribers.signup', signup('asked@example.test'));
   assert.equal(pending.result.resultType, 'input_required');
@@ -86,6 +92,7 @@ export async function checkOwnKeys(t) {
     assert.ok(!/@|Private|private|hash-|Orchard/.test(JSON.stringify(events)));
     // A later look names the same hour in the same way, and each event opens.
     assert.equal((await list(stopped)).events[0].id, events[2].id);
+    assert.equal(events[2].open.tool, 'mango.subscribers.left');
     for (const { open } of events) ok(await key.call(open.tool, open.args));
     const [walk] = await meter(db, start);
     assert.ok(walk.meta.rows_read < 100, 'thousands of stops read ' + walk.meta.rows_read + ' rows');

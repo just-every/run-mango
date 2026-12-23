@@ -1,5 +1,6 @@
 import { sha256 } from '@/core/shared/ids';
 import { ownStopSql } from '../audience/public-resubscribe-policy';
+import { stopSpellings } from '../audience/reader-standing';
 import { createCompanyMailStore } from '../company-mail/store';
 import { stopAddress, STOPS_AT_ONCE, type Stop } from './company-stops';
 import { saidElsewhereJoin, saidToSql } from './said';
@@ -12,10 +13,18 @@ const listed = `SELECT * FROM (SELECT a.email,o.id,o.occurred_at at,o.updated_at
     row_number() OVER (PARTITION BY o.destination_hash ORDER BY o.occurred_at DESC,o.reason='provider-unsubscribe',o.id) latest
   FROM company_mail_addresses m JOIN contact_email_addresses a ON a.id=m.address_id
   JOIN surviving_opt_outs o ON o.destination_hash=m.destination_hash ${saidElsewhereJoin} WHERE o.channel='email' AND ${ownStopSql('o')}) WHERE latest=1`;
-/** Stops kept only as a hash: the address is gone, or was never a contact here. */
+/** Stops kept only as a hash: the address is gone, or was never a contact here. ?1 lists the other spellings of known addresses. */
 const unknown = `SELECT count(*) n FROM (SELECT o.destination_hash hash FROM surviving_opt_outs o WHERE o.channel='email' AND ${ownStopSql('o')}
     UNION SELECT destination_hash FROM reader_stops)
-  WHERE hash NOT IN (SELECT m.destination_hash FROM company_mail_addresses m JOIN contact_email_addresses a ON a.id=m.address_id WHERE m.destination_hash IS NOT NULL)`;
+  WHERE hash NOT IN (SELECT m.destination_hash FROM company_mail_addresses m JOIN contact_email_addresses a ON a.id=m.address_id WHERE m.destination_hash IS NOT NULL)
+    AND hash NOT IN (SELECT value FROM json_each(?1))`;
+
+/** A stop at an accented domain is kept under both of its spellings. The second one is no stop of somebody unknown. */
+async function otherSpellings(db: D1Database, salt: string) {
+  const { results } = await db.prepare(`SELECT a.email FROM company_mail_addresses m JOIN contact_email_addresses a ON a.id=m.address_id
+    WHERE m.destination_hash IS NOT NULL AND (a.email GLOB '*[^ -~]*' OR a.email GLOB '*[@.]xn--*')`).all<{ email: string }>();
+  return JSON.stringify(await Promise.all(results.flatMap(row => stopSpellings(row.email)).map(email => sha256(`${salt}:${email}`))));
+}
 
 /** Stops are kept under the hash of an address, so a stopped address needs its hash before its stop can be read. */
 async function nameHashes(db: D1Database, salt: string) {
@@ -44,7 +53,7 @@ export async function heardStops(db: D1Database, salt: string, mark: string, wit
   const from = await start(db, mark);
   const [page, lost] = await db.batch([
     db.prepare(`SELECT email,at,said_to,learned,id FROM (${listed}) WHERE (learned,id)>(?,?) ORDER BY learned,id LIMIT ?`).bind(from.learned, from.id, STOPS_AT_ONCE + 1),
-    db.prepare(unknown),
+    db.prepare(unknown).bind(await otherSpellings(db, salt)),
   ]) as [D1Result<Listed>, D1Result<{ n: number }>];
   const rows = page.results.slice(0, STOPS_AT_ONCE), last = rows.at(-1);
   const stops: Stop[] = rows.map(row => ({ email: stopAddress(row.email) ?? row.email, at: new Date(row.at).toISOString(), said_to: row.said_to }));

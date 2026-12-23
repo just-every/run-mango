@@ -1,4 +1,6 @@
 export const recipientReasons = ['recipient-unsubscribe','provider-unsubscribe','unsubscribe','operator-recorded-opt-out','preference-unsubscribe','import-unsubscribed','company-stop'];
+/** The stops a reader gave Mango directly, in the words and order of the index in migration 0144. */
+export const heardHereReasons = ['recipient-unsubscribe','preference-unsubscribe','provider-unsubscribe','unsubscribe','complained','complaint'];
 const erasureReason = 'erasure-opt-out';
 /** The id prefix of an erasure opt-out written by an erasure that kept the address's own reasons
  * beside it (CONT-013). An erasure before that dropped those reasons and wrote a plain id. */
@@ -17,7 +19,7 @@ export const recipientSuppressionSql = "(cause IN ('recipient-unsubscribe','prov
 
 /** An opt-out or complaint this person is known to have made themselves, by any side. A reason the integrations door
  * recorded is its caller's own word, even when it reads like one of these. */
-export const ownStopSql = (row: string) => `((${row}.reason IN (${[...recipientReasons, 'complained', 'complaint'].map(reason => `'${reason}'`).join(',')}) OR ${row}.reason GLOB 'import-unsubscribed:*')
+export const ownStopSql = (row: string) => `((${row}.reason IN (${[...new Set([...recipientReasons, ...heardHereReasons])].map(reason => `'${reason}'`).join(',')}) OR ${row}.reason GLOB 'import-unsubscribed:*')
   AND NOT EXISTS(SELECT 1 FROM contact_suppressions door WHERE door.destination_hash=${row}.destination_hash AND door.channel=${row}.channel
     AND door.cause=${row}.reason AND door.occurred_at=${row}.occurred_at AND door.provider_event_id LIKE 'integration:%'))`;
 

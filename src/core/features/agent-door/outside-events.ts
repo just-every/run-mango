@@ -1,5 +1,6 @@
 import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
+import { heardHereReasons } from '../audience/public-resubscribe-policy'
 import { outsideTool, type OutsideEvent } from '../../../vendor/base/agent-door/outside.ts'
 
 const hour = 3_600_000
@@ -8,8 +9,8 @@ const iso = (at: number) => new Date(at).toISOString()
 // Each condition repeats the words of its index in migration 0144, so SQLite can use it.
 const signups = `FROM consent_evidence e WHERE e.channel='email' AND e.capture_method IN ('hosted-signup-form','embedded-signup-form','exit-intent-popup','kiosk','landing-page','paid-checkout','reader-request')
   AND e.destination NOT IN (SELECT email FROM oa_operators)`
-// A stop an integration recorded is its caller's own word, and an erased person is nobody's news.
-const stops = `FROM surviving_opt_outs e WHERE e.channel='email' AND e.reason IN ('recipient-unsubscribe','preference-unsubscribe','provider-unsubscribe','unsubscribe','complained','complaint')
+// The same record mango.subscribers.left reads. A stop an integration recorded is its caller's own word, and an erased person is nobody's news.
+const stops = `FROM surviving_opt_outs e WHERE e.channel='email' AND e.reason IN (${heardHereReasons.map(reason => `'${reason}'`).join(',')})
   AND e.destination_hash NOT IN (SELECT value FROM json_each(?4))
   AND NOT EXISTS(SELECT 1 FROM surviving_opt_outs x WHERE x.destination_hash=e.destination_hash AND x.channel='email' AND x.reason='erasure-opt-out')
   AND NOT EXISTS(SELECT 1 FROM contact_suppressions door WHERE door.destination_hash=e.destination_hash AND door.channel='email'
@@ -45,7 +46,7 @@ export const outsideEvents = (platform: Platform) => outsideTool('mango', ['CONT
     ...joined.results.map(({ at }) => ({ id: `signups:${at - at % hour}`, kind: 'signed_up', at: iso(at), waits: false,
       open: { tool: 'mango.audiences.list', args: windowed(at) } })),
     ...stopped.results.map(({ at }) => ({ id: `stops:${at - at % hour}`, kind: 'asked_to_stop', at: iso(at), waits: false,
-      open: { tool: 'mango.subscribers.stops', args: { since: iso(at) } } })),
+      open: { tool: 'mango.subscribers.left', args: { since: iso(at) } } })),
     ...chosen.results.map(({ id, at, contact }) => ({ id: `choice:${id}`, kind: 'changed', at: iso(at), waits: false,
       open: { tool: 'mango.subscribers.status', args: { contact_id: contact } } })),
   ]

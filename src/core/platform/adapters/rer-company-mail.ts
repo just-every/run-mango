@@ -38,6 +38,7 @@ async function post(config: RelaySubscriberConfig, url: URL, body: unknown) {
   return { status: response.status, body: read, code: word(read?.code), reason: word(read?.reason),
     ...(Number.isFinite(seconds) && seconds > 0 ? { retryAfterSeconds: seconds } : {}) };
 }
+const spelling = (email: unknown) => stopAddress(email) ?? email;
 const door = (config: RelaySubscriberConfig, path: string) => new URL(`/api/managed-mail/${path}`, config.relayUrl);
 
 export function createRelayClient(config: RelaySubscriberConfig) {
@@ -49,14 +50,13 @@ export function createRelayClient(config: RelaySubscriberConfig) {
   return {
     /** The owner's switch, who opted out, and how accepted messages ended. */
     async outsideStatus(emails: string[] = [], messageIds: string[] = []): Promise<OutsideStatus> {
-      const body = await call('outside/status', { ...(emails.length ? { emails } : {}), ...(messageIds.length ? { messageIds } : {}) });
-      // An answer that does not say who opted out never means that nobody did.
-      if (body.outside !== 'on' && body.outside !== 'off' || emails.length && !Array.isArray(body.opted_out)) throw new RelayCallError(200, undefined);
-      // The relay may answer with another spelling of an address, so both sides are read in the one all tools share.
-      const spelling = (email: unknown) => stopAddress(email) ?? email, sent = new Set(messageIds);
-      const ours = (theirs: unknown) => { const named = spelling(theirs); return asked.get(named) ?? []; };
-      const asked = new Map<unknown, string[]>();
+      // Mango can hold an address in several spellings. The relay is asked in the one all tools share, and read in it.
+      const asked = new Map<unknown, string[]>(), sent = new Set(messageIds);
       for (const email of emails) asked.set(spelling(email), [...asked.get(spelling(email)) ?? [], email]);
+      const ours = (theirs: unknown) => asked.get(spelling(theirs)) ?? [];
+      const body = await call('outside/status', { ...(emails.length ? { emails: [...asked.keys()] } : {}), ...(messageIds.length ? { messageIds } : {}) });
+      // An answer that does not say who opted out, or names somebody Mango cannot match, never means that nobody did.
+      if (body.outside !== 'on' && body.outside !== 'off' || emails.length && !(Array.isArray(body.opted_out) && body.opted_out.every(theirs => ours(theirs).length))) throw new RelayCallError(200, undefined);
       return { outside: body.outside,
         optedOut: Array.isArray(body.opted_out) ? body.opted_out.flatMap(ours) : [],
         optedOutAt: Object.fromEntries(Array.isArray(body.opt_outs) ? body.opt_outs.flatMap(item => Number.isFinite(Date.parse(item?.at)) ? ours(item.email).map(email => [email, Date.parse(item.at)]) : []) : []),
@@ -65,7 +65,7 @@ export function createRelayClient(config: RelaySubscriberConfig) {
     },
     /** People who told Mango to stop, and when, so a stop given late ends nothing they agreed to since. Works while the switch is off. */
     async giveOptOuts(stops: Array<{ email: string; at: number }>) {
-      await call('outside/opt-outs', { opt_outs: stops.map(({ email, at }) => ({ email, at: new Date(at).toISOString() })) });
+      await call('outside/opt-outs', { opt_outs: stops.map(({ email, at }) => ({ email: spelling(email), at: new Date(at).toISOString() })) });
     },
     /** An address the relay's list cannot hold (a +tag) is not a subscriber of it. */
     async subscriberState(email: string) {

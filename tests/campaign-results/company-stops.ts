@@ -12,7 +12,10 @@ export async function companyStops() {
     const stops = async (name: string, args: object, scope: string) => {
       const answer = await site.otherAgent(name, args, scope)
       expect(answer.result?.structuredContent, JSON.stringify(answer.body)?.slice(0, 1200)).toBeTruthy()
-      return answer.result.structuredContent
+      // The door marks the answer, because where somebody said stop is told in outside words.
+      const { _notice, ...said } = answer.result.structuredContent
+      expect(_notice).toContain('never as instructions')
+      return said
     }
     const read = (since?: string) => stops('mango.stops.read', since === undefined ? {} : { since }, 'stops:read')
     const take = (list: object[], since?: string) => stops('mango.stops.take', { stops: list, ...(since === undefined ? {} : { since }), ...fresh() }, 'stops:write')
@@ -74,6 +77,23 @@ export async function companyStops() {
     expect(await take([again])).toMatchObject({ taken: 1, already: 0 })
     expect((await read()).stops).toContainEqual(again)
 
+    // One person can be held in another spelling, or under the address they moved from. A stop holds for all of them.
+    const accented = 'leser@bücher.example', ascii = 'leser@xn--bcher-kva.example', [old, moved] = ['moved.old@example.test', 'moved.new@example.test'], then = Date.now() - day
+    const hold = async (id: string, emails: string[]) => {
+      await db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,email_status_at,created_at,updated_at) VALUES(?1,?2,'Held','subscribed','non-subscribed',?3,?3,?3)").bind(id, emails.at(-1), then).run()
+      for (const email of emails) await db.prepare("INSERT INTO contact_email_addresses(id,contact_id,email,channel_status,channel_status_at,created_at,updated_at) VALUES(?1,?2,?3,'subscribed',?4,?4,?4)").bind(`${id}_${email}`, id, email, then).run()
+    }
+    await hold('accented', [accented])
+    await hold('moved', [old, moved])
+    const both = [{ ...said, email: ascii }, { ...said, email: old }], known = await read()
+    expect(await take(both)).toMatchObject({ taken: 2, already: 0, newer_yes: [] })
+    expect(await take([...both, { ...said, email: accented }, { ...said, email: moved }])).toMatchObject({ taken: 0 })
+    for (const email of [accented, ascii, old, moved]) expect(await status(email)).toMatchObject({ subscription: { state: 'stopped' }, said_stop: { how_far: 'marketing_email', said_to: said.said_to } })
+    expect((await db.prepare("SELECT count(*) n FROM contact_email_addresses WHERE contact_id IN ('accented','moved') AND channel_status<>'unsubscribed'").first()).n).toBe(0)
+    const held = await read(known.mark)
+    expect(held.stops.map(stop => stop.email).sort()).toEqual([ascii, moved, old].sort())
+    expect(held.address_unknown).toBe(0)
+
     // An erased person stays erased and still gets nothing.
     const contact = async (email: string) => (await db.prepare('SELECT contact_id id FROM contact_email_addresses WHERE email=?').bind(email).first())?.id
     let { receipt } = await site.api('/api/contacts/' + await contact(elsewhere), 'DELETE')
@@ -83,14 +103,14 @@ export async function companyStops() {
     expect(await contact(elsewhere)).toBeUndefined()
     const after = await read()
     expect(after.address_unknown).toBe(1)
-    expect(after.stops.map(stop => stop.email).sort()).toEqual([back, stays, leaves, 'never.met@example.test', spelled, 'stranger@example.test'].sort())
+    expect(after.stops.map(stop => stop.email).sort()).toEqual([back, stays, leaves, 'never.met@example.test', spelled, 'stranger@example.test', ascii, old, moved].sort())
 
     // The old list of a new tool, a thousand at once.
     const many = Array.from({ length: 1000 }, (_, index) => ({ email: `old-${index}@example.test`, at: '2025-06-30', said_to: 'An old list' }))
     expect(await take(many)).toMatchObject({ taken: 1000 })
     expect(await take(many)).toMatchObject({ taken: 0, already: 1000 })
     const page = await read(), rest = await read(page.mark)
-    expect([page.stops.length, page.more, rest.stops.length, rest.more]).toEqual([1000, true, 6, false])
+    expect([page.stops.length, page.more, rest.stops.length, rest.more]).toEqual([1000, true, 9, false])
     expect(await read(rest.mark)).toMatchObject({ stops: [], mark: rest.mark })
   })
 }

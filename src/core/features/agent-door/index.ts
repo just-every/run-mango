@@ -156,8 +156,8 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
     // on an installation of its own. Sending, publishing, live flows, tags, saved segments and imports check a Business's
     // decision in their own writes, so a key does not offer them.
     ownKeys: {
-      look: ['setup:read', 'reports:read', 'reports:eligibility', 'reports:comparison', 'campaigns:read', 'segments:read', 'forms:read', 'flows:read', 'subscribers:read', 'events:read'],
-      work: ['campaigns:write', 'settings:write', 'subscribers:write', 'preferences:write'],
+      look: ['setup:read', 'reports:read', 'reports:eligibility', 'reports:comparison', 'campaigns:read', 'segments:read', 'forms:read', 'flows:read', 'subscribers:read', 'events:read', 'stops:read'],
+      work: ['campaigns:write', 'settings:write', 'subscribers:write', 'preferences:write', 'stops:write'],
     },
     notTools: [{ clauses: ['MAIL-001'], reason: 'installation' }],
     // An audience export travels whole in one call.

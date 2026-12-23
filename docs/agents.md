@@ -17,8 +17,8 @@ on a copy that runs on the owner's computer and on a hosted one.
 
 | Key | Scopes |
 | --- | --- |
-| Look only | `setup:read`, `reports:read`, `reports:eligibility`, `reports:comparison`, `campaigns:read`, `segments:read`, `forms:read`, `flows:read`, `subscribers:read`, `events:read`. Every tool behind them only reads. |
-| Look and work | Also `campaigns:write`, `settings:write`, `subscribers:write`, `preferences:write`. |
+| Look only | `setup:read`, `reports:read`, `reports:eligibility`, `reports:comparison`, `campaigns:read`, `segments:read`, `forms:read`, `flows:read`, `subscribers:read`, `events:read`, `stops:read`. Every tool behind them only reads. |
+| Look and work | Also `campaigns:write`, `settings:write`, `subscribers:write`, `preferences:write`, `stops:write`. |
 
 Any other client sends the same header:
 
@@ -278,7 +278,7 @@ never a name, an address or their words. Each event names the read that shows it
 | `kind` | One event for | `open` |
 | --- | --- | --- |
 | `signed_up` | each UTC hour in which somebody confirmed a sign-up | `mango.audiences.list` for that hour |
-| `asked_to_stop` | each UTC hour in which somebody stopped the emails or reported them as spam | `mango.subscribers.stops` since then |
+| `asked_to_stop` | each UTC hour in which somebody stopped the emails or reported them as spam | [`mango.subscribers.left`](#keep-another-tool-in-step) since then |
 | `changed` | each time a reader saved their choices or confirmed a new address | `mango.subscribers.status` with `contact_id` |
 
 `waits` is false for all of them: Mango welcomes, stops and remembers by itself. An hour
@@ -399,8 +399,10 @@ are `mango.stops.read` (`stops:read`) and `mango.stops.take` (`stops:write`).
 `take` accepts up to 1,000 at once, each with the address, when it was said
 and where. It also works for an address Mango never saw. The same stop again
 changes nothing. Letters already approved or waiting do not go. Text messages
-end as well. A subscription the person confirmed here after the stop stays and
-comes back in `newer_yes`. An erased person stays erased. Nothing here ever
+end as well. A stop holds for every address Mango has of that person, also after
+they moved to a new one, and for both spellings of an accented domain. A stop
+said again later is kept and handed on with the later time. A subscription the
+person confirmed here after the stop stays and comes back in `newer_yes`. An erased person stays erased. Nothing here ever
 lifts a stop: the person signs up again themselves. That new yes counts for
 Mango alone. Never carry it to another tool. `read` keeps listing their stop,
 which holds in the other tools.
@@ -424,6 +426,15 @@ counted by opaque id, so you know there is something left to look for.
 `mango.subscribers.left` lists who has left since a moment, oldest first, with
 the address, the time and the way. Use it to stop mail in the other tool while
 the company uses both.
+
+Four reads tell of people who left. They read the same records:
+
+| You want | Use |
+| --- | --- |
+| To hear that somebody stopped, with no address | `mango.outside.list`. Its event opens `left` |
+| Everybody Mango writes to no longer, failed mail and blocks included | `mango.subscribers.left` |
+| What people said, to carry it round all tools of the company | `mango.stops.read`, `mango.stops.take` |
+| To check up to 50 addresses you hold | `mango.subscribers.stops` |
 
 ```json
 {

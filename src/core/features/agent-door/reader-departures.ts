@@ -46,12 +46,13 @@ const columns = `a.id,a.email,a.channel_status status,a.channel_status_at at,c.e
 export const readerDepartures = (platform: Platform) => defineTool({
   name: 'mango.subscribers.left',
   title: 'List who has left the email list',
-  description: 'Keep another tool in step while the company uses both. Lists the email addresses that Mango no longer writes to since a moment, oldest first, page by page. This answer holds addresses: use them only to stop mail there. '
+  description: 'Keep another tool in step while the company uses both. Lists the email addresses that Mango no longer writes to since a moment, oldest first, page by page: people who said stop, and also failed mail and blocks. This answer holds addresses: use them only to stop mail there. '
+    + 'mango.outside.list only tells that readers stopped and when, and this list opens it. To take every stop round all tools of the company, use mango.stops.read and mango.stops.take: they carry what a person said, and no failed mail or block. '
     + 'way is unsubscribed, complained (marked as spam), bounced (mail failed, the reader did not ask for it), blocked_by_owner, removed_at_provider (the mail provider or the earlier tool had taken the address off) or not_known. also names other ways on record. Never report one as another. '
     + 'left_at_is says how far to trust left_at: as_recorded, at_the_latest (an import tells when Mango learned of it, not when the person left) or not_known, where left_at is null. Addresses without a time come first, because they may belong here. '
     + 'Somebody who left and confirmed again is not listed. still_subscribed_at_another_address means only this address ended. An address comes again when something new is recorded about it. '
     + 'While more is true, call again with the cursor. Keep the last cursor and carry on from it later. A stop that reaches Mango late keeps its own earlier time, so also read again without a cursor from a few days back, once a day. '
-    + 'Erased people are never listed. A stop whose address Mango no longer holds, or never had on the list, is kept only as a hash and is not listed or counted here: check the addresses you hold with mango.subscribers.stops.',
+    + 'Erased people are never listed. A stop whose address Mango does not hold is kept only as a hash and is not listed or counted here: check the addresses you hold with mango.subscribers.stops.',
   scope: 'subscribers:read',
   readOnly: true,
   // Readers and imports wrote these addresses.
