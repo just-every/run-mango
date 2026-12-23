@@ -101,7 +101,7 @@ export function createAddressChanges(db: D1Database, repository: Repository, too
     const token = await publicTokens.issuePublicToken(id, 'consent-confirmation', expiresAt), digest = await sha256(token);
     if (!await tokenFor(id, digest, expiresAt)) return false;
     const sent = await confirmationDispatcher.sendConfirmation({ channel: 'email', destination: change.to_email, token, expiresAt,
-      contactId: change.contact_id, consentId: evidence.id }, () => claim(id, digest, change));
+      contactId: change.contact_id, consentId: evidence.id, newAddress: true }, () => claim(id, digest, change));
     return sent !== false;
   }
 

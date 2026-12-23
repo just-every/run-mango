@@ -33,7 +33,8 @@ export type PublicTokenSigner = {
 export type ConfirmationDispatcher = {
   // Complete every asynchronous preparation step before authorizing, then invoke
   // the adapter immediately. False denotes a lost eligibility race.
-  sendConfirmation(input: { channel: Channel; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; subscriberCheck?: SubscriberCheck }, authorizeHandoff: () => Promise<boolean>): Promise<void | boolean>;
+  // newAddress: a reader on the list moves here, so the mail speaks of the address and not of a new subscription.
+  sendConfirmation(input: { channel: Channel; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; newAddress?: boolean; subscriberCheck?: SubscriberCheck },authorizeHandoff: () => Promise<boolean>): Promise<void | boolean>;
 };
 
 export type AudienceDependencies = {

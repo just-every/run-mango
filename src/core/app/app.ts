@@ -145,7 +145,7 @@ function audienceDependencies(
       },
     },
     confirmationDispatcher: {
-      async sendConfirmation(input: { channel: 'email' | 'sms'; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; subscriberCheck?: { turnstileToken: string; remoteIp?: string } }, authorizeHandoff: () => Promise<boolean>) {
+      async sendConfirmation(input: { channel: 'email' | 'sms'; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; newAddress?: boolean; subscriberCheck?: { turnstileToken: string; remoteIp?: string } }, authorizeHandoff: () => Promise<boolean>) {
         if(input.channel==='sms'){await sendSmsConfirmation(platform,input);return true;}
         const identity = senderIdentitySchema.parse(await loadSenderSettings(platform));
         const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\"', '&quot;');
@@ -153,6 +153,9 @@ function audienceDependencies(
         const tokenDigest = await platform.publicTokens.digest(input.token);
         const handoffStartedAt = new Date();
         const destination = new URL(`/consent/confirm/${encodeURIComponent(input.token)}`, platform.config.publicBaseUrl).toString();
+        const ask = input.newAddress
+          ? `A reader asked ${identity.displayName} to send the newsletter to this address from now on. If that was you, confirm it within 30 days. If not, ignore this email and nothing changes:`
+          : 'Confirm your subscription within 30 days:';
         const request = {
           purpose: 'consent-confirmation' as const,
           recipientStepId: `consent-confirmation:${tokenDigest}`,
@@ -161,9 +164,9 @@ function audienceDependencies(
           to: input.destination,
           sender,
           content: {
-                subject: `Confirm your ${identity.displayName} subscription`,
-                text: `Confirm your subscription within 30 days: ${destination}\n\n${identity.displayName}\n${identity.physicalAddress}`,
-                html: `<p>Confirm your subscription within 30 days:</p><p><a href="${destination}">Confirm subscription</a></p><footer>${escape(identity.displayName)}<br>${escape(identity.physicalAddress)}</footer>`,
+                subject: input.newAddress ? `Confirm your new address for ${identity.displayName}` : `Confirm your ${identity.displayName} subscription`,
+                text: `${ask} ${destination}\n\n${identity.displayName}\n${identity.physicalAddress}`,
+                html: `<p>${escape(ask)}</p><p><a href="${destination}">${input.newAddress ? 'Confirm this address' : 'Confirm subscription'}</a></p><footer>${escape(identity.displayName)}<br>${escape(identity.physicalAddress)}</footer>`,
                 replyTo: identity.replyToEmail,
               },
           callbackUrl: new URL('/webhooks/mail/resend', platform.config.publicBaseUrl).toString(),
