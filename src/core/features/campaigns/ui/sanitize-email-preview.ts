@@ -7,7 +7,8 @@ import { createPresentationCheck, isPresentationAttribute } from '../email-prese
  * Presentation (inline styles and presentational attributes) is kept only when the saved body passed
  * the approval checker (`approvable`) and the same presentation checker passes on this tree.
  * Otherwise the preview is shown unstyled, so hidden or deceptive presentation never hides text here. */
-export function sanitizeEmailPreview(source: string, loadImages = false, approvable = false, mediaOrigin?: string) {
+export function sanitizeEmailPreview(source: string, loadImages: boolean | ((src: string) => boolean) = false, approvable = false, mediaOrigin?: string) {
+  const loads = typeof loadImages === 'function' ? loadImages : () => loadImages;
   const parsed=parseEmailHtml(source),{nodes}=parsed;
   const kept = (node: EmailElement) => {
     // The renderer's trusted hidden preheader is represented separately in the UI.
@@ -30,7 +31,7 @@ export function sanitizeEmailPreview(source: string, loadImages = false, approva
     if (node.kind === 'text') return escapeHtml(node.text);
     if (node.kind !== 'element' || !kept(node)) return '';
     const {tag, attributes} = node;
-    if (tag === 'img' && !loadImages) { imagesBlocked++; return `<span>[Image blocked: ${escapeHtml(attributes.get('alt') ?? 'no description')}]</span>`; }
+    if (tag === 'img' && !loads(attributes.get('src')!)) { imagesBlocked++; return `<span>[Image blocked: ${escapeHtml(attributes.get('alt') ?? 'no description')}]</span>`; }
     const allowed = [...attributes].filter(([name, value]) => name==='class'?styled&&Boolean(parsed.mobile):isPresentationAttribute(tag, name) ? styled : allowedEmailAttribute(tag, name, value, mediaOrigin));
     // Links remain visible but cannot navigate, issue unsubscribe or tracking requests.
     const attrs = allowed.filter(([name]) => name !== 'href').map(([name, value]) => ` ${name}="${escapeHtml(value)}"`).join('');

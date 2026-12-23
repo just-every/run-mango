@@ -15,8 +15,8 @@ const variantSchema=z.object({productId:z.string(),title:z.string(),catalog:z.ob
 const amount=(currency:string,value:string)=>currency+' '+value;
 async function compile(state:CatalogBlock,references:CatalogReference[],records:SourceRecordInput[],readAt:string,configured:boolean,inspect?:InspectDestination):Promise<CatalogRendering> {
   const candidates=await Promise.all(references.map(async reference=>{
-    const omit=(reason:CatalogRendering['hidden'][number]['reason'])=>({hidden:{...reference,reason}});
     const p=records.find(record=>record.sourceType==='product'&&record.sourceId===reference.productId),v=records.find(record=>record.sourceType==='variant'&&record.sourceId===reference.variantId);
+    const omit=(reason:CatalogRendering['hidden'][number]['reason'])=>({hidden:{...reference,reason},omitted:{title:productSchema.shape.title.nullable().catch(null).parse(p?.payload.title??null),reason}});
     if(!p||!v)return omit('deleted');
     const product=productSchema.safeParse(p.payload),variant=variantSchema.safeParse(v.payload);
     if(!product.success||!variant.success||variant.data.productId!==reference.productId)throw new CatalogBlocked();
@@ -40,9 +40,9 @@ async function compile(state:CatalogBlock,references:CatalogReference[],records:
   }));
   const available=candidates.filter(candidate=>'item' in candidate);
   const html=available.map(candidate=>candidate.html),text=available.map(candidate=>candidate.text);
-  const items=available.map(candidate=>candidate.item),hidden=candidates.flatMap(candidate=>'hidden' in candidate?[candidate.hidden]:[]);
+  const items=available.map(candidate=>candidate.item),left=candidates.filter(candidate=>'hidden' in candidate),hidden=left.map(candidate=>candidate.hidden),omitted=left.map(candidate=>candidate.omitted);
   const body=state.layout==='product'?html.join(''):Array.from({length:Math.ceil(html.length/3)},(_,index)=>'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td>'+columnsContent(html.slice(index*3,index*3+3))+'</td></tr></table>').join('');
-  return {html:body,text:text.join('\n\n'),readAt,items,hidden,skip:items.length===0&&state.empty==='skip'};
+  return {html:body,text:text.join('\n\n'),readAt,items,hidden,omitted,skip:items.length===0&&state.empty==='skip'};
 }
 const readers=new WeakMap<Database,(source:string)=>Promise<CatalogRenderings>>();
 export function registerCatalogReader(database:Database,reader:(source:string)=>Promise<CatalogRenderings>){readers.set(database,reader);}
