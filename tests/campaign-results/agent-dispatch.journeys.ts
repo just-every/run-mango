@@ -77,6 +77,11 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
     const totals = { revision_id, audience_id: segment.id, recipients: 4, skipped: 2, failed: 1,
       accepted: 1, accepted_recipients: 1, delivered: 0, queued: 0, handoff_unknown: 0 }
     await expect.poll(async () => (await report(campaign_id)).results, { timeout: 30000 }).toMatchObject(totals)
+    // Counts say why. What concerns a reader shares one reason, and no address appears.
+    const why = await report(campaign_id)
+    expect(why.results).toMatchObject({ failure_reasons: [{ code: 'provider_refused', count: 1 }], skip_reasons: [{ code: 'reader_left_out', count: 2 }] })
+    expect(why.still_open).toMatchObject({ copies_waiting: 0, copies_unknown: 0, rest_finished: true, look_again_at: null })
+    expect(JSON.stringify(why)).not.toContain('@example.test')
     const counts = await evidence(current)
     expect(counts).toMatchObject({ campaignId: campaign_id, revisionId: revision_id, atApproval: 4,
       steps: [{ complete: true, atDispatch: 2, observed: { eligible: 2, membership: 1, permission: 1, other: 0 },
@@ -215,11 +220,27 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
       handoff_unknown: 1, outcome_unconfirmed: 0, skipped: 0, failed: 0, accepted: 0, delivered: 0,
       uncertain_readers_url: expect.stringMatching(new RegExp('/app/campaigns/' + draft.campaign_id + '$')),
     })
+    // One lost answer is all that is left, so the agent stops reading.
+    const open = async () => (await site.report(draft.campaign_id)).still_open
+    const lost = { copies_waiting: 0, copies_leaving: 0, copies_unknown: 1, rest_finished: true, waiting_on: [] }
+    expect(await open()).toMatchObject({ ...lost, unknown_can_change: 'only_on_provider_report', unknown_settles_by: null, look_again_at: null,
+      says: expect.stringMatching(/otherwise finished\..*never sends it again\..*No further reading is needed\.$/) })
+    // A provider that can be asked again gives the wait an end.
+    const until = Math.ceil(Date.now() / 60000) * 60000 + 3600000
+    const reopened = await site.database('DB')
+    const lookup = (provider: string, at: number | null) => reopened.prepare('UPDATE recipient_steps SET provider=?,reconcile_until=? WHERE revision_id=?')
+      .bind(provider, at, draft.revision_id).run()
+    await lookup('resend', until)
+    expect(await open()).toMatchObject({ ...lost, unknown_can_change: 'until_unknown_settles_by',
+      unknown_settles_by: new Date(until).toISOString(), look_again_at: new Date(until + 60000).toISOString() })
+    await lookup('sendgrid', null)
     const [attempt] = site.marketing()
     await site.notify(attempt, ['processed'])
     const known = (await site.report(draft.campaign_id)).results
     expect(known).toMatchObject({ handoff_unknown: 0, accepted: 1, delivered: 0 })
     expect(known).not.toHaveProperty('uncertain_readers_url')
+    expect(await open()).toMatchObject({ copies_unknown: 0, rest_finished: true, unknown_can_change: null, look_again_at: null,
+      says: expect.stringMatching(/^Nothing more to wait for\./) })
     await site.notify(attempt, ['processed', 'delivered'])
     await site.notify(attempt, ['delivered'])
     await site.tick()
@@ -288,12 +309,19 @@ test('[CAMP-009][SEND-006] cancellation after refusal separates opt-out, uncerta
     queues.release()
     await expect.poll(() => edge.behavior.attempts.length - before, { timeout: 30000 }).toBe(5)
     await expect.poll(results).toMatchObject({ queued: 2, held: 2, skipped: 1, cancellation_skips: 0, accepted: 2, handoff_unknown: 2 })
+    // Two refused copies wait for their next try, so the time to look again follows it.
+    const { still_open } = await site.report(campaign_id)
+    const retry = await (await site.database('DB')).prepare("SELECT max(next_attempt_at) at FROM recipient_steps WHERE revision_id=? AND transport_disposition='queued'").bind(revision_id).first()
+    expect(still_open).toMatchObject({ copies_waiting: 2, copies_unknown: 2, rest_finished: false, waiting_on: [] })
+    expect(Date.parse(still_open.look_again_at)).toBeGreaterThan(Number(retry.at))
+    expect(Date.parse(still_open.look_again_at)).toBeLessThan(Number(retry.at) + 5 * 60000)
     expect((await site.tool('mango.issues.cancel', { ...ids, ...fresh() }, 'campaigns:cancel')).cancelled).toBe(true)
     await site.reopen()
     await site.tick()
     const stopped = { revision_id, recipients: 6, queued: 0, held: 0, skipped: 3, cancellation_skips: 2, failed: 0 }
     expect(await results()).toMatchObject({ ...stopped, handoff_unknown: 2, accepted: 2, accepted_recipients: 2,
-      accepted_handoff_unknown: 1, unresolved: 2, delivered: 0 })
+      accepted_handoff_unknown: 1, unresolved: 2, delivered: 0,
+      skip_reasons: [{ code: 'cancelled', count: 2 }, { code: 'reader_left_out', count: 1 }] })
     const checks = { checked: 6, atDispatch: 5, observed: { permission: 1, eligible: 5 } }
     expect(await step()).toMatchObject({ ...checks, pending: 2, recordedAcceptances: 2 })
     const lost = site.marketing().find(send => send.to === readers[5])

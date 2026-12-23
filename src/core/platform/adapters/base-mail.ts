@@ -38,8 +38,11 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
     if(config.deliveryPolicies?.[provider]&&!policy)throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-policy-unavailable');
     const held=await database.$client.prepare("SELECT 1 FROM provider_holds WHERE provider=? AND held=1 AND (scope='account' OR scope=?)").bind(provider,`domain:${senderDomain(message.from)}`).first();
     const outage=ownTransport&&await database.$client.prepare("SELECT 1 FROM provider_outages WHERE channel='email' AND state='paused'").first();
+    // Sign-in mail keeps its own lane: a queue of signup confirmations or campaign mail must not lock an operator out.
+    // A limit the provider itself sets covers everything sent through the account, so there the lane stays shared.
+    const shared=`${provider}:${policy?.account??'installation'}`,scope=policy?.providerPerMinute?shared:`${shared}:sign-in`;
     if(held||outage)throw new ProviderDeferredError(new Date(Date.now()+60000),held?'provider-hold':'provider-outage');
-    const settlePacing = await reserveTransport(database,`${provider}:${policy?.account??'installation'}`,Math.min(config.emailHandoffsPerMinute,policy?.providerPerMinute??config.emailHandoffsPerMinute));
+    const settlePacing = await reserveTransport(database,scope,Math.min(config.emailHandoffsPerMinute,policy?.providerPerMinute??config.emailHandoffsPerMinute));
     const settle = await prepareAuthMailCost(database, provider, message.deliveryId);
     let result: Awaited<ReturnType<MailSender['send']>>;
     // The Managed relay owns the envelope; Base auth's Auto-Submitted header is not a relay feature.
@@ -53,8 +56,8 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
       : result.status === 'rejected' || result.status === 'rate_limited' ? 'rejected' : 'unknown').catch(() => {});
     if (provider === 'rer' && result.status === 'rate_limited' && retryAfterSeconds) {
       // Native auth revokes the refused link. A fresh request may retry after the provider's cooldown.
-      await database.$client.prepare('UPDATE provider_pacing SET next_at=MAX(next_at,?) WHERE scope=?')
-        .bind(Date.now() + retryAfterSeconds * 1000, `${provider}:${policy?.account ?? 'installation'}`).run();
+      await database.$client.prepare('UPDATE provider_pacing SET next_at=MAX(next_at,?) WHERE scope IN (?,?)')
+        .bind(Date.now() + retryAfterSeconds * 1000, shared, scope).run();
     }
     return result;
   };

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { publicFormLimit } from '@/core/api/input';
 import { invalidLink, messagePage } from '@/core/features/audience/message-response';
 import { senderReasonText } from '@/core/features/sender-verification/reason-text';
 import { VerificationError } from '@/core/features/sender-verification/types';
@@ -28,7 +29,7 @@ export function createSenderCheckRoutes(platform: Pick<Platform, 'senderVerifica
         form: { action: `/sender-check/${encodeURIComponent(id)}?key=${encodeURIComponent(key)}`, button: 'Yes, it reached my inbox' } });
     } catch { return invalidLink(context); }
   });
-  routes.post('/sender-check/:id', async (context) => {
+  routes.post('/sender-check/:id', publicFormLimit(), async (context) => {
     const verification = platform.senderVerification;
     if (!verification) return invalidLink(context);
     const { id, key } = read(context);

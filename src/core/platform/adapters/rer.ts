@@ -3,6 +3,7 @@ import { createMailSender } from '@/vendor/base/mail/index.mjs';
 import { ProviderTransportError, type AppConfig, type SenderAdapter } from '@/core/shared/platform';
 import type { CompanyMail } from '@/core/features/company-mail/sender';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
+import { refusedInput } from './mail-input';
 import { logRelayRefusal, relaySubscriberStatus, requestRelayConfirmation, type RelayAnswer } from './rer-subscribers';
 
 /** The owner-actionable causes the relay names (platform business.md); any other answer keeps the route's own words. */
@@ -73,9 +74,10 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
         outcome: 'known-not-accepted', permanent: true, code: 'managed_newsletter_unavailable', detail,
       });
       if (config.authMail?.subscribeSiteKey) return requestSubscriberConfirmation(request);
-      let retryAfterSeconds: number | undefined;
+      let retryAfterSeconds: number | undefined, asked = false;
       const mail = createMailSender({ provider: 'rer', mode: 'production', apiKey: config.mailProviderApiKey, relayUrl: config.mailRelayUrl }, {
         fetch: async (url: string, init: RequestInit) => {
+          asked = true;
           // Workers supports manual redirects, which never forwards the relay
           // credential to a redirect target. Base refuses the resulting 3xx.
           const response = await fetch(url, {...init, redirect: 'manual'});
@@ -87,7 +89,7 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
       const result = await mail.send({ deliveryId: request.idempotencyKey, from: config.mailAuthFrom,
         to: [request.to], subject: request.content.subject ?? '', text: request.content.text,
         ...(request.content.html ? { html: request.content.html } : {}),
-      });
+      }).catch(refusedInput(() => asked));
       if (result.status === 'rejected' || result.status === 'rate_limited') logRelayRefusal('send', { code: result.code ?? undefined },
         result.status === 'rejected' ? 'The relay refused a confirmation sent through MAIL_RELAY_URL. A Business tool\'s relay key mails only the owner there; deploy mail.sender\'s MAIL_SUBSCRIBE_SITE_KEY so visitors are confirmed through the relay\'s subscriber route.' : 'The relay rate-limited a confirmation.');
       if (result.status === 'rejected' || result.status === 'rate_limited') throw new ProviderTransportError({

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { error, fresh } from './agent-newsletter'
 
-const tag = 'mango.contacts.tag', scope = 'contacts:tag'
+const tag = 'mango.contacts.tag', scope = 'contacts:tag subscribers:read'
 const reader = (n: number) => `segment-reader-${n}@example.test`
 const automatic = { id: 'all', class: '*', do: 'autonomous' }
 

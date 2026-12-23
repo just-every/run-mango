@@ -80,6 +80,7 @@ test('the built Worker rechecks owner choices and the sponsor of the same Busine
   const provider = setup.mail.missing.find(item => item.needs === 'mail_provider');
   // An agent cannot publish a signup page while mail is off, so the page is never called ready.
   assert.equal(setup.mail.signup_pages, 'blocked');
+  assert.equal(setup.mail.signup_form.state, 'closed');
   assert.deepEqual(provider.stops, ['signup_pages', 'signup_confirmations', 'newsletters']);
   assert.match(provider.ask_owner, /SendGrid or Resend/);
   assert.match(setup.mail.before_first_signup, /Settings → Sender identity/);

@@ -48,25 +48,27 @@ export function heldNote(check: SenderCheckEnd, until: number) {
   return `The owner’s sender check ends at ${check.ends_at}. If the yes comes after that, nothing is scheduled or sent unless an owner renews the check at ${check.renew_url} first. Work approved in time is also not sent after that moment without a renewal.`
 }
 
-/** The lines starting with `start` that the person saw when they said yes. Only for wording: the facts behind a
- * line must be bound by the request's own arguments, such as its review_digest. */
+/** The lines starting with `start` on the card of the request that waits or was approved, or null before it is held.
+ * The yes and the owner's Today both build the card again, and both must repeat what was shown. Only for wording: the
+ * facts behind a line must be bound by the request's own arguments, such as its review_digest. */
 async function shownLines(ctx: ToolContext, start: string) {
-  const { results } = await ctx.db.prepare(`SELECT item.value line FROM agent_door_approvals a, json_each(a.saved,'$.summary.items') item
-    WHERE json_extract(a.saved,'$.decision_id')=? AND substr(item.value,1,?)=?`)
-    .bind(ctx.operationId, start.length, start).all<{ line: string }>()
-  return results.map(row => row.line)
+  const card = await ctx.db.prepare(`SELECT (SELECT json_group_array(item.value) FROM json_each(a.saved,'$.summary.items') item
+      WHERE substr(item.value,1,?)=?) lines FROM agent_door_approvals a WHERE json_extract(a.saved,'$.decision_id')=?`)
+    .bind(start.length, start, ctx.operationId).first<{ lines: string }>()
+  return card ? JSON.parse(card.lines) as string[] : ctx.approvers.length ? [] : null
 }
 
 /** A line whose words may change between the request and the yes, with the update of Mango or with a setting such as
- * the newsletter's zone. An approved call repeats what was shown, so new words never void a yes to the same facts. */
+ * the newsletter's zone. A held call repeats what was shown, so new words never void a yes to the same facts. */
 export const cardLines = async (ctx: ToolContext, start: string, line: string | null) =>
-  ctx.approvers.length ? shownLines(ctx, start) : line === null ? [] : [start + line]
+  await shownLines(ctx, start) ?? (line === null ? [] : [start + line])
 
 /** The line a person reads where they press yes. It stays true after a renewal. What they were shown must
- * match when their yes runs, so an approved call repeats the saved line: a renewed check, or a request
+ * match when their yes runs, so a held call repeats the saved line: a renewed check, or a request
  * held before this line existed, does not void the yes. */
 export async function cardWarning(ctx: ToolContext, check: () => Promise<SenderCheckEnd>, until: number): Promise<string[]> {
-  if (ctx.approvers.length) return shownLines(ctx, cardLine)
+  const shown = await shownLines(ctx, cardLine)
+  if (shown) return shown
   const current = await check()
   if (current.in_force === false) return [`${cardLine}when this was requested, no check was in force${current.ends_at ? `. The last one ended at ${current.ends_at}` : ''}. `
     + `Until an owner does a new check at ${current.renew_url}, a yes starts nothing and no email is sent.`]

@@ -3,7 +3,7 @@ import type {createAudienceService, SubscriberCheck} from '@/core/features/audie
 import {loadSignupDescription} from '@/core/features/audience/signup-routes';
 import {signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relaySubscriberCheck, relayPlainAddress} from '@/core/features/audience/signup-security';
 import {signupCapacity} from '@/core/features/audience/signup-capacity';
-import {admitSignup, refundSignup, signupCapacityRefusal} from '@/core/features/audience/signup-admission';
+import {admitSignup, countAcknowledged, refundSignup, signupCapacityRefusal} from '@/core/features/audience/signup-admission';
 import {countSignupRefusal, type SignupRefusalReason} from '@/core/features/audience/signup-refusals';
 import {senderIdentitySchema} from '@/core/features/settings/sender-validation';
 import {sha256} from '@/core/shared/ids';
@@ -73,19 +73,19 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
     async capture(input: PaidSignupInput, sessionId: string, admitted: {description: Awaited<ReturnType<typeof loadSignupDescription>>; ip: string; networkKey: string; challenged: boolean; subscriberCheck?: SubscriberCheck} | undefined) {
       if (!admitted) return;
       const email=input.email.trim().toLowerCase();
-      if (await audience.publicSignupState(email)==='refused') return;
-      const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`);
+      const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`), capacity=await signupCapacity(db);
+      const acknowledge=()=>countAcknowledged(db,{destinationHash,networkKey:admitted.networkKey,kiosk:false,challenged:admitted.challenged,confirmation:false,levels:capacity.levels});
+      if (await audience.publicSignupState(email)==='refused') return acknowledge();
       const evidenceId='paid-checkout_'+await sha256(`${sessionId}:${email}`);
-      if (await db.prepare('SELECT id FROM audience_signup_requests WHERE id=?').bind(evidenceId).first()) return;
-      const capacity=await signupCapacity(db);
+      if (await db.prepare('SELECT id FROM audience_signup_requests WHERE id=?').bind(evidenceId).first()) return acknowledge();
       const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:admitted.networkKey,kiosk:false,challenged:admitted.challenged,confirmation:true,levels:capacity.levels});
-      if(reservation.kind==='duplicate')return;
+      if(reservation.kind==='duplicate')return acknowledge();
       if(reservation.kind==='refused'){
-        await reserveSignupAllowance(db,`signup-refused:${admitted.networkKey}`,'hour',capacity.levels.networkRefused);
         await countSignupRefusal(db,'hosted',reservation.reason);
         if(reservation.reason==='daily-allowance'){
-          await audience.recordPublicSignupRefusal(email,'Daily confirmation allowance exhausted.');return;
+          await audience.recordPublicSignupRefusal(email,'Daily confirmation allowance exhausted.');return acknowledge();
         }
+        await reserveSignupAllowance(db,`signup-refused:${admitted.networkKey}`,'hour',capacity.levels.networkRefused);
         throw new PaidSignupCapacityError(reservation.reason,reservation.retryAfter);
       }
       const now=reservation.now;

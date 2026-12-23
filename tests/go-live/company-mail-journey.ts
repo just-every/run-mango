@@ -114,7 +114,10 @@ export async function companyMail() {
     const settled = await run(letter);
     expect(settled).toMatchObject({kim: 'accepted', ada: 'handoff-unknown', ben: 'handoff-unknown', cam: 'accepted', dee: 'accepted', eve: 'accepted'});
     // Everybody once, under the campaign's one key, by the route their subscription decides.
-    for (const name of ['ada', 'ben', 'cam', 'dee', 'eve']) expect(mailTo(name)).toMatchObject([{route: 'outside', messageKey: `campaign:${letter.campaignId}`}]);
+    // Each carries the reader's own one-click link, or the relay would take it for a sign-in or receipt.
+    for (const name of ['ada', 'ben', 'cam', 'dee', 'eve']) expect(mailTo(name)).toMatchObject([{route: 'outside', messageKey: `campaign:${letter.campaignId}`,
+      body: {listUnsubscribe: expect.stringMatching(/^<https:\/\/[^<>\s]+\/unsubscribe\/one-click\/[^<>\s]+>$/), listUnsubscribePost: true}}]);
+    expect(new Set(['ada', 'ben', 'cam', 'dee', 'eve'].map(name => mailTo(name)[0].body.listUnsubscribe)).size).toBe(5);
     for (const name of ['ada', 'ben']) expect(relay.requests.filter(request => request.to === at(name))).toHaveLength(1);
     expect(mailTo('kim').map(mail => mail.route)).toEqual(['list']);
     expect(['abe', 'gone', 'left', ...theyStopped, ...onlyHeld].flatMap(mailTo)).toEqual([]);

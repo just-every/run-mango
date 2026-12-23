@@ -56,6 +56,28 @@ export async function ownerTurnsMailOn() {
     const later = await flowPreview()
     expect(later.owner_request).toBeUndefined()
     expect(later.advisories.join(' ')).not.toContain('outside your company')
+
+    // The relay takes both copies, and its answer for one is lost. The issue stays open for that copy alone, and the report says so.
+    relay.lose.set('ann@example.test', 1)
+    const due = await site.tool('mango.issues.draft', { subject: 'Spring harvest', preheader: 'At the market', body_html: '<p>Peas this week.</p>',
+      audience_id: 'newsletter', send_at: sendTime(), ...fresh() }, 'campaigns:write')
+    const sent = await site.call(schedule, commit(await site.tool('mango.issues.review', { campaign_id: due.campaign_id }, 'campaigns:read')), sendScope)
+    expect(sent.result.structuredContent).toMatchObject({ scheduled: true, recipients: 2 })
+    const report = async () => (await site.tool('mango.newsletter.report', { campaign_id: due.campaign_id }, 'reports:read')).issues[0]
+    // The company's limit is used up first, so both copies wait, prepared as an older Mango did: without the reader's one-click link.
+    Object.assign(relay, { room: 0, retryAfter: 1 })
+    await site.scheduled({ cron: '* * * * *' })
+    const db = await site.database('DB'), prepared = 'revision_id=? AND lease_token IS NULL AND last_error_code=\'company-mail-limit\' AND outbound_request_json IS NOT NULL'
+    await expect.poll(async () => (await db.prepare(`SELECT count(*) n FROM recipient_steps WHERE ${prepared}`).bind(due.revision_id).first()).n, { timeout: 60000 }).toBe(2)
+    expect((await report()).still_open).toMatchObject({ copies_waiting: 2, copies_unknown: 0, rest_finished: false, look_again_at: expect.any(String) })
+    await db.prepare(`UPDATE recipient_steps SET outbound_request_json=json_remove(outbound_request_json,'$.content.headers') WHERE ${prepared}`).bind(due.revision_id).run()
+    relay.room = Infinity
+    await expect.poll(async () => { await site.scheduled({ cron: '* * * * *' }); return (await report()).still_open }, { timeout: 90000, intervals: [2000] }).toMatchObject({ copies_waiting: 0, copies_leaving: 0, copies_unknown: 1,
+      rest_finished: true, unknown_can_change: 'no', look_again_at: null, says: expect.stringMatching(/otherwise finished\..*never sends it again\..*No further reading is needed\.$/) })
+    expect(await report()).toMatchObject({ state: 'dispatching', results: { accepted: 1, handoff_unknown: 1, failure_reasons: [], skip_reasons: [] } })
+    expect(relay.requests.filter(request => request.status !== 429)).toHaveLength(2)
+    const newsletterMail = { route: 'outside', body: { listUnsubscribe: expect.stringMatching(/^<https?:\/\/[^<>\s]+\/unsubscribe\/one-click\/[^<>\s]+>$/), listUnsubscribePost: true } }
+    expect(relay.mail).toMatchObject([newsletterMail, newsletterMail])
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }
 }

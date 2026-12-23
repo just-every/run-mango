@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { readParams } from '@/core/api/input';
+import { publicFormLimit, readParams } from '@/core/api/input';
 import { productConfig } from '@/ext/config';
 
 import { invalidLink, messagePage } from './message-response';
@@ -45,7 +45,7 @@ export function createAudiencePublicRoutes(service: ReturnType<typeof createAudi
     });
   });
 
-  routes.post('/consent/confirm/:token', async (context) => {
+  routes.post('/consent/confirm/:token', publicFormLimit(), async (context) => {
     const params = readParams(context, tokenParams);
     if ('error' in params) return invalidLink(context);
     const body = (context.req.header('Content-Type') ?? '').includes('application/json')

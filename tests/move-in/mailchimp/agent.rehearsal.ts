@@ -49,7 +49,7 @@ test('an agent moves the audience alone but for the owner\'s answers, and takes 
       value => ({ member_count: value.member_count, eligible_count: value.eligible_count }));
     expect((await count('VIP')).value).toMatchObject({ member_count: tagged('VIP').length, eligible_count: tagged('VIP').filter(person => person.kind === 'subscribed' && !person.raffle).length });
     const guests = company.everyone.slice(0, 5000 * scale).map(person => person.email);
-    const change = (args: object) => store.agent('mango.contacts.tag', { emails: guests, ...args, idempotency_key: crypto.randomUUID() }, 'contacts:tag', value => ({ people: value.people, tags: value.tags }));
+    const change = (args: object) => store.agent('mango.contacts.tag', { emails: guests, ...args, idempotency_key: crypto.randomUUID() }, 'contacts:tag subscribers:read', value => ({ people: value.people, tags: value.tags }));
     for (const changed of [guests.length, 0]) expect((await change({ add: ['market-day'] })).value).toMatchObject({ people: guests.length, tags: [{ changed }] });
     expect((await count('market-day')).value.member_count).toBe(guests.length);
     expect(await statuses(store)).toEqual(expected);

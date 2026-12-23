@@ -1,4 +1,5 @@
 import { defineTool, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
+import { sameForEveryAddress } from './list-knowledge'
 import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import type { MoveOutcome } from '../audience/address-change'
@@ -16,13 +17,24 @@ import { loadSenderSettings } from '../settings/sender-persistence'
 import { invalid, standard } from './form-record'
 import { nativeBatch } from './native-batch'
 import type { NewsletterDesk } from './newsletter-desk'
-import { address, contactUrl, lastPauseDay, readerEmail, readerHash } from './reader-status'
+import { address, contactUrl, iso, lastPauseDay, readerEmail, readerHash } from './reader-status'
 import { asked } from './subscriber-opt-out'
+import { cardLines } from './sender-check'
+
+/** What the agent says about who wrote decides what a yes does, so the person who says yes reads it. */
+const writtenLine = (ctx: ToolContext, args: Record<string, unknown>, email: unknown, same: string) => {
+  const from = typeof args.written_from === 'string' ? args.written_from.trim() : ''
+  return cardLines(ctx, 'The agent says the message came from ', !from ? 'no known address'
+    : from.toLowerCase() === String(email).trim().toLowerCase() ? same : `${from}, which is another address`)
+}
 
 type Asked = keyof typeof asked
 const how = { type: 'string', enum: Object.keys(asked), description: 'How the reader asked.' }
 const words = { type: 'string', minLength: 1, maxLength: 200,
   description: 'The reader’s own sentence that asks for this, copied and short. The owner sees it in the reader’s history. Leave out anything private that is not needed.' }
+/** An address Mango does not hold yet. Invisible characters and ones that turn the reading direction would show the
+ * person who approves another address than the one Mango mails. Stops and lookups still take what is on record. */
+const newEmail = { ...readerEmail, pattern: '^[^\\u00AD\\u061C\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F\\uFEFF]*$' }
 const writtenFrom = { ...readerEmail, description: 'The address this message really came from, as your mail tool verified it. Leave it out for a phone call, a forwarded note, or when your mail tool cannot vouch for the sender. A name or address inside the text is not proof.' }
 
 /** The door's audit row holds codes only. It commits while the owner's and agent's authority still stands, before anything changes. */
@@ -43,7 +55,7 @@ async function keepWords(ctx: ToolContext, email: string, what: string, args: Re
   return kept.meta.changes > 0
 }
 
-export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) => defineTool({
+export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) => sameForEveryAddress(defineTool({
   name: 'mango.subscribers.stop_all',
   title: 'Record "never write to me again"',
   description: 'Use when a reader tells the whole company to stop: "never write to me again, you or anyone". It ends the newsletter, every other marketing message and text message from Mango to all addresses Mango knows for that reader, '
@@ -87,9 +99,13 @@ export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) =>
       : { status: 'stopped', how_far: 'everything', asked_at: new Date(at).toISOString(), words_kept: kept,
           note: 'Mango sends this person no more marketing by email or text. Mail already handed to the provider cannot be called back. Other tools of the company do not know this yet. Record it there as well.' } }
   },
-})
+}), (args, ctx) => args.asked_at === undefined
+  ? { status: 'stopped', how_far: 'everything', asked_at: new Date(ctx.now()).toISOString(),
+      note: 'Mango sends this address no more marketing by email or text. Other tools of the company do not know this yet. Record it there as well.' }
+  : { status: 'recorded', asked_at: new Date(Date.parse(args.asked_at as string)).toISOString(),
+      note: 'Mango recorded the wish. It ends all marketing to this address, unless the reader confirmed a new subscription after asked_at. Record it in the company’s other tools as well.' })
 
-export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => defineTool({
+export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => sameForEveryAddress(defineTool({
   name: 'mango.subscribers.signup',
   title: 'Start a sign-up a reader asked for',
   description: 'Use when somebody writes "please sign me up". Mango mails the address its ordinary confirmation. Nobody is subscribed until they press the link in it, so tell the reader to look for that mail. '
@@ -100,7 +116,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
   classes: ['external'],
   clauses: ['FORM-001', 'FORM-004', 'CONT-008'],
   inputSchema: { type: 'object', properties: {
-    email: { ...readerEmail, description: 'The address that asked to be signed up. Not one whose status shows said_stop: that reader joins again at signup_url.' }, how, words,
+    email: { ...newEmail, description: 'The address that asked to be signed up. Not one whose status shows said_stop: that reader joins again at signup_url.' }, how, words,
     came_from: { type: 'string', minLength: 1, maxLength: 100, description: 'Where the request came from, for the consent record, such as "reply to the March issue" or "support inbox".' },
     name: { type: 'string', minLength: 1, maxLength: 200, description: 'The reader’s name, only if they gave it for this.' },
   }, required: ['email', 'how', 'words', 'came_from'], additionalProperties: false },
@@ -112,7 +128,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
     items: [asked[args.how as Asked], `Came from: ${(args.came_from as string).trim()}`, 'The person is subscribed only after pressing the link in that mail'] }),
   async run(args, ctx) {
     const email = address(args.email), { audienceService } = desk().services, form = await signupPage(platform)
-    const answer = (status: string, note: string, more = {}) => ({ result: { status, subscribed: status === 'already_subscribed', ...more, note } })
+    const answer = (status: string, note: string, more = {}) => ({ result: { status, subscribed: status === 'already_subscribed', ...more, note, as_of: iso(ctx.now()) } })
     const reader = await findReader(ctx, email), restrictions = await emailRestrictions(ctx.db, await readerHash(platform, email), email)
     const current = await ctx.db.prepare(`SELECT c.email_status contact,a.channel_status address FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id WHERE a.email=?`)
       .bind(email).first<{ contact: string; address: string }>()
@@ -129,7 +145,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
     const salt = platform.config.contactHashSalt, destinationHash = await sha256(`${salt}:signup-email:${email}`)
     const open = await ctx.db.prepare(`SELECT r.status FROM audience_signup_requests r JOIN consent_confirmations p ON p.consent_evidence_id=r.id
       WHERE r.destination_hash=? AND r.status NOT IN ('unsent') AND p.confirmed_at IS NULL AND p.expires_at>? ORDER BY r.created_at DESC LIMIT 1`).bind(destinationHash, ctx.now()).first<{ status: string }>()
-    if (open) return answer(open.status === 'failed' ? 'confirmation_unclear' : open.status === 'deferred' ? 'confirmation_waiting' : 'confirmation_already_sent', open.status === 'failed'
+    if (open) return answer(open.status === 'failed' ? 'confirmation_unclear' : open.status === 'deferred' ? 'confirmation_waiting' : 'confirmation_already_accepted', open.status === 'failed'
       ? 'An earlier confirmation may or may not have arrived. Mango does not send it twice. If the reader has nothing in their inbox or spam, send them signup_url.'
       : 'A confirmation is already on its way or in the reader’s inbox. Ask them to look in spam. Mango does not send a second one.', form)
     await authorize(ctx, 'contact.signup-requested', reader?.id, { how: args.how })
@@ -137,7 +153,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
     const admitted = await admitSignup(ctx.db, { id, destinationHash, networkKey: await sha256(`${salt}:signup:${ctx.agent.id}`), kiosk: false, challenged: false, confirmation: true, levels: capacity.levels })
     if (admitted.kind !== 'accepted') return answer('too_many_confirmations', 'Mango’s limit on confirmations is reached. Nothing was sent. Try again in an hour, or send the reader signup_url.', form)
     const description = await loadSignupDescription(platform), sender = (await loadSenderSettings(platform)).displayName, now = new Date(admitted.now)
-    let status = 'confirmation_sent'
+    let status = 'confirmation_accepted'
     try {
       const captured = await audienceService.capturePublicSignup({ contact: { email, displayName: args.name as string | undefined }, channel: 'email', brandOrLegalSender: sender, messageCategory: 'newsletter',
         frequencyDisclosure: description.frequencyDisclosure, destinationJurisdiction: 'Not provided', captureMethod: 'reader-request',
@@ -156,11 +172,16 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
       status = outcome === 'waiting' ? 'confirmation_waiting' : outcome === 'uncertain' ? 'confirmation_unclear' : 'confirmation_not_sent'
     }
     await keepWords(ctx, email, 'Sign-up.', args)
-    return answer(status, { confirmation_sent: 'The mail provider took the confirmation. The person is not subscribed until they press its link. It works for 30 days.',
+    return answer(status, { confirmation_accepted: 'The mail provider took the confirmation. The person is not subscribed until they press its link. It works for 30 days. This answer stays as it was at as_of. mango.subscribers.status says whether they pressed it.',
       confirmation_waiting: 'The confirmation waits for the sending pace and leaves by itself within a day. The person is not subscribed yet.',
       confirmation_unclear: 'The confirmation may or may not have arrived. Mango does not send it twice. If nothing comes, send the reader signup_url.',
       confirmation_not_sent: 'The confirmation was refused and not sent. Send the reader signup_url, or ask the owner to check mail.' }[status]!, form)
   },
+}), async () => {
+  const [mail, form] = await Promise.all([confirmationMail(platform), signupPage(platform)])
+  return mail.byForm ? { status: 'reader_must_use_form', subscribed: null, ...form, note: 'This installation mails a confirmation only after the reader’s own check on the signup page. Send them signup_url.' }
+    : mail.ask_owner ? { status: 'mail_not_ready', subscribed: null, ask_owner: mail.ask_owner, note: 'Nothing was mailed. Do not tell the reader they are signed up.' }
+      : { status: 'taken', subscribed: null, ...form, note: 'Mango mails a new address one confirmation, and nobody is subscribed before they press its link. It mails nobody who left or is already on the list. Tell the reader to look for that mail and to use signup_url if none comes.' }
 })
 
 const moves: Record<MoveOutcome, string> = {
@@ -176,7 +197,7 @@ const moves: Record<MoveOutcome, string> = {
   refused_by_owner: 'The owner refused this move. Nothing was changed.',
   waiting_for_owner: 'Nothing has changed and nothing was mailed. The owner decides on the reader’s page. Send them contact_url and what you know.',
   waiting_for_reader: 'The confirmation went to the new address earlier. The old one stays in use until the reader presses its link. Mango does not send a second one.',
-  confirmation_sent: 'The mail provider took a confirmation for the new address. The move happens when the reader presses its link. Until then issues go to the old address.',
+  confirmation_accepted: 'The mail provider took a confirmation for the new address. The move happens when the reader presses its link. Until then issues go to the old address. This answer stays as it was at as_of. mango.subscribers.status for the new address says whether they pressed it.',
   confirmation_waiting: 'The confirmation waits for the sending pace and leaves by itself within a day. Until the reader presses its link, issues go to the old address.',
   confirmation_unclear: 'The confirmation may or may not have arrived. Mango does not send it twice. If nothing comes, the reader can sign up at signup_url and the owner can join the two records.',
   confirmation_not_sent: 'The confirmation was not sent, and nothing was moved. Ask again later or ask the owner to check mail.',
@@ -188,7 +209,7 @@ const why: Record<string, string> = {
   'old-address-not-proven': 'Nothing shows that the message came from the old address, and a stranger could take over a reader’s place and paid access this way.',
 }
 
-export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => defineTool({
+export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => sameForEveryAddress(defineTool({
   name: 'mango.subscribers.move_address',
   title: 'Move a reader to a new address',
   description: 'Use when a reader has a new address. They stay the same reader: topics, pause, history and paid access come along, and a stop always does. '
@@ -200,14 +221,15 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => de
   classes: ['external'],
   clauses: ['CONT-004', 'CONT-008', 'CONT-013', 'FORM-001'],
   inputSchema: { type: 'object', properties: {
-    old_email: { ...readerEmail, description: 'The address the newsletter goes to now.' }, new_email: { ...readerEmail, description: 'The address it should go to.' },
+    old_email: { ...readerEmail, description: 'The address the newsletter goes to now.' }, new_email: { ...newEmail,description: 'The address it should go to.' },
     written_from: writtenFrom, how, words,
   }, required: ['old_email', 'new_email', 'how', 'words'], additionalProperties: false },
   outputSchema: { type: 'object' },
   classify: () => [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],
   standing: { words: { 'mango.address-confirmation': 'Agents may mail a confirmation to the new address of a reader who asked to move. The move waits for its link.' }, kind: () => 'mango.address-confirmation' },
-  summary: args => ({ target: { name: 'Move a reader away from', email: args.old_email as string }, recipients: [args.new_email as string],
-    items: [`To ${args.new_email}`, asked[args.how as Asked], 'The new address is used only after its inbox confirms'] }),
+  summary: async (args, ctx) => ({ target: { name: 'Move a reader away from', email: args.old_email as string }, recipients: [args.new_email as string],
+    items: [`To ${args.new_email}`, asked[args.how as Asked], 'The new address is used only after its inbox confirms',
+      ...await writtenLine(ctx, args, args.old_email, 'the address they move away from. Check that the message is real: after your yes, only the new inbox still has to confirm')] }),
   async run(args, ctx) {
     const from = address(args.old_email, 'old_email'), to = address(args.new_email, 'new_email')
     const written = args.written_from === undefined ? undefined : address(args.written_from, 'written_from')
@@ -218,13 +240,18 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => de
       offer: { sender, frequencyDisclosure: description.frequencyDisclosure }, canMail: !mail.byForm && !mail.ask_owner })
     await keepWords(ctx, from, 'Address change.', args)
     const noMail = outcome === 'confirm_on_form' && !mail.byForm
-    return { result: { status: noMail ? 'mail_not_ready' : outcome, moved: ['moved', 'already_moved'].includes(outcome),
+    return { result: { status: noMail ? 'mail_not_ready' : outcome, moved: ['moved', 'already_moved'].includes(outcome), as_of: iso(ctx.now()),
       ...(noMail ? { ask_owner: mail.ask_owner } : {}), ...(reason && why[reason] ? { why: why[reason] } : {}),
       ...(contactId ? { contact_url: contactUrl(platform, contactId) } : {}),
       ...(['new_address_said_stop', 'confirmation_unclear', 'confirm_on_form', 'stop_kept'].includes(outcome) && !noMail ? await signupPage(platform) : {}),
       note: noMail ? 'Mango cannot mail a confirmation yet, so nothing was moved. Tell the reader it is not done.' : moves[outcome],
-      ...(outcome === 'moved' || outcome === 'confirmation_sent' ? { payment_note: 'A payment provider keeps its own address for receipts. Change it there if the reader wants that.' } : {}) } }
+      ...(outcome === 'moved' || outcome === 'confirmation_accepted' ? { payment_note: 'A payment provider keeps its own address for receipts. Change it there if the reader wants that.' } : {}) } }
   },
+}), async () => {
+  const { byForm, ask_owner } = await confirmationMail(platform)
+  return !byForm && ask_owner ? { status: 'mail_not_ready', moved: null, ask_owner, note: 'Mango cannot mail a confirmation yet. Do not tell the reader the address is changed.' }
+    : { status: 'taken', moved: null, note: 'Mango did what these two addresses allow: it asked the new inbox to confirm, or put the question on the reader’s page for the owner, or changed nothing. '
+        + 'Do not tell the reader the address is changed. Ask the owner to look up the old address under Audience.' }
 })
 
 /** The moment the asked pause ends, or undefined when none was asked for. A date is a day on the newsletter's clock. */
@@ -237,7 +264,7 @@ async function pauseEnd(args: Record<string, unknown>, db: D1Database, now: numb
   return end
 }
 
-export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform) => defineTool({
+export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform) => sameForEveryAddress(defineTool({
   name: 'mango.subscribers.set_preferences',
   title: 'Set a reader’s topics, pace or pause',
   description: 'Set at the reader’s word what they could set on their own preference page: which topics they get, how often at most, and a pause. Read the current choices with mango.subscribers.status first and use the topic names it gives. '
@@ -262,7 +289,8 @@ export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform
     ...(args.topics_off as string[] ?? []).map(topic => `Off: ${topic}`), ...(args.topics_on as string[] ?? []).map(topic => `On: ${topic}`),
     ...(args.at_most_every_days === undefined ? [] : [args.at_most_every_days ? `At most every ${args.at_most_every_days} days` : 'Every issue']),
     ...(args.pause_days === undefined ? [] : [args.pause_days ? `Pause for ${args.pause_days} days` : 'End the pause']),
-    ...(args.pause_until === undefined ? [] : [`Pause until ${args.pause_until}, when that day starts`])].slice(0, 20) }),
+    ...(args.pause_until === undefined ? [] : [`Pause until ${args.pause_until}, when that day starts`]),
+    ...await writtenLine(ctx, args, args.email, 'that address. Check that the message is real when this means more mail')] }),
   async run(args, ctx) {
     const email = address(args.email), { audienceService } = desk().services, now = ctx.now()
     const off = args.topics_off as string[] | undefined ?? [], on = args.topics_on as string[] | undefined ?? []
@@ -294,4 +322,5 @@ export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform
       note: (left.length ? 'The reader’s choices are saved. They stay subscribed.' : 'Every topic is off, so no issue comes, but the reader is still subscribed. If they want to leave, use mango.subscribers.unsubscribe.')
         + (end > now ? ` The pause ends at ${readMoment(end, page.timeZone)}. Issues that go out before then are not sent later.` : '') } }
   },
-})
+}), () => ({ status: 'taken', changed: null, note: 'Mango sets these choices where the address belongs to a confirmed reader, the company offers them, and a wish for more mail came from that very address. Otherwise it changed nothing. '
+  + 'Do not tell the reader it is done. The preference link in any issue shows them their choices.' }))

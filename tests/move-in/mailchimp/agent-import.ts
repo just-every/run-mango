@@ -5,7 +5,7 @@ import { openPage } from '../../support/navigation';
 import { attest, scope, type Store } from './store';
 
 type File = { name: string; csv: string; preset: string };
-export const permission = 'data:import';
+export const permission = 'data:import subscribers:read';
 /** What an agent's own script sends: the export's files, compressed. */
 export const sent = (files: File[]) => files.map(({ name, csv, preset }) => ({ name, source: preset, gzip: gzipSync(csv).toString('base64') }));
 const again = () => ({ idempotency_key: crypto.randomUUID() });

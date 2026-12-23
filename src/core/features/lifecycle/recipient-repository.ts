@@ -322,7 +322,8 @@ export function createRecipientLifecycleRepository(database: Database) {
       ).bind(link.tokenDigest, input.id, link.destinationUrl, link.expiresAt.getTime(), input.now.getTime(), link.originalDestinationUrl??link.destinationUrl,
         input.id, link.originalDestinationUrl??link.destinationUrl, Number(link.catalogOnly ?? false)));
       statements.push(client.prepare(
-        `UPDATE recipient_steps SET outbound_request_json = CASE WHEN handoff_started_at IS NULL AND ((attempt_count=0 AND json_type(outbound_request_json,'$.catalog')='object') OR json_extract(outbound_request_json,'$.footer') IS NOT json_extract(?,'$.footer')) THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
+        `UPDATE recipient_steps SET outbound_request_json = CASE WHEN handoff_started_at IS NULL AND ((attempt_count=0 AND json_type(outbound_request_json,'$.catalog')='object') OR json_extract(outbound_request_json,'$.footer') IS NOT json_extract(?,'$.footer')
+           OR (json_extract(outbound_request_json,'$.footer')='relay' AND json_extract(outbound_request_json,'$.content.headers."List-Unsubscribe"') IS NULL)) THEN ? ELSE COALESCE(outbound_request_json, ?) END, updated_at = ?
          WHERE id = ? AND lease_token = ? AND transport_disposition = 'queued'`,
       ).bind(input.requestJson, input.requestJson, input.requestJson, input.now.getTime(), input.id, input.leaseToken));
       const results = await client.batch(statements);

@@ -1,4 +1,5 @@
 import { acceptedReaders } from './issue-coverage.ts'
+import { copyReasonRows, copyReasons, type CopyRow } from './copy-reasons.ts'
 import type { CampaignPerformanceRow } from '@/core/features/insights/campaign-performance-model'
 import type { AttributionPolicy } from '@/core/features/insights/attribution-policy'
 import { attributionProjection } from '@/core/features/insights/attribution-projection'
@@ -36,7 +37,7 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
   const db = platform.database.$client
   const projection = attributionProjection(policy)
   const scope = [issue.campaignId, issue.revisionId]
-  const [delivery, engagement, people, goals, test, groups] = await db.batch([
+  const [delivery, engagement, people, goals, test, groups, reasons] = await db.batch([
     db.prepare(`${recipientOutcomeCte}
       SELECT ${deliveryTotals},
         count(*) FILTER (WHERE transport_disposition='failed' AND last_error_code='outcome-unconfirmed') outcome_unconfirmed
@@ -81,6 +82,7 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
       FROM outcomes WHERE channel='email' AND EXISTS (SELECT 1 FROM campaign_revisions v
         WHERE v.id=outcomes.revision_id AND v.subject_test_ends_at IS NOT NULL)
       GROUP BY subject_test_variant ORDER BY subject_test_variant`).bind(...scope),
+    db.prepare(copyReasonRows).bind(...scope),
   ])
   const experiment = test.results[0] as { variants: number; cutoff: number; result: string | null } | undefined
   const buckets = groups.results as { variant: number | null; queued: number; held: number }[]
@@ -105,6 +107,7 @@ export async function issueResults(platform: Platform, issue: CampaignPerformanc
   })).sort((a,b) => a.positions[0] - b.positions[0])
   return {
     ...counts,
+    ...copyReasons(reasons.results as CopyRow[]),
     ...(authority ? { decision: authority.decision, review_state: authority.reviewState,
       review_mode: authority.decision === 'review' ? authority.reviewMode ?? 'pre_send' : null,
       ...(counts.queued && !authority.allowed ? { authority_hold:

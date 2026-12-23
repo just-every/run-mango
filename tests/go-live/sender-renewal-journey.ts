@@ -12,6 +12,11 @@ export async function proveSenderRenewal(page:Page,site:Awaited<ReturnType<typeo
   expect((await fetch(site.local(link),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'confirm=true'})).status).toBe(200);
   await site.control('/_golive/clock',{advanceMs:23*86400000,hold:true});
   cookie=await site.open();
+  // With nobody subscribed the same ending check stops nothing, so nobody is asked to renew it.
+  await site.runtime.sql("UPDATE contacts SET email_status='unsubscribed' WHERE email='gardener@example.test' RETURNING id");
+  const quiet=edge.resend.sends.length,idle=await json(await site.call('/api/settings/sender/renewal/run',{method:'POST',cookie,body:{}}),200);
+  expect(idle.status).toMatchObject({due:false,visible:false});expect(edge.resend.sends).toHaveLength(quiet);
+  await site.runtime.sql("UPDATE contacts SET email_status='subscribed' WHERE email='gardener@example.test' RETURNING id");
   const status=await json(await site.call('/api/settings/sender/renewal',{cookie}),200);expect(status.status).toMatchObject({due:true,stage:'renewal'});
   const before=edge.resend.sends.length,errors:string[]=[];
   // Exercise the real claim door at provider readiness; known no-POST pacing can resume.

@@ -45,10 +45,13 @@ function audited(service: Service, settings: boolean): MiddlewareHandler<Environ
     context.header('Cache-Control', 'no-store');
     // Opening Settings is a page view, not something an operator did: only changes and integration requests are logged.
     const logged = !(settings && context.req.method === 'GET');
+    // A request without a key Mango issued has nobody to log it under. Logging it would let anyone fill the owner's log.
+    const credential = settings ? null : await service.credentials.identify(context.req.raw).catch(() => undefined);
+    if (credential === undefined) return context.json({error: 'integration_unavailable'}, 503);
+    if (!settings && !credential) return context.json({error: 'invalid_credential'}, 401);
     let auditId: string | undefined;
     try {
       if (logged) auditId = await service.audit.begin(operation(context, settings), null, settings ? context.get('operator')?.id ?? null : null);
-      const credential = settings ? null : await service.credentials.identify(context.req.raw);
       if (credential) {
         context.set('integrationTarget', credential.id);
         await service.audit.attribute(auditId!, credential.id);

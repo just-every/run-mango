@@ -2,7 +2,7 @@ import {recordUnsubscribeCompletion} from './unsubscribe-timing';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 
-import { readParams } from '@/core/api/input';
+import { publicFormLimit, readParams } from '@/core/api/input';
 
 import { invalidLink, messagePage, tooManyRequests } from './message-response';
 import type { createAudienceService } from './service';
@@ -69,7 +69,7 @@ export function registerUnsubscribeRoutes(routes: Hono, service: ReturnType<type
 
   // The visible link's confirming action. It also takes the RFC 8058 body because mail
   // prepared before the header moved to the one-click URL advertises this URL.
-  routes.post('/unsubscribe/:token', async (context) => {
+  routes.post('/unsubscribe/:token', publicFormLimit(), async (context) => {
     const params = readParams(context, tokenParams);
     if ('error' in params) return invalidLink(context);
     const form = await readForm(context);
@@ -78,7 +78,7 @@ export function registerUnsubscribeRoutes(routes: Hono, service: ReturnType<type
   });
 
   // The List-Unsubscribe URL: a context-free RFC 8058 POST, answered without redirect.
-  routes.post('/unsubscribe/one-click/:token', async (context) => {
+  routes.post('/unsubscribe/one-click/:token', publicFormLimit(), async (context) => {
     const params = readParams(context, tokenParams);
     if ('error' in params) return invalidLink(context);
     if (!isOneClick(await readForm(context))) return context.json({ error: 'invalid_request' }, 400);

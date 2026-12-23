@@ -8,11 +8,12 @@ const maxRedirects = 3;
 const timeoutMs = 5_000;
 
 function privateAddress(value: string) {
-  const address = value.toLowerCase();
-  if (address === '::1' || address.startsWith('fc') || address.startsWith('fd') || address.startsWith('fe80:')) return true;
-  const parts = address.split('.').map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
-  const [first, second] = parts;
+  const family = isIP(value);
+  // Admit only global unicast IPv6, excluding the IPv4 transition allocations.
+  if (family === 6) return !/^[23][a-f0-9]{3}:/i.test(value) || /^(?:2001:0{0,4}:|2002:)/i.test(value);
+  // A resolver also answers with names, such as a CNAME. Only an address can be private.
+  if (family !== 4) return false;
+  const [first, second] = value.split('.').map(Number);
   return first === 0 || first === 10 || first === 127 || first >= 224
     || (first === 100 && second >= 64 && second <= 127)
     || (first === 169 && second === 254)
@@ -92,12 +93,8 @@ export async function readInspectedImage(value: string, allowedHosts: string[], 
 /** The proposal reads only one HTTPS document. The Worker uses public outbound fetch. */
 export async function readStorefrontPage(url: URL, request: typeof fetch = fetch) {
   const addresses = await addressesFor(url.hostname, request, true);
-  if (!addresses.length || addresses.some(address => {
-    const family = isIP(address);
-    // Admit only global unicast IPv6, excluding the IPv4 transition allocations.
-    if (family === 6) return !/^[23][a-f0-9]{3}:/i.test(address) || /^(?:2001:0{0,4}:|2002:)/i.test(address);
-    return family !== 4 || privateAddress(address) || /^(?:169\.254\.|192\.0\.0\.|192\.88\.99\.)/.test(address);
-  })) throw new Error('The storefront must resolve to public addresses.');
+  if (!addresses.length || addresses.some(address => !isIP(address) || privateAddress(address)
+    || /^(?:192\.0\.0\.|192\.88\.99\.)/.test(address))) throw new Error('The storefront must resolve to public addresses.');
   const response = await request(url, {
     method:'GET', redirect:'manual', credentials:'omit',
     headers:{Accept:'text/html'}, signal:AbortSignal.timeout(timeoutMs),

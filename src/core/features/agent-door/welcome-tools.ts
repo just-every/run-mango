@@ -2,7 +2,7 @@ import { nativeBatch } from './native-batch'
 import { defineTool, ToolRefusal, type ClassAndFacts, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
 import { customerGraph, saveFlowDraft, welcomeGraph, type WelcomeMessage } from '../flows/drafts'
 import { customerInput, customerPreview, customerRulesFrom, explainBlocker } from './customer-flows'
-import { customerPlan } from '../flows/customer-plan'
+import { customerPlan, type CustomerPlan } from '../flows/customer-plan'
 import { customerReport } from '../flows/customer-report'
 import { checkWelcome, welcomePlan, type WelcomePlan } from '../flows/welcome-plan'
 import { welcomeReport } from '../flows/welcome-report'
@@ -41,6 +41,9 @@ export async function planFor(work: NewsletterDesk, args: Record<string,unknown>
     'Choose a saved welcome with one to four emails, a 24–168 hour delay between messages and a final exit, or a customer flow saved with a trigger.')
   return plan
 }
+/** Which of the owner's yeses mango.flows.activate asks for. */
+export const flowKind = (plan: WelcomePlan | CustomerPlan) =>
+  !('key' in plan) ? 'mango.welcome' : plan.reason?.kind === 'service' ? 'mango.customer-service' : 'mango.customer-marketing'
 export const welcomeClasses = (plan: Pick<WelcomePlan,'amount'|'exposure'|'review'|'provider'>): ClassAndFacts[] => {
   const classes: ClassAndFacts[] = [
     {class:'commitment',facts:{measure:plan.amount ?? 0,currency:'USD',counterparty:'known'}},
@@ -102,7 +105,7 @@ export const welcomePreview = (desk:()=>NewsletterDesk) => defineTool({
     const check = await work.senderCheck()
     return {result:{
       sender_check:{...check,warning:flowWarning(check,plan.endsAt)},
-      authority:await work.welcomeDecision(ctx,welcomeClasses(plan)),
+      authority:await work.welcomeDecision(ctx,welcomeClasses(plan),flowKind(plan)),
       activation:plan.review, draft_stamp:plan.saved.stamp, blockers, to_resolve:[...new Set(blockers)].map(explainBlocker),
       delegation_id:plan.settings.id, limits:plan.settings.limits, provider:plan.provider ?? null,
       maximum_usd_cents:plan.amount, maximum_messages:plan.exposure, open_estimates:plan.opens.enabled,

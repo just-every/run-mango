@@ -7,9 +7,10 @@ import { closeCustomerFlow, closeWelcome } from '../flows/welcome-control'
 import { sameManager } from '../flows/welcome-authority'
 import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { execution } from './issue-schedule'
-import { changed, digest, outputSchema, planFor, proposed, redact, revision, target, welcomeClasses } from './welcome-tools'
+import { changed, digest, flowKind, outputSchema, planFor, proposed, redact, revision, target, welcomeClasses } from './welcome-tools'
 import type { NewsletterDesk } from './newsletter-desk'
-import { cardWarning, flowWarning, heldNote, senderBlocked, type HeldNote } from './sender-check'
+import { cardText } from './card-text'
+import { cardLines, cardWarning, flowWarning, heldNote, senderBlocked, type HeldNote } from './sender-check'
 
 const version = {type:'integer',minimum:0}
 const activation = {...proposed,version,review_digest:digest}
@@ -37,7 +38,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
         'mango.customer-marketing':'Agents may turn on marketing messages to customers, for a reason you recorded and within its limits, without asking you about each one.',
       },
       // Read from the saved plan and the owner's recorded reason.
-      kind:()=>!('key' in plan)?'mango.welcome':plan.reason?.kind==='service'?'mango.customer-service':'mango.customer-marketing',
+      kind:()=>flowKind(plan),
     },
     inputSchema:{type:'object',properties:activation,required:Object.keys(activation),additionalProperties:false},
     outputSchema,target,
@@ -53,7 +54,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
       target:{id:plan.review.revision_id,name:(args.version?'Resume ':'Activate ')+('key' in plan?'customer flow':'welcome')},
       recipients:[`Up to ${plan.review.max_contacts} ${'key' in plan?'customers':'new confirmed subscribers'}`],
       // Every email of the flow, as its reader gets it. The review digest binds them.
-      text:plan.messages.map(m=>`${redact(m.subject)}\n\n${redact(m.text)}`).join('\n\n---\n\n'),
+      text:plan.messages.map(m=>`${redact(m.subject)}\n\n${cardText(redact(m.text),plan.sender.physicalAddress)}`).join('\n\n---\n\n'),
       // A company with mail off has no payee yet. It is left out, never sent empty.
       ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},...(plan.provider ? {payee:plan.provider} : {})} : {}),
       items:[...('key' in plan ? [
@@ -67,6 +68,9 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
         `Delegation ${plan.settings.id}, up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
         ...plan.messages.map(m=>`After ${m.delay} hours — ${redact(m.subject)}`),`Review ${plan.review.review_digest}`]),
+        // The email text above leaves out its links. The person approving sees where each one leads.
+        ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Links in email ${i+1}: `,
+          [...new Set(message.links.map(link=>link.destinationUrl))].join(' , ') || null)))).flat(),
         ...await cardWarning(ctx,desk().senderCheck,plan.endsAt)],
     }),
     async run(_args,ctx) {

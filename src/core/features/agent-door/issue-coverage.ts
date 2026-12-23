@@ -8,6 +8,7 @@ type Revision = {
   exclusionRulesJson: string
   tracking: number
   has_links: number
+  expired_unsent: number
   accepted_steps: number
   accepted_recipients: number | null
   erased: number
@@ -37,6 +38,8 @@ export async function issueCoverage(db: D1Database, revisionIds: string[]) {
       SELECT v.id, v.draft_audience_id draftAudienceId, v.inclusion_rule_json inclusionRuleJson,
         v.exclusion_rules_json exclusionRulesJson, v.tracking_enabled tracking,
         EXISTS (SELECT 1 FROM campaign_revision_links l WHERE l.revision_id=v.id) has_links,
+        (SELECT count(*) FROM recipient_steps late WHERE late.revision_id=v.id AND late.channel='email'
+          AND +late.transport_disposition='skipped' AND late.skip_reason='send-window-expired') expired_unsent,
         count(r.id) accepted_steps, ${acceptedReaders('r')},
         count(*) FILTER (WHERE r.destination='') erased,
         count(*) FILTER (WHERE r.destination<>'' AND r.transport_disposition='delivered') known_delivered
@@ -68,6 +71,8 @@ export async function issueCoverage(db: D1Database, revisionIds: string[]) {
       signup_cohort: cohort?.signup_cohort ?? null,
       audience_id: revision?.draftAudienceId?.startsWith('signup:') ? cohort?.id ?? null : revision?.draftAudienceId ?? null,
       accepted_recipients: revision?.accepted_recipients ?? null,
+      // Without this a letter whose send-by time passed reads as completed and nothing more.
+      ...(revision?.expired_unsent ? { expired_unsent: revision.expired_unsent } : {}),
       click_coverage: coverage,
       erased_recipients: issue.erased,
       click_rate: known ? issue.clickRate : null,

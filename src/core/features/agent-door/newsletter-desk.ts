@@ -46,8 +46,8 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
     services, approval, repository, scheduleRestriction,
     senderCheck,
     emailAudience,
-    welcomeDecision: (ctx: ToolContext, classes: ClassAndFacts[]) =>
-      decisionPreview(runtime,ctx,classes,'flows:activate','mango.flows.activate',true),
+    welcomeDecision: (ctx: ToolContext, classes: ClassAndFacts[], kind: string) =>
+      decisionPreview(runtime,ctx,classes,'flows:activate','mango.flows.activate',kind,true),
     issueDecision: (ctx: ToolContext, recipients: number) => schedulePreview(runtime, ctx, '', recipients, false, false),
     canReview: (ctx: ToolContext, reviewers: string[]) => canReview(runtime, ctx, reviewers),
     loadSender: () => loadSenderSettings(platform),
@@ -127,7 +127,8 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
       const delegated = !!revision.subjectTest || (choice.retrospective &&
         (!ctx.scopes.includes('campaigns:send') || ctx.scopes.includes('campaigns:delegate')))
       const [policy, pending] = await Promise.all([
-        schedulePreview(runtime, ctx, campaignId, counts.eligible_count, delegated, delegated && choice.retrospective),
+        schedulePreview(runtime, ctx, campaignId, counts.eligible_count, delegated, delegated && choice.retrospective,
+          revision.subjectTest ? choice.subjectTests : choice.retrospective),
         pendingSchedules(ctx, revision.id, preview.issueReviewDigest),
       ])
       const nativeReady = blockers.length === 0

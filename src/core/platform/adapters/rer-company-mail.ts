@@ -4,7 +4,9 @@ import { relaySubscriberList, relaySubscriberStatus, type RelaySubscriberConfig 
  * outside the company" and "Subscribers"). Only the relay's fixed codes and fields are read, never its other text. */
 export type CompanyMailRoute = 'outside' | 'list';
 export type RelayOutcome = 'accepted' | 'handed_on' | 'refused' | 'unconfirmed';
-export type RelayMessage = { to: string; subject: string; text: string; html?: string; messageKey: string; replyTo?: string };
+export type RelayMessage = { to: string; subject: string; text: string; html?: string; messageKey: string; replyTo?: string;
+  /** The reader's one-click link as `<https:…>`. Without it the relay takes a mail for a sign-in or receipt. */
+  listUnsubscribe?: string };
 export type RelayReply = { status: number; code?: string; reason?: string; messageId?: string; retryAfterSeconds?: number;
   /** Whose limit a 429 was; an older relay does not say. */
   limit?: string; replyToIgnored?: boolean };
@@ -66,10 +68,11 @@ export function createRelayClient(config: RelaySubscriberConfig) {
     },
     /** Throws only when no answer arrived, which leaves the outcome unknown. */
     async send(route: CompanyMailRoute, message: RelayMessage): Promise<RelayReply> {
-      const { to, subject, text, html, messageKey, replyTo } = message;
+      const { to, subject, text, html, messageKey, replyTo, listUnsubscribe } = message;
       const content = { to, subject, text, ...(html ? { html } : {}), messageKey, ...(replyTo ? { replyTo } : {}) };
       const answer = route === 'list' ? await post(config, door(config, 'subscribers/send'), { ...content, list: relaySubscriberList })
-        : await post(config, new URL(config.relayUrl), content);
+        // The subscriber route is newsletter mail by its own rules. This address also carries sign-in mail, so it is told.
+        : await post(config, new URL(config.relayUrl), { ...content, ...(listUnsubscribe ? { listUnsubscribe, listUnsubscribePost: true } : {}) });
       return { status: answer.status, code: answer.code, reason: answer.reason,
         // Everyone on the list shares one messageId per key, so a list mail is known by its sendId.
         messageId: messageIdentity(route === 'list' ? answer.body?.sendId : answer.body?.messageId), limit: word(answer.body?.limit), replyToIgnored: answer.body?.replyToIgnored === true,

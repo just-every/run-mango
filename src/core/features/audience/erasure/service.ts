@@ -5,6 +5,7 @@ import type {BlobStore} from '@/core/shared/platform';
 import {sha256} from '@/core/shared/ids';
 import {recordPortableHash} from '../portable-hashes';
 import type {D1ImportContext,D1Sql} from '@/vendor/base/import-kit/src/d1/index';
+import {heldCallErasure} from '@/vendor/base/agent-door/index.ts';
 import {retainingErasureId} from '../public-resubscribe-policy';
 import {signupGuideIdFromKey} from '../signup-guides';
 import {contactErasureTables,importJobCascadeChildren,ownerBlock,restrictionCodeSql} from './declaration';
@@ -151,7 +152,7 @@ export function createContactErasure(db:D1Database,salt:string,buckets:Record<st
         const statements=[db.prepare('UPDATE audience_erasures SET scope_json=?,stage=0 WHERE reference=? AND stage=-1').bind(JSON.stringify(refreshed),reference)];
         const now=Date.now();
         for(const channel of refreshed.channels)for(const destination of channel==='email'?refreshed.emails:refreshed.phones){const hash=await sha256(`${salt}:${destination}`);statements.push(db.prepare("INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at) VALUES(?,?,?,'erasure-opt-out',?,?,?) ON CONFLICT(destination_hash,channel,reason) DO NOTHING").bind(retainingErasureId+crypto.randomUUID(),hash,channel,now,now,now),recordPortableHash(db,hash,destination));}
-        // Every restriction write is fenced from here until completion, so no later reason escapes this.
+        // Every restriction write about this person is fenced from here until completion, so no later reason escapes this.
         statements.push(...codedOptOuts(db,refreshed,now));
         statements.push(db.prepare("UPDATE ik_jobs SET state='invalid',fence=fence+1,lease_token=NULL,lease_expires=NULL WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(refreshed.jobs)));
         statements.push(db.prepare('UPDATE ik_d1_creation_plans SET released=1 WHERE job_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(refreshed.jobs)));
@@ -226,7 +227,8 @@ export function createContactErasure(db:D1Database,salt:string,buckets:Record<st
       }
       const cleanup=await invalidateTransfers(db,transfer,reference);
       if(!cleanup.complete){await progress(cleanup.statements);return receipt((await read(reference))!);}
-      const done=Date.now(),statements:D1PreparedStatement[]=[];
+      // An agent's saved answers link to a contact by its ID and hold no address. A repeated call then answers subject_erased.
+      const done=Date.now(),statements:D1PreparedStatement[]=heldCallErasure(db,scope.ids,done);
       for(const id of scope.ids)statements.push(...await transfer.service.erasureStatements('contacts',{id}),db.prepare('DELETE FROM contacts WHERE id=?').bind(id));
       counts.contacts=Number((await db.prepare('SELECT count(*) AS n FROM contacts WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(scope.ids)).first<{n:number}>())!.n);
       statements.push(db.prepare('UPDATE audience_erasures SET counts_json=? WHERE reference=?').bind(JSON.stringify(counts),reference),...cleanup.statements,db.prepare("UPDATE audience_erasures SET state='complete',subject_id=NULL,blob_scan_json='{}',scope_json=?,completed_at=? WHERE reference=?").bind(JSON.stringify({channels:scope.channels}),done,reference),db.prepare("INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at) VALUES(?,?,'contact',?,'erased','system',?,'{}',?,?)").bind(crypto.randomUUID(),crypto.randomUUID(),reference,reference,done,done));

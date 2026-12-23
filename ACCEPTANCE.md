@@ -1708,7 +1708,7 @@ Core · published · **partial** · Cites BASE-ACCESS-002, BASE-ROLE-001
 3. Logout, loss of authorization and grant expiry remove the editor.
 4. Compiled visual edits apply after the actual route leaf hydrates.
 5. Mango's six product roles remain separate from Base owner, admin and member roles.
-6. The last product Owner is protected, restored authority belongs to the destination, and CSV export is restricted to Owner or Admin.
+6. The last product Owner is protected, restored authority belongs to the destination, and CSV export is restricted to Owner or Admin, except the sponsor report (PUB-004), which every role that reads reports may download.
 
 **Evidence.** `tests/local-start/editor.journey.ts` — “[MGMT-002] native owner editor mounts at 1440 and 390, refuses visitors and loses its grant on sign-out”
 **Gap.** Old evidence asserts Owner editor present; Anonymous no widget; Logout removes widget. Unasserted: Short-lived grant; Configured management frame origin; Foreign frame/message rejected; Authorization loss removes widget; Grant expiry removes widget; Compiled edits after route hydration; Six product roles separate from Base roles; Last product Owner protected; Destination-owned restore authority; Owner/Admin CSV restriction. Missing public-door journey: “Native owner editor — complete acceptance”, covering the unasserted outcomes above.
@@ -2608,7 +2608,7 @@ Core · target · **partial** · Rules D-2
 
 **Acceptance.**
 1. Across ordinary carriers, each challenged and unchallenged pool accepts at least 1,000 per UTC hour and 100 per UTC minute; unchallenged traffic cannot consume challenged capacity.
-2. Each ordinary network admits at least 30 accepted per hour without a challenge and 120 with a passed challenge, using one accepted counter; refused attempts have a separate allowance of at least 60 per hour.
+2. Each ordinary network admits at least 30 valid addresses per hour without a challenge and 120 with a passed challenge, using one counter that an acknowledged address spends whether or not it was captured; refused attempts have a separate allowance of at least 60 per hour.
 3. Exhausted refused-attempt admission blocks further unchallenged traffic while a passed challenge can proceed.
 4. Kiosk network and installation partitions each admit at least 300 accepted per hour and consume no ordinary pool.
 5. The sustained fixture accepts all 600 valid submissions spread across 200 networks and the 100-request minute burst; 200 bot attempts leave the next legitimate signup admitted.

@@ -302,9 +302,9 @@ export function createAudienceService(
     return repository.canCaptureManualEmail(destination,await hashDestination(destination));
   }
 
-  async function recordPublicSignupRefusal(email: string, reason: string, now = new Date()) {
-    const contact = await repository.findContactByEmail(canonicalEmail(email) ?? '');
-    if (contact && contact.emailStatus!=='subscribed') await recordHistory(contact.id,'resubscribe-refused',reason,now);
+  async function recordPublicSignupRefusal(destination: string, reason: string, now = new Date(), channel: Channel = 'email') {
+    const contact = channel === 'sms' ? await repository.findContactByPhone(destination) : await repository.findContactByEmail(canonicalEmail(destination) ?? '');
+    if (contact && (channel === 'sms' ? contact.smsStatus : contact.emailStatus)!=='subscribed') await recordHistory(contact.id,'resubscribe-refused',reason,now);
   }
 
   // Public reconsent creates evidence without relaxing the existing channel state.
@@ -364,7 +364,9 @@ export function createAudienceService(
     if (evidence.contactId !== contact.id || !matchesConsentEvidence(evidence, input)) throw new Error('Consent idempotency key cannot be reused for different affirmative evidence.');
     await recordHistory(contact.id, 'consent-captured', `${input.channel} consent captured through ${input.captureMethod}.`, input.occurredAt, `${evidenceId}_captured`);
     const survivingOptOut = await repository.getSurvivingOptOut(await hashDestination(destination), input.channel);
-    if (!manualSms && !(created && survivingOptOut)) await repository.setDestinationStatus(input.channel, destination, 'pending', input.occurredAt);
+    // An opt-out stands until the recipient confirms; asking on a form anyone can post does not lift it.
+    const optedOut = confirmationRequired && (await repository.destinationStatus(input.channel, destination))?.channelStatus === 'unsubscribed';
+    if (!manualSms && !optedOut && !(created && survivingOptOut)) await repository.setDestinationStatus(input.channel, destination, 'pending', input.occurredAt);
     if (!contact.lastActivityAt || contact.lastActivityAt < input.occurredAt) {
       await repository.updateContact(contact.id, { lastActivityAt: input.occurredAt, updatedAt: now });
     }

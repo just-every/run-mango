@@ -6,7 +6,7 @@ export type SetupRecord = {purpose: string; name: string; type: 'CNAME' | 'TXT';
 async function sendgrid(apiKey: string, path: string, method = 'GET', body?: unknown, transport: typeof fetch = fetch) {
   const response = await transport('https://api.sendgrid.com/v3/whitelabel/domains' + path, {method, headers: {Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json'},
     ...(body === undefined ? {} : {body: JSON.stringify(body)}), signal: AbortSignal.timeout(10000)});
-  if (!response.ok) throw new VerificationError('provider-domain-unavailable', 'unknown');
+  if (!response.ok) throw new VerificationError(response.status === 401 || response.status === 403 ? 'provider-access-denied' : 'provider-domain-unavailable', 'unknown');
   return response.json();
 }
 export async function setupSendgridDomain(apiKey: string, name: string, create = false, transport: typeof fetch = fetch) {

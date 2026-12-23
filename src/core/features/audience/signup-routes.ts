@@ -5,7 +5,7 @@ import { loadNewsletterFirstContent } from './first-content';
 import {loadOptInMode} from './opt-in-modes';
 import {publicReplyAddress} from './public-contact';
 import {signupCapacity} from './signup-capacity';
-import {admitSignup,refundSignup,signupCapacityRefusal} from './signup-admission';
+import {admitSignup,countAcknowledged,refundSignup,signupCapacityRefusal} from './signup-admission';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
 import { ProviderTransportError } from '@/core/shared/platform';
 import { smsSignupDescription } from '@/core/features/sms/signup';
@@ -244,8 +244,9 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     // RER's relay takes each address in one spelling; an alias would be refused after consent is recorded.
     if(subscriberCheck&&!relayPlainAddress(email)){await badAttempt();return context.json({error:'invalid_signup',detail:'Use your plain email address, without a +tag or other alias.',fields:{email:['Use your plain email address.']}},400);}
     const state=await service.publicSignupState(email);
-    if (state==='refused') {await refuse('existing-restriction');await service.recordPublicSignupRefusal(email,'Existing restriction prevents public confirmation.');return success();}
     const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`);
+    const acknowledge=async()=>{await countAcknowledged(db,{destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});return success();};
+    if (state==='refused') {await refuse('existing-restriction');await service.recordPublicSignupRefusal(email,'Existing restriction prevents public confirmation.');return acknowledge();}
     const networkWindow=(await db.prepare("SELECT CAST(strftime('%s','now') AS INTEGER)/3600 AS window").first<{window:number}>())!.window;
     const lookupId=`signup_${await sha256(`${destinationHash}:${networkWindow}`)}`;
     // After an hour, a request whose email certainly never went out no longer stands in for a new one. A waiting email always does.
@@ -254,7 +255,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
         (status NOT IN ('unsent','returned') AND (status NOT IN (${subscriberCheck?"'failed','deferred'":"'failed'"}) OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation')))) AND
       (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000))
       ORDER BY status='deferred' DESC LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
-    if(prior&&(state!=='resubscribe'||prior.status==='deferred'))return success();
+    if(prior&&(state!=='resubscribe'||prior.status==='deferred'))return acknowledge();
     const optIn = (page || popup) ? undefined : await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
     const referral = state === 'new' && !page && !popup && !description.kioskEnabled
       ? await signupReferral(db, parsed.data.referral ?? context.req.query('ref'), email) : undefined;
@@ -262,9 +263,9 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     // A relay signup gets its own evidence: a request the relay refused must never stand in for the visitor's next one.
     const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:subscriberCheck?`relay-signup_${ulid()}`:lookupId;
     const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,oncePerHour:true,levels:capacity.levels});
-    if(reservation.kind==='duplicate')return success();
+    if(reservation.kind==='duplicate')return acknowledge();
     if(reservation.kind==='refused'){
-      if(reservation.reason==='daily-allowance'){await badAttempt();await refuse('daily-allowance');await service.recordPublicSignupRefusal(email,'Daily confirmation allowance exhausted.');return success();}
+      if(reservation.reason==='daily-allowance'){await refuse('daily-allowance');await service.recordPublicSignupRefusal(email,'Daily confirmation allowance exhausted.');return acknowledge();}
       return rateLimited(reservation.reason,reservation.retryAfter);
     }
     const now=reservation.now;

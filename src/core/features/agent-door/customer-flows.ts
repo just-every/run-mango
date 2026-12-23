@@ -13,7 +13,7 @@ import { keyOf, knownTriggers, replyEvent, triggerKey, usualEvents, type Custome
 import { checkWelcome } from '../flows/welcome-plan'
 import type { NewsletterDesk } from './newsletter-desk'
 import { flowWarning } from './sender-check'
-import { redact, welcomeClasses } from './welcome-tools'
+import { flowKind, redact, welcomeClasses } from './welcome-tools'
 
 const eventInput = { type: 'string', minLength: 1, maxLength: 100 }
 export const customerInput = {
@@ -111,7 +111,7 @@ export async function customerPreview(work: NewsletterDesk, args: Record<string,
   if (!plan) return null
   const { rules, reason, review } = plan, now = ctx.now()
   const [nodes, authority, found, others, known, used] = await Promise.all([
-    checkWelcome(plan, platform, work.repository), work.welcomeDecision(ctx, welcomeClasses(plan)),
+    checkWelcome(plan, platform, work.repository), work.welcomeDecision(ctx, welcomeClasses(plan), flowKind(plan)),
     previewPeople(platform, rules, review.revision_id, plan.messages[0].delay, reason, plan.sender.displayName, plan.startedAt, plan.enrollUntil, now),
     db.prepare("SELECT revision_id,state FROM customer_flow_runs WHERE trigger_key=? AND revision_id<>? AND state<>'retired' LIMIT 20")
       .bind(plan.key, review.revision_id).all<{ revision_id: string; state: string }>(),

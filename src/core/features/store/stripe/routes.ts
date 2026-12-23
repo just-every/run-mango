@@ -1,5 +1,6 @@
 import {paidSignupInfo, paidSignupConsent, PaidSignupCapacityError} from './paid-signup';
 import {limitedBody} from '@/core/features/audience/signup-routes';
+import {reserveSignupAllowance, signupNetwork} from '@/core/features/audience/signup-security';
 import {Hono} from 'hono';
 import type {AuthVariables} from '@/core/features/auth/routes';
 import {z} from 'zod';
@@ -14,6 +15,10 @@ import type {FailedOperations} from '@/core/features/audience/commerce-webhook-r
 import {createPaidTier, paidTierSchema} from './paid-tier';
 const connection = z.object({key: z.string().regex(/^rk_(?:test|live)_[A-Za-z0-9]+$/).max(512), signingSecret: z.string().regex(/^whsec_[A-Za-z0-9]+$/).max(256)}).strict();
 type Stored = {key_cipher: string; signing_cipher: string; mode: string};
+/** Checkouts one network can start in an hour. */
+const checkoutsPerNetworkHour = 120;
+/** The price the public page shows, kept for a minute so opening the page often does not ask Stripe each time. */
+let shown: {id: string; until: number; price: Record<string, any>} | undefined;
 export function stripeRoutes(platform: Platform, audience: ReturnType<typeof createAudienceService>, operations: FailedOperations) {
   const db = platform.database.$client;
   const read = () => db.prepare('SELECT key_cipher,signing_cipher,mode FROM stripe_connection WHERE id=1').first<Stored>();
@@ -79,7 +84,10 @@ export function stripeRoutes(platform: Platform, audience: ReturnType<typeof cre
     const [stored, tier] = await Promise.all([read(), paid.tier()]);
     if (!stored || !tier) return context.json({error: 'paid_tier_unavailable'}, 404);
     try {
-      const price = await api('prices/' + encodeURIComponent(tier.priceId), await unseal(stored.key_cipher, platform.config.sessionSigningKey));
+      const id = `${await sha256(stored.key_cipher)}:${tier.priceId}`;
+      const price = shown?.id === id && shown.until > Date.now() ? shown.price
+        : await api('prices/' + encodeURIComponent(tier.priceId), await unseal(stored.key_cipher, platform.config.sessionSigningKey));
+      if (shown?.price !== price) shown = {id, until: Date.now() + 60_000, price};
       context.header('Cache-Control', 'no-store');
       return context.json(await paidSignupInfo(platform, tier, price));
     } catch {return context.json({error: 'paid_tier_unavailable'}, 503);}
@@ -96,6 +104,12 @@ export function stripeRoutes(platform: Platform, audience: ReturnType<typeof cre
     catch (error) {
       if(error instanceof PaidSignupCapacityError){context.header('Retry-After',String(error.retryAfter));return context.json({error:'rate_limited',reason:error.reason,detail:error.message},429);}
       return context.json({error:'signup_refused',detail:'Review the signup details and verification before continuing.'},400);
+    }
+    // Every start costs a call to the owner's Stripe account, with or without the newsletter choice.
+    const network = await sha256(`${platform.config.contactHashSalt}:signup:${signupNetwork(context.req.header('CF-Connecting-IP') ?? '') ?? ''}`);
+    if (!await reserveSignupAllowance(db, `signup-paid:${network}`, 'hour', checkoutsPerNetworkHour)) {
+      context.header('Retry-After', String(3600 - Math.floor(Date.now() / 1000) % 3600));
+      return context.json({error: 'rate_limited', reason: 'network-rate-limit', detail: 'Too many checkouts right now. Please try again later.'}, 429);
     }
     try {
       const session = await create('checkout/sessions', await unseal(stored.key_cipher, platform.config.sessionSigningKey), paid.checkout(tier, parsed.data.email, platform.config.publicBaseUrl.origin), parsed.data.requestId ? await sha256(`${parsed.data.email.toLowerCase()}:${tier.priceId}:${parsed.data.requestId}`) : undefined);

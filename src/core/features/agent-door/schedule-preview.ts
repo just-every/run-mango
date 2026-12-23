@@ -3,6 +3,7 @@ import { matchingRefs } from '../../../vendor/base/agent-door/people.ts'
 import { usage, usageToday } from '../../../vendor/base/agent-door/audit.ts'
 import { policyRefusal, policyState } from '../../../vendor/base/agent-door/policy-store.ts'
 import { decide } from '../../../vendor/base/agent-door/policy/decide.ts'
+import { waitsForFirstYes } from './first-yes.ts'
 import { savedSignupAudience, signupRules } from './signup-audience.ts'
 import { subjectTestSize, type SubjectTest } from '../campaigns/subject-test'
 
@@ -52,29 +53,34 @@ export async function pendingSchedules(ctx: ToolContext, revision: string, diges
 // Advisory only. Reuse the door's decision and daily ledger without reserving
 // recipients, opening a review or treating a read grant as a send grant.
 export async function schedulePreview(rt: Runtime, ctx: ToolContext, campaign: string, recipients: number | null,
-  delegated: boolean, retrospective: boolean) {
+  delegated: boolean, retrospective: boolean, enabled = true) {
   const scope = delegated ? 'campaigns:delegate' : 'campaigns:send'
   const classes = scheduleClasses(campaign, recipients ?? 0)
   return decisionPreview(rt,ctx,classes,scope,delegated ? 'mango.issues.delegate' : 'mango.issues.schedule',
-    delegated,retrospective,recipients !== null)
+    // The kinds mango.issues.schedule and mango.issues.delegate ask the owner about.
+    !delegated ? 'mango.newsletter' : enabled ? 'mango.newsletter-delegated' : null,delegated,retrospective,recipients !== null)
 }
 
 export async function decisionPreview(rt: Runtime, ctx: ToolContext, classes: ClassAndFacts[], scope: string,
-  tool: string, checkReviewer: boolean, retrospective = false, known = true) {
+  tool: string, kind: string | null, checkReviewer: boolean, retrospective = false, known = true) {
   const state = await policyState(rt)
   const refusal = policyRefusal(rt, state, classes.map(item => item.class))
   const document = state.document
-  const disposition = !state.business || !ctx.consent ? 'paired_business_required'
-    : refusal ? refusal.code : !document || !known ? 'unknown'
+  const decision = document && decide({ document, revision: state.revision,
+    call: { seed: rt.options.seed, specialist: ctx.agent.specialist ?? null, agent: ctx.agent.id, classes },
+    usageToday: usageToday(await usage(rt, document, { person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes] })),
+  })
+  const policy = !state.business || !ctx.consent ? 'paired_business_required'
+    : refusal ? refusal.code : !document || !decision || !known ? 'unknown'
     : document.spend && 'caps' in document.spend ? 'spend_caps_not_enforced'
-    : decide({ document, revision: state.revision,
-        call: { seed: rt.options.seed, specialist: ctx.agent.specialist ?? null, agent: ctx.agent.id, classes },
-        usageToday: usageToday(await usage(rt, document, { person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes] })),
-      }).result
+    : decision.result
+  const firstYes = !!decision && policy === decision.result && await waitsForFirstYes(rt, ctx, state, tool, kind, decision)
+  const disposition = firstYes ? 'approval' : policy
   const reviewer = disposition !== 'review' || !checkReviewer || await canReview(rt, ctx, document?.reviewers ?? [])
   return { tool, required_scope: scope,
     scope_present: ctx.scopes.includes(scope), disposition, reviewer_available: disposition === 'review' && checkReviewer ? reviewer : null,
     policy_revision: state.revision,
     review_mode: disposition === 'review' ? retrospective ? 'retrospective' : 'pre_send' : null,
-    requires_approval: disposition === 'approval', reserved: false }
+    // The policy lets it run, and the owner has not yet said yes to this kind of mail. A lasting yes there ends the asking.
+    requires_approval: disposition === 'approval', first_yes: firstYes, reserved: false }
 }

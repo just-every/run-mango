@@ -88,8 +88,22 @@ export function maskCampaignReportResponse(value: unknown): Row {
   };
 }
 
-/** Audience rules can name individual addresses; masked roles see that a rule exists, not its conditions. */
-const restrictedRules = {audienceRule: 'Restricted audience rule', audienceMasked: true, inclusionRuleJson: '', exclusionRulesJson: ''};
+/** Audience rules and their authored reasons can name individual addresses; masked roles see that a rule exists, not its conditions. */
+const restrictedRules = {audienceRule: 'Restricted audience rule', audienceMasked: true, inclusionRuleJson: '', exclusionRulesJson: '', authoredExclusionReasonsJson: '[]'};
+
+/** Saved exclusion counts are keyed by reason: Mango's own codes, or words a person wrote. The written ones become one count. */
+function maskExclusions(value: unknown, revision: Row) {
+  try {
+    const written = new Set<unknown>(JSON.parse(String(revision.authoredExclusionReasonsJson ?? '[]')));
+    const shown = (reason: string) => /^[a-z]+(?:-[a-z]+)*$/.test(reason) && !written.has(reason) ? reason : 'Restricted';
+    const saved: unknown = JSON.parse(String(value));
+    if (typeof saved === 'string') return value;
+    const counts: Record<string, number> = {};
+    for (const [reason, total] of Array.isArray(saved) ? rows(saved).map(row => [String(row.reason), row.count] as const) : Object.entries(object(saved)))
+      counts[shown(reason)] = (counts[shown(reason)] ?? 0) + Number(total);
+    return JSON.stringify(Array.isArray(saved) ? Object.entries(counts).map(([reason, total]) => ({reason, count: total})) : counts);
+  } catch { return '"Exclusion reasons are restricted by your role."'; }
+}
 
 /** Generated step reasons quote the proposal's source records, which can identify customers. */
 const operatorReasons = (value: unknown) => rows(value).map(step => step.timingOrigin === 'operator' ? step : {...step, whyThisTime: 'Restricted'});
@@ -124,12 +138,14 @@ export function projectPrivateResponse(role: ProductRole, path: string, value: u
     return {...body,campaigns:rows(body.campaigns).map(row=>({...row,audienceSummary:'Restricted audience rule'})),masked:true};
   }
   if (/^\/api\/campaigns\/[^/]+(?:\/(?:review|scheduled))?$/.test(pathname ?? '')) {
-    const body = object(value);
+    const body = object(value), exclusions = (saved: unknown) => maskExclusions(saved, object(body.revision));
     // Campaign content is readable by these roles, but handoff recovery includes
     // individual recipient destinations and provider receipts outside that grant,
     // and rendered SMS examples carry each recipient's number and personalised text.
     return {...body,revision:{...object(body.revision),...restrictedRules},masked:true,
-      ...(Array.isArray(body.checks)?{checks:rows(body.checks).map(check=>check.kind==='audience.structured-rule'?{...check,detail:'Audience conditions are restricted by your role.'}:check)}:{}), uncertainDeliveries: rows(body.uncertainDeliveries).map(row => ({
+      ...(Array.isArray(body.checks)?{checks:rows(body.checks).map(check=>check.kind==='audience.structured-rule'?{...check,detail:'Audience conditions are restricted by your role.'}
+        :check.kind==='audience.exclusions'?{...check,detail:exclusions(check.detail)}:check)}:{}),
+      ...(object(body.audience).exclusions===undefined?{}:{audience:{...object(body.audience),exclusions:exclusions(object(body.audience).exclusions)}}), uncertainDeliveries: rows(body.uncertainDeliveries).map(row => ({
       id: id(row.id), destination: masked(row.destination), providerMessageId: null, detail: 'Restricted',
     })),
     ...(Array.isArray(body.steps) ? {steps: operatorReasons(body.steps)} : {}),

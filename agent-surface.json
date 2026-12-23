@@ -32,8 +32,8 @@
       "name": "mango.settings.signup_form",
       "scope": "settings:write",
       "readOnly": false,
-      "classes": ["standard"],
-      "clauses": ["FORM-001", "SURFACE-002"]
+      "classes": ["live"],
+      "clauses": ["FORM-001", "SURFACE-002", "SURFACE-006"]
     },
     {
       "name": "mango.newsletter.report",
@@ -475,7 +475,7 @@
       "id": "allow-signup-site",
       "tool": "mango.settings.signup_form",
       "args": { "allow_sites": ["https://www.example.com"], "how_often": "One letter a month" },
-      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+      "expect": [{ "class": "live", "facts": { "measure": 1, "service": "signup:newsletter" } }]
     },
     {
       "id": "unavailable-preference",

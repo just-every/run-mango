@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import { portabilityRuntime, privateKey } from './runtime.mjs';
 import { archiveRecords, durableRows, stageArchive, transferRequest } from './flows';
 import { eraseHttp } from '../audience-import/erase';
-import { readScope } from '../../src/core/features/audience/erasure/scope';
 import { contactErasureTables } from '../../src/core/features/audience/erasure/declaration';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -37,7 +36,10 @@ test('CONT-030/DATA-001 populated upgrade retires legacy custody and resumes a p
     }
     await db.prepare("INSERT INTO rer_portability_owned VALUES('legacy-pending','ASSETS_BUCKET','legacy-pending-object'),('legacy-complete','ASSETS_BUCKET','surviving-asset')").run();
     await bucket.put('legacy-pending-object',email); await bucket.put('surviving-asset','nonpersonal asset');
-    const scope = await readScope(db,'legacy-erased',privateKey);
+    // What a version of that time had saved. Today's reader also asks tables that later migrations add.
+    const subject = await db.prepare("SELECT * FROM contacts WHERE id='legacy-erased'").first();
+    const scope = {subject,ids:['legacy-erased'],emails:[email],phones:[],identifiers:['legacy-erased',email],ips:[],freeText:['Legacy Journal Person'],unsafeText:[],
+      hashes:[local],signupHashes:[hash(`${privateKey}:signup-email:${email}`)],networkKeys:[],channels:[],jobs:[],plans:[],streams:[],stages:[]};
     const mappingStage = contactErasureTables.findIndex(table => table.table === 'audience_portable_hashes');
     await db.prepare('DELETE FROM audience_portable_hashes WHERE destination_hash=?').bind(local).run();
     await db.prepare("INSERT INTO audience_erasures(reference,subject_id,state,scope_json,counts_json,stage,requested_at) VALUES('old-pending','legacy-erased','pending',?,?,?,1)").bind(JSON.stringify(scope),JSON.stringify({audience_portable_hashes:1}),mappingStage+1).run();

@@ -3,6 +3,7 @@ import { probeProvider } from './provider-health';
 import { readWebhookBytes } from './webhook-body';
 // @ts-expect-error Base mail ships runtime-validated portable ESM.
 import { createMailSender, verifyWebhook } from '@/vendor/base/mail/index.mjs';
+import { refusedInput } from './mail-input';
 import { reconcileSendgrid } from './sendgrid-activity';
 import type { SenderVerification } from '@/core/features/sender-verification/service';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
@@ -23,8 +24,9 @@ export function createSendgridAdapter(options: { apiKey: string; webhookPublicKe
     async inspectSender(sender) { return options.verification?.inspect(sender) ?? unavailableInspection('sendgrid-sender-observation-unavailable'); },
     async validateSender(sender) { const inspection = await this.inspectSender!(sender); return { ready: inspection.ready, detail: inspection.reason }; },
     async send(request) {
-      let retryAfterSeconds:number|undefined;
+      let retryAfterSeconds:number|undefined, asked=false;
       const mail=createMailSender({provider:'sendgrid',mode:'production',apiKey:options.apiKey},{fetch:async(url:string,init:RequestInit)=>{
+        asked=true;
         const response=await fetch(url,init);
         const header=response.headers.get('retry-after');
         if(header) {const seconds=Number(header);const parsed=Number.isFinite(seconds)?seconds:(Date.parse(header)-Date.now())/1000;if(Number.isFinite(parsed)&&parsed>=0)retryAfterSeconds=parsed;}
@@ -37,7 +39,7 @@ export function createSendgridAdapter(options: { apiKey: string; webhookPublicKe
         ...(request.content.replyTo === undefined ? {} : { replyTo: request.content.replyTo }),
         ...(request.content.headers === undefined ? {} : { headers: request.content.headers }),
         customArgs: { mango_recipient_step: encodeProviderReference(request.recipientStepId), mango_handoff_key: encodeProviderReference(request.idempotencyKey) },
-      });
+      }).catch(refusedInput(()=>asked));
       if (result.status === 'rejected' || result.status === 'rate_limited') throw new ProviderTransportError({
         retryAfterSeconds,
         outcome: 'known-not-accepted', permanent: result.status === 'rejected', code: result.code,

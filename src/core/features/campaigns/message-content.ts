@@ -79,7 +79,8 @@ export function renderMessageContent(revision: MessageRevision, options: {
   const preferenceFooter = options.preferenceUrl ? `<p><a href="${escapeHtml(options.preferenceUrl)}">Manage marketing preferences</a></p>` : '';
   const preferenceText = options.preferenceUrl ? `\n\nManage marketing preferences: ${options.preferenceUrl}` : '';
   return {
-    subject: render(revision.emailSubject), preheader,
+    // A reader's own words can hold a line break, which no mail subject may.
+    subject: render(revision.emailSubject).replace(/\p{Cc}+/gu,' '), preheader,
     html: mobileDocument(`<div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(preheader)}</div>${envelope.body}${preferenceFooter}`,envelope.style),
     text: replaceTextLinks(render(revision.emailText,false,true),'email')+preferenceText, sms: replaceTextLinks(render(revision.smsBody),'sms'),
   };

@@ -3,6 +3,7 @@ import { signupCohorts } from './signup-cohorts.ts'
 import { revisionHistory, unknownCampaign } from './revision-history.ts'
 import { importedIssues } from './imported-issues.ts'
 import { issueResults } from './issue-results.ts'
+import { openWork } from './issue-open.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
 import { listGrowth, listGrowthBetween } from '@/core/features/insights/list-growth'
@@ -71,13 +72,17 @@ async function issues(work: NewsletterDesk, limit: number, offset: number, campa
     campaign, result: campaign.state === 'draft' ? undefined : results.get(campaign.id),
   }))
   const coverage = await issueCoverage(work.services.database.$client, issues.flatMap(({ result }) => result ? [result.revisionId] : []))
+  const open = await openWork(work.services.lifecycleRuntime.platform,
+    selected.flatMap(campaign => campaign.state !== 'draft' && campaign.activeRevisionId ? [campaign.activeRevisionId] : []))
   const page = await Promise.all(issues.map(async ({ campaign, result }) => {
+    const still_open = campaign.state !== 'draft' && campaign.activeRevisionId ? open.get(campaign.activeRevisionId) : undefined
     // Read the detailed transport totals and their overlaps in one statement.
     const detail = campaignId && result ? await issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy) : undefined
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
       planned_at: campaign.plannedAt, next_send_at: campaign.nextScheduledAt, last_outcome_at: campaign.lastOutcomeAt,
       ...(campaign.state === 'draft' ? { review_url: work.reviewUrl(campaign.id) } : {}),
+      ...(still_open ? { still_open } : {}),
       ...(result ? { results: {
         ...coverage(result), recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks,
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }),
@@ -98,6 +103,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     title: 'Read the list and past issues',
     description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, and with from or to the same counts for exactly that window in list.window, '
       + 'and the newest issues. Pass campaign_id after mango.issues.schedule or mango.issues.delegate for the active revision and counts queued, held, skipped (including cancellation_skips), uncertain, accepted, failed and delivered. '
+      + 'failure_reasons and skip_reasons count why. Each issue’s still_open says what is left and when to look again (look_again_at). When that is null, stop reading: nothing more is due. '
       + 'revision_history shows retained email revisions including older attempts and outcomes. Pass history_only with campaign_id for just these counts. Page with before_version from next_before_version until null. '
       + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
       + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. Pass a row’s non-null audience_id to mango.audiences.list for an eligibility preview or mango.issues.draft for just that cohort through the reported cutoff. '
@@ -105,6 +111,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
       + 'Counts only: no subscriber address or name is returned. Opens are an estimate and only appear when the owner turned open tracking on.',
     scope: 'reports:read',
     readOnly: true,
+    untrusted: true,
     classes: ['standard'],
     clauses: ['CONT-002', 'RESULT-001', 'REPORT-002', 'SURFACE-007'],
     inputSchema: {

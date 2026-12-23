@@ -15,7 +15,7 @@ import { loadSenderSettings } from '../settings/sender-persistence'
 import { invalid } from './form-record'
 import type { NewsletterDesk } from './newsletter-desk'
 
-const iso = (at: number | Date | null | undefined) => at === null || at === undefined || at === 0 ? null : new Date(at).toISOString()
+export const iso = (at: number | Date | null | undefined) => at === null || at === undefined || at === 0 ? null : new Date(at).toISOString()
 export const readerEmail = { type: 'string', minLength: 3, maxLength: 320 }
 export function address(value: unknown, field = 'email') {
   try {
@@ -32,19 +32,24 @@ export const lastPauseDay = (now: number, timeZone: string) => localScheduleTime
 
 type Step = {
   campaign_id: string; title: string; scheduled_at: number; disposition: string | null; reason: string | null; error: string | null; unclear: number | null
-  delivered_at: number | null; bounced_at: number | null; complained_at: number | null; accepted_at: number | null; terminal_at: number | null; online: string | null
+  chosen_at: number; delivered_at: number | null; bounced_at: number | null; complained_at: number | null; accepted_at: number | null; terminal_at: number | null; online: string | null
 }
 
+type Pause = { until: number; set_at: number }
+
 /** What became of one issue for one reader, in words that never claim more than was recorded. */
-function outcome(row: Step, joined: number | null) {
-  if (row.disposition === null) return joined === null || joined > row.scheduled_at
+function outcome(row: Step, joined: number | null, pause: Pause | null) {
+  // An issue sent at once is planned for the minute that already began, so the choice of recipients can come later than the plan.
+  if (row.disposition === null) return joined === null || joined > Math.max(row.scheduled_at, row.chosen_at)
     ? { outcome: 'not_for_this_reader', at: null, says: 'The reader had no confirmed subscription when this issue went out.' }
+    : pause && pause.set_at <= row.chosen_at && pause.until > row.scheduled_at
+      ? { outcome: 'not_for_this_reader', at: null, says: 'The reader had paused all mail when this issue went out.' }
     : { outcome: 'not_for_this_reader', at: null, says: 'This reader was not among the recipients when the issue was approved. Mango did not record why.' }
   if (row.complained_at) return { outcome: 'marked_as_spam', at: iso(row.complained_at), says: 'It arrived and was marked as spam. Mango counts that as the reader’s own stop.' }
   if (row.bounced_at || row.disposition === 'bounced') return { outcome: 'bounced', at: iso(row.bounced_at), says: 'The reader’s mail provider returned it.' }
   if (row.delivered_at) return { outcome: 'delivered', at: iso(row.delivered_at), says: 'The reader’s mail provider took it. It may be in spam or another folder. Mango cannot see where.' }
   if (row.unclear) return { outcome: 'unclear', at: null, says: 'The mail provider gave no clear answer. It may or may not have arrived. Mango never sends it again.' }
-  if (row.accepted_at) return { outcome: 'sent_delivery_unknown', at: iso(row.accepted_at), says: 'Mango’s mail provider took it. No report says whether it arrived.' }
+  if (row.accepted_at) return { outcome: 'accepted_delivery_unknown', at: iso(row.accepted_at), says: 'Mango’s mail provider took it. No report says whether it arrived.' }
   if (row.disposition === 'queued') return { outcome: 'waiting', at: null, says: 'It has not left yet.' }
   if (row.disposition === 'skipped') return { outcome: 'not_sent', at: iso(row.terminal_at), reason: row.reason,
     says: `${dispositionLabel({ disposition: 'skipped', reason: row.reason, count: 1 } as Parameters<typeof dispositionLabel>[0])}.` }
@@ -58,24 +63,26 @@ const waits: Record<string, string> = {
   'recipient-frequency-window': 'The reader asked for fewer issues.',
   'frequency-window': 'Mango leaves a day between two issues to the same reader.',
   'global-holdout': 'The company keeps this reader in its no-mail comparison group.',
+  'moved-to-another-address': 'Mango no longer writes to this address. Ask about the new one to see what the reader gets there.',
   dormant: 'The reader has shown no activity for longer than the company’s limit.',
   'contact-merging': 'Two records of this reader are being joined. Ask again in a minute.',
 }
 
 async function lastIssues(db: D1Database, contactId: string, joined: number | null, origin: string, now: number) {
-  const { results } = await db.prepare(`WITH issues AS (
+  const [{ results }, pause] = await Promise.all([db.prepare(`WITH issues AS (
       SELECT s.id step_id,s.revision_id,s.scheduled_at,v.campaign_id,v.name title FROM campaign_steps s
       JOIN campaign_revisions v ON v.id=s.revision_id JOIN campaigns c ON c.id=v.campaign_id AND c.active_revision_id=v.id
       WHERE s.channel='email' AND s.scheduled_at<=? AND NOT ${flowMessage('s.revision_id')}
         AND EXISTS(SELECT 1 FROM recipient_steps x WHERE x.revision_id=s.revision_id AND x.step_id=s.id)
       ORDER BY s.scheduled_at DESC LIMIT 5)
-    SELECT i.campaign_id,i.title,i.scheduled_at,r.transport_disposition disposition,r.skip_reason reason,r.last_error_code error,
+    SELECT i.campaign_id,i.title,i.scheduled_at,(SELECT min(x.created_at) FROM recipient_steps x WHERE x.revision_id=i.revision_id AND x.step_id=i.step_id) chosen_at,r.transport_disposition disposition,r.skip_reason reason,r.last_error_code error,
       r.delivered_at,r.bounced_at,r.complained_at,COALESCE(r.handed_off_at,r.provider_accepted_at) accepted_at,r.terminal_at,
       (SELECT a.id FROM newsletter_archive a WHERE a.revision_id=i.revision_id) online,
       (SELECT 1 FROM recipient_steps u WHERE u.id=r.id AND ${unresolvedHandoff}) unclear
     FROM issues i LEFT JOIN recipient_steps r ON r.revision_id=i.revision_id AND r.step_id=i.step_id AND r.contact_id=?
-    ORDER BY i.scheduled_at DESC`).bind(now, contactId).all<Step>()
-  return results.map(row => ({ campaign_id: row.campaign_id, title: row.title, planned_at: iso(row.scheduled_at), ...outcome(row, joined),
+    ORDER BY i.scheduled_at DESC`).bind(now, contactId).all<Step>(),
+    db.prepare('SELECT paused_until until,updated_at set_at FROM subscriber_preferences WHERE contact_id=?').bind(contactId).first<Pause>()])
+  return results.map(row => ({ campaign_id: row.campaign_id, title: row.title, planned_at: iso(row.scheduled_at), ...outcome(row, joined, pause),
     read_online: row.online ? `${origin}/archive/${row.online}` : null }))
 }
 
@@ -137,10 +144,12 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
   const window = marketingFrequencyWindowMs('email', platform.config)
   const latest = await db.prepare(`SELECT message_category category FROM consent_evidence WHERE channel='email' AND destination=? AND brand_or_legal_sender=? AND confirmed_at IS NOT NULL
     ORDER BY message_category='newsletter' DESC,confirmed_at DESC LIMIT 1`).bind(email, sender.displayName).first<{ category: string }>()
+  // An imported reader never pressed a link here. Mango holds them from the import on.
+  const joined = receiving && (consent!.last || consent!.carried) ? Math.min(consent!.last ?? found.at ?? 0, found.at ?? Infinity) : consent!.last
   const check = await audienceService.recheckHandoffEligibility({ contactId: found.id, channel: 'email', sourceTypes: [], now: new Date(now),
     preferenceCampaign: { messageCategory: latest?.category ?? 'newsletter', senderName: sender.displayName }, ...history, frequencyWindowMs: window })
   const page = await audienceService.preferences.readFor(email, sender.displayName, new Date(now))
-  const reason = !check.eligible ? check.reason : receiving && !consent!.this_sender ? 'consent-names-another-sender' : null
+  const reason = movedAway ? 'moved-to-another-address' : !check.eligible ? check.reason : receiving && !consent!.this_sender ? 'consent-names-another-sender' : null
   const last = history.lastMarketingAt?.getTime() ?? null
   const until = reason === 'paused-by-recipient' && page.kind === 'ready' ? page.pausedUntil
     : reason === 'frequency-window' && last ? last + window
@@ -153,7 +162,7 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
     ...problems,
     ...joinAgain,
     paid_access: await paidAccess(db, found.id, page.kind === 'ready' ? page.topics.filter(topic => topic.checked).map(topic => topic.name) : []),
-    last_issues: await lastIssues(db, found.id, consent!.last, platform.config.publicBaseUrl.origin, now),
+    last_issues: await lastIssues(db, found.id, joined, platform.config.publicBaseUrl.origin, now),
     next_issue: reason === null ? { would_be_sent: true, says: 'Nothing recorded about this reader stops the next issue. Its own audience still decides.' }
       : { would_be_sent: false, reason, until: iso(until),
           says: reason === 'consent-names-another-sender' ? 'The reader agreed to another sender name. Ask the owner about Settings → Sender identity.'

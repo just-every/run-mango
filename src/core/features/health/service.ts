@@ -1,13 +1,17 @@
 import type { HealthRepository } from './repository';
 import type { Platform } from '@/core/shared/platform';
+import type { SchedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 import { healthProbeCommand } from './queue-probe';
 
 type Dependency = 'database' | 'storage' | 'queue';
 type ProbeFailure = { dependency: Dependency; code: 'unreachable' | 'timeout' };
 type ProbeResult = { ms: number; slow: boolean; failure?: ProbeFailure };
 type QueueDetail = { ms: number; slow: boolean; cached: boolean };
-export type HealthResult = { status: 'ok'; ok: true; queue: QueueDetail }
-  | { status: 'unavailable'; ok: false; failures: ProbeFailure[]; queue: QueueDetail };
+// The last scheduled run, beside the answer and never part of it: a fresh deployment has none yet.
+// Absent when it could not be read.
+type Schedule = Pick<SchedulerObservation, 'state' | 'lastTickAt' | 'outcome'>;
+export type HealthResult = ({ status: 'ok'; ok: true; queue: QueueDetail }
+  | { status: 'unavailable'; ok: false; failures: ProbeFailure[]; queue: QueueDetail }) & { schedule?: Schedule };
 
 // Concurrent probes leave 500 ms inside RER's two-second request budget.
 const probeDeadlineMs = 1500;
@@ -82,16 +86,21 @@ export function createHealthService(repository: HealthRepository, transports: Pi
       // cap, retain the failure without moving its expiry; the next request can
       // retry as soon as any outstanding send releases a slot.
       const queue = cached ? previous! : (state.latest = startQueueProbe(state, () => transports.jobs.enqueue(healthProbeCommand()), keepAlive));
+      let schedule: Schedule | undefined;
       const results = await Promise.all([
-        probe('database', () => repository.ping()),
+        probe('database', async () => {
+          const last = await repository.schedule();
+          if (last) schedule = { state: last.state, lastTickAt: last.lastTickAt, outcome: last.outcome };
+        }),
         probe('storage', () => transports.blobs.head('__mango_health__/reachability')),
         // Every waiter owns a deadline in its own request context on workerd.
         observe('queue', queue.result),
       ]);
       const failures = results.flatMap(result => result.failure ? [result.failure] : []);
       const detail = { ms: results[2].ms, slow: results[2].slow, cached };
-      return failures.length ? { status: 'unavailable', ok: false, failures, queue: detail }
-        : { status: 'ok', ok: true, queue: detail };
+      const observed = { queue: detail, ...(schedule ? { schedule } : {}) };
+      return failures.length ? { status: 'unavailable', ok: false, failures, ...observed }
+        : { status: 'ok', ok: true, ...observed };
     },
   };
 }

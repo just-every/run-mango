@@ -11,9 +11,10 @@ export function issueReview(desk: () => NewsletterDesk) {
       + 'draft_receipts compares recent agent saves with the current proposal (unchanged, superseded or unknown). '
       + 'Run the owner’s approval checks and read each blocker with its next step, advisories and how many checks passed. '
       + 'sender_check gives the exact end of the owner’s sender check, and its warning says when this issue goes out after that. '
-      + 'The owner controls the mail provider, postal address and sender verification. When ready_to_schedule is true, check scheduled_at and send_by in UTC (local_schedule gives the same times in the step’s own time zone) and pass review_digest and the exact saved identifiers to authority.tool with authority.required_scope. Include delegation_id for mango.issues.delegate and check subject_test, disposition and review_mode. The company policy still applies.',
+      + 'The owner controls the mail provider, postal address and sender verification. When ready_to_schedule is true, check scheduled_at and send_by in UTC (local_schedule gives the same times in the step’s own time zone) and pass review_digest and the exact saved identifiers to authority.tool with authority.required_scope. Include delegation_id for mango.issues.delegate and check subject_test, disposition and review_mode. authority.first_yes says that the policy allows it but the owner is asked first, because they gave no lasting yes to this kind of mail. The company policy still applies.',
     scope: 'campaigns:read',
     readOnly: true,
+    untrusted: true,
     classes: ['standard'],
     clauses: ['CAMP-004'],
     inputSchema: {

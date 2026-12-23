@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { accessToken, autonomousPolicy } from '../../src/vendor/base/agent-door/conformance/crypto.mjs';
 import { errorCode } from '../../src/vendor/base/agent-door/conformance/protocol.mjs';
+import { waitingAnswer } from '../../tests/support/waiting-answer.mjs';
 import { queueInstallation } from './agent-queues.mjs';
+
+// What each private read says of itself, whoever it is about.
+const kinds = ['subscriber_welcome', 'subscriber_preference', 'signup_confirmation'];
 
 export const name = 'mango.subscribers.preference', scope = 'preferences:read';
 export const at = Date.UTC(2026, 8, 1);
@@ -65,7 +69,15 @@ export function withheld(answer, args, code) {
   assert.ok(answer.result?.structuredContent === undefined);
   assert.ok(answer.result?._meta?.['com.runeditrun/receipt'] === undefined);
   for (const item of answer.decision?.classes ?? []) assert.deepEqual(item.facts, {});
-  assert.ok(!/subscriber_preference|signup_confirmation|com.runeditrun\/receipt|"measure"/.test(JSON.stringify(answer.body)));
+  // A waiting answer names the facts the policy decided on. For one reader they say which read it is, and nothing about the reader.
+  const { facts, rest } = waitingAnswer(answer);
+  if (code) assert.equal(facts, undefined);
+  else {
+    assert.equal(facts.length, 1);
+    assert.ok(kinds.includes(facts[0].facts.kind));
+    assert.deepEqual(facts, [{ class: 'sensitive', facts: { measure: 1, kind: facts[0].facts.kind } }]);
+  }
+  assert.ok(!/subscriber_preference|signup_confirmation|com.runeditrun\/receipt|"measure"/.test(JSON.stringify(rest)));
 }
 
 export async function checkStores(db, args, tool = name) {
@@ -76,7 +88,8 @@ export async function checkStores(db, args, tool = name) {
     if (table === 'audit') assert.ok(rows.some(row => JSON.parse(row.row).tool === tool));
     if (table === 'approvals') {
       assert.ok(rows.length);
-      for (const row of rows) assert.ok(Object.keys(JSON.parse(row.saved).args).length === 0);
+      // The door drops a call's arguments once it can no longer run. While it can, no selector is among them.
+      for (const row of rows) assert.deepEqual(JSON.parse(row.saved).args ?? {}, {});
     }
     if (table === 'events') {
       const events = rows.map(row => JSON.parse(row.event)).filter(event => event.type.startsWith('approval.'));

@@ -83,7 +83,9 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
     unsubscribed: counts.unsubscribed, suppressed: counts.suppressed,
   };
   const groups: ConsentGroup[] = files.flatMap(file => {
-    const people = rows.filter(row => row.file === file.name && row.asksConsent && !row.reason && !row.skipped && !['unsubscribed', 'suppressed'].includes(row.status) && !elsewhere.has(row.email)).length, named = consentGroup(file.preset, file.name), record = proof.find(item => item.sourceKey === named.sourceKey)!;
+    // Somebody a file lists twice is one person to answer for.
+    const asked = rows.filter(row => row.file === file.name && row.asksConsent && !row.reason && !row.skipped && !['unsubscribed', 'suppressed'].includes(row.status) && !elsewhere.has(row.email));
+    const people = new Set(asked.map(row => row.email || place(row))).size, named = consentGroup(file.preset, file.name), record = proof.find(item => item.sourceKey === named.sourceKey)!;
     return people ? [{ ...named, file: file.name, people, accepted: record.accepted, ...(record.accepted ? {} : { reason: notAnswered[record.reason ?? ''] ?? 'not confirmed' }) }] : [];
   });
   const review: Review = {

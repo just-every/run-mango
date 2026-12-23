@@ -3,6 +3,7 @@ import { defineTool, ToolRefusal, type ToolContext } from '../../../vendor/base/
 import { changeTags, contactsByEmail, type TagChange, type UnusableRows } from '../audience/contact-tags'
 import { createSegmentEvaluator } from '../audience/segment-evaluation'
 import { draftAudience } from './issue-audiences.ts'
+import { requireListRead } from './list-knowledge'
 import { nativeBatch } from './native-batch'
 import { segmentAuthority, segmentInstallation, whileAllowed } from './segment-authority'
 import { label } from './segment-definition'
@@ -49,6 +50,7 @@ export const contactTags = (platform: Platform) => defineTool({
   name: 'mango.contacts.tag',
   title: 'Add or take off tags for people in Mango',
   description: `Add tags, take tags off, or both, for up to ${limit} people a call: emails you already hold, or everyone now in an audience_id. Everyone changes together or nobody does. A repeat changes nothing more. `
+    + 'emails also needs subscribers:read, because the counts show who is on the list. audience_id does not. '
     + 'A tag is never consent. No status, evidence, topic or flow changes, nobody is added and nothing is mailed. '
     + 'A tag set here stays as you left it when an import or sync repeats an older profile. '
     + 'The answer gives counts, reasons and row numbers, never addresses. not_in_mango is a count only. To undo, call again with add and remove swapped. Count the people behind a tag with mango.segments.preview.',
@@ -64,6 +66,8 @@ export const contactTags = (platform: Platform) => defineTool({
   },
   outputSchema: { type: 'object' },
   async classify(args, ctx, completed) {
+    // A tag set on an address can be counted afterwards in a segment, a review and a schedule.
+    if (args.emails) requireListRead(ctx, 'Tagging addresses')
     if (completed) return structuredClone([...completed])
     changes(args)
     const { ids } = await settlePeople(platform, args, ctx)

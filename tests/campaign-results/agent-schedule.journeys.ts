@@ -3,6 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { sender } from '../go-live/harness'
 import { commit, error, fresh, newsletter, schedule, sendScope, sendTime, independentSteps } from './agent-newsletter'
 import { answerReaders } from './agent-readers'
+import { sameForEveryAddress } from './same-for-every-address'
 
 const automatic = { id: 'all', class: '*', do: 'autonomous' }
 const approval = { id: 'sign', class: 'commitment', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }
@@ -171,6 +172,9 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
       title: 'Approve and schedule a reviewed newsletter issue', subject: 'Newsletter email', to: ['1 reader of your newsletter'],
       text: expect.stringContaining('Blood oranges this week.'), lines: expect.arrayContaining(['Subject: Spring orchard']),
       allows: 'Agents may schedule newsletter issues to your subscribers without asking you about each one.' } })
+    // Nobody decides on a merge field: the address and the links are in words.
+    expect((await site.today(reference.arguments)).ask.text).toMatch(/Unsubscribe \(each reader’s own link\)/)
+    expect((await site.today(reference.arguments)).ask.text).not.toContain('{{')
     expect((await site.decide(first, 'reject')).body.approval.state).toBe('rejected')
     expect((await site.today(reference.arguments)).state).toBe('rejected')
     const next = await lineup('Summer orchard'), { id } = next.result._meta[business].arguments
@@ -183,6 +187,9 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     expect(unasked._meta['com.runeditrun/receipt'].yes).toBe('standing')
     await site.control(`/agents/api/standing/${yes.id}/take-back`)
     expect((await lineup('Early orchard')).result.resultType).toBe('input_required')
+    // The review said beforehand what each request then did.
+    expect(issues.map(issue => [issue.authority.disposition, issue.authority.requires_approval, issue.authority.first_yes]))
+      .toEqual([['approval', true, true], ['approval', true, true], ['autonomous', false, false], ['approval', true, true]])
     for (const { campaign_id, revision_id } of issues.slice(1, 3))
       expect(await site.tool('mango.issues.cancel', { campaign_id, revision_id, ...fresh() }, 'campaigns:cancel')).toMatchObject({ cancelled: true })
     await site.policy([automatic, approval])
@@ -271,10 +278,31 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
 
     // A renewal between the request and the yes keeps that yes good.
     const asked = commit(await site.review(beyond.campaign_id)), second = await site.send(asked)
+    // The owner's Today says the same as the yes would, before and after it.
+    const today = async (request: Awaited<ReturnType<typeof site.send>>) => (await site.today(request.result._meta[business].arguments)).state
+    expect(await today(second)).toBe('pending')
     await site.checkSender()
     expect((await senderCheck()).in_force).toBe(true)
+    const renewed = await today(second)
     expect((await site.decide(second)).body.approval.state).toBe('executed')
     expect((await site.send(asked)).result.structuredContent).toMatchObject({ scheduled: true, sender_check: { in_force: true, warning: null } })
+
+    // So does a new newsletter time zone. The letter keeps the moment that was shown.
+    const moved = await site.draft({ send_at: sendTime(site.now() + 86400000) }), zoned = commit(moved), third = await site.send(zoned)
+    expect(await today(third)).toBe('pending')
+    await site.api('/api/settings/newsletter-time-zone', 'PUT', { timeZone: 'Europe/Dublin' })
+    const rezoned = await today(third), answer = (await site.decide(third)).body.approval
+    expect({ renewed, rezoned, yes: answer.state }).toEqual({ renewed: 'pending', rezoned: 'pending', yes: 'executed' })
+    expect((await site.send(zoned)).result.structuredContent).toMatchObject({ scheduled: true, scheduled_at: moved.scheduled_at })
+    // Repeating the card's words never lets a changed letter through.
+    const replaced = await site.draft({ send_at: sendTime(site.now() + 86400000) }), fourth = await site.send(commit(replaced))
+    await site.draft({ campaign_id: replaced.campaign_id, subject: 'Changed while it waited' })
+    expect((await site.decide(fourth)).body.approval).toMatchObject({ state: 'refused', code: 'approval_evidence_changed' })
+
+    // Delivery takes only the sender in Settings. A draft from before a change takes the new one when it is saved again.
+    await site.api('/api/settings/sender', 'PUT', { ...sender, displayName: 'Mango Orchard' })
+    await site.draft({ campaign_id: implicit.campaign_id })
+    expect((await site.api('/api/campaigns/' + implicit.campaign_id + '/review')).revision.senderName).toBe('Mango Orchard')
   }, { movableClock: true })
 })
 
@@ -433,5 +461,5 @@ test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] 
       ])
       expect(site.marketing()).toHaveLength(0)
     }),
-  ]), ['an agent finishes readers’ letters', answerReaders]])
+  ]), ['an agent finishes readers’ letters', answerReaders], ['no answer tells whether an address is on the list', sameForEveryAddress]])
 })

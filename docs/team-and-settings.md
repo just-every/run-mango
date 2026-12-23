@@ -17,7 +17,7 @@ The Owner selects each operator's role under **Settings → Operators**. Changes
 
 Only Owner and Admin can export contacts or erase them. Support's erasure request waits for an Owner or Admin to fulfil it. Role assignments are authentication authority and are excluded from portable data archives; a restored installation retains its own native owner. Historical operator profiles and role-change audit entries remain attribution only.
 
-Flow activation, sending-provider connection controls and installation erasure are not yet available to every role. CSV exports are currently restricted to Owner and Admin.
+Flow activation, sending-provider connection controls and installation erasure are not yet available to every role. CSV exports are restricted to Owner and Admin, except the sponsor report. Manager and Analyst can download that too, because it holds only the issue, the sponsor and a number of clicks.
 
 ## Activity log
 

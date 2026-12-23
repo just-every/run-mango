@@ -30,11 +30,11 @@ type Tools = {
   merge(survivor: string, merged: string, operator: string): Promise<unknown>;
 };
 
-/** What a request came to. Nothing here is a delivery claim: 'confirmation_sent' is the provider's acceptance. */
+/** What a request came to. Nothing here is a delivery claim: 'confirmation_accepted' is the provider's acceptance. */
 export type MoveOutcome =
   | 'not_on_list' | 'same_address' | 'already_moved' | 'moved' | 'stop_kept' | 'busy' | 'blocked'
   | 'new_address_said_stop' | 'new_address_blocked' | 'refused_by_owner' | 'waiting_for_owner'
-  | 'waiting_for_reader' | 'confirmation_sent' | 'confirmation_waiting' | 'confirmation_unclear'
+  | 'waiting_for_reader' | 'confirmation_accepted' | 'confirmation_waiting' | 'confirmation_unclear'
   | 'confirmation_not_sent' | 'too_many_confirmations' | 'confirm_on_form';
 
 /** A reader keeps one contact when they change address, so choices, history, paid access and every stop
@@ -132,7 +132,7 @@ export function createAddressChanges(db: D1Database, repository: Repository, too
         return true;
       }, new Date(now.getTime() + lifetimeMs));
       await db.prepare('UPDATE audience_signup_requests SET status=? WHERE id=?').bind(sent ? 'sent' : 'unsent', id).run();
-      return sent ? 'confirmation_sent' : 'confirmation_not_sent';
+      return sent ? 'confirmation_accepted' : 'confirmation_not_sent';
     } catch (error) {
       const outcome = await settleSignupFailure(db, id, error);
       return outcome === 'waiting' ? 'confirmation_waiting' : outcome === 'uncertain' ? 'confirmation_unclear' : 'confirmation_not_sent';

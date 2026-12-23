@@ -38,8 +38,10 @@ export async function prepareDeliveryRequest(
 ) {
   const relayFooter = envelope.recipient.channel === 'email' && relayAddsFooter(runtime.platform.config);
   // Mail prepared for another provider carries, or lacks, the footer this one needs. It never left, so prepare it again.
-  const sameFooter = !envelope.recipient.outboundRequestJson || (parseDeliveryRequest(envelope.recipient.outboundRequestJson).footer === 'relay') === relayFooter;
-  if (envelope.recipient.outboundRequestJson && sameFooter && (!envelope.recipient.outboundRequestJson.includes('\"catalog\":') || envelope.recipient.attemptCount>0)) {
+  // So does relay mail an older Mango prepared without the one-click link that marks it as a newsletter.
+  const saved = envelope.recipient.outboundRequestJson ? parseDeliveryRequest(envelope.recipient.outboundRequestJson) : undefined;
+  const usable = !saved || ((saved.footer === 'relay') === relayFooter && (!relayFooter || Boolean(saved.content.headers?.['List-Unsubscribe'])));
+  if (envelope.recipient.outboundRequestJson && usable && (!envelope.recipient.outboundRequestJson.includes('\"catalog\":') || envelope.recipient.attemptCount>0)) {
     const request=parseDeliveryRequest(envelope.recipient.outboundRequestJson);
     // Keep the provider's idempotent request byte-for-byte stable. Revocation is
     // enforced when an existing pixel is fetched, without changing saved mail.
@@ -90,7 +92,7 @@ export async function prepareDeliveryRequest(
     ? {
         subject: rendered.subject, preheader: rendered.preheader, html: await appendOpenPixel(runtime.platform,envelope.recipient.id,rendered.html,new Date(now.getTime()+30*86400000)), text: rendered.text,
         from: {name: envelope.revision.senderName, email: envelope.revision.fromEmail}, replyTo: envelope.revision.replyToEmail,
-        ...(relayFooter ? {} : {headers: {'List-Unsubscribe': `<${oneClickUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'}}),
+        headers: {'List-Unsubscribe': `<${oneClickUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'},
       }
     : {text: managedSmsText(rendered.sms,smsPolicy!,smsApproval!.sender)};
   const request: DeliveryRequest = {

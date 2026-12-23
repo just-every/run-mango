@@ -19,8 +19,8 @@ export async function agentImport(page: Page) {
   const mailchimp = mailchimpEdge({ members: range(0, 520).map(n => mailchimpMember(reader(n), n < 500 ? 'subscribed' : 'unsubscribed')) }), store = await open({ mailchimp }), { site } = store;
   const compare = () => store.owner('/api/settings/incumbent-restrictions', { dataCenter: mailchimp.dataCenter, audienceId: mailchimp.audienceId, apiKey: 'synthetic-mango-2499', consent: true }, body => body);
   try {
-    // 0 is in both files: the opt-out wins.
-    const files = [subscribed(range(0, 500)), unsubscribed([0, ...range(500, 520)])];
+    // 0 is in both files: the opt-out wins. 1 is listed twice and counts once, also in the owner's question.
+    const files = [subscribed([...range(0, 500), 1]), unsubscribed([0, ...range(500, 520)])];
     // What an agent gets wrong is said plainly, and names nobody.
     for (const wrong of [{ files: [{ name: 'a.csv', source: 'mailchimp-subscribed', gzip: 'bm90IGd6aXA=' }] }, { files: sent(files).map(file => ({ ...file, name: 'same.csv' })) }, { plan_id: 'a'.repeat(64) },
       { files: [{ name: 'a.csv', source: 'mailchimp-subscribed', text: `Email Address,Password\n${reader(1)},hunter2\n` }] }]) {

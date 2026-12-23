@@ -55,6 +55,8 @@ export function createPublicCaptureWriter(database: Database) {
       eligible += ' AND ' + page.sql;
       guard.push(...page.values);
     }
+    // A form anyone can post may fill a missing name, never replace the one the business holds.
+    const known = Boolean(policy?.operator || policy?.credentialId);
     const isResubscribe = manual ? '0' : `EXISTS(SELECT 1 FROM surviving_opt_outs WHERE destination_hash=? AND channel='email')
       OR EXISTS(SELECT 1 FROM contact_suppressions WHERE destination_hash=? AND channel='email')
       OR EXISTS(SELECT 1 FROM contacts WHERE id=${owner} AND email_status IN ('unsubscribed','suppressed'))`;
@@ -69,9 +71,9 @@ export function createPublicCaptureWriter(database: Database) {
         SELECT ?,${owner},?,CASE WHEN ${isResubscribe} THEN 'unsubscribed' ELSE 'pending' END,?,?,? WHERE ${eligible}
         AND EXISTS(SELECT 1 FROM contacts WHERE id=${owner}) ON CONFLICT(email) DO NOTHING`)
         .bind(`${id}_email`, ...ownerValues, destination, ...resubscribeValues, occurred, now, now, ...guard, ...ownerValues),
-      db.prepare(`UPDATE contacts SET display_name=COALESCE(NULLIF(?,''),display_name),email_status=CASE WHEN email_status IN ('subscribed','unsubscribed','suppressed') THEN email_status ELSE 'pending' END,email_status_at=CASE WHEN email_status IN ('subscribed','unsubscribed','suppressed') THEN email_status_at ELSE ? END,
+      db.prepare(`UPDATE contacts SET display_name=CASE WHEN ${known ? '1' : "display_name IN ('',?)"} THEN COALESCE(NULLIF(?,''),display_name) ELSE display_name END,email_status=CASE WHEN email_status IN ('subscribed','unsubscribed','suppressed') THEN email_status ELSE 'pending' END,email_status_at=CASE WHEN email_status IN ('subscribed','unsubscribed','suppressed') THEN email_status_at ELSE ? END,
         last_activity_at=MAX(COALESCE(last_activity_at,?),?),updated_at=? WHERE id=${owner} AND ${eligible}`)
-        .bind(displayName?.trim() ?? '', occurred, occurred, occurred, now, ...ownerValues, ...guard),
+        .bind(...(known ? [] : [destination]), displayName?.trim() ?? '', occurred, occurred, occurred, now, ...ownerValues, ...guard),
       db.prepare(`UPDATE contact_email_addresses SET channel_status=CASE WHEN channel_status IN ('subscribed','unsubscribed','suppressed') THEN channel_status ELSE 'pending' END,channel_status_at=CASE WHEN channel_status IN ('subscribed','unsubscribed','suppressed') THEN channel_status_at ELSE ? END,updated_at=? WHERE email=? AND ${eligible}`)
         .bind(occurred, now, destination, ...guard),
     ];

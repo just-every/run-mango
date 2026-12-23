@@ -7,7 +7,7 @@ export async function readSendgridDomain(apiKey: string, domain: string, transpo
     if (offset >= 4000) throw new VerificationError('domain-list-incomplete', 'unknown');
     const response = await transport(`https://api.sendgrid.com/v3/whitelabel/domains?limit=200&offset=${offset}&domain=${encodeURIComponent(domain)}`, {
       headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new VerificationError('provider-domain-unavailable', 'unknown');
+    if (!response.ok) throw new VerificationError(response.status === 401 || response.status === 403 ? 'provider-access-denied' : 'provider-domain-unavailable', 'unknown');
     const rows = await response.json();
     if (!Array.isArray(rows)) throw new VerificationError('provider-domain-malformed');
     matches.push(...rows.filter(row => typeof row.domain === 'string' && domainName(row.domain) === domain));

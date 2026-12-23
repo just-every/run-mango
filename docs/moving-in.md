@@ -14,7 +14,7 @@ See [Importing contacts](./importing-contacts.md) for limits, evidence requireme
 
 ## Move from Mailchimp
 
-Follow this order to move a whole company, whether a person or an agent does the work. An agent with the `data:import` permission can [import the audience files itself](./agents.md#import-an-audience). Signing in to Mailchimp, answering for consent, entering the Mailchimp key, DNS records and importing the account export ZIP are the owner's.
+Follow this order to move a whole company, whether a person or an agent does the work. An agent with the `data:import` and `subscribers:read` permissions can [import the audience files itself](./agents.md#import-an-audience). Signing in to Mailchimp, answering for consent, entering the Mailchimp key, DNS records and importing the account export ZIP are the owner's.
 
 ### Ask the owner once
 
@@ -24,6 +24,8 @@ Follow this order to move a whole company, whether a person or an agent does the
 4. **Welcome automation.** Its emails, delays and starting trigger, copied or in screenshots. No export holds them.
 5. **What is scheduled**, with its date, time and the time zone Mailchimp shows it in, and every place the old sign-up form appears: site, checkout, QR code, social profiles.
 6. **The newsletter time zone.** Mango reads every local send time in one zone and starts with its own default, not Mailchimp's. The owner chooses it under **Settings → Newsletter time zone**, or names it and an agent sets it with `mango.settings.time_zone`. Settle it before anyone gives a letter a time: a later change never moves a time already set.
+7. **Links in the letters.** Mango blocks an issue that links to a host the owner has not allowed, their own website included. The owner allows it under **Settings → Allowed link hosts**. `newsletter_links` in `mango.setup.status` tells an agent whether the website is still missing.
+8. **The first yes of each kind.** Where the company's policy names no rule for mail to customers, the first sign-up confirmation, address confirmation and issue an agent asks for each wait for the owner at `/agents`. Tell the owner to expect them.
 
 ### Import the audience files
 

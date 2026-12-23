@@ -1,8 +1,12 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 
-const operations=new AsyncLocalStorage<number>();
+const operations=new AsyncLocalStorage<{generation:number;reader?:string}>();
 const bindings=new WeakMap<D1Database,D1Database>();
 const originals=new WeakMap<D1Database,D1Database>();
+/** True for a contact that exists and that no pending deletion names, merged records included. Takes the contact three times. */
+export const besidePendingErasure=`EXISTS(SELECT 1 FROM contacts WHERE id=?)
+  AND NOT EXISTS(SELECT 1 FROM audience_erasures e WHERE e.state='pending'
+  AND (e.subject_id=? OR EXISTS(SELECT 1 FROM json_each(e.scope_json,'$.ids') WHERE value=?)))`;
 // SQL is application-owned. Treat CTEs and every non-read form conservatively.
 export function erasureWriteCost(sql:string){
  if(operations.getStore()===undefined||/^\s*(SELECT|PRAGMA|EXPLAIN)\b/i.test(sql))return 0;
@@ -13,22 +17,27 @@ export function erasureWriteCost(sql:string){
 }
 /** A request admitted before deletion must not append personal data after the
  * pending lock clears. The monotonic receipt count is checked in each native
- * write transaction, so stale asynchronous work cannot outlive erasure. */
-export async function withErasureWriteFence<T>(db:D1Database,work:()=>Promise<T>):Promise<T>{
+ * write transaction, so stale asynchronous work cannot outlive erasure.
+ * `reader` is the one contact whose own link this is. Their request may write while
+ * somebody else is deleted, never while a pending deletion names them. */
+export async function withErasureWriteFence<T>(db:D1Database,work:()=>Promise<T>,reader?:string):Promise<T>{
  const raw=originals.get(db)??db;
  const state=await raw.prepare('SELECT count(*) AS generation FROM audience_erasures').first<{generation:number}>();
- return operations.run(state!.generation,work);
+ return operations.run({generation:state!.generation,reader},work);
 }
+/** Whether this request runs for a reader beside a pending deletion. */
+export const runsBesideErasure=()=>operations.getStore()?.reader!==undefined;
 export function erasureFencedDatabase(database:D1Database):D1Database{
  if(originals.has(database))return database;
  const existing=bindings.get(database);if(existing)return existing;
  const statements=new WeakMap<D1PreparedStatement,{original:D1PreparedStatement;sql:string}>();
  async function execute(items:D1PreparedStatement[]){
   const rows=items.map(item=>statements.get(item)??{original:item,sql:''});
-  const generation=operations.getStore();
-  if(generation===undefined||!rows.some(row=>erasureWriteCost(row.sql)))return database.batch(rows.map(row=>row.original));
+  const operation=operations.getStore();
+  if(operation===undefined||!rows.some(row=>erasureWriteCost(row.sql)))return database.batch(rows.map(row=>row.original));
   const result=await database.batch([
-   database.prepare("INSERT INTO audience_erasure_guard SELECT CASE WHEN (SELECT count(*) FROM audience_erasures)=? AND NOT EXISTS(SELECT 1 FROM audience_erasures WHERE state='pending') THEN 1 ELSE 0 END").bind(generation),
+   database.prepare(`INSERT INTO audience_erasure_guard SELECT CASE WHEN (SELECT count(*) FROM audience_erasures)=? AND ${operation.reader===undefined?"NOT EXISTS(SELECT 1 FROM audience_erasures WHERE state='pending')":besidePendingErasure} THEN 1 ELSE 0 END`)
+    .bind(operation.generation,...operation.reader===undefined?[]:Array(3).fill(operation.reader)),
    ...rows.map(row=>row.original),database.prepare('DELETE FROM audience_erasure_guard'),
   ]);
   return result.slice(1,-1);

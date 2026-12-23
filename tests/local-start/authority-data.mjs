@@ -19,8 +19,10 @@ export async function nativeDatabase(checkout) {
 export function snapshot(db) {
   // D1's private write counter changes even when a migration transaction rolls
   // back. Snapshot every application table and the migration ledger.
-  return Object.fromEntries(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> '_cf_METADATA' ORDER BY name").all()
-    .map(({ name }) => [name, db.prepare(`SELECT * FROM "${name}" ORDER BY rowid`).all()]));
+  // A table made WITHOUT ROWID is read in the order of its primary key.
+  const order = db.prepare(`SELECT group_concat('"' || name || '"') AS keys FROM pragma_table_info(?) WHERE pk > 0`);
+  return Object.fromEntries(db.prepare("SELECT name, wr FROM pragma_table_list WHERE schema='main' AND type='table' AND name NOT LIKE 'sqlite_%' AND name <> '_cf_METADATA' ORDER BY name").all()
+    .map(({ name, wr }) => [name, db.prepare(`SELECT * FROM "${name}" ORDER BY ${wr ? order.get(name).keys : 'rowid'}`).all()]));
 }
 
 export function seedAuthority(db, salt, prefix) {

@@ -36,9 +36,9 @@ export function createCompanyMail(config: AppConfig, database: Database, connect
   }
 
   async function attempt(route: CompanyMailRoute, request: DeliveryRequest, messageKey: string): Promise<Answer> {
-    const { subject = '', text, html, replyTo } = request.content;
+    const { subject = '', text, html, replyTo, headers } = request.content;
     try {
-      const reply = await relay.send(route, { to: request.to, subject, text, html, messageKey, replyTo });
+      const reply = await relay.send(route, { to: request.to, subject, text, html, messageKey, replyTo, listUnsubscribe: headers?.['List-Unsubscribe'] });
       if (reply.status === 202) {
         if (reply.replyToIgnored) logRelayRefusal(route === 'list' ? 'subscribers/send' : 'mail', reply, 'Replies do not reach the saved reply address: save it as the support email in Run Edit Run, or use one on the company’s domain.');
         return { kind: 'accepted', messageId: reply.messageId };

@@ -58,7 +58,7 @@ Save the draft, then read the **Approval checks** panel. Blocking items come fir
 
 Approval needs evidence that your sender works. In **Settings**, once **Provider domain** and **DNS records** pass, press **Send the check to** *your sign-in address*. Mango sends one email from your From address through your provider. Open it; if it reached your inbox (not spam), follow its link and press **Yes, it reached my inbox**. That is all: no command line is needed.
 
-The confirmation lasts 30 days, or until the provider's domain records or your DNS change, and Mango checks the provider and public DNS (SPF, DKIM, DMARC and alignment with the From domain) again at approval and at every handoff. If the evidence is not passing when a message is due, the message waits and is retried on your reconciliation interval until its deadline. **Settings** shows each check and when it expires.
+The confirmation lasts 30 days, or until the provider's domain records, your DNS or the provider's API key change, and Mango checks the provider and public DNS (SPF, DKIM, DMARC and alignment with the From domain) again at approval and at every handoff. If the evidence is not passing when a message is due, the message waits and is retried on your reconciliation interval until its deadline. **Settings** shows each check and when it expires.
 
 An installation can instead trust a receipt connector that reports the receiving mailbox's own authentication results; [Getting started](./getting-started.md#optional-a-trusted-receipt-connector) describes it.
 
@@ -89,7 +89,9 @@ Open **View schedule and results**. While some recipients have not yet been hand
 > **Tip:** Use **Send a test** on the draft first. It goes only to addresses on your test allowlist and is marked as a test.
 
 Provider pacing is shared durably by the configured provider account across campaigns,
-confirmation messages, tests, operator notices and sign-in mail. SMS consumes the actual
+confirmation messages and tests. Sign-in mail and operator notices keep their own lane at the
+same rate, so a queue of other mail cannot lock an operator out; a `providerPerMinute` limit
+still covers both lanes together. SMS consumes the actual
 GSM-7 or UTF-16 segment count. Carrier limits are the provider's documented policy for
 all permitted destinations; Mango never infers a carrier from a phone prefix.
 

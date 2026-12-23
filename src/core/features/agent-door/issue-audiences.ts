@@ -56,6 +56,7 @@ export const issueAudiences = (desk: () => NewsletterDesk) => defineTool({
     + 'Counts only: no address or name is returned.',
   scope: 'campaigns:read',
   readOnly: true,
+  untrusted: true,
   classes: ['standard'],
   clauses: ['CAMP-002', 'SEG-001'],
   inputSchema: {

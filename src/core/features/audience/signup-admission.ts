@@ -56,6 +56,7 @@ export async function admitSignup(db:D1Database,input:Input) {
       SELECT ?,CAST(created_at/${c.seconds*1000} AS INTEGER),1 FROM audience_signup_requests WHERE id=? AND status='reserved'
       ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN oa_limits.window=excluded.window THEN oa_limits.count+1 ELSE 1 END`)
       .bind(c.key,input.id)),
+    db.prepare(markSeen(" FROM audience_signup_requests WHERE id=? AND status='reserved'")).bind(seenKey(input),input.id),
     db.prepare("UPDATE audience_signup_requests SET status='sending' WHERE id=? AND status='reserved'").bind(input.id),
   ]);
   if(results[1].results.length)return {kind:'accepted' as const,now:Number((results[1].results[0] as {created_at:number}).created_at),counters};
@@ -64,6 +65,21 @@ export async function admitSignup(db:D1Database,input:Input) {
   const blocked=counters.find((_,i)=>observation[`blocked${i}`]);
   if(!blocked)throw new Error('Signup admission changed without a duplicate or capacity refusal.');
   return {kind:'refused' as const,reason:blocked.reason,retryAfter:blocked.seconds-Math.floor(observation.now/1000)%blocked.seconds};
+}
+
+const seenKey=(input:Pick<Input,'destinationHash'|'networkKey'>)=>`signup-seen:${input.destinationHash}:${input.networkKey}`;
+const markSeen=(source:string)=>`INSERT INTO oa_limits(key,window,count) SELECT ?,CAST((${databaseNow})/3600000 AS INTEGER),1${source}
+  ON CONFLICT(key) DO UPDATE SET window=excluded.window WHERE oa_limits.window<excluded.window`;
+
+/** A request that is acknowledged but captures nothing still counts as one address asked for by this network, once an hour.
+ * Otherwise what the network has left would tell a stranger whether Mango knows the address. The shared pools stay unspent. */
+export async function countAcknowledged(db:D1Database,input:Omit<Input,'id'>) {
+  const [network]=counterPlan({...input,id:''}),window=`CAST((${databaseNow})/${network.seconds*1000} AS INTEGER)`;
+  await db.batch([
+    db.prepare(markSeen(' WHERE 1')).bind(seenKey(input)),
+    db.prepare(`INSERT INTO oa_limits(key,window,count) SELECT ?,${window},1 WHERE changes()=1
+      ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN oa_limits.window=excluded.window THEN oa_limits.count+1 ELSE 1 END`).bind(network.key),
+  ]);
 }
 
 /** Only a pre-handoff capture loser is refundable, exactly once, in its own windows. */

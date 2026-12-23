@@ -38,7 +38,8 @@ import { createSmsSignupRoutes } from '@/core/features/sms/signup';
 import { createSmsInboundRoutes } from '@/core/features/sms/inbound';
 import { sendSmsConfirmation, validateSmsConsent } from '@/core/features/sms/confirmation';
 import {retireTransfers} from '@/core/features/portability/retire-transfers';
-import {erasureFencedDatabase,withErasureWriteFence} from '@/core/features/audience/erasure/write-fence';
+import {erasureFencedDatabase,runsBesideErasure,withErasureWriteFence} from '@/core/features/audience/erasure/write-fence';
+import {archiveRead,erasureInProgress,readerBesideErasure} from '@/core/features/audience/erasure/reader-links';
 import {pendingErasure} from '@/core/features/audience/erasure/maintenance';
 import { createSegmentRoutes } from '@/core/features/audience/segments';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
@@ -294,7 +295,7 @@ export function createApp(
     const erasure=path.startsWith('/api/audience/bulk/')||path==='/api/audience/bulk'||path.startsWith('/api/audience/erasures/')||(context.req.method==='DELETE'&&/^\/api\/contacts\/[^/]+$/.test(path));
     // Campaign images write only a per-image request counter, never personal data (CAMP-012).
     if(initialReads.getStore()||erasure||path.startsWith('/auth/')||path.startsWith('/media/')||path==='/health')return next();
-    return withErasureWriteFence(environment.DB,next);
+    return withErasureWriteFence(environment.DB,next,await readerBesideErasure(environment.DB,path));
   });
   const {
     authService,
@@ -315,7 +316,8 @@ export function createApp(
       && !['/health', '/api/operator', '/api/auth/magic-link'].includes(path)) {
       return context.json({ error: 'restore_in_progress' }, 503);
     }
-    if(!path.startsWith('/api/')&&!path.startsWith('/auth/')&&!path.startsWith('/app')&&!['/health','/signin','/__dev/key'].includes(path)&&await pendingErasure(environment.DB))return context.json({error:'contact_erasure_in_progress'},503);
+    if(!path.startsWith('/api/')&&!path.startsWith('/auth/')&&!path.startsWith('/app')&&!['/health','/signin','/__dev/key'].includes(path)
+      &&!runsBesideErasure()&&!archiveRead(context.req.method,path)&&await pendingErasure(environment.DB))return erasureInProgress(context);
     await next();
   });
   app.use('*', async (context, next) => {

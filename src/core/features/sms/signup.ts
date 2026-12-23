@@ -1,5 +1,5 @@
 import {signupCapacity} from '@/core/features/audience/signup-capacity';
-import {admitSignup,signupCapacityRefusal} from '@/core/features/audience/signup-admission';
+import {admitSignup,countAcknowledged,signupCapacityRefusal} from '@/core/features/audience/signup-admission';
 import {loadSignupSettings} from '@/core/features/audience/signup-settings';
 import {countSignupRefusal,type SignupRefusalReason} from '@/core/features/audience/signup-refusals';
 import { Hono } from 'hono';
@@ -39,21 +39,27 @@ export function createSmsSignupRoutes(platform:Platform,service:ReturnType<typeo
   try{if(!input.timeZone.startsWith('Australia/'))throw new Error();new Intl.DateTimeFormat('en',{timeZone:input.timeZone});}catch{await badAttempt();return context.json({error:'invalid_sms_time_zone'},400);}
   const plan={networkKey:networkHash,kiosk:false,challenged,confirmation:true,destinationHash:hash,destinationCounterKey:`signup-sms:${hash}`,levels:capacity.levels};
   const blocked=await signupCapacityRefusal(db,{...plan,id:''});if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
+  const acknowledge=async()=>{await countAcknowledged(db,plan);return success();};
   const status=await db.prepare('SELECT channel_status FROM contact_phones WHERE phone_e164=?').bind(input.phone).first<{channel_status:string}>();
-  if(status&&['subscribed','suppressed'].includes(status.channel_status))return success();
+  if(status&&['subscribed','suppressed'].includes(status.channel_status))return acknowledge();
   const hour=(await db.prepare("SELECT CAST(strftime('%s','now') AS INTEGER)/3600 AS hour").first<{hour:number}>())!.hour;
   const id=`sms-signup:${await sha256(`${hash}:${hour}`)}`;
   const reservation=await admitSignup(db,{...plan,id});
-  if(reservation.kind==='duplicate')return success();
+  if(reservation.kind==='duplicate')return acknowledge();
   if(reservation.kind==='refused'){
-    if(reservation.reason==='daily-allowance'){await badAttempt();await countSignupRefusal(db,'hosted','daily-allowance');return success();}
+    if(reservation.reason==='daily-allowance'){await countSignupRefusal(db,'hosted','daily-allowance');return acknowledge();}
     return rateLimited(reservation.reason,reservation.retryAfter);
   }
   const now=new Date(reservation.now);
   try{
    await service.captureConsent({contact:{phone:input.phone},channel:'sms',brandOrLegalSender:policy.brand,smsProgram:policy.programme,messageCategory:policy.category,frequencyDisclosure:policy.frequency,destinationJurisdiction:policy.jurisdiction,captureMethod:'hosted-sms-signup',captureSource:new URL('/subscribe',platform.config.publicBaseUrl).toString(),consentText:description.consentText,consentVersion:'sms-signup-v1',occurredAt:now,confirmationRequired:true,idempotencyKey:id,timeZone:input.timeZone,locationSource:'recipient-supplied-signup',locationRecordedAt:now});
    await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=?").bind(id).run();
-  }catch{await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(id).run();return context.json({error:'sms_confirmation_unavailable'},503);}
+  }catch{
+   // Only a number that can still join gets this far, so the visitor's answer stays the same and the operator sees the refusal.
+   await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(id).run();
+   await countSignupRefusal(db,'hosted','delivery-failed');
+   await service.recordPublicSignupRefusal(input.phone,'SMS confirmation delivery could not be established; no automatic retry.',new Date(),'sms');
+  }
   return success();
  });return routes;
 }

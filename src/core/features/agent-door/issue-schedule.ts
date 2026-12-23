@@ -7,6 +7,7 @@ import { openTrackingSettings } from '../insights/open-tracking'
 import { issueReviewDigest } from '../lifecycle/issue-commitment'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { localScheduleTime } from '../lifecycle/schedule'
+import { cardText } from './card-text'
 import { cardLines, cardWarning, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
 
 const changed = () => new ToolRefusal('approval_evidence_changed',
@@ -32,9 +33,9 @@ async function selection(work: NewsletterDesk, delegated: boolean, args: Record<
   if (audience.status !== 'ok' || await issueReviewDigest(snapshot, candidates, tracking) !== args.review_digest) throw changed()
   const choice = delegated ? await agentDelegation(work.services.database.$client) : null
   if (choice && choice.id !== args.delegation_id) throw changed()
-  return { ...(choice ? { delegation_id: choice.id } : {}), delegation_enabled: !choice || (revision.subjectTest ? choice.subjectTests : choice.retrospective),
+  return { ...(choice ? { delegation_id: choice.id, delegation_enabled: revision.subjectTest ? choice.subjectTests : choice.retrospective } : {}),
     retrospective: !!choice?.retrospective,
-    sender_name: revision.senderName, subject: revision.emailSubject, text: revision.emailText,
+    sender_name: revision.senderName, subject: revision.emailSubject, text: cardText(revision.emailText, revision.physicalAddress),
     subject_test: revision.subjectTest ? testPreview(revision.subjectTest, candidates.length) : null,
     campaign_id: campaignId, revision_id: revisionId, saved_at: revision.updatedAt.getTime(),
     audience_id: draftAudienceId, scheduled_at: step.scheduledAt.toISOString(), send_by: step.sendByAt.toISOString(),
@@ -74,7 +75,8 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
     clauses: ['CAMP-004', 'SEND-001', 'SURFACE-002', 'SURFACE-005', 'SURFACE-006'],
     standing: delegated ? {
       words: { 'mango.newsletter-delegated': 'Agents may schedule newsletter issues with a subject test or a later review, within your delegation in Settings, without asking you about each one.' },
-      kind: () => 'mango.newsletter-delegated',
+      // While the owner's setting is off, the call sends nothing and says so. That needs nobody's yes.
+      kind: () => selected.delegation_enabled ? 'mango.newsletter-delegated' : null,
     } : {
       words: { 'mango.newsletter': 'Agents may schedule newsletter issues to your subscribers without asking you about each one.' },
       kind: () => 'mango.newsletter',
@@ -129,7 +131,7 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
     }),
     async run(args, ctx) {
       const { id, decision, reviewers } = await execution(ctx, name)
-      if (!selected.delegation_enabled) return { result: { ...selected, scheduled: false, state: 'held',
+      if (delegated && !selected.delegation_enabled) return { result: { ...selected, scheduled: false, state: 'held',
         blockers: ['delegation_disabled'], next: 'Ask the owner to review delegated email scheduling in Settings.' } }
       const review = decision === 'review'
       if (delegated && review && !await desk().canReview(ctx, JSON.parse(reviewers ?? '[]'))) {

@@ -37,7 +37,7 @@ export async function signupFormOnWebsite(site, page) {
   }
 
   // A request that waits for the owner never overwrites what the owner saves meanwhile.
-  await site.policy([automatic, { id: 'sign', class: 'standard', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }])
+  await site.policy([automatic, { id: 'sign', class: 'live', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }])
   const pending = await site.call(tool, { allow_sites: [other], ...fresh() }, scope)
   expect(pending.result.resultType).toBe('input_required')
   await save('Every second Friday')
@@ -84,6 +84,8 @@ export async function signupFormOnWebsite(site, page) {
     website_form: { allowed_sites: [allowed], popup_code: expect.stringContaining('/subscribe/popup.js') } })
   expect(await site.tool(tool, allow, scope)).toEqual(answer)
   expect(await read()).toEqual(answer.website_form)
+  // An issue that links to this website would be stopped, and the agent knows it before it writes one.
+  expect((await site.tool('mango.setup.status', {}, 'setup:read')).newsletter_links).toMatchObject({ own_website_missing: [new URL(allowed).hostname], next: expect.stringContaining('ask the owner to allow it') })
   code = answer.website_form.embed_code
   // The whole form, bot check included, fits the frame on the narrowest phone.
   await page.setViewportSize({ width: 320, height: 1000 })

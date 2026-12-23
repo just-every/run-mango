@@ -15,6 +15,7 @@ import { loadSenderSettings } from '@/core/features/settings/sender-persistence'
 import { loadLinkHosts } from '@/core/features/settings/link-hosts';
 import { staticAssetResponse } from '@/base/static-assets';
 import { acknowledgeHealthProbe } from '@/core/features/health/queue-probe';
+import { misconfiguredHealth } from '@/core/features/health/misconfigured';
 import { consumeLifecycleQueue, type LifecycleQueueBatch } from '@/core/features/lifecycle';
 
 export function createWorker(platformFor = createProductionPlatform) {
@@ -66,7 +67,13 @@ return {
       return asset;
     }
     const bindings = environment as AppBindings;
-    const platform = platformFor(bindings);
+    let platform: Platform;
+    try { platform = platformFor(bindings); }
+    catch (error) {
+      const answer = misconfiguredHealth(request, error);
+      if (answer) return answer;
+      throw error;
+    }
     // Admit the host and reject local-only routes before reading connection
     // authority. Construct services only after that authority has been loaded.
     const transport = {fetch: (incoming: Request, env: AppBindings, context: ExecutionContext) => createApp(bindings, platform).fetch(incoming, env, context)};

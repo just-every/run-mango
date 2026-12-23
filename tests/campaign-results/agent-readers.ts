@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test'
 import { commit, error, fresh, newsletter, sendTime } from './agent-newsletter'
+import { linksDuringErasure } from './links-during-erasure'
 
-const read = 'subscribers:read', write = 'subscribers:write'
+const read = 'subscribers:read', write = 'subscribers:read subscribers:write'
 
 /** An agent finishes readers' letters, and the next issue follows every wish. */
 export async function answerReaders() {
@@ -35,7 +36,7 @@ export async function answerReaders() {
       VALUES('sub_test','cus_test',?1,'active','active','evt_test',?2,?2,?2)`).bind(payerId, Date.now()).run()
     await act('set_preferences', { email: payer, words, at_most_every_days: 7 })
     const sent = mails(), move = { old_email: payer, new_email: 'payer.new@example.test', words }
-    expect(await act('move_address', { ...move, written_from: payer })).toMatchObject({ status: 'confirmation_sent', moved: false })
+    expect(await act('move_address', { ...move, written_from: payer })).toMatchObject({ status: 'confirmation_accepted', moved: false })
     expect(await act('move_address', { ...move, written_from: payer })).toMatchObject({ status: 'waiting_for_reader' })
     expect(mails()).toBe(sent + 1)
     expect(site.edge.sends.at(-1)!.to).toBe('payer.new@example.test')
@@ -43,7 +44,8 @@ export async function answerReaders() {
     await press()
     expect(await contact('payer.new@example.test')).toBe(payerId)
     expect(await status('payer.new@example.test')).toMatchObject({ subscription: { state: 'subscribed', permission: 'confirmed' }, paid_access: { state: 'active' }, choices: { at_most_every_days: 7 } })
-    expect(await status(payer)).toMatchObject({ subscription: { state: 'moved_to_another_address' } })
+    expect(await status(payer)).toMatchObject({ subscription: { state: 'moved_to_another_address' },
+      next_issue: { would_be_sent: false, reason: 'moved-to-another-address' } })
     expect((await site.tool('mango.audiences.list', { audience_id: 'newsletter' }, 'campaigns:read')).preview.eligible_count).toBe(7)
 
     // An issue to paying readers leaves out a plan that ended, and the answer says that the topic itself is still on.
@@ -103,8 +105,8 @@ export async function answerReaders() {
 
     // A sign-up starts with the ordinary confirmation.
     const signup = { email: 'joins@example.test', words, came_from: 'reply to an issue' }
-    expect(await act('signup', signup)).toMatchObject({ status: 'confirmation_sent', subscribed: false })
-    expect(await act('signup', signup)).toMatchObject({ status: 'confirmation_already_sent' })
+    expect(await act('signup', signup)).toMatchObject({ status: 'confirmation_accepted', subscribed: false })
+    expect(await act('signup', signup)).toMatchObject({ status: 'confirmation_already_accepted' })
     expect(mails()).toBe(quiet + 1)
     expect((await status('joins@example.test')).subscription.state).toBe('waiting_for_confirmation')
     await press()
@@ -127,13 +129,13 @@ export async function answerReaders() {
     expect(await act('set_preferences', { email: pauser, words, pause_days: 0 })).toMatchObject({ status: 'needs_the_readers_own_message', changed: false })
     expect(error(await site.call('mango.subscribers.set_preferences', { email: pauser, how: 'email', words, subscribe: true, ...fresh() }, write))).toBe('undeclared_arguments')
 
-    const draft = await site.draft({ audience_id: 'newsletter' })
+    const draft = await site.draft({ audience_id: 'newsletter', tracking_enabled: true, body_html: '<p>Visit the <a href="https://shop.example.test/market">market</a>.</p>' })
     const answer = await site.send(commit(draft))
     expect(error(answer)).toBeUndefined()
     await expect.poll(async () => { await site.tick(); return (await site.report(draft.campaign_id)).results?.queued }, { timeout: 40000 }).toBe(0)
     expect(site.marketing().map(send => send.to).sort()).toEqual([first, 'joins@example.test', mover, 'payer.new@example.test', stays].sort())
-    expect((await status(stays)).last_issues).toMatchObject([{ outcome: 'sent_delivery_unknown' }])
-    expect((await status(pauser)).last_issues).toMatchObject([{ outcome: 'not_for_this_reader' }])
+    expect((await status(stays)).last_issues).toMatchObject([{ outcome: 'accepted_delivery_unknown' }])
+    expect((await status(pauser)).last_issues).toMatchObject([{ outcome: 'not_for_this_reader', says: 'The reader had paused all mail when this issue went out.' }])
 
     // Erasing a reader takes the words and both addresses along. The stop stays.
     // So does a request about them that still waits for approval. One about somebody else stays.
@@ -156,5 +158,6 @@ export async function answerReaders() {
       expect((await db.prepare(`SELECT count(*) n FROM ${table} WHERE instr(${column},?)>0 OR instr(${table === 'contact_history' ? 'contact_id' : 'to_email'},?)>0`).bind(never, id).first()).n).toBe(0)
     expect([await held(never), await held('later@example.test')]).toEqual([0, 1])
     expect((await site.tool('mango.subscribers.stops', { emails: [never] }, read)).answers[0].stop.how_far).toBe('everything')
+    await linksDuringErasure(site, { email: first, id: (await contact(first))! }, { email: stays, id: (await contact(stays))! })
   })
 }

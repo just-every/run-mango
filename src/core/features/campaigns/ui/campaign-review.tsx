@@ -163,7 +163,7 @@ export function CampaignReviewPage() {
       setActionBlockers(response.data.blockers);
       setFieldErrors(approvalFieldErrors(response.data.blockers, draft));
       if (kind === 'approve') setValidationRequest(request => request + 1);
-      setNotice(kind === 'test' ? `${response.data.results?.length ? 'Tests already sent to '+response.data.results.map(item=>item.to).join(', ')+'. ' : ''}Test stopped. Resolve the blockers below before trying again.` : 'Not approved. Resolve the blockers below and try again.');
+      setNotice(kind === 'test' ? `${response.data.results?.length ? 'Tests already handed to the provider for '+response.data.results.map(item=>item.to).join(', ')+'. ' : ''}Test stopped. Resolve the blockers below before trying again.` : 'Not approved. Resolve the blockers below and try again.');
       return;
     }
     if (response.status === 409 && response.data.error === 'recipient_local_review_changed') {

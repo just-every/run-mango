@@ -45,6 +45,15 @@ export async function reserveSignupAllowance(db: D1Database, key: string, period
     .bind(key, limit).first<{count: number; window: number; reservedAt: number}>();
 }
 
+/** Per-visitor counters whose window has passed. Without this they stay for every address that ever asked. */
+export async function clearPassedAllowances(db: D1Database) {
+  const passed: [string, number][] = [['signup-landing-read:', 60], ['open:', 60], ['signup:', 3600], ['signup-refused:', 3600],
+    ['signup-kiosk:', 3600], ['signup-paid:', 3600], ['signup-seen:', 3600], ['signup-email:', 86400], ['signup-sms:', 86400]];
+  // One window is kept behind the current one: a request in flight may still return what it reserved there.
+  await db.batch(passed.map(([prefix, seconds]) => db.prepare(`DELETE FROM oa_limits WHERE key GLOB ?
+    AND window<CAST(strftime('%s','now') AS INTEGER)/${seconds}-1`).bind(`${prefix}*`)));
+}
+
 export async function verifySignupChallenge(platform: Platform, token: unknown, ip: string, db?:D1Database) {
   const config = platform.config.signupTurnstile;
   if (!config) return true;

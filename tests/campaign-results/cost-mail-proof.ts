@@ -3,6 +3,7 @@ import { native } from '../approval-binding/native';
 import { cookie, invitationRuntime } from '../../operations/fixtures/invitation-runtime.mjs';
 import { senderVerificationCommand } from '../../scripts/sender-verification-entry';
 import {ProviderDeferredError} from '../../src/core/shared/provider-deferred-error';
+import {createBaseMailSender} from '../../src/core/platform/adapters/base-mail';
 import { holdCostPreparation,proveBaseMailReplay,waitForMailBudget } from './cost-base-mail-proof';
 
 /** Protected sender command and native hosted auth use their actual provider transports. */
@@ -13,6 +14,11 @@ export async function proveOperationalMailCosts() {
     receiver.searchParams.set('token', 'fixture-only');
     f.bindings.MAILBOX_RECEIPT_URL = receiver.href;
     f.bindings.MAILBOX_RECEIPT_RECIPIENT = 'receiver@example.test';
+    // A limit the provider sets covers sign-in mail and every other send together.
+    const ownLimit=f.bindings.MANGO_DELIVERY_POLICY_JSON!,policies=JSON.parse(ownLimit);
+    policies.resend.providerPerMinute=10;
+    f.bindings.MANGO_DELIVERY_POLICY_JSON=JSON.stringify(policies);
+    f.platform.config.deliveryPolicies=policies;
     const prepared = await senderVerificationCommand(f.bindings, 'prepare');
     if (!('id' in prepared)) throw new Error('Expected a prepared challenge');
     for (let replay = 0; replay < 2; replay++) await senderVerificationCommand(f.bindings, 'send', prepared.id);
@@ -77,6 +83,18 @@ export async function proveOperationalMailCosts() {
       .toEqual({ outcome: 'not-sent' });
     expect((await f.services.insightsService.list()).costs.byDay).toContainEqual(expect.objectContaining({
       operation: 'sender-verification-handoff', facts: 2 }));
+
+    // With the lane for all other mail full, the provider's limit also holds a sign-in link back.
+    // Without such a limit the sign-in link has a lane of its own and leaves at once.
+    await f.db.prepare('UPDATE provider_pacing SET next_at=?').bind(Date.now()+600000).run();
+    const signIn=()=>createBaseMailSender(f.platform.config,f.platform.database).send({deliveryId:crypto.randomUUID(),
+      from:'sender@example.test',to:['operator@example.test'],subject:'Sign in',text:'Fixture link',html:'<p>Fixture link</p>',headers:{}});
+    await expect(signIn()).rejects.toBeInstanceOf(ProviderDeferredError);
+    expect(f.outbound).toHaveLength(2);
+    f.platform.config.deliveryPolicies=JSON.parse(ownLimit);
+    expect(await signIn()).toMatchObject({status:'accepted'});
+    expect(f.outbound).toHaveLength(3);
+    await expect(signIn()).rejects.toBeInstanceOf(ProviderDeferredError);
   } finally { await harness.dispose(); }
 
   const runtime = await invitationRuntime();

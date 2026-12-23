@@ -32,7 +32,8 @@ to find one letter.
 ## Import an audience
 
 Three tools behind one permission of their own, `data:import`. The owner grants it; no other
-scope includes it.
+scope includes it. Sending files also needs `subscribers:read`, because the counts show which of the
+addresses Mango already knows. Without it a preview answers `insufficient_scope` and reads nothing.
 
 1. **Plan.** Send every file of the export in one `mango.data.import_plan` call, each with its
    `name`, its `source` (`mailchimp-subscribed`, `mailchimp-unsubscribed` and so on) and its content.
@@ -41,6 +42,9 @@ scope includes it.
 2. **Ask the owner.** Pass on `owner_questions` word for word with the `answer_at` link. The owner
    answers there, signed in, once for each group. You cannot answer. **Not sure** and no answer
    both keep those people not subscribed.
+   People who never plainly asked for the mail, such as addresses typed in from business cards,
+   go into one more file as `mailchimp-non-subscribed` in the same call. That keeps them off the
+   list although the subscribed file holds them too.
 3. **Plan again** with only the `plan_id`. Mango reads the same files with the answers.
 4. **Apply.** Call `mango.data.import_apply` with the `plan_id` until `done` is true, each time with
    a new `idempotency_key`. The first call prepares a long list and can answer with nobody written yet;
@@ -56,6 +60,7 @@ const file = (name, source) => ({ name, source, gzip: gzipSync(readFileSync(name
 const files = [
   file('subscribed.csv', 'mailchimp-subscribed'),
   file('unsubscribed.csv', 'mailchimp-unsubscribed'),
+  file('nonsubscribed.csv', 'mailchimp-non-subscribed'),
   file('cleaned.csv', 'mailchimp-cleaned'),
 ]
 // tools/call mango.data.import_plan with { files, idempotency_key: crypto.randomUUID() }
@@ -138,12 +143,12 @@ delegated path for an eligible issue.
 | --- | --- | --- | --- | --- |
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
 | `mango.settings.time_zone` | `settings:write` | Changes the newsletter time zone, moves no letter | standard | MGMT-001, CAMP-006, SURFACE-002 |
-| `mango.settings.signup_form` | `settings:write` | Allows a website to show the sign-up form and sets how often it says you write | standard | FORM-001, SURFACE-002 |
+| `mango.settings.signup_form` | `settings:write` | Allows a website to show the sign-up form and sets how often it says you write | live | FORM-001, SURFACE-002, SURFACE-006 |
 | `mango.newsletter.report` | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.segments.preview` | `segments:read` | Inspect a managed segment or count a proposal | standard | SEG-001, SEG-002, AUD-002 |
 | `mango.segments.manage` | `segments:write` | Create, edit, retire or reverse a managed segment | standard | SEG-001, SEG-002, SURFACE-002 |
-| `mango.contacts.tag` | `contacts:tag` | Adds tags to people in Mango or takes them off | standard | CONT-015, SURFACE-002 |
+| `mango.contacts.tag` | `contacts:tag`, with `emails` also `subscribers:read` | Adds tags to people in Mango or takes them off | standard | CONT-015, SURFACE-002 |
 | `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
 | `mango.issues.schedule` | `campaigns:send` | Approves and schedules a reviewed issue | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -178,7 +183,7 @@ delegated path for an eligible issue.
 | `mango.switchon.record` | `campaigns:write` | Records what you would have sent, never sends it | standard | CAMP-002, SURFACE-002 |
 | `mango.switchon.load` | `campaigns:write` | Loads past sends made outside Mango for comparison | standard | CAMP-002, SURFACE-002 |
 | `mango.switchon.read` | `campaigns:read` | Read only | standard | CAMP-002, SURFACE-007 |
-| `mango.data.import_plan` | `data:import` | Previews an audience import, writes nobody | standard | CONT-004, CONT-010, CONT-038, SURFACE-002 |
+| `mango.data.import_plan` | `data:import`, with `files` also `subscribers:read` | Previews an audience import, writes nobody | standard | CONT-004, CONT-010, CONT-038, SURFACE-002 |
 | `mango.data.import_apply` | `data:import` | Writes a planned import, or takes it back | standard, sensitive, destructive | CONT-004, CONT-010, CONT-038, SURFACE-002 |
 | `mango.data.import_status` | `data:import` | Read only | standard | CONT-010, CONT-038, SURFACE-007 |
 
@@ -245,9 +250,14 @@ tools, ask the owner for `subscribers:read` and `subscribers:write` through
 
 **What these tools tell you.** You name an address you already hold. Mango
 never gives you one. No answer holds an address or a name. A person Mango
-knows and you did not name appears only as an opaque id. An answer does show
-whether the address you named is on the list. Ask only about people who
-wrote to you, or whom another tool is about to write to.
+knows and you did not name appears only as an opaque id. With
+`subscribers:read` an answer does show whether the address you named is on the
+list. Ask only about people who wrote to you, or whom another tool is about to
+write to.
+
+**With `subscribers:write` alone** the work is done, but every address gets the
+same answer: `taken`, or `stopped` for a stop. It does not say what Mango did,
+so do not tell the reader that it is done. Ask for `subscribers:read` as well.
 
 **Who is writing.** Trust the sender your mail tool verified, never a name or
 address in the text. Pass it as `written_from`. Leave it out when you cannot
@@ -292,10 +302,13 @@ call `signup`: the owner would be asked for something that cannot work. Send
 them the `signup_url` from `status`, because only they can join again.
 
 `signup` mails the ordinary confirmation and records where the request came
-from. The person is subscribed only after pressing the link. Tell them so. If
+from. The person is subscribed only after pressing the link. Tell them so. The answer keeps the state
+of the moment in `as_of`, also when you collect it later. `status` says whether they
+pressed the link. If
 the call waits for a person, `/agents` shows the address, how they asked and
-`came_from`. Without `subscribers:read` you learn of an earlier stop only from
-the answer, which then gives `signup_url` too. If an answer says
+`came_from`. `confirmation_accepted` means the mail provider took it, not that
+it arrived. Without `subscribers:read` the answer is `taken` for everybody and
+gives `signup_url`, which works for the ones who left too. If an answer says
 `signup_page: blocked`, ask the owner first and send no link yet. With Run Edit Run as the only
 mail connection a confirmation needs the reader’s own check on that page, so
 the answer is `reader_must_use_form`.
@@ -316,7 +329,8 @@ two records for good, so it is never yours to give. Do not unsubscribe one of
 the two as a shortcut. That records a stop, and a later join would carry it to
 both. Until a move is done,
 issues go to the old address. Call again with a new key to see where it stands.
-It never sends a second mail. The payment provider keeps its own address for
+It never sends a second mail. `status` for the new address says whether the
+reader pressed the link. The payment provider keeps its own address for
 receipts.
 
 ### Why did it come, or not come
@@ -326,7 +340,7 @@ receipts.
 provider’s decision. `permission: none` means the person never agreed.
 
 `last_issues` says what became of each of the last five. `delivered` means the
-reader’s mail provider took it, and it may be in spam. `sent_delivery_unknown`
+reader’s mail provider took it, and it may be in spam. `accepted_delivery_unknown`
 and `unclear` stay unknown. Mango never sends an issue twice, not even then.
 Give the reader `read_online` when it is set. It is null when the issue is not
 on the public archive. The owner can then forward a copy by hand. An unclear outcome does not hold
@@ -352,10 +366,19 @@ starts in the newsletter’s time zone, and it needs nobody to end it. The
 answer gives the exact moment in `paused_until`. `status` names the zone and
 the last day you can pass.
 
+`status` lists the topics this reader can turn on or off. If that is only
+`newsletter`, there is no topic for one kind of letter, such as event mails.
+Do not turn `newsletter` off for that. Tag the reader with
+`mango.contacts.tag`, save an audience that leaves the tag out with
+`mango.segments.manage`, and send that kind of letter to that audience. Tell
+the owner its name.
+
 ## Tag people in Mango
 
 Use `mango.contacts.tag` with `contacts:tag` to add tags, take tags off, or
 both, for up to 5,000 people a call. No earlier grant includes this scope.
+Naming people by `emails` also needs `subscribers:read`, because the counts show
+which addresses Mango knows. With `audience_id` you need `contacts:tag` alone.
 
 ```json
 {"name":"mango.contacts.tag","arguments":{
@@ -866,7 +889,13 @@ can remain. A later read cannot reconstruct what the manager knew then.
    `newsletters` have what they need in settings. Each `missing` entry gives what it stops and
    the request to put to the owner in `ask_owner`. `sender_check_unknown`
    means the provider or DNS could not be read, so check again before asking.
+   `provider_key` means the provider refused the key: the owner makes a new one.
+   `schedule` says when the minute job that sends everything last ran and how
+   it ended. Ready mail settings send nothing while that job stands still.
    `ready` and `configured` describe settings. They never prove delivery.
+   `signup_form` says whether the public form at `/subscribe` takes a sign-up
+   now. It can be `open` while `signup_pages` is `blocked`, because
+   `signup_pages` speaks only of pages an agent publishes.
    `signup_pages` is `held` when they are complete but a published page of an
    agent is closed. `held_signup_pages` names each one with its `reason`
    (`paused`, `policy_changed` or `policy_expired`), what that means (`says`)
@@ -887,7 +916,8 @@ can remain. A later read cannot reconstruct what the manager knew then.
    Readers agree to that exact name. A later change stops newsletters to
    everyone who signed up before it, and signing up again changes nothing
    for someone already subscribed. To reach them, the owner restores the
-   earlier name and repeats the inbox check, then you save a new draft.
+   earlier name and repeats the inbox check, then you save the draft again,
+   which gives it the sender in Settings.
    The same answer carries `newsletter_time_zone`, the zone every newsletter
    local time is read in. When its `ask_owner` is not null, nobody has chosen
    one yet. Ask the owner, then
@@ -939,6 +969,10 @@ Open the page and check that the form appears. On a site that is not allowed,
 and on a copy of the page opened from your own computer, the frame stays empty.
 If `mail.signup_confirmations` is not `configured`, settle that first, because
 nobody can confirm yet.
+
+The call has the class `live`, because visitors see the change at once. Where the
+policy asks for approval of live changes, the owner approves the exact sites and
+words first.
 
 A new `how_often` changes what visitors agree to. A form that was already open
 is refused once and asks the visitor to reload and agree again. People who
@@ -1386,7 +1420,8 @@ pass on to the owner. Those letters, drafts and schedules keep their exact
 moment and their own time zone. To retime a draft, pass `send_at` again: it is
 read in the current zone. A draft with a `send_at` that still waits for policy
 approval when the zone changes is refused as changed evidence, so propose it
-again.
+again. A held `mango.issues.schedule` stays good: its card keeps the time and
+zone it was asked with, and a yes schedules the letter for that same moment.
 
 ## Schedule a ready issue
 
@@ -1442,7 +1477,10 @@ this commitment.
 The digest binds the saved content, rules, timing, tracking settings and eligible readers.
 Check `tracking_enabled` for clicks and `open_tracking_enabled` for open estimates.
 An edit or a different set of readers, even at the same count, requires
-another review. Never widen a failed selection to the whole list. A time
+another review. So a reader who joins or leaves while a request waits voids
+its yes, and the answer is `approval_evidence_changed`. Ask for the yes when
+the owner has time for it, then review and ask again if that happens. The
+owner can also press **Approve & schedule** on the review page. Never widen a failed selection to the whole list. A time
 already due can dispatch immediately within its send window.
 
 `sender_check` in the draft, review and schedule answers gives the same end
@@ -1498,7 +1536,8 @@ reads it above the buttons at `/agents`. After such a late yes the collected
 answer has `scheduled: false`, or `activated: false` for a flow. `next` says
 that nothing was sent, why, and where an owner renews the check. After the
 renewal, review again and ask with a new `idempotency_key`. A renewal while a
-request waits does not void the yes.
+request waits does not void the yes, nor does a new newsletter time zone while
+a schedule request waits. The owner's Today keeps showing it as waiting.
 
 Wait for the named person to decide at the supplied link. Approval can start
 the tool immediately. To collect the result under current access, use a new
@@ -1681,6 +1720,9 @@ holds every review until marked. Changing a setting never releases an old hold.
    A delegated review must name a reviewer who can act at Mango’s owner
    door, such as the sponsor. Check `authority.disposition`, `review_mode` and
    `required_scope`. Business limits cover the sample and remainder together.
+   `first_yes: true` means that the policy allows the send and the owner is
+   still asked first, because they gave no lasting yes to this kind of mail.
+   `disposition` is then `approval`.
    The call rechecks the decision, including concurrent use of the daily limit.
 3. When `authority.tool` is `mango.issues.delegate`, use that name in
    the schedule example above and include the returned `delegation_id`
@@ -1777,8 +1819,31 @@ still spans campaigns. Its filters never change the issue’s scope.
   paused or with a recorded problem. Follow `authority_hold` at `/agents`
   when present. `cancellation_skips` is the subset of `skipped` stopped
   by cancellation. For example, two cancellations and one opt-out at
-  dispatch give three skips and two cancellation skips. Other skip reasons
-  stay private. `failed` counts failures.
+  dispatch give three skips and two cancellation skips. `expired_unsent`
+  appears when messages passed their send-by time and were never sent,
+  also when the campaign reads `completed`. Tell the owner. `failed`
+  counts failures.
+- `failure_reasons` and `skip_reasons` say why, as `code`, `count` and
+  `says`. Their counts add up to `failed` and `skipped`. The words are
+  Mango's own, never the provider's text. Everything about a reader, such as
+  a stop, a pause or a recent other issue, counts as `reader_left_out`.
+  `mango.issues.eligibility` tells some of these apart, in counts, with its
+  own scope. `other` and `not_recorded` stay unknown.
+- `still_open` on each scheduled or sent issue says what is left, so you need not poll.
+  `copies_waiting`, `copies_leaving` and `copies_unknown` count open
+  copies. `rest_finished` is true when nothing waits or leaves any more.
+  `waiting_on` names what holds the waiting copies. Read again at
+  `look_again_at`. It follows the send time, the sending pace, the next try
+  and the send window. When it is null, nothing more is due.
+  - An issue can stay `dispatching` because the answer for one copy was lost.
+    Then `rest_finished` is true and `says` states that the issue is otherwise
+    finished. Mango never sends that copy again.
+  - `unknown_can_change` says whether that can still settle:
+    `until_unknown_settles_by` (Mango looks the copy up until
+    `unknown_settles_by`, then records it as unconfirmed),
+    `only_on_provider_report` (a late signed report settles it, with no date),
+    `when_mail_account_is_restored` or `no`. Mail through Run Edit Run
+    gives `no`. An unknown outcome is never a failure or a delivery.
 - `recipients` counts scheduled email recipient steps, including skips.
   `accepted` counts steps with recorded provider acceptance timestamps.
   `accepted_recipients` counts their distinct frozen recipients across steps.
@@ -2339,7 +2404,9 @@ The owner also handles common first-send blockers.
 - a mail provider (`mango.setup.status` says which request to make);
 - the business postal address and sender identity in Settings;
 - the sender inbox check;
-- allowing a link host that is not on the allowed list.
+- allowing a link host that is not on the allowed list. Read
+  `newsletter_links` in `mango.setup.status` before you write. If
+  `own_website_missing` names the company’s own site, ask for it early.
 
 An argument refusal can name the field to fix, for example
 `{"code":"invalid_arguments","field":"send_at","reason":"invalid"}`.

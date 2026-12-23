@@ -3,7 +3,6 @@ import { signupDescription } from '../audience/signup-routes'
 import { changeSignupForm, defaultFrequency, embedOrigin, frequencyWords, loadSignupSettings, maxEmbedOrigins, signupEmbed, type SignupSettings } from '../audience/signup-settings'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
-import { standard } from './form-record'
 import { nativeBatch } from './native-batch'
 
 const askHowOften = `The form still says “${defaultFrequency}”, the words it starts with. Ask the owner how often they write and pass their words to mango.settings.signup_form as how_often.`
@@ -79,8 +78,8 @@ export const signupFormChange = (platform: Platform, origin: string, current: Si
     + 'Read website_form without changing it in mango.setup.status (setup:read).',
   scope: 'settings:write',
   readOnly: false,
-  classes: ['standard'],
-  clauses: ['FORM-001', 'SURFACE-002'],
+  classes: ['live'],
+  clauses: ['FORM-001', 'SURFACE-002', 'SURFACE-006'],
   inputSchema: {
     type: 'object',
     properties: {
@@ -97,7 +96,8 @@ export const signupFormChange = (platform: Platform, origin: string, current: Si
     if (completed) return structuredClone([...completed])
     // Refuse a wrong address before anybody is asked to approve it.
     wanted(args, current)
-    return standard()
+    // Every visitor sees the change at once, so it is a change to a running service, not a draft.
+    return [{ class: 'live', facts: { measure: 1, service: 'signup:newsletter' } }]
   },
   summary(args) {
     const { embedOrigins, frequencyDisclosure } = wanted(args, current), sites = named(current.embedOrigins)

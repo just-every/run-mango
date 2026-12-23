@@ -88,14 +88,14 @@ Mango stores accepted-signup allowances durably, so restarting does not reset a 
 
 - challenged traffic has its own 1,000 accepted signups per UTC hour and 100 per UTC minute;
 - unchallenged traffic has a separate pool at those same floors, so it cannot use challenged capacity;
-- each ordinary network has one accepted count per UTC hour: an unchallenged request is admitted below 30, and a verified request below 120 (IPv6 addresses share a /64);
+- each ordinary network has one count of valid addresses per UTC hour: an unchallenged request is admitted below 30, and a verified request below 120 (IPv6 addresses share a /64);
 - a separate network counter admits up to 60 refused attempts per UTC hour; after that, unchallenged requests are refused, while a freshly verified request can still proceed;
 - each destination keeps three confirmation reservations per UTC day;
 - kiosks have independent 300-per-network and 300-installation-wide hourly pools and never spend the ordinary pools.
 
 Only an Owner changes an allowance, never below its floor or above the email hand-off ceiling (3,000 per minute, or its hourly equivalent). An Admin receives a named refusal. A change starts with the next UTC window and records the operator and effective time in Activity.
 
-Sender, body, challenge, honeypot, field, disclosure and destination checks precede accepted admission. A bot, invalid request, protected destination or pending duplicate spends no accepted allowance. The unique request claim and all its counters are atomic: concurrent duplicates spend one reservation. A capture that loses before hand-off is refunded in its original windows; an attempted or uncertain hand-off remains spent. Requests over 8,192 bytes are refused.
+Sender, body, challenge, honeypot, field, disclosure and destination checks precede accepted admission. A bot, invalid request, protected destination or pending duplicate spends none of the shared pools. A request that gets the usual acknowledgment but captures nothing (an address already subscribed, protected, waiting for its confirmation or past its three confirmations) counts once an hour against the visitor's own network, as a captured one does, so what a network has left never tells a stranger whether you know an address. The unique request claim and all its counters are atomic: concurrent duplicates spend one reservation. A capture that loses before hand-off is refunded in its original windows; an attempted or uncertain hand-off remains spent. Requests over 8,192 bytes are refused.
 
 Every existing form defaults to requiring verification. An Owner or Admin may turn it off under Signup-form settings; Authors and Managers cannot, and kiosks always require it. Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` together for the hostname in `MANGO_PUBLIC_BASE_URL`. The script loads only after a trusted interaction. Mango sends the token and visitor IP to Cloudflare once, verifies action, hostname and challenge time within five minutes, and fails closed for missing, reused, expired or unverifiable tokens. One-sided configuration fails startup. Without keys, ordinary forms use their unchallenged partition and Home shows a warning; kiosks remain blocked.
 
@@ -134,7 +134,9 @@ Mango opens the survivor and records the merge in its history. Both records' con
 
 ## Delete a contact
 
-Open the contact and choose **Delete contact**. The confirmation explains the addresses, consent evidence, history, source records, delivery details and import copies that will be removed. Deletion includes known merged identities. Other contacts from an affected import keep their current consent and records, but the whole original file and its import undo history are withdrawn. Surviving records keep their filenames, capture descriptions and notes; only the deleted contact's exact address, phone, ID or IP is redacted from them.
+Find the contact on the Audience page (set the search to **Email** to look for an address; it starts on **Name**). Open it and choose **Delete contact**. The confirmation explains the addresses, consent evidence, history, source records, delivery details and import copies that will be removed. Deletion includes known merged identities. Other contacts from an affected import keep their current consent and records, but the whole original file and its import undo history are withdrawn. Surviving records keep their filenames, capture descriptions and notes; only the deleted contact's exact address, phone, ID or IP is redacted from them.
+
+While Mango deletes somebody, the newsletter links of all other readers keep working: article links, their choices and unsubscribe, and the public archive stays open for reading. The links of the person being deleted, sign-up, confirmation links and campaign images answer HTTP 503 until the deletion is complete. An agent that later repeats a call about that person is told `subject_erased`.
 
 If any known channel identity has opted out or been suppressed, Mango retains an opt-out record for that identity and channel, including opted-out aliases. Its local destination hash is keyed with your installation's private contact secret. Mango also retains a mapping from that local hash to an unsalted portable SHA-256 hash of the destination with the fixed prefix `mango-audience-export-v1:`. Contacts CSV exports use that portable hash to carry the restriction to another installation, including after the contact has been deleted.
 

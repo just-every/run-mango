@@ -4,6 +4,110 @@ The checkout pins rer, Node and pnpm in `package.json`. Application lifecycle co
 
 The newsletter profile needs email only. Commerce, SMS, AI and design generation are optional: leave each disabled group absent; partial enabled groups fail with missing names. `verify` runs contract/source checks, operations tests, typecheck, production build and local browser journeys. Run affected tests while editing; CI is the complete wall. Local success does not prove hosted operation or delivery.
 
+## Keep Mango running
+
+Three jobs, each in order. Most installations need nothing else from this page. The "isolated return" sections further down are only for a maintainer who goes back past one release.
+
+"Local" means a copy on a computer (`rer dev`). "Hosted" means the Worker in the company's own Cloudflare account. `production` is the name of the deployment: use yours. Load the private deployment file before a hosted command (`set -a; . ./.rer/hosted.env; set +a`).
+
+### Back up and restore
+
+A backup is two things kept together: the archive and the private settings. Without the matching settings the archive cannot be restored, and nobody can make them again.
+
+**Back up a local copy**
+
+1. Stop it: `rer dev --stop`.
+2. `rer export --output exports/2026-12-23.rer`
+3. `git bundle create exports/source.bundle HEAD` keeps the source with the company's own commits, which the public repository does not have.
+4. Copy both files and `.dev.vars` to a private place off this computer.
+
+**Prove the copy.** Do this in a new folder and leave the running copy alone.
+
+1. `git clone source.bundle NEWFOLDER` (or check out a newer Mango release) and run `rer install` in it.
+2. Copy the saved `.dev.vars` into it first. Make `exports/` there and copy the archive into it. Both files need mode 0600.
+3. `rer import --input exports/2026-12-23.rer --yes`. The folder must hold no data yet, so run this before `rer setup`.
+4. Export again: `rer export --output exports/check.rer`. The last line of both files carries a `contentHash`. The same hash means that every record and every file came back. This holds only on the same version, before `rer setup` and `rer dev`, and without `--journal`.
+5. To look at it, run `rer setup --port 8899` (the saved settings name the port of the running copy), then `rer dev`. The first `rer dev` may download a browser. Where that is blocked, set `PLAYWRIGHT_BROWSERS_PATH` to a folder that has one.
+6. Stop it again with `rer dev --stop`. It holds the same waiting letters and the same private data, so never give a test copy a mail key.
+
+**Restore an older backup.** Everyone who was deleted or who unsubscribed after that day is in it as they were then. If any later backup exists, export the present copy first if it still runs, and give the latest one along:
+
+```sh
+rer import --input exports/old.rer --journal exports/latest.rer --yes
+```
+
+Mango then deletes the same people again and keeps every later unsubscribe, stop and block. People who joined after the old backup are not added, and the notes of who recorded an unsubscribe stay behind. A letter that waited in the old backup waits again, also when it has gone out since: compare with the later copy and cancel it in the restored one. The old archive still holds the deleted people, so remove it when the owner agrees. Without `--journal` it can do neither, and says so. If no later backup exists, tell the owner, and ask who asked to be deleted or to stop since that day before anything is sent.
+
+**Not in the archive.** After a restore the owner invites the team again, connects the sending account, Stripe, WooCommerce and reviews again, gives agents access again, allows link hosts again and repeats the sender check. Letters that were waiting when the backup was made wait again.
+
+**Back up a hosted installation.** One command for the whole installation does not exist yet. Save all four:
+
+1. `npx wrangler d1 export mango-production-db --remote --output exports/hosted.sql`
+2. The bookmark that `npx wrangler d1 time-travel info mango-production-db` prints. Cloudflare can take the database back to it for a limited time, at most 30 days.
+3. The files in the bucket `mango-production-assets-bucket`. The export does not hold them.
+4. `.rer/hosted.env`, `.rer/deploy/production.json` and, if it exists, `.rer/deploy/production.secrets.env`.
+
+`rer import` does not read the `.sql` file. Taking a hosted database back has not been tried by Mango's maintainers. It brings back deleted people and lost unsubscribes, and a letter that went out after that moment waits again and would go out twice until its send-by time has passed. Ask the owner first, and do not use it to undo an update.
+
+### Update
+
+1. **Read** `RELEASE.json` of the new version: `agentUpdateInstructions` names what the owner must decide first.
+2. **Settle** what waits for the owner at `/agents`. If the owner cannot be asked, leave it unanswered. You may have to ask again after the update. Letters that are scheduled can stay scheduled.
+3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). That copy is the way back.
+4. **Merge** the release into your checkout and install its tools:
+
+   ```sh
+   git fetch https://github.com/just-every/run-mango.git refs/tags/vX.Y.Z
+   git merge FETCH_HEAD
+   rer install
+   rer build
+   ```
+
+   Use the merge, not `git pull --ff-only`: setup saved the company's answers as a commit of your own, so the pull refuses.
+
+5. **Switch.** Local: `rer setup`, then `rer dev`. Hosted: `rer deploy --environment production`. Both apply the new migrations, each once. Never apply or skip one by hand.
+6. **Check** three things. `/health` answers `ok` with the new `version` (a local copy says `null`: read `package.json`). After some minutes its `schedule` says `observed` and `completed` (on a new Worker Cloudflare can take up to two hours to start it). The scheduled letters are still there with the same times.
+
+A deploy that stopped half way is finished by running the same command again from the same commit.
+
+**The way back.** Prefer a repaired forward update. Local: stop the updated copy and start the folder you copied in step 3. Everything done since the update is missing there, also deletions and unsubscribes, so tell the owner which. Never run both: each holds the waiting letters. Do not restore the archive with an earlier release: some refuse their own archive (`schema_mismatch`) in an installation that was set up with company answers. The release this page came with restores it. Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.46](#recovery-for-v0546) first. Never deploy an old checkout.
+
+### It stopped working
+
+Look before you change anything. These four answers name nearly every cause:
+
+1. **`/health`**. Read `status`, `version` and `schedule`.
+2. **The log**: `npx wrangler tail mango-production` for two minutes. Local: the log file that `rer dev` names.
+3. **Open migrations**: `npx wrangler d1 migrations list mango-production-db --remote`
+4. **Mail**: `mango.setup.status` through the agent door, or Settings.
+
+| What you see | Cause | Mend |
+| --- | --- | --- |
+| `/health` says `misconfigured` and names a setting. Or every page answers error 1101 and the log says `… is required` | The setting is gone, after a deployment or a change in Cloudflare | Put the **saved** value back: `rer deploy --environment production --env-file FILE --set-secret NAME` |
+| The log says `no such table` or `no such column` | An update stopped before its migrations were done | Run the same `rer deploy` again from the same commit |
+| `/health` and the log look fine, no letter goes out, and `mail.missing` holds `provider_key` | The mail provider's key expired or was deleted | The owner makes a new key. Set it as `MAIL_PROVIDER_API_KEY` with `--set-secret`. Keep it with the saved settings in place of the old one. A new key ends the sender check. Mango may have sent the owner a new check already ("Confirm … can send newsletters"), otherwise the owner sends one in Settings → Sender identity. Letters wait until the owner presses the button in that email, but not past their send-by time: tell the owner that time. Mango tries again about every five minutes |
+| `schedule` is `overdue`, or still `not-observed` two hours after the first deployment | Cloudflare does not start the minute job | First settle the letters that are due (below). Then run `rer deploy` again from the same commit. It attaches the schedule |
+| `schedule` is observed with outcome `failed` | The minute job starts and fails | The log names the reason |
+
+**Never make a new `CONTACT_HASH_SALT`, `SESSION_SECRET` or `SESSION_SIGNING_KEY`** for an installation that has data. Mango recognises everyone who unsubscribed by the salt. With another one it would no longer know them. If the saved value is lost, stop and tell the owner. To prove a saved salt, take the address (in small letters) of somebody who unsubscribed. The count is 1 or more with the right salt and 0 with a wrong one:
+
+```sh
+printf '%s' "$CONTACT_HASH_SALT:reader@example.com" | openssl dgst -sha256 -r
+npx wrangler d1 execute mango-production-db --remote --command "SELECT count(*) FROM surviving_opt_outs WHERE destination_hash='HASH'"
+```
+
+**See which letters wait.** This only reads, and works while the agent door is down:
+
+```sh
+npx wrangler d1 execute mango-production-db --remote --command "SELECT r.email_subject, datetime(s.scheduled_at/1000,'unixepoch') due_utc, datetime(s.send_by_at/1000,'unixepoch') send_by_utc, count(*) readers FROM recipient_steps p JOIN campaign_steps s ON s.id=p.step_id JOIN campaign_revisions r ON r.id=p.revision_id WHERE p.transport_disposition='queued' GROUP BY 1,2,3 ORDER BY 2"
+```
+
+**After the mend.** `/health` keeps the outcome of the last run until the next minute. Then compare `mango.newsletter.report` for each letter with the list above.
+
+**Letters while it was broken.** A letter that was due waits and goes out once when Mango works again, unless its send-by time has passed. Then it is never sent: once the minute job runs again the campaign reads `completed` and `mango.newsletter.report` counts them as `expired_unsent`. Tell the owner which letters nobody received. So before you mend something that stood still for hours or days, look which letters are due, and ask the owner whether each should still go. If you cannot reach the owner, mend it: a letter goes out only within the time that was approved with it. An owner can cancel one, or make a new one with a later time. Never send one again by hand. An email with an unclear outcome stays unclear and is not repeated.
+
+**Readers while it was broken.** An unsubscribe click or a sign-up that met an error was not recorded. Mail providers and readers may not try again. Tell the owner from when until when that was.
+
 ## Source provenance
 
 `edition.json`, `base-copies.json` and `sources.lock.json` identify maintained Base source and the selected immutable revision. `pnpm run source:check` verifies integrity; `pnpm run source:lock` refreshes it after intentional source changes. Mango owns its adapter and contact-authority recovery. The CLI package pin and copied runtime source revision are separate: upgrading the installed CLI does not replace the retained Base auth/mail source under `src/vendor/base`. Only `/auth/setup-complete` imports operator-auth from the installed package for its local completion handshake; ordinary email access continues through the retained runtime source. The installed package supplies both the CLI and deploy kit; neither is vendored in Mango. The shared rer deploy kit is the only deployment implementation. Selected unchanged runtime copies remain byte-exact; portability journal, import and copy handling are Mango adaptations with immutable Base origin mappings. Local guides and reduced environment/diagnostic helpers are adaptations. Base owns its omitted standalone tests and fixtures.
@@ -42,7 +146,7 @@ With a Business tool's mail key and `MAIL_SUBSCRIBE_SITE_KEY`, Mango sends newsl
 - **Accepted is not delivered.** The relay's `202` shows as **Accepted**. If the relay later reports that it refused the message, that person shows as failed and is not sent it again. The relay reports no delivery, open or bounce.
 - **Opt-outs go both ways.** From the first minute after the connection works, also while the switch is off, Mango gives the relay every contact who said stop themselves and has not confirmed since: their own unsubscribe, a complaint their mailbox reported, an opt-out your team or an agent recorded for them, and an unsubscribe in an imported list. New ones follow within a minute. A bounce, an owner block, a block another system posted, and any block whose reason Mango cannot tell stay in Mango and still stop its mail. People who never gave permission are not given either. An opt-out recorded for an address that is no contact in Mango stays in Mango too. The relay ends all of the company's marketing mail to an address it is given, for good, and takes no address back. The relay's own opt-outs are recorded as unsubscribes in Mango, end list and outside mail alike, and only a subscription the person confirms afterwards opens the list again. That holds when they stopped in another of the company's tools and then sign up on Mango's form.
 - **Limits.** Outside mail is limited to 3 a day for one person, 200 an hour and 1,000 a day for the company. Subscriber mail is limited to 1,000 an hour and 5,000 a day. Mango keeps the rest queued, says so on the campaign and carries on until the send-by time, when whoever still waits ends unsent as `send-window-expired`. Give a large list a send-by time long enough. Approval says when it is too short for the people it already knows need outside mail. Mango asks about ten people a minute, so for a list just imported work it out yourself.
-- **Footer.** The relay adds the footer, postal address and one-click unsubscribe, so Mango leaves its own out on this route only, with its link to choose topics or fewer emails. Each part of an email is limited to 64 KB and the subject to 200 characters.
+- **Footer.** The relay adds the footer, postal address and one-click unsubscribe, so Mango leaves its own out on this route only, with its link to choose topics or fewer emails. On outside mail Mango names the reader's own one-click link in `listUnsubscribe`, so the relay treats the letter as a newsletter and not as a sign-in or receipt. A test copy, which you send to an address you choose, does not carry it. Each part of an email is limited to 64 KB and the subject to 200 characters.
 
 An installation's own Managed mail key, without `MAIL_SUBSCRIBE_SITE_KEY`, still sends only sign-in and confirmations.
 
@@ -224,23 +328,13 @@ rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
 
 After a successful health check, deploy claims the first owner without printing credentials and removes the one-time setup token from the Worker. A repeat keeps the existing owner. If claiming fails, deploy reports that the application is deployed but owner admission failed; repeat the same deploy after resolving the reported cause. Open the deployed origin, request an email sign-in link for `OWNER_EMAIL`, confirm it, and complete sender setup. Preserve matching private session and contact authority backups.
 
-The kit uploads only the inputs in `deploy.json`: required secrets are needed on first deploy and inherited afterwards. Receiver and QA inputs, like design inputs, are optional secrets uploaded when supplied; the kit preserves existing Worker secrets on later uploads even when their shell inputs are absent. `.rer/declarations/` contains names only. To change an existing secret deliberately, replace that Worker secret using your authorized Cloudflare administration; rer deploy keeps existing values. Product settings (provider, app version, timing and rate limits) are defined once in `deploy.json` `vars`, consumed by both deployment and the sender-verification runner; change them there and deploy before verification. Shell values do not override those declared settings. `MANGO_PUBLIC_BASE_URL` comes from the successful deployment receipt, after its project, environment, Worker, owned D1 and canonical HTTPS workers.dev origin have been checked. The runner refuses a conflicting shell origin. Keep the receipt and private inputs for the same installation together.
+The kit uploads only the inputs in `deploy.json`: required secrets are needed on first deploy and inherited afterwards. Receiver and QA inputs, like design inputs, are optional secrets uploaded when supplied; the kit preserves existing Worker secrets on later uploads even when their shell inputs are absent. `.rer/declarations/` contains names only. To change an existing secret deliberately, run `rer deploy --environment "$MANGO_DEPLOY_ENV" --set-secret NAME` with the new value in the environment or an `--env-file`; a plain `rer deploy` keeps existing values. Never change `CONTACT_HASH_SALT` on an installation that has data. Product settings (provider, app version, timing and rate limits) are defined once in `deploy.json` `vars`, consumed by both deployment and the sender-verification runner; change them there and deploy before verification. Shell values do not override those declared settings. `MANGO_PUBLIC_BASE_URL` comes from the successful deployment receipt, after its project, environment, Worker, owned D1 and canonical HTTPS workers.dev origin have been checked. The runner refuses a conflicting shell origin. Keep the receipt and private inputs for the same installation together.
 
 If hosted sign-in email fails, correct the mail connection in Configure and request a fresh delivered email. Managed sign-in uses its RER transactional relay independently of the marketing provider. The pinned rer’s `rer signin` prints a one-use owner grant rather than opening the browser privately; do not use it under the owner’s no-printed-sign-in-link rule. That CLI recovery path awaits a Base change. Its existing grants remain single-use, owner-version-bound, audited and limited to fifteen minutes, but those protections do not remove the printing limitation.
 
 To remove a deployment and everything rer created for it (Worker, D1, R2, Queue), run `rer deploy --environment "$MANGO_DEPLOY_ENV" --remove --yes`; rer reads back that each is gone and touches nothing else. Export data first if you want to keep it.
 
-For a forward update, first check the launcher as described in [Hosted Worker recovery](#hosted-worker-recovery). Preserve private inputs, the deploy receipt and your data backups, then run:
-
-```sh
-git pull --ff-only
-rer install
-rer build
-set -a
-. ./.rer/hosted.env
-set +a
-rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
-```
+For a forward update, follow [Update](#update).
 
 For 0.2.0, stop local writers and apply migrations in filename order through 0059; keep the existing migration bytes and numbering gaps. Run `rer build` before making the fresh post-upgrade export, including when the production configuration is generated on demand. Migration 0044 retires legacy transfer journals and advances erasure floors. After 0057, add every site that embeds your signup form under Audience → Allowed embed origins; existing iframes remain blocked until allowed. Direct hosted signup stays available.
 
@@ -254,7 +348,7 @@ Back up `.rer/deploy/<environment>.json`; repeat deployment requires matching ow
 
 ## Scheduler readiness
 
-The schedule and results page reads durable actual Worker scheduled entries. A fresh installation reports no tick observed and explains that Cloudflare is starting the schedule. Approval also queues each step due within 12 hours as a Queue message delayed to its exact time, so a first letter leaves on time before the first tick; the step is fenced, so the later Cron dispatch adds nothing. The every-minute schedule is observed only after its Worker handler runs; deploy, approval, health checks and page reads do not establish it. A tick older than fifteen minutes is overdue. Its latest completion, failure or restore/erasure block is separate from that observation. Expired send windows remain closed regardless of scheduler readiness. The actual entry time is separate from Cloudflare’s nominal scheduled slot: a delayed callback records when it really entered Mango. A late completion cannot replace a newer entry’s outcome, including across Worker restarts. A completed tick confirms scheduling checks, never provider acceptance or delivery.
+The schedule and results page reads durable actual Worker scheduled entries. A fresh installation reports no tick observed and explains that Cloudflare is starting the schedule. Approval also queues each step due within 12 hours as a Queue message delayed to its exact time, so a first letter leaves on time before the first tick; the step is fenced, so the later Cron dispatch adds nothing. The every-minute schedule is observed only after its Worker handler runs; deploy, approval, health checks and page reads do not establish it. A tick older than three minutes is overdue. Its latest completion, failure or restore/erasure block is separate from that observation. Expired send windows remain closed regardless of scheduler readiness. The actual entry time is separate from Cloudflare’s nominal scheduled slot: a delayed callback records when it really entered Mango. A late completion cannot replace a newer entry’s outcome, including across Worker restarts. A completed tick confirms scheduling checks, never provider acceptance or delivery.
 
 ## Email eligibility at dispatch
 
@@ -452,26 +546,32 @@ tables to undo. **Before the switch** do this:
 
 1. Let every running erasure finish on .46. Erase people there, not on .45:
    .45 does not know `reader_address_changes`, so an address in a waiting move
-   can stay behind.
+   can stay behind. It does not know the files of a waiting agent import
+   either. Somebody erased on .45 stays in them, and applying that import
+   later on .46 adds them again as the file says.
 2. Answer or decline the requests that wait at `/agents`, or leave them until
    .46 serves again. On .45 a yes to an issue, a sign-up confirmation or an
    import asked on .46 uses the request up and does nothing.
-3. Finish the imports an agent prepared, or take them back. .45 has no tool to
-   go on with them.
+3. Finish the imports an agent prepared, or take them back with
+   `mango.data.import_apply` and `undo`. An agent has no tool on .45 to go on
+   with them. Taking back one that has not started deletes its files.
 4. Have a policy rule that names `external` with review by the owner if the
    owner wants to be asked before a customer send. The first ask is not there
    on .45: under a policy that lets everything run an agent's issue goes out.
+5. Plan the return to .46. The protections that `CHANGELOG.md` lists as safer
+   in v0.5.46 are not there on .45.
 
-Both built Workers were run in turn on synthetic stores with migrations 0140
-and 0141, whose lasting-yes table had been given a rowid by hand. Migration
-0142 came after these runs and the return has not been repeated with it. At
-the update this was observed.
+Both built Workers were run in turn on synthetic stores, first with 0140 and
+0141 and later with all three migrations. The later run repeated sign-in, the
+audience pages, sending, stops, pauses, agent imports, a waiting request and
+the lasting yes. At the update this was observed.
 
 - Requests asked on .45 were still there. A yes to publish a sign-up page ran.
   A yes to schedule an issue answered `approval_evidence_changed` and nothing
   was scheduled, because the page now also shows the letter's text and its
-  number of readers. So have waiting issue requests decided before the update,
-  or ask again after it with a new key.
+  number of readers. From the code, not run: the same holds for a waiting
+  welcome series or customer flow. So have these requests decided before the
+  update, or ask again after it with a new key.
 
 While .45 served this was observed.
 
@@ -485,14 +585,40 @@ While .45 served this was observed.
   kept going to the old address. The same link worked again on .46.
 - The link of a sign-up confirmation an agent had asked for worked.
 - People from a finished agent import stayed. Its report could not be read.
+- With mail through Run Edit Run, the copies of a half sent issue that .46 had
+  left waiting went out once each. Somebody who had meanwhile left through Run
+  Edit Run got none. But .45 does not name the reader's one-click link on
+  outside mail, so Run Edit Run does not know that mail as a newsletter. Let
+  such issues finish before the switch and wait with new ones. Copies .45 had
+  prepared and not sent went out from .46 with the link. A copy whose answer
+  was lost on .45 stayed unknown and was not sent again.
 
 After the return to .46 stops, pauses, topics, tags, waiting moves, waiting
 imports and the lasting yes still counted. A request nobody had answered
 meanwhile could be approved once. An issue whose readers had changed had to be
 asked for again. A person who joined again on .45 was subscribed on .46 too.
 
-From the code, not run: .46 takes a backup made on .45. .45 refuses one made
-on .46 with `schema_mismatch`, so restore that only into the matched .46 set.
+If somebody was erased on .45 while an agent import waited, have the agent
+take that import back on .46 before anyone applies it. This deletes its files
+and nobody is written. Then import again from files without that person.
+Erasing again on .46 does not help while they are no contact: the page answers
+`not_found` and the files stay. If the import was already applied, erase the
+person on .46. That worked and left nothing in the import's tables. Files of
+an import nobody started are deleted after seven days.
+
+These were run with `rer export` and `rer import` on local copies. .46 takes a
+backup made on .45. .45 refuses one made on .46 with
+`Mango transfer refused (migration_ledger:unknown:0140_reader_requests.sql)`
+and writes no contact, so restore that only into the matched .46 set. A .46
+backup restored into a fresh .46 copy brings back stops, address changes, tags
+and the people of finished agent imports. The owner of the new copy is a new
+sign-in, so two things in the backup do not count for them:
+
+- Earlier agent imports are not listed and cannot be applied or taken back
+  (`plan_not_found`). To go on with a waiting one the agent sends the same
+  files again and the owner answers again.
+- A lasting yes is not in force and not shown at `/agents`. The next customer
+  send asks the owner again.
 
 ### Company mail and isolated return to v0.5.44
 
@@ -1321,7 +1447,7 @@ After an upgrade run `rer build`; with dev stopped, `rer export --output exports
 
 Back up matching private settings separately, including contact and signing authority. The archive binds restoration to their fingerprint and cannot recover them. Copy the archive and private settings into a new empty local destination with no writer running, then run `rer import --input exports/mango.jsonl --yes`. The shared CLI locks state, applies migrations and validates/stages data before atomic restoration; wrong schema, integrity, key fingerprint or nonempty destinations are refused. Re-export to a new filename and compare content before ordinary setup and fresh sign-in. Reconfigure provider inputs separately; never rotate authority during restore.
 
-The authenticated transfer API enforces maintenance: product reads/writes and scheduled work stop, queue jobs retry, and only health/auth/transfer remain available. Erasure retires current snapshots and advances a source-wide epoch floor without retaining per-row hashes. Every older archive is refused against a known local floor or supplied current matching authority, even if it contains no erased row. Upgrade 0044 raises all known source floors, removes legacy journals and transfer metadata, and queues dynamic copies and unfinished transfer objects for idempotent retirement before application or native transfer work. Nonempty legacy journals are refused before staging. Native CLI restore enforces locally known floors; supplying current authority on a fresh destination uses the authenticated HTTP restore API. A cold offline destination cannot infer future erasure from an old archive alone. Offline backups remain subject to owner retention/privacy policy.
+The authenticated transfer API enforces maintenance: product reads/writes and scheduled work stop, queue jobs retry, and only health/auth/transfer remain available. Erasure retires current snapshots and advances a source-wide epoch floor without retaining per-row hashes. Every older archive is refused against a known local floor or supplied current matching authority, even if it contains no erased row. Upgrade 0044 raises all known source floors, removes legacy journals and transfer metadata, and queues dynamic copies and unfinished transfer objects for idempotent retirement before application or native transfer work. Nonempty legacy journals are refused before staging. Native CLI restore enforces locally known floors; supplying current authority on a fresh destination uses the authenticated HTTP restore API. A cold offline destination cannot infer future erasure from an old archive alone. Give it a later archive of the same installation with `--journal`, as [Back up and restore](#back-up-and-restore) describes. Offline backups remain subject to owner retention/privacy policy.
 
 `rer reset --non-interactive` prints the local removal inventory and refuses deletion. Review it, then use `reset --yes` for explicit destruction of local data, owners, settings, outbox and command/installer state. It refuses active operations, preserves source/dependencies, exports and deploy receipts, and permits fresh empty setup. Export first if retaining data.
 

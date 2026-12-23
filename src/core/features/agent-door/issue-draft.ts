@@ -1,7 +1,7 @@
 import { nativeBatch } from './native-batch'
 import { z } from 'zod'
 import { subjectTestSchema } from '../campaigns/subject-test'
-import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
+import { defineTool, ToolRefusal, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
 import { draftCompositionSchema, type DraftComposition } from '@/core/features/campaigns/draft-composition'
 import { CatalogUnavailable } from '@/core/features/campaigns/catalog-blocks'
 import { ReusableBlockError } from '@/core/features/campaigns/reusable-block-model'
@@ -13,6 +13,7 @@ import { signupAudienceId, signupCohortInput, signupRules, signupSelection } fro
 import { handoverInput } from './segment-handover'
 import { draftSegment, segmentDraftBatch } from './draft-segment'
 import { draftAudience } from './issue-audiences.ts'
+import { cardLines } from './sender-check'
 
 const subjectTestInput = {
   ...z.toJSONSchema(subjectTestSchema.nullable(), { io: 'input' }),
@@ -58,6 +59,15 @@ async function bodySaved<T>(save: Promise<T>) {
   }
 }
 
+/** A yes to a waiting change must not overwrite what a person wrote into the draft meanwhile. An agent's save leaves a receipt at its time. */
+async function editedByPersonSince(ctx: ToolContext, campaignId: string, savedAt: number) {
+  if (!ctx.approvers.length) return false
+  const row = await ctx.db.prepare(`SELECT (SELECT at FROM agent_door_audit WHERE id=?) asked, EXISTS(SELECT 1 FROM lifecycle_audit_entries
+    WHERE entity_type='campaign' AND entity_id=? AND action='agent.draft-prepared' AND occurred_at=?) agent`)
+    .bind(ctx.operationId, campaignId, savedAt).first<{ asked: string | null; agent: number }>()
+  return !row?.agent && savedAt > Date.parse(row?.asked ?? '')
+}
+
 /** Write this week's issue as a draft on the owner's desk; it never approves, schedules or sends. */
 export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
   return defineTool({
@@ -101,12 +111,17 @@ export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
       if (completed && args.handover_id) await draftSegment(desk().services.lifecycleRuntime.platform, ctx, args, true)
       return [{ class: 'standard', facts: { measure: 1 } }]
     },
-    summary(args) {
+    async summary(args, ctx) {
       const items = typeof args.subject === 'string' ? [`Draft newsletter issue: ${args.subject}`] : []
       // An approval binds this summary, so a pending proposal cannot be read in a zone chosen later.
       if (typeof args.send_at === 'string') items.push(`Proposed for ${args.send_at} ${timeZone}`)
       if (args.subject_test !== undefined) items.push(args.subject_test === null ? 'Remove the subject-line test' : 'Save a proposed subject-line test')
       if (!items.length) items.push('Select a newsletter audience for an existing draft')
+      if (typeof args.campaign_id === 'string') {
+        const saved = await ctx.db.prepare('SELECT name FROM campaign_revisions WHERE campaign_id=? ORDER BY version DESC LIMIT 1').bind(args.campaign_id).first<{ name: string }>()
+        items.push(...await cardLines(ctx, 'Changes the saved draft ', saved && `“${saved.name}” (${args.campaign_id})`))
+      }
+      if (typeof args.audience_id === 'string' && !args.segment_revision) items.push(...await cardLines(ctx, 'Audience: ', args.audience_id))
       if (args.segment_revision) items.push(`Segment ${args.audience_id} at revision ${args.segment_revision}`)
       if (args.handover_id) items.push(`Newsletter handover ${args.handover_id}`)
       return { items }
@@ -130,12 +145,14 @@ export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
       if (typeof args.campaign_id === 'string') {
         const editable = await work.services.campaignService.campaignDetail(args.campaign_id, true)
         if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No editable draft matches this campaign_id. Check its history with the owner.')
+        if (await editedByPersonSince(ctx, args.campaign_id, editable.revision.updatedAt.getTime()))
+          throw refused('campaign_id', 'Somebody edited this draft after you asked, so nothing was replaced. Read it with mango.issues.review and ask again.')
         if (args.handover_id && editable.revision.messageCategory !== 'newsletter') throw refused('campaign_id', 'Choose a private newsletter draft.')
         if (audience && !cohort && editable.revision.draftAudienceId?.startsWith('signup:')) draft.messageCategory = 'newsletter'
-        // As on the review page: a draft written before the postal address was saved takes it from Settings.
-        const address = work.authoring.sender().physicalAddress
+        // Delivery refuses a sender other than the one in Settings, so a draft written before it was saved takes it here.
+        const { physicalAddress, ...sender } = work.authoring.sender()
         const saved = await bodySaved(work.services.campaignService.updateDraft(editable.revision.id,
-          { ...draft, ...(draft.emailBody !== undefined && address && !editable.revision.physicalAddress.trim() ? { physicalAddress: address } : {}) }, true, ctx.person.id, { ...save, expectedAt: editable.revision.updatedAt.getTime() }))
+          { ...draft, ...(draft.emailBody !== undefined && physicalAddress ? { ...sender, physicalAddress } : {}) }, true, ctx.person.id, { ...save, expectedAt: editable.revision.updatedAt.getTime() }))
         if (saved.kind !== 'written') throw refused('campaign_id', saved.kind === 'stale_revision' ? 'The draft changed while saving. Check the current draft and its receipts with mango.issues.review.' : 'This draft can no longer be changed here; the owner can open it.')
         campaignId = args.campaign_id
       } else campaignId = (await bodySaved(work.authoring.create(draft, ctx.person.id, save))).campaignId

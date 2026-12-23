@@ -93,6 +93,9 @@ test('company setup opens the subscriber list and keeps the installation brand i
     expect((await sender.json()).identity).toMatchObject({
       displayName: 'Ashgrove Dispatch', replyToEmail:'letters@ashgrove.example', fromEmail:'owner@example.test',
     });
+    // The company's own time zone, not the one the source starts with.
+    const zone = await page.request.get(runtime.url + '/api/settings/newsletter-time-zone');
+    expect(await zone.json()).toMatchObject({timeZone:'America/Los_Angeles', chosen:true});
     await page.setExtraHTTPHeaders({'CF-Connecting-IP':'192.0.2.70'});
     await page.goto(runtime.url + '/subscribe');
     await expect(page.getByRole('heading',{name:listName})).toBeVisible();

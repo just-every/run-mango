@@ -11,6 +11,7 @@ import { withoutPeople } from '../audience/agent-import/review'
 import { AgentImportRefusal, applyAgentPlan, standing, undoAgentPlan, type Caller, type Standing } from '../audience/agent-import/run'
 import { importedNow, keptByUndo } from '../audience/agent-import/readback'
 import { presetStatuses } from '../audience/import-types'
+import { requireListRead } from './list-knowledge'
 import { nativeBatch } from './native-batch'
 import { segmentAuthority, segmentInstallation, whileAllowed } from './segment-authority'
 
@@ -88,11 +89,12 @@ export const importPlan = (platform: Platform) => {
   const contents = new WeakMap<object, SentFile[]>()
   return defineTool({
     name: 'mango.data.import_plan', title: 'Preview an audience import',
-    description: `Read a newsletter audience exported from another tool and say what importing it would do. Nobody is written and nobody is mailed. Send every file of the export in one call: up to 10 files, ${maxFileBytes / 1_000_000} MB unpacked and ${maxContactImportRows.toLocaleString('en-US')} rows. An opt-out in any file wins over every other file. You get counts, reasons with row numbers, and the consent questions only the owner can answer; no addresses. The same files give the same plan_id. Call it with only plan_id to read the same files again after the owner has answered.`,
+    description: `Read a newsletter audience exported from another tool and say what importing it would do. Nobody is written and nobody is mailed. Send every file of the export in one call: up to 10 files, ${maxFileBytes / 1_000_000} MB unpacked and ${maxContactImportRows.toLocaleString('en-US')} rows. An opt-out in any file wins over every other file. Sending files also needs subscribers:read, because the counts show who is on the list already. You get counts, reasons with row numbers, and the consent questions only the owner can answer; no addresses. The same files give the same plan_id. Call it with only plan_id to read the same files again after the owner has answered.`,
     scope, readOnly: false, untrusted: true, classes: ['standard'], clauses,
     inputSchema: { type: 'object', additionalProperties: false, properties: { files: { type: 'array', minItems: 1, maxItems: 10, items: file }, plan_id: planId } },
     outputSchema: { type: 'object' },
-    classify(args) {
+    classify(args, ctx) {
+      if (args.files) requireListRead(ctx, 'Previewing a list')
       if (Array.isArray(args.files) && !contents.has(args)) {
         contents.set(args, args.files as SentFile[])
         args.files = (args.files as SentFile[]).map(({ name, source }) => ({ name, source }))

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { accessToken, autonomousPolicy, heldPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs'
 import { APPROVAL, errorCode } from '../src/vendor/base/agent-door/conformance/protocol.mjs'
+import { waitingAnswer } from '../tests/support/waiting-answer.mjs'
 import { queueInstallation, revocableAccess } from './fixtures/agent-queues.mjs'
 
 const report = 'mango.newsletter.report'
@@ -18,7 +19,10 @@ function withheld(answer, code) {
   assert.equal(answer.result?.structuredContent, undefined)
   assert.equal(answer.result?._meta?.[receipt], undefined)
   for (const item of answer.decision?.classes ?? []) assert.deepEqual(item.facts, {})
-  assert.ok(!/issue_total|signup_cohorts|contacts_by_status|Private market forecast|approved_by|receipt_id|"measure"|com.runeditrun\/receipt/.test(JSON.stringify(answer.body)))
+  // Only a waiting answer names the facts the policy decided on, for the owner's Today.
+  const waiting = waitingAnswer(answer)
+  assert.deepEqual(waiting.facts, code ? undefined : facts)
+  assert.ok(!/issue_total|signup_cohorts|contacts_by_status|Private market forecast|approved_by|receipt_id|"measure"|com.runeditrun\/receipt/.test(JSON.stringify(waiting.rest)))
 }
 
 test('an approved report rereads current data with the original receipt only under live authority', async t => {

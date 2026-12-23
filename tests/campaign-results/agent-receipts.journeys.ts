@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { error, fresh, newsletter, sendTime } from './agent-newsletter'
 import { delegate, delegated, enable, plan, scope } from './delegation'
+import { waitingAnswer } from '../support/waiting-answer.mjs'
 
 const automatic = { id: 'ordinary', class: '*', do: 'autonomous' }
 const ask = { id: 'ask', class: 'external', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }
@@ -12,7 +13,13 @@ function withheld(answer, code?: string) {
   expect(answer.result.structuredContent).toBeUndefined()
   expect(answer.result._meta[receipt]).toBeUndefined()
   expect(answer.decision.classes.map(item => item.facts)).toEqual([{}, {}, {}])
-  expect(JSON.stringify(answer.body)).not.toMatch(/eligible readers|Saturday market|Orange harvest|subject_test|recipients|measure|counterparty|email:/)
+  // Only a waiting answer names the facts the policy decided on, for the owner's Today. The review showed the agent the same count.
+  const { facts, rest } = waitingAnswer(answer)
+  expect(facts?.map(item => item.facts)).toEqual(code ? undefined : [
+    { measure: 0, currency: 'USD', counterparty: 'known' }, { measure: 4, counterparty: 'known' },
+    { measure: 1, service: expect.stringMatching(/^email:/) },
+  ])
+  expect(JSON.stringify(rest)).not.toMatch(/eligible readers|Saturday market|Orange harvest|subject_test|recipients|measure|counterparty|email:/)
 }
 
 test('[SURFACE-005][EXP-001] only an authorized successful retry releases the approved audience and receipt', async () => {

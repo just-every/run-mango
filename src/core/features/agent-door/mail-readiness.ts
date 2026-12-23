@@ -7,6 +7,7 @@ import { configuredFrom } from '../sender-verification/identity'
 import { senderReasonText } from '../sender-verification/reason-text'
 import type { SenderInspection } from '../sender-verification/types'
 import { loadSenderSettings } from '../settings/sender-persistence'
+import { publicFormState } from './public-form-state'
 import { postalAddressWait, senderIdentitySchema, senderProfileSchema } from '../settings/sender-validation'
 
 type Stops = 'signup_pages' | 'signup_confirmations' | 'newsletters'
@@ -64,11 +65,12 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
     const inspection = await platform.mailer.inspectSender?.(configuredFrom(platform.config))
     inspected = { inspection }
     if (!inspection?.ready || !inspection.lease) {
-      // A provider or DNS read that failed is not evidence that anything is missing.
-      unknown = inspectionUnread(inspection)
-      missing.push({ needs: unknown ? 'sender_check_unknown' : 'sender_check', stops: ['newsletters'],
+      // A provider or DNS read that failed is not evidence that anything is missing. A refused key is an answer.
+      const refused = inspection?.reason === 'provider-access-denied'
+      unknown = !refused && inspectionUnread(inspection)
+      missing.push({ needs: refused ? 'provider_key' : unknown ? 'sender_check_unknown' : 'sender_check', stops: ['newsletters'],
         ask_owner: senderReasonText(inspection?.reason ?? 'verification-unavailable')
-          + (unknown ? '' : ' The owner clears this in Settings → Sender identity.') })
+          + (unknown || refused ? '' : ' The owner clears this in Settings → Sender identity.') })
     }
   }
   if (capabilities.configured && (await activeProviderHolds(platform.database, capabilities.provider ?? platform.config.mailProvider ?? 'resend', 'email', sender.fromEmail)).length) {
@@ -76,11 +78,13 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
       ask_owner: 'The mail provider reports a restriction on this account or From domain. Ask the owner to resolve it with the provider.' })
   }
   const stopped = (work: Stops) => missing.some(item => item.stops.includes(work) && item.needs !== 'sender_check_unknown')
+  const signup_confirmations = stopped('signup_confirmations') ? 'blocked' : 'configured'
   return {
     provider: capabilities.provider ?? null,
     sender_name: sender.displayName,
     signup_pages: stopped('signup_pages') ? 'blocked' : 'ready',
-    signup_confirmations: stopped('signup_confirmations') ? 'blocked' : 'configured',
+    signup_form: publicFormState(complete, signup_confirmations),
+    signup_confirmations,
     newsletters: stopped('newsletters') ? 'blocked' : unknown ? 'unknown' : 'ready',
     missing, before_first_signup,
     // Read after the inspection, which withdraws a check the provider or DNS no longer supports.

@@ -405,14 +405,12 @@ export function createAudienceRepository(database: Database) {
 
     async setPendingFromEvidence(contactId: string, channel: Channel, occurredAt: Date) {
       const statusColumn = channel === 'email' ? contacts.emailStatus : contacts.smsStatus;
-      const statusAt = channel === 'email' ? contacts.emailStatusAt : contacts.smsStatusAt;
       const set = channel === 'email'
         ? { emailStatus: 'pending', emailStatusAt: occurredAt, updatedAt: occurredAt }
         : { smsStatus: 'pending', smsStatusAt: occurredAt, updatedAt: occurredAt };
       await database.update(contacts).set(set).where(and(
         eq(contacts.id, contactId),
-        sql`${statusColumn} != 'suppressed'`,
-        or(sql`${statusColumn} != 'unsubscribed'`, lt(statusAt, occurredAt)),
+        sql`${statusColumn} NOT IN ('unsubscribed','suppressed')`,
       ));
     },
 

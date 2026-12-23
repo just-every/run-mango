@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Platform } from '@/core/shared/platform';
 import type { AppEnvironment } from '@/core/app/app';
 import { senderWriteAuthority, senderWriteGuard, SenderAuthorityChanged } from '@/core/features/settings/sender-authority';
-import { reserveSignupAllowance } from '@/core/features/audience/signup-security';
+import { reserveSignupAllowance, signupNetwork } from '@/core/features/audience/signup-security';
 import { hmacSha256Hex } from '@/core/platform/crypto';
 
 /** seed.json limits.publicRequestsPerMinutePerIp, shared across every pixel token. */
@@ -77,7 +77,7 @@ export function createOpenPixelRoutes(platform:Platform) {
     c.header('Cache-Control','no-store, private');c.header('Referrer-Policy','no-referrer');
     // Cloudflare supplies the client IP. Only an unlinked keyed digest and the
     // current minute's counter enter rate-limit storage; no address enters facts.
-    const key=await hmacSha256Hex(platform.config.contactHashSalt,`open-rate\0${c.req.header('CF-Connecting-IP')??''}`);
+    const key=await hmacSha256Hex(platform.config.contactHashSalt,`open-rate\0${signupNetwork(c.req.header('CF-Connecting-IP')??'')??''}`);
     if(!await reserveSignupAllowance(platform.database.$client,`open:${key}`,'minute',publicRequestsPerMinutePerIp)) {
       c.header('Retry-After','60');
       return c.json({error:'rate_limited'},429);

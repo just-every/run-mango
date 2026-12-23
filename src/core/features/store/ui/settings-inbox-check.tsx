@@ -12,7 +12,7 @@ export function InboxCheck({ status, operatorEmail }: { status: SenderStatus; op
     try {
       const response = await requestJson<{ sentTo?: string; detail?: string }>('/api/settings/sender/confirmation', { method: 'POST', body: '{}' });
       setNotice(response.status === 202
-        ? { kind: 'success', text: `Check sent to ${response.data.sentTo}. Open it and press “Yes, it reached my inbox”, then press Check again here.` }
+        ? { kind: 'success', text: `Your mail provider accepted the check for ${response.data.sentTo}. When it arrives, open it and press “Yes, it reached my inbox”, then press Check again here.` }
         : { kind: 'error', text: response.data.detail ?? 'The check was not sent. Try again.' });
     } catch { setNotice({ kind: 'error', text: 'The result could not be confirmed. Press Check again before sending another.' }); }
     finally { setBusy(false); }
