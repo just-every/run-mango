@@ -43,6 +43,12 @@ business labels. Never put a reader’s name, address or ID into a rule.
 }
 ```
 
+Write each tag exactly as it is, capitals included. On `tags`, `contains` means
+that the reader has this tag, not that a tag name contains these words. If no
+contact has ever held a tag in your rules, `unmatched_tags` names it and lists
+`similar` tags that exist. Correct it before you save: as an exclusion it leaves
+nobody out.
+
 Read the derived `summary` and `as_of`. The same person can meet several
 exclusions. For example, if eight match, one is on a break and five more
 lack eligible email, expect the following.

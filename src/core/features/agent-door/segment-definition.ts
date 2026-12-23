@@ -7,12 +7,14 @@ import { summarizeAudienceRules } from '../campaigns/audience-summary'
 // Tags and groups brought from another tool are named in people's own words and languages.
 const letters = 'A-Za-z0-9\\u00C0-\\u1FFF\\u3040-\\uD7FF'
 export const label = { type: 'string', minLength: 1, maxLength: 80, pattern: `^(?!.*(?:[0-9][ ._-]*){7})[${letters}][${letters} _.,?!&'()+-]*$` }
+const safe = new RegExp(label.pattern)
+export const safeLabel = (text: string) => text.length <= label.maxLength && safe.test(text)
 /** Say why readers were left out. Staff can write any rule reason, so an unsafe label becomes audience-rule. */
 export function audienceExclusions(rows?: { reason: string; count: number }[] | null) {
   if (!rows) return null
-  const safe = new RegExp(label.pattern), counts = new Map<string, number>()
+  const counts = new Map<string, number>()
   for (const { reason, count } of rows) {
-    const shown = reason.length <= label.maxLength && safe.test(reason) ? reason : 'audience-rule'
+    const shown = safeLabel(reason) ? reason : 'audience-rule'
     counts.set(shown, (counts.get(shown) ?? 0) + count)
   }
   return [...counts].map(([reason, count]) => ({ reason, count }))
@@ -46,7 +48,7 @@ export const segmentSchemas = {
 }
 export const definitionInput = {
   type: 'object', additionalProperties: false, required: ['name', 'inclusion', 'exclusions'],
-  description: 'Use non-personal labels. Nested all/any groups, up to five levels and 50 conditions. Use the editor’s typed properties. An empty exclusions array explicitly clears exclusions.',
+  description: 'Use non-personal labels. Nested all/any groups, up to five levels and 50 conditions. A tags condition compares the whole tag name, capitals included: contains means the reader has exactly this tag, never part of its name. Use the editor’s typed properties. An empty exclusions array explicitly clears exclusions.',
   properties: {
     name: label,
     inclusion: { type: 'object', properties: { version, ...group }, required: ['version', 'operator', 'predicates'], additionalProperties: false },

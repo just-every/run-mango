@@ -3,7 +3,8 @@ import { defineTool, type ToolContext } from '../../../vendor/base/agent-door/in
 import { createSegmentEvaluator } from '../audience/segment-evaluation'
 import { installationDormancyPolicy } from '../audience/dormancy-policy'
 import type { NewsletterDesk } from './newsletter-desk'
-import { audienceExclusions, checkedDefinition, definitionInput, describeSegment, segmentInput, segmentSchemas } from './segment-definition'
+import { audienceExclusions, checkedDefinition, definitionInput, describeSegment, safeLabel, segmentInput, segmentSchemas } from './segment-definition'
+import { unmatchedTags } from './segment-tags'
 import { handoverInput } from './segment-handover'
 import { changeSegment, managedSegment, segmentConflict } from './segment-changes'
 
@@ -18,7 +19,7 @@ const resolveTarget = (platform: Platform) => async (args: Record<string, unknow
 
 export const segmentPreview = (platform: Platform, desk: () => NewsletterDesk) => defineTool({
   name: 'mango.segments.preview', title: 'Inspect a newsletter segment and count eligible readers',
-  description: 'Pass a proposed definition or a saved segment_id. For a handover, first preview a proposal and give the owner the decision ID. Then include handover_id with segment_id. Membership applies inclusion and exclusions. eligible_count is the native email estimate after exclusions and suppressions. audience_exclusions says why readers were left out: frequency-window means messaged in the past 24 hours, which waiting clears, or an earlier send with an unknown outcome, which it does not. A false consent_scope_matches blocks approval for the whole selection even with a positive estimate. Null counts are unavailable. No members are returned.',
+  description: 'Pass a proposed definition or a saved segment_id. For a handover, first preview a proposal and give the owner the decision ID. Then include handover_id with segment_id. Membership applies inclusion and exclusions. eligible_count is the native email estimate after exclusions and suppressions. audience_exclusions says why readers were left out: frequency-window means messaged in the past 24 hours, which waiting clears, or an earlier send with an unknown outcome, which it does not. A false consent_scope_matches blocks approval for the whole selection even with a positive estimate. unmatched_tags lists tags in the rules that no contact has ever held, with similar tags that exist: such a rule finds or leaves out nobody. Null counts are unavailable. No members are returned.',
   scope: 'segments:read', readOnly: true, untrusted: true, classes: ['standard'], clauses: ['SEG-001', 'SEG-002', 'AUD-002'],
   inputSchema: {
     type: 'object', additionalProperties: false, $defs: segmentSchemas,
@@ -36,9 +37,10 @@ export const segmentPreview = (platform: Platform, desk: () => NewsletterDesk) =
     const generation = await evaluator.repository.sourceGeneration()
     const evaluation = await evaluator.prepare(value)
     const work = desk()
-    const [sender, dormancy, members] = await Promise.all([
+    const [sender, dormancy, members, unmatched] = await Promise.all([
       work.loadSender(), installationDormancyPolicy(ctx.db),
       evaluation.status === 'available' ? evaluation.members().then(rows => rows.length) : null,
+      unmatchedTags(ctx.db, value, safeLabel),
     ])
     const counts = await work.authoring.audience({ ...value, channels: ['email'], messageCategory: 'newsletter',
       senderName: sender.displayName, dormancyPolicyJson: JSON.stringify(dormancy) }, true)
@@ -57,6 +59,7 @@ export const segmentPreview = (platform: Platform, desk: () => NewsletterDesk) =
       eligible_count: available ? counts.eligibleCount : null,
       audience_exclusions: available && 'exclusions' in counts ? audienceExclusions(counts.exclusions) : null,
       consent_scope_matches: available && counts.eligibleCount && 'consentScopeMatches' in counts ? counts.consentScopeMatches ?? null : null,
+      ...(unmatched.length ? { unmatched_tags: unmatched } : {}),
     } }
   },
 })
