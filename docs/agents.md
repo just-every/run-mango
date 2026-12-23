@@ -47,8 +47,8 @@ addresses Mango already knows. Without it a preview answers `insufficient_scope`
    tags, how each column is read, and the owner's open questions. `stops_mail` appears when people who
    get mail now would stop getting it, though they did not opt out. Tell the owner before you apply.
 2. **Ask the owner.** Pass on `owner_questions` word for word with the `answer_at` link. The owner
-   answers there, signed in, once for each group. You cannot answer. **Not sure** and no answer
-   both keep those people not subscribed. Where a file holds no sign-up time, one question asks
+   answers there, signed in, once for each group. You cannot answer. **No**, **Not sure** and no answer
+   all keep those people not subscribed. Where a file holds no sign-up time, one question asks
    when the export was made. Give the owner the date and the clock time in UTC. After the owner
    saved, the page shows the group as confirmed only once you have planned again.
    For a file from an old tool, **Consent version** and **Original consent text** may stay empty. An
