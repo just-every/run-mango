@@ -85,6 +85,8 @@ export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
       + 'Review with mango.issues.review. Only separate scheduling or native approval can schedule delivery.',
     scope: 'campaigns:write',
     readOnly: false,
+    // The answer repeats the review, whose names and checks others can have written.
+    untrusted: true,
     classes: ['standard'],
     clauses: ['CAMP-002', 'AGENT-007', 'SURFACE-002'],
     inputSchema: {
