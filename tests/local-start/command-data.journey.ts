@@ -18,6 +18,11 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
     try {
       db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,created_at,updated_at) VALUES('command-contact','contact@example.test','Retained contact','subscribed','non-subscribed',1,1)").run();
       seedAuthority(db,variables.CONTACT_HASH_SALT,'archive');
+      // What the first start of a copy set up with company answers leaves behind: no migration creates it.
+      db.exec(`CREATE TABLE IF NOT EXISTS rer_first_run_rows (
+ run TEXT NOT NULL, name TEXT NOT NULL COLLATE NOCASE, fingerprints TEXT NOT NULL, PRIMARY KEY(run, name));
+        INSERT INTO rer_first_run_rows VALUES('company','newsletter_first_content','[]');
+`);
       db.exec(`
         INSERT INTO consent_evidence(id,contact_id,channel,destination,brand_or_legal_sender,message_category,
           frequency_disclosure,destination_jurisdiction,capture_method,capture_source,consent_text,consent_version,

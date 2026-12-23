@@ -6,7 +6,8 @@ import { portabilityPolicy } from '../../src/core/features/portability/policy.ts
 import { localBindings } from '../../src/core/platform/local-bindings.ts';
 import { localContactHashSalt } from '../../src/core/platform/local-contact-authority.ts';
 import { RerError, refuse } from '@runeditrun/rer/errors';
-import { transferArchive } from './transfer-archive.mjs';
+import { archiveManifest, transferArchive } from './transfer-archive.mjs';
+import { admitFirstRunRows } from './first-run-archive.mjs';
 import { retireTransfers } from '../../src/core/features/portability/retire-transfers.ts';
 import { platformLedger, restoreMigrations } from './migration-replay.mjs';
 
@@ -33,9 +34,14 @@ async function run(direction,{root,path,store,signal,operationToken,acknowledgeU
     const pending=await proxy.env.DB.prepare("SELECT 1 FROM audience_erasures WHERE state='pending' LIMIT 1").first();
     if(pending)throw new PortabilityError('contact_erasure_in_progress',409);
     const policy=portabilityPolicy({contactHashSalt:localContactHashSalt(vars),sessionSigningKey:vars.SESSION_SIGNING_KEY});
-    const service=await createPortability({db:proxy.env.DB,buckets:{ASSETS_BUCKET:proxy.env.ASSETS_BUCKET},policy,
-      migrations:()=>restoreMigrations(proxy.env.DB,root,policy,split)});
-    return await transferArchive(service,direction,path,signal,{acknowledgeUnverifiedSchemaObjects:acknowledgeUnverifiedSchemaObjects===true});
+    const migrations=(admitted,runtime)=>restoreMigrations(proxy.env.DB,root,admitted,split,runtime);
+    const admission=direction==='import'?await admitFirstRunRows(proxy.env.DB,await archiveManifest(path),policy,migrations):{policy,migrations:()=>migrations(policy),settle:async()=>{}};
+    let restored=false;
+    try {
+      const service=await createPortability({db:proxy.env.DB,buckets:{ASSETS_BUCKET:proxy.env.ASSETS_BUCKET},policy:admission.policy,migrations:admission.migrations});
+      const result=await transferArchive(service,direction,path,signal,{acknowledgeUnverifiedSchemaObjects:acknowledgeUnverifiedSchemaObjects===true});
+      restored=true;return result;
+    } finally {await admission.settle(restored);}
   } catch(error) {
     if(error instanceof PortabilityError)throw refused(error);
     if(error.code==='EEXIST')throw refuse('Export requires a new archive path.');

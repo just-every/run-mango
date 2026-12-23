@@ -28,9 +28,11 @@ async function inventory(root, split) {
 }
 
 /** Replay the destination's own applied files in its runner's order, resolving each ledger entry by hash where it records one. */
-export async function restoreMigrations(db, root, policy, split) {
+export async function restoreMigrations(db, root, policy, split, runtime = []) {
   const files = await inventory(root, split);
   const plan = matchMigrationLedger(await destinationLedger(db) ?? [], files).map(name => files.find(file => file.name === name));
+  // Tables the application creates at its first start precede the replay: no migration names them.
+  if (runtime.length && plan.length) plan[0] = { ...plan[0], statements: [...runtime, ...plan[0].statements] };
   return migrationReplay(plan, policy);
 }
 

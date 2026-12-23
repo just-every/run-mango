@@ -3,13 +3,18 @@ import { constants } from 'node:fs';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { readArchive } from '../../src/vendor/base/portability/index.mjs';
+import { PortabilityError, readArchive } from '../../src/vendor/base/portability/index.mjs';
 import { ledgerReader } from '../../src/vendor/base/portability/ledgers.mjs';
 
 async function* records(path) {
   const file=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW);
   const stream=file.createReadStream({autoClose:false});
   try {yield* readArchive(Readable.toWeb(stream));}finally{stream.destroy();await file.close();}
+}
+/** The archive's own description, before anything is staged from it. */
+export async function archiveManifest(path) {
+  for await(const record of records(path)){if(record.kind==='manifest')return record;break;}
+  throw new PortabilityError('manifest_required');
 }
 /** File custody around Base's service, without another archive format or restore engine. */
 export async function transferArchive(service,direction,path,signal,options={}) {
