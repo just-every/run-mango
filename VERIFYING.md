@@ -78,10 +78,10 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.47
+## Combined read checks on 0.5.48
 
-Use adjacent released .46 (`6c02f9e9b60420f076e6acc292f0aedda8667363`)
-for undo. Follow [recovery for v0.5.47](OPERATIONS.md#recovery-for-v0547).
+Use adjacent released .47 (`f784d57a39dc737d1452d06bc9df641db9f5f164`)
+for undo. Follow [recovery for v0.5.48](OPERATIONS.md#recovery-for-v0548).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
 migration ledgers through 0142 unchanged. This version adds none.
@@ -91,7 +91,19 @@ of them, and require one person who stays stopped. On the approval page of an
 issue and a flow require the full text, the preview line and each picture.
 Sync a shop customer whose email and phone belong to two contacts and require
 both unchanged. End a Mailchimp connection without synchronizing: require a
-refusal while Mailchimp answers and every stop kept once it does not.
+refusal until Mailchimp itself says that the key or audience is gone, and every
+stop kept after that.
+
+Sign up as somebody new, somebody subscribed and somebody who left, and require
+the same words in the same time. Fail the confirmation email and require a line
+in the contact history and in the sign-up counts. Ask for approval of a letter
+with products from the shop and require the page and the sent email to show the
+same ones, also after a price changed. Change a shared block and require a new
+yes. Let a reader confirm a new address while an approved issue waits and
+require one copy, at the new address. Record a stop in each spelling of an
+accented domain and require no mail to either. Restore an older backup beside a
+later one and require every later stop with its time, or a refusal that writes
+nothing.
 
 As an agent, answer one letter of each kind: stop, never again, pause until a
 date, a new address, fewer topics, "am I on the list" and "sign me up".
@@ -155,7 +167,7 @@ revoked credential, agent or consent, and a refusal where the policy in force
 forbids the act. For an email issue also require that a late yes sends nothing
 when the issue was edited, its send window closed or a reader left meanwhile.
 The Node test below moves the clock on the built Worker, so nothing waits.
-Released .46 keeps these requests. The
+Released .47 keeps these requests. The
 [return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543)
 was the drill for the version that added them.
 
@@ -180,7 +192,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Released .46 has customer flows. The
+Switch on calls no day near it clear. Released .47 has customer flows. The
 [return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
 was the drill for the version that added them.
 
@@ -342,7 +354,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0547) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0548) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
