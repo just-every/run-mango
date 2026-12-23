@@ -21,9 +21,12 @@ export async function countSignupRefusal(db: D1Database, form: 'hosted' | 'kiosk
   ]);
 }
 
-/** Every closed hour with refusals becomes exactly one activity entry (a replay is a no-op by its key). */
+/** Every closed hour with refusals becomes exactly one activity entry (a replay is a no-op by its key).
+ * Runs every minute, so it starts after the last hour already written and takes a long gap in parts. */
 export async function summariseSignupRefusals(db: D1Database, now = Date.now()) {
-  const rows = (await db.prepare('SELECT hour,form,reason,refusals FROM signup_refusal_hours WHERE hour<? ORDER BY hour,form,reason')
+  const rows = (await db.prepare(`SELECT hour,form,reason,refusals FROM signup_refusal_hours WHERE hour<?
+    AND hour>COALESCE((SELECT CAST(substr(operation_key,17) AS INTEGER) FROM lifecycle_audit_entries
+      WHERE operation_key GLOB 'signup-refusals:*' ORDER BY operation_key DESC LIMIT 1),-1) ORDER BY hour,form,reason`)
     .bind(Math.floor(now / hourMs)).all<{hour: number; form: string; reason: string; refusals: number}>()).results;
   const hours = new Map<number, Record<string, Record<string, number>>>();
   for (const row of rows) {
@@ -32,7 +35,7 @@ export async function summariseSignupRefusals(db: D1Database, now = Date.now()) 
     hours.set(row.hour, forms);
   }
   if (!hours.size) return;
-  await db.batch([...hours].map(([hour, byForm]) => activityStatement(db, {
+  await db.batch([...hours].slice(0, 100).map(([hour, byForm]) => activityStatement(db, {
     key: `signup-refusals:${hour}`, action: 'signup.refusals-summarised', entityType: 'signup-form', entityId: 'newsletter', actorId: 'system', actorType: 'system',
     at: (hour + 1) * hourMs,
     detail: {hourStart: new Date(hour * hourMs).toISOString(), total: Object.values(byForm).flatMap(Object.values).reduce((sum, count) => sum + count, 0), byForm},
