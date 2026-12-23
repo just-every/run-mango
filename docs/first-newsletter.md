@@ -91,7 +91,7 @@ You do not write the footer. When you save, Mango adds a rule, your postal addre
 
 ## Personalization
 
-Text may include a name token with a mandatory fallback, for example `{{displayName | fallback: "friend"}}`. A token without a fallback blocks approval. Only `displayName` is filled in when real messages go out. A contact with no saved name has their email address as their display name, so the token prints the address rather than the fallback.
+Text may include a name token with a mandatory fallback, for example `{{displayName | fallback: "friend"}}`. A token without a fallback blocks approval. `displayName` is the whole saved name, such as "Alex Example". A contact with no saved name gets the fallback, never their email address. A contact property's key works the same way, for example `{{first_name | fallback: "friend"}}` once you have defined and filled a `first_name` property.
 
 ## Who receives it
 
