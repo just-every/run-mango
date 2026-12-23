@@ -50,10 +50,13 @@ export function createRelayClient(config: RelaySubscriberConfig) {
     /** The owner's switch, who opted out, and how accepted messages ended. */
     async outsideStatus(emails: string[] = [], messageIds: string[] = []): Promise<OutsideStatus> {
       const body = await call('outside/status', { ...(emails.length ? { emails } : {}), ...(messageIds.length ? { messageIds } : {}) });
-      if (body.outside !== 'on' && body.outside !== 'off') throw new RelayCallError(200, undefined);
+      // An answer that does not say who opted out never means that nobody did.
+      if (body.outside !== 'on' && body.outside !== 'off' || emails.length && !Array.isArray(body.opted_out)) throw new RelayCallError(200, undefined);
       // The relay may answer with another spelling of an address, so both sides are read in the one all tools share.
-      const asked = new Map(emails.map(email => [stopAddress(email) ?? email, email])), sent = new Set(messageIds);
-      const ours = (email: unknown) => { const own = asked.get(stopAddress(email) ?? ''); return own === undefined ? [] : [own]; };
+      const spelling = (email: unknown) => stopAddress(email) ?? email, sent = new Set(messageIds);
+      const ours = (theirs: unknown) => { const named = spelling(theirs); return asked.get(named) ?? []; };
+      const asked = new Map<unknown, string[]>();
+      for (const email of emails) asked.set(spelling(email), [...asked.get(spelling(email)) ?? [], email]);
       return { outside: body.outside,
         optedOut: Array.isArray(body.opted_out) ? body.opted_out.flatMap(ours) : [],
         optedOutAt: Object.fromEntries(Array.isArray(body.opt_outs) ? body.opt_outs.flatMap(item => Number.isFinite(Date.parse(item?.at)) ? ours(item.email).map(email => [email, Date.parse(item.at)]) : []) : []),
