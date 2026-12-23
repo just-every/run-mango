@@ -73,6 +73,11 @@ export async function bulkRouteJourney() {
       await run({contactIds:[people[0].id],action:'tag',value:'market-import'});
       await selected('tag','market-import',[people[0].id]);
       expect((await profile(people[1].id)).tags).not.toContain('market-import');
+      // The company can take the list elsewhere: the whole-list CSV shows today's tags and fields, not the imported ones.
+      await run({contactIds:[people[0].id],action:'tag',value:'Trade, "wholesale"'});
+      const leaving=new Map(parseCsv(await csv('/api/audience/export')).map(row=>[row.email,row]));
+      expect(leaving.get(people[0].email)).toMatchObject({tags:'"Trade, ""wholesale""","market-import"','field: bulk_rank':'42'});
+      expect(leaving.get(people[1].email)).toMatchObject({tags:'','field: bulk_rank':'3'});
     });
 
     await test.step('Queued erasure refuses an initiating Owner reassigned to Analyst without deleting contact data',async()=>{
