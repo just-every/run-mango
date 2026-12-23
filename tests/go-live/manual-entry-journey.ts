@@ -83,6 +83,13 @@ export async function manualEntryJourney(site:Installation,edge:Awaited<ReturnTy
  const source=await json(await site.call('/api/insights/list-growth',{cookie:owner}),200);expect(JSON.stringify(source)).toContain('operator-recorded');
  const csv=await site.call('/api/audience/export',{cookie:owner});expect(await csv.text()).toContain('operator-recorded');
  let erased=await site.call('/api/contacts/'+contact.id,{method:'DELETE',cookie:owner}),receipt=await erased.json();
+ // Two people answer STOP while somebody else is being deleted: a reader, and a number nobody holds. The provider may send each only once.
+ const during=await site.control('/_golive/clock');
+ for(const from of ['61422222222','61433333333']){
+  const late=edge.sms.signed({type:'unsubscribe',to:sent.body.messages[0].sender,sender:from,message:'STOP',received_at:new Date(during.now).toISOString().slice(0,19).replace('T',' '),original_message_id:'',original_custom_ref:''},during.now);
+  expect((await site.call('/webhooks/sms/mobile-message',{method:'POST',headers:late.headers,raw:late.body})).status).toBe(204);
+ }
+ expect((await site.rows(`SELECT sms_status FROM contacts WHERE id='${first.contact.id}'`))[0].sms_status).toBe('unsubscribed');
  for(let turn=0;erased.status===202&&turn<400;turn++){erased=await site.call('/api/audience/erasures/'+receipt.receipt.reference+'/resume',{method:'POST',cookie:owner,body:{}});receipt=await erased.json();}expect(erased.status,JSON.stringify(receipt)).toBe(200);
  for(const table of ['consent_evidence','consent_confirmations','sms_service_messages','sms_inbound_receipts','sms_compliance_replies','integration_contact_profiles'])expect(await site.rows(`SELECT contact_id FROM ${table} WHERE contact_id='${contact.id}'`)).toEqual([]);
  await json(await site.call('/api/settings/opt-in/manual',{method:'PUT',cookie:owner,body:{mode:'double'}}),200);
