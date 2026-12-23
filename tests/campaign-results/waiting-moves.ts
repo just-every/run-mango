@@ -45,8 +45,8 @@ export async function followMovedReaders() {
     const first = (name: string) => site.edge.sends.find(send => send.to === at(name))
     await site.notify(first('complained'), ['spamreport'])
     await site.notify(first('bounced'), ['bounce'], { type: 'bounce', reason: '550 no such user' })
-    // The failure at the old address alone is enough to leave the copy out.
-    await db.prepare("UPDATE contacts SET email_status='subscribed' WHERE id=?").bind(ids.bounced).run()
+    // The late failure at the old address stops no mail to the new one. It alone is enough to leave this copy out.
+    expect(await db.prepare('SELECT email,email_status state FROM contacts WHERE id=?').bind(ids.bounced).first()).toEqual({ email: next('bounced'), state: 'subscribed' })
     // A first try whose end is not on record.
     await db.prepare('UPDATE recipient_steps SET attempt_count=1,first_attempt_at=? WHERE destination=?').bind(Date.now(), at('tried')).run()
 

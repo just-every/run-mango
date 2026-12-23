@@ -23,7 +23,7 @@ export function createSuppressionWriter(database: Database) {
     const guard = `EXISTS (SELECT 1 FROM contact_suppressions WHERE ${identity} AND destination_hash = ? AND channel = ? AND cause = ? AND occurred_at = ?)`;
     const guardValues = [identityValue, destinationHash, channel, cause, time];
     // A late bounce at an address the reader has left says nothing about the one they moved to. A complaint still ends mail to the person.
-    const movedOn = channel === 'email' && ['hard', 'three-consecutive-soft-bounces'].includes(cause)
+    const movedOn = channel === 'email' && ['hard', 'hard-bounce', 'three-consecutive-soft-bounces'].includes(cause)
       ? ` AND NOT EXISTS (SELECT 1 FROM reader_address_changes m WHERE m.contact_id = contacts.id AND m.state = 'done'
           AND m.from_email = ? AND contacts.email <> m.from_email)` : '';
     const result = await client.batch([
