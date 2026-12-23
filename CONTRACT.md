@@ -1628,7 +1628,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 **Acceptance.**
 1. For each audience/account/store, the attestation names brand/legal sender, category, disclosed frequency, destination jurisdiction and consent wording, or explicitly says the source holds unavailable wording; it confirms the list was not purchased, rented or scraped and covers only subscribed rows.
-2. Each statement is an unticked control with a not-sure choice, and the operator types the source name. The displayed wording, version and hash are retained; new wording needs a new attestation for later imports or connections.
+2. Each statement is an unticked control with the choices “I attest”, “No” and “Not sure”, and the operator types the source name. Only “I attest” to every statement affirms the source. One “No”, one “Not sure” or one statement left open keeps all of that source’s subscribed rows non-subscribed; the answer is recorded as given and the review names it as the reason, a “No” before a “Not sure”. The displayed wording, version and hash are retained; new wording needs a new attestation for later imports or connections.
 3. The record includes operator, role, UTC time, session IP and user agent, source identifier, each statement/answer and covered-row count, bound to its archive or connection and recorded in activity.
 4. The attestation remains while any contact relies on it and for five years after revocation; contact erasure removes per-row personal data while retaining this record.
 5. DATA-001 exports the record, and each relying contact’s evidence names its attestation, including operator, time, wording hash and answers.
