@@ -117,6 +117,12 @@ async function carryStops(db, rows) {
       `ON CONFLICT(contact_id) DO UPDATE SET email_interval_days=excluded.email_interval_days,paused_until=excluded.paused_until,
         revision=excluded.revision,updated_at=excluded.updated_at WHERE excluded.updated_at>subscriber_preferences.updated_at`),
   ];
+  // Somebody who stopped before the older backup, agreed again and stopped once more has one record with a later time.
+  // With the earlier one their stop would read as older than their yes.
+  for (const row of rows.surviving_opt_outs) statements.push(db.prepare(`UPDATE surviving_opt_outs SET occurred_at=?1,updated_at=max(updated_at,?2)
+    WHERE destination_hash=?3 AND channel=?4 AND reason=?5 AND occurred_at<?1`).bind(row.occurred_at, row.updated_at, row.destination_hash, row.channel, row.reason));
+  for (const row of rows.reader_stops) statements.push(db.prepare(`UPDATE reader_stops SET asked_at=?1,recorded_at=?2,asked_how=?3,recorded_by=?4
+    WHERE destination_hash=?5 AND asked_at<?1`).bind(row.asked_at, row.recorded_at, row.asked_how, row.recorded_by, row.destination_hash));
   // A key revoked since stays revoked, or the application that held it could read and change contacts here.
   for (const row of rows.integration_credentials) if (row.revoked_at !== null) statements.push(
     db.prepare('UPDATE integration_credentials SET revoked_at=?1 WHERE id=?2 AND revoked_at IS NULL').bind(row.revoked_at, row.id));

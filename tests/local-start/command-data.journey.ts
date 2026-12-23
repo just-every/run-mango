@@ -38,6 +38,9 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
             'contact@example.test','first-contact','queued',100,1,1),
             ('pending','followup','welcome-two','second','command-contact','command-contact','email',
             'contact@example.test','second-contact','queued',100,1,1);
+        INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at)
+          VALUES('again','again','email','operator-recorded-opt-out',1,1,1);
+        INSERT INTO reader_stops(id,destination_hash,asked_at,recorded_at,asked_how,recorded_by) VALUES('again','again',1,1,'email','agent');
       `);
       expect(claim(db,'claim')).toBe(1);
       expect(attempts(db)).toBe(1);
@@ -75,13 +78,16 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
     } finally {db.close();}
     store=await proxy();
     try {const object=await store.env.ASSETS_BUCKET.get('command-original');expect(Array.from(new Uint8Array(await object.arrayBuffer()))).toEqual([0,1,7,128,255]);expect(object.customMetadata.purpose).toBe('roundtrip');}finally{await store.dispose();}
-    // After that backup one reader is deleted and another unsubscribes. Restoring it beside a later one keeps both decisions.
+    // After that backup one reader is deleted, another unsubscribes, and a third, who had agreed again, stops once more.
+    // Restoring it beside a later one keeps all three decisions, the last one with its later time.
     db=await nativeDatabase(runtime.checkout);
     try {
       db.exec(`DELETE FROM contacts WHERE id='left-contact';
         INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)
           VALUES('left','left','contact','receipt','erased','system','receipt','{}',2,2);
-        UPDATE contacts SET email_status='unsubscribed',email_status_at=3 WHERE id='command-contact'`);
+        UPDATE contacts SET email_status='unsubscribed',email_status_at=3 WHERE id='command-contact';
+        UPDATE surviving_opt_outs SET occurred_at=3,updated_at=3 WHERE id='again';
+        UPDATE reader_stops SET asked_at=3,recorded_at=4,asked_how='phone' WHERE id='again'`);
     } finally {db.close();}
     await runtime.command(['export','--output','exports/later.jsonl']);
     // A permission taken back as well is more than the older backup can carry. That restore stops before it writes.
@@ -98,6 +104,8 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
     db=await nativeDatabase(runtime.checkout);
     try {
       expect(db.prepare("SELECT id,email_status FROM contacts WHERE id IN ('left-contact','command-contact')").all()).toEqual([{id:'command-contact',email_status:'unsubscribed'}]);
+      expect(db.prepare("SELECT occurred_at,updated_at FROM surviving_opt_outs WHERE id='again'").all()).toEqual([{occurred_at:3,updated_at:3}]);
+      expect(db.prepare("SELECT asked_at,recorded_at,asked_how FROM reader_stops WHERE id='again'").all()).toEqual([{asked_at:3,recorded_at:4,asked_how:'phone'}]);
     } finally {db.close();}
   } finally {await runtime.close();}
 });
