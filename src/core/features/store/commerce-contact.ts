@@ -13,20 +13,19 @@ export function commerceContactPlanner(db:D1Database,salt:string|undefined,now:D
   const planned=new Map<string,string>();
   return async(input:ContactInput,sourceType:string)=>{
     if(!salt)throw new Error('Commerce identity import requires the contact hash salt.');
-    const email=canonicalEmail(input.email);
-    let phone=canonicalPhone(input.phone);
+    let email=canonicalEmail(input.email),phone=canonicalPhone(input.phone);
     if(!email&&!phone)throw new Error('A contact requires an email address or E.164 phone number.');
     const emailOwner=email?await db.prepare('SELECT contact_id id FROM contact_email_addresses WHERE email=? UNION SELECT id FROM contacts WHERE email=?').bind(email,email).all<{id:string}>():null;
-    let phoneOwner=phone?await db.prepare('SELECT contact_id id FROM contact_phones WHERE phone_e164=?').bind(phone).first<{id:string}>():null;
+    const phoneOwner=phone?await db.prepare('SELECT contact_id id FROM contact_phones WHERE phone_e164=?').bind(phone).first<{id:string}>():null;
     const byEmail=[...(emailOwner?.results.map(row=>row.id)??[]),email?planned.get(`email:${email}`):undefined].filter((id):id is string=>!!id);
     const byPhone=phoneOwner?.id??(phone?planned.get(`phone:${phone}`):undefined);
-    // Two contacts share this customer until a person merges them. The email address decides, and the phone number
-    // stays where it is, so one such customer never holds up the rest of the store.
-    if(byEmail.length&&byPhone&&!byEmail.includes(byPhone)){phone=undefined;phoneOwner=null;}
-    const owners=new Set([...byEmail,phone?byPhone:undefined].filter((id):id is string=>!!id));
-    if(owners.size>1)throw new Error('The supplied email and phone already identify different contacts; merge them before linking identities.');
-    const id=owners.values().next().value??ulid(now.getTime());
-    const existed=(emailOwner?.results.length??0)>0||!!phoneOwner;
+    if(new Set(byEmail).size>1)throw new Error('The supplied email identifies different contacts; merge them before linking identities.');
+    // The record belongs to the contact with that email address, otherwise to the one with that phone number.
+    // A contact already here keeps the address and number the business holds. A person can add one or merge two contacts.
+    const known=byEmail[0]??byPhone,existed=byEmail.length?!!emailOwner?.results.length:!!phoneOwner;
+    const id=known??ulid(now.getTime()),knownByPhone=!byEmail.length&&!!byPhone;
+    if(known&&byPhone!==known)phone=undefined;
+    if(knownByPhone)email=undefined;
     if(email)planned.set(`email:${email}`,id);if(phone)planned.set(`phone:${phone}`,id);
     const emailHash=email?await sha256(`${salt}:${email}`):null,phoneHash=phone?await sha256(`${salt}:${phone}`):null;
     const data=JSON.stringify({id,email:email??null,phone:phone??null,name:input.displayName?.trim()||email||phone,emailHash,phoneHash,now:now.getTime()});
@@ -48,7 +47,7 @@ export function commerceContactPlanner(db:D1Database,salt:string|undefined,now:D
       AND (? IS NULL OR EXISTS(SELECT 1 FROM contact_phones WHERE phone_e164=? AND contact_id=?)) THEN 1 ELSE 0 END`).bind(id,email??null,email??null,id,phone??null,phone??null,id));
     // An order may fill a missing name. Only the store's own customer record replaces the one the business holds.
     if(input.displayName?.trim())statements.push(db.prepare("UPDATE contacts SET display_name=?1,updated_at=?2 WHERE id=?3 AND (?4=1 OR display_name IN ('',?5,?6))")
-      .bind(input.displayName.trim(),now.getTime(),id,sourceType==='customer'?1:0,email??'',phone??''));
+      .bind(input.displayName.trim(),now.getTime(),id,sourceType==='customer'&&!(knownByPhone&&input.email)?1:0,email??'',phone??''));
     return {id,statements};
   };
 }
