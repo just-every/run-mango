@@ -105,6 +105,23 @@ function maskExclusions(value: unknown, revision: Row) {
   } catch { return '"Exclusion reasons are restricted by your role."'; }
 }
 
+/** Consent sources that Mango writes itself: a page of this installation or a kiosk's label. Every other source can
+ * hold words that a person or another system wrote about one reader. */
+const ownSources = ['hosted-signup-form', 'landing-page', 'exit-intent-popup', 'kiosk', 'hosted-sms-signup', 'paid-checkout', 'address-change', 'sample-import', 'unrecorded'];
+function maskSources(value: unknown, disclosure: Row = {}): Row[] {
+  const merged = new Map<string, Row>();
+  for (const row of rows(value)) {
+    const shown: Row = ownSources.includes(String(row.method)) ? row : {...row, source: 'Restricted', ...disclosure};
+    const {count: events, net, ...rest} = shown, key = JSON.stringify(rest), same = merged.get(key);
+    merged.set(key, same ? {...same, net: Number(same.net) + Number(net), ...(events === undefined ? {} : {count: Number(same.count) + Number(events)})} : shown);
+  }
+  return [...merged.values()];
+}
+const maskGrowthPeriod = (value: unknown): Row => {
+  const period = object(value), growth = object(period.growth);
+  return {...period, growth: {...growth, sources: maskSources(growth.sources)}};
+};
+
 /** Generated step reasons quote the proposal's source records, which can identify customers. */
 const operatorReasons = (value: unknown) => rows(value).map(step => step.timingOrigin === 'operator' ? step : {...step, whyThisTime: 'Restricted'});
 
@@ -133,6 +150,11 @@ export function projectPrivateResponse(role: ProductRole, path: string, value: u
   const pathname = permissionLocation(path)?.pathname.replace(/\/+$/, '');
   if (pathname === '/api/audience' || pathname === '/api/contacts/search' || /^\/api\/contacts\/[^/]+$/.test(pathname ?? '')) return maskContactResponse(value);
   if (/^\/api\/campaigns\/[^/]+\/(?:recipients|clickers)$/.test(pathname ?? '')) return maskCampaignReportResponse(value);
+  if (pathname === '/api/insights/list-growth') return {...object(value), rows: maskSources(object(value).rows, {version: 'Restricted', consentText: 'Restricted'}), masked: true};
+  if (pathname === '/api/insights') {
+    const body = object(value), overview = object(body.overview);
+    return {...body, overview: {...overview, current: maskGrowthPeriod(overview.current), previous: maskGrowthPeriod(overview.previous)}, masked: true};
+  }
   if(pathname==='/api/campaigns') {
     const body=object(value);
     return {...body,campaigns:rows(body.campaigns).map(row=>({...row,audienceSummary:'Restricted audience rule'})),masked:true};
