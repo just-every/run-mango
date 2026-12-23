@@ -956,6 +956,12 @@
       "name": "core-0145_portability_object_inventory.sql",
       "sha256": "893713821233d95e2a6cf74d04cac6dc5c6634b8c26135c6d4466f74c3b4ea81",
       "sql": "-- Install the transfer bookkeeping for long asset lists before archive requests\n-- are admitted, so refusing one never changes the destination's durable schema.\nCREATE TABLE IF NOT EXISTS rer_portability_object_inventory(job TEXT NOT NULL REFERENCES rer_portability_jobs(id) ON DELETE CASCADE, chunk INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(job,chunk));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0146_shopify_log_retention.sql",
+      "sha256": "5677d0471034087bc90ebb3ee485089836b869eda428995addd2812bc119c925",
+      "sql": "-- Removing one shopper's browsing leaves nothing missing about anyone else, and rows cleared after\n-- 30 days were already read. Neither may move the start of what audiences can rely on. That start\n-- is coverage_start, or evidence_start once rows had to be cleared before Mango had read them.\n-- No row is rewritten: NULL means the channel's history is complete since coverage_start.\nALTER TABLE commerce_channels ADD COLUMN evidence_start INTEGER;\nDROP TRIGGER commerce_observation_erased;\n-- A reader paging the log begins again after a withdrawal or erasure, not after routine clearing.\nCREATE TRIGGER commerce_observation_erased AFTER DELETE ON commerce_observations\nWHEN OLD.received_at>=(SELECT retention_start FROM commerce_channels WHERE id=OLD.channel)\nBEGIN\n  UPDATE commerce_channels SET log_revision=log_revision+1 WHERE id=OLD.channel;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

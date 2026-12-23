@@ -8,6 +8,7 @@ import {shopifyRuntime,secret} from './runtime.mjs';
 import {portableHash} from '../../src/core/features/audience/portable-hashes';
 import {createDatabase} from '../../src/core/platform/db/client';
 import {createSyncRunRepository} from '../../src/core/features/store/sync-run-repository';
+import {createCommerceEventLog} from '../../src/core/features/store/shopify/event-log';
 import {seedShopify,page,order,customer,product,variant,inventory,id,at,line,bag} from './fixtures';
 
 const digest=(raw:string)=>createHash('sha256').update(raw).digest('hex');
@@ -31,12 +32,70 @@ async function proxy(f,body,context={}){
   params.set('signature',createHmac('sha256',secret).update(canonical).digest('hex'));
   return f.call(`/webhooks/commerce/shopify/observations?${params}`,{method:'POST',raw});
 }
-
-
-
-
-
-
+const day=86_400_000;
+/** Two shoppers browse, one withdraws: everyone else's audience stays current, and the log keeps 30 days. */
+export const walk1 = async()=>{
+  const f=await shopifyRuntime();
+  try{
+    await seedShopify(f.fixture);const session=await f.owner();
+    for(const type of ['product','variant','order','refund'])expect(await sync(f,session,type)).toEqual([expect.objectContaining({ack:true})]);
+    await observationLogJourney(f,session);
+  }finally{await f.close();}
+};
+async function observationLogJourney(f,session){
+  const audience=async(sourceType,lookbackDays)=>(await (await f.call('/api/campaign-authoring/audience',{method:'POST',cookie:session,body:{exclusionRulesJson:'[]',channels:['email'],
+    inclusionRuleJson:JSON.stringify({version:1,operator:'all',predicates:[{sourceType,field:'productId',comparator:'eq',value:id('Product',21),lookbackDays}]})}})).json());
+  const current=async(days=30)=>{for(const source of ['cart','browsing']){const found=await audience(source,days);expect(found.status,`${source} ${days}: ${JSON.stringify(found)}`).toBe('ok');}};
+  const log=async()=>(await f.db.prepare('SELECT event_id FROM commerce_observations ORDER BY sequence').all()).results.map(row=>row.event_id);
+  const page=async(cursor)=>f.call(`/api/store/observations?${new URLSearchParams({sourceType:'browsing-event',...(cursor?{cursor}:{})})}`,{cookie:session});
+  // The Cron also queues its hourly syncs. They run before the next step.
+  const cron=async()=>{const jobs=await (await f.call('/test/scheduled')).json();await f.call('/test/run-queue',{method:'POST'});return jobs;};
+  await f.fixture('customers:',{data:{customers:{nodes:[customer,{...customer,id:id('Customer',12),email:'second@example.test',phone:'+61400000012'}],pageInfo:{hasNextPage:false,endCursor:null}}}});
+  await sync(f,session,'customer');
+  // This shop connected 60 days ago.
+  await f.db.prepare('UPDATE commerce_channels SET coverage_start=coverage_start-?1,retention_start=retention_start-?1').bind(60*day).run();
+  const staying=observation(),leaving=observation(),revoked={...observation('privacy_revoked'),lines:[]};
+  for(const [body,shopper] of [[staying,'12'],[observation('product_added_to_cart'),'12'],[leaving,'11']])
+    expect((await proxy(f,body,{logged_in_customer_id:shopper})).status).toBe(204);
+  for(const source of ['cart','browsing-event'])expect(await sync(f,session,source)).toEqual([expect.objectContaining({ack:true})]);
+  await current();
+  const filler=(prefix,count,received)=>f.db.prepare(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<?1) INSERT INTO commerce_observations(channel,event_id,source_type,source_id,contact_id,occurred_at,provider_updated_at,received_at,payload,digest)
+    SELECT 'test-channel',?2||i,'browsing-event',?2||i,NULL,?3,?3,?3,'{}','synthetic' FROM n`).bind(count,prefix,received).run();
+  await filler('page-',120,Date.now());
+  const opened=await (await page()).json();expect(opened.nextCursor).toBeTruthy();
+  revoked.timestamp=new Date().toISOString();
+  expect((await proxy(f,revoked,{logged_in_customer_id:'11'})).status).toBe(204);
+  expect(await log()).toContain(staying.id);expect(await log()).not.toContain(leaving.id);
+  // What the withdrawn shopper viewed is gone. Everyone else's stays current.
+  await current();
+  expect((await f.db.prepare("SELECT provider_source_id FROM source_records WHERE source_type='browsing-event' AND payload LIKE '%product_viewed%'").all()).results).toEqual([{provider_source_id:`shopify-observation:${staying.id}`}]);
+  // A reader paging the log is still told to begin again after a withdrawal.
+  const interrupted=await page(opened.nextCursor);expect(interrupted.status).toBe(409);expect((await interrupted.json()).detail).toContain('Restart the bounded range');
+  // A sync that was reading at that moment goes on to the end of its range.
+  const syncing=await createCommerceEventLog(createDatabase(f.db),'test-channel').read('browsing-event',opened.nextCursor,true);
+  expect(syncing.coverage).toMatchObject({complete:true});expect(syncing.records.map(record=>record.sourceId)).toContain('page-120');
+  // Rows Mango has already read are kept 30 days, then cleared by the Cron without a gap in any audience.
+  await f.db.prepare("DELETE FROM commerce_observations WHERE event_id LIKE 'page-%'").run();
+  await f.db.prepare('UPDATE commerce_observations SET received_at=received_at-?').bind(29*day).run();
+  const recent=await log();
+  expect((await cron()).filter(result=>result!=='fulfilled')).toEqual([]);
+  expect(await log()).toEqual(recent);
+  await f.db.prepare('UPDATE commerce_observations SET received_at=received_at-?').bind(2*day).run();
+  const fresh=observation('product_viewed');expect((await proxy(f,fresh,{logged_in_customer_id:'12'})).status).toBe(204);
+  await cron();
+  expect(await log()).toEqual([fresh.id]);
+  expect(await f.db.prepare('SELECT count(*) n FROM commerce_privacy_controls').first()).toEqual({n:1});
+  await current();await current(45);
+  const floor=(await f.db.prepare('SELECT retention_start FROM commerce_channels').first()).retention_start;
+  expect(Math.abs(floor-(Date.now()-30*day))).toBeLessThan(120_000);
+  expect((await (await page()).json()).coverage.from).toBe(floor);
+  // Rows nobody read before their 30 days ended leave a gap, and an audience that needs them says so.
+  await f.db.prepare('DELETE FROM commerce_source_coverage WHERE source_type=?').bind('browsing-event').run();
+  await filler('unread-',1,Date.now()-31*day);await f.db.prepare("UPDATE commerce_observations SET sequence=(SELECT min(sequence)-1 FROM commerce_observations) WHERE event_id='unread-1'").run();
+  await cron();expect(await log()).toEqual([fresh.id]);
+  expect(await sync(f,session,'browsing-event')).toEqual([expect.objectContaining({ack:true})]);
+  await current(29);expect(await audience('browsing',45)).toMatchObject({status:'stale'});
+}
 
 export const walk0 = async()=>{
   const f=await shopifyRuntime();

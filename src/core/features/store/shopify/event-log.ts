@@ -32,19 +32,22 @@ export function createCommerceEventLog(database: Database, channel: string) {
         db.prepare('DELETE FROM commerce_transaction_guard'),
       ]);
     },
-    async read(type: string, cursor?: string) {
+    /** Rows leave the log only by a withdrawal, an erasure or their age. A caller that keeps what it read has to begin
+     * again after the first two. A sync reads on: what it recorded earlier was removed with the log's own rows. */
+    async read(type: string, cursor?: string, sync = false) {
       if (type !== 'cart' && type !== 'browsing-event') throw new Error('Invalid observation source.');
       const state = await health();
       const high = await db.prepare('SELECT coalesce(max(sequence),0) AS high FROM commerce_observations WHERE channel=?').bind(channel).first<{high:number}>();
       const range = cursor ? cursorSchema.parse(JSON.parse(cursor)) : {v:1 as const,channel,type,after:0,through:high!.high,floor:state.retention_start,revision:state.log_revision,started:Date.now()};
-      if (range.channel!==channel || range.type!==type || range.after>range.through || range.through>high!.high || range.floor!==state.retention_start || range.revision!==state.log_revision || range.started < Date.now()-86400000) throw new Error('Observation replay range is invalid or has a retention/privacy gap. Restart the bounded range.');
+      if (range.channel!==channel || range.type!==type || range.after>range.through || (!sync && (range.through>high!.high || range.revision!==state.log_revision)) || range.started < Date.now()-86400000) throw new Error('Observation replay range is invalid or has a retention/privacy gap. Restart the bounded range.');
       // Page across the entire channel, not just matching types. This makes the
       // pinned high watermark and progress explicit even for quiet source types.
       const rows = (await db.prepare(`SELECT sequence,source_type,source_id,contact_id,occurred_at,provider_updated_at,payload FROM commerce_observations WHERE channel=? AND sequence>? AND sequence<=? ORDER BY sequence LIMIT 100`).bind(channel,range.after,range.through).all<Observation>()).results;
       const afterRead = await health();
-      if(afterRead.log_revision!==state.log_revision || afterRead.retention_start!==state.retention_start)throw new Error('Observation log changed during replay. Restart the bounded range.');
-      const after = rows.at(-1)?.sequence ?? range.after;
-      if (!rows.length && after<range.through) throw new Error('Observation log has an unexplained gap.');
+      if(!sync && afterRead.log_revision!==state.log_revision)throw new Error('Observation log changed during replay. Restart the bounded range.');
+      const explained = afterRead.log_revision!==range.revision || afterRead.retention_start!==range.floor;
+      if (!rows.length && range.after<range.through && !explained) throw new Error('Observation log has an unexplained gap.');
+      const after = rows.at(-1)?.sequence ?? range.through;
       const records: SourceRecordInput[] = rows.filter(row=>row.source_type===type).map(row=>({sourceType:type,sourceId:row.source_id,contactId:row.contact_id??undefined,occurredAt:new Date(row.occurred_at),updatedAt:new Date(row.provider_updated_at),payload:JSON.parse(row.payload)}));
       return {records,nextCursor:after<range.through?JSON.stringify({...range,after}):undefined,
         coverage:{mode:'observations' as const,channel,from:state.retention_start,through:range.through,complete:after===range.through,exhaustive:false}};

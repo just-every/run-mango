@@ -8,6 +8,7 @@ import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observ
 import { createCampaignReuseService } from '@/core/features/campaigns/reuse-service';
 import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
 import { expireAgentPlans } from '@/core/features/audience/agent-import/settle';
+import { expireObservations } from '@/core/features/store/shopify/log-retention';
 import { reconcileSegmentMembership } from '@/core/features/audience/segment-membership';
 import { expireReplayCalls } from '../../vendor/base/agent-door/index.ts';
 import { expireSignInRows } from '../../vendor/base/operator-auth/index.mjs';
@@ -35,6 +36,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     await withErasureWriteFence(environment.DB, () => expireAgentPlans(services.platform, controller.scheduledTime));
     // Agent requests that can no longer run let go of what they carried.
     await withErasureWriteFence(environment.DB, () => expireReplayCalls({options:{db:environment.DB},now:Date.now}));
+    await withErasureWriteFence(environment.DB, () => expireObservations(environment.DB));
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
     await sendApprovalRequestMail(services.platform);
     await clearPassedAllowances(environment.DB);
