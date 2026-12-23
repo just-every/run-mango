@@ -11,7 +11,7 @@ import { eventSigner } from '../go-live/sendgrid-events';
 import { json, sender, confirmedContact, draftCampaign, approve, dispatch, type Installation } from '../go-live/harness';
 import { accountExport } from './archive';
 import { archiveRecords } from '../portability/flows';
-import { consentEvidence, drive, importArchive, postArchive, record, screenshotPath, tableCounts } from './support';
+import { consentEvidence, drive, importArchive, postArchive, record, screenshotPath, tableCounts, testAttestation } from './support';
 
 // One account export through the running Import page and routes: preview writes nothing,
 // statuses keep consent, content carries no authority, and undo keeps what people changed.
@@ -200,6 +200,11 @@ export const walk0 = async ({ page }, info) => {
     const rerunStatuses = await statuses(site);
     expect(rerunStatuses).toEqual({ ...imported, 'ben@example.test': 'unsubscribed', 'cy@example.test': 'subscribed' });
     expect(rerunStatuses['optedout@example.test']).toBe('unsubscribed');
+    // Preview says how many get mail now and would not with other answers.
+    const unsure = await postArchive(site, cookie, '/api/audience/archive-preview', bytes, undefined, consentEvidence, [{ ...testAttestation, nonce: crypto.randomUUID(), answers: { ...testAttestation.answers, brand: 'not-sure' } }]);
+    // Ada and Dee. Cy stays subscribed: a contact whose earlier import was undone is left as it is.
+    expect(unsure.body.summary.stopsMail).toBe(2);
+    expect(rerun.preview.summary.stopsMail).toBe(0);
     // Importing it twice in a row changes nothing.
     const beforeRepeat = await tableCounts(site);
     const repeat = await postArchive(site, cookie, '/api/audience/archives', bytes, rerun.preview.fingerprint);

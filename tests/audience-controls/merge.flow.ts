@@ -106,6 +106,14 @@ export const walk0 = async()=>{
     const combined=await h.json(`/api/contacts/${union[0].id}`);
     for(const field of ['consent','sourceActivity','suppressions','campaignHistory','importObservations']) expect(combined[field].map((item:any)=>item.id).sort()).toEqual(originals.flatMap(item=>item[field].map((entry:any)=>entry.id)).sort());
     expect(combined.history.map((item:any)=>item.id)).toEqual(expect.arrayContaining(originals.flatMap(item=>item.history.map((entry:any)=>entry.id))));
+    await test.step('The surviving reader keeps the first name they came with',async()=>{
+      const [ana,bob]=await importContacts(h,['subscribed','subscribed'],'merge-first-name');
+      expect((await h.call('/api/settings/properties',{key:'first_name',label:'First name',type:'text'})).status).toBe(201);
+      for(const [id,fields] of [[ana.id,{'first name':'Ana'}],[bob.id,{first_name:'Bob'}]] as const)
+        await h.f.db.prepare("INSERT INTO integration_contact_profiles(contact_id,fields_json,tags_json) VALUES(?,?,'[]') ON CONFLICT(contact_id) DO UPDATE SET fields_json=excluded.fields_json").bind(id,JSON.stringify(fields)).run();
+      await h.json('/api/contacts/merge',{survivorContactId:ana.id,mergedContactId:bob.id});
+      expect((await h.json(`/api/contacts/${ana.id}/personalisation`)).values.first_name).toBe('Ana');
+    });
     expect((await h.call('/api/contacts/merge',{survivorContactId:other.id,mergedContactId:'missing'})).status).toBe(409);
     expect((await h.f.db.prepare('SELECT merge_lock FROM contacts WHERE id=?').bind(other.id).first<any>()).merge_lock).toBeNull();
     if(process.env.MANGO_CONTROLS_EVIDENCE){await mkdir(process.env.MANGO_CONTROLS_EVIDENCE,{recursive:true});await writeFile(join(process.env.MANGO_CONTROLS_EVIDENCE,'merge-verification.json'),JSON.stringify({authenticatedRoute:'/api/contacts/merge',unauthenticated:401,restrictiveBothDirections:['unsubscribed','suppressed'],subscribedAliasEligible:false,oldUnsubscribe:200,oldConfirmation:200,queuedMergedRecipient:{disposition:'skipped',reason:'contact-merged',providerHandoffs:0},frozenCandidatesUnchanged:true,union:['consent','sourceActivity','suppressions','campaignHistory','importObservations','history'],concurrentPair:[200,409],missingPartner:409,survivorLock:null},null,2));}

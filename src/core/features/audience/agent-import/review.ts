@@ -84,13 +84,16 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
   };
   const groups: ConsentGroup[] = files.flatMap(file => {
     const named = consentGroup(file.preset, file.name), record = proof.find(item => item.sourceKey === named.sourceKey)!;
-    const { people, undated, waiting, timeProblem } = ownerWord(rows, file.name), accepted = record.accepted && !timeProblem;
+    const { people, undated, waiting, timeProblem } = ownerWord(rows, file.name);
+    // No old tool holds the wording of a plain CSV, so its people need it from the owner.
+    const wordingMissing = file.preset === 'csv-subscribed' && !(input.consent.consentText?.trim() && input.consent.consentVersion?.trim());
+    const accepted = record.accepted && !timeProblem && !wordingMissing;
     return people ? [{ ...named, file: file.name, people, accepted, ...(undated && heldConsent(file.preset) ? { undated } : {}), waiting,
-      ...(accepted ? {} : { reason: notAnswered[timeProblem ?? record.reason ?? ''] ?? 'not confirmed' }) }] : [];
+      ...(accepted ? {} : { reason: notAnswered[timeProblem ?? record.reason ?? ''] ?? (wordingMissing ? 'the original consent text or its version is missing; a plain CSV needs both' : 'not confirmed') }) }] : [];
   });
-  const stopsMail = rows.filter(row => row.stopsMail).length;
   const review: Review = {
-    counts: total, groups, ...(stopsMail ? { stopsMail } : {}),
+    // Written also when it is 0: a newer reading replaces the number of the one before.
+    counts: total, groups, stopsMail: rows.filter(row => row.stopsMail).length,
     rejected: reasons(rows.flatMap(row => row.reason ? [{ row, reason: row.reason }] : [])),
     notes: reasons(rows.flatMap(row => [...new Set(row.warnings)].map(reason => ({ row, reason })))),
     tags: tagCounts(written.map(row => JSON.parse(row.values.source_tags_json || '[]') as string[])),

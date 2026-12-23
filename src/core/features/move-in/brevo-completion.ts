@@ -8,6 +8,7 @@ export const importCompletionKeys: Record<string, string> = {
   'beehiiv-incumbent.v1': 'beehiiv-import-completed:',
   'omnisend-incumbent.v1': 'omnisend-import-completed:',
   'customerio-incumbent.v1': 'customerio-import-completed:',
+  'activecampaign-incumbent.v1': 'activecampaign-import-completed:',
 };
 
 export async function recordSourceImportCompletion(db: D1Database, fingerprint: string, jobId: string, actorId: string, actorType: 'operator' | 'agent' = 'operator') {

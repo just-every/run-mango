@@ -33,7 +33,7 @@ const file = {
   description: 'One export, as text, or as gzip when it is long. One of the two.',
   properties: {
     name: { type: 'string', minLength: 1, maxLength: 200, description: 'The file’s own name, different for each file.' },
-    source: { enum: Object.keys(presetStatuses), description: 'What the file is. Mailchimp and Brevo give one file per status. csv-subscribed, csv-unsubscribed, csv-cleaned and csv-non-subscribed are for any other tool; mango is Mango’s own audience export.' },
+    source: { enum: Object.keys(presetStatuses), description: 'What the file is. Mailchimp and Brevo give one file per status. kit, beehiiv, omnisend, customerio and activecampaign read each person’s status in the file. csv-subscribed, csv-unsubscribed, csv-cleaned and csv-non-subscribed are for any other tool; mango is Mango’s own audience export.' },
     text: { type: 'string', minLength: 1, maxLength: maxArgument, description: 'The CSV as it is, UTF-8.' },
     gzip: { type: 'string', minLength: 1, maxLength: maxArgument, description: 'The CSV compressed with gzip, in base64. Send it from a script: a list of thousands is too long to write out.' },
     columns: { type: 'object', additionalProperties: { type: 'string', maxLength: 300 }, description: 'Only where Mango reads a column wrongly: its field to the file’s own column name, as columns in the plan shows them.' },

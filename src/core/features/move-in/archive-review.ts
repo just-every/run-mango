@@ -24,7 +24,7 @@ export type KeptRaw = { kind: RawKind; label: string; files: number; bytes: numb
 export type ArchiveSummary = {
   archive: { name: string; size: number; sha256: string; entries: number; folders: number };
   attestationSources?:Array<{id:string;sourceKey:string;sourceName:string;accepted:boolean;reason?:string}>;
-  audience: AudienceFileSummary[]; content: ContentFileSummary[];
+  audience: AudienceFileSummary[]; /** People who get mail now and would not after this import, though they did not opt out. */ stopsMail: number; content: ContentFileSummary[];
   records: Array<Pick<ContentRecord, 'sourceCampaignId' | 'ordinal' | 'kind' | 'sourcePath' | 'sourceRow' | 'title' | 'subject' | 'sentAt' | 'removed' | 'flagged' | 'mergeTags' | 'figures'>>;
   engagement?: EngagementSummary; kept: KeptRaw[]; unmatchedContent: string[];
 };
@@ -114,7 +114,7 @@ export async function reviewArchive(name: string, bytes: Uint8Array<ArrayBuffer>
   const summary: ArchiveSummary = {
     archive: { name, size: read.size, sha256: read.sha256, entries: read.entries.length, folders: read.folders },
     attestationSources:attestations.map(({id,sourceKey,sourceName,accepted,reason})=>({id,sourceKey,sourceName,accepted,reason})),
-    audience: summaries, content: content.files,
+    audience: summaries, stopsMail: audiencePlan?.entries.filter(entry => (entry.source.payload as unknown as NormalizedImportRow).stopsMail).length ?? 0, content: content.files,
     engagement: reviewEngagement(entries,content.records,engagementContacts(audiencePlan)).summary,
     records: content.records.map(({ html: _html, text: _text, contentPaths: _paths, ...record }) => record),
     kept: [...kept.values()].sort((a, b) => a.kind < b.kind ? -1 : 1), unmatchedContent: content.unmatched,

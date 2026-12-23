@@ -22,13 +22,16 @@ const tools = [
   { tool: 'beehiiv', files: (at: (kind: Kind) => string) => [
     table('beehiiv', 'beehiiv', ['email', 'status', 'first_name', 'last_name', 'tags'], [at('reader'), 'active', 'Ana', 'Walker', 'VIP'], [at('left'), 'inactive', '', '', ''], [at('unconfirmed'), 'pending', '', '', ''],
       [at('bounced'), 'active', '', '', ''], [at('complained'), 'active', '', '', '']),
-    table('suppressed', 'csv-cleaned', ['email'], [at('bounced')], [at('complained')])] },
+    table('suppressed', 'csv-cleaned', ['email', 'status'], [at('bounced'), 'active'], [at('complained'), 'active'])] },
   { tool: 'omnisend', files: (at: (kind: Kind) => string) => [
     table('omnisend', 'omnisend', ['email', 'emailStatus', 'first_name', 'last_name', 'tags'], [at('reader'), 'subscribed', 'Ana', 'Walker', 'VIP'], [at('left'), 'unsubscribed', '', '', ''],
       [at('bounced'), 'bounced', '', '', ''], [at('complained'), 'complained', '', '', ''], [at('unconfirmed'), 'nonSubscribed', '', '', ''])] },
   { tool: 'customerio', files: (at: (kind: Kind) => string) => [
     table('customerio', 'customerio', ['email', 'subscription_status', 'unsubscribed', 'suppressed', 'first_name', 'last_name', 'tags'], [at('reader'), 'subscribed', 'false', 'false', 'Ana', 'Walker', 'VIP'], [at('left'), '', 'true', '', '', '', ''],
       [at('bounced'), 'bounced', '', '', '', '', ''], [at('complained'), '', '', 'true', '', '', ''], [at('unconfirmed'), '', 'false', '', '', '', ''])] },
+  { tool: 'activecampaign', files: (at: (kind: Kind) => string) => [
+    table('activecampaign', 'activecampaign', ['Email', 'Status', 'First Name', 'Last Name', 'Tags'], [at('reader'), 'Active', 'Ana', 'Walker', 'VIP'], [at('left'), 'Unsubscribed', '', '', ''],
+      [at('bounced'), 'Bounced', '', '', ''], [at('complained'), 'Complained', '', '', ''], [at('unconfirmed'), '0', '', '', ''])] },
   // Brevo's blocklist holds everybody who left, bounced or complained. Who never confirmed is in neither filter.
   { tool: 'brevo', files: (at: (kind: Kind) => string) => [
     table('subscribed', 'brevo-subscribed', ['EMAIL', 'FIRSTNAME', 'LASTNAME'], [at('reader'), 'Ana', 'Walker']),
@@ -42,6 +45,7 @@ export async function oldTools() {
     expect((await store.owner('/api/settings/properties', { key: 'first_name', label: 'First name', type: 'text' })).status).toBe(201);
     for (const { tool, files } of tools) {
       const sent = files(kind => person(tool, kind)), first = (await plan(store, sent)).value;
+      expect(first.rejected, tool).toEqual({ total: 0, items: [] });
       // Only the reader rests on the owner's word, whatever the tool.
       expect(first, tool).toMatchObject({ counts: { rejected: 0, subscribed: 0 }, owner_questions: { open: 1, people_waiting: 1 } });
       expect(first.owner_questions.groups.map((group: any) => group.people), tool).toEqual([1]);
@@ -71,6 +75,23 @@ export async function oldTools() {
     expect(wrong.stops_mail).toBeUndefined();
     expect((await apply(store, later.plan_id)).value.state).toBe('applied');
     expect((await next(person('beehiiv', 'reader'))).subscription.state).toBe('subscribed');
+    // A plain CSV has no old tool behind it: without the wording nobody is subscribed, and the plan says so.
+    const plain = (await plan(store, [table('plain', 'csv-subscribed', ['email', 'optin_time', 'confirm_time'], ['plain@example.test', old, old])])).value;
+    await answer(store, plain);
+    expect((await planAgain(store, plain.plan_id)).value).toMatchObject({ counts: { subscribed: 0 }, owner_questions: { open: 1, people_waiting: 1, groups: [{ confirmed: false, because: expect.stringContaining('consent text') }] } });
+    // Somebody in a doubtful file as well stays off, and the file that calls them subscribed counts them too.
+    const both = (await plan(store, ['confirmed', 'doubtful'].map(name => table(name, 'kit', ['Email address', 'Status'], ['both.kit@example.test', 'Confirmed'], ...(name === 'confirmed' ? [['only.kit@example.test', 'Confirmed']] : []))))).value;
+    await answer(store, both, item => item.typedSource.includes('doubtful') ? { ...item, answers: { ...item.answers, notPurchased: 'not-sure' } } : { ...item, exportCreatedAt: exported });
+    const counted = (await planAgain(store, both.plan_id)).value, { plans } = await store.site.api('/api/audience/import-plans');
+    expect(counted.counts.subscribed).toBe(1);
+    expect(Object.fromEntries(plans.find((item: any) => item.id === both.plan_id).groups.map((group: any) => [group.sourceName, [group.people, group.waiting]]))).toEqual({ 'Kit — confirmed.csv': [2, 1], 'Kit — doubtful.csv': [1, 1] });
+    // A corrected answer takes the warning away again.
+    const moved = (await plan(store, [table('moved', 'kit', ['Email address', 'Status', 'Country'], [person('kit', 'reader'), 'Confirmed', 'Canada'])])).value;
+    const stops = async () => [(await planAgain(store, moved.plan_id)).value.stops_mail?.people ?? 0, (await store.site.api('/api/audience/import-plans')).plans.find((item: any) => item.id === moved.plan_id).stopsMail];
+    await answer(store, moved, item => ({ ...item, exportCreatedAt: exported }));
+    expect(await stops()).toEqual([1, 1]);
+    await answer(store, moved, item => ({ ...item, exportCreatedAt: exported }), { destinationJurisdiction: 'AU, NZ, US, JP, GB, CA' });
+    expect(await stops()).toEqual([0, 0]);
     // Every tool's readers start their year at the import. A year later, silence counts.
     await store.rows(`UPDATE lifecycle_audit_entries SET occurred_at=occurred_at-${year} WHERE action='import.completed' RETURNING id`);
     for (const { tool } of tools) expect((await next(person(tool, 'reader'))).next_issue, tool).toMatchObject({ would_be_sent: false });

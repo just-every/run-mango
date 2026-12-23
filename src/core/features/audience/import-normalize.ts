@@ -172,7 +172,13 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           // A mapping never hides another source column's opt-out or suppression.
           for (const rawStatus of sourceRow?[]:sourceStatuses) {
             const mapped = statusAliases[rawStatus] ?? rawStatus;
-            if (!Object.hasOwn(restrictiveRank, mapped)) throw new Error(`Unknown source email status: ${rawStatus}`);
+            if (!Object.hasOwn(restrictiveRank, mapped)) {
+              // A file of people to keep off keeps them off, whatever word its own status column still holds, such as a tool's "active".
+              if (!keepsOff.has(file.preset)) throw new Error(`Unknown source email status: ${rawStatus}`);
+              const kept = `Status "${rawStatus}" is not one Mango knows; the row keeps the file's own state, ${presetStatuses[file.preset]}.`;
+              if (!row.warnings.includes(kept)) row.warnings.push(kept);
+              continue;
+            }
             if (restrictiveRank[mapped] > restrictiveRank[row.status]) row.status = mapped;
           }
           values.source_status=sourceRow?.values.source_status??(sourceStatuses.join('; ') || file.preset.replace('csv-',''));
@@ -239,6 +245,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
 }
 export const restrictiveRank: Record<string,number> = {subscribed:0,pending:1,'non-subscribed':2,unsubscribed:3,suppressed:4};
 
+const keepsOff = new Set(['csv-unsubscribed', 'csv-cleaned', 'csv-non-subscribed']);
 const statusAliases: Record<string, string> = {
   cleaned: 'suppressed', bounced: 'suppressed', 'hard-bounce': 'suppressed',
   complained: 'suppressed', blocked: 'suppressed', transactional: 'non-subscribed',

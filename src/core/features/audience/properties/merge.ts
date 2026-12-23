@@ -1,4 +1,4 @@
-import {propertyDefinitions,readPropertyFields} from './read';
+import {heldName,propertyDefinitions,readPropertyFields} from './read';
 import {changeRow} from './write';
 import {stableJson} from '@/core/shared/ids';
 import type {PropertyChange} from './types';
@@ -12,8 +12,9 @@ export async function preparePropertyMerge(db:D1Database,survivor:string,merged:
   const at=Math.max(now,(latest?.at??0)+1),statements:D1PreparedStatement[]=[];
   for(const d of definitions)if(Object.hasOwn(left,d.key)||Object.hasOwn(right,d.key)){
     // Preserve invalid legacy values too, without converting or discarding them.
-    const value=Object.hasOwn(left,d.key)?left[d.key]:right[d.key];
-    const change={key:d.key,oldValue:right[d.key]??null,newValue:value??null,source:{kind:'merge',label:Object.hasOwn(left,d.key)&&Object.hasOwn(right,d.key)&&stableJson(left[d.key])!==stableJson(right[d.key])?'Merge conflict: surviving contact value retained':'Contact merge',reference:merged}} as PropertyChange;
+    const own=heldName(d.key,left),value=own===undefined?right[d.key]:left[own];
+    fields[d.key]=value;
+    const change={key:d.key,oldValue:right[d.key]??null,newValue:value??null,source:{kind:'merge',label:own!==undefined&&Object.hasOwn(right,d.key)&&stableJson(value)!==stableJson(right[d.key])?'Merge conflict: surviving contact value retained':'Contact merge',reference:merged}} as PropertyChange;
     const row=changeRow(survivor,change,at);
     statements.push(db.prepare('INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').bind(...Object.values(row)));
   }

@@ -22,11 +22,12 @@ export async function readPropertyFields(db:D1Database,contactId:string) {
   ]);
   return propertyFields(profile?JSON.parse(profile.fields_json):{},history.results);
 }
+/** The name a property's value is kept under. Imports keep the old tool's column name, so first_name reads "first name" until it has a value of its own. */
+export const heldName=(key:string,fields:Record<string,unknown>)=>[key,key.replaceAll('_',' ')].find(name=>Object.hasOwn(fields,name));
 /** Shared typed read for segments, personalization and future form/flow surfaces.
- * Invalid pre-definition values remain recorded and explicitly reported.
- * Imports keep the old tool's column name, so first_name reads "first name" until it has a value of its own. */
+ * Invalid pre-definition values remain recorded and explicitly reported. */
 export function readTypedProperty(definition:PropertyDefinition,fields:Record<string,unknown>):{value:PropertyValue;error?:string} {
-  const name=[definition.key,definition.key.replaceAll('_',' ')].find(key=>Object.hasOwn(fields,key));
+  const name=heldName(definition.key,fields);
   try{return {value:validateProperty(definition,name===undefined?null:fields[name],'read')};}
   catch(error){return {value:null,error:error instanceof Error?error.message:'property_invalid'};}
 }

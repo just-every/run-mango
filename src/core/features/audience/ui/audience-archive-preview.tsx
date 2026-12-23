@@ -1,4 +1,5 @@
 import type { ArchivePreview } from './archive-client';
+import { StopsMail } from './incumbent-attestations';
 
 const count = (value: number) => new Intl.NumberFormat().format(value);
 const plural = (value: number, one: string, many: string) => `${count(value)} ${value === 1 ? one : many}`;
@@ -21,6 +22,7 @@ export function AudienceArchivePreview({ preview, isCurrent }: { preview: Archiv
         {!isCurrent ? <p className="unsaved-notice" role="status">This preview is out of date. Preview the archive again before importing it.</p> : null}
         {preview.alreadyImported ? <p className="action-notice" role="status">This archive was already imported with the same consent evidence. Importing it again changes nothing.</p> : null}
         <p className="muted-copy">{summary.archive.name}: {count(summary.archive.entries)} files, {size(summary.archive.size)}, SHA-256 <code>{summary.archive.sha256.slice(0, 16)}…</code>. Preview has written nothing.</p>
+        <StopsMail people={summary.stopsMail} />
 
         <div className="table-scroll audience-import-table-scroll" tabIndex={0} role="region" aria-label="Audience files in the archive">
           <table className="responsive-table audience-import-table">

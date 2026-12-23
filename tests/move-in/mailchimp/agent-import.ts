@@ -16,9 +16,9 @@ export const planAgain = (store: Store, planId: string) => store.agent('mango.da
 export const status = (store: Store, planId: string) => store.agent('mango.data.import_status', { plan_id: planId }, permission, value => ({ state: value.state, records: value.records, holds_now: value.holds_now }));
 
 /** The owner's own act on the Import page: six answers and the typed name for each group the plan names. */
-export async function answer(store: Store, planned: any, change: (item: any) => any = item => item) {
+export async function answer(store: Store, planned: any, change: (item: any) => any = item => item, wording: Partial<typeof scope> = {}) {
   const { plans } = await store.site.api('/api/audience/import-plans'), waiting = plans.find((item: any) => item.id === planned.plan_id);
-  const body = await store.site.api(`/api/audience/import-plans/${planned.plan_id}/answers`, 'PUT', { consent: scope, attestations: waiting.groups.map((group: any) => change(attest(group.sourceKey, group.sourceName))) });
+  const body = await store.site.api(`/api/audience/import-plans/${planned.plan_id}/answers`, 'PUT', { consent: { ...scope, ...wording }, attestations: waiting.groups.map((group: any) => change(attest(group.sourceKey, group.sourceName))) });
   store.note('owner', `answers ${waiting.groups.length} consent group(s) on the Import page`, true, body.plan.groups.map((group: any) => [group.sourceName, group.people]));
   return body.plan;
 }
