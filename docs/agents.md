@@ -1780,8 +1780,10 @@ still spans campaigns. Its filters never change the issue’s scope.
   paused or with a recorded problem. Follow `authority_hold` at `/agents`
   when present. `cancellation_skips` is the subset of `skipped` stopped
   by cancellation. For example, two cancellations and one opt-out at
-  dispatch give three skips and two cancellation skips. Other skip reasons
-  stay private. `failed` counts failures.
+  dispatch give three skips and two cancellation skips. `expired_unsent`
+  appears when messages passed their send-by time and were never sent,
+  also when the campaign reads `completed`. Tell the owner. Other skip
+  reasons stay private. `failed` counts failures.
 - `recipients` counts scheduled email recipient steps, including skips.
   `accepted` counts steps with recorded provider acceptance timestamps.
   `accepted_recipients` counts their distinct frozen recipients across steps.
