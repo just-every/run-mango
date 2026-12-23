@@ -17,7 +17,7 @@ const laterYes = (channel: 'email' | 'sms', destinations: string, at: string) =>
 const known = `SELECT s.key i,a.contact_id contact,
     ${laterYes('email', "SELECT s.value->>'email' UNION SELECT b.email FROM contact_email_addresses b WHERE b.contact_id=a.contact_id", "s.value->>'at'")} yes_at,
     EXISTS(SELECT 1 FROM surviving_opt_outs o WHERE o.destination_hash=s.value->>'hash' AND o.channel='email' AND ${ownStopSql('o')}
-      AND NOT ${rejoinedSql("s.value->>'email'", 'o.occurred_at')}) stands,
+      AND o.occurred_at>=s.value->>'at' AND NOT ${rejoinedSql("s.value->>'email'", 'o.occurred_at')}) stands,
     EXISTS(SELECT 1 FROM surviving_opt_outs o WHERE o.destination_hash=s.value->>'hash' AND o.channel='email' AND o.reason='erasure-opt-out') erased
   FROM json_each(?1) s LEFT JOIN contact_email_addresses a ON a.email=s.value->>'email' ORDER BY s.key`;
 const phones = `SELECT c.value->>'at' at,p.phone_e164 phone,p.contact_id contact FROM json_each(?1) c JOIN contact_phones p ON p.contact_id=c.value->>'contact'
@@ -50,7 +50,8 @@ async function asStored(db: D1Database, stops: readonly Stop[]) {
 }
 
 /** Records what people said to another tool. A stop that already stands, a person who confirmed a subscription here
- * after it, and an erased person stay as they are. Everybody else gets no marketing from Mango any more, by email or text. */
+ * after it, and an erased person stay as they are. Everybody else gets no marketing from Mango any more, by email or text.
+ * Whoever said it again later may have said yes to another tool in between, so the later time is kept and handed on. */
 export async function takeStops(db: D1Database, salt: string, now: number, stops: readonly Stop[], commit: Commit) {
   const stored = await asStored(db, stops);
   const given: Given[] = await Promise.all(stops.map(async ({ email: spelled, at, said_to }) => {
