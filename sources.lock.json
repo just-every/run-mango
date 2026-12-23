@@ -3480,7 +3480,7 @@
       "executable": false
     },
     "src/core/features/agent-door/index.ts": {
-      "sha256": "e4c1b6f3627ba8fe25f016fcd6917a6e454722a4a7511690ef62797cba53409d",
+      "sha256": "3fb02c7690a0cd872357413e525e3df3250849cdef88a69a185584d5e9775c61",
       "executable": false
     },
     "src/core/features/agent-door/issue-audiences.ts": {
@@ -3632,7 +3632,7 @@
       "executable": false
     },
     "src/core/features/agent-door/subscriber-preference.ts": {
-      "sha256": "aac7bb57d245bbb5bbfc72bfaabed25b012ca8caff18cbc91651d6478ec7ed62",
+      "sha256": "effea8068a811722d7eb5847594579d1bb7c0bac7643a3da2c38b9b4b6b1dbe5",
       "executable": false
     },
     "src/core/features/agent-door/switch-on-replay.ts": {
@@ -4404,7 +4404,7 @@
       "executable": false
     },
     "src/core/features/audience/suppression-writer.ts": {
-      "sha256": "c5e132864bd50b1a57f9e8956e356f313d0d21d0e78b74e064476aebcb2fac2d",
+      "sha256": "4f78830412f0a4951a52d67cf87da72b7f5e31f007015c8092506c2c3a4f88f7",
       "executable": false
     },
     "src/core/features/audience/ui/agent-imports.tsx": {
@@ -11324,7 +11324,7 @@
       "executable": false
     },
     "tests/campaign-results/waiting-moves.ts": {
-      "sha256": "55bc61f812aa9e23953b3a23f164adf49e595883f948f9bfd46062c330b5b8ee",
+      "sha256": "64734ba5da2387ec773abb1ba03f535821264d2738fed3a1c92df3e4f4e054d2",
       "executable": false
     },
     "tests/campaign-results/week.config.js": {
