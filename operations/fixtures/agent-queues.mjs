@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { productionModules } from '@runeditrun/rer/production-modules';
 import { HOSTED_ORIGIN as origin } from '../../node_modules/@runeditrun/rer/cli/hosted-output.mjs';
 import { bootstrapOwner, ownerBindings, ownerClaim, ownerKeys, ownerSession } from '../../node_modules/@runeditrun/rer/cli/hosted-owner.mjs';
+import { businessOpenSession } from '../../node_modules/@runeditrun/rer/cli/hosted-business-open.mjs';
 import { verificationSponsors } from '../../node_modules/@runeditrun/rer/cli/agent-sponsors.mjs';
 import { createProtocol } from '../../src/vendor/base/agent-door/conformance/protocol.mjs';
 import { accessToken, seconds, signJws } from '../../src/vendor/base/agent-door/conformance/crypto.mjs';
@@ -40,6 +41,8 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
         const target = new URL(url.pathname + url.search, '${origin}');
         const forwarded = new Request(target, request);
         forwarded.headers.set('Host', target.host);
+        // Node's fetch writes its own Sec-Fetch-Mode over the one a browser sends with a form.
+        if (request.headers.get('Sec-Fetch-Dest') === 'document') forwarded.headers.set('Sec-Fetch-Mode', 'navigate');
         if (env.LOCAL_EDITOR && request.headers.get('Origin') === url.origin) forwarded.headers.set('Origin', target.origin);
         return env.APP.fetch(forwarded);
       } }`,
@@ -119,6 +122,24 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
   }
   const protocol = createProtocol({ fetch: request, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
     person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() });
+  // The claim shows only who holds the deployment. The owner decides after opening Mango from the Business.
+  // A build or a store from before signed Opens asks for none.
+  let opened = false;
+  async function openFromBusiness() {
+    if (opened || localPolicy) return;
+    const offered = await request(origin + '/auth/business-open', { method: 'HEAD' });
+    if (offered.headers.get('rer-business-open-signed') !== '1') return;
+    protocol.person.cookie = await businessOpenSession({ origin, preparation: async () => ({ database }),
+      navigate: (path, { headers, body }) => request(origin + '/' + path, { method: 'POST', body,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers, 'Sec-Fetch-Dest': 'document' } }),
+    }, { signer: protocol.signer, ownerId: sub });
+    opened = true;
+  }
+  await openFromBusiness();
+  async function restart() {
+    await worker.setOptions(options);
+    await openFromBusiness();
+  }
   const trust = { issuer, installationId, appOrigin: origin, publicKeys: { [kid]: await crypto.subtle.exportKey('jwk', pair.publicKey) } };
   // Move the Business, the agent and the Worker forward together. The Business keeps
   // renewing the policy it last sent, and the person signs in again.
@@ -149,7 +170,9 @@ export async function queueInstallation(t, { through = '9999', localPolicy = fal
   }
   const destinationHash = destination => createHash('sha256')
     .update(salt + ':' + destination).digest('hex');
-  return { protocol, localOrigin: (await worker.ready).origin, database, applySettings, mismatchedSettings, trust, migrate, returnTo, destinationHash, advance, restart: () => worker.setOptions(options), stop: () => applySettings(2, true) };
+  return { protocol, localOrigin: (await worker.ready).origin, database, applySettings, mismatchedSettings, trust, returnTo,
+    async migrate(limit) { await migrate(limit); await openFromBusiness(); },
+    claimed: cookie, destinationHash, advance, restart, stop: () => applySettings(2, true) };
 }
 
 // Change both the sponsor and the named reviewer. A sponsor can read an

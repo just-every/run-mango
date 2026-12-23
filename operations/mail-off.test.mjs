@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomBytes } from 'node:crypto';
 import { runtime } from './base-runtime.mjs';
+import { checkOwnKeys } from './fixtures/own-keys-journeys.mjs';
 import { ownerSigninDigest } from '../node_modules/@runeditrun/rer/modules/operator-auth/owner-signin-grant.mjs';
 
 // Mail off (MAIL_PROVIDER=none, rer's mail-off deploy): no sender or key, nothing sent, and the owner signs in
 // with the link `rer signin` writes into Base's oa_owner_signins. Only the network edge is fake: any mail request throws.
 const mailOff = { MAIL_PROVIDER: 'none', MAIL_PROVIDER_API_KEY: undefined, MAIL_AUTH_FROM: undefined, MAIL_WEBHOOK_SECRET: undefined, MAIL_WEBHOOK_ID: undefined };
 
-test('with mail off the sign-in email is refused and the owner signs in with the rer signin link or their owner key', async () => {
+test('with mail off the sign-in email is refused and the owner signs in with the rer signin link or their owner key', async t => {
+  await checkOwnKeys(t);
   const app = await runtime('unused', false, mailOff);
   try {
     const refused = await app.call('/auth/magic-link', { method: 'POST', form: true, body: { email: 'owner@example.test', returnTo: '/app' } });

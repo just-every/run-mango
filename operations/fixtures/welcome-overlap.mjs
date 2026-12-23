@@ -438,8 +438,7 @@ async function checkNamedReaders(t) {
   for (const id of members) await seed(id);
   await seed('pending', null);
   await populate(await database(), c, start, { offsets: [15000, 75000, 45000, 90000], members, past: 98 });
-  await migrate('0130');
-  await migrate('0131');
+  await migrate();
   const pairPath = path('unnamed').replace('preference-reference', 'welcome-reference');
   // Retired before publication. Even a manager with no selection cannot
   // issue a welcome pair or submit a well-formed pair from another read.
@@ -637,8 +636,7 @@ export async function checkWelcomeReturn(t, previous) {
   for (const id of readers) await seed(id);
   await populate(await database(), c, start, { offsets: [75000, 15000], settled: true });
   const preference = await pair(readers[0]);
-  await migrate('0130');
-  await migrate('0131');
+  await migrate();
   assert.equal((await read(preference)).preference.state, 'confirmed_subscription');
   const select = await delegate(c);
   const a = select(1);
