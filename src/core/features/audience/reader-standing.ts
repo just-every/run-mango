@@ -6,9 +6,9 @@ import { ownStopSql } from './public-resubscribe-policy';
 const deliveryReasons = ['hard', 'hard-bounce', 'three-consecutive-soft-bounces', 'import-cleaned-or-bounced'];
 const quoted = (values: string[]) => values.map(value => `'${value}'`).join(',');
 
-/** Everything a stop for this address can be recorded under: both spellings of an accented domain, and each in the brackets
- * a mail program writes, which an agent's stop kept before the door read them off. */
-export const stopSpellings = (email: string) => domainSpellings(email).flatMap(value => [value, `<${value}>`]);
+/** Everything this address can be held or stopped under: both spellings of an accented domain, and each in the brackets
+ * a mail program writes, which an earlier import or an agent's stop kept before Mango read them off. */
+export const stopSpellings = (email: string) => domainSpellings(email).flatMap(value => [value, `<${value}>`, `<mailto:${value}>`]);
 
 /** The person confirmed again in Mango after the restriction. An imported time never counts. */
 export const rejoinedSql = (destination: string, since: string) => `EXISTS(SELECT 1 FROM consent_evidence e

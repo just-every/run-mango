@@ -100,6 +100,12 @@ export async function answerReaders() {
     expect(absent.note).toContain('This does not say whether the address was on the list. Do not tell the reader it was; mango.subscribers.status can tell you.')
     expect(await act('stop_all', { email: stays, words, asked_at: '2020-01-01T00:00:00Z' })).toMatchObject({ status: 'newer_permission_kept' })
     expect((await status(stays)).subscription.state).toBe('subscribed')
+    // An earlier import can have saved the brackets with the address. The plain one still finds that reader.
+    const saved = '<bracketed@example.test>', then = Date.now() - 86400000
+    await db.batch([db.prepare("INSERT INTO contacts(id,email,display_name,email_status,sms_status,email_status_at,created_at,updated_at) VALUES('bracketed',?,'Bracketed','subscribed','non-subscribed',?2,?2,?2)").bind(saved, then),
+      db.prepare("INSERT INTO contact_email_addresses(id,contact_id,email,channel_status,channel_status_at,created_at,updated_at) VALUES('bracketed_email','bracketed',?,'subscribed',?2,?2,?2)").bind(saved, then)])
+    expect(await act('stop_all', { email: 'bracketed@example.test', words })).toMatchObject({ status: 'stopped', words_kept: true })
+    expect(await status('bracketed@example.test')).toMatchObject({ subscription: { state: 'stopped' }, said_stop: { how_far: 'everything' } })
     // The stop follows the person to a new address, and nobody mails it.
     const quiet = mails()
     expect(await act('move_address', { old_email: never, new_email: 'never.new@example.test', written_from: never, words })).toMatchObject({ status: 'stop_kept' })

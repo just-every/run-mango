@@ -25,7 +25,7 @@ export async function address(db: D1Database, value: unknown, field = 'email') {
   const plain = read(writtenAddress(value as string)), passed = read(value)
   // The answer names the field, never the value. Only the shape is refused, so it never says whether Mango knows the address.
   if (!plain || /[<>()[\]",;:\\]/.test(plain)) throw invalid(`Pass one valid email address in ${field}.`)
-  const spellings = [...new Set([...domainSpellings(plain), ...(passed ? [passed] : [])])]
+  const spellings = [...new Set([...domainSpellings(plain), ...(passed ? [passed] : []), ...stopSpellings(plain)])]
   const { results } = await db.prepare('SELECT email FROM contact_email_addresses WHERE email IN (SELECT value FROM json_each(?))').bind(JSON.stringify(spellings)).all<{ email: string }>()
   return spellings.find(email => results.some(row => row.email === email)) ?? plain
 }
