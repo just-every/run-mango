@@ -11,6 +11,7 @@ import { customerReasons, type CustomerReason } from '../flows/customer-reasons'
 import { summarize } from '../flows/customer-report'
 import { keyOf, knownTriggers, replyEvent, triggerKey, usualEvents, type CustomerRules } from '../flows/customer-triggers'
 import { checkWelcome } from '../flows/welcome-plan'
+import { messageText } from './card-text'
 import type { NewsletterDesk } from './newsletter-desk'
 import { flowWarning } from './sender-check'
 import { flowKind, redact, welcomeClasses } from './welcome-tools'
@@ -146,7 +147,7 @@ export async function customerPreview(work: NewsletterDesk, args: Record<string,
     provider: plan.provider ?? null, maximum_messages: plan.exposure, maximum_usd_cents: plan.amount,
     open_estimates: plan.opens.enabled, analytics_tags: plan.analytics.enabled, sender_name: redact(plan.sender.displayName),
     messages: plan.messages.map((message, index) => ({ position: index + 1, delay_hours: message.wait, hours_after_trigger: message.delay,
-      subject: redact(message.subject), preheader: redact(message.preheader), text: redact(message.text), links: message.links.length, blockers: nodes[index].blockers })),
+      subject: redact(message.subject), preheader: redact(message.preheader), text: redact(messageText(message)), links: message.links.length, blockers: nodes[index].blockers })),
     next: blockers.length ? 'Clear to_resolve first. Steps marked owner are the owner’s to do.' : 'Use mango.flows.activate with a new idempotency_key. Company policy decides.',
   }
 }
