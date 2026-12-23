@@ -313,7 +313,7 @@ export function createApp(
     // request pauses; only the separate authentication/transfer custody runs.
     if (environment.MANGO_RESTORE_MODE === '1'
       && !path.startsWith('/auth/') && !path.startsWith('/api/portability/')
-      && !['/health', '/api/operator', '/api/auth/magic-link'].includes(path)) {
+      && !['/health', '/api/operator', '/api/auth/magic-link', '/api/auth/signout'].includes(path)) {
       return context.json({ error: 'restore_in_progress' }, 503);
     }
     if(!path.startsWith('/api/')&&!path.startsWith('/auth/')&&!path.startsWith('/app')&&!['/health','/signin','/__dev/key'].includes(path)
@@ -367,7 +367,7 @@ export function createApp(
     context.header('Cache-Control','no-store');
     const required=requiredPermission(context.req.method,context.req.url);
     if(!hasPermission(operator.role,required))return context.json({error:'role_forbidden',requiredPermission:required},403);
-    if(!context.req.path.startsWith('/api/audience/bulk/')&&context.req.path!=='/api/audience/bulk'&&!context.req.path.startsWith('/api/audience/erasures/')&&!/^\/api\/contacts\/[^/]+$/.test(context.req.path)&&context.req.path!=='/api/operator'&&await initialReadOnce('pending-erasure', () => pendingErasure(environment.DB)))return context.json({error:'contact_erasure_in_progress'},503);
+    if(!context.req.path.startsWith('/api/audience/bulk/')&&context.req.path!=='/api/audience/bulk'&&!context.req.path.startsWith('/api/audience/erasures/')&&!/^\/api\/contacts\/[^/]+$/.test(context.req.path)&&!['/api/operator','/api/auth/signout'].includes(context.req.path)&&await initialReadOnce('pending-erasure', () => pendingErasure(environment.DB)))return context.json({error:'contact_erasure_in_progress'},503);
     await next();
     // Unmasked roles need no projection. Preserve their response bytes, including retained LayerDoc artifacts.
     const privacyRole = contactPrivacyRole(operator);
