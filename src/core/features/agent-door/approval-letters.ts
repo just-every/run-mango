@@ -67,5 +67,5 @@ export function letterPolicy(policy: string, letters: ShownLetters) {
     const { origin, pathname } = new URL(picture)
     return origin + pathname.replaceAll(';', '%3B').replaceAll(',', '%2C')
   }))
-  return `${policy.replace("img-src 'self'", ["img-src 'self'", ...pictures].join(' '))}; style-src-attr 'unsafe-inline'`
+  return `${policy.replace("img-src 'self'", allowed => [allowed, ...pictures].join(' '))}; style-src-attr 'unsafe-inline'`
 }
