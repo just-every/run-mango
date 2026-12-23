@@ -53,6 +53,10 @@ export function createSegmentFacts(db:D1Database) {
       for(const row of imported.results)clicked.add(row.id);
       return clicked;
     },
+    async segmentTopicsOff(contactId:string) {return (await this.segmentTopicsOffFor([contactId])).get(contactId)??[];},
+    async segmentTopicsOffFor(contactIds:string[]) {
+      return byContact((await db.prepare('SELECT contact_id,sender,topic FROM subscriber_topic_opt_outs WHERE contact_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(contactIds)).all<{contact_id:string;sender:string;topic:string}>()).results);
+    },
     async segmentPaid(contactId:string) {return (await this.segmentPaidFor([contactId])).has(contactId);},
     async segmentPaidFor(contactIds:string[]) {
       const rows=await db.prepare("SELECT DISTINCT contact_id id FROM paid_subscriptions WHERE contact_id IN (SELECT value FROM json_each(?)) AND state='active'").bind(JSON.stringify(contactIds)).all<{id:string}>();
