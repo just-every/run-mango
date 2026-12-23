@@ -1,6 +1,7 @@
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 import type { heldLandingPages } from '../audience/landing-pages/repository'
 import type { MailReadiness } from './mail-readiness'
+import type { websiteForm } from './signup-form'
 import type { zoneAnswer } from './time-zone'
 
 const why = {
@@ -20,7 +21,7 @@ const heldPages = (pages: Awaited<ReturnType<typeof heldLandingPages>>, agent: s
 }))
 
 export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadiness>, zone: ReturnType<typeof zoneAnswer>,
-  closed: () => ReturnType<typeof heldLandingPages>) => defineTool({
+  closed: () => ReturnType<typeof heldLandingPages>, form: () => ReturnType<typeof websiteForm>) => defineTool({
   name: 'mango.setup.status',
   title: 'What is set up, and what mail still needs',
   description: 'Start here on a new installation. mail says whether signup pages, signup confirmations and newsletters have what they need in settings. It never shows that mail was sent or delivered. '
@@ -28,7 +29,8 @@ export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadines
     + 'mail.sender_check says whether the sender check is in force, the exact moment it ends and how an owner renews it. Ask for the renewal before planning an issue past that moment. '
     + 'held_signup_pages lists published pages that visitors find closed right now, each with why and what brings it back. mail.signup_pages then reads held. '
     + 'before_first_signup is a decision to settle before sharing a signup page, or null. '
-    + 'newsletter_time_zone is the zone every newsletter local time is read in. If ask_owner is not null, settle it before proposing a send time.',
+    + 'newsletter_time_zone is the zone every newsletter local time is read in. If ask_owner is not null, settle it before proposing a send time. '
+    + 'website_form is the sign-up form for the company’s own website: its url, the exact embed_code to paste, allowed_sites, how_often and what to do next.',
   scope: 'setup:read',
   readOnly: true,
   classes: ['standard'],
@@ -42,8 +44,23 @@ export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadines
       mail: { type: 'object' },
       held_signup_pages: { type: 'array', items: { type: 'object' } },
       newsletter_time_zone: { type: 'object' },
+      website_form: {
+        type: 'object',
+        properties: {
+          url: { type: 'string' },
+          embed_code: { type: 'string' },
+          popup_code: { type: ['string', 'null'] },
+          allowed_sites: { type: 'array', items: { type: 'string' } },
+          how_often: { type: 'string' },
+          how_often_is_default: { type: 'boolean' },
+          consent_text: { type: 'string' },
+          next: { type: 'string' },
+        },
+        required: ['url', 'embed_code', 'popup_code', 'allowed_sites', 'how_often', 'how_often_is_default', 'consent_text', 'next'],
+        additionalProperties: false,
+      },
     },
-    required: ['ownerClaimed', 'senderProfileSaved', 'mail', 'held_signup_pages', 'newsletter_time_zone'],
+    required: ['ownerClaimed', 'senderProfileSaved', 'mail', 'held_signup_pages', 'newsletter_time_zone', 'website_form'],
     additionalProperties: false,
   },
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
@@ -53,7 +70,7 @@ export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadines
       EXISTS(SELECT 1 FROM sender_settings WHERE id='business') AS senderProfileSaved
     `).first<Record<string, number>>()
     const senderProfileSaved = state?.senderProfileSaved === 1
-    const [readiness, pages] = await Promise.all([mail(senderProfileSaved), closed()])
+    const [readiness, pages, website_form] = await Promise.all([mail(senderProfileSaved), closed(), form()])
     const held = heldPages(pages, agent.id)
     return { result: {
       ownerClaimed: state?.ownerClaimed === 1,
@@ -61,6 +78,7 @@ export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadines
       mail: held.length && readiness.signup_pages === 'ready' ? { ...readiness, signup_pages: 'held' } : readiness,
       held_signup_pages: held,
       newsletter_time_zone: zone,
+      website_form,
     } }
   },
 })

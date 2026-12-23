@@ -138,6 +138,7 @@ delegated path for an eligible issue.
 | --- | --- | --- | --- | --- |
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
 | `mango.settings.time_zone` | `settings:write` | Changes the newsletter time zone, moves no letter | standard | MGMT-001, CAMP-006, SURFACE-002 |
+| `mango.settings.signup_form` | `settings:write` | Allows a website to show the sign-up form and sets how often it says you write | standard | FORM-001, SURFACE-002 |
 | `mango.newsletter.report` | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.segments.preview` | `segments:read` | Inspect a managed segment or count a proposal | standard | SEG-001, SEG-002, AUD-002 |
@@ -906,6 +907,45 @@ With no mail provider connected, drafts, reviews and unpublished pages still
 work. No confirmation or newsletter can leave. The managed relay carries
 sign-in and confirmation mail only, so newsletters still need the owner's
 own SendGrid or Resend account.
+
+## Put the sign-up form on the company's website
+
+Mango hosts one sign-up form at `/subscribe`. A website shows it in a frame,
+and only a website the owner has allowed can. Call `mango.setup.status` with
+`setup:read`. Its `website_form` holds the form's `url`, the exact
+`embed_code`, `allowed_sites`, `how_often` and the `consent_text` a visitor
+agrees to. `next` says what is still to do. `popup_code` is null until the
+owner turns on the desktop popup and a site is allowed.
+
+Ask the owner for the website's address and how often they write. Then call
+`mango.settings.signup_form` with `settings:write`:
+
+```json
+{ "name": "mango.settings.signup_form",
+  "arguments": { "allow_sites": ["https://www.example.com"],
+    "how_often": "One letter a month", "idempotency_key": "site-1" } }
+```
+
+Name each site as `https://` and its host, without a path. `www.example.com`
+and `example.com` are two sites, so allow both if visitors reach both. The
+answer returns the same `website_form`. Paste its `embed_code` unchanged where
+the form belongs:
+
+```html
+<iframe src="https://news.example.com/subscribe" title="Subscribe to the newsletter" width="100%" height="960" style="border:0"></iframe>
+```
+
+Open the page and check that the form appears. On a site that is not allowed,
+and on a copy of the page opened from your own computer, the frame stays empty.
+If `mail.signup_confirmations` is not `configured`, settle that first, because
+nobody can confirm yet.
+
+A new `how_often` changes what visitors agree to. A form that was already open
+is refused once and asks the visitor to reload and agree again. People who
+signed up earlier keep the words they agreed to. To take a site off, pass it in
+`stop_allowing_sites` exactly as `allowed_sites` gives it. The bot check, kiosk,
+popup, guide and opt-in settings stay with the owner. The owner sees the same
+settings in **Audience → Hosted form and embed** and each change in Activity.
 
 ## Open a newsletter signup page
 

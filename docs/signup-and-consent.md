@@ -4,7 +4,15 @@ Mango hosts a public signup page for your newsletter and records evidence of eac
 
 ## The hosted signup page
 
-Your signup page lives at `/subscribe` on your deployment. In the app, open **Audience** and find **Hosted form and embed**. It shows the public form URL, an **Open hosted form** button, the exact consent text, and an iframe snippet you can copy with **Copy embed snippet** to place the form on your own website. Allow that website’s exact origin in the signup settings first. The persisted origin allowlist starts empty; another website cannot frame your signup page until you explicitly allow it. After upgrading from 0.1.0, add each existing embedding website under **Audience → Allowed embed origins** or its iframe will remain blocked. An origin includes its scheme, host and any non-default port, not a path or wildcard.
+Your signup page lives at `/subscribe` on your deployment. In the app, open **Audience** and find **Hosted form and embed**. It shows the public form URL, an **Open hosted form** button, the exact consent text, and an iframe snippet you can copy with **Copy embed snippet** to place the form on your own website. Allow that website’s exact origin in the signup settings first. The persisted origin allowlist starts empty; another website cannot frame your signup page until you explicitly allow it. After upgrading from 0.1.0, add each existing embedding website under **Audience → Allowed embed origins** or its iframe will remain blocked. An origin includes its scheme, host and any non-default port, not a path or wildcard. The snippet is one line of HTML, with your own deployment's address in `src`:
+
+```html
+<iframe src="https://news.example.com/subscribe" title="Subscribe to the newsletter" width="100%" height="960" style="border:0"></iframe>
+```
+
+The height shows the whole form on a narrow phone. Code you copied earlier with `height="560"` keeps working, but visitors scroll inside the frame to reach the button. Change it to 960 there.
+
+An agent can do this for you. It reads the snippet as `website_form` in `mango.setup.status`, and allows your website and sets the newsletter frequency with `mango.settings.signup_form`. See [Put the sign-up form on the company's website](agents.md#put-the-sign-up-form-on-the-companys-website).
 
 Two things must be in place first. Your sender identity must be fully saved in Settings; until it is, signup answers with an error and stores nothing. And the page shows how often you will write, taken from **Newsletter frequency** under **Signup-form settings** on the same Audience page (default "Occasional newsletters"). Changing it affects new requests only; people who already consented keep the exact wording they accepted.
 

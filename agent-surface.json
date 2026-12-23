@@ -29,6 +29,13 @@
       "clauses": ["MGMT-001", "CAMP-006", "SURFACE-002"]
     },
     {
+      "name": "mango.settings.signup_form",
+      "scope": "settings:write",
+      "readOnly": false,
+      "classes": ["standard"],
+      "clauses": ["FORM-001", "SURFACE-002"]
+    },
+    {
       "name": "mango.newsletter.report",
       "scope": "reports:read",
       "readOnly": true,
@@ -462,6 +469,12 @@
       "id": "set-time-zone",
       "tool": "mango.settings.time_zone",
       "args": { "time_zone": "Europe/Dublin" },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
+    },
+    {
+      "id": "allow-signup-site",
+      "tool": "mango.settings.signup_form",
+      "args": { "allow_sites": ["https://www.example.com"], "how_often": "One letter a month" },
       "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {

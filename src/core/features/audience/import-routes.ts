@@ -6,7 +6,7 @@ import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import {isMailchimpPreset,mailchimpLabels} from '../move-in/mailchimp-contacts';
 import {attestationsSchema} from '../move-in/incumbent-policy';
 import {readSignupRefusals} from './signup-refusals';
-import { loadSignupSettings, saveSignupSettings, signupSettingsSchema } from './signup-settings';
+import { loadSignupSettings, saveSignupSettings, signupEmbed, signupSettingsSchema } from './signup-settings';
 import { SenderAuthorityChanged } from '@/core/features/settings/sender-authority';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -57,7 +57,6 @@ export function createAudienceImportRoutes(platform: Platform) {
   });
   routes.get('/audience/signup',async context=>{
     const origin=platform.config.local===true?new URL(context.req.url).origin:platform.config.publicBaseUrl;
-    const url=new URL('/subscribe',origin).toString();
     const settings = await loadSignupSettings(platform);
     const description = await loadSignupDescription(platform, {includeGuide: true, settings});
     const guideUnavailable = Boolean(relaySubscribeSiteKey(platform));
@@ -67,14 +66,10 @@ export function createAudienceImportRoutes(platform: Platform) {
       guide,
       guideUnavailable,
       embedOrigins:settings.embedOrigins,
-      url,
-      embed:`<iframe src="${url}" title="Subscribe to the newsletter" width="100%" height="560" style="border:0"></iframe>`,
+      ...signupEmbed(settings,origin),
       popupDismissDays:settings.popupDismissDays ?? null,
       popupChallengeEnabled:settings.popupChallengeEnabled,
       challengeConfigured:Boolean(platform.config.signupTurnstile),
-      popupEmbed:settings.popupDismissDays != null && settings.embedOrigins.length
-        ? `<script async src="${new URL('/subscribe/popup.js', origin)}" crossorigin="anonymous" referrerpolicy="no-referrer"></script>`
-        : null,
     });
   });
   routes.put('/audience/signup',async context=>{

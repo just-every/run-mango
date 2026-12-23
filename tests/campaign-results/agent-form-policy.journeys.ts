@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { sender } from '../go-live/harness'
 import { error, fresh, independentSteps } from './agent-newsletter'
+import { signupFormOnWebsite } from './agent-signup-form'
 import { approval, automatic, campaign, formDesk, names, publication, reference, scopes } from './form-journey'
 
-test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and competing publication', async () => {
+test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and competing publication', async ({ page: website }) => {
   await campaign(async site => {
     const desk = await formDesk(site)
     const { create, review, tool, call, page } = desk
@@ -84,6 +85,7 @@ test('[SURFACE-002][SURFACE-005] exact approval, policy limits, stale copy and c
     expect((await review()).state).toBe('retired')
     expect((await page()).status).toBe(404)
     expect(error(await call('draft',{...create,...fresh()}))).toBe('approval_evidence_changed')
+    await signupFormOnWebsite(site,website)
   })
 })
 
