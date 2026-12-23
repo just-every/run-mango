@@ -2,6 +2,7 @@ import type { Platform } from '@/core/shared/platform'
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 import { welcomeReaderLimit } from '../audience/welcome-readers'
 import type { NewsletterDesk } from './newsletter-desk'
+import type { Release } from './approved-read'
 
 const instant = { type: 'string', format: 'date-time' }
 const optionalTime = { anyOf: [instant, { type: 'null' }] }
@@ -95,22 +96,8 @@ type Selector =
 /** All that an approved read about one reader leaves in the door's records: that its answer has to be collected. */
 const collect = { status: 'resume_required' }
 
-/** Puts the fresh evidence of an approved read into the answer the door let through. The door compares such a read with
- * what it stored at the yes, and it stores nothing about a reader. So the evidence travels beside it, for one request. */
-export async function withReaderEvidence(response: Response, evidence: Record<string, unknown> | undefined) {
-  if (!evidence || !response.headers.get('content-type')?.includes('application/json')) return response
-  const body = await response.clone().json<{ result?: { isError?: boolean; structuredContent?: Record<string, unknown>; content?: { type: string; text?: string }[] } }>()
-  const { result } = body
-  if (!result || result.isError || result.structuredContent?.status !== collect.status) return response
-  result.structuredContent = { ...result.structuredContent, ...evidence }
-  result.content = [{ type: 'text', text: JSON.stringify(result.structuredContent) }, ...(result.content ?? []).slice(1)]
-  const headers = new Headers(response.headers)
-  headers.delete('content-length')
-  return new Response(JSON.stringify(body), { status: response.status, headers })
-}
-
 export function subscriberEvidence(desk: () => NewsletterDesk, installation: Platform['agentInstallation'], key: keyof typeof reads,
-  retain: (scope: string, current: () => Promise<boolean>) => void, release: (evidence: Record<string, unknown>) => void) {
+  retain: (scope: string, current: () => Promise<boolean>) => void, release: Release) {
   const { name, title, description, scope, clauses, kind, note, summary, fields } = reads[key]
   const references = new WeakMap<object, Selector>()
   return defineTool({

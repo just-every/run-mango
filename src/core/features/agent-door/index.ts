@@ -33,7 +33,8 @@ import { issueReview } from './issue-review.ts'
 import { newsletterReport } from './newsletter-report.ts'
 import { manageSegment, segmentPreview } from './segments'
 import { contactTags } from './contact-tags'
-import { subscriberEvidence, withReaderEvidence } from './subscriber-preference'
+import { subscriberEvidence } from './subscriber-preference'
+import { withApprovedRead, type Release } from './approved-read'
 import { subscriberOptOut } from './subscriber-opt-out'
 import { readerDepartures } from './reader-departures'
 import { readerStatus, readerStops } from './reader-status'
@@ -92,9 +93,9 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
   const [zone, signup] = await Promise.all([newsletterTimeZone(env.DB), loadSignupSettings(platform)])
   let pendingRead: { scope: string; current: () => Promise<boolean> } | undefined
   const retain = (scope: string, current: () => Promise<boolean>) => { pendingRead = { scope, current } }
-  // The answer of an approved read about one reader. Request-local, and never in the door's records.
+  // What an approved read found. Request-local, and never in the door's records.
   let evidence: Record<string, unknown> | undefined
-  const release = (value: Record<string, unknown>) => { evidence = value }
+  const release: Release = value => { evidence = value }
   // What the sender check means for a call that waits for a person. Request-local, set while the call is classified.
   let held: string | undefined
   const hold: HeldNote = note => { held = note }
@@ -107,7 +108,7 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
       setupStatus(saved => mailReadiness(platform, saved), zoneAnswer(zone), () => heldLandingPages(platform.database.$client, platform.agentInstallation),
         () => websiteForm(platform, origin, signup), () => newsletterLinks(platform, signup.embedOrigins)), newsletterZoneChange(zone), signupFormChange(platform, origin, signup), newsletterReport(work), issueAudiences(work), segmentPreview(platform, work), manageSegment(platform), contactTags(platform),
       issueDraft(work, zone.timeZone), issueReview(work), issueSchedule(work, hold, zone.timeZone), issueSchedule(work, hold, zone.timeZone, true), issueCancel(work),
-      issueEligibility(work), issueComparison(work, retain), signupReport, issueDiscard,
+      issueEligibility(work), issueComparison(work, retain, release), signupReport, issueDiscard,
       subscriberEvidence(work, platform.agentInstallation, 'preference', retain, release),
       subscriberEvidence(work, platform.agentInstallation, 'confirmation', retain, release),
       subscriberEvidence(work, platform.agentInstallation, 'welcome', retain, release),
@@ -160,5 +161,5 @@ export async function agentResponse(request: Request, bindings: AppBindings, pla
   const shown = await approvalPicture(request, platform, async () => owner(await native.session(request)))
   if (shown) return shown
   const response = await createAgentDoor(options).handle(request)
-  return response && withApprovalDetail(request, await withHeldNote(await withReaderEvidence(response, evidence), held), platform)
+  return response && withApprovalDetail(request, await withHeldNote(await withApprovedRead(response, evidence), held), platform)
 }
