@@ -8,8 +8,8 @@ This documentation describes what Mango does today, including the parts that are
 
 1. **Collect.** Subscribers arrive through the hosted signup page at `/subscribe`, through a CSV import, or when you add them by hand with the permission they gave you. Mango records the consent evidence for each person. People who sign up confirm by email first unless an owner turns that off, and nobody receives a newsletter until their consent counts as confirmed. You can collect subscribers before, after or alongside writing. See [Signup and consent](./signup-and-consent.md) and [Importing contacts](./importing-contacts.md).
 2. **Write.** In the app, open Campaigns, choose New campaign, then Blank newsletter. You write a subject, a preheader and the message, and choose who should receive it. Saving a draft never sends anything. See [Write your first newsletter](./first-newsletter.md).
-3. **Approve.** You review the saved draft, read the approval checks, and approve it. Approval applies to that exact saved revision. See [Approval and sending](./approval-and-sending.md).
-4. **Schedule.** Each send in the draft has a local date and time in your newsletter's time zone and a send-by deadline. The **Approve & schedule** button approves the draft and schedules those sends in one step.
+3. **Schedule.** Each send in the draft has a local date and time in your newsletter's time zone and a send-by deadline.
+4. **Approve.** You review the saved draft and read the approval checks. The **Approve & schedule** button then approves that exact saved revision and schedules its sends in one step. See [Approval and sending](./approval-and-sending.md).
 5. **Deliver.** Mango hands each message to your mail provider and reports what the provider confirms back. See [Delivery reports](./delivery-reports.md).
 
 ## What approval-first means
