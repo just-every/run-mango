@@ -10,7 +10,9 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const stopped = ['unsubscribed', 'suppressed'];
 const wanted = ['contacts', 'contact_email_addresses', 'contact_phones', 'contact_merges', 'lifecycle_audit_entries',
   'audience_portable_hashes', 'surviving_opt_outs', 'reader_stops', 'contact_suppressions', 'subscriber_topic_opt_outs', 'subscriber_preferences',
-  'consent_attestations', 'commerce_privacy_controls', 'customer_reasons', 'integration_credentials'];
+  'consent_attestations', 'commerce_privacy_controls', 'customer_reasons', 'integration_credentials', 'agent_door_agents', 'contact_history'];
+/** Where a stop was said, when it was said to another tool of the company. Nothing else of anybody's history is read. */
+const saidElsewhere = row => row.id.startsWith('said-elsewhere:');
 
 /** Reads and authenticates a whole archive, keeping only the rows that say who left, stopped or was blocked. */
 async function decisions(path) {
@@ -18,7 +20,8 @@ async function decisions(path) {
   let manifest;
   for await (const record of archiveRecords(path)) {
     if (record.kind === 'manifest') manifest = record;
-    else if (record.kind === 'part') for (const item of record.items) if (item.kind === 'row') rows[item.table]?.push(item.row);
+    else if (record.kind === 'part') for (const item of record.items)
+      if (item.kind === 'row' && (item.table !== 'contact_history' || saidElsewhere(item.row))) rows[item.table]?.push(item.row);
   }
   return { manifest, rows };
 }
@@ -94,8 +97,33 @@ async function writeAll(db, statements) {
   for (let index = 0; index < statements.length; index += 50) await db.batch(statements.slice(index, index + 50));
 }
 
+/** Whoever told another tool to stop is kept with the address they did it for, so the company's tools can still be told.
+ * Mango may have met them, or their new address, only after the older backup. They come back stopped, with nothing else. */
+async function keepSaidElsewhere(db, salt, rows) {
+  const taken = new Set(rows.surviving_opt_outs.flatMap(row => row.channel === 'email' && row.reason === 'company-stop' ? [row.destination_hash] : []));
+  if (!taken.size) return;
+  const people = new Map(rows.contacts.map(row => [row.id, row]));
+  // A person's main address first, so that one stays their main address.
+  const addresses = rows.contact_email_addresses.toSorted((a, b) => (people.get(b.contact_id)?.email === b.email) - (people.get(a.contact_id)?.email === a.email));
+  const statements = [];
+  for (const row of addresses) {
+    const person = people.get(row.contact_id);
+    if (!person || !taken.has(await sha256(`${salt}:${row.email}`))) continue;
+    const status = row.channel_status === 'suppressed' ? 'suppressed' : 'unsubscribed';
+    statements.push(
+      db.prepare(`INSERT INTO contacts(id,email,display_name,email_status,sms_status,email_status_at,created_at,updated_at) SELECT ?1,?2,?3,?4,'non-subscribed',?5,?6,?7
+        WHERE NOT EXISTS(SELECT 1 FROM contact_email_addresses WHERE email=?2) ON CONFLICT DO NOTHING`)
+        .bind(person.id, row.email, person.display_name, status, row.channel_status_at, person.created_at, person.updated_at),
+      db.prepare(`INSERT INTO contact_email_addresses(id,contact_id,email,channel_status,channel_status_at,created_at,updated_at) SELECT ?1,?2,?3,?4,?5,?6,?7
+        WHERE EXISTS(SELECT 1 FROM contacts WHERE id=?2) ON CONFLICT DO NOTHING`)
+        .bind(row.id, person.id, row.email, status, row.channel_status_at, row.created_at, row.updated_at));
+  }
+  await writeAll(db, statements);
+}
+
 /** Everyone who stopped or was blocked by the later backup is stopped here too. Nobody becomes reachable again. */
-async function carryStops(db, rows) {
+async function carryStops(db, salt, rows) {
+  await keepSaidElsewhere(db, salt, rows);
   const { results } = await db.prepare('SELECT id FROM contacts').all();
   const present = new Set(results.map(row => row.id));
   const insert = async (table, values, conflict = '') => {
@@ -112,6 +140,9 @@ async function carryStops(db, rows) {
     ...await insert('surviving_opt_outs', rows.surviving_opt_outs),
     ...await insert('reader_stops', rows.reader_stops),
     ...await insert('contact_suppressions', rows.contact_suppressions.map(row => known(row) ? row : { ...row, contact_id: null })),
+    ...await insert('contact_history', rows.contact_history.filter(known)),
+    // An agent the owner stopped since stays stopped. Its key is in no backup.
+    ...await insert('agent_door_agents', rows.agent_door_agents.filter(row => row.revoked), 'ON CONFLICT(id) DO UPDATE SET revoked=1'),
     ...await insert('subscriber_topic_opt_outs', rows.subscriber_topic_opt_outs.filter(known)),
     ...await insert('subscriber_preferences', rows.subscriber_preferences.filter(known),
       `ON CONFLICT(contact_id) DO UPDATE SET email_interval_days=excluded.email_interval_days,paused_until=excluded.paused_until,
@@ -163,7 +194,7 @@ async function repeatDeletions(db, bucket, salt, deleted, report) {
 export async function applyLaterDecisions(db, bucket, salt, later, report) {
   let failed;
   try {
-    await carryStops(db, later.rows);
+    await carryStops(db, salt, later.rows);
     failed = await repeatDeletions(db, bucket, salt, later.deleted, report);
     // From here on this copy refuses every backup older than the later one, as the source did.
     const { epoch } = await db.prepare('SELECT epoch FROM rer_portability_state WHERE id=1').first();

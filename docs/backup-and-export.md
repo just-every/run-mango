@@ -100,6 +100,29 @@ rer import --input exports/old.jsonl --journal exports/later.jsonl --yes
 
 Mango restores the old archive, deletes everyone again whom the later archive no longer holds, and carries over its opt-outs, suppressions, stops, pauses, topic choices and revoked integration credentials. It never makes anyone reachable whom the old archive had stopped. Afterwards the copy refuses every archive older than the later one. The import refuses before it writes if the later archive comes from another installation, is not later, was made with other private settings, or lacks more contacts than it records deletions. It also refuses if, since the older archive, a permission was taken back, a reader changed address or a merged reader stopped. Restore the later archive alone then: `rer import --input exports/later.jsonl --yes`. If it cannot finish, it says so and names each contact that still has to be deleted by hand.
 
+### What a later backup keeps
+
+Every row below is about something that happened after the older backup was made.
+
+| What happened | With `--journal` |
+| --- | --- |
+| Unsubscribe link, preferences page, spam complaint | Kept, with its latest time |
+| Stop recorded by the owner, the team or an agent, "never write again" included | Kept, with its latest time and who recorded a "never write again" |
+| Stop said to another tool of the company or to its mail relay | Kept, with its latest time and where it was said. Somebody Mango did not know at the time of the older backup comes back with their address, stopped, so the other tools can still be told |
+| Stop by text message | Kept |
+| Hard bounce, failed mail, block by the company or an integration | Kept |
+| Topic turned off, pause, slower pace | Kept for everybody the older backup holds |
+| Somebody erased | Erased again |
+| Somebody who stopped before the older backup and signed up again since | Stays stopped. They can sign up again |
+| Integration credential revoked | Stays revoked |
+| Agent stopped at `/agents`, own key stopped or not | Stays stopped. No backup holds an own key, so make a new one for each agent that should work |
+| Reader changed address while subscribed | Refused |
+| Reader merged with another, who then stopped at one address, left a topic or paused | Refused |
+| Permission for a list, a customer reason or a shop permission taken back | Refused |
+| Somebody signed up | Not added |
+
+A refusal comes before anything is written and asks for the later backup alone.
+
 Upgrade 0044 raises every known source floor above its old accepted epoch, clears legacy row journals and invalidates all prior transfer jobs, parts and manifests. The first application request or native transfer finishes the idempotent retirement of dynamic snapshot/staging tables and unfinished transfer objects before proceeding. Restart a transfer using a fresh export after upgrade. Archives or supplied authority with a nonempty legacy row journal are explicitly refused before import staging; they cannot be used as recovery inputs for this version. Keep a current post-upgrade export with matching private settings. Surviving opt-out mappings remain sensitive personal data as described above; subscribed-contact erasure retains no address-derived mapping in the journal.
 
 Export again after deletion and retain the latest private authority with your recovery materials. Current exports omit erasure progress/receipt tables, authentication custody and temporary transfer snapshots; retained audit references contain no readable contact details. Ordinary export snapshots stay in D1 and are invalidated by erasure. Accumulated archives are cleared in bounded resumable pages; the erasure receipt remains pending until those copies and transfer metadata are removed. A previously downloaded archive or response already released to a reader cannot be recalled. Erasure removes matching stored object keys, metadata and readable literal payloads; it does not infer a person from arbitrary image pixels or encrypted binary data. These local guarantees do not certify hosted restoration or Cloudflare backup retention.
