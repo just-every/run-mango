@@ -118,7 +118,7 @@ An address in two files takes the most restrictive status, so an address that is
 
 ### HTML and merge tags
 
-All imported HTML is reduced to Mango's restricted email HTML. Document heads, scripts, styles, comments, forms, and unsupported tags and attributes are removed. Links without an HTTPS address lose the link but keep their text, and images without an HTTPS address and explicit width and height are removed. Each change is listed in Preview and on the record. Mailchimp merge tags such as `*|FNAME|*` and `*|UNSUB|*` (documented on its [merge tag cheat sheet](https://mailchimp.com/help/all-the-merge-tags-cheat-sheet/)) are left as written. Mango does not guess their meaning: a draft that still contains one fails the personalisation check, which blocks approval until you replace the tag with a Mango field or delete it.
+All imported HTML is reduced to Mango's restricted email HTML. Document heads, scripts, styles, comments, forms, and unsupported tags and attributes are removed. Links without an HTTPS address lose the link but keep their text, and images without an HTTPS address and explicit width and height are removed. Each change is listed in Preview and on the record. Four Mailchimp merge tags (documented on its [merge tag cheat sheet](https://mailchimp.com/help/all-the-merge-tags-cheat-sheet/)) become Mango fields: `*|FNAME|*` the contact's name, `*|UNSUB|*` the unsubscribe link, and `*|LIST:ADDRESS|*` and `*|LIST:ADDRESSLINE|*` your postal address. All others are left as written. Mango does not guess their meaning: a draft that still contains one fails the personalisation check, which blocks approval until you replace the tag with a Mango field or delete it.
 
 ### Reading the reconciliation report
 
