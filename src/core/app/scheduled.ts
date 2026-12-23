@@ -20,8 +20,9 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
   try {
     if(environment.MANGO_RESTORE_MODE==='1') {await observations.finish(runId,'blocked-restore');return;}
     const services=await runtime(environment);
-    await services.synchronizeIncumbent?.();
-    const outcome=await runLifecycleCron(controller,services);
+    // While the previous provider cannot be read, mail waits. The jobs below that send no campaign go on.
+    const unread=await (async()=>{await services.synchronizeIncumbent?.();})().then(()=>null,(error:unknown)=>({error}));
+    const outcome=unread?'failed':await runLifecycleCron(controller,services);
     if (outcome === 'completed') {
       const { platform } = services;
       const { recurrence } = createCampaignReuseService(platform);
@@ -37,6 +38,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     await withErasureWriteFence(environment.DB, async () => {
       if (!await pendingErasure(environment.DB)) await createReferralRewards(services.platform).deliverQueued();
     });
+    if(unread)throw unread.error;
     await observations.finish(runId,outcome);
   } catch(error) {
     await observations.finish(runId,'failed');
