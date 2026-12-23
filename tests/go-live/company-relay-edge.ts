@@ -13,9 +13,10 @@ export function companyRelay(subscribers: Map<string, string>, team = ['owner@ex
     now: Date.now(),
     /** Who said stop, with the time the relay heard it, or null where it has none. */
     optedOut: new Map<string, number | null>(),
-    /** An opt-out ends outside mail for good and every list until the person confirms that list again. Giving the same
-     * address twice is a new stop. */
+    /** An opt-out ends outside mail for good and every list until the person confirms that list again. The same or an
+     * earlier time changes nothing. */
     leave(email: string, at: number | null = relay.now) {
+      if (at !== null && (relay.optedOut.get(email) ?? -1) >= at) return;
       relay.optedOut.set(email, at);
       for (const key of subscribers.keys()) if (key.endsWith(`:${email}`)) subscribers.set(key, 'unsubscribed');
     },
@@ -24,7 +25,7 @@ export function companyRelay(subscribers: Map<string, string>, team = ['owner@ex
     /** Order matters: people's opt-outs must arrive before Mango's first send. */
     calls: [] as {path: string; body: Record<string, any>}[],
     /** Everyone Mango has given as stopped so far. */
-    given(): string[] { return relay.calls.filter(call => call.path.endsWith('opt-outs')).flatMap(call => call.body.emails); },
+    given(): string[] { return relay.calls.filter(call => call.path.endsWith('opt-outs')).flatMap(call => call.body.opt_outs.map((stop: {email: string}) => stop.email)); },
     /** After this many more new outside messages the relay answers 429 until it is lifted. The list has its own pace. */
     room: Infinity, retryAfter: 1800,
     /** The saved reply address is not one of the company's own. */
@@ -46,9 +47,10 @@ export function companyRelay(subscribers: Map<string, string>, team = ['owner@ex
     if (relay.stopped || request.headers.authorization !== 'Bearer managed-relay-test-key') return answer(response, 401, {code: 'managed_mail_key_invalid'});
     relay.calls.push({path, body});
     if (path === '/api/managed-mail/outside/opt-outs') {
-      if (!Array.isArray(body.emails) || !body.emails.length || body.emails.length > 1000) return answer(response, 400, {code: 'managed_mail_message_invalid'});
-      body.emails.forEach((email: string) => relay.leave(email));
-      return answer(response, 200, {opted_out: body.emails.length, invalid: []});
+      const stops = body.opt_outs as {email: string; at: string}[];
+      if (!Array.isArray(stops) || !stops.length || stops.length > 1000 || !stops.every(stop => stop.email && !Number.isNaN(Date.parse(stop.at)))) return answer(response, 400, {code: 'managed_mail_message_invalid'});
+      stops.forEach(stop => relay.leave(stop.email, Date.parse(stop.at)));
+      return answer(response, 200, {opted_out: stops.length, invalid: []});
     }
     if (path === '/api/managed-mail/outside/status') {
       const emails = body.emails ?? [], messageIds = body.messageIds ?? [];

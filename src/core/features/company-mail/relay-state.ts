@@ -31,7 +31,7 @@ export function createRelayState(database: Pick<Database, '$client'>, relay: Rel
       if (unread.length) await store.saveHashes(await Promise.all(unread.map(async row => ({ id: row.id, hash: await sha256(`${contactHashSalt}:${row.email}`) }))));
       const waiting = await store.optOutsToGive(emailsPerCall);
       if (waiting.length) {
-        await relay.giveOptOuts(waiting.map(row => row.email));
+        await relay.giveOptOuts(waiting);
         await store.settleOptOuts(waiting.map(row => row.id), Date.now());
       }
       if (unread.length === emailsPerCall || waiting.length === emailsPerCall) return false;

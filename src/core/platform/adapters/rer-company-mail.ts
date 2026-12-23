@@ -1,3 +1,4 @@
+import { stopAddress } from '@/core/features/company-stops/company-stops';
 import { relaySubscriberList, relaySubscriberStatus, type RelaySubscriberConfig } from './rer-subscribers';
 
 /** Newsletters and campaigns through RER's relay with a Business tool's key (platform mail-relay.md, "Mail to people
@@ -50,15 +51,19 @@ export function createRelayClient(config: RelaySubscriberConfig) {
     async outsideStatus(emails: string[] = [], messageIds: string[] = []): Promise<OutsideStatus> {
       const body = await call('outside/status', { ...(emails.length ? { emails } : {}), ...(messageIds.length ? { messageIds } : {}) });
       if (body.outside !== 'on' && body.outside !== 'off') throw new RelayCallError(200, undefined);
-      const asked = new Set(emails), sent = new Set(messageIds);
+      // The relay may answer with another spelling of an address, so both sides are read in the one all tools share.
+      const asked = new Map(emails.map(email => [stopAddress(email) ?? email, email])), sent = new Set(messageIds);
+      const ours = (email: unknown) => { const own = asked.get(stopAddress(email) ?? ''); return own === undefined ? [] : [own]; };
       return { outside: body.outside,
-        optedOut: Array.isArray(body.opted_out) ? body.opted_out.filter((email): email is string => asked.has(email as string)) : [],
-        optedOutAt: Object.fromEntries(Array.isArray(body.opt_outs) ? body.opt_outs.flatMap(item => asked.has(item?.email) && Number.isFinite(Date.parse(item.at)) ? [[item.email, Date.parse(item.at)]] : []) : []),
+        optedOut: Array.isArray(body.opted_out) ? body.opted_out.flatMap(ours) : [],
+        optedOutAt: Object.fromEntries(Array.isArray(body.opt_outs) ? body.opt_outs.flatMap(item => Number.isFinite(Date.parse(item?.at)) ? ours(item.email).map(email => [email, Date.parse(item.at)]) : []) : []),
         sends: Array.isArray(body.sends) ? body.sends.flatMap(item => sent.has(item?.sendId ?? item?.messageId) && outcomes.includes(item?.outcome)
           ? [{ messageId: (item.sendId ?? item.messageId) as string, outcome: item.outcome as RelayOutcome, ...(word(item.reason) ? { reason: word(item.reason) } : {}) }] : []) : [] };
     },
-    /** People who told Mango to stop. Works while the switch is off. */
-    async giveOptOuts(emails: string[]) { await call('outside/opt-outs', { emails }); },
+    /** People who told Mango to stop, and when, so a stop given late ends nothing they agreed to since. Works while the switch is off. */
+    async giveOptOuts(stops: Array<{ email: string; at: number }>) {
+      await call('outside/opt-outs', { opt_outs: stops.map(({ email, at }) => ({ email, at: new Date(at).toISOString() })) });
+    },
     /** An address the relay's list cannot hold (a +tag) is not a subscriber of it. */
     async subscriberState(email: string) {
       const answer = await relaySubscriberStatus(config, email);

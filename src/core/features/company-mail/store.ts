@@ -1,6 +1,6 @@
 import type { Database } from '@/core/platform/db/client';
 import type { CompanyMailRoute, OutsideStatus } from '@/core/platform/adapters/rer-company-mail';
-import { ownStopSql } from '@/core/features/audience/public-resubscribe-policy';
+import { standingStopSql } from '@/core/features/company-stops/said';
 
 export type SwitchState = { outside: 'on' | 'off'; checkedAt: number; askedAt: number | null };
 export type AddressState = { id: string; optOutCheckedAt: number | null; optOutSeenAt: number | null };
@@ -73,11 +73,10 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
     /** People who said stop themselves, and have not confirmed since. Any other block, a bounce or an owner's or another
      * system's reason, or one Mango cannot tell, holds here and is not given to the relay as their word. */
     async optOutsToGive(limit: number) {
-      return (await db.prepare(`SELECT a.id,a.email FROM contact_email_addresses a JOIN company_mail_addresses m ON m.address_id=a.id
-        WHERE ${stopped} AND EXISTS(SELECT 1 FROM surviving_opt_outs o WHERE o.destination_hash=m.destination_hash AND o.channel='email' AND ${ownStopSql('o')}
-          AND o.occurred_at>COALESCE(m.opt_out_settled_at,-1)
-          AND NOT EXISTS(SELECT 1 FROM consent_evidence e WHERE e.channel='email' AND e.destination=a.email AND e.confirmed_at>o.occurred_at)) LIMIT ?`)
-        .bind(limit).all<{ id: string; email: string }>()).results;
+      return (await db.prepare(`SELECT a.id,a.email,max(o.occurred_at) AS at FROM contact_email_addresses a JOIN company_mail_addresses m ON m.address_id=a.id
+        JOIN surviving_opt_outs o ON o.destination_hash=m.destination_hash
+        WHERE ${standingStopSql} AND o.occurred_at>COALESCE(m.opt_out_settled_at,-1) GROUP BY a.id LIMIT ?`)
+        .bind(limit).all<{ id: string; email: string; at: number }>()).results;
     },
     /** Both sides hold these opt-outs. */
     async settleOptOuts(ids: string[], now: number) {
