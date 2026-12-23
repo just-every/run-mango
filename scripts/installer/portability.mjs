@@ -50,6 +50,8 @@ async function run(direction,{root,path,journal,store,signal,operationToken,ackn
     const policy=portabilityPolicy({contactHashSalt:localContactHashSalt(vars),sessionSigningKey:vars.SESSION_SIGNING_KEY});
     const migrations=(admitted,runtime)=>restoreMigrations(proxy.env.DB,root,admitted,split,runtime);
     const manifest=direction==='import'?await archiveManifest(path):undefined;
+    // The engine can match such a backup with the migrations. Mango still asks the owner to acknowledge it.
+    if(manifest&&manifest.version===2&&manifest.schemaObjects===undefined&&acknowledgeUnverifiedSchemaObjects!==true)throw new PortabilityError('schema_mismatch:legacy_schema',409);
     const later=manifest&&journal?await laterDecisions(path,journal,policy):undefined;
     const admission=manifest?await admitFirstRunRows(proxy.env.DB,manifest,policy,migrations):{policy,migrations:()=>migrations(policy),settle:async()=>{}};
     let restored=false;
