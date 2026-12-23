@@ -173,7 +173,7 @@ export function NewsletterSubscribePage({ info, popupOrigin, landing, referral }
       const fieldErrors = mapFieldErrors(response.data.fields, ['email','phone','timeZone','displayName','consent']);
       if (fieldErrors.email || fieldErrors.consent) setProfileStep(false);
       setErrors(fieldErrors);
-      setError(response.status === 429 ? 'Too many signups right now. Please try again in a few minutes.' : response.data.detail?.trim() || response.data.error?.replaceAll('_', ' ') || 'The request could not be completed. Review the form and try again.');
+      setError(response.data.detail?.trim() || (response.status === 429 ? 'Too many signups right now. Please try again in a few minutes.' : response.data.error?.replaceAll('_', ' ')) || 'The request could not be completed. Review the form and try again.');
     } catch {
       setError('The request result could not be confirmed. Try again after checking your connection.');
     } finally {

@@ -51,6 +51,8 @@ export default async function verifySignupAudience({ request, origin, cookie, to
     const submitted = await http('/subscribe', 'POST', { email, consent: true, disclosure, formReceipt: receipt, 'cf-turnstile-response': randomUUID() })
     assert.equal(submitted.status, 202)
     await submitted.body?.cancel()
+    // The visitor has the answer before the confirmation leaves.
+    for (let wait = 0; wait < 200 && mail.read().length === prior; wait++) await new Promise(resolve => setTimeout(resolve, 50))
     assert.equal(mail.read().length, prior + 1)
     const path = mail.read().at(-1).text.match(/\/consent\/confirm\/[^\s]+/)?.[0]
     assert.ok(path)

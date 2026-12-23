@@ -52,7 +52,7 @@ export type AudienceDependencies = {
   moveLifecycleData(mergedContactId: string, survivorContactId: string): Promise<void>;
 };
 
-export type SubscriberCheck = { turnstileToken: string; remoteIp?: string };
+export type SubscriberCheck = { pass: string };
 
 export type ConsentCapture = {
   contact: { email?: string; phone?: string; displayName?: string };
@@ -68,7 +68,7 @@ export type ConsentCapture = {
   captureMethod: string;
   captureSource: string;
   captureIp?: string;
-  /** The visitor's signup-form check, for RER's relay subscriber route (MAIL_SUBSCRIBE_SITE_KEY). */
+  /** The pass RER's relay gave for the visitor's signup-form check (MAIL_SUBSCRIBE_SITE_KEY). Never logged or stored. */
   subscriberCheck?: SubscriberCheck;
   consentText: string;
   consentVersion: string;

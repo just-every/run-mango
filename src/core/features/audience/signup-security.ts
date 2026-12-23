@@ -96,9 +96,9 @@ export function relaySubscribeSiteKey(platform: Platform) {
   return platform.config.authMail?.subscribeSiteKey;
 }
 
-/** The token to hand to the relay unverified (a token verifies once, and the relay verifies it): undefined when the relay
- * is not used, null when it is and the form sent no usable token. */
-export function relaySubscriberCheck(platform: Platform, token: unknown, ip: string) {
+/** What the relay needs to check this visitor. Mango never verifies the token itself, because a token verifies once:
+ * undefined when the relay is not used, null when it is and the form sent no usable token. */
+export function relayVisitor(platform: Platform, token: unknown, ip: string) {
   if (!relaySubscribeSiteKey(platform)) return undefined;
   return typeof token === 'string' && token && token.length <= 2048 ? { turnstileToken: token, remoteIp: ip } : null;
 }

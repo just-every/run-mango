@@ -5,6 +5,8 @@ import { withErasureWriteFence } from './erasure/write-fence';
 import { pendingErasure } from './erasure/maintenance';
 import { recordConfirmationDeferral } from './confirmation-deferred';
 import { countSignupRefusal } from './signup-refusals';
+import { countUnfinishedSignups, unfinishedSignups } from './signup-admission';
+import { recordRelayConfirmationRequest } from './relay-confirmations';
 import { relaySubscribeSiteKey } from './signup-security';
 import type { createAudienceService } from './service';
 
@@ -16,6 +18,8 @@ const standsMs = 30 * 86_400_000;
 const interruptedMs = 120_000;
 // One Cron tick. Later rows wait for the next one.
 const tickMs = 45_000, rowsPerTick = 20;
+
+export const unsentAfterChange = 'The confirmation was not sent because the address, its permission or the form changed after the sign-up.';
 
 const claimed = "EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=audience_signup_requests.id||'_confirmation')";
 
@@ -38,6 +42,31 @@ export async function settleSignupFailure(db: D1Database, evidenceId: string, er
 type Audience = Pick<ReturnType<typeof createAudienceService>, 'resumeSignupConfirmation' | 'recordPublicSignupRefusal' | 'addressChanges'>;
 type Waiting = { id: string; email: string; method: string; created: number };
 
+/** A visitor has the answer before Mango settles the sign-up. Where the Worker stopped in between, this leaves the owner the
+ * trace the lost work could not: a counted sign-up that recorded nothing, or a relay request whose answer nobody read. The
+ * relay may have mailed that one, so it is never repeated and never called sent; the read-back below settles it. */
+async function traceInterruptedSignups(platform: Platform, audience: () => Promise<Audience>, now: number) {
+  const db = platform.database.$client, before = now - interruptedMs;
+  const lost = relaySubscribeSiteKey(platform) ? (await db.prepare(`SELECT e.id,e.destination email,e.capture_method method,r.created_at created,
+      EXISTS(SELECT 1 FROM contact_history a WHERE a.contact_id=e.contact_id AND a.kind='confirmation-relay-requested' AND a.id GLOB '*:'||e.id) answered
+    FROM audience_signup_requests r JOIN consent_evidence e ON e.id=r.id
+    WHERE r.status='sending' AND r.created_at<? AND e.channel='email' AND e.confirmation_required=1 AND e.confirmed_at IS NULL
+      AND EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=e.id||'_confirmation') LIMIT ?`).bind(before, rowsPerTick).all<Waiting & { answered: number }>()).results : [];
+  if (!lost.length && !await unfinishedSignups(db, now) || await pendingErasure(db)) return;
+  await withErasureWriteFence(db, async () => {
+    await countUnfinishedSignups(db, now);
+    const service = lost.length ? await audience() : undefined;
+    for (const row of lost) {
+      // The read-back row is written once the relay took the request, or by the settling that marks it failed first.
+      if (row.answered) { await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=? AND status='sending'").bind(row.id).run(); continue; }
+      await recordRelayConfirmationRequest(db, undefined, row.id, new Date(row.created));
+      await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=? AND status='sending'").bind(row.id).run();
+      await countSignupRefusal(db, row.method === 'kiosk' ? 'kiosk' : 'hosted', 'delivery-failed');
+      await service!.recordPublicSignupRefusal(row.email, 'Mango stopped before it read the relay\u2019s answer to the confirmation request; it reads the outcome back from the relay for 3 days.');
+    }
+  });
+}
+
 /** Sends the confirmations of sign-ups that met the sending pace, a provider hold or a restart. Every attempt
  * passes the same checks and once-only claim as the first one. With RER's relay they end unsent instead. */
 export async function resumeSignupConfirmations(platform: Platform, audience: () => Promise<Audience>) {
@@ -45,6 +74,7 @@ export async function resumeSignupConfirmations(platform: Platform, audience: ()
   if (await db.prepare("SELECT 1 FROM reader_address_changes WHERE state='confirm' LIMIT 1").first() && !await pendingErasure(db)) {
     await withErasureWriteFence(db, async () => (await audience()).addressChanges.maintain());
   }
+  await traceInterruptedSignups(platform, audience, started);
   const rows = (await db.prepare(`SELECT e.id,e.destination email,e.capture_method method,r.created_at created
     FROM consent_evidence e JOIN audience_signup_requests r ON r.id=e.id
     LEFT JOIN contact_history d ON d.id=e.id||'_confirmation:deferred'
@@ -69,7 +99,7 @@ export async function resumeSignupConfirmations(platform: Platform, audience: ()
     try {
       const sent = await service.resumeSignupConfirmation(row.id, platform.agentInstallation);
       if (sent) await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=? AND status<>'returned'").bind(row.id).run();
-      else await abandon(row, 'The confirmation was not sent because the address, its permission or the form changed after the sign-up.');
+      else await abandon(row, unsentAfterChange);
     } catch (error) {
       const outcome = await settleSignupFailure(db, row.id, error);
       if (outcome !== 'waiting' && outcome !== 'known') {

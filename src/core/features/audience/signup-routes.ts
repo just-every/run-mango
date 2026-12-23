@@ -5,9 +5,8 @@ import { loadNewsletterFirstContent } from './first-content';
 import {loadOptInMode} from './opt-in-modes';
 import {publicReplyAddress} from './public-contact';
 import {signupCapacity} from './signup-capacity';
-import {admitSignup,countAcknowledged,refundSignup,signupCapacityRefusal} from './signup-admission';
+import {admitSignup,afterAnswer,closeSignup,refundSignup,releaseSignup,reserveSignup,signupCapacityRefusal,type SignupReservation} from './signup-admission';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
-import { ProviderTransportError } from '@/core/shared/platform';
 import { smsSignupDescription } from '@/core/features/sms/signup';
 import { loadSignupSettings, popupAllowed } from './signup-settings';
 import { signupPopupScript } from './signup-popup-script';
@@ -16,8 +15,8 @@ import { recordSignupFormView, signupFormAttribution, signupFormEvent, signupFor
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { sha256, ulid } from '@/core/shared/ids';
-import { settleRelaySignupFailure, relayVisitorAnswer } from './relay-signup';
-import { settleSignupFailure } from './confirmation-resume';
+import { checkRelayVisitor, settleRelaySignupFailure } from './relay-signup';
+import { settleSignupFailure, unsentAfterChange } from './confirmation-resume';
 import type { Platform } from '@/core/shared/platform';
 import type { createAudienceService } from './service';
 import { senderIdentitySchema } from '@/core/features/settings/sender-validation';
@@ -27,7 +26,7 @@ import { campaignAssetKey, mediaPath } from '@/core/features/campaign-assets/lim
 import { landingPath, landingSlug, type LandingPage } from './landing-pages/model';
 import { findPublishedLandingPage, heldLandingPages } from './landing-pages/repository';
 import { downloadLandingFile, landingReadAllowed } from './landing-pages/public';
-import { signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relaySubscriberCheck, relayPlainAddress } from './signup-security';
+import { signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relayVisitor, relayPlainAddress } from './signup-security';
 import { activeSignupGuide } from './signup-guides';
 
 const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional(), referral: z.unknown().optional() });
@@ -219,14 +218,14 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     // names a known view, including kiosk, popup and landing modes.
     const formView = attribution ? attribution.view?.id : await signupFormViewId(db, receipt);
     const challenge = body && typeof body === 'object' && 'cf-turnstile-response' in body ? body['cf-turnstile-response'] : undefined;
-    // Mango verifies its own widget's token; RER's relay verifies its widget's token when it takes the confirmation.
-    const subscriberCheck=relaySubscriberCheck(platform,challenge,ip);
+    // Mango verifies its own widget's token; RER's relay verifies its widget's token below.
+    const visitor=relayVisitor(platform,challenge,ip);
     const challenged=Boolean(description.turnstileSiteKey)&&!relaySubscribeSiteKey(platform);
     if (!challenged) {
       const failed=await db.prepare("SELECT count FROM oa_limits WHERE key=? AND window=CAST(strftime('%s','now') AS INTEGER)/3600").bind(`signup-refused:${key}`).first<{count:number}>();
       if(failed&&failed.count>=capacity.levels.networkRefused)return rateLimited('network-rate-limit');
     }
-    if(subscriberCheck===null||(challenged&&!await verifySignupChallenge(platform,challenge,ip,db))){await badAttempt();return context.json({error:'verification_failed',detail:'Complete the verification and try again.'},400);}
+    if(visitor===null||(challenged&&!await verifySignupChallenge(platform,challenge,ip,db))){await badAttempt();return context.json({error:'verification_failed',detail:'Complete the verification and try again.'},400);}
     if (body && typeof body === 'object' && 'website' in body && body.website) {
       await badAttempt();
       if (formView !== undefined) await signupFormUse(db, formView).run();
@@ -240,67 +239,76 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     if (counted.length) await db.batch(counted);
     const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});
     if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
-    const email=parsed.data.email;
-    // RER's relay takes each address in one spelling; an alias would be refused after consent is recorded.
-    if(subscriberCheck&&!relayPlainAddress(email)){await badAttempt();return context.json({error:'invalid_signup',detail:'Use your plain email address, without a +tag or other alias.',fields:{email:['Use your plain email address.']}},400);}
-    const state=await service.publicSignupState(email);
+    const submitted=parsed.data,email=submitted.email;
+    // RER's relay takes each address in one spelling.
+    if(visitor&&!relayPlainAddress(email)){await badAttempt();return context.json({error:'invalid_signup',detail:'Use your plain email address, without a +tag or other alias.',fields:{email:['Use your plain email address.']}},400);}
+    const checked=visitor&&await checkRelayVisitor(platform,email,visitor);
+    if(checked?.refused){
+      const {status,error,detail,retryAfter,reason}=checked.refused;
+      if(status===400)await badAttempt();
+      if(reason)await refuse(reason);
+      if(retryAfter)context.header('Retry-After',String(retryAfter));
+      return context.json({error,detail},status);
+    }
+    const subscriberCheck=checked&&{pass:checked.pass};
     const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`);
-    const acknowledge=async()=>{await countAcknowledged(db,{destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});return success();};
-    if (state==='refused') {await refuse('existing-restriction');await service.recordPublicSignupRefusal(email,'Existing restriction prevents public confirmation.');return acknowledge();}
-    const networkWindow=(await db.prepare("SELECT CAST(strftime('%s','now') AS INTEGER)/3600 AS window").first<{window:number}>())!.window;
-    const lookupId=`signup_${await sha256(`${destinationHash}:${networkWindow}`)}`;
-    // After an hour, a request whose email certainly never went out no longer stands in for a new one. A waiting email always does.
-    // Nothing sends either of them through the relay, so there neither stands in at all.
-    const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND (${subscriberCheck?'':"r.created_at>CAST(strftime('%s','now') AS INTEGER)*1000-3600000 OR "}
-        (status NOT IN ('unsent','returned') AND (status NOT IN (${subscriberCheck?"'failed','deferred'":"'failed'"}) OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation')))) AND
-      (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000))
-      ORDER BY status='deferred' DESC LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
-    if(prior&&(state!=='resubscribe'||prior.status==='deferred'))return acknowledge();
-    const optIn = (page || popup) ? undefined : await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
-    const referral = state === 'new' && !page && !popup && !description.kioskEnabled
-      ? await signupReferral(db, parsed.data.referral ?? context.req.query('ref'), email) : undefined;
-    const confirmationRequired=state==='resubscribe'||optIn?.mode!=='single'||Boolean(referral || guide);
-    // A relay signup gets its own evidence: a request the relay refused must never stand in for the visitor's next one.
-    const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:subscriberCheck?`relay-signup_${ulid()}`:lookupId;
-    const reservation=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,oncePerHour:true,levels:capacity.levels});
-    if(reservation.kind==='duplicate')return acknowledge();
-    if(reservation.kind==='refused'){
-      if(reservation.reason==='daily-allowance'){await refuse('daily-allowance');await service.recordPublicSignupRefusal(email,'Daily confirmation allowance exhausted.');return acknowledge();}
-      return rateLimited(reservation.reason,reservation.retryAfter);
-    }
-    const now=reservation.now;
-    try {
-      const captureUrl = new URL(path, signupOrigin(platform,context.req.url));
-      if (popup) captureUrl.searchParams.set('popup', site);
-      const captured=await service.capturePublicSignup({ contact: { email, displayName: parsed.data.displayName }, channel: 'email',
-        brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
-        destinationJurisdiction: 'Not provided', captureMethod: page ? 'landing-page' : popup ? 'exit-intent-popup' : description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:captureUrl.toString(),
-        captureIp: ip, ...(subscriberCheck?{subscriberCheck}:{}), consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
-        confirmationRequired, referral, signupGuideId: guide?.id, optInPolicy:{mode:optIn,landingPage:page && {id:page.id,publishedAt:page.publishedAt,site:platform.agentInstallation}}, idempotencyKey: evidenceId }, new Date(now), attribution);
-      if(!captured){await refundSignup(db,evidenceId,now,reservation.counters);return success();}
-      await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=? AND status<>'returned'").bind(evidenceId).run();
-    } catch (error) {
-      if(!subscriberCheck) {
-        const outcome=await settleSignupFailure(db,evidenceId,error);
-        if(outcome==='waiting'||outcome==='known')return success();
-        await refuse('delivery-failed');
-        await service.recordPublicSignupRefusal(email,outcome==='unsent'?'The confirmation was refused and not sent. The reader can sign up again after an hour.'
-          :'Confirmation delivery could not be established; no automatic retry.');
-        return success();
-      }
-      await db.prepare("UPDATE audience_signup_requests SET status='failed' WHERE id=?").bind(evidenceId).run();
-      await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
-      await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');
-      await service.recordPublicSignupRefusal(email,error instanceof ProviderDeferredError?'Confirmation deferred before provider handoff.'
-        :error instanceof ProviderTransportError?'Confirmation delivery could not be established; no automatic retry.'
-        :'The relay\u2019s answer to the confirmation request was lost; Mango reads the outcome back from the relay for 3 days.');
-      const answer=relayVisitorAnswer(error);
-      if(answer?.retryAfter)context.header('Retry-After',String(answer.retryAfter));
-      if(answer?.status===400)await badAttempt();
-      if(answer)return context.json(answer.body,answer.status);
-      return success();
-    }
+    const reservation=await reserveSignup(db,{destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,levels:capacity.levels});
+    if(reservation.kind==='refused')return rateLimited(reservation.reason,reservation.retryAfter);
+    // Nothing above read Mango's list, and nothing below can change the answer or its time.
+    await afterAnswer(context,()=>settle(reservation));
     return success();
+
+    async function settle(reservation:SignupReservation) {
+      // The relay's own limits already counted this visitor, so Mango's shared pools keep the request too.
+      const acknowledge=()=>subscriberCheck?closeSignup(db,reservation):releaseSignup(db,reservation);
+      const state=await service.publicSignupState(email);
+      if (state==='refused') {await refuse('existing-restriction');await service.recordPublicSignupRefusal(email,'Existing restriction prevents public confirmation.');return acknowledge();}
+      const lookupId=`signup_${await sha256(`${destinationHash}:${Math.floor(reservation.now/3600000)}`)}`;
+      // After an hour, a request whose email certainly never went out no longer stands in for a new one. A waiting email always does.
+      // Nothing sends either of them through the relay, so there neither stands in at all.
+      const prior=await db.prepare(`SELECT status FROM audience_signup_requests r WHERE destination_hash=? AND (${subscriberCheck?'':"r.created_at>CAST(strftime('%s','now') AS INTEGER)*1000-3600000 OR "}
+          (status NOT IN ('unsent','returned') AND (status NOT IN (${subscriberCheck?"'failed','deferred'":"'failed'"}) OR EXISTS(SELECT 1 FROM consent_handoff_claims h WHERE h.id=r.id||'_confirmation')))) AND
+        (id=? OR EXISTS(SELECT 1 FROM consent_confirmations c WHERE c.consent_evidence_id=r.id AND c.confirmed_at IS NULL AND c.expires_at>CAST(strftime('%s','now') AS INTEGER)*1000))
+        ORDER BY status='deferred' DESC LIMIT 1`).bind(destinationHash,lookupId).first<{status:string}>();
+      if(prior&&(state!=='resubscribe'||prior.status==='deferred'))return acknowledge();
+      const optIn = (page || popup) ? undefined : await loadOptInMode(db,description.kioskEnabled?'kiosk':'hosted');
+      const referral = state === 'new' && !page && !popup && !description.kioskEnabled
+        ? await signupReferral(db, submitted.referral ?? context.req.query('ref'), email) : undefined;
+      const confirmationRequired=state==='resubscribe'||optIn?.mode!=='single'||Boolean(referral || guide);
+      // A relay signup gets its own evidence: a request the relay refused must never stand in for the visitor's next one.
+      const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:subscriberCheck?`relay-signup_${ulid()}`:lookupId;
+      const admitted=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,oncePerHour:true,levels:capacity.levels,reserved:reservation});
+      if(admitted.kind==='duplicate')return acknowledge();
+      if(admitted.kind==='refused'){await refuse(admitted.reason);await service.recordPublicSignupRefusal(email,'Daily confirmation allowance exhausted.');return acknowledge();}
+      const now=admitted.now;
+      try {
+        const captureUrl = new URL(path, signupOrigin(platform,context.req.url));
+        if (popup) captureUrl.searchParams.set('popup', site!);
+        const captured=await service.capturePublicSignup({ contact: { email, displayName: submitted.displayName }, channel: 'email',
+          brandOrLegalSender: description.sender, messageCategory: 'newsletter', frequencyDisclosure: description.frequencyDisclosure,
+          destinationJurisdiction: 'Not provided', captureMethod: page ? 'landing-page' : popup ? 'exit-intent-popup' : description.kioskEnabled?'kiosk':'hosted-signup-form', captureSource: description.kioskEnabled?`Kiosk: ${description.kioskDeviceLabel}`:captureUrl.toString(),
+          captureIp: ip, ...(subscriberCheck?{subscriberCheck}:{}), consentText: description.consentText, consentVersion: 'newsletter-signup-v1', occurredAt: new Date(now),
+          confirmationRequired, referral, signupGuideId: guide?.id, optInPolicy:{mode:optIn,landingPage:page && {id:page.id,publishedAt:page.publishedAt,site:platform.agentInstallation}}, idempotencyKey: evidenceId }, new Date(now), attribution);
+        if(!captured)return refundSignup(db,evidenceId,now,[...subscriberCheck?[]:reservation.pools,...admitted.counters]);
+        if(captured.evidence.confirmationRequired&&!captured.confirmation) {
+          await db.prepare("UPDATE audience_signup_requests SET status='unsent' WHERE id=? AND status='sending'").bind(evidenceId).run();
+          await refuse('delivery-failed');
+          return service.recordPublicSignupRefusal(email,unsentAfterChange);
+        }
+        await db.prepare("UPDATE audience_signup_requests SET status='sent' WHERE id=? AND status<>'returned'").bind(evidenceId).run();
+      } catch (error) {
+        if(!subscriberCheck) {
+          const outcome=await settleSignupFailure(db,evidenceId,error);
+          if(outcome==='waiting'||outcome==='known')return;
+          await refuse('delivery-failed');
+          return service.recordPublicSignupRefusal(email,outcome==='unsent'?'The confirmation was refused and not sent. The reader can sign up again after an hour.'
+            :'Confirmation delivery could not be established; no automatic retry.');
+        }
+        const became=await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+        await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');
+        await service.recordPublicSignupRefusal(email,became);
+      }
+    }
   }
   return routes;
 }

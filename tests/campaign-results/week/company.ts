@@ -76,7 +76,8 @@ export async function company() {
         ? (await read(page + '/info', { method: 'POST', body: JSON.stringify({ embedded: false, medium: 'social' }) })).receipt : undefined
       await read(page, { method: 'POST', body: JSON.stringify({ email, consent: true, disclosure: info.disclosure ?? info.info.disclosure,
         'cf-turnstile-response': crypto.randomUUID(), ...(formReceipt ? { formReceipt } : {}) }) })
-      expect(edge.sends.length, 'one confirmation for ' + email).toBe(before + 1)
+      // The visitor has the answer before the confirmation leaves.
+      await expect.poll(() => edge.sends.length, { message: 'one confirmation for ' + email, timeout: 10_000, intervals: [20] }).toBe(before + 1)
       if (confirm) expect(await press(plain(edge.sends.at(-1)).match(/https:\/\/\S+\/consent\/confirm\/\S+/)[0])).toBe(200)
     },
     /** Signed provider facts for many messages in one request, as SendGrid batches them. */

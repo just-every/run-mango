@@ -2,7 +2,7 @@ import { activityStatement } from '@/core/features/auth/activity-record';
 
 const hourMs = 3_600_000;
 
-export type SignupRefusalReason = 'network-rate-limit' | 'existing-restriction' | 'kiosk-allowance' | 'daily-allowance' | 'global-allowance' | 'delivery-deferred' | 'delivery-failed';
+export type SignupRefusalReason = 'network-rate-limit' | 'existing-restriction' | 'kiosk-allowance' | 'daily-allowance' | 'global-allowance' | 'delivery-deferred' | 'delivery-failed' | 'mail-service-busy' | 'mail-service-unavailable';
 const allowances = new Set<string>(['network-rate-limit','kiosk-allowance','global-allowance','daily-allowance']);
 export const isSignupAllowanceRefusal = (reason: string) => allowances.has(reason);
 

@@ -27,8 +27,8 @@ export type DeliveryRequest = {
   callbackUrl: string;
   /** The provider adds the postal address and unsubscribe link, so this content carries neither. */
   footer?: 'relay';
-  /** A visitor's signup-form check, handed to RER's relay subscriber route, which verifies the token itself. */
-  subscriberCheck?: { turnstileToken: string; remoteIp?: string };
+  /** The pass RER's relay gave for this visitor's own signup-form check. It is never logged, stored or sent to a browser. */
+  subscriberCheck?: { pass: string };
 };
 
 export type ProviderHealth = {reachable:boolean; code:string; observedAt:Date; evidence:string};
@@ -112,6 +112,8 @@ export interface SenderAdapter {
   probeHealth?(signal?: AbortSignal): Promise<ProviderHealth>;
   validateSender(sender: string, jurisdiction: string): Promise<SenderValidation>;
   inspectSender?(sender: string): Promise<SenderInspection>;
+  /** Whether a hold, an outage or a missing policy stops everything from this sender now. It asks nothing about a recipient. */
+  paused?(sender: string): Promise<boolean>;
   send(request: DeliveryRequest): Promise<ProviderHandoff>;
   reconcile(request: DeliveryRequest, state: { providerMessageId?: string; cursor?: string }): Promise<ProviderReconciliation>;
   verifyWebhook(request: Request): Promise<VerifiedWebhook>;

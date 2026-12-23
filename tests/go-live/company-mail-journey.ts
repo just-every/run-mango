@@ -1,5 +1,4 @@
 import {expect} from '@playwright/test';
-import {buildFixture} from '../support/build-fixture.mjs';
 import {consentEvidence} from '../move-in/support';
 import {providerEdge} from './edge';
 import {eventSigner} from './sendgrid-events';
@@ -10,10 +9,9 @@ const minute = 60_000, day = 86_400_000;
 const at = (name: string) => `${name}@example.test`;
 
 /** Newsletters as the company's own domain, on the built Worker, with a relay that keeps the published contract. */
-export async function companyMail() {
+export async function companyMail(builtWorker: string) {
   const edge = await providerEdge({companyMail: true}), relay = edge.company!;
-  const site = await installation(edge, eventSigner(), {managed: 'tool',
-    builtWorker: await buildFixture('go-live', './tests/go-live/worker.ts', true)});
+  const site = await installation(edge, eventSigner(), {managed: 'tool', builtWorker});
   try {
     const cookie = await site.open();
     await json(await site.call('/api/settings/sender', {method: 'PUT', cookie, body: sender}), 200);

@@ -127,7 +127,8 @@ test('the next week: Thursday\'s letter goes out once, late opt-outs hold, and o
     const waited = async () => waitForMailBudget(await site.database('DB'));
     await waited();
     const { disclosure } = await site.api('/subscribe/info'), { receipt } = await site.api('/subscribe/info', 'POST', { embedded: false, medium: 'social' });
-    await site.api('/subscribe', 'POST', { email: 'newcomer@example.test', consent: true, disclosure, formReceipt: receipt }); await confirm(/https:\/\/\S+\/consent\/confirm\/\S+/);
+    await site.api('/subscribe', 'POST', { email: 'newcomer@example.test', consent: true, disclosure, formReceipt: receipt });
+    await expect.poll(() => edge.sends.at(-1)!.to, { timeout: 10_000 }).toBe('newcomer@example.test'); await confirm(/https:\/\/\S+\/consent\/confirm\/\S+/);
     store.note('visitor', 'joins on the new form and confirms', true, '');
     await waited(); await tick();
     await expect.poll(() => marketing().map((send: any) => send.to), { timeout: 30_000 }).toEqual(['newcomer@example.test']);

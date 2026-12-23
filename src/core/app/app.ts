@@ -145,7 +145,7 @@ function audienceDependencies(
       },
     },
     confirmationDispatcher: {
-      async sendConfirmation(input: { channel: 'email' | 'sms'; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; newAddress?: boolean; subscriberCheck?: { turnstileToken: string; remoteIp?: string } }, authorizeHandoff: () => Promise<boolean>) {
+      async sendConfirmation(input: { channel: 'email' | 'sms'; destination: string; token: string; expiresAt: Date; contactId: string; consentId: string; newAddress?: boolean; subscriberCheck?: { pass: string } }, authorizeHandoff: () => Promise<boolean>) {
         if(input.channel==='sms'){await sendSmsConfirmation(platform,input);return true;}
         const identity = senderIdentitySchema.parse(await loadSenderSettings(platform));
         const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\"', '&quot;');

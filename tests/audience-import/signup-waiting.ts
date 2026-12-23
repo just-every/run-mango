@@ -63,8 +63,11 @@ export async function waitingConfirmations(h:Awaited<ReturnType<typeof native>>)
   const network=globalThis.fetch,asked:string[]=[],authMail={provider:'rer' as const,apiKey:'test-key',relayUrl:'https://relay.example.test',subscribeSiteKey:'relay-site-key'};
   globalThis.fetch=async(url,init)=>{
     if(new URL(url instanceof Request?url.url:String(url)).hostname!=='relay.example.test')return network(url,init);
+    const body=JSON.parse(String(init!.body));
+    if(String(url).endsWith('/check'))return Response.json({checked:true,check:`pass for ${body.email}`});
     if(!String(url).endsWith('/confirm'))return Response.json({state:'none'});
-    asked.push(JSON.parse(String(init!.body)).email);return Response.json({accepted:true},{status:202});
+    expect(body).toEqual({email:body.email,list:'newsletter',check:`pass for ${body.email}`});
+    asked.push(body.email);return Response.json({accepted:true},{status:202});
   };
   try {
     Object.assign(f.platform.config,{authMail});
@@ -79,5 +82,20 @@ export async function waitingConfirmations(h:Awaited<ReturnType<typeof native>>)
     expect(await statuses()).toEqual([`${stopped} unsent`,`${waiting} unsent`,`${waiting} sent`,`${unclear} failed`]);
     expect((await again(stopped)).status).toBe(202);expect((await again(unclear)).status).toBe(202);
     expect(asked).toEqual([waiting,stopped]);expect(held.map(email=>mails(f,email).length)).toEqual([0,0,0]);
+
+    // Work after the answer that fails before it recorded anything is counted for the owner two minutes later, once.
+    const failures=async()=>(await f.db.prepare("SELECT COALESCE(SUM(refusals),0) n FROM signup_refusal_hours WHERE reason='delivery-failed'").first<{n:number}>())!.n;
+    const answered=async()=>(await f.db.prepare("SELECT key FROM oa_limits WHERE key GLOB 'signup-answered:*'").all<{key:string}>()).results.map(row=>row.key);
+    const resume=()=>resumeSignupConfirmations(f.platform,async()=>f.services.audienceService);
+    const lost='waiting-lost@example.test',before=await failures();
+    expect(await answered()).toEqual([]);
+    await f.db.exec("CREATE TRIGGER lose_signup BEFORE INSERT ON audience_signup_requests BEGIN SELECT RAISE(ABORT,'synthetic loss'); END");
+    expect((await again(lost)).status).toBe(202);
+    await f.db.exec('DROP TRIGGER lose_signup');
+    expect(await answered()).toEqual([expect.stringMatching(/^signup-answered:hosted:[0-9A-Z]{26}$/)]);
+    await resume();expect(await failures()).toBe(before);
+    await f.db.exec("UPDATE oa_limits SET window=window-180 WHERE key GLOB 'signup-answered:*'");
+    await Promise.all([resume(),resume()]);await resume();
+    expect([await failures(),await answered(),asked]).toEqual([before+1,[],[waiting,stopped]]);
   } finally {globalThis.fetch=network;}
 }
