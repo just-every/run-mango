@@ -78,14 +78,36 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.45
+## Combined read checks on 0.5.46
 
-Use adjacent released .44 (`a9e3459d33e396a0e939b4f6c4f4b84e60dc9640`)
-for undo. Follow [recovery for v0.5.45](OPERATIONS.md#recovery-for-v0545).
+Use adjacent released .45 (`dbcc07156c8dc3a2ee8b362ef13b48afe538b890`)
+for undo. Follow [recovery for v0.5.46](OPERATIONS.md#recovery-for-v0546).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0133 unchanged. Migrations 0134 and 0136 are the
-only additions from .44 and are applied before the new Worker serves.
+migration ledgers through 0136 unchanged. Migrations 0140 to 0142 are the
+only additions from .45 and are applied before the new Worker serves.
+
+As an agent, answer one letter of each kind: stop, never again, pause until a
+date, a new address, fewer topics, "am I on the list" and "sign me up".
+Require that a stop answers the same for an address Mango knows and one it
+does not, that nobody moves or joins before the click in the right inbox, and
+that a reader who left gets `signup_url` and no mail. Require where the
+request came from on the owner's page and no words of the reader there.
+
+Preview an export with `mango.data.import_plan`, answer its consent questions
+as the owner and apply it. Require **Not sure** to keep people off the list,
+an opt-out to win over every other file and the owner's answers to be asked
+for once.
+
+Read `website_form` in `mango.setup.status`, allow one site, put the returned
+code on a page of that site and sign up there. Require the button to be in
+sight at a phone's width and a second site to be refused.
+
+Under a policy that names no `external` rule, schedule an issue as the agent
+and require it to wait. Give the lasting yes, schedule another and require one
+send of each. Take the yes back on `/agents` and require the next to wait.
+With a rule that names `external` and lets it, require no such wait. Then
+follow the [return to .45](OPERATIONS.md#reader-requests-and-isolated-return-to-v0545).
 
 With a Business tool's mail key, draft an issue as the agent while mail to
 customers is off and require one request for the owner and no send. Record
@@ -93,8 +115,9 @@ one address of each kind of stop and require that Run Edit Run is given only
 the people who said stop themselves. Lose one reply and require that the copy
 is never requested again and holds the reader for 24 hours, also from a
 customer flow message (played by hand, no saved check). Take a reader off the
-list as the agent. Move the invented Mailchimp company in. Then follow the
-[return to .44](OPERATIONS.md#company-mail-and-isolated-return-to-v0544).
+list as the agent. Move the invented Mailchimp company in. The
+[return to .44](OPERATIONS.md#company-mail-and-isolated-return-to-v0544)
+was the drill for the version that added company mail.
 
 With your own provider, let several people sign up inside the gap between two
 emails. Require the same answer for each, the first confirmation at once, the
@@ -125,17 +148,14 @@ revoked credential, agent or consent, and a refusal where the policy in force
 forbids the act. For an email issue also require that a late yes sends nothing
 when the issue was edited, its send window closed or a reader left meanwhile.
 The Node test below moves the clock on the built Worker, so nothing waits.
-Released .44 keeps these requests. The
+Released .45 keeps these requests. The
 [return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543)
 was the drill for the version that added them.
 
-The door and access revocation copies are recorded at Base `rer-v0.2.275`,
-commit `f3aeeb683874861ddaa0166e51dd2e4f1f1e34ed`. Only that release's change
-to requests waiting for a person was merged. `base-copies.json` lists each file
-that differs from it, with the commit it is compared against. Those
-differences are Mango's own wording and events or an older Base version, such
-as 0.2.273's dropping of held contents, which is not included. The installed
-rer stays 0.2.265 and its door conformance checks the built Worker.
+The whole agent door is recorded at Base commit
+`8a5c7310c9b7404551e078050b19ea5224831b74`, the door of rer 0.2.278.
+`base-copies.json` lists each file that differs from it. The installed rer is
+0.2.278 and its door conformance checks the built Worker.
 
 ```sh
 pnpm run build
@@ -153,7 +173,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Released .44 has customer flows. The
+Switch on calls no day near it clear. Released .45 has customer flows. The
 [return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
 was the drill for the version that added them.
 
@@ -315,7 +335,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0545) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0546) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
