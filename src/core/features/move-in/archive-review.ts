@@ -25,7 +25,7 @@ export type ArchiveSummary = {
   archive: { name: string; size: number; sha256: string; entries: number; folders: number };
   attestationSources?:Array<{id:string;sourceKey:string;sourceName:string;accepted:boolean;reason?:string}>;
   audience: AudienceFileSummary[]; content: ContentFileSummary[];
-  records: Array<Pick<ContentRecord, 'ordinal' | 'kind' | 'sourcePath' | 'sourceRow' | 'title' | 'subject' | 'sentAt' | 'removed' | 'flagged' | 'mergeTags' | 'figures'>>;
+  records: Array<Pick<ContentRecord, 'sourceCampaignId' | 'ordinal' | 'kind' | 'sourcePath' | 'sourceRow' | 'title' | 'subject' | 'sentAt' | 'removed' | 'flagged' | 'mergeTags' | 'figures'>>;
   engagement?: EngagementSummary; kept: KeptRaw[]; unmatchedContent: string[];
 };
 export type ArchiveReview = { summary: ArchiveSummary; fingerprint: string; consentDigest: string; entries: Array<{ entry: ArchiveEntry; part: ArchivePart }>;

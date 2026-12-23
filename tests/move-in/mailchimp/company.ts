@@ -181,7 +181,9 @@ export function exports(scale = 1) {
     raffle: csv([[...mergeColumns, ...systemColumns], ...everyone.filter(person => person.raffle).map(person => person.row)]),
     /** Manage my data with every box ticked, with reports left out, and with only emails and templates ticked. */
     full: () => zip([...account, { name: 'reports/granular_activity/opens_and_clicks.csv', data: csv(granular) }]),
-    withoutReports: () => zip(account), contentOnly: () => zip(content) };
+    withoutReports: () => zip(account), contentOnly: () => zip(content),
+    /** The same letters exported again later, each with one more click. */
+    laterContent: () => zip([{ name: 'emails/campaigns.csv', data: emailsCsv(sent.map(item => ({ ...item, clicks: item.clicks + 1 }))) }, ...content.slice(1)]) };
 }
 
 /** Write the files somewhere to look at: MAILCHIMP_FILES=/some/folder on the rehearsal. */
