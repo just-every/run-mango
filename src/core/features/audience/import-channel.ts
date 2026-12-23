@@ -28,11 +28,13 @@ export function applyImportedChannel(state: ImportState, snapshot: AudienceSnaps
   else if (existingOptOut && status !== 'suppressed') status='unsubscribed';
   const evidence = snapshot.tables.consent_evidence.filter(item=>item.channel===channel && item.destination===destination && (item.confirmed_at||(channel==='email'&&item.capture_method==='incumbent-held'&&snapshot.tables.incumbent_consent_links.some(link=>link.id===item.id&&state.activeAttestations.has(String(link.attestation_id))))));
   if (status==='subscribed' && !evidence.some(item=>[...(channel === 'sms' ? ['sms_program'] : []),'brand_or_legal_sender','message_category','frequency_disclosure','destination_jurisdiction','capture_method','capture_source','consent_text','consent_version','occurred_at'].every(key=>Boolean(item[key])))) status='non-subscribed';
+  // The status time says when the status last changed: a welcome series holds only while it stands, and
+  // a departure is dated by it. A list that names somebody again and changes no status leaves it alone.
+  if (!ledger && importedStatus!==status) contact[`${channel}_status_at`]=now;
   contact[`${channel}_status`]=status;
-  for (const address of addresses.filter(item=>item[addressKey]===destination)) address.channel_status=status;
-  if (!ledger) {
-    contact[`${channel}_status_at`]=now;
-    for (const address of addresses.filter(item=>item[addressKey]===destination)) {address.channel_status_at=now;address.updated_at=now;}
+  for (const address of addresses.filter(item=>item[addressKey]===destination)) {
+    if (!ledger) {if (address.channel_status!==status) address.channel_status_at=now;address.updated_at=now;}
+    address.channel_status=status;
   }
   if (['unsubscribed','suppressed'].includes(status)) {
     // A file row that unsubscribes or suppresses, and a row this import makes unsubscribed or

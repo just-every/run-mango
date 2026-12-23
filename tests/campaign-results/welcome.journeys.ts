@@ -4,6 +4,16 @@ import { error, fresh, newsletter } from './agent-newsletter'
 import { advance, control, enable, preview, report, save, start } from './welcome'
 import { trialAndWinBack } from './customer-flows'
 
+const subscriptionTimes = async (site, email) => (await site.database('DB')).prepare(`SELECT c.email_status status,c.email_status_at at,
+  a.channel_status address,a.channel_status_at addressAt FROM contacts c JOIN contact_email_addresses a ON a.contact_id=c.id WHERE a.email=?`).bind(email).first()
+async function importReader(site, preset, email, name = 'Named again') {
+  const {fingerprint} = await site.api('/api/audience/import-preview','POST',{files:[{name:preset+'.csv',preset,
+    csv:`Email Address,First Name\n${email},${name}\n`}]})
+  const {job} = await site.api('/api/audience/imports','POST',{fingerprint})
+  expect(job.state).toBe('completed')
+  return job
+}
+
 test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a cancelled customer each receive their saved messages once across restart and duplicate events',async () => {
   await test.step('a trial and a cancelled customer',trialAndWinBack)
   await newsletter(['existing@example.test'],async site=>{
@@ -58,6 +68,11 @@ test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a
     await site.tick()
     expect((await read()).steps).toMatchObject([{enrolled:1,accepted:1,delivered:1},{enrolled:1,queued:1,awaiting_prior:0}])
     expect(site.marketing()).toHaveLength(1)
+    // The owner imports a list that names this reader again, in the middle of the series.
+    const since = await subscriptionTimes(site,'new@example.test')
+    await importReader(site,'csv-subscribed','new@example.test')
+    expect(await subscriptionTimes(site,'new@example.test')).toEqual(since)
+    expect((await read()).steps).toMatchObject([{enrolled:1,accepted:1},{enrolled:1,queued:1,awaiting_prior:0}])
     // Advance only synthetic storage timestamps. The Worker must still
     // discover, authorize, lease, render, send and reconcile the second step.
     const db = await site.database('DB')
@@ -76,5 +91,17 @@ test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a
       costs:[{facts:2,priced_subtotal_micros:null,unpriced:2,uncertain:0}]})
     expect(site.marketing().map(send=>send.to==='new@example.test')).toEqual([true,true])
     expect(await control(site,revision_id,1)).toMatchObject({applied:true,state:'paused',version:2})
+    // An opt-out in a list is a change and takes its own time. Naming the reader once more keeps that time,
+    // and taking an import back leaves it too.
+    const joined = await subscriptionTimes(site,'existing@example.test')
+    await importReader(site,'csv-unsubscribed','existing@example.test')
+    const left = await subscriptionTimes(site,'existing@example.test')
+    expect(left).toMatchObject({status:'unsubscribed',address:'unsubscribed'})
+    expect(left.at).toBeGreaterThan(joined.at)
+    expect(left.addressAt).toBe(left.at)
+    const again = await importReader(site,'csv-unsubscribed','existing@example.test','A later list')
+    expect(await subscriptionTimes(site,'existing@example.test')).toEqual(left)
+    expect((await site.api('/api/audience/imports/'+again.id+'/undo','POST',{})).job.state).toBe('undone')
+    expect(await subscriptionTimes(site,'existing@example.test')).toEqual(left)
   })
 })
