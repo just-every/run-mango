@@ -215,7 +215,9 @@ confirming. Repeating a call changes nothing. If the reader signed up again
 and asks once more, the new request counts.
 
 The answer is the same whether or not Mango knew the address. An unknown
-address is still kept off later imports, as a hash. If company policy holds
+address is still kept off later imports, as a hash. So `opted_out` does not
+say whether the address was on the list. Do not tell the reader it was.
+`mango.subscribers.status` can tell you. If company policy holds
 the call, the owner sees the address on `/agents`. Email goes on until the
 owner says yes, so say that the request is urgent. A late yes also ends a
 sign-up the reader made meanwhile, and the page says so. Erasing the contact
@@ -283,10 +285,16 @@ counted by opaque id, so you know there is something left to look for.
 
 ### Please sign me up
 
+With `subscribers:read`, read `status` first. `said_stop` means this person
+left earlier. Mango mails them nothing, not even a confirmation, so do not
+call `signup`: the owner would be asked for something that cannot work. Send
+them the `signup_url` from `status`, because only they can join again.
+
 `signup` mails the ordinary confirmation and records where the request came
-from. The person is subscribed only after pressing the link. Tell them so.
-`said_stop` means they left earlier. Mango then mails nothing. Send them
-`signup_url`, because only they can join again. If the answer says
+from. The person is subscribed only after pressing the link. Tell them so. If
+the call waits for a person, `/agents` shows the address, how they asked and
+`came_from`. Without `subscribers:read` you learn of an earlier stop only from
+the answer, which then gives `signup_url` too. If an answer says
 `signup_page: blocked`, ask the owner first and send no link yet. With Run Edit Run as the only
 mail connection a confirmation needs the reader’s own check on that page, so
 the answer is `reader_must_use_form`.
@@ -324,12 +332,24 @@ on the public archive. The owner can then forward a copy by hand. An unclear out
 back later issues beyond the usual pause between two. `next_issue` says what
 would stop the next one and until when.
 
+`paid_access` says whether paid access is on. A plan that ends does not turn
+the paid topic off. If the topic is still on, the answer says so, and
+`set_preferences` turns it off. An issue for paid readers only leaves them out
+either way.
+
 ### Topics, pace and pause
 
 `set_preferences` offers what the reader’s own page offers. Less mail needs
 only their wish. More mail also needs `written_from` to be that address. It
 subscribes nobody and lifts no stop. Issues that go out during a pause are not
 sent later.
+
+For a pause pass one of two. `pause_days` is 30, 60 or 90 from now, and 0 ends
+a pause. `pause_until` is a date such as `2026-01-31`, at most 90 days ahead.
+Pass the first day the reader wants mail again. The pause ends when that day
+starts in the newsletter’s time zone, and it needs nobody to end it. The
+answer gives the exact moment in `paused_until`. `status` names the zone and
+the last day you can pass.
 
 ## Tag people in Mango
 

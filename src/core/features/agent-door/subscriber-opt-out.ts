@@ -53,6 +53,7 @@ export const subscriberOptOut = (desk: () => NewsletterDesk) => defineTool({
         reason: 'operator-recorded-opt-out', detail: `${asked[reason]}. Recorded by an agent.`, occurredAt: now, stableId: id })
     }
     return { result: { status: 'opted_out', channel: 'email',
-      note: 'Mango sends no marketing email to this address. Only the reader can join again, by signing up and confirming.' } }
+      note: 'Mango sends no marketing email to this address. Only the reader can join again, by signing up and confirming. '
+        + 'This does not say whether the address was on the list. Do not tell the reader it was; mango.subscribers.status can tell you.' } }
   },
 })

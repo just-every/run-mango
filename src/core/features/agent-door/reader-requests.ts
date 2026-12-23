@@ -8,11 +8,15 @@ import { admitSignup, refundSignup } from '../audience/signup-admission'
 import { signupCapacity } from '../audience/signup-capacity'
 import { loadSignupDescription } from '../audience/signup-routes'
 import { confirmationMail, signupPage } from '../audience/confirmation-mail'
+import { preferenceDay } from '../audience/preference-options'
+import { resolveRecurringLocalInstant } from '../lifecycle/schedule'
+import { readMoment } from '../sender-verification/check-end'
+import { newsletterTimeZone } from '../settings/newsletter-time-zone'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { invalid, standard } from './form-record'
 import { nativeBatch } from './native-batch'
 import type { NewsletterDesk } from './newsletter-desk'
-import { address, contactUrl, readerEmail, readerHash } from './reader-status'
+import { address, contactUrl, lastPauseDay, readerEmail, readerHash } from './reader-status'
 import { asked } from './subscriber-opt-out'
 
 type Asked = keyof typeof asked
@@ -89,20 +93,22 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
   name: 'mango.subscribers.signup',
   title: 'Start a sign-up a reader asked for',
   description: 'Use when somebody writes "please sign me up". Mango mails the address its ordinary confirmation. Nobody is subscribed until they press the link in it, so tell the reader to look for that mail. '
+    + 'With subscribers:read, read mango.subscribers.status first. If it shows said_stop, do not call this: Mango mails nobody who left, so an owner would be asked for nothing. Send the reader the signup_url that status gives. There they can join again themselves. '
     + 'Never use it for somebody who did not ask, for a list of addresses, or for a person who asks on behalf of another.',
   scope: 'subscribers:write',
   readOnly: false,
   classes: ['external'],
   clauses: ['FORM-001', 'FORM-004', 'CONT-008'],
   inputSchema: { type: 'object', properties: {
-    email: { ...readerEmail, description: 'The address that asked to be signed up.' }, how, words,
+    email: { ...readerEmail, description: 'The address that asked to be signed up. Not one whose status shows said_stop: that reader joins again at signup_url.' }, how, words,
     came_from: { type: 'string', minLength: 1, maxLength: 100, description: 'Where the request came from, for the consent record, such as "reply to the March issue" or "support inbox".' },
     name: { type: 'string', minLength: 1, maxLength: 200, description: 'The reader’s name, only if they gave it for this.' },
   }, required: ['email', 'how', 'words', 'came_from'], additionalProperties: false },
   outputSchema: { type: 'object' },
   classify: () => [{ class: 'external', facts: { measure: 1, counterparty: 'new' } }],
   summary: args => ({ target: { name: 'Mail a sign-up confirmation to', email: args.email as string },
-    items: [asked[args.how as Asked], 'The person is subscribed only after pressing the link in that mail'] }),
+    // A review keeps this summary after an erasure, with only addresses and names taken out. So the reader's own words stay off it.
+    items: [asked[args.how as Asked], `Came from: ${(args.came_from as string).trim()}`, 'The person is subscribed only after pressing the link in that mail'] }),
   async run(args, ctx) {
     const email = address(args.email), { audienceService } = desk().services, form = await signupPage(platform)
     const answer = (status: string, note: string, more = {}) => ({ result: { status, subscribed: status === 'already_subscribed', ...more, note } })
@@ -219,6 +225,16 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => de
   },
 })
 
+/** The moment the asked pause ends, or undefined when none was asked for. A date is a day on the newsletter's clock. */
+async function pauseEnd(args: Record<string, unknown>, db: D1Database, now: number) {
+  const day = args.pause_until as string | undefined, days = args.pause_days as number | undefined
+  if (day === undefined) return days === undefined ? undefined : now + days * preferenceDay
+  if (days !== undefined) throw invalid('Pass pause_days or pause_until, not both.')
+  const { timeZone } = await newsletterTimeZone(db), latest = lastPauseDay(now, timeZone), end = resolveRecurringLocalInstant(`${day}T00:00`, timeZone)
+  if (end === undefined || end <= now || day > latest) throw invalid(`Pass a real date in pause_until, after today and not after ${latest}, in the newsletter’s time zone ${timeZone}. Nothing was changed.`)
+  return end
+}
+
 export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform) => defineTool({
   name: 'mango.subscribers.set_preferences',
   title: 'Set a reader’s topics, pace or pause',
@@ -234,19 +250,22 @@ export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform
     topics_off: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 200 }, maxItems: 50, description: 'Topics the reader no longer wants.' },
     topics_on: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 200 }, maxItems: 50, description: 'Topics to turn on again.' },
     at_most_every_days: { type: 'integer', enum: [0, 7, 30], description: '7 or 30 where the company offers it. 0 means every issue.' },
-    pause_days: { type: 'integer', enum: [0, 30, 60, 90], description: 'Pause all mail for this long from now. 0 ends a pause.' },
+    pause_days: { type: 'integer', enum: [0, 30, 60, 90], description: 'Pause all mail for this long from now. 0 ends a pause. Pass this or pause_until, not both.' },
+    pause_until: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Pause all mail until this day, such as 2026-01-31. Mail can come again from the moment that day starts in the newsletter’s time zone, so pass the first day the reader wants mail. At most 90 days ahead. mango.subscribers.status names the zone and the last day.' },
   }, required: ['email', 'how', 'words'], additionalProperties: false },
   outputSchema: { type: 'object' },
   classify: standard,
-  summary: args => ({ target: { name: 'Change mail choices of', email: args.email as string }, items: [asked[args.how as Asked],
+  // Reading the end here refuses a date that cannot work before an owner is asked, and never refuses the replay of a finished call.
+  summary: async (args, ctx) => (await pauseEnd(args, ctx.db, ctx.now()), { target: { name: 'Change mail choices of', email: args.email as string }, items: [asked[args.how as Asked],
     ...(args.topics_off as string[] ?? []).map(topic => `Off: ${topic}`), ...(args.topics_on as string[] ?? []).map(topic => `On: ${topic}`),
     ...(args.at_most_every_days === undefined ? [] : [args.at_most_every_days ? `At most every ${args.at_most_every_days} days` : 'Every issue']),
-    ...(args.pause_days === undefined ? [] : [args.pause_days ? `Pause for ${args.pause_days} days` : 'End the pause'])].slice(0, 20) }),
+    ...(args.pause_days === undefined ? [] : [args.pause_days ? `Pause for ${args.pause_days} days` : 'End the pause']),
+    ...(args.pause_until === undefined ? [] : [`Pause until ${args.pause_until}, when that day starts`])].slice(0, 20) }),
   async run(args, ctx) {
     const email = address(args.email), { audienceService } = desk().services, now = ctx.now()
     const off = args.topics_off as string[] | undefined ?? [], on = args.topics_on as string[] | undefined ?? []
-    const pace = args.at_most_every_days as number | undefined, pause = args.pause_days as number | undefined
-    if (!off.length && !on.length && pace === undefined && pause === undefined) throw invalid('Pass at least one of topics_off, topics_on, at_most_every_days and pause_days.')
+    const pace = args.at_most_every_days as number | undefined, asksPause = await pauseEnd(args, ctx.db, now)
+    if (!off.length && !on.length && pace === undefined && asksPause === undefined) throw invalid('Pass at least one of topics_off, topics_on, at_most_every_days, pause_days and pause_until.')
     if (off.some(topic => on.includes(topic))) throw invalid('A topic is in both topics_off and topics_on.')
     const status = await ctx.db.prepare('SELECT c.id,c.email_status status FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id WHERE a.email=?').bind(email).first<{ id: string; status: string }>()
     if (!status || ['non-subscribed', 'pending'].includes(status.status)) return { result: { status: 'not_subscribed', changed: false,
@@ -259,17 +278,18 @@ export const readerPreferences = (desk: () => NewsletterDesk, platform: Platform
     if (unknown.length) return { result: { status: 'topic_not_offered', changed: false, topics: names, note: 'A topic you named is not one this reader confirmed. Nothing was changed. Use the names in topics.' } }
     if (pace && !page.settings.options.frequencies.some(value => value === pace)) return { result: { status: 'pace_not_offered', changed: false,
       offered: page.settings.options.frequencies, note: 'The company does not offer that pace. Nothing was changed.' } }
-    const paused = page.pausedUntil > now, end = pause === undefined ? page.pausedUntil : now + pause * 86_400_000
+    const paused = page.pausedUntil > now, end = asksPause ?? page.pausedUntil
     const more = on.some(topic => !page.topics.find(item => item.name === topic)!.checked) || (pace !== undefined && pace < page.frequency) || (paused && end < page.pausedUntil)
     if (more && (args.written_from === undefined || address(args.written_from, 'written_from') !== email)) return { result: { status: 'needs_the_readers_own_message', changed: false,
       note: 'This would send the reader more mail, so it needs a message from that very address in written_from. Nothing was changed. The reader can also use the preference link in any issue.' } }
     await authorize(ctx, 'contact.preferences-requested', status.id, { how: args.how, more_mail: more })
     const saved = await audienceService.preferences.apply(page, { action: 'save', revision: page.contact.revision, settingsRevision: page.settings.revision,
-      topics: Object.fromEntries([...off.map(topic => [topic, false]), ...on.map(topic => [topic, true])]), frequency: pace, pause: pause ?? -1, fields: {} }, new Date(now))
+      topics: Object.fromEntries([...off.map(topic => [topic, false]), ...on.map(topic => [topic, true])]), frequency: pace, pause: -1, pausedUntil: end > now ? end : 0, fields: {} }, new Date(now))
     if (saved.kind !== 'saved') return { result: { status: 'try_again', changed: false, note: 'The reader’s choices changed at the same moment. Nothing was changed. Read them again.' } }
     await keepWords(ctx, email, 'Mail choices.', args)
     const left = names.filter(topic => on.includes(topic) || (!off.includes(topic) && page.topics.find(item => item.name === topic)!.checked))
     return { result: { status: 'saved', changed: true, topics_on: left, at_most_every_days: (pace ?? page.frequency) || null, paused_until: end > now ? new Date(end).toISOString() : null,
-      note: left.length ? 'The reader’s choices are saved. They stay subscribed.' : 'Every topic is off, so no issue comes, but the reader is still subscribed. If they want to leave, use mango.subscribers.unsubscribe.' } }
+      note: (left.length ? 'The reader’s choices are saved. They stay subscribed.' : 'Every topic is off, so no issue comes, but the reader is still subscribed. If they want to leave, use mango.subscribers.unsubscribe.')
+        + (end > now ? ` The pause ends at ${readMoment(end, page.timeZone)}. Issues that go out before then are not sent later.` : '') } }
   },
 })

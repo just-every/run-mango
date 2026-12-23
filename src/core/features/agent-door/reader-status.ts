@@ -8,6 +8,9 @@ import { dispositionLabel } from '../campaigns/ui/result-copy'
 import { flowMessage } from '../lifecycle/flow-revisions'
 import { marketingHistory, marketingHistorySql, unresolvedHandoff, type MarketingHistoryRow } from '../lifecycle/marketing-history'
 import { marketingFrequencyWindowMs } from '../lifecycle/policies'
+import { signupPage } from '../audience/confirmation-mail'
+import { preferenceDay } from '../audience/preference-options'
+import { localScheduleTime } from '../lifecycle/schedule'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { invalid } from './form-record'
 import type { NewsletterDesk } from './newsletter-desk'
@@ -23,6 +26,9 @@ export function address(value: unknown, field = 'email') {
 }
 export const readerHash = (platform: Platform, email: string) => sha256(`${platform.config.contactHashSalt}:${email}`)
 export const contactUrl = (platform: Platform, id: string) => `${platform.config.publicBaseUrl.origin}/app/audience/${id}`
+
+/** The longest pause is the one the reader's own page offers. */
+export const lastPauseDay = (now: number, timeZone: string) => localScheduleTime(new Date(now + 90 * preferenceDay), timeZone).slice(0, 10)
 
 type Step = {
   campaign_id: string; title: string; scheduled_at: number; disposition: string | null; reason: string | null; error: string | null; unclear: number | null
@@ -73,21 +79,24 @@ async function lastIssues(db: D1Database, contactId: string, joined: number | nu
     read_online: row.online ? `${origin}/archive/${row.online}` : null }))
 }
 
-async function paidAccess(db: D1Database, contactId: string) {
+async function paidAccess(db: D1Database, contactId: string, topicsOn: string[]) {
   const [offered, plans] = await db.batch<Record<string, string | number | null>>([
-    db.prepare('SELECT 1 yes FROM paid_tier WHERE id=1'),
+    db.prepare('SELECT paid_topic topic,free_topic free FROM paid_tier WHERE id=1'),
     db.prepare(`SELECT p.state,p.stripe_status status,p.state_at,json_extract(s.payload,'$.eventType') event FROM paid_subscriptions p
       LEFT JOIN source_records s ON s.provider='stripe' AND s.provider_source_id=p.state_event_id WHERE p.contact_id=?
       ORDER BY p.state='active' DESC,p.state='payment-failed' DESC,p.state_at DESC LIMIT 1`).bind(contactId),
   ])
-  const [plan] = plans.results
-  if (!plan) return offered.results.length
-    ? { state: 'none_recorded', since: null, says: 'Mango has no paid plan for this reader. One paid with another address would not show here.' }
+  const [plan] = plans.results, tier = offered.results[0]
+  // Payment and topic choice are separate: a plan that ends never turns the topic off.
+  const stillOn = tier && tier.topic !== tier.free && topicsOn.includes(tier.topic as string)
+    ? ` The paid topic “${tier.topic}” is still on for this reader. mango.subscribers.set_preferences turns it off.` : ''
+  if (!plan) return tier
+    ? { state: 'none_recorded', since: null, says: `Mango has no paid plan for this reader. One paid with another address would not show here.${stillOn}` }
     : { state: 'not_offered', since: null, says: 'This newsletter has no paid plan in Mango.' }
   const state = plan.state === 'active' ? 'active' : plan.state === 'canceled' ? 'ended'
     : plan.status !== 'unverified' && plan.event === 'invoice.payment_failed' ? 'payment_failed' : 'unconfirmed'
   return { state, since: iso(plan.state_at as number), says: { active: 'Paid access is on.', ended: 'The paid plan has ended.',
-    payment_failed: 'The last payment failed, so paid access is off.', unconfirmed: 'Mango could not confirm the plan with the payment provider, so paid access is off.' }[state] }
+    payment_failed: 'The last payment failed, so paid access is off.', unconfirmed: 'Mango could not confirm the plan with the payment provider, so paid access is off.' }[state] + (state === 'active' ? '' : stillOn) }
 }
 
 async function standing(desk: NewsletterDesk, platform: Platform, email: string, now: number) {
@@ -110,7 +119,9 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
       ? 'Mango erased an earlier record of this person and keeps mail to the address off. That is not a stop the reader asked for here.'
       : 'The company or its mail provider blocked this address. Only the owner can look into it.' } : null,
   }
-  if (!found) return { on_list: false, ...problems, note: said_stop ? 'Mango has no reader at this address, and its stop stands.'
+  // Only the reader can undo their stop, so the page where they do it comes with it.
+  const joinAgain = said_stop ? await signupPage(platform) : {}
+  if (!found) return { on_list: false, ...problems, ...joinAgain, note: said_stop ? 'Mango has no reader at this address, and its stop stands.'
     : 'Mango has no reader at this address. The reader may have used another one. Ask them which address the newsletter goes to.' }
 
   const consent = await db.prepare(`SELECT max(e.confirmed_at) last,max(CASE WHEN e.brand_or_legal_sender=?2 THEN COALESCE(e.confirmed_at,l.evidence_at) END) this_sender,
@@ -140,7 +151,8 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
     subscription: { state, since: iso(receiving || said_stop ? found.at ?? found.contact_at : found.at),
       permission: consent!.last ? 'confirmed' : consent!.carried ? 'carried_over_from_an_earlier_tool' : 'none', confirmed_at: iso(consent!.last) },
     ...problems,
-    paid_access: await paidAccess(db, found.id),
+    ...joinAgain,
+    paid_access: await paidAccess(db, found.id, page.kind === 'ready' ? page.topics.filter(topic => topic.checked).map(topic => topic.name) : []),
     last_issues: await lastIssues(db, found.id, consent!.last, platform.config.publicBaseUrl.origin, now),
     next_issue: reason === null ? { would_be_sent: true, says: 'Nothing recorded about this reader stops the next issue. Its own audience still decides.' }
       : { would_be_sent: false, reason, until: iso(until),
@@ -149,7 +161,7 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
               ? `${waits[reason]} The last issue had an unclear outcome and counts as received for that time only.` : waits[reason] ?? 'Mango would leave this reader out.' },
     choices: page.kind === 'ready' ? { topics: page.topics.map(topic => ({ topic: topic.name, on: topic.checked })),
       at_most_every_days: page.frequency || null, paused_until: page.pausedUntil > now ? iso(page.pausedUntil) : null,
-      offered: { at_most_every_days: page.settings.options.frequencies, pause_days: [30, 60, 90] } } : null,
+      offered: { at_most_every_days: page.settings.options.frequencies, pause_days: [30, 60, 90], pause_until: { latest: lastPauseDay(now, page.timeZone), time_zone: page.timeZone } } } : null,
     address_change: change ? { state: change.state === 'owner' ? 'waiting_for_owner' : change.state === 'confirm' ? change.confirmation ?? 'confirmation_not_sent' : change.state,
       asked_at: iso(change.requested_at) } : null,
     contact_url: contactUrl(platform, found.id),
@@ -162,6 +174,7 @@ export const readerStatus = (desk: () => NewsletterDesk, platform: Platform) => 
   description: 'Answer a reader who asks "why do I still get this?" or "why did my issue not come?". Pass the address they wrote about. '
     + 'Says whether that address is subscribed and since when, whether paid access is on, what became of the last five issues, what stops the next one and until when, and the choices the reader has. '
     + 'said_stop, mail_failed, blocked and a missing permission are four different things. Never report one as another. An unclear or unknown outcome stays unknown. '
+    + 'With said_stop comes signup_url: if that reader asks to join again, send them this page. '
     + 'A missed issue is never sent twice. When read_online is set, give the reader that page. The answer holds no address.',
   scope: 'subscribers:read',
   readOnly: true,
