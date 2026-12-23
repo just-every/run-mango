@@ -8,7 +8,8 @@ import { installationDormancyPolicy } from '../audience/dormancy-policy'
 import { outsideLoad, removeLoad } from '../switch-on/loads'
 import { instant, maxOutsideRows, OutsideFileRefused, readOutsideRows } from '../switch-on/outside-rows'
 import { firstConfirmations, removeProposal, saveNeeds, saveProposal, type Proposal } from '../switch-on/proposals'
-import { nearMs, switchOnReport } from '../switch-on/report'
+import { besideDay, switchOnReport } from '../switch-on/report'
+import { oldestDays, replay } from './switch-on-replay'
 
 const refused = (field: string, reason: string) => new ToolRefusal('invalid_arguments', reason, { field, reason })
 const standard = () => [{ class: 'standard' as const, facts: { measure: 1 } }]
@@ -185,28 +186,46 @@ const collision = ({ state, atMost, near, plan, reasons }: AgentCollision) => ({
     first_sent_at: iso(row.first), last_sent_at: iso(row.last), sent: row.sent, result_unknown: row.unknown })),
 })
 
-export const switchOnRead = defineTool({
+/** The period the caller names. Without an end, messages recorded for later are listed too. */
+function period(args: Record<string, unknown>, now: number): { from: number; to?: number } {
+  if (args.from === undefined && args.to === undefined) return { from: now - (args.days as number | undefined ?? 30) * 86_400_000 }
+  if (args.days !== undefined) throw refused('days', 'Pass days, or from and to.')
+  if (args.from === undefined) throw refused('from', 'Pass from with to.')
+  const from = time(args, 'from'), to = args.to === undefined ? now : time(args, 'to')
+  if (from < now - oldestDays * 86_400_000) throw refused('from', `The comparison goes back ${oldestDays} days. Pass a later from.`)
+  if (from >= Math.min(to, now)) throw refused('from', 'from must be in the past and earlier than to.')
+  return to < now ? { from, to } : { from }
+}
+
+export const switchOnRead = (desk: () => NewsletterDesk) => defineTool({
   name: 'mango.switchon.read',
-  title: 'Read the switch-on comparison',
-  description: 'Read back your proposals beside what went out: your scripts’ loaded messages, Mango’s own sends, and bad rows. near lists messages that went out within a day of each proposal. '
+  title: 'Read the switch-on comparison: what would have happened if Mango had done this',
+  description: 'Answers “What would have happened last month if Mango had done this?” for a period you name with from and to, or days. It changes nothing and reaches nobody. Tell the owner headline, then measures (old is what really went out, new is Mango, better is null unless the records show it), the worst examples, everything in not_compared, and url, where the owner sees every case. '
+    + 'unknown is never zero and never clear. It holds only what you recorded with mango.switchon.record and loaded with mango.switchon.load (both need campaigns:write), so if headline says nothing is recorded, record first and read again. '
+    + 'The rest reads back your proposals beside what went out: your scripts’ loaded messages, Mango’s own sends, and bad rows. near lists messages that went out within a day of each proposal. '
     + 'collision follows the owner’s page: another message to the same person within 24 hours, or with the same subject within 30 days. clear means nobody, on the page too. '
     + 'possible means the messages in collision.with went out in that time, to at most people_at_most of your people. The page alone says how many, because the number could show whether a known address is subscribed. '
     + 'overlap means two of your own proposals reach the same people, counted in own_plan. unknown is never zero: reasons say what is missing. customer_flows_not_compared counts saved customer flows whose messages from before they were turned on are not compared, so nothing near that time is clear. Move or drop a proposal by recording its ref again, then read again.',
   scope: 'campaigns:read', readOnly: true, untrusted: true, classes: ['standard'], clauses: ['CAMP-002', 'SURFACE-007'],
-  inputSchema: { type: 'object', additionalProperties: false, properties: { days: { type: 'integer', minimum: 1, maximum: 90, description: 'How many days back. 30 when left out.' } } },
+  inputSchema: { type: 'object', additionalProperties: false, properties: {
+    from: text(40, `Start of the period, inclusive: an ISO time with its zone, up to ${oldestDays} days ago. Last month in Brisbane starts like 2026-11-01T00:00:00+10:00.`),
+    to: text(40, 'End of the period, exclusive, with its zone. Now when left out.'),
+    days: { type: 'integer', minimum: 1, maximum: oldestDays, description: 'How many days back, in place of from and to. 30 when left out.' },
+  } },
   outputSchema: { type: 'object' },
   classify: standard,
   async run(args, ctx) {
-    const report = await switchOnReport(ctx.db, args.days as number | undefined ?? 30, ctx.now(), ctx.agent.id)
+    const now = ctx.now(), span = period(args, now), report = await switchOnReport(ctx.db, span, now, ctx.agent.id)
     const went = report.outside.map(row => ({ source: row.source, campaign: row.campaign || null, subject: row.subject || null, first_sent_at: iso(row.first), last_sent_at: iso(row.last), sent: row.sent, refused: row.refused, result_unknown: row.unknown }))
     const { outside, mango } = report.totals, mine = report.proposals.filter(row => row.agentId === ctx.agent.id)
     const proposed = { messages: mine.length, copies: mine.reduce((n, row) => n + (row.people ?? 0), 0), uncounted: mine.filter(row => row.people === null).length }
     return { result: {
+      ...await replay(desk(), ctx, report, mine, span.to ?? now),
       as_of: iso(report.asOf), from: iso(report.from), totals: { proposed, outside, mango },
       proposals: mine.map(row => ({
         ref: row.ref, kind: row.kind, subject: row.subject, audience: row.audience, would_send_from: iso(row.from), would_send_to: iso(row.to), people: row.people, counted_by: row.counted ? 'mango' : 'you', note: row.note,
         collision: collision(row.forAgent!),
-        outside_known: outside.loaded, near: went.filter((_, index) => report.outside[index]!.last > row.from - nearMs && report.outside[index]!.first < row.to + nearMs) })),
+        outside_known: outside.loaded, near: went.filter((_, index) => besideDay(report.outside[index]!, row)) })),
       outside: went, mango: report.mango.map(row => ({ campaign_id: row.campaignId, subject: row.subject, first_sent_at: iso(row.first), sent: row.sent, result_unknown: row.unknown })),
       loads: report.loads.map(load => ({ load_id: load.id, source: load.source, from: iso(load.from), to: iso(load.to), complete: load.complete, rows_read: load.read, rows_kept: load.kept, rows_repeated: load.repeated, bad: load.bad, notes: load.notes })),
       customer_flows_not_compared: report.customerFlows,

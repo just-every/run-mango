@@ -48,6 +48,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
     emailAudience,
     welcomeDecision: (ctx: ToolContext, classes: ClassAndFacts[]) =>
       decisionPreview(runtime,ctx,classes,'flows:activate','mango.flows.activate',true),
+    issueDecision: (ctx: ToolContext, recipients: number) => schedulePreview(runtime, ctx, '', recipients, false, false),
     canReview: (ctx: ToolContext, reviewers: string[]) => canReview(runtime, ctx, reviewers),
     loadSender: () => loadSenderSettings(platform),
     authoring,

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLoaderData } from '@tanstack/react-router'
+import { useLoaderData, useLocation } from '@tanstack/react-router'
 import { useResource } from '@/core/app/client/lib/use-resource'
 import { useTimeZone } from '@/core/app/client/lib/time-zone'
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter'
@@ -56,7 +56,9 @@ function Comparison({ report }: { report: SwitchOnReport }) {
 
 export function SwitchOnPage() {
   const operator = useLoaderData({ from: '/app' })
-  const [days, setDays] = useState(30)
+  // The manager's answer links here with the period it covers.
+  const asked = Number(new URLSearchParams(useLocation({ select: location => location.searchStr })).get('days'))
+  const [days, setDays] = useState(periods.includes(asked) ? asked : 30)
   if (!hasPermission(operator.role, 'audience.import')) return <LoadState error="Only the owner and admins can open this page." />
   return <Period key={days} days={days} onDays={setDays} />
 }

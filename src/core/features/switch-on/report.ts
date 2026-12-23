@@ -5,7 +5,7 @@ import { pauseMs } from './outside-rows'
 
 const day = 86_400_000
 /** Two messages to one person inside Mango's own email frequency limit are a collision. */
-export const nearMs = marketingFrequencyWindowMs('email')
+const nearMs = marketingFrequencyWindowMs('email')
 /** The same subject reaching one person twice is a collision even further apart. */
 const sameSubjectMs = 30 * day
 
@@ -43,21 +43,21 @@ const hits = `hits AS MATERIALIZED (
     SELECT p.id proposal_id,a.contact_id person,s.outcome,'outside' origin,s.source,s.campaign,CASE WHEN s.campaign='' THEN s.subject ELSE '' END name,s.subject,s.sent_at at
     FROM switchon_proposals p JOIN switchon_people w ON w.proposal_id=p.id JOIN contact_email_addresses a ON a.id=w.address_id
       JOIN contact_email_addresses o ON o.contact_id=a.contact_id JOIN sent s ON s.address_id=o.id AND s.outcome<>'rejected'
-    WHERE p.would_to>=?3 AND ${clash('s.subject', 's.sent_at')}
+    WHERE p.would_to>=?3 AND p.would_from<?4 AND ${clash('s.subject', 's.sent_at')}
     UNION ALL
     SELECT p.id,a.contact_id,${ownOutcome},'mango','',r.campaign_id,'',v.email_subject,${ownTime}
     FROM switchon_proposals p JOIN switchon_people w ON w.proposal_id=p.id JOIN contact_email_addresses a ON a.id=w.address_id
       JOIN recipient_steps r ON r.contact_id=a.contact_id AND r.channel='email' JOIN campaign_revisions v ON v.id=r.revision_id
-    WHERE p.would_to>=?3 AND r.campaign_id IS NOT p.campaign_id AND ${ownWent} AND ${clash('v.email_subject', ownTime)}
+    WHERE p.would_to>=?3 AND p.would_from<?4 AND r.campaign_id IS NOT p.campaign_id AND ${ownWent} AND ${clash('v.email_subject', ownTime)}
     UNION ALL
     SELECT p.id,a.contact_id,'accepted','plan','',q.ref,'',q.subject,x.would_at
     FROM switchon_proposals p JOIN switchon_people w ON w.proposal_id=p.id JOIN contact_email_addresses a ON a.id=w.address_id
       JOIN contact_email_addresses o ON o.contact_id=a.contact_id JOIN switchon_people x ON x.address_id=o.id AND x.proposal_id<>p.id
       JOIN switchon_proposals q ON q.id=x.proposal_id AND q.agent_id=p.agent_id
-    WHERE p.would_to>=?3 AND ${clash('q.subject', 'x.would_at')})`
+    WHERE p.would_to>=?3 AND p.would_from<?4 AND ${clash('q.subject', 'x.would_at')})`
 const people = "count(DISTINCT person) FILTER(WHERE outcome='accepted') people,count(DISTINCT person) FILTER(WHERE outcome='unknown') possible"
 
-type Hit = { level: 'message' | 'proposal' | 'all'; proposal_id: string; origin: 'outside' | 'mango' | 'plan'; source: string; campaign: string; subject: string; people: number; possible: number; first: number; last: number }
+type Hit = { level: 'message' | 'proposal' | 'plan' | 'all'; proposal_id: string; origin: 'outside' | 'mango' | 'plan'; source: string; campaign: string; subject: string; people: number; possible: number; first: number; last: number }
 type Group = { origin: 'outside' | 'mango'; source: string; campaign: string; subject: string; first: number; last: number; sent: number; refused: number; unknown: number; notInMango: number }
 type ProposalRow = { id: string; agentId: string; agent: string; ref: string; kind: 'issue' | 'welcome'; subject: string; words: string; audience: string; campaignId: string | null
   from: number; to: number; counted: number; stated: number | null; note: string; recordedAt: number; people: number; newest: number | null }
@@ -69,7 +69,7 @@ const gap = 'The loads do not hold everything sent in the day either side of thi
 const joined = 'Someone in this segment was added to Mango after a load that covers this time. Load that time again, then remove the old load.'
 const unclear = 'Some matching rows do not say whether the message was sent.'
 const uncounted = 'Another message planned near this one has no people Mango could count.'
-const customers = 'A customer flow is saved. What it would have sent before it was turned on is not compared here.'
+export const customers = 'A customer flow is saved. What it would have sent before it was turned on is not compared here.'
 const messageKey = (row: { source: string; campaign: string; subject: string }) => JSON.stringify([row.source, row.campaign || row.subject])
 
 /** Are all outside sends from `from` to `to` known? Only a load marked complete can say so. */
@@ -89,17 +89,22 @@ const loadColumns = `l.id,l.source,l.file_name fileName,l.loaded_by loadedBy,l.a
   l.rows_repeated repeated,l.rows_bad bad,l.not_in_mango notInMango,l.report_json report,l.loaded_at loadedAt,(l.archive_id IS NOT NULL AND a.state IS NOT 'applied') undone,
   EXISTS(SELECT 1 FROM lifecycle_audit_entries WHERE entity_type='contact' AND action='erased' AND occurred_at>=l.loaded_at) erasedSince`
 
-/** With an agent, each of its own proposals also carries what that agent may be told of its collisions. */
-export async function switchOnReport(db: D1Database, days: number, now: number, agentId?: string) {
-  const from = now - days * day, span = [from, now + 1]
+/** Did this go out within a day of that proposal? */
+export const besideDay = (went: { first: number; last: number }, proposal: { from: number; to: number }) =>
+  went.last > proposal.from - nearMs && went.first < proposal.to + nearMs
+
+/** Up to `to` when it is given. With an agent, each of its own proposals also carries what that agent may be told of its collisions. */
+export async function switchOnReport(db: D1Database, { from, to }: { from: number; to?: number }, now: number, agentId?: string) {
+  const until = to ?? Number.MAX_SAFE_INTEGER, end = Math.min(until, now + 1), span = [from, end]
   // A send before the period can still collide with a proposal that starts in it or runs into it.
   const since = `(SELECT min(would_from) FROM switchon_proposals WHERE would_to>=?3)-${sameSubjectMs}`
-  const [flowRows, proposalRows, loadRows, needRows, groups, matched, around] = await db.batch<Record<string, unknown>>([
+  const [flowRows, proposalRows, loadRows, needRows, groups, matched, around, reached] = await db.batch<Record<string, unknown>>([
     // Once a flow runs, what it sends is Mango's own. Nothing here holds what it would have sent before that.
     db.prepare(`SELECT w.started_at started FROM flow_draft_revisions f LEFT JOIN customer_flow_runs w ON w.revision_id=f.id
       WHERE json_type(f.graph_json,'$.customer')='object' AND w.state IS NOT 'retired' AND NOT EXISTS(SELECT 1 FROM welcome_edits WHERE previous_id=f.id)`),
+    // Proposals either side of the period stay out of the answer, but one without counted people still makes its neighbours unknown.
     db.prepare(`SELECT ${proposalColumns} FROM switchon_proposals p LEFT JOIN switchon_people w ON w.proposal_id=p.id
-      LEFT JOIN contact_email_addresses a ON a.id=w.address_id WHERE p.would_to>=? GROUP BY p.id ORDER BY p.would_from,p.id`).bind(from),
+      LEFT JOIN contact_email_addresses a ON a.id=w.address_id WHERE p.would_to>=? GROUP BY p.id ORDER BY p.would_from,p.id`).bind(from - sameSubjectMs),
     db.prepare(`SELECT ${loadColumns} FROM switchon_loads l LEFT JOIN move_in_archives a ON a.id=l.archive_id ORDER BY l.loaded_at DESC,l.id DESC`),
     db.prepare('SELECT agent_name agent,needs_json needs FROM switchon_needs ORDER BY recorded_at DESC'),
     db.prepare(`WITH ${went('?1')} SELECT g.origin,g.source,g.campaign,min(g.subject) subject,min(g.at) first,max(g.at) last,
@@ -111,8 +116,10 @@ export async function switchOnReport(db: D1Database, days: number, now: number, 
       SELECT 'message' level,proposal_id,h.origin,h.source,h.campaign,min(subject) subject,${people},min(at) first,max(at) last FROM hits h LEFT JOIN ${sendOf('h')}
         GROUP BY proposal_id,h.origin,h.source,h.campaign,h.name,d.start
       UNION ALL SELECT 'proposal',proposal_id,NULL,NULL,NULL,NULL,${people},NULL,NULL FROM hits GROUP BY proposal_id
+      UNION ALL SELECT 'plan',p.agent_id,NULL,NULL,NULL,NULL,${people},NULL,NULL FROM hits h JOIN switchon_proposals p ON p.id=h.proposal_id
+        WHERE h.origin='plan' AND p.would_from<?2 GROUP BY p.agent_id
       UNION ALL SELECT 'all',NULL,NULL,NULL,NULL,NULL,${people},NULL,NULL FROM hits
-      ORDER BY people DESC,first`).bind(from, now + 1, from),
+      ORDER BY people DESC,first`).bind(from, now + 1, from, until),
     // Messages near a proposal, whoever they reached. An agent can load an address of its choice, so any answer that
     // depended on the people, even a rounded one, would tell it whether Mango holds that address.
     ...(agentId === undefined ? [] : [db.prepare(`WITH ${went(since)}
@@ -122,7 +129,9 @@ export async function switchOnReport(db: D1Database, days: number, now: number, 
         AND (g.at>p.would_from-${nearMs} AND g.at<p.would_to+${nearMs}
           OR g.subject<>'' AND lower(g.subject)=lower(p.subject) AND g.at>p.would_from-${sameSubjectMs} AND g.at<p.would_to+${sameSubjectMs})
         JOIN ${sendOf('g')}
-      WHERE p.would_to>=?3 AND p.agent_id=?4 GROUP BY p.id,g.origin,g.source,g.campaign,g.name,d.start ORDER BY first`).bind(from, now + 1, from, agentId)]),
+      WHERE p.would_to>=?3 AND p.agent_id=?4 GROUP BY p.id,g.origin,g.source,g.campaign,g.name,d.start ORDER BY first`).bind(from, now + 1, from, agentId),
+    db.prepare(`SELECT count(DISTINCT a.contact_id) people FROM switchon_proposals p JOIN switchon_people w ON w.proposal_id=p.id
+      JOIN contact_email_addresses a ON a.id=w.address_id WHERE p.agent_id=? AND p.would_to>=? AND p.would_from<?`).bind(agentId, from, end)]),
   ])
   const loads = loadRows!.results as LoadRow[], loaded = loads.filter(load => !load.undone)
   const hitRows = matched!.results as Hit[]
@@ -130,7 +139,7 @@ export async function switchOnReport(db: D1Database, days: number, now: number, 
   const nearby = (around?.results ?? []) as Array<Went & { proposal_id: string }>
   const collided = new Map<string, Hit[]>()
   const planned = proposalRows!.results as ProposalRow[], flows = flowRows!.results as Array<{ started: number | null }>
-  const proposals = planned.map(({ newest, counted, ...row }) => {
+  const proposals = planned.filter(row => row.to >= from && row.from < until).map(({ newest, counted, ...row }) => {
     const found = perProposal.get(row.id), span = [row.from - nearMs, row.to + nearMs] as const
     const within = (other: ProposalRow, ms: number) => other.from < row.to + ms && other.to > row.from - ms
     const unseen = [
@@ -166,15 +175,18 @@ export async function switchOnReport(db: D1Database, days: number, now: number, 
   const sum = <T>(rows: T[], pick: (row: T) => number) => rows.reduce((n, row) => n + pick(row), 0)
   const messages = (rows: Group[]) => new Set(rows.map(messageKey)).size
   return {
-    days, from, asOf: now,
+    from, asOf: now,
     totals: {
       proposed: { messages: proposals.length, copies: sum(proposals, row => row.people ?? 0), uncounted: proposals.filter(row => row.people === null).length },
       // A load for other dates says nothing about this period.
-      outside: { loaded: outsideSends.length > 0 || loaded.some(load => load.complete && load.to !== null && load.to > from), messages: messages(outsideSends), sent: sum(outsideSends, row => row.sent), refused: sum(outsideSends, row => row.refused), unknown: sum(outsideSends, row => row.unknown) },
+      outside: { loaded: outsideSends.length > 0 || loaded.some(load => load.complete && load.to !== null && load.to > from && load.from! < end),
+        complete: covered(loaded.filter(load => !load.bad), from, Math.min(until, now), null), messages: messages(outsideSends), sent: sum(outsideSends, row => row.sent), refused: sum(outsideSends, row => row.refused), unknown: sum(outsideSends, row => row.unknown) },
       mango: { messages: new Set(mango.map(row => row.campaignId)).size, sent: sum(mango, row => row.sent), unknown: sum(mango, row => row.unknown) },
       collisions: { state: total.people ? 'overlap' as const : !proposals.length ? 'none-recorded' as const : unknown ? 'unknown' as const : 'clear' as const, people: total.people, atLeast: unknown },
     },
     proposals, outside: outsideSends, mango,
+    /** For the agent's own proposals up to now: different people reached, and those its own messages alone would have written to twice. */
+    ...(reached ? { own: { people: Number(reached.results[0]!.people), twice: hitRows.find(row => row.level === 'plan' && row.proposal_id === agentId)?.people ?? 0 } } : {}),
     /** Saved customer flows whose messages this period cannot hold in full. */
     customerFlows: flows.filter(flow => flow.started === null || flow.started > from).length,
     loads: loads.map(({ report, complete, undone, loadedBy, erasedSince: _erased, ...load }) => ({ ...load, complete: Boolean(complete), undone: Boolean(undone), byManager: loadedBy.startsWith('agent:'),

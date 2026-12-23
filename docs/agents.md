@@ -1883,6 +1883,27 @@ nobody and change no consent, segment, approval or schedule.
    `collision` on each proposal. Move it, change its subject or drop it by
    recording its `ref` again, and read again before the owner looks.
 
+When the owner asks what would have happened last month if Mango had done this,
+call `mango.switchon.read` with `from` and `to`, up to 90 days back. It changes
+nothing and reaches nobody. Beside the detail it returns the answer to give:
+
+| Field | Meaning |
+| --- | --- |
+| `basis`, `period`, `ran_at` | Always `replay`, the UTC period compared, and when it was read |
+| `cases` | The messages you recorded, and the script sends with none of yours within a day |
+| `headline` | One sentence for the owner |
+| `measures` | Each has a `label`, `old` for what went out, `new` for Mango, and `better` |
+| `examples` | Up to 12 cases, collisions first, with the largest script sends you recorded nothing for |
+| `not_compared` | What this cannot show. Pass it on in full |
+| `url` | The owner's page, opened on days that cover the period |
+
+`better` is null unless the records show it. It is `old` where your scripts
+wrote and nothing recorded for Mango would have. `unknown` is never zero. A null
+side has nothing to compare. A script's subject lines can hold a person's name,
+so a case goes by its campaign or its script. The count of people who opted out
+or never agreed is for the whole list, as of now. With nothing recorded for the
+period, `headline` says so. Record your messages first, then read again.
+
 A collision is another message to the same person within 24 hours, or with the
 same subject within 30 days. `collision.state` follows the owner's page:
 
