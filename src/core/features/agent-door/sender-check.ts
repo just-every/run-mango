@@ -1,4 +1,5 @@
 import { answerFor, type AnswerEntry, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
+import { catalogInWords } from '../campaigns/catalog-notes'
 import { readMoment, type SenderCheckEnd } from '../sender-verification/check-end'
 
 /** What a held request adds to its answer. Kept for one request, like the reads that wait for approval. */
@@ -62,6 +63,16 @@ async function shownLines(ctx: ToolContext, start: string) {
  * the newsletter's zone. A held call repeats what was shown, so new words never void a yes to the same facts. */
 export const cardLines = async (ctx: ToolContext, start: string, line: string | null) =>
   await shownLines(ctx, start) ?? (line === null ? [] : [start + line])
+
+/** An email's text on the card, with products from the shop in words: their names and prices are read when the page
+ * opens and are not part of what a yes binds. A request held with the raw text repeats it, so its yes still counts. */
+export async function cardWords(ctx: ToolContext, text: string) {
+  const words = catalogInWords(text)
+  if (words === text) return text
+  const held = await ctx.db.prepare(`SELECT 1 FROM agent_door_approvals WHERE json_extract(saved,'$.decision_id')=? AND json_extract(saved,'$.summary.text')=?`)
+    .bind(ctx.operationId, text).first()
+  return held ? text : words
+}
 
 /** The line a person reads where they press yes. It stays true after a renewal. What they were shown must
  * match when their yes runs, so a held call repeats the saved line: a renewed check, or a request

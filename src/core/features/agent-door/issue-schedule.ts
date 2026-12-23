@@ -8,7 +8,7 @@ import { issueReviewDigest } from '../lifecycle/issue-commitment'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { localScheduleTime } from '../lifecycle/schedule'
 import { cardPictures, cardText } from './card-text'
-import { cardLines, cardWarning, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
+import { cardLines, cardWarning, cardWords, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
 
 const changed = () => new ToolRefusal('approval_evidence_changed',
   'This request failed its revision, audience or authority check. It scheduled and sent nothing. Check any earlier schedule separately.')
@@ -114,7 +114,7 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
       target: { id: selected.revision_id, name: 'Newsletter email' },
       // What the owner reads first here and on their Today. The review digest binds both.
       recipients: [`${selected.recipients} ${selected.recipients === 1 ? 'reader' : 'readers'} of your newsletter`],
-      ...(shown.text.trim() ? { text: shown.text } : {}),
+      ...(shown.text.trim() ? { text: await cardWords(ctx, shown.text) } : {}),
       items: [desk().reviewUrl(selected.campaign_id),
         // A subject test lists its subjects below.
         ...await cardLines(ctx, 'Subject: ', selected.subject_test ? null : shown.subject),

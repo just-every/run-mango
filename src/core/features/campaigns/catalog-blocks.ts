@@ -11,7 +11,8 @@ export const catalogBlockSchema=z.discriminatedUnion('version',[chosenBlock,best
 export type CatalogBlock=z.infer<typeof catalogBlockSchema>;
 export type CatalogReference=z.infer<typeof reference>;
 export type CatalogHidden=CatalogReference & {reason:'deleted'|'unpublished'|'out-of-stock'|'link-host-not-allowed'};
-export type CatalogRendering={html:string;text:string;readAt:string;items:Array<{productId:string;variantId:string;title:string;price:string;compareAtPrice:string|null;image:string|null;url:string}>;hidden:CatalogHidden[];skip:boolean};
+/** `omitted` names what `hidden` left out, for the person who decides. A product that is gone has no title. */
+export type CatalogRendering={html:string;text:string;readAt:string;items:Array<{productId:string;variantId:string;title:string;price:string;compareAtPrice:string|null;image:string|null;url:string}>;hidden:CatalogHidden[];omitted:Array<{title:string|null;reason:CatalogHidden['reason']}>;skip:boolean};
 export type CatalogRenderings=Record<string,CatalogRendering>;
 export class CatalogUnavailable extends Error {constructor(){super('The chosen catalog values are unavailable. Sync the connected catalog and try again.');}}
 export const encodeCatalogBlock=(input:CatalogBlock)=>btoa(JSON.stringify(catalogBlockSchema.parse(input)));
@@ -26,6 +27,7 @@ export function catalogBlocks(source:string){
 }
 export function catalogBlockContent(state:CatalogBlock){return `<div data-mango-catalog="${encodeCatalogBlock(state)}"></div>`;}
 export const catalogTextMarker=(key:string)=>'MANGO_CATALOG_'+key;
+export const catalogMarkers=/MANGO_CATALOG_([A-Za-z0-9+/]+={0,2})/g;
 function emptyGridWrapper(node:Tree.Element,fragment:Tree.DocumentFragment){
   let current=node;
   // The builder wraps each block in a one-cell presentation table.
@@ -59,4 +61,4 @@ export function insertCatalogHtml(source:string,renderings:CatalogRenderings,ret
 }
 /** Used only for link inspection and byte accounting, never as a second
  * personalization pass over recipient or catalog values. */
-export function catalogTextValues(source:string,values:CatalogRenderings){return source.replace(/MANGO_CATALOG_([A-Za-z0-9+/]+={0,2})/g,(match,key:string)=>decodeCatalogBlock(key)?values[key]?.text??match:match);}
+export function catalogTextValues(source:string,values:CatalogRenderings){return source.replace(catalogMarkers,(match,key:string)=>decodeCatalogBlock(key)?values[key]?.text??match:match);}

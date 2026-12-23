@@ -1,4 +1,5 @@
 import {catalogBlocks,type CatalogRenderings} from '../catalog-blocks';
+import {annotatedCatalog,catalogReadAgain,catalogReadAt,catalogStops,type CatalogReading,type CatalogSkip} from '../catalog-notes';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import {requestJson} from '@/core/app/client/lib/api';
 import {useDemoOrigin} from '@/core/app/client/lib/demo-origin';
@@ -26,9 +27,11 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   useEffect(()=>{let active=true;setPropertyValues(undefined);setPropertyError('');if(!contact)return;void getJson<{values:Record<string,string|undefined>}>(`/api/contacts/${encodeURIComponent(contact.id)}/personalisation`).then(result=>{if(active)setPropertyValues({id:contact.id,values:result.values});}).catch(()=>{if(active)setPropertyError('Contact property values could not be loaded. Select the contact again.');});return()=>{active=false;};},[contact?.id]);
   const [loadImages, setLoadImages] = useState(false);
   const needsCatalog=catalogBlocks(revision.emailBody).length>0;
-  const [catalog,setCatalog]=useState<{body:string;values:CatalogRenderings}>(),[catalogError,setCatalogError]=useState('');
-  useEffect(()=>{let current=true;setCatalogError('');if(!needsCatalog)return;void requestJson<{renderings?:CatalogRenderings}>('/api/catalog/preview',{method:'POST',body:JSON.stringify({emailBody:revision.emailBody})}).then(result=>{if(!current)return;if(result.status!==200||!result.data.renderings){setCatalogError('Current catalog values are unavailable.');return;}setCatalog({body:revision.emailBody,values:result.data.renderings});}).catch(()=>{if(current)setCatalogError('Current catalog values are unavailable.');});return()=>{current=false;};},[revision.id,revision.updatedAt,revision.emailBody]);
-  const catalogValues=catalog?.body===revision.emailBody?catalog.values:undefined;
+  const [catalog,setCatalog]=useState<{body:string;reading:CatalogReading}>();
+  useEffect(()=>{let current=true;setCatalog(undefined);if(!needsCatalog)return;const show=(reading:CatalogReading)=>{if(current)setCatalog({body:revision.emailBody,reading});};void requestJson<{renderings?:CatalogRenderings;skipped?:CatalogSkip}>('/api/catalog/preview',{method:'POST',body:JSON.stringify({emailBody:revision.emailBody})}).then(({data})=>show(data.renderings?{renderings:data.renderings,skipped:Object.values(data.renderings).some(value=>value.skip)?'catalog-empty':undefined}:{renderings:{},skipped:data.skipped??'catalog-unavailable'})).catch(()=>show({renderings:{},skipped:'catalog-unavailable'}));return()=>{current=false;};},[revision.id,revision.updatedAt,revision.emailBody]);
+  const catalogReading=needsCatalog&&catalog?.body===revision.emailBody?catalog.reading:undefined;
+  const catalogValues=useMemo(()=>catalogReading&&annotatedCatalog(revision.emailBody,catalogReading),[catalogReading,revision.emailBody]);
+  const catalogRead=catalogReading&&catalogReadAt(catalogReading);
   const subjectTest = revision.state === 'erasure-invalidated' ? null : revision.subjectTest;
   const previewVariant = subjectVariant !== undefined && subjectTest?.subjects[subjectVariant] !== undefined
     ? subjectVariant : subjectTest?.defaultVariant;
@@ -53,7 +56,8 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   return (
     <section className="preview-grid" aria-label="Saved revision previews">
       {propertyError?<p role="alert">{propertyError}</p>:contact&&propertyValues?.id!==contact.id?<p role="status">Reading contact property values…</p>:null}
-      {needsCatalog?<p role={catalogError?'alert':'status'}>{catalogError||(!catalogValues?'Reading current catalog values…':'Catalog read at '+formatDate(Object.values(catalogValues)[0]?.readAt))}</p>:null}
+      {catalogReading?.skipped?<p role="alert">{catalogStops[catalogReading.skipped]}</p>:null}
+      {needsCatalog?<p role="status">{!catalogReading?'Reading current catalog values…':(catalogRead?'Catalog read at '+formatDate(catalogRead)+'. ':'')+catalogReadAgain}</p>:null}
       {showEmail ? <article className="message-preview message-preview--email">
         <Paper w={640} h={760} seed={41} className="app-sheet email-sheet">
           <p className="eyebrow">Email · saved revision</p>
