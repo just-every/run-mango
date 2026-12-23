@@ -2058,7 +2058,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 4. Network identity treats full IPv4 and mapped IPv4 alike and every textual/interface form in an IPv6 /64 as one network; missing or invalid edge IP is refused.
 5. Configured challenge verification fails closed on missing, malformed, expired, reused, rejected or unavailable verification, and verifies the expected action and public hostname.
 6. An ordinary installation without challenge keys retains all consent, suppression and rate guards; kiosk always requires a fresh challenge.
-7. No public response reveals whether an address is already subscribed, unsubscribed or suppressed; FORM-010 owns address-independent rate errors.
+7. No public response, and no difference in how long it takes, reveals whether an address is already subscribed, unsubscribed or suppressed: every check and rate decision precedes the look at the list, and the work that depends on it follows the answer. FORM-010 owns address-independent rate errors.
 
 #### FORM-008 — Signup intake capacity
 
@@ -2082,7 +2082,7 @@ The primary journey: Connect the business’s sources and sender, grow a consent
 
 **Acceptance.**
 1. Only a valid, eligible, non-duplicate capture that passes sender, body, challenge, honeypot, field and disclosure checks spends the accepted global allowance.
-2. Honeypot, failed/missing/malformed challenge, malformed/oversized body, protected destination and pending duplicate spend none of that pool.
+2. Honeypot, failed/missing/malformed challenge, malformed/oversized body, protected destination and pending duplicate spend none of that pool. A visitor checked by a Business tool's relay always spends it, since the relay counts each check too.
 3. A reservation lost to a concurrent duplicate before any hand-off is returned; after a hand-off attempt it remains spent whether the outcome is certain or uncertain.
 4. Single and double modes both spend accepted capacity; single-mode capture sends no confirmation and spends no destination confirmation reservation. Repeating a subscribed single-mode address changes nothing.
 5. Three confirmation reservations per address per UTC day remain shared under CONT-042, with status-free acknowledgments under CONT-041.

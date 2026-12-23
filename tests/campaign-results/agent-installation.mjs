@@ -49,7 +49,23 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     },
   })
   try {
-    const request = hostedRequest(hosted), origin = hosted.origin
+    const send = hostedRequest(hosted), origin = hosted.origin
+    // The built Worker answers a signup before it looks at its list and mails. Journeys read the outcome after that work.
+    const request = async (url, init) => {
+      const response = await send(url, init)
+      if (init?.method === 'POST' && response.status === 202 && /^\/(subscribe|join\/[^/]+)$/.test(new URL(url).pathname)) await signupSettled()
+      return response
+    }
+    async function signupSettled() {
+      const db = await (await hosted.preparation()).database('DB')
+      for (let wait = 0; wait < 400; wait++) {
+        const open = await db.prepare(`SELECT 1 FROM oa_limits WHERE key GLOB 'signup-answered:*'
+          UNION ALL SELECT 1 FROM audience_signup_requests WHERE status='sending' LIMIT 1`).first()
+        if (!open) return
+        await new Promise(resolve => setTimeout(resolve, 25))
+      }
+      assert.fail('A signup was answered and never settled')
+    }
     const bootstrap = await bootstrapOwner({ hosted, request, native, claim, keys, email, sub,
       ...await ownerClaim({ claim, hosted, keys, email }) })
     const { cookie } = await ownerSession(bootstrap)
