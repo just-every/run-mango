@@ -4023,37 +4023,41 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | # | Claim | Clauses |
 | --- | --- | --- |
 | 1 | Newsletters people are glad to get. | HOME-002 |
-| 2 | Write it, approve exactly what goes out, and send it only to people who said yes. Your list stays yours. | CAMP-002, AUD-010, CAMP-020, CAMP-021, CAMP-004, AUD-002, DATA-001, DATA-002 |
+| 2 | Write it, approve the exact version that goes out, and send it only to people whose yes is on record. | CAMP-002, AUD-010, CAMP-020, CAMP-021, CAMP-004, CAMP-007, AUD-002, CONT-003 |
 | 3 | 100% free, open source alternative to Mailchimp and Klaviyo | HOME-002, DATA-001, DATA-002 |
-| 4 | Five calm steps, and you are in charge of every one. | CAMP-002, AUD-010, CAMP-020, CAMP-021, CAMP-004, CAMP-006, SEND-001 |
-| 5 | Readers join on your hosted signup page and confirm by email. | FORM-001, CONT-009, CONT-028 |
-| 6 | Draft in the rich-text editor or in HTML mode, then preview it at desktop and phone widths. | CAMP-002, AUD-010, CAMP-020, CAMP-021, CAMP-003, CAMP-022 |
-| 7 | An operator approves the exact saved letter, and that is the letter that goes. | CAMP-004, CAMP-007 |
-| 8 | Pick the local date and time for each step, in your newsletter's time zone. | CAMP-006 |
-| 9 | Mango hands each letter to your mail provider and records what the provider confirms. | SEND-001, SEND-006 |
-| 10 | Every reader said yes. Your list is built on consent, not assumptions. | CONT-003, AUD-002 |
-| 11 | Readers sign up on your hosted page and confirm by email. Track the funnel and compare two headlines in Insights. | FORM-001, FORM-005, CONT-009, CONT-028, AUD-002 |
-| 12 | Mango keeps when and how each reader agreed, and the exact wording they saw. | CONT-003 |
-| 13 | Bring your list as CSV. Opt-outs and suppressions are applied first and never undone by a later import. | CONT-004, CONT-006, CONT-010 |
-| 14 | Every letter carries a visible unsubscribe link, and an opt-out is recorded before the reader is told it worked. The same letter lets readers choose topics, change how often they hear from you, or pause marketing. | MSG-003, MSG-010, CONT-004, CONT-016 |
-| 15 | What you approve is exactly what goes out. | CAMP-003, CAMP-022, CAMP-004, CAMP-007 |
-| 16 | Mango records who approved the letter and when, against the exact content they saw. | CAMP-004, CAMP-005 |
-| 17 | After approval the letter can't be edited. To send something different, write it and approve it on its own. | CAMP-007 |
-| 18 | Mango blocks approval until the sender, the unsubscribe link, the links and the audience rules are right. | CAMP-004, MSG-001, MSG-003, MSG-006, AUD-001, AUD-010 |
-| 19 | Choose the local time; Mango works out the exact moment. | CAMP-006 |
-| 20 | Each step is set in your newsletter's time zone, with the exact UTC moment shown beside it. | CAMP-006 |
-| 21 | Campaign history shows each step's time, state and recipient outcomes. | RESULT-001 |
-| 22 | Cancel queued work while it is waiting. Mango never pretends to recall a letter already sent. | CAMP-009 |
-| 23 | Reports show what your mail provider confirmed, never guesses. | SEND-006, RESULT-006 |
-| 24 | A letter counts as delivered only when the provider says so. Accepted is not delivered. | SEND-006 |
-| 25 | A hard bounce or complaint suppresses that address before the next send. | CONT-006 |
-| 26 | No forecasts or modelled numbers. An unconfirmed send stays unconfirmed. | SEND-006, RESULT-001 |
-| 27 | Your list stays yours. Nobody else holds your readers. | DATA-001, DATA-002, MGMT-001 |
-| 28 | Your readers, letters and history stay in your own database. | DATA-001, DATA-002, MGMT-001 |
-| 29 | Download your audience with its consent history as CSV, ready to import again. | DATA-001, DATA-002, CONT-010 |
-| 30 | The owner gives each operator one of six roles, and approvals and cancellations record who made them. | OPER-004, CAMP-004, CAMP-009 |
-| 31 | MIT-licensed source you can customise with your own agents. | MGMT-002, AGENT-010 |
-| 32 | Set up Mango and send a newsletter people are glad to get. | OPER-001, CAMP-002, AUD-010, CAMP-020, CAMP-021, CAMP-004, SEND-001 |
+| 4 | Five calm steps, from the first signup to the delivery report. | FORM-001, CAMP-002, AUD-010, CAMP-020, CAMP-021, CAMP-004, CAMP-006, SEND-001, SEND-006 |
+| 5 | Readers join on your own signup page and, by default, confirm by email first. | FORM-001, CONT-009, CONT-028 |
+| 6 | Start from a template or a blank page, choose who receives it, and preview it at desktop and phone widths. | CAMP-002, AUD-010, CAMP-020, CAMP-021, BUILD-002, CAMP-003, CAMP-022 |
+| 7 | Pick the date and time. The calendar shows what is planned for the week or the month. | CAMP-006, CAMP-015 |
+| 8 | Someone on your team approves the saved version and its time together. That version is the one that goes. | CAMP-004, CAMP-007 |
+| 9 | Once Mango is online, it hands each letter to your mail provider and records what the provider reports. | SEND-001, SEND-006 |
+| 10 | Every reader has a yes on record. Newsletters go only to people who signed up, or whose consent you vouch for when you add them. | CONT-003, CONT-024, CONT-038, AUD-002 |
+| 11 | Share the page or place the form on your own website. Insights counts views, signups and confirmations. | FORM-001, FORM-005 |
+| 12 | For every signup, Mango keeps when and how the reader agreed, and the exact words they agreed to. | CONT-003 |
+| 13 | Import a CSV file, or an export from Mailchimp or Klaviyo. You can undo an import, and people who opted out stay opted out. | CONT-004, CONT-006, CONT-010, MOVE-001, MOVE-002 |
+| 14 | Every newsletter carries an unsubscribe link. With SendGrid or Resend, a second link lets readers ask for fewer letters or pause for 30, 60 or 90 days. | MSG-003, MSG-010, CONT-004, CONT-016 |
+| 15 | The version you approve is the version that goes out. | CAMP-003, CAMP-022, CAMP-004, CAMP-007 |
+| 16 | Send a test to yourself and your team before anyone approves. | CAMP-008, CAMP-019 |
+| 17 | Mango blocks approval until the sender, postal address, unsubscribe link, other links and audience are in order. | CAMP-004, MSG-001, MSG-003, MSG-006, AUD-001, AUD-010 |
+| 18 | Mango records who approved which version, and when. The owner can require a second person, and decides whether a connected AI agent may approve or schedule at all. | CAMP-004, CAMP-005, OPER-004, OPER-005 |
+| 19 | An approved version and its list of readers can’t be changed; anyone who unsubscribes is still left out. Until sending starts, you can edit a copy to replace it and approve that. | CAMP-004, CAMP-007, CONT-004 |
+| 20 | Choose the date and time; Mango starts sending then. | CAMP-006 |
+| 21 | You pick the time in your newsletter’s time zone. Mango sends ten letters a minute unless whoever installs it raises the limit; letters still waiting at your deadline are skipped. | CAMP-006, SEND-003 |
+| 22 | The calendar shows what is due. Each campaign’s schedule page shows the state of every step and what happened to its letters. | CAMP-015, RESULT-001 |
+| 23 | Pause a campaign and resume it later, or cancel what is still waiting. Pausing doesn’t move the deadline, and a letter already sent can’t be recalled. | CAMP-009, CAMP-014 |
+| 24 | Know what was delivered. Reports show what your mail provider confirmed. | SEND-006, RESULT-006 |
+| 25 | A letter counts as delivered only when SendGrid or Resend reports it, once you connect that reporting. So far this is tested with replayed reports only, so compare your first send with your provider’s own count. | SEND-006, DELIV-008 |
+| 26 | After a hard bounce or a spam complaint, Mango stops sending to that address. | CONT-006 |
+| 27 | If Mango can’t tell whether a letter went out, it says so and never sends it twice. Open counts and forecasts are labelled as estimates. | SEND-006, SEND-008, RESULT-009, PROP-008 |
+| 28 | With click tracking on, Mango counts clicks without the known automatic scanners, and can test two or more subject lines on part of your list. | RESULT-005, EXP-001 |
+| 29 | Your list stays yours. Host Mango yourself and your list lives in your own Cloudflare account. | DATA-001, DATA-002, MGMT-001 |
+| 30 | Your readers, letters and history stay in your own database. Your mail provider sees only the letters it delivers and who they go to. | DATA-001, DATA-002, MGMT-001, SEND-001 |
+| 31 | Owners and admins can download the audience as a CSV file, with its consent history. | DATA-001, OPER-004 |
+| 32 | The owner gives each person on the team one of six roles, and approvals and cancellations record who made them. | OPER-004, CAMP-004, CAMP-009 |
+| 33 | The source is MIT licensed: you, your developer or your coding agent can change it. | MGMT-002 |
+| 34 | Try it on your own computer first; nothing is sent from there. To send, put it online with a Cloudflare account, your own web domain and a SendGrid or Resend account. Those services may charge you. | HOME-002, SEND-001, DELIV-001, DELIV-002 |
+| 35 | One line in a terminal starts Mango on your computer. Put it online when you are ready to send. | HOME-002, OPER-001 |
+| 36 | Set up Mango and send a newsletter people are glad to get. | OPER-001, CAMP-002, AUD-010, CAMP-020, CAMP-021, CAMP-004, SEND-001 |
 
 ## Status
 
