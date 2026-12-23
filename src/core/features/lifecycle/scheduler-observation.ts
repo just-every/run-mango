@@ -6,7 +6,7 @@ export type SchedulerObservation = {
   outcome: 'running' | 'completed' | 'failed' | 'blocked-restore' | 'blocked-erasure' | null;
 };
 
-type Row = {scheduled_at:number; entered_at:number; finished_at:number|null; outcome:SchedulerObservation['outcome']};
+export type SchedulerRow = {scheduled_at:number; entered_at:number; finished_at:number|null; outcome:SchedulerObservation['outcome']};
 
 /** The latest actual entry wins, including when an older invocation finishes later.
  * This is operational evidence, with no contact data, and is written outside erasure work. */
@@ -25,11 +25,14 @@ export function schedulerObservation(db:D1Database) {
         .bind(Date.now(),outcome,runId).run();
     },
     async read(now=new Date()):Promise<SchedulerObservation> {
-      const row=await db.prepare('SELECT scheduled_at,entered_at,finished_at,outcome FROM scheduler_observation WHERE id=1').first<Row>();
-      const iso=(value:number|null)=>value===null?null:new Date(value).toISOString();
-      return row ? {state:now.getTime()-row.entered_at>3*60_000?'overdue':'observed',lastTickAt:iso(row.entered_at),
-        scheduledFor:iso(row.scheduled_at),finishedAt:iso(row.finished_at),outcome:row.outcome}
-        : {state:'not-observed',lastTickAt:null,scheduledFor:null,finishedAt:null,outcome:null};
+      return observedSchedule(await db.prepare('SELECT scheduled_at,entered_at,finished_at,outcome FROM scheduler_observation WHERE id=1').first<SchedulerRow>(),now);
     },
   };
+}
+
+export function observedSchedule(row:SchedulerRow|null|undefined,now=new Date()):SchedulerObservation {
+  const iso=(value:number|null)=>value===null?null:new Date(value).toISOString();
+  return row ? {state:now.getTime()-row.entered_at>3*60_000?'overdue':'observed',lastTickAt:iso(row.entered_at),
+    scheduledFor:iso(row.scheduled_at),finishedAt:iso(row.finished_at),outcome:row.outcome}
+    : {state:'not-observed',lastTickAt:null,scheduledFor:null,finishedAt:null,outcome:null};
 }

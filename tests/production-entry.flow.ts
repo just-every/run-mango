@@ -128,6 +128,17 @@ export const walk3 = async () => {
       ASSETS_BUCKET:{head:storage} as unknown as R2Bucket,MANGO_JOBS:queue as Queue<any>});
   const read = (env:AppBindings) => productionWorker.fetch(new Request('https://operator.example.test/health'),env,{waitUntil: () => {}} as unknown as ExecutionContext);
   await healthLifetime(healthy, read);
+  // The last scheduled run stands beside the answer. A database that returns no rows for it leaves it unknown.
+  const send=async()=>{},tick=Date.now()-3*86400_000;
+  const stopped=await read(healthy({send},async()=>({success:true,results:[{scheduled_at:tick,entered_at:tick,finished_at:tick,outcome:'failed'}]})));
+  expect(stopped.status).toBe(200);
+  expect((await stopped.json() as any).schedule).toEqual({state:'overdue',lastTickAt:new Date(tick).toISOString(),outcome:'failed'});
+  expect(await (await read(healthy({send},async()=>({success:true,results:[]})))).json()).toMatchObject({schedule:{state:'not-observed',lastTickAt:null,outcome:null}});
+  expect(await (await read(healthy({send}))).json()).not.toHaveProperty('schedule');
+  // A setting lost in a deployment is named, without any value.
+  const incomplete=await read({...healthy({send}),CONTACT_HASH_SALT:undefined} as unknown as AppBindings);
+  expect(incomplete.status).toBe(503);
+  expect(await incomplete.json()).toEqual({ok:false,status:'misconfigured',settings:['CONTACT_HASH_SALT']});
   for (const ms of [850,1100,1400]) {
     let sends=0;
     const env=healthy({send:async()=>{sends++;await delay(ms);}});
