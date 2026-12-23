@@ -133,9 +133,9 @@ async function kitFilesJourney(site:Installation,cookie:string) {
   expect(fixtures.map(kitPerson)).toEqual(['subscribed','pending','unsubscribed','suppressed','suppressed','suppressed']);
   expect([701,702,703,704].map(n=>status[email(n)])).toEqual(['subscribed','non-subscribed','unsubscribed','non-subscribed']);
   const [profile]=await site.rows(`SELECT detail FROM contact_history JOIN contacts ON contacts.id=contact_history.contact_id WHERE kind='incumbent-profile' AND email='${email(701)}'`) as any[];
-  // Kit greets by first name, so the letters still do.
-  expect(await site.rows(`SELECT display_name FROM contacts WHERE email='${email(701)}'`)).toEqual([{display_name:'Ana'}]);
-  expect(JSON.parse(profile.detail)).toMatchObject({tags:['Free planner','Leaders'],fields:{school:"St Mary's, Karori",last_name:'Walker, Jr','created date and time':'2021-03-01 10:00:00'}});
+  // The saved name is the whole one, as from every tool. A first_name property reads the imported first name.
+  expect(await site.rows(`SELECT display_name FROM contacts WHERE email='${email(701)}'`)).toEqual([{display_name:'Ana Walker, Jr'}]);
+  expect(JSON.parse(profile.detail)).toMatchObject({tags:['Free planner','Leaders'],fields:{'first name':'Ana',school:"St Mary's, Karori",last_name:'Walker, Jr','created date and time':'2021-03-01 10:00:00'}});
   expect(await site.rows(`SELECT entity_id FROM lifecycle_audit_entries WHERE operation_key LIKE 'kit-import-completed:%'`)).toEqual([{entity_id:first.job.id}]);
   const later=await apply(site,cookie,kit(new Date(Date.now()-3600000).toISOString(),`Eve,${email(705)},2026-10-01 10:00:00,Confirmed,,,,`));
   expect(later.preview.counts).toMatchObject({created:1,updated:0,rejected:0,unchanged:10});
