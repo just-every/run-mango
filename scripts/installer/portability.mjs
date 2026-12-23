@@ -40,7 +40,8 @@ async function run(direction,{root,path,journal,store,signal,operationToken,ackn
   const preflight=await open();
   const platform=await platformLedger(preflight.env.DB,root,split).catch(error=>{throw error instanceof PortabilityError?refused(error):error;}).finally(()=>preflight.dispose());
   if(!platform)await store.run('Applying Mango data migrations','pnpm',['exec','wrangler','d1','migrations','apply','mango-local','--local','--persist-to','.wrangler/state','--config','wrangler.toml'],{cwd:root,signal,env});
-  store.addSecrets(Object.values(settings.values));
+  // A format number or a mode is no secret, and hiding it would garble every date and path in the report.
+  store.addSecrets(Object.values(settings.values).filter(value=>value.length>=8));
   const proxy=await open();
   try {
     await retireTransfers(proxy.env.DB,{ASSETS_BUCKET:proxy.env.ASSETS_BUCKET});
