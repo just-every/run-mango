@@ -45,12 +45,13 @@ export function ApproveArt() {
 }
 
 export function ScheduleArt() {
-  const cells = Array.from({ length: 15 }, (_, index) => index);
+  const { title, days, picked } = steps.schedule;
+  const cells = Array.from({ length: days }, (_, index) => index);
   return (
     <Paper w={172} h={150} seed={37} className="s-card s-schedule">
-      <span className="s-serif">{steps.schedule.title}</span>
+      <span className="s-serif">{title}</span>
       <span className="s-calendar">
-        {cells.map((cell) => <i key={cell} className={cell === 7 ? 'is-picked' : undefined} />)}
+        {cells.map((cell) => <i key={cell} className={cell === picked ? 'is-picked' : undefined} />)}
       </span>
     </Paper>
   );

@@ -24,13 +24,13 @@ export function ApprovedCard() {
   );
 }
 
-export function SubscriberCard() {
-  const { subscriber } = hero;
+export function ContactCard() {
+  const { contact } = hero;
   return (
-    <Paper w={222} h={176} seed={5} className="h-card h-subscriber">
-      <span className="h-card-title">{subscriber.title}</span>
-      <span className="h-field">{subscriber.email}</span>
-      <span className="h-confirmed"><CheckDot />{subscriber.status}</span>
+    <Paper w={222} h={176} seed={5} className="h-card h-contact">
+      <span className="h-card-title">{contact.title}</span>
+      <span className="h-field">{contact.email}</span>
+      <span className="h-confirmed"><CheckDot />{contact.status}</span>
     </Paper>
   );
 }

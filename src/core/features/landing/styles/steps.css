@@ -29,8 +29,8 @@
 .mango-landing .s-approve-status svg { width: 4.6cqw; height: auto; }
 
 .mango-landing .s-schedule { --x: 12.5%; --y: 5%; --w: 75%; --h: 88%; --r: 2.5deg; }
-.mango-landing .s-calendar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.6cqw; margin-top: 5.4cqw; }
-.mango-landing .s-calendar i { aspect-ratio: 1; border-radius: 1.4cqw; background: #f0e9db; }
+.mango-landing .s-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2cqw; margin-top: 5.4cqw; }
+.mango-landing .s-calendar i { aspect-ratio: 1; border-radius: 1.1cqw; background: #f0e9db; }
 .mango-landing .s-calendar i.is-picked { background: var(--ms-sun); box-shadow: 0 0 0 0.8cqw #fff4c8; }
 
 .mango-landing .s-sealed { --x: 16%; --y: 20%; --w: 68%; --h: 56%; --r: -4deg; }

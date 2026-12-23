@@ -8,7 +8,7 @@
 .mango-landing .h-arrow--approve { --x: 54.2%; --y: 5.2%; --w: 8.6%; --r: 10deg; }
 .mango-landing .h-approved { --x: 57.6%; --y: 13.4%; --w: 30.2%; --h: 10.2%; --r: 3.5deg; z-index: 2; }
 .mango-landing .h-envelope { --x: 16.8%; --y: 35.6%; --w: 48.6%; --h: 29.6%; --r: -5.5deg; z-index: 1; }
-.mango-landing .h-subscriber { --x: 69.4%; --y: 30.6%; --w: 28.8%; --h: 25.4%; --r: 1.2deg; z-index: 2; }
+.mango-landing .h-contact { --x: 69.4%; --y: 30.6%; --w: 28.8%; --h: 25.4%; --r: 1.2deg; z-index: 2; }
 .mango-landing .h-arrow--audience { --x: 47.4%; --y: 66.4%; --w: 6.2%; --r: 0deg; }
 .mango-landing .h-audience { --x: 7.6%; --y: 68.8%; --w: 36.8%; --h: 29.8%; --r: 1.6deg; z-index: 2; }
 .mango-landing .h-arrow--delivered { --x: 58%; --y: 64.5%; --w: 6.2%; --r: 0deg; }
@@ -36,7 +36,7 @@
 .mango-landing .h-approved .glyph-padlock { flex: none; width: calc(3.3 * var(--q)); height: auto; }
 .mango-landing .h-approved-text { color: #23361f; font-size: calc(2.5 * var(--q)); line-height: 1.18; white-space: nowrap; }
 
-.mango-landing .h-subscriber .paper-face { gap: calc(2.2 * var(--q)); padding: calc(2.8 * var(--q)) calc(2.6 * var(--q)); }
+.mango-landing .h-contact .paper-face { gap: calc(2.2 * var(--q)); padding: calc(2.8 * var(--q)) calc(2.6 * var(--q)); }
 .mango-landing .h-field { display: block; padding: calc(1.3 * var(--q)) calc(1.4 * var(--q)); border: calc(0.14 * var(--q)) solid #bdb4a2; border-radius: calc(0.6 * var(--q)); background: #fffefb; color: #5c574f; font-size: calc(1.8 * var(--q)); }
 .mango-landing .h-confirmed { display: flex; align-items: center; gap: calc(1.3 * var(--q)); padding: calc(1.1 * var(--q)) calc(1.4 * var(--q)); border-radius: calc(0.8 * var(--q)); background: linear-gradient(90deg, #e3eed6, #eef4e3); color: #285b2c; font-size: calc(1.95 * var(--q)); font-weight: 500; }
 .mango-landing .h-confirmed .glyph-checkdot { width: calc(2.6 * var(--q)); height: auto; flex: none; }

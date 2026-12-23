@@ -52,14 +52,13 @@ export function MailGlyph({ className = 'glyph-mail' }: { className?: string }) 
   );
 }
 
-/** The editor's toolbar: bold, italic, link and image. */
+/** The editor's toolbar: bold, italic and bullet list. */
 export function Toolbar({ className }: { className: string }) {
   return (
     <span className={className}>
       <b>B</b>
       <i>I</i>
-      <svg viewBox="0 0 20 20" focusable="false"><path d="M8.6 11.4 11.4 8.6M7.4 9.8l-1.6 1.6a2.6 2.6 0 0 0 3.7 3.7l1.6-1.6M12.6 10.2l1.6-1.6a2.6 2.6 0 0 0-3.7-3.7L8.9 6.5" /></svg>
-      <svg viewBox="0 0 20 20" focusable="false"><rect x="3" y="4" width="14" height="12" rx="1.5" /><path d="M3.6 14.4 8 10l3 3 2-2 3.4 3.4" /><circle cx="12.8" cy="7.6" r="1.2" /></svg>
+      <svg viewBox="0 0 20 20" focusable="false"><path d="M7.6 5.4H17M7.6 10H17M7.6 14.6H17M3.6 5.4h.01M3.6 10h.01M3.6 14.6h.01" /></svg>
     </span>
   );
 }

@@ -5,9 +5,9 @@ import { Art } from '../../site/drawings/Art';
 import { Envelope } from '../../site/drawings/Envelope';
 import { sample } from './sample';
 
-const { title, zone, steps } = sample.schedule;
+const { title, zone, step, facts, actions } = sample.schedule;
 
-/** A campaign's two steps, each at a local time in the newsletter's zone with its exact UTC moment, the letter they will send, stamped and waiting, tucked behind. */
+/** A campaign's schedule: one step at a time in the newsletter's zone, its queued letters and the pause and cancel buttons, the stamped letter it will send tucked behind. */
 export function TimetableArt() {
   return (
     <Art label={copy.schedule.art} className="band-art timetable-art">
@@ -15,12 +15,12 @@ export function TimetableArt() {
       <Paper w={300} h={218} seed={61} className="t-card">
         <span className="t-title">{title}</span>
         <span className="t-zone"><Icon name="clock" className="t-zone-icon" />{zone}</span>
-        {steps.map((step) => (
-          <span key={step.day} className="t-step">
-            <span className="t-when"><b>{step.day} · {step.time}</b><small>{step.utc}</small></span>
-            <span className="t-state">{step.state}</span>
-          </span>
-        ))}
+        <span className="t-step">
+          <b className="t-when">{step.when}</b>
+          <span className="t-state">{step.state}</span>
+        </span>
+        {facts.map(([label, value]) => <span key={label} className="t-fact">{label}<b>{value}</b></span>)}
+        <span className="t-actions">{actions.map((action) => <span key={action}>{action}</span>)}</span>
       </Paper>
     </Art>
   );

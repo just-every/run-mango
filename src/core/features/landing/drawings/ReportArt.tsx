@@ -5,10 +5,10 @@ import { Art } from '../../site/drawings/Art';
 import { CheckDot } from './glyphs';
 import { sample } from './sample';
 
-const { title, rows, stamp } = sample.delivery;
-const rowIcon = { handoff: 'send', delivered: 'delivered', bounced: 'bounce', complaint: 'flag' } as const;
+const { title, rows, clicks } = sample.delivery;
+const rowIcon = { accepted: 'send', delivered: 'delivered', bounced: 'bounce', complaint: 'flag' } as const;
 
-/** A delivery report of what the provider confirmed, with the "confirmed by provider" slip stamped across it. */
+/** A campaign's delivery counts as the provider reported them, with a slip of its human clicks laid across. */
 export function ReportArt() {
   return (
     <Art label={copy.delivery.art} className="band-art report-art">
@@ -24,7 +24,7 @@ export function ReportArt() {
       </Paper>
       <Paper w={190} h={70} seed={73} tone="leaf" className="d-slip">
         <CheckDot />
-        <span className="d-slip-text"><b>{stamp[0]}</b>{stamp[1]}</span>
+        <span className="d-slip-text"><b>{clicks[0]}</b>{clicks[1]}</span>
       </Paper>
     </Art>
   );
