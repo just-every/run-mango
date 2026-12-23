@@ -6,7 +6,8 @@ import { withWorkerBuilds } from './worker-builds'
 const name = 'mango.subscribers.confirmation', scope = 'confirmations:read'
 const trace = 'mango.subscribers.trace', traceScope = 'confirmations:trace'
 const legacy = 'forms:read forms:measure preferences:read reports:read reports:eligibility'
-const unavailable = { status: 'unavailable' }
+const unavailable = { status: 'unavailable', id: 'signup_confirmation' }
+const unknownPreference = { status: 'unavailable', id: 'subscriber_preference' }
 
 for (const page of [false, true]) {
   const surface = page ? 'published page' : 'hosted signup'
@@ -196,7 +197,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
     expect(Date.parse(result.requested_at)).toBeGreaterThanOrEqual(Date.parse(result.captured_at))
     expect(Date.parse(result.as_of)).toBeGreaterThanOrEqual(Date.parse(result.attempt_started_at ?? result.deferred_at))
     expect(Object.keys(result).sort()).toEqual(['acceptance_recorded_at','as_of','attempt_started_at','attempts',
-      'captured_at','confirmed_at','deferred_at','note','requested_at','status','surface','transport'])
+      'captured_at','confirmed_at','deferred_at','id','note','requested_at','status','surface','transport'])
   }
   if (!page) {
     withheld(await site.call(trace,first,traceScope),'invalid_arguments')
@@ -209,7 +210,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   expect((await read({...first, email:rejected})).transport).toBe('accepted')
   expect(await read({...first,list_ref:second.list_ref})).toEqual(unavailable)
   expect(await read(await pair(accepted,'preference'))).toEqual(unavailable)
-  expect(await site.tool('mango.subscribers.preference',first,'preferences:read')).toEqual(unavailable)
+  expect(await site.tool('mango.subscribers.preference',first,'preferences:read')).toEqual(unknownPreference)
   expect((await site.otherAgent(name,first,scope)).result.structuredContent).toEqual(unavailable)
   for (const [consent, client] of [[crypto.randomUUID(), undefined], [undefined, crypto.randomUUID()]]) {
     const mismatch = await site.call(name,first,scope,undefined,consent,client)
@@ -356,7 +357,7 @@ async function verify(site, page: boolean, upgrade?, rollback?) {
   expect(receipt.state).toBe('complete')
   expect(await read(first)).toEqual(unavailable)
   expect(await read(again)).toEqual(unavailable)
-  expect(await site.tool('mango.subscribers.preference',withdrawn,'preferences:read')).toEqual(unavailable)
+  expect(await site.tool('mango.subscribers.preference',withdrawn,'preferences:read')).toEqual(unknownPreference)
   if (!page) {
     expect(await inspect(originalView)).toEqual(unavailable)
     expect(await inspect(newView)).toEqual(unavailable)

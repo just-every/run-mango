@@ -259,7 +259,7 @@ async function checkTraceAuthority(t) {
   withheld(approved, later);
   assert.equal((await c.decideApproval(approved)).body.approval.state, 'executed');
   await submit('held-reader@example.test', collectedLater);
-  assert.deepEqual((await call(later, { requestState: approved.result.requestState })).result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual((await call(later, { requestState: approved.result.requestState })).result.structuredContent, { status: 'unavailable', id: 'signup_confirmation' });
   assert.equal(await handoffs(), sent);
   if (process.env.MANGO_PREVIOUS_DIST) {
     const inspect = '/api/audience/landing-pages';
@@ -282,11 +282,11 @@ async function checkTraceAuthority(t) {
     BEGIN UPDATE signup_form_captures SET source='Other'; END`).run();
   withheld(await retry(), selector, 'insufficient_scope');
   await db.prepare('DROP TRIGGER change_source').run();
-  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable', id: 'signup_confirmation' });
   await db.prepare('UPDATE signup_form_captures SET source=(SELECT source FROM signup_form_views WHERE id=view_id)').run();
   assert.equal((await retry()).result.structuredContent.status, 'available');
   await db.prepare('UPDATE signup_form_captures SET confirmed_at=1').run();
-  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable', id: 'signup_confirmation' });
   await db.prepare('UPDATE signup_form_captures SET confirmed_at=NULL').run();
   assert.equal((await retry()).result.structuredContent.confirmed_at, null);
   const quiet = await handoffs();
@@ -297,12 +297,12 @@ async function checkTraceAuthority(t) {
       SELECT id FROM signup_form_views WHERE receipt='${selector.form_receipt}'; END`).run();
   withheld(await retry(), selector, 'insufficient_scope');
   await db.prepare('DROP TRIGGER late_use').run();
-  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable', id: 'signup_confirmation' });
   assert.equal(await handoffs(), quiet);
   // Two real captures from one view stay ambiguous even if one is later erased.
   await submit('other-reader@example.test');
   assert.equal(await captures(selector.form_receipt), 2);
-  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable', id: 'signup_confirmation' });
   assert.equal(await handoffs(), quiet + 1);
   const { contacts } = await c.personJson('/api/contacts/search?address=' + encodeURIComponent(email));
   let { receipt: erasure } = await (await c.personRequest('/api/contacts/' + contacts[0].id, { method: 'DELETE' })).json();
@@ -311,7 +311,7 @@ async function checkTraceAuthority(t) {
   }
   assert.equal(erasure.state, 'complete');
   await restart();
-  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual((await retry()).result.structuredContent, { status: 'unavailable', id: 'signup_confirmation' });
   await checkStores(await database(), selector, trace);
   if (process.env.MANGO_PREVIOUS_DIST) await checkTraceReturn(t, process.env.MANGO_PREVIOUS_DIST);
 }

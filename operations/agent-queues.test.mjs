@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { accessToken, autonomousPolicy } from '../src/vendor/base/agent-door/conformance/crypto.mjs';
 import { reviewPages } from '../src/vendor/base/agent-door/conformance/review-pages.mjs';
 import { otherPeople, queueInstallation } from './fixtures/agent-queues.mjs';
+import { checkSignedOpen } from './fixtures/own-keys-journeys.mjs';
 
 const queues = ['approvals', 'reviews'];
 const api = queue => '/agents/api/' + queue;
@@ -61,6 +62,7 @@ async function older(c, queue, path) {
 }
 
 test('the owner can reach and decide older agent work past two private windows in each queue', async t => {
+  await checkSignedOpen(t);
   const { protocol: c, database, restart, stop } = await queueInstallation(t);
   const draft = async (subject, disposition) => {
     const answer = await c.tool('mango.issues.draft', {

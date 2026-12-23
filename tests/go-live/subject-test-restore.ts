@@ -30,7 +30,7 @@ export async function restoreSubjectTests(source: Installation, cookie: string,
     const targetCookie = await target.open('owner@example.test','restore-experiment-owner');
     await writeFile(targetSession,targetCookie,{mode:0o600});
     expect(await target.count('campaign_revisions')).toBe(0);
-    await transfer(['import','--origin',target.runtime.url,'--session-file',targetSession,'--from',archive]);
+    await transfer(['import','--origin',target.runtime.url,'--session-file',targetSession,'--yes','--from',archive]);
     await json(await target.call('/api/operator',{cookie}),401);
     for (const table of fields.keys()) {
       expect(await target.rows(`SELECT * FROM ${table} ORDER BY 1`)).toEqual(await source.rows(`SELECT * FROM ${table} ORDER BY 1`));

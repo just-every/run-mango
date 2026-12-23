@@ -14,6 +14,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
   const rer = path => import(pathToFileURL(root + '/node_modules/@runeditrun/rer/' + path + '.mjs').href)
   const { serveHosted } = await rer('cli/hosted-output')
   const { ownerKeys, ownerBindings, ownerClaim, bootstrapOwner, ownerSession, hostedRequest } = await rer('cli/hosted-owner')
+  const { businessOpenSession, signedOpenBinding } = await rer('cli/hosted-business-open')
   const { verificationSponsors } = await rer('cli/agent-sponsors')
   const { createProtocol } = await rer('modules/agent-door/conformance/protocol')
   const { signJws, seconds, accessToken, autonomousPolicy } = await rer('modules/agent-door/conformance/crypto')
@@ -52,7 +53,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     const request = hostedRequest(hosted), origin = hosted.origin
     const bootstrap = await bootstrapOwner({ hosted, request, native, claim, keys, email, sub,
       ...await ownerClaim({ claim, hosted, keys, email }) })
-    const { cookie } = await ownerSession(bootstrap)
+    let { cookie } = await ownerSession(bootstrap)
     assert.ok(cookie)
     const { scheduled, queues } = await hosted.preparation()
     // A restarted Worker starts at the real time again.
@@ -96,6 +97,16 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     }, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
       person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() })
     protocol.now = now
+    // The claim shows only who holds the deployment. The owner decides after opening Mango from the Business.
+    // A build from before signed Opens asks for none, so the owner opens it after the update.
+    let opened = false
+    async function openFromBusiness() {
+      const binding = opened ? null : await signedOpenBinding(hosted)
+      if (!binding) return
+      cookie = protocol.person.cookie = await businessOpenSession(hosted, { signer: protocol.signer, ownerId: sub, binding })
+      opened = true
+    }
+    await openFromBusiness()
     // This owner lets customer sends go by name. Without such a rule the door asks before the first of each kind.
     const answered = rules => rules.some(rule => rule.class === 'external') || !rules.some(rule => rule.class === '*' && rule.do === 'autonomous')
       ? rules : [...rules, { id: 'customer-sends', class: 'external', do: 'autonomous' }]
@@ -114,6 +125,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       today: ({ actor, id, decision }) => businessRead('/api/rer/native-approval-read', 'rer-native-approval-read+jwt', { manager: actor, approval: id, decision }),
       lastingYeses: async () => (await businessRead('/api/rer/standing-approvals-read', 'rer-standing-approvals-read+jwt', {})).standing,
       ...owner,
+      async reopen() { await owner.reopen(); await openFromBusiness() },
       // The Worker's time, also after advance().
       now,
       // Move everyone forward together and sign the person in again. Nothing waits.

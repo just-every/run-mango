@@ -46,20 +46,20 @@ async function topicWithdrawal(site) {
       expect(response.status).toBe(200)
       await response.body?.cancel()
       if (choice==='no' && index===0) {
-        expect(await collect[0]()).toEqual({status:'unavailable'})
+        expect(await collect[0]()).toEqual({status:'unavailable',id:'subscriber_welcome'})
         expect((await collect[2]()).copies[0].disposition).toBe('accepted')
       }
     }
-    expect(await collect[index]()).toEqual({status:'unavailable'})
+    expect(await collect[index]()).toEqual({status:'unavailable',id:'subscriber_welcome'})
     expect((await collect[2]()).copies[0].disposition).toBe('accepted')
   }
   await site.policy([automatic])
   await site.reopen()
-  for (const reader of selected.slice(0,2)) expect(await reader.snapshot()).toEqual({status:'unavailable'})
+  for (const reader of selected.slice(0,2)) expect(await reader.snapshot()).toEqual({status:'unavailable',id:'subscriber_welcome'})
   expect((await selected[2].snapshot()).copies[0].disposition).toBe('accepted')
   const replacement = await welcomeReaders(site,readers)
   for (const reader of replacement) expect((await reader.snapshot()).copies[0].disposition).toBe('accepted')
-  for (const reader of selected) expect(await reader.snapshot()).toEqual({status:'unavailable'})
+  for (const reader of selected) expect(await reader.snapshot()).toEqual({status:'unavailable',id:'subscriber_welcome'})
   expect(site.marketing()).toHaveLength(3)
 }
 
@@ -90,8 +90,8 @@ async function recipientExits() {
     await site.notify(sends.find(s=>s.to===readers[1]),['spamreport'])
     const occurred = new Date(Math.floor(sends.find(s=>s.to===readers[1]).at/1000)*1000).toISOString()
     // Consent loss now withholds even the previously visible copy history.
-    expect(await leaving.snapshot()).toEqual({status:'unavailable'})
-    expect(await complaint.snapshot()).toEqual({status:'unavailable'})
+    expect(await leaving.snapshot()).toEqual({status:'unavailable',id:'subscriber_welcome'})
+    expect(await complaint.snapshot()).toEqual({status:'unavailable',id:'subscriber_welcome'})
     expect((await erased.snapshot()).copies[0]).toMatchObject({attempts:1,disposition:'accepted'})
     const db = await site.database('DB')
     const copy = await db.prepare('SELECT complained_at,delivered_at,attempt_count FROM recipient_steps WHERE destination=? AND attempt_count=1')
@@ -104,14 +104,14 @@ async function recipientExits() {
     while (receipt.state==='pending') receipt = (await site.api('/api/audience/erasures/'+receipt.reference+'/resume','POST')).receipt
     expect(receipt.state).toBe('complete')
     await site.reopen()
-    expect(await erased.snapshot()).toEqual({status:'unavailable'})
+    expect(await erased.snapshot()).toEqual({status:'unavailable',id:'subscriber_welcome'})
     expect(await (await site.database('DB')).prepare('SELECT count(*) n FROM welcome_readers').first('n')).toBe(0)
     await advance(site)
     await site.tick()
     await expect.poll(async ()=>(await read()).steps,{timeout:20000}).toMatchObject([
       {accepted:3,complained:1},{skipped:3,queued:0,erased:1,permission_exits:2},
     ])
-    expect(await complaint.snapshot()).toEqual({status:'unavailable'})
+    expect(await complaint.snapshot()).toEqual({status:'unavailable',id:'subscriber_welcome'})
     const next = await (await site.database('DB')).prepare('SELECT transport_disposition,attempt_count,provider_accepted_at FROM recipient_steps WHERE destination=? AND attempt_count=0')
       .bind(readers[1]).first()
     expect(next).toMatchObject({transport_disposition:'skipped',attempt_count:0,provider_accepted_at:null})

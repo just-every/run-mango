@@ -25,16 +25,16 @@ test('equal newsletter totals cannot distinguish two private sender/topic choice
   withheld(denied, first, 'insufficient_scope');
   withheld(await call({ ...first, subscriber_ref: id + '@example.test' }), first, 'invalid_arguments');
   withheld(await call({ email: id + '@example.test' }), first, 'invalid_arguments');
-  assert.deepEqual(await read({ ...first, list_ref: second.list_ref }), { status: 'unavailable' });
-  assert.deepEqual(await read({ ...first, subscriber_ref: first.subscriber_ref.slice(0, -1) + (first.subscriber_ref.endsWith('A') ? 'B' : 'A') }), { status: 'unavailable' });
+  assert.deepEqual(await read({ ...first, list_ref: second.list_ref }), { status: 'unavailable', id: 'subscriber_preference' });
+  assert.deepEqual(await read({ ...first, subscriber_ref: first.subscriber_ref.slice(0, -1) + (first.subscriber_ref.endsWith('A') ? 'B' : 'A') }), { status: 'unavailable', id: 'subscriber_preference' });
   assert.equal((await read(pending)).preference.state, 'unknown');
   const agent = crypto.randomUUID();
   const otherAccess = await grant({ act: { sub: agent, name: 'Other', specialist: 'marketing' } });
   const wrongAgent = await call(first, otherAccess);
-  assert.deepEqual(wrongAgent.result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual(wrongAgent.result.structuredContent, { status: 'unavailable', id: 'subscriber_preference' });
   const otherPair = await c.personJson(path(id).replace(c.agentId, agent));
   assert.ok(first.list_ref !== otherPair.list_ref);
-  assert.deepEqual(await read({ ...first, list_ref: otherPair.list_ref }), { status: 'unavailable' });
+  assert.deepEqual(await read({ ...first, list_ref: otherPair.list_ref }), { status: 'unavailable', id: 'subscriber_preference' });
   const wrongAudience = await call(first, await grant({ aud: 'https://other.example.test/mcp' }));
   assert.equal(wrongAudience.status, 401);
   withheld(wrongAudience, first, 'unauthenticated');
@@ -72,7 +72,7 @@ test('equal newsletter totals cannot distinguish two private sender/topic choice
   assert.equal((await read(first)).preference.source, 'mango_reconfirmation');
   assert.equal((await read(second)).preference.state, 'unknown');
   await db.prepare("UPDATE consent_evidence SET message_category='Renamed' WHERE id=?").bind(id).run();
-  assert.deepEqual(await read(first), { status: 'unavailable' });
+  assert.deepEqual(await read(first), { status: 'unavailable', id: 'subscriber_preference' });
   const until = Date.now() + 3600000;
   await db.prepare('UPDATE subscriber_preferences SET paused_until=? WHERE contact_id=?').bind(until, id).run();
   assert.equal((await read(second)).paused_until, new Date(until).toISOString());
@@ -128,7 +128,7 @@ test('an operator withdrawal supersedes confirmation and erasure closes the refe
   const erase = await c.personRequest(contact, { method: 'DELETE' });
   assert.equal(erase.status, 202);
   let { receipt } = await erase.json();
-  assert.deepEqual(await read(args), { status: 'unavailable' });
+  assert.deepEqual(await read(args), { status: 'unavailable', id: 'subscriber_preference' });
   for (let i = 0; i < 600 && receipt.state === 'pending'; i++) {
     const response = await c.personRequest('/api/audience/erasures/' + receipt.reference + '/resume', { method: 'POST', body: '{}' });
     receipt = (await response.json()).receipt;
@@ -136,7 +136,7 @@ test('an operator withdrawal supersedes confirmation and erasure closes the refe
   }
   assert.equal(receipt.state, 'complete');
   assert.equal(await named(), 0);
-  assert.deepEqual(await read(args), { status: 'unavailable' });
+  assert.deepEqual(await read(args), { status: 'unavailable', id: 'subscriber_preference' });
   assert.equal((await c.personRequest(path(id))).status, 404);
   await checkChangeAtReturn(t);
 });
@@ -150,8 +150,8 @@ test('identical records and agent IDs stay separate across installations and own
   const local = await home.add(id), foreign = await away.add(id);
   assert.ok(local.list_ref !== foreign.list_ref);
   assert.equal((await away.read(foreign)).preference.state, 'confirmed_subscription');
-  assert.deepEqual(await away.read(local), { status: 'unavailable' });
-  assert.deepEqual(await home.read({ ...local, subscriber_ref: foreign.subscriber_ref }), { status: 'unavailable' });
+  assert.deepEqual(await away.read(local), { status: 'unavailable', id: 'subscriber_preference' });
+  assert.deepEqual(await home.read({ ...local, subscriber_ref: foreign.subscriber_ref }), { status: 'unavailable', id: 'subscriber_preference' });
 
   // Introduce a second synthetic owner, then remove the original sponsor's
   // product authority through the desk while the same grant is still current.
@@ -183,7 +183,7 @@ async function checkDelegationBinding(t) {
   const { c, add, pair, path, call, grant, read, mismatchedSettings, applySettings } = await site(t);
   const id = 'private-reader', args = await add(id);
   for (const changes of [{ client_id: 'another-client' }, { consent: crypto.randomUUID() }]) {
-    assert.deepEqual((await call(args, await grant(changes))).result.structuredContent, { status: 'unavailable' });
+    assert.deepEqual((await call(args, await grant(changes))).result.structuredContent, { status: 'unavailable', id: 'subscriber_preference' });
   }
   for (const field of ['client_id', 'consent']) {
     const incomplete = new URL(path(id), c.origin);
@@ -203,7 +203,7 @@ async function checkDelegationBinding(t) {
   await closed();
   withheld(await call(args), args, 'unauthenticated');
   c.consent = crypto.randomUUID();
-  assert.deepEqual(await read(args), { status: 'unavailable' });
+  assert.deepEqual(await read(args), { status: 'unavailable', id: 'subscriber_preference' });
   const fresh = await pair(id);
   assert.equal((await read(fresh)).preference.state, 'confirmed_subscription');
   await applySettings(4, true);
@@ -225,5 +225,5 @@ async function checkChangeAtReturn(t) {
   withheld(await call(args), args, 'insufficient_scope');
   assert.deepEqual(await db.prepare("SELECT json_extract(row,'$.outcome') outcome FROM agent_door_audit ORDER BY sequence DESC LIMIT 1").first(),
     { outcome: 'refused' });
-  assert.deepEqual(await read(args), { status: 'unavailable' });
+  assert.deepEqual(await read(args), { status: 'unavailable', id: 'subscriber_preference' });
 }

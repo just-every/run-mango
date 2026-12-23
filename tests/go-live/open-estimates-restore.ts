@@ -22,7 +22,7 @@ export async function restoreOpenEstimates(source:Installation,cookie:string,edg
     expect(await destination.count('open_tracking_settings')).toBe(0);
     const destinationSession=join(work,'destination-session');
     await writeFile(destinationSession,await destination.open('owner@example.test','restore-owner'),{mode:0o600});
-    await transfer(['import','--origin',destination.runtime.url,'--session-file',destinationSession,'--from',archive]);
+    await transfer(['import','--origin',destination.runtime.url,'--session-file',destinationSession,'--yes','--from',archive]);
     for(const table of privateTables)expect(await destination.rows(`SELECT * FROM ${table} ORDER BY 1`)).toEqual(await source.rows(`SELECT * FROM ${table} ORDER BY 1`));
     const roundTrip=join(work,'round-trip.rer');
     await transfer(['export','--origin',destination.runtime.url,'--session-file',destinationSession,'--out',roundTrip]);

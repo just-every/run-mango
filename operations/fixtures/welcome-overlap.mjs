@@ -213,7 +213,7 @@ export async function checkWelcomeOverlap(t) {
     withheld(await call(args), args, 'invalid_arguments');
   for (const changes of [{ client_id: 'other' }, { consent: crypto.randomUUID() },
     { act: { sub: crypto.randomUUID(), name: 'Other', specialist: 'marketing' } }]) {
-    assert.deepEqual((await call(a, await grant({ scope, ...changes }))).result.structuredContent, { status: 'unavailable' });
+    assert.deepEqual((await call(a, await grant({ scope, ...changes }))).result.structuredContent, { status: 'unavailable', id: 'subscriber_welcome' });
   }
   // A different consent can receive its own selection. Its empty history
   // says nothing about the original manager's scheduled work.
@@ -225,7 +225,7 @@ export async function checkWelcomeOverlap(t) {
   assert.equal(unknown.status, 'available');
   assert.equal(unknown.history, 'unknown');
   assert.deepEqual(unknown.copies, []);
-  assert.deepEqual(await inspect(changedReader), { status: 'unavailable' });
+  assert.deepEqual(await inspect(changedReader), { status: 'unavailable', id: 'subscriber_welcome' });
   await mismatchedSettings(2);
   withheld(await call(a), a, 'unauthenticated');
   assert.equal((await c.personRequest(route, delegation(c))).status, 404);
@@ -287,8 +287,8 @@ export async function checkWelcomeOverlap(t) {
   const replaced = a;
   const fresh = await delegate(c);
   assert.ok(fresh(1).welcome_ref !== a.welcome_ref);
-  assert.deepEqual(await inspect(a), { status: 'unavailable' });
-  assert.deepEqual(await inspect(b), { status: 'unavailable' });
+  assert.deepEqual(await inspect(a), { status: 'unavailable', id: 'subscriber_welcome' });
+  assert.deepEqual(await inspect(b), { status: 'unavailable', id: 'subscriber_welcome' });
   a = fresh(1);
   b = fresh(2);
   assert.equal(await overlap(a, 75000), false);
@@ -376,18 +376,18 @@ export async function checkWelcomeOverlap(t) {
   assert.equal((await c.personRequest(contact + '/opt-out', { method: 'POST', body: '{"channel":"email"}' })).status, 200);
   assert.equal((await read(prefs[0])).preference.state, 'unsubscribed');
   // Opt-out now closes even previously visible welcome history.
-  assert.deepEqual(await inspect(a), { status: 'unavailable' });
+  assert.deepEqual(await inspect(a), { status: 'unavailable', id: 'subscriber_welcome' });
   const erase = await c.personRequest(contact, { method: 'DELETE' });
   assert.equal(erase.status, 202);
   let { receipt } = await erase.json();
-  assert.deepEqual(await inspect(a), { status: 'unavailable' });
+  assert.deepEqual(await inspect(a), { status: 'unavailable', id: 'subscriber_welcome' });
   for (let i = 0; i < 600 && receipt.state === 'pending'; i++) {
     const response = await c.personRequest('/api/audience/erasures/' + receipt.reference + '/resume', { method: 'POST', body: '{}' });
     receipt = (await response.json()).receipt;
     assert.equal(response.status, receipt.state === 'complete' ? 200 : 202);
   }
   assert.equal(receipt.state, 'complete');
-  assert.deepEqual(await inspect(a), { status: 'unavailable' });
+  assert.deepEqual(await inspect(a), { status: 'unavailable', id: 'subscriber_welcome' });
   assert.equal((await c.personRequest(route, delegation(c))).status, 404);
   await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } });
   withheld(await call(b), b, 'unauthenticated');
@@ -438,8 +438,7 @@ async function checkNamedReaders(t) {
   for (const id of members) await seed(id);
   await seed('pending', null);
   await populate(await database(), c, start, { offsets: [15000, 75000, 45000, 90000], members, past: 98 });
-  await migrate('0130');
-  await migrate('0131');
+  await migrate();
   const pairPath = path('unnamed').replace('preference-reference', 'welcome-reference');
   // Retired before publication. Even a manager with no selection cannot
   // issue a welcome pair or submit a well-formed pair from another read.
@@ -455,7 +454,7 @@ async function checkNamedReaders(t) {
       .filter(Boolean).some(value => JSON.stringify(result).includes(value)), 'private welcome field escaped');
     return result;
   };
-  const unavailable = async (args, options) => assert.deepEqual(await read(args, options), { status: 'unavailable' });
+  const unavailable = async (args, options) => assert.deepEqual(await read(args, options), { status: 'unavailable', id: 'subscriber_welcome' });
   withheld(await call(pair), pair, 'invalid_arguments');
   await c.adopt(heldPolicy());
   withheld(await call(pair), pair, 'invalid_arguments');
@@ -637,8 +636,7 @@ export async function checkWelcomeReturn(t, previous) {
   for (const id of readers) await seed(id);
   await populate(await database(), c, start, { offsets: [75000, 15000], settled: true });
   const preference = await pair(readers[0]);
-  await migrate('0130');
-  await migrate('0131');
+  await migrate();
   assert.equal((await read(preference)).preference.state, 'confirmed_subscription');
   const select = await delegate(c);
   const a = select(1);
@@ -655,7 +653,7 @@ export async function checkWelcomeReturn(t, previous) {
     assert.equal(await (await database()).prepare('SELECT count(*) n FROM welcome_readers').first('n'), 0);
   };
   await withdraw();
-  assert.deepEqual((await call(retry)).result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual((await call(retry)).result.structuredContent, { status: 'unavailable', id: 'subscriber_welcome' });
   await access.revoke();
   await c.adopt(autonomousPolicy(), { revoked: { agents: [], consents: [c.consent] } });
   const flows = '/api/flow-drafts';
@@ -697,7 +695,7 @@ export async function checkWelcomeReturn(t, previous) {
   assert.equal((await c.personRequest(route, delegation(c))).status, 404);
   const consent = crypto.randomUUID();
   const fresh = await grant({ scope, consent });
-  assert.deepEqual((await call(fresh)).result.structuredContent, { status: 'unavailable' });
+  assert.deepEqual((await call(fresh)).result.structuredContent, { status: 'unavailable', id: 'subscriber_welcome' });
   const replacement = await delegate(c, selection, consent);
   // Fresh authority cannot inherit the withdrawn manager's activation.
   const result = (await c.tool(tool, replacement(1), fresh)).result.structuredContent;
