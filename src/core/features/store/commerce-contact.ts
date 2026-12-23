@@ -11,7 +11,7 @@ const inputSql=`WITH a AS (SELECT json_extract(?1,'$.id') id,json_extract(?1,'$.
  * its source/receipt/money statements; native ownership guards reject races. */
 export function commerceContactPlanner(db:D1Database,salt:string|undefined,now:Date){
   const planned=new Map<string,string>();
-  return async(input:ContactInput)=>{
+  return async(input:ContactInput,sourceType:string)=>{
     if(!salt)throw new Error('Commerce identity import requires the contact hash salt.');
     const email=canonicalEmail(input.email);
     let phone=canonicalPhone(input.phone);
@@ -46,7 +46,9 @@ export function commerceContactPlanner(db:D1Database,salt:string|undefined,now:D
     statements.push(db.prepare(`INSERT INTO commerce_transaction_guard SELECT CASE WHEN EXISTS(SELECT 1 FROM contacts WHERE id=? AND merge_lock IS NULL)
       AND (? IS NULL OR EXISTS(SELECT 1 FROM contact_email_addresses WHERE email=? AND contact_id=?))
       AND (? IS NULL OR EXISTS(SELECT 1 FROM contact_phones WHERE phone_e164=? AND contact_id=?)) THEN 1 ELSE 0 END`).bind(id,email??null,email??null,id,phone??null,phone??null,id));
-    if(input.displayName?.trim())statements.push(db.prepare('UPDATE contacts SET display_name=?,updated_at=? WHERE id=?').bind(input.displayName.trim(),now.getTime(),id));
+    // An order may fill a missing name. Only the store's own customer record replaces the one the business holds.
+    if(input.displayName?.trim())statements.push(db.prepare("UPDATE contacts SET display_name=?1,updated_at=?2 WHERE id=?3 AND (?4=1 OR display_name IN ('',?5,?6))")
+      .bind(input.displayName.trim(),now.getTime(),id,sourceType==='customer'?1:0,email??'',phone??''));
     return {id,statements};
   };
 }
