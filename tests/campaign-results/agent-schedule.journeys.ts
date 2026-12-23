@@ -154,6 +154,37 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     const { campaign_id } = initial
     await site.policy([automatic, { id: 'no-mail', class: 'external', do: 'blocked' }])
     expect(error(await site.send(commit(initial)))).toBe('policy_blocked')
+
+    // Policy lets it run but says nothing about customer sends, so the first issue waits. The owner reads it on their Today.
+    await site.policy([automatic], { silentOnSends: true })
+    const business = 'com.runeditrun/business-request'
+    const issues = []
+    const lineup = async (subject: string) => {
+      issues.push(await site.draft({ subject, send_at: sendTime(Date.now() + 86400000) }))
+      return site.send(commit(issues.at(-1)))
+    }
+    const first = await lineup('Spring orchard'), reference = first.result._meta[business]
+    expect(first.result.resultType).toBe('input_required')
+    expect(reference.tool).toBe('native_approval.reference')
+    expect(JSON.stringify(reference)).not.toMatch(/Spring orchard|Blood oranges|@/)
+    expect(await site.today(reference.arguments)).toMatchObject({ state: 'pending', standing: true, ask: {
+      title: 'Approve and schedule a reviewed newsletter issue', subject: 'Newsletter email', to: ['1 reader of your newsletter'],
+      text: expect.stringContaining('Blood oranges this week.'), lines: expect.arrayContaining(['Subject: Spring orchard']),
+      allows: 'Agents may schedule newsletter issues to your subscribers without asking you about each one.' } })
+    expect((await site.decide(first, 'reject')).body.approval.state).toBe('rejected')
+    expect((await site.today(reference.arguments)).state).toBe('rejected')
+    const next = await lineup('Summer orchard'), { id } = next.result._meta[business].arguments
+    const { approval: { revision, summary_sha256 } } = await site.person('/agents/api/approvals/' + id)
+    expect((await site.control(`/agents/api/approvals/${id}/approve`, { revision, summary_sha256, yes: 'standing' })).approval.state).toBe('executed')
+    const [yes, ...others] = await site.lastingYeses()
+    expect([yes.surface, yes.in_force, others]).toEqual(['mango.newsletter', true, []])
+    const unasked = (await lineup('Autumn orchard')).result
+    expect(unasked.structuredContent).toMatchObject({ scheduled: true })
+    expect(unasked._meta['com.runeditrun/receipt'].yes).toBe('standing')
+    await site.control(`/agents/api/standing/${yes.id}/take-back`)
+    expect((await lineup('Early orchard')).result.resultType).toBe('input_required')
+    for (const { campaign_id, revision_id } of issues.slice(1, 3))
+      expect(await site.tool('mango.issues.cancel', { campaign_id, revision_id, ...fresh() }, 'campaigns:cancel')).toMatchObject({ cancelled: true })
     await site.policy([automatic, approval])
     await site.api('/api/insights/open-tracking', 'PUT', { enabled: true })
     expect(error(await site.send(commit(initial)))).toBe('approval_evidence_changed')

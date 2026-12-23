@@ -96,8 +96,23 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     }, origin, surface, signer: { issuer, installationId, kid, privateKey: pair.privateKey },
       person: { email, sub, cookie }, business, consent: randomUUID(), points: [], agentId: randomUUID(), seq: 0, revision: 0, listed: new Map() })
     protocol.now = now
-    await protocol.adopt(autonomousPolicy())
+    // This owner lets customer sends go by name. Without such a rule the door asks before the first of each kind.
+    const answered = rules => rules.some(rule => rule.class === 'external') || !rules.some(rule => rule.class === '*' && rule.do === 'autonomous')
+      ? rules : [...rules, { id: 'customer-sends', class: 'external', do: 'autonomous' }]
+    await protocol.adopt({ ...autonomousPolicy(), rules: answered(autonomousPolicy().rules) })
+    // The signed reads the Business makes for the owner's Today.
+    async function businessRead(path, type, claims) {
+      const iat = seconds(now)
+      const pull = await signJws(pair.privateKey, kid, type, { v: 1, iss: issuer, aud: origin, sub: installationId, business, owner: sub,
+        jti: randomUUID(), iat, exp: iat + 60, ...claims })
+      const response = await request(origin + path, { method: 'POST', body: JSON.stringify({ pull }), headers: { 'Content-Type': 'application/json',
+        'Rer-Business-Today': 'v1', 'Rer-Native-Approval-Owner-Authority': 'v1', 'Rer-Native-Approval-Policy-Change': 'v1' } })
+      assert.equal(response.status, 200, path + ' HTTP ' + response.status)
+      return response.json()
+    }
     return {
+      today: ({ actor, id, decision }) => businessRead('/api/rer/native-approval-read', 'rer-native-approval-read+jwt', { manager: actor, approval: id, decision }),
+      lastingYeses: async () => (await businessRead('/api/rer/standing-approvals-read', 'rer-standing-approvals-read+jwt', {})).standing,
       ...owner,
       // The Worker's time, also after advance().
       now,
@@ -139,8 +154,8 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
         assert.equal(response.status, expected, 'Control HTTP ' + response.status)
         return response.json()
       },
-      async policy(rules, fields = {}) {
-        await protocol.adopt({ ...autonomousPolicy(), reviewers: ['sponsor'], rules, ...fields })
+      async policy(rules, { silentOnSends = false, ...fields } = {}) {
+        await protocol.adopt({ ...autonomousPolicy(), reviewers: ['sponsor'], rules: silentOnSends ? rules : answered(rules), ...fields })
       },
       // Business re-signs the unchanged policy every few minutes.
       renewPolicy: () => protocol.adopt(protocol.document, { revision: protocol.revision }),

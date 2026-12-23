@@ -145,8 +145,8 @@ export const contactErasureTables:ErasureTable[]=[
   {table:'customer_reasons',literal:true,mode:'redact'},
   // An agent's held or reviewed opt-out keeps the address it named.
   ...['agent_door_approvals','agent_door_reviews'].map(table=>({table,literal:true,mode:'redact' as const})),
-  // The owner's lasting yes to a kind of send names the owner and no contact. Operators are kept.
-  {table:'agent_door_standing_approvals',where:()=>({sql:'0',params:[]})},
+  // agent_door_standing_approvals is left out: a lasting yes names its owner and a kind of send, never a contact,
+  // and the table has no rowid to page by.
   // A move names two addresses, and the other one can be this person's. The hashed stops in reader_stops stay.
   {table:'reader_address_changes',where:s=>({sql:'contact_id IN (SELECT value FROM json_each(?)) OR from_email IN (SELECT value FROM json_each(?)) OR to_email IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.emails),JSON.stringify(s.emails)]})},
 ];
