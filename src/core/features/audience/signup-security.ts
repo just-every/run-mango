@@ -49,9 +49,13 @@ export async function reserveSignupAllowance(db: D1Database, key: string, period
 export async function clearPassedAllowances(db: D1Database) {
   const passed: [string, number][] = [['signup-landing-read:', 60], ['open:', 60], ['signup:', 3600], ['signup-refused:', 3600],
     ['signup-kiosk:', 3600], ['signup-paid:', 3600], ['signup-seen:', 3600], ['signup-email:', 86400], ['signup-sms:', 86400]];
+  // These two are kept by the second: a used challenge until its token has expired, a refusal for the last hour's count.
+  const bySecond: [string, number][] = [['signup-challenge:', 300], ['signup-refusal-alert:', 3600]];
   // One window is kept behind the current one: a request in flight may still return what it reserved there.
-  await db.batch(passed.map(([prefix, seconds]) => db.prepare(`DELETE FROM oa_limits WHERE key GLOB ?
-    AND window<CAST(strftime('%s','now') AS INTEGER)/${seconds}-1`).bind(`${prefix}*`)));
+  await db.batch([...passed.map(([prefix, seconds]) => db.prepare(`DELETE FROM oa_limits WHERE key GLOB ?
+    AND window<CAST(strftime('%s','now') AS INTEGER)/${seconds}-1`).bind(`${prefix}*`)),
+  ...bySecond.map(([prefix, seconds]) => db.prepare(`DELETE FROM oa_limits WHERE key GLOB ?
+    AND window<CAST(strftime('%s','now') AS INTEGER)-${seconds}`).bind(`${prefix}*`))]);
 }
 
 export async function verifySignupChallenge(platform: Platform, token: unknown, ip: string, db?:D1Database) {
@@ -63,7 +67,6 @@ export async function verifySignupChallenge(platform: Platform, token: unknown, 
       const key=`signup-challenge:${await sha256(token)}`;
       const claimed=await db.prepare("INSERT INTO oa_limits(key,window,count) VALUES(?,CAST(strftime('%s','now') AS INTEGER),1) ON CONFLICT(key) DO NOTHING RETURNING key").bind(key).first();
       if(!claimed)return false;
-      await db.prepare("DELETE FROM oa_limits WHERE key LIKE 'signup-challenge:%' AND window<CAST(strftime('%s','now') AS INTEGER)-300").run();
     }
     // @ts-expect-error Base's portable fetch policy is runtime ESM.
     const { fetchDemoRead } = await import('@/vendor/base/demo/effects.mjs');
