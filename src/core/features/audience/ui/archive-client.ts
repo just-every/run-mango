@@ -1,4 +1,4 @@
-import type {AttestationInput} from '../../move-in/incumbent-policy';
+import type {AttestationInput,LastAnswers} from '../../move-in/incumbent-policy';
 import type { ImportConsent } from './audience-import-types';
 
 // An account export travels as multipart form data; JSON requests cannot carry the archive.
@@ -10,7 +10,7 @@ export type ArchiveFileSummary = {
 export type ArchiveContentSummary = { path: string; kind: 'emails' | 'templates'; rows: number; created: number; duplicates: number; skipped: number; rejected: number; rejectedRows: Array<{ row: number; reason: string }>; error?: string };
 export type ArchiveSummary = {
   archive: { name: string; size: number; sha256: string; entries: number; folders: number };
-  attestationSources?:Array<{id:string;sourceKey:string;sourceName:string;accepted:boolean;reason?:string}>;
+  attestationSources?:Array<{id:string;sourceKey:string;sourceName:string;accepted:boolean;reason?:string;last?:LastAnswers}>;
   audience: ArchiveFileSummary[]; stopsMail?: number; content: ArchiveContentSummary[];
   records: Array<{ ordinal: number; kind: 'history' | 'draft'; sourcePath: string; sourceRow: number | null; title: string; subject: string; sentAt: string; removed: string[]; flagged: string[]; mergeTags: string[] }>;
   engagement?:{rows:number;imported:number;dropped:number;reasons:Record<string,number>};

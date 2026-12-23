@@ -38,6 +38,8 @@
 .audience-import-mapping-grid, .audience-import-consent-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); }
 .audience-import-consent-grid { align-items: start; }
 .audience-import-consent-grid__wide { grid-column: 1 / -1; }
+.audience-import-last-answers { display: grid; justify-items: start; gap: var(--sp-3); }
+.audience-import-last-answers p { margin: 0; }
 
 /* The step to the preview: a quiet line and the sun button, right-aligned under the sheets. */
 .audience-import-preview-action, .audience-import-final-action { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: var(--sp-4); }

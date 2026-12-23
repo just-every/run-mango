@@ -1,5 +1,6 @@
 import { EmailTooLargeError } from '@/core/features/campaigns/email-size';
-import {attestationsSchema} from './incumbent-policy';
+import {attestationsSchema,wordingVersion} from './incumbent-policy';
+import {withLastAnswers} from './last-answers';
 import {revokeAttestation} from './incumbent-attestation';
 import { Hono, type Context } from 'hono';
 import type { AuthVariables } from '@/core/features/auth/routes';
@@ -77,7 +78,11 @@ export function createMoveInRoutes(platform: Platform) {
   routes.post('/audience/archive-preview', async context => {
     const input = await upload(context);
     if ('response' in input) return input.response;
-    try { return context.json(await service.review(input.name, input.bytes, input.consent, context.get('operator').id, context.req.raw,input.attestations)); }
+    try {
+      const operatorId = context.get('operator').id, review = await service.review(input.name, input.bytes, input.consent, operatorId, context.req.raw,input.attestations);
+      const attestationSources = await withLastAnswers(platform.database.$client, review.summary.attestationSources ?? [], operatorId, () => wordingVersion());
+      return context.json({ ...review, summary: { ...review.summary, attestationSources } });
+    }
     catch (error) { return refused(context, error); }
   });
   routes.post('/audience/archives', async context => {

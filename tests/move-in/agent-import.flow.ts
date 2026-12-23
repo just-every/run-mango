@@ -33,6 +33,11 @@ export async function agentImport(page: Page) {
     // "Not sure" is no yes, and neither is a yes to five of six.
     await answer(store, first, item => ({ ...item, answers: { ...item.answers, wording: 'not-sure' } }));
     expect((await planAgain(store, first.plan_id)).value).toMatchObject({ counts: { subscribed: 0 }, owner_questions: { open: 1 } });
+    // A no says so, and subscribes nobody either.
+    await answer(store, first, item => ({ ...item, answers: { ...item.answers, brand: 'no' } }));
+    const refusal = (await planAgain(store, first.plan_id)).value;
+    expect(refusal).toMatchObject({ counts: { subscribed: 0 }, owner_questions: { open: 1, groups: [{ because: 'the owner answered no' }] } });
+    expect(refusal.owner_questions.groups[0].statements[0].answer).toBe('no');
     // An answer given after the counts stops the apply until they are read again.
     await answerOnPage(page, store, first);
     const early = await start(store, first.plan_id);
@@ -74,6 +79,9 @@ export async function agentImport(page: Page) {
     // A later export that still lists them as readers, before the owner has said a word about it, takes nobody off and signs nobody up.
     const later = (await plan(store, [subscribed([...range(0, 500), ...range(520, 523)].filter(n => n !== 7)), unsubscribed([7])])).value;
     expect(later).toMatchObject({ counts: { created: 3, subscribed: 0, not_subscribed: 3 }, owner_questions: { open: 1, people_waiting: 3 } });
+    // What the owner said last time about this file does not reach the agent: every question is open.
+    expect(later.owner_questions.groups[0].statements.every((item: any) => item.answer === 'no answer')).toBe(true);
+    expect((await site.api('/api/audience/import-plans')).plans.find((item: any) => item.id === later.plan_id)).toMatchObject({ answers: null, groups: [{ accepted: false }] });
     expect((await apply(store, later.plan_id)).value.state).toBe('applied');
     expect([await statusOf(store, inside), await statusOf(store, outside), await statusOf(store, 7), await statusOf(store, 9)]).toEqual(['unsubscribed', 'unsubscribed', 'unsubscribed', 'subscribed']);
 
@@ -134,6 +142,11 @@ export async function agentImport(page: Page) {
 
     // An older release reads every row here when it deletes somebody, and knows only the owner's own plans.
     expect(await store.rows('SELECT count(*) n FROM audience_import_plans')).toEqual([{ n: 0 }]);
+    // The owner is offered those answers in a preview of their own, but not under an earlier version of the statements.
+    const offered = async () => (await store.owner('/api/audience/import-preview', { files: [subscribed([520])] }, () => '')).body.attestationSources[0];
+    expect(await offered()).toMatchObject({ accepted: false, last: { answers: { brand: 'yes' } } });
+    expect((await store.rows("UPDATE consent_attestations SET wording_version='mailchimp-subscribed-incumbent.v0' WHERE source_key='mailchimp-subscribed:subscribed.csv' RETURNING id")).length).toBeGreaterThan(0);
+    expect((await offered()).last).toBeUndefined();
     expect(store.edge.sends).toEqual([]);
   } finally { await store.close(); }
 }

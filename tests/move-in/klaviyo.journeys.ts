@@ -4,6 +4,7 @@ import { providerEdge } from '../go-live/edge';
 import { draftCampaign, json, sender, type Installation } from '../go-live/harness';
 import { eventSigner } from '../go-live/sendgrid-events';
 import { openPage } from '../support/navigation';
+import { lastAnswers } from './last-answers.flow';
 import { consentEvidence, installation } from './support';
 
 const fixture = new URL('./fixtures/klaviyo-garden-newsletter.csv', import.meta.url);
@@ -179,6 +180,7 @@ test('Klaviyo CSV moves profiles, consent and restrictions into one Mango instal
         method: 'POST', cookie, body: { revisionId: campaign.revisionId },
       }), 200);
       expect(checks).toMatchObject({ eligibleCount: 1, incumbentHeldCount: 1 });
+      await lastAnswers(page, site, cookie, { site: other, cookie: otherCookie });
     } finally {
       await other.runtime.close();
     }

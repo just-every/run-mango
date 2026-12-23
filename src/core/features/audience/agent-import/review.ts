@@ -43,7 +43,7 @@ export function tagCounts(tags: string[][]) {
 }
 
 const notAnswered: Record<string, string> = {
-  'attestation-missing': 'not answered yet', 'attestation-not-affirmed': 'not every statement is answered', 'attestation-not-sure': 'the owner is not sure',
+  'attestation-missing': 'not answered yet', 'attestation-not-affirmed': 'not every statement is answered', 'attestation-not-sure': 'the owner is not sure', 'attestation-answered-no': 'the owner answered no',
   'attestation-scope-missing': 'the sender, category, frequency or jurisdiction is missing', 'attestation-source-name-mismatch': 'the source name was not typed as shown', 'attestation-revoked': 'the owner withdrew this answer',
   [exportTimeMissing]: 'the export creation time is missing', [exportTimeAhead]: 'the export creation time is later than now; it is asked for in UTC',
 };

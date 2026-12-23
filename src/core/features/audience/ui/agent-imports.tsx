@@ -37,7 +37,7 @@ function standing(plan: Plan) {
   const waiting = untimed(plan).reduce((sum, group) => sum + (group.undated ?? 0), 0), ahead = untimed(plan).some(group => timeAhead(savedFor(plan, group)));
   if (plan.state === 'planned' && waiting) return `Your answers are saved, but the export creation time is ${ahead ? 'later than now. It is asked for in UTC, not local time' : 'missing'}. Without it ${waiting === 1 ? '1 person comes in as not subscribed' : `${number(waiting)} people come in as not subscribed`}. Add it below and save again.`;
   const off = plan.answers ? unaffirmed(plan).reduce((sum, group) => sum + group.people, 0) : 0;
-  if (plan.state === 'planned' && plan.readAgain && off) return `Your answers are saved. As they stand, ${off === 1 ? '1 person comes in as not subscribed' : `${number(off)} people come in as not subscribed`}, because an answer is “not sure”, empty or not as shown. Change it below and save again, or ask your agent to go on.`;
+  if (plan.state === 'planned' && plan.readAgain && off) return `Your answers are saved. As they stand, ${off === 1 ? '1 person comes in as not subscribed' : `${number(off)} people come in as not subscribed`}, because an answer is “no”, “not sure”, empty or not as shown. Change it below and save again, or ask your agent to go on.`;
   if (plan.state === 'planned') return plan.readAgain ?'Your answers are saved. Ask your agent to go on: it reads the files again, then imports them.' : 'Nobody is imported yet.';
   if (plan.state === 'applying') return `Your agent is importing: ${number(plan.done)} of ${number(plan.total)} people are in.`;
   if (plan.state === 'undoing') return 'Your agent is taking this import back.';

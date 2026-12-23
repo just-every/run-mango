@@ -5,7 +5,8 @@ import {sourcePresets} from '../move-in/csv-sources';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import {isMailchimpPreset,mailchimpLabels} from '../move-in/mailchimp-contacts';
 import {kitPreset} from '../move-in/kit-contacts';
-import {attestationsSchema} from '../move-in/incumbent-policy';
+import {attestationsSchema,wordingVersion} from '../move-in/incumbent-policy';
+import {withLastAnswers} from '../move-in/last-answers';
 import {readSignupRefusals} from './signup-refusals';
 import { loadSignupSettings, saveSignupSettings, signupEmbed, signupSettingsSchema } from './signup-settings';
 import { SenderAuthorityChanged } from '@/core/features/settings/sender-authority';
@@ -34,6 +35,7 @@ export function createAudienceImportRoutes(platform: Platform) {
     const categories=await platform.database.$client.prepare(`SELECT 'newsletter' AS category
       UNION SELECT message_category FROM campaign_revisions WHERE TRIM(message_category) <> ''
       UNION SELECT message_category FROM consent_evidence WHERE TRIM(message_category) <> ''
+      UNION SELECT TRIM(json_extract(scope_json,'$.messageCategory')) FROM consent_attestations WHERE TRIM(json_extract(scope_json,'$.messageCategory')) <> ''
       ORDER BY category`).all<{category:string}>();
     return context.json({messageCategories:categories.results.map(row=>row.category),presets:Object.entries(presetStatuses).map(([id,status])=>{
       if (id === klaviyoListPreset) return {
@@ -100,7 +102,10 @@ export function createAudienceImportRoutes(platform: Platform) {
   routes.post('/audience/import-preview',async context=>{
     const parsed=inputSchema.safeParse(await context.req.json().catch(()=>null));
     if(!parsed.success) return context.json({error:'invalid_import',detail:'Choose CSV files and their export presets.'},400);
-    try{return context.json(await service.preview(parsed.data,await audienceImportContext(platform,context.get('operator').id,context.req.raw)));}
+    try{
+      const operator=context.get('operator'),preview=await service.preview(parsed.data,await audienceImportContext(platform,operator.id,context.req.raw));
+      return context.json({...preview,attestationSources:await withLastAnswers(platform.database.$client,preview.attestationSources,operator.id,key=>wordingVersion(key.slice(0,key.indexOf(':'))))});
+    }
     catch(error){return context.json({error:'import_preview_failed',detail:error instanceof Error?error.message:'Preview failed.'},400);}
   });
   routes.post('/audience/imports',async context=>{

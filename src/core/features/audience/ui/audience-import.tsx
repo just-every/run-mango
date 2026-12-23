@@ -149,6 +149,14 @@ export function AudienceImportPage() {
     markPreviewStale();
   };
 
+  // Last time's answers bring the details they were about. Answers already given about other details go, as after any change to them.
+  const takeScope = (scope: ImportConsent) => {
+    if (Object.entries(scope).every(([field, value]) => consent[field as keyof ImportConsent] === value)) return;
+    setAttestations([]); archive.resetAttestations();
+    setConsent(scope);
+    markPreviewStale();
+  };
+
   const readPayload = async (): Promise<ImportPayload> => {
     const requestFiles = await Promise.all(files.map(async ({ file, name, preset }) => {
       const csv = await file.text();
@@ -303,7 +311,7 @@ export function AudienceImportPage() {
         onPreview={() => void review()}
       />
 
-      {archive.archive&&archive.preview?.summary.attestationSources?.length?<IncumbentAttestations sources={archive.preview.summary.attestationSources} scope={consent} values={archive.attestations} onChange={archive.changeAttestation} disabled={owner.busy}/>:null}
+      {archive.archive&&archive.preview?.summary.attestationSources?.length?<IncumbentAttestations sources={archive.preview.summary.attestationSources} scope={consent} values={archive.attestations} onChange={archive.changeAttestation} onScope={takeScope} disabled={owner.busy}/>:null}
       {archive.archive && archive.preview ? <AudienceArchivePreview preview={archive.preview} isCurrent={archive.current} /> : null}
       {archive.archive && archive.preview ? (
         <section className="audience-import-final-action notice-note" aria-label="Import reviewed archive">
@@ -317,7 +325,7 @@ export function AudienceImportPage() {
           </button>
         </section>
       ) : null}
-      {!archive.archive&&preview?.attestationSources?.length?<IncumbentAttestations title="Source-held consent" sources={preview.attestationSources} scope={consent} values={attestations} onChange={value=>{setAttestations(rows=>[...rows.filter(r=>r.sourceKey!==value.sourceKey),value]);markPreviewStale();}} disabled={owner.busy}/>:null}
+      {!archive.archive&&preview?.attestationSources?.length?<IncumbentAttestations title="Source-held consent" sources={preview.attestationSources} scope={consent} values={attestations} onChange={value=>{setAttestations(rows=>[...rows.filter(r=>r.sourceKey!==value.sourceKey),value]);markPreviewStale();}} onScope={takeScope} disabled={owner.busy}/>:null}
       {!archive.archive && preview ? <AudienceImportPreview preview={preview} isCurrent={previewIsCurrent} /> : null}
       {!archive.archive && preview ? (
         <section className="audience-import-final-action notice-note" aria-label="Start reviewed import">

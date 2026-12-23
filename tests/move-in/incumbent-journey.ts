@@ -76,7 +76,10 @@ export async function incumbentJourney(page:Page,info:TestInfo,edge:Awaited<Retu
     while(receipt.state==='pending'){const response=await site.call(`/api/audience/erasures/${receipt.reference}/resume`,{method:'POST',cookie});expect([200,202]).toContain(response.status);({receipt}=await response.json());}
     expect(receipt.state).toBe('complete');
     expect(await site.count('consent_attestations')).toBe(1);expect(await site.rows(`SELECT * FROM incumbent_consent_links WHERE contact_id='${contact.id}'`)).toEqual([]);
+    // The owner's word outlives a deleted person, so it is still offered for the next export, until it is withdrawn.
+    const offered=async()=>(await preview([])).body.summary.attestationSources[0].last;expect(await offered()).toMatchObject({at:audit.created_at,sourceName:source,answers});
     await json(await site.call(`/api/audience/attestations/${audit.id}/revoke`,{method:'POST',cookie}),200);
+    expect(await offered()).toBeUndefined();
     expect(await site.rows("SELECT id FROM contacts WHERE email_status='subscribed'")).toEqual([]);
 
     expect(edge.unexpected).toEqual([]);

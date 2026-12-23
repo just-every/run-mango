@@ -1,13 +1,17 @@
 import {z} from 'zod';
 export const attestationVersion='mailchimp-incumbent.v1';
+/** The version of the statements a source is asked about: one for each kind of file, one for an account export. */
+export const wordingVersion=(preset?:string)=>preset?`${preset}-incumbent.v1`:attestationVersion;
 export const attestationKeys=['brand','category','frequency','jurisdiction','wording','notPurchased'] as const;
 export type AttestationKey=typeof attestationKeys[number];
-const answer=z.enum(['','yes','not-sure']);
+const answer=z.enum(['','yes','no','not-sure']);
 export const attestationInputSchema=z.object({nonce:z.string().uuid(),sourceKey:z.string().min(1).max(1000),typedSource:z.string().max(200),
   exportCreatedAt:z.string().datetime({offset:true}).optional(),answers:z.object({brand:answer,category:answer,frequency:answer,jurisdiction:answer,wording:answer,notPurchased:answer}).strict()}).strict();
 export const attestationsSchema=z.array(attestationInputSchema).max(10).refine(rows=>new Set(rows.map(row=>row.sourceKey)).size===rows.length,'Each source needs one attestation.');
 export type AttestationInput=z.infer<typeof attestationInputSchema>;
 export type AttestationScope=Record<'brandOrLegalSender'|'messageCategory'|'frequencyDisclosure'|'destinationJurisdiction'|'consentText'|'consentVersion',string>;
+/** What the same person answered the last time a list came in, with the statements as they read then. */
+export type LastAnswers={at:number;sourceName:string;statements:Record<AttestationKey,string>;answers:AttestationInput['answers'];scope:AttestationScope};
 export function attestationWording(scope:AttestationScope,holder='Mailchimp') {
   return {
     brand:`This audience was collected by ${scope.brandOrLegalSender||'the brand or legal sender named above'}.`,
