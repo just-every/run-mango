@@ -34,6 +34,9 @@ Read `newsletter_time_zone` in `mango.setup.status` before you give a letter a t
 does not bring the old product's zone. While `ask_owner` is not null, ask, then
 [set it](#read-or-change-the-newsletter-time-zone).
 
+To leave Mango, follow [Take your list to another tool](./backup-and-export.md#take-your-list-to-another-tool).
+The owner downloads the contacts CSV. You can prepare the files and keep the sent letters.
+
 ## Check a policy limit
 
 Reload open `/agents` tabs after the Worker update. A local owner can
