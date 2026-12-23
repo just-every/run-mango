@@ -6,7 +6,9 @@ Mango can export your contacts in a form that preserves their consent evidence a
 
 Open **Audience** and choose **Download contacts CSV**. You get a file named `audience.csv` with one row per contact and these columns:
 
-`email`, `phone`, `display_name`, `email_status`, `sms_status`, `consent_source`, `consent_timestamp`, `consent_method`, `consent_ip`, `confirmation_timestamp`, `confirmation_ip`, `ledger_json`, any property columns configured by the installation owner, and a final marker column, `__mango_csv_encoding`. Each configured property uses the column name `Property: <key>` and is empty for contacts without a value.
+`email`, `phone`, `display_name`, `email_status`, `sms_status`, `consent_source`, `consent_timestamp`, `consent_method`, `consent_ip`, `confirmation_timestamp`, `confirmation_ip`, `ledger_json`, any property columns configured by the installation owner, `tags`, one column per profile field, and a final marker column, `__mango_csv_encoding`. Each configured property uses the column name `Property: <key>` and is empty for contacts without a value.
+
+`tags` holds the contact's tags as they are now, each in quotation marks with commas between them. Each profile field that came with an import or a connected shop uses the column name `Field: <name>`, such as `Field: first name`, with its current value. These columns are for reading and for [taking your list to another tool](#take-your-list-to-another-tool). Mango ignores them when it reads its own export back: imported tags and fields return through `ledger_json`, and a tag added or removed in Mango does not.
 
 Use the **Mango audience export** preset for this file. Values in property columns describe the contact at export time. The importer restores property history from the ledger and flags any display value it cannot reproduce. Use a complete local archive to transfer the property definitions and any values held only by an integration profile.
 
@@ -23,6 +25,28 @@ The local opt-out destination hash is keyed with the installation's private cont
 Portable hashes are not anonymous. Anyone holding the mapping or an export can hash guessed addresses or a dictionary of addresses and compare the results without knowing the installation secret. The same destination produces the same portable hash across installations and exports, so those records can be linked. A row without a readable address still exposes this comparison risk; protect these files and mappings as sensitive personal data.
 
 To keep spreadsheets from running cell contents as formulas, any value that starts with `=`, `+`, `-`, `@`, a tab, a return or an apostrophe gets a leading apostrophe, and the marker column records that. Mango removes those apostrophes when it reads its own export. Other tools will show them.
+
+## Take your list to another tool
+
+You can leave with your people, their tags, their fields and every opt-out. An Owner or Admin downloads the file. A person or an agent can prepare it from there.
+
+1. Open **Audience** and choose **Download contacts CSV**. Keep the untouched file: `ledger_json` is your proof of consent, and other tools cannot read it.
+2. In a copy, where a row's `__mango_csv_encoding` is `mango-apostrophe-v1`, take one leading apostrophe off every value that starts with one. Then remove `ledger_json` and `__mango_csv_encoding`.
+3. Split the copy by `email_status`, because most tools take one status per file:
+
+| `email_status` | Where it goes |
+| --- | --- |
+| `unsubscribed`, `suppressed` | The new tool's unsubscribed or suppression import, **before any other file** |
+| `subscribed` | Subscribed, with `consent_timestamp`, `consent_ip` and `confirmation_timestamp` as the sign-up record |
+| `pending`, `non-subscribed` | Contacts without permission, or leave them out |
+
+4. Rename `tags` and the `Field:` columns to what the new tool expects. `Field: first name` and `Field: last name` hold names that came in as separate columns.
+
+A row with no address is an opt-out or suppression whose address Mango no longer holds. No other tool can apply it, so count those rows and keep the original file.
+
+Stop sending from Mango before the new tool sends, and download the CSV again after the last Mango letter so that late opt-outs go too. Keep Mango running for at least 30 days after that letter, because its unsubscribe links must keep working. Opt-outs that arrive in that time belong in the new tool as well.
+
+Letters, welcome emails and segments have no export file on a hosted installation. The original account export from the tool you used before still holds the letters sent there.
 
 ## Campaigns CSV
 
