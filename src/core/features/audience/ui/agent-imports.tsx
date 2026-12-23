@@ -26,11 +26,14 @@ const untimed = (plan: Plan) => plan.groups.filter(group => {
 });
 const timeFault = (saved?: AttestationInput) => timeAhead(saved) ? 'the export creation time is later than now; enter it in UTC, not local time' : 'the export creation time is missing';
 
+/** No old tool holds the wording of a plain CSV, so its people need the consent text and version from the owner. */
+const plain = (group: Plan['groups'][number]) => group.sourceKey.startsWith('csv-');
+
 /** Groups that stay off the list as the owner's saved answers stand. */
 const unaffirmed = (plan: Plan) => plan.groups.filter(group => {
   const saved = plan.answers?.attestations.find(row => row.sourceKey === group.sourceKey), consent = plan.answers?.consent;
   return !(consent?.brandOrLegalSender && consent.messageCategory && consent.frequencyDisclosure && consent.destinationJurisdiction
-    && saved?.typedSource === group.sourceName && Object.values(saved.answers).every(answer => answer === 'yes'));
+    && (!plain(group) || consent.consentText.trim() && consent.consentVersion.trim()) && saved?.typedSource === group.sourceName && Object.values(saved.answers).every(answer => answer === 'yes'));
 });
 
 function standing(plan: Plan) {
@@ -74,7 +77,7 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       <p role="status">{standing(plan)}</p>
       {asks ? <>
         <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers they come in as not subscribed. Nobody is mailed by an import.</p>
-        <ImportConsentFields held consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
+        <ImportConsentFields held={!plan.groups.some(plain)} consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
         <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, waiting: undefined, accepted: false, reason: untimed(plan).includes(group) ? timeFault(savedFor(plan, group)) : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after={plan.readAgain && !untimed(plan).length ? 'Ask your agent to go on.' : 'Save your answers, then ask your agent to go on.'}
           onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
         {error ? <p className="inline-error" role="alert">{error}</p> : null}
