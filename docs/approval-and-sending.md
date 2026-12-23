@@ -58,7 +58,7 @@ Save the draft, then read the **Approval checks** panel. Blocking items come fir
 
 Approval needs evidence that your sender works. In **Settings**, once **Provider domain** and **DNS records** pass, press **Send the check to** *your sign-in address*. Mango sends one email from your From address through your provider. Open it; if it reached your inbox (not spam), follow its link and press **Yes, it reached my inbox**. That is all: no command line is needed.
 
-The confirmation lasts 30 days, or until the provider's domain records or your DNS change, and Mango checks the provider and public DNS (SPF, DKIM, DMARC and alignment with the From domain) again at approval and at every handoff. If the evidence is not passing when a message is due, the message waits and is retried on your reconciliation interval until its deadline. **Settings** shows each check and when it expires.
+The confirmation lasts 30 days, or until the provider's domain records, your DNS or the provider's API key change, and Mango checks the provider and public DNS (SPF, DKIM, DMARC and alignment with the From domain) again at approval and at every handoff. If the evidence is not passing when a message is due, the message waits and is retried on your reconciliation interval until its deadline. **Settings** shows each check and when it expires.
 
 An installation can instead trust a receipt connector that reports the receiving mailbox's own authentication results; [Getting started](./getting-started.md#optional-a-trusted-receipt-connector) describes it.
 

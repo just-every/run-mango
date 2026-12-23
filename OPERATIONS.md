@@ -83,7 +83,7 @@ Look before you change anything. These four answers name nearly every cause:
 | --- | --- | --- |
 | `/health` says `misconfigured` and names a setting. Or every page answers error 1101 and the log says `… is required` | The setting was lost in a deployment | Put the **saved** value back: `rer deploy --environment production --env-file FILE --set-secret NAME` |
 | The log says `no such table` or `no such column` | An update stopped before its migrations were done | Run the same `rer deploy` again from the same commit |
-| `/health` and the log look fine, no letter goes out, and `mail.missing` holds `provider_key` | The mail provider's key expired or was deleted | The owner makes a new key. Set it as `MAIL_PROVIDER_API_KEY` with `--set-secret`. A new key ends the sender check, so the owner then sends a new one in Settings → Sender identity and presses the button in that email. Until then letters wait |
+| `/health` and the log look fine, no letter goes out, and `mail.missing` holds `provider_key` | The mail provider's key expired or was deleted | The owner makes a new key. Set it as `MAIL_PROVIDER_API_KEY` with `--set-secret`. A new key ends the sender check, so the owner then sends a new one in Settings → Sender identity and presses the button in that email. Until then letters wait. Mango tries again about every five minutes |
 | `schedule` is `overdue`, or still `not-observed` two hours after the first deployment | Cloudflare does not start the minute job | First settle the letters that are due (below). Then run `rer deploy` again from the same commit. It attaches the schedule |
 | `schedule` is observed with outcome `failed` | The minute job starts and fails | The log names the reason |
 
