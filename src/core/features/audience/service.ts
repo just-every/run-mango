@@ -36,7 +36,8 @@ export type ConfirmationDispatcher = {
 };
 
 export type AudienceDependencies = {
-  restrictionChanged?(destination:string,channel:Channel):Promise<void>;
+  /** readFrom names the connection a restriction was read from, which already holds it. */
+  restrictionChanged?(destination:string,channel:Channel,readFrom?:string):Promise<void>;
   validateConsent?(input: ConsentCapture): void;
   contactHashSalt: string;
   publicTokens: PublicTokenSigner;
@@ -234,7 +235,7 @@ export function createAudienceService(
     return { destination, contactId: contact?.id, stands };
   }
 
-  async function optOut(input: { contactId?: string; destination?: string; channel: Channel; reason: string; detail?: string; occurredAt: Date; stableId?: string }) {
+  async function optOut(input: { contactId?: string; destination?: string; channel: Channel; reason: string; detail?: string; occurredAt: Date; stableId?: string; readFrom?: string }) {
     let destination = input.destination;
     let contact = input.contactId ? await repository.getContact(input.contactId) : undefined;
     if (!destination && contact) {
@@ -254,7 +255,7 @@ export function createAudienceService(
       await repository.setDestinationStatus(input.channel, normalized, 'unsubscribed', input.occurredAt);
       await recordHistory(contact.id, 'opt-out', input.detail ?? input.reason, input.occurredAt, input.stableId);
     }
-    await dependencies?.restrictionChanged?.(normalized,input.channel);
+    await dependencies?.restrictionChanged?.(normalized,input.channel,input.readFrom);
     return { contact, destination: normalized };
   }
 
@@ -553,7 +554,7 @@ export function createAudienceService(
     return { kind: 'confirmation-required' as const };
   }
 
-  async function recordProviderSuppression(input: { destination: string; channel: Channel; cause: string; occurredAt: Date; providerEventId?: string }) {
+  async function recordProviderSuppression(input: { destination: string; channel: Channel; cause: string; occurredAt: Date; providerEventId?: string; readFrom?: string }) {
     const destination = input.channel === 'email' ? canonicalEmail(input.destination) : canonicalPhone(input.destination);
     if (!destination) throw new Error('A provider suppression requires a destination.');
     const contact = input.channel === 'email' ? await repository.findContactByEmail(destination) : await repository.findContactByPhone(destination);
@@ -562,7 +563,7 @@ export function createAudienceService(
       id: ulid(input.occurredAt.getTime()), destination, destinationHash, channel: input.channel,
       cause: input.cause, occurredAt: input.occurredAt, providerEventId: input.providerEventId,
     });
-    await dependencies?.restrictionChanged?.(destination,input.channel);
+    await dependencies?.restrictionChanged?.(destination,input.channel,input.readFrom);
     return {...result, contact};
   }
 

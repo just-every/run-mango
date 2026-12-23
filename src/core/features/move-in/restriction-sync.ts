@@ -17,10 +17,12 @@ async function note(platform:Platform,id:string,error:boolean,readAt=Date.now())
     :'UPDATE incumbent_restriction_connections SET last_error=NULL,last_success_at=? WHERE id=?')
     .bind(error?failed:readAt,id).run();
 }
-/** The ledger is the retry source. No recipient address or provider member mapping is retained. */
-export async function writeRestriction(platform:Platform,destination:string,channel:'email'|'sms') {
+/** The ledger is the retry source. No recipient address or provider member mapping is retained.
+ * A restriction read from one connection is already held there: writing it back would turn cleaned into unsubscribed. */
+export async function writeRestriction(platform:Platform,destination:string,channel:'email'|'sms',readFrom?:string) {
   if(channel!=='email')return;
   for(const connection of await restrictionConnections(platform)) {
+    if(connection.id===readFrom)continue;
     try {await unsubscribeMailchimpMember(connection,destination);}
     catch {await note(platform,connection.id,true);}
   }
@@ -72,8 +74,8 @@ export function createRestrictionSync(platform:Platform,audience:ReturnType<type
     const already=new Set(standing),arriving=fresh.filter(member=>!already.has(member));
     for(const member of arriving.slice(0,perRead)) {
       const {destination,occurredAt,eventId}=member;
-      if(member.status==='unsubscribed')await audience.recordChannelOptOut({destination,channel:'email',reason:'import-unsubscribed',occurredAt,stableId:eventId});
-      else await audience.recordProviderSuppression({destination,channel:'email',cause:'import-cleaned-or-bounced',occurredAt,providerEventId:eventId});
+      if(member.status==='unsubscribed')await audience.recordChannelOptOut({destination,channel:'email',reason:'import-unsubscribed',occurredAt,stableId:eventId,readFrom:connection.id});
+      else await audience.recordProviderSuppression({destination,channel:'email',cause:'import-cleaned-or-bounced',occurredAt,providerEventId:eventId,readFrom:connection.id});
       await receipt([member]);incoming++;
     }
     // A verified fresh resubscribe may supersede a recipient opt-out locally;
