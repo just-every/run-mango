@@ -3,6 +3,7 @@ import { signupCohorts } from './signup-cohorts.ts'
 import { revisionHistory, unknownCampaign } from './revision-history.ts'
 import { importedIssues } from './imported-issues.ts'
 import { issueResults } from './issue-results.ts'
+import { issueBounces } from './issue-bounces.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
 import { listGrowth, listGrowthBetween } from '@/core/features/insights/list-growth'
@@ -73,7 +74,10 @@ async function issues(work: NewsletterDesk, limit: number, offset: number, campa
   const coverage = await issueCoverage(work.services.database.$client, issues.flatMap(({ result }) => result ? [result.revisionId] : []))
   const page = await Promise.all(issues.map(async ({ campaign, result }) => {
     // Read the detailed transport totals and their overlaps in one statement.
-    const detail = campaignId && result ? await issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy) : undefined
+    const [detail, bounces] = campaignId && result ? await Promise.all([
+      issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy),
+      issueBounces(work.services.database.$client, result.campaignId, result.revisionId),
+    ]) : []
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
       planned_at: campaign.plannedAt, next_send_at: campaign.nextScheduledAt, last_outcome_at: campaign.lastOutcomeAt,
@@ -82,6 +86,7 @@ async function issues(work: NewsletterDesk, limit: number, offset: number, campa
         ...coverage(result), recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks,
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }),
         ...detail,
+        ...(bounces?.length ? { bounces_by_domain: bounces } : {}),
         // Addresses stay with the owner. This page names each affected reader to signed-in staff.
         ...(detail && (detail.handoff_unknown || detail.outcome_unconfirmed) ? { uncertain_readers_url: work.issueUrl(campaign.id) } : {}),
       } } : {}),
@@ -97,7 +102,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     name: 'mango.newsletter.report',
     title: 'Read the list and past issues',
     description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, and with from or to the same counts for exactly that window in list.window, '
-      + 'and the newest issues. Pass campaign_id after mango.issues.schedule or mango.issues.delegate for the active revision and counts queued, held, skipped (including cancellation_skips), uncertain, accepted, failed and delivered. '
+      + 'and the newest issues. Pass campaign_id after mango.issues.schedule or mango.issues.delegate for the active revision and counts queued, held, skipped (including cancellation_skips), uncertain, accepted, failed and delivered. bounces_by_domain then says at which mail domains copies bounced and why. '
       + 'revision_history shows retained email revisions including older attempts and outcomes. Pass history_only with campaign_id for just these counts. Page with before_version from next_before_version until null. '
       + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
       + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. Pass a row’s non-null audience_id to mango.audiences.list for an eligibility preview or mango.issues.draft for just that cohort through the reported cutoff. '

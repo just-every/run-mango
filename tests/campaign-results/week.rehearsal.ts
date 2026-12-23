@@ -217,6 +217,9 @@ test('a marketing agent runs one working week', async () => {
     expect(before.issues[0].results).toMatchObject({ unique_clickers:72, click_coverage:'tracked', erased_recipients:0, click_rate:72 / 550 })
     expect(after.issues[0].results).toMatchObject({ unique_clickers:71, click_coverage:'erased', erased_recipients:1, click_rate:71 / 549 })
     expect(letter).toMatchObject({ recipients:550, delivered:543, bounced:7, hard_bounces:5, complaints:1, unsubscribes:6, automated_requests:6 })
+    // The erased reader's address is gone, and her mail service with it.
+    expect(letter.bounces_by_domain).toMatchObject([{ domain:'example.test', delivered:542,bounced:7, hard_bounces:5 }])
+    expect(brewing.bounces_by_domain).toBeUndefined()
     expect(brewing).toMatchObject({ recipients:72, delivered:72, unique_clickers:15, unsubscribes:1 })
     // 48 (refunded) + 36 + 24 + 24, then 24 + 24 + 48. The 50 dollar order followed no click.
     expect([dollars(letter), dollars(brewing), letter.attribution.unattributed]).toEqual(['AUD 84.00', 'AUD 96.00', 1])
