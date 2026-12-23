@@ -1988,7 +1988,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d5301539be0b002be99cb9410e340e24ea45481d00d72e111ee0ba412ac73edd",
+      "sha256": "62dcd7c407abb569b2bc18aef8bfe02369eab48ae153cf68b1a66851d763e8e7",
       "executable": false
     },
     "playwright.config.js": {
@@ -2080,7 +2080,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "026b3d527989e170caaa3e55f20f16625d2b13ebd71ac1e0584d72a45ebf1df9",
+      "sha256": "0a10f479655c05feae114d2255ec809f1ffd751aa5730f07d819372fa4f998c1",
       "executable": false
     },
     "RENDERING.md": {
@@ -3028,7 +3028,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "efa78e72cd0b020848bd20decf247c4d6c414c030fc2e0ee51bde8df3660a637",
+      "sha256": "a2dfa2be3beb5a71caf7dbee0026e55c9d1a5f8d3f2a37cd2557f24c62768395",
       "executable": false
     },
     "src/base/actor.ts": {
