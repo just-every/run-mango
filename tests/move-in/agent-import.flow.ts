@@ -129,6 +129,8 @@ export async function agentImport(page: Page) {
     expect(dated).toMatchObject({ counts: { subscribed: 2, unsubscribed: 1 }, owner_questions: { open: 0, people_waiting: 0 } });
     expect(made(dated).answer).toBe('2026-01-31T09:00:00Z');
     expect((await apply(store, undated.plan_id)).value.state).toBe('applied');
+    // That export says nothing of what they read, so nobody counts as inactive for lacking it.
+    expect((await store.agent('mango.subscribers.status', { email: reader(700) }, 'subscribers:read')).value).toMatchObject({ subscription: { state: 'subscribed' }, next_issue: { would_be_sent: true } });
 
     // An older release reads every row here when it deletes somebody, and knows only the owner's own plans.
     expect(await store.rows('SELECT count(*) n FROM audience_import_plans')).toEqual([{ n: 0 }]);

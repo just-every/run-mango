@@ -38,7 +38,7 @@ Suppression and opt-out rows are applied before subscription data. Statuses `uns
 
 ## Dormant contacts
 
-Mango excludes contacts with no click, order or consent change in the last 12 months. For an imported contact the opt-in time counts, so a list whose opt-ins are older than a year shows up as excluded "dormant" in campaign checks. Brevo and Mailchimp audience files are the exception: they hold no activity, so for people whose permission the owner attested to, the 12 months start when the import finishes.
+Mango excludes contacts with no click, order or consent change in the last 12 months. For an imported contact the opt-in time counts, so a list whose opt-ins are older than a year shows up as excluded "dormant" in campaign checks. Brevo, Mailchimp, beehiiv, Omnisend and Customer.io files are the exception: they hold no activity, so for people whose permission the owner attested to, the 12 months start when the import finishes.
 
 ## Progress, resume and undo
 
