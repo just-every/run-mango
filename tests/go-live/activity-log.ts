@@ -59,6 +59,10 @@ export async function activityJourney(site: Installation, edge: Awaited<ReturnTy
   }
   expect(erasure.status, JSON.stringify(receipt)).toBe(200);
 
+  edge.domainSetup.dnsPass = false;
+  const refusedCheck = await json(await post('/api/settings/sender/confirmation', owner), 409);
+  edge.domainSetup.dnsPass = true;
+
   const all = await list();
   const once = (action: string, objectId?: string) => {
     const found = all.filter(entry => entry.action === action && (objectId === undefined || entry.objectId === objectId));
@@ -78,6 +82,11 @@ export async function activityJourney(site: Installation, edge: Awaited<ReturnTy
   once('audience.exported');
   once('consent.entered');
   once('contact.opt-out-recorded');
+  // The one check this owner sent and confirmed, by whom, with nothing that opens its link. Hours of the minute job add no line.
+  const checks = [once('sender-check.sent'), once('sender-check.confirmed'), once('sender-check.not-sent')];
+  expect(checks.map(check => check.detail)).toEqual([{}, {}, {reason: refusedCheck.reason}]);
+  for (const check of checks) expect(check).toMatchObject({operatorId: 'go-live-owner', actorType: 'operator', objectType: 'sender-check', objectId: checks[0].objectId});
+  expect(all.filter(entry => entry.action.startsWith('sender-check.'))).toHaveLength(3);
   once('signup.settings.changed');
   once('signup.kiosk.changed');
   once('account.export-started', exported.id);

@@ -29,6 +29,10 @@ const known: Record<string, string> = {
   'newsletter.time-zone-changed': 'Changed the newsletter time zone',
   'newsletter.published':'Published a letter to the archive',
   'newsletter.unpublished': 'Took a letter off the archive',
+  'sender-check.sent': 'Sent a sender check',
+  'sender-check.not-sent': 'Tried a sender check, which was not sent',
+  'sender-check.confirmed': 'Confirmed the sender check',
+  'sender-check.not-confirmed': 'Tried to confirm a sender check, which did not count',
   'agent.draft-prepared': 'Drafted a newsletter issue for the owner',
 };
 

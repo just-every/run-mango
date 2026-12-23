@@ -42,7 +42,8 @@ test('[CONT-014][CONT-026][CONT-025] [INT-007][INT-014][INT-011][OPER-007][CONT-
     await json(await site.call('/api/settings/sender/confirmation', {method: 'POST', cookie, body: {}}), 202);
     const message = edge.sends.findLast(send => send.to === 'owner@example.test')!;
     const check = /https:\/\/\S+\/sender-check\/\S+/.exec(message.body.content.find((part: any) => part.type === 'text/plain').value)![0];
-    expect((await fetch(site.local(check), {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'confirm=true'})).status).toBe(200);
+    // Pressing Confirm twice confirms once.
+    for (let press = 0; press < 2; press++) expect((await fetch(site.local(check), {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'confirm=true'})).status).toBe(200);
     const created = await json(await site.call('/api/settings/integrations', {method: 'POST', cookie,
       body: {name: 'Coffer donor sync', scopes: ['contacts:read', 'contacts:write', 'events:read', 'campaigns:send']}}), 201);
     const headers = {Authorization: `Bearer ${created.token}`};

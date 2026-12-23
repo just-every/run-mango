@@ -1,14 +1,28 @@
 import { Hono } from 'hono';
 import { publicFormLimit } from '@/core/api/input';
 import { invalidLink, messagePage } from '@/core/features/audience/message-response';
+import { recordActivity } from '@/core/features/auth/activity-record';
 import { senderReasonText } from '@/core/features/sender-verification/reason-text';
 import { VerificationError } from '@/core/features/sender-verification/types';
 import type { Platform } from '@/core/shared/platform';
 
 /** The page an operator reaches from the inbox check Settings sends. GET only shows it;
  * the Confirm button's POST records the confirmation, so link scanners cannot confirm. */
-export function createSenderCheckRoutes(platform: Pick<Platform, 'senderVerification'>) {
-  const routes = new Hono();
+export function createSenderCheckRoutes(platform: Pick<Platform, 'senderVerification' | 'database'>) {
+  const routes = new Hono(), db = platform.database.$client;
+  // The link came to one operator's inbox, so the answer is theirs. Each outcome of a check is written once.
+  const record = async (id: string, refused?: string) => {
+    const check = await db.prepare(`SELECT json_extract(c.request_json,'$.sender') sender,json_extract(o.result_json,'$.reason') result,n.id operator
+      FROM sender_verification_challenges c LEFT JOIN sender_verification_observations o ON o.challenge_id=c.id
+        LEFT JOIN oa_operators n ON lower(n.email)=lower(c.recipient) WHERE c.id=?`)
+      .bind(id).first<{ sender: string; result: string | null; operator: string | null }>();
+    if (!check) return;
+    const reason = refused ?? (check.result === 'owner-confirmed' ? undefined : check.result ?? 'observation-missing');
+    await recordActivity(db, { key: `sender-check:${id}:${reason ?? 'confirmed'}`, action: reason ? 'sender-check.not-confirmed' : 'sender-check.confirmed',
+      entityType: 'sender-check', entityId: check.sender.match(/<([^<>]+)>$/)?.[1] ?? check.sender,
+      actorId: check.operator ?? 'sender-check', actorType: check.operator ? 'operator' : 'system', detail: reason ? { reason } : {} });
+  };
+  const note = (...entry: Parameters<typeof record>) => record(...entry).catch(() => console.error('The sender check could not be written to the activity log'));
   routes.use('/sender-check/*', async (context, next) => {
     context.header('Cache-Control', 'no-store'); context.header('Referrer-Policy', 'no-referrer'); await next();
   });
@@ -37,6 +51,7 @@ export function createSenderCheckRoutes(platform: Pick<Platform, 'senderVerifica
     if (body?.confirm !== 'true') return invalidLink(context);
     try {
       await verification.confirmOwnerReceipt(id, key);
+      await note(id);
       return messagePage(context, 200, { title: 'Sender confirmed', heading: 'Sender confirmed', mark: 'posted',
         text: 'Thank you. Mango can now approve campaigns from this sender while its domain records stay as they are.',
         links: [{ href: '/app/settings', label: 'Open Settings' }] });
@@ -44,6 +59,7 @@ export function createSenderCheckRoutes(platform: Pick<Platform, 'senderVerifica
       if (error instanceof VerificationError && error.reason === 'challenge-missing') return invalidLink(context);
       if (!(error instanceof VerificationError)) console.error('Sender check confirmation failed', error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error');
       const reason = error instanceof VerificationError ? error.reason : 'verification-unavailable';
+      await note(id, reason);
       return messagePage(context, 410, { title: 'Not confirmed', heading: 'Sender not confirmed', text: senderReasonText(reason),
         links: [{ href: '/app/settings', label: 'Open Settings' }] });
     }

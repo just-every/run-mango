@@ -1,12 +1,10 @@
 import { Hono } from 'hono';
 
-import type { createSettingsService } from './service';
+import { senderCheckReason, type createSettingsService } from './service';
 import type { AuthVariables } from '@/core/features/auth/routes';
 import { senderProfileSchema } from './sender-validation';
 import { SenderAuthorityChanged } from './sender-authority';
-import { VerificationError } from '@/core/features/sender-verification/types';
 import { senderReasonText } from '@/core/features/sender-verification/reason-text';
-import { ProviderTransportError } from '@/core/shared/platform';
 import { collectSenderTimings } from '@/core/features/sender-verification/timings';
 
 /** Mount under /api after the native session middleware. */
@@ -37,9 +35,9 @@ export function createSettingsRoutes(service: ReturnType<typeof createSettingsSe
     context.header('Cache-Control', 'no-store');
     const operator = context.get('operator');
     try {
-      return context.json(await service.sendOwnerConfirmation(operator.email), 202);
+      return context.json(await service.sendOwnerConfirmation(operator), 202);
     } catch (error) {
-      const reason = error instanceof VerificationError ? error.reason : error instanceof ProviderTransportError ? 'provider-rejected' : 'verification-unavailable';
+      const reason = senderCheckReason(error);
       return context.json({error: 'sender_check_not_sent', reason, detail: reason === 'provider-rejected'
         ? 'Your mail provider refused the check. Confirm the From domain is verified with the provider, then try again.'
         : senderReasonText(reason)}, 409);

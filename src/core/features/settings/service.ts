@@ -1,4 +1,5 @@
-import type { Platform } from '@/core/shared/platform';
+import { ProviderTransportError, type Platform } from '@/core/shared/platform';
+import { recordActivity } from '@/core/features/auth/activity-record';
 import { configuredFrom } from '@/core/features/sender-verification/identity';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
 import { companyMailRelay } from '@/core/features/company-mail/connection';
@@ -16,6 +17,9 @@ const safeStatus = (status: EvidenceStatus) => ({ state: status.state,
   reason: status.state === 'passed' && !['owner-confirmed', 'authentication-observed', relaySignedReason].includes(status.reason) ? 'Current evidence meets this check.' : senderReasonText(status.reason),
   observedAt: status.observedAt === undefined ? undefined : new Date(status.observedAt).toISOString(),
   expiresAt: status.expiresAt === undefined ? undefined : new Date(status.expiresAt).toISOString() });
+/** A fixed code, never the provider's own text. */
+export const senderCheckReason = (error: unknown) => error instanceof VerificationError ? error.reason
+  : error instanceof ProviderTransportError ? 'provider-rejected' : 'verification-unavailable';
 export function createSettingsService(platform: Pick<Platform, 'config' | 'mailer'> & Partial<Pick<Platform, 'database' | 'senderVerification' | 'sms' | 'ai' | 'commerce'>>) {
   return {
     /** The connections this installation actually composed, read live rather than from stored rows. */
@@ -38,10 +42,21 @@ export function createSettingsService(platform: Pick<Platform, 'config' | 'maile
       return { providers, off };
     },
     /** Emails a one-time check from the configured sender to the operator's own address. */
-    async sendOwnerConfirmation(operatorEmail: string) {
-      if (!platform.senderVerification || !(await platform.mailer.capabilities()).configured) throw new VerificationError('verification-not-configured');
-      if (platform.database) await loadSenderSettings({config: platform.config, database: platform.database});
-      return platform.senderVerification.sendOwnerConfirmation(operatorEmail, platform.mailer);
+    async sendOwnerConfirmation(operator: { id: string; email: string }) {
+      // The email may already have left, so a log row that fails to save never changes the answer.
+      const record = (action: string, detail = {}) => platform.database && recordActivity(platform.database.$client, { key: crypto.randomUUID(), action,
+        entityType: 'sender-check', entityId: platform.config.mailSender.fromEmail, actorId: operator.id, detail })
+        .catch(() => console.error('The sender check could not be written to the activity log'));
+      try {
+        if (!platform.senderVerification || !(await platform.mailer.capabilities()).configured) throw new VerificationError('verification-not-configured');
+        if (platform.database) await loadSenderSettings({config: platform.config, database: platform.database});
+        const sent = await platform.senderVerification.sendOwnerConfirmation(operator.email, platform.mailer);
+        await record('sender-check.sent');
+        return sent;
+      } catch (error) {
+        await record('sender-check.not-sent', { reason: senderCheckReason(error) });
+        throw error;
+      }
     },
     async saveSender(value: unknown, operatorId: string, request: Request) {
       if (!platform.database) throw new Error('Sender settings database is required.');
