@@ -34,6 +34,8 @@ export async function stageArchive(runtime: any, records: any[]) {
 export async function durableRows(db: D1Database) {
   const tables = (await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> '_cf_METADATA'").all<{name: string}>()).results;
   const snapshots = await db.batch(tables.map(({name}) => db.prepare(`SELECT * FROM "${name.replaceAll('"', '""')}"`)));
-  const rows = tables.map(({name}, index) => ({name, rows: snapshots[index].results}));
+  // The transfer module makes its object list on the first request, refused or not. Empty, it holds nothing to compare.
+  const rows = tables.map(({name}, index) => ({name, rows: snapshots[index].results}))
+    .filter(table => table.name !== 'rer_portability_object_inventory' || table.rows.length > 0);
   return JSON.stringify(rows);
 }
