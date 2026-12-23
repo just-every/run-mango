@@ -83,7 +83,7 @@ export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) =>
       ctx.db.prepare('SELECT email value FROM contact_email_addresses WHERE contact_id=?').bind(reader.id),
       ctx.db.prepare('SELECT phone_e164 value FROM contact_phones WHERE contact_id=?').bind(reader.id),
     ])).map(result => result.results.map(row => row.value)) : [[email], []]
-    const newer = await ctx.db.prepare(`SELECT 1 FROM json_each(?1) j WHERE ${rejoinedSql('j.value', '?2')}`).bind(JSON.stringify(emails), at).first()
+    const newer = await ctx.db.prepare(`SELECT 1 FROM json_each(?1) j WHERE ${rejoinedSql('j.value', '?2')}`).bind(JSON.stringify(emails.flatMap(domainSpellings)), at).first()
     await authorize(ctx, 'contact.never-write-recorded', reader?.id, { how: args.how, asked_at: at, newer_permission: Boolean(newer) })
     // The wish itself comes first, so a retry after an interruption finds it and finishes the rest.
     await ctx.db.batch(await Promise.all([...new Set(emails.flatMap(domainSpellings))].map(async (value, index) => ctx.db.prepare(`INSERT INTO reader_stops(destination_hash,id,asked_at,recorded_at,asked_how,recorded_by)
@@ -130,7 +130,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
   async run(args, ctx) {
     const email = await address(ctx.db, args.email), { audienceService } = desk().services, form = await signupPage(platform)
     const answer = (status: string, note: string, more = {}) => ({ result: { status, subscribed: status === 'already_subscribed', ...more, note, as_of: iso(ctx.now()) } })
-    const reader = await findReader(ctx, email), restrictions = await emailRestrictions(ctx.db, await readerHash(platform, email), email)
+    const reader = await findReader(ctx, email), restrictions = await emailRestrictions(ctx.db, value => readerHash(platform, value), email)
     const current = await ctx.db.prepare(`SELECT c.email_status contact,a.channel_status address FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id WHERE a.email=?`)
       .bind(email).first<{ contact: string; address: string }>()
     if (restrictions.some(row => row.kind === 'stop') || current?.contact === 'unsubscribed') return answer('said_stop',

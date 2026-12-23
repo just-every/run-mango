@@ -49,7 +49,7 @@ export function createAddressChanges(db: D1Database, repository: Repository, too
     (id,contact_id,kind,detail,occurred_at,created_at,updated_at) SELECT ?,id,?,?,?,?,? FROM contacts WHERE id=? ON CONFLICT(id) DO NOTHING`)
     .bind(`${change.id}_${kind}`, kind, detail, at, at, at, change.contact_id);
   const restrictions = async (email: string) => {
-    const [rows, contact] = await Promise.all([tools.hash(email).then(hash => emailRestrictions(db, hash, email)), repository.findContactByEmail(email)]);
+    const [rows, contact] = await Promise.all([emailRestrictions(db, tools.hash, email), repository.findContactByEmail(email)]);
     // A person who stopped at another of their addresses stopped here too.
     if (contact?.emailStatus === 'unsubscribed' && !rows.some(row => row.kind === 'stop')) {
       rows.push({ kind: 'stop', at: contact.emailStatusAt?.getTime() ?? Date.now(), reason: 'contact-unsubscribed' });

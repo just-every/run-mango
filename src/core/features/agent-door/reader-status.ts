@@ -3,7 +3,7 @@ import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import { canonicalEmail } from '../audience/identity'
 import { domainSpellings, writtenAddress } from '../audience/import-address'
-import { emailRestrictions } from '../audience/reader-standing'
+import { emailRestrictions, stopSpellings } from '../audience/reader-standing'
 import { ownStopSql } from '../audience/public-resubscribe-policy'
 import { dispositionLabel } from '../campaigns/ui/result-copy'
 import { flowMessage } from '../lifecycle/flow-revisions'
@@ -114,7 +114,7 @@ async function paidAccess(db: D1Database, contactId: string, topicsOn: string[])
 async function standing(desk: NewsletterDesk, platform: Platform, email: string, now: number) {
   const { audienceService } = desk.services, db = platform.database.$client
   const [restrictions, sender, found] = await Promise.all([
-    readerHash(platform, email).then(hash => emailRestrictions(db, hash, email)), loadSenderSettings(platform),
+    emailRestrictions(db, value => readerHash(platform, value), email), loadSenderSettings(platform),
     db.prepare(`SELECT c.id,c.email primary_email,c.email_status contact_status,c.email_status_at contact_at,a.channel_status status,a.channel_status_at at
       FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id WHERE a.email=?`).bind(email)
       .first<{ id: string; primary_email: string | null; contact_status: string; contact_at: number | null; status: string; at: number | null }>(),
@@ -227,9 +227,9 @@ export const readerStops = (desk: () => NewsletterDesk, platform: Platform) => d
     const db = platform.database.$client, emails = await Promise.all((args.emails as string[]).map((email, index) => address(db, email, `emails[${index}]`)))
     const since = args.since === undefined ? undefined : Date.parse(args.since as string)
     if (since !== undefined && !Number.isFinite(since)) throw invalid('Pass since as a UTC time such as 2026-01-31T09:00:00Z.')
-    const hashes = await Promise.all(emails.map(email => readerHash(platform, email)))
+    const hashes = await Promise.all(emails.flatMap(stopSpellings).map(email => readerHash(platform, email)))
     const answers = await Promise.all(emails.map(async (email, index) => {
-      const [rows, contact] = await Promise.all([emailRestrictions(db, hashes[index], email), db.prepare(`SELECT c.email_status status,c.email_status_at at
+      const [rows, contact] = await Promise.all([emailRestrictions(db, value => readerHash(platform, value), email), db.prepare(`SELECT c.email_status status,c.email_status_at at
         FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id WHERE a.email=?`).bind(email).first<{ status: string; at: number }>()])
       const everything = rows.find(row => row.reason === 'reader-stop'), stop = everything ?? rows.find(row => row.kind === 'stop')
         ?? (contact?.status === 'unsubscribed' ? { at: contact.at, reason: 'unsubscribed' } : undefined)
