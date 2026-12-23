@@ -41,7 +41,9 @@ export async function checkReusableSize(platform:Platform,value:ReusableTarget,c
   }
   await savedEmailSize(platform.database,{inclusionRuleJson:value.target.kind==='campaign'?r.inclusion_rule_json:undefined,exclusionRulesJson:value.target.kind==='campaign'?r.exclusion_rules_json:undefined,emailSubject:c?.emailSubject??c?.subject??r.email_subject??'',preheader:c?.preheader??r.preheader??'',physicalAddress:c?.physicalAddress??r.physical_address??platform.config.mailSender.physicalAddress,smsBody:c?.smsBody??r.sms_body??'',trackingEnabled:Boolean(c?.trackingEnabled??r.tracking_enabled),emailBody:content.emailBody!,emailText:content.emailText!},{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true});
 }
-export function targetWrites(platform:Platform,value:ReusableTarget,content:DraftComposition,guard:string,actor:string,now:number):D1PreparedStatement[]{
+/** `shared` is a change made in the library. Whoever made it need not have read the letter, so it is nobody's last save:
+ * with second-person approval on, somebody saves the letter first and somebody else approves it. */
+export function targetWrites(platform:Platform,value:ReusableTarget,content:DraftComposition,guard:string,actor:string,now:number,shared=false):D1PreparedStatement[]{
   const db=platform.database.$client,id=value.target.id;
   if(value.target.kind==='template'){
     const container={...value.container,composition:{...value.container.composition,...content}};
@@ -57,6 +59,6 @@ export function targetWrites(platform:Platform,value:ReusableTarget,content:Draf
     db.prepare(`DELETE FROM campaign_audiences WHERE revision_id=? AND ${guard}`).bind(id),
     db.prepare(`DELETE FROM campaign_revision_links WHERE revision_id=? AND ${guard}`).bind(id)];
   for(const [index,link] of (content.links??[]).entries())writes.push(db.prepare(`INSERT INTO campaign_revision_links(id,revision_id,sequence,label,destination_url,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE ${guard}`).bind(crypto.randomUUID(),id,index+1,link.label,link.destinationUrl,now,now));
-  writes.push(db.prepare(`UPDATE campaign_revisions SET email_body=?,email_text=?,content_digest=NULL,last_editor_operator_id=?,updated_at=MAX(updated_at+1,?) WHERE id=? AND state='draft' AND ${guard}`).bind(content.emailBody!,content.emailText!,actor,now,id));
+  writes.push(db.prepare(`UPDATE campaign_revisions SET email_body=?,email_text=?,content_digest=NULL,last_editor_operator_id=${shared?'CASE WHEN last_editor_operator_id=? THEN last_editor_operator_id END':'?'},updated_at=MAX(updated_at+1,?) WHERE id=? AND state='draft' AND ${guard}`).bind(content.emailBody!,content.emailText!,actor,now,id));
   return writes;
 }

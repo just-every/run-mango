@@ -69,7 +69,7 @@ export function reusableBlockService(platform:Platform){
         if(value.target.kind==='flow'){
           const flow=flows.get(value.target.id)??{value,graph:structuredClone(value.container)},node=flow.graph.nodes.find((node:any)=>node.id===value.target.nodeId);
           node.email.html=changed.content.emailBody;node.email.text=changed.content.emailText;flows.set(value.target.id,flow);
-        }else writes.push(...targetWrites(platform,value,changed.content,guard,actor,now));
+        }else writes.push(...targetWrites(platform,value,changed.content,guard,actor,now,true));
         for(const [index,use] of placements.entries())writes.push(db.prepare(`UPDATE reusable_email_block_placements SET position=?,block_json=? WHERE id=? AND ${guard}`).bind(changed.positions[index],json,use.id));
       }
       for(const flow of flows.values())writes.push(db.prepare(`UPDATE flow_draft_revisions SET graph_json=? WHERE id=? AND ${guard}`).bind(JSON.stringify(graphSchema.parse(flow.graph)),flow.value.target.id));
