@@ -78,14 +78,20 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.46
+## Combined read checks on 0.5.47
 
-Use adjacent released .45 (`dbcc07156c8dc3a2ee8b362ef13b48afe538b890`)
-for undo. Follow [recovery for v0.5.46](OPERATIONS.md#recovery-for-v0546).
+Use adjacent released .46 (`6c02f9e9b60420f076e6acc292f0aedda8667363`)
+for undo. Follow [recovery for v0.5.47](OPERATIONS.md#recovery-for-v0547).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0136 unchanged. Migrations 0140 to 0142 are the
-only additions from .45 and are applied before the new Worker serves.
+migration ledgers through 0142 unchanged. This version adds none.
+
+Import a file that writes one address in several ways, with a stop under one
+of them, and require one person who stays stopped. On the approval page of an
+issue and a flow require the full text, the preview line and each picture.
+Sync a shop customer whose email and phone belong to two contacts and require
+both unchanged. End a Mailchimp connection without synchronizing: require a
+refusal while Mailchimp answers and every stop kept once it does not.
 
 As an agent, answer one letter of each kind: stop, never again, pause until a
 date, a new address, fewer topics, "am I on the list" and "sign me up".
@@ -106,8 +112,9 @@ sight at a phone's width and a second site to be refused.
 Under a policy that names no `external` rule, schedule an issue as the agent
 and require it to wait. Give the lasting yes, schedule another and require one
 send of each. Take the yes back on `/agents` and require the next to wait.
-With a rule that names `external` and lets it, require no such wait. Then
-follow the [return to .45](OPERATIONS.md#reader-requests-and-isolated-return-to-v0545).
+With a rule that names `external` and lets it, require no such wait. The
+[return to .45](OPERATIONS.md#reader-requests-and-isolated-return-to-v0545)
+was the drill for the version that added these.
 
 With a Business tool's mail key, draft an issue as the agent while mail to
 customers is off and require one request for the owner and no send. Record
@@ -148,7 +155,7 @@ revoked credential, agent or consent, and a refusal where the policy in force
 forbids the act. For an email issue also require that a late yes sends nothing
 when the issue was edited, its send window closed or a reader left meanwhile.
 The Node test below moves the clock on the built Worker, so nothing waits.
-Released .45 keeps these requests. The
+Released .46 keeps these requests. The
 [return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543)
 was the drill for the version that added them.
 
@@ -173,7 +180,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Released .45 has customer flows. The
+Switch on calls no day near it clear. Released .46 has customer flows. The
 [return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
 was the drill for the version that added them.
 
@@ -335,7 +342,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0546) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0547) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
