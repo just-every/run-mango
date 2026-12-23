@@ -1,6 +1,6 @@
 # Delivery reports
 
-Mango reports only what it recorded or what your mail provider confirmed. It shows no forecasts and no estimated results. A message handed to your provider is not the same as a message delivered, and the reports keep the two apart.
+Delivery counts show only what Mango recorded or what your mail provider confirmed. Anything Mango works out itself, such as the time it expects to finish sending, open counts or a forecast, is labelled as an estimate or a prediction and never added to them. A message handed to your provider is not the same as a message delivered, and the reports keep the two apart.
 
 ## The campaign list
 
@@ -12,7 +12,7 @@ Open an approved campaign and choose **View schedule and results**. The page ref
 
 - a one-line summary, such as how many steps have been sent, and any step that missed its window;
 - the saved audience snapshot: candidates, excluded contacts and eligible contacts, and how many eligible contacts use fallback text;
-- **Every scheduled step**, each with its local send time and zone, the resolved UTC time, its state, the time remaining, and when its send window closes.
+- **Every scheduled step**, each with its send time, its state, the time remaining, and when its send window closes.
 
 A step's state is Scheduled, Sending, Sent, Cancelled, Failed, Missed, Paused or Completed. "Sent" means handed to the provider; the page says "Only the Delivered count confirms delivery." "Missed" means the send window closed before dispatch began.
 

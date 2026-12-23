@@ -1,14 +1,14 @@
 # Approval and sending
 
-Nothing leaves Mango until an operator approves a specific saved revision. This page covers scheduling, the approval checks, approval itself, what locks afterward, and cancellation.
+A newsletter leaves Mango only after a specific saved revision is approved, by an operator or by a connected agent the owner has allowed to schedule. This page covers scheduling, the approval checks, approval itself, what locks afterward, and cancellation.
 
 ## Schedule the send
 
 In the draft editor, **Selected channel steps** holds the schedule. Choose **Add email step**. Each step has:
 
 - **IANA time zone**, which starts as your newsletter time zone (see [Change the newsletter time zone](#change-the-newsletter-time-zone));
-- **Local send date and time**, with a read-only **Resolved UTC send instant**;
-- **Local send-by date and time**, with its own resolved UTC instant. The default is 23:59 on the chosen day unless the installation sets `defaultSendByLocalTime`. If the default falls at or before the send time, enter a later deadline;
+- **Local send date and time**;
+- **Local send-by date and time**. The default is 23:59 on the chosen day unless the installation sets `defaultSendByLocalTime`. If the default falls at or before the send time, enter a later deadline;
 - **Why this time**, a short required note.
 
 For email, set **Delivery time basis** to **Each recipient's time zone** to use the same local send time and deadline in each recipient's zone. On a contact's page, **Email time zone** records the zone, how it was established and when. Review shows how many eligible email recipients will use the newsletter time zone because their location evidence is missing or older than 365 days. Approval locks the resolved send times and deadlines, so later contact edits do not move a queued message.
@@ -80,7 +80,7 @@ The owner can turn on **Require two-person campaign approval** under **Settings 
 
 ## Edits require re-approval
 
-While a campaign is a draft, every save discards the previous checks, so you always approve what you last saved. After approval the revision is locked: a scheduled campaign shows previews but no editor. To change it, cancel it if sends can still be stopped, and write a new campaign. If you change your sender identity in Settings after approving, the approved content no longer matches and its queued emails are held. No screen releases them; only the API route `POST /api/campaigns/:id/reapprove` does.
+While a campaign is a draft, every save discards the previous checks, so you always approve what you last saved. After approval the revision is locked: a scheduled campaign shows previews but no editor. To change it before sending starts, choose **Edit replacement schedule**. That makes an editable copy; the approved revision keeps its schedule until you approve the copy. Once sending has started, cancel what can still be stopped, or choose **Create a new campaign from this revision**. If you change your sender identity in Settings after approving, the approved content no longer matches and its queued emails are held. No screen releases them; only the API route `POST /api/campaigns/:id/reapprove` does.
 
 ## Cancel queued sends
 
