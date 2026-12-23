@@ -33,6 +33,7 @@ export function SettingsPage() {
         <div className="page-head__text">
           <h1>Settings</h1>
           <p className="page-head__lead">Operator identity and sending connections.</p>
+          {operator.data.operator.role === 'owner' ? <p><a href="#own-agent-title">Your own agent</a></p> : null}
         </div>
       </header>
       <Can permission="provider.connect"><SettingsSending /></Can>

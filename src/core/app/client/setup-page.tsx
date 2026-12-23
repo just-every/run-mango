@@ -37,6 +37,7 @@ export function SetupPage({ identity, ownerEmail, newsletterZone }: { identity: 
             <p className="muted-copy">Send times you or your agent enter are read in this one zone. You can change it later in Settings.</p>
           </SettingsSenderForm>
           <p className="standalone-note">Saving your identity sends no email. Provider configuration and sender authentication are checked separately before sending.</p>
+          <p className="standalone-note">Only here to let the agent on your computer in? You can do that first: <a href="/agents/keys">make its key</a>.</p>
         </section>
         <Art label="Two letters, stamped with the mango and postmarked approved" className="setup-art">
           <Envelope className="setup-envelope setup-envelope--sent" seed={61} postmark={{ rim: 'APPROVED' }} />

@@ -3203,7 +3203,7 @@
           "mode": "100644"
         },
         "src/vendor/base/agent-door/answers.ts": {
-          "sha256": "7bed3771fc4c0162a5e5016a4744b54fbd5f6797c93c9020de6ba947b9f3ae5c",
+          "sha256": "b8b6bc653503facf0765415f5b6758fadc22a413134adf216f1c2ac71e9a0d06",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/wire.ts": {

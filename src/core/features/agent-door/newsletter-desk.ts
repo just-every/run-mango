@@ -141,7 +141,9 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
       if (revision.subjectTest && !choice.subjectTests) blockers.push({ check: 'delegation_disabled',
         says: 'The owner has not delegated subject tests.', next_step: 'Use native approval or ask the owner to enable tests in Settings.' })
       if (!['autonomous', 'review', 'approval'].includes(policy.disposition)) blockers.push({ check: policy.disposition,
-        says: 'Current company authority does not allow scheduling.', next_step: 'Check the Business policy and limits at /agents.' })
+        ...(policy.disposition === 'paired_business_required'
+          ? { says: 'An agent can schedule an issue only through a paired Business.', next_step: 'Ask the owner to review and schedule this issue in Mango. No Business is needed for that.' }
+          : { says: 'Current company authority does not allow scheduling.', next_step: 'Check the Business policy and limits at /agents.' }) })
       const canSchedule = editable.campaign.state === 'draft' && editable.campaign.activeRevisionId === revision.id
         && schedulableAudience(revision.draftAudienceId, revision)
         && identity.id === revision.draftAudienceId && step?.channel === 'email' && step.scheduleMode === 'fixed'
