@@ -12,9 +12,9 @@ import { standing } from './run';
 export function agentImportRoutes(platform: Platform) {
   const routes = new Hono<{ Variables: AuthVariables }>(), db = platform.database.$client;
   const shown = async (plan: AgentPlan, principalId: string, request: Request) => {
-    const { manifest, id } = plan, { counts, groups } = manifest.review;
+    const { manifest, id } = plan, { counts, groups, stopsMail } = manifest.review;
     const { state, done, total } = await standing({ platform, principalId, context: await audienceImportContext(platform, principalId, request) }, plan);
-    return { id, agent: manifest.agent.name, plannedAt: manifest.plannedAt, state, done, total, files: manifest.files.map(file => file.name), counts, groups,
+    return { id, agent: manifest.agent.name, plannedAt: manifest.plannedAt, state, done, total, files: manifest.files.map(file => file.name), counts, groups, stopsMail,
       answers: manifest.answers ?? null, readAgain: Boolean(manifest.answers && manifest.answers.at > (manifest.startedAt ?? manifest.plannedAt)) };
   };
   routes.get('/audience/import-plans', async c => {

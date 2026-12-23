@@ -6,6 +6,7 @@ import {restrictiveRank} from '../audience/import-normalize';
 import type {AudienceSnapshot} from '../audience/import-types';
 import type {ImportPlan} from '@/vendor/base/import-kit/src/types';
 import type {NormalizedImportRow} from '../audience/import-normalize';
+import {ownerWord} from './owner-word';
 import {attestationStatements,type PlannedAttestation} from './incumbent-attestation';
 export function csvCounts(plan:ImportPlan) {
   const effects=plan.entries.flatMap(entry=>entry.effects), held=heldRows(plan);
@@ -16,18 +17,15 @@ export function csvCounts(plan:ImportPlan) {
     unsubscribed:statuses.filter(status=>status==='unsubscribed').length,suppressed:statuses.filter(status=>status==='suppressed').length};
 }
 
-const exportTimeReasons=['source-export-creation-time-missing','source-evidence-time-in-future'];
 export function csvReview(plan:ImportPlan){
   const rows=plan.entries.map(e=>e.source.payload as unknown as NormalizedImportRow),records=rows.flatMap(r=>r.sourceAttestation?[r.sourceAttestation]:[]);
   const evidenceKinds:Record<string,number>={};
   for(const entry of plan.entries){const row=entry.source.payload as unknown as NormalizedImportRow;const subscribed=entry.effects.length&&row.status==='subscribed';const kind=entry.rejection?'rejected':subscribed?(row.incumbent?'incumbent-held':'confirmed'):'none';evidenceKinds[kind]=(evidenceKinds[kind]??0)+1;}
-  // Affirmed answers cover nobody when the time of the export is missing or has not happened yet.
-  const unusable=(record:PlannedAttestation)=>{
-    const file=rows.find(row=>row.sourceAttestation===record)!.file;
-    return rows.filter(row=>row.file===file).flatMap(row=>row.warnings).find(reason=>exportTimeReasons.includes(reason));
-  };
   const stopsMail=rows.filter(row=>row.stopsMail).length;
-  return {attestationSources:records.map(record=>({sourceKey:record.sourceKey,sourceName:record.sourceName,accepted:record.accepted,reason:record.reason??unusable(record)})),evidenceKinds,...(stopsMail?{stopsMail}:{})};
+  return {attestationSources:records.map(record=>{
+    const {timeProblem,...counts}=ownerWord(rows,rows.find(row=>row.sourceAttestation===record)!.file);
+    return {sourceKey:record.sourceKey,sourceName:record.sourceName,accepted:record.accepted,reason:record.reason??timeProblem,...counts};
+  }),evidenceKinds,...(stopsMail?{stopsMail}:{})};
 }
 export async function recordCsvAttestations(db:D1Database,plan:ImportPlan,operator:{id:string;role:string},request:Request,local:boolean){
   const records:PlannedAttestation[]=[],covered:Record<string,number>={};

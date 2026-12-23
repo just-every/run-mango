@@ -13,8 +13,10 @@ Object.assign(sourcePresets,brevoSourceNames,mailchimpSourceNames);
 const restrictiveOnly=new Set(['brevo-blocklisted','mailchimp-unsubscribed','mailchimp-non-subscribed','mailchimp-cleaned']);
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export const heldConsent=(preset:string)=>Object.hasOwn(sourcePresets,preset)&&!restrictiveOnly.has(preset);
+/** Whether the file can call somebody subscribed, so that it needs the owner's word. Kit states each person's status in the file. */
+export const asksOwner=(file:{preset:string;csv:string})=>heldConsent(file.preset)&&(file.preset!==kitPreset||kitHoldsConfirmed(file.csv));
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
-  const files=input.files.filter(f=>heldConsent(f.preset)&&(f.preset!==kitPreset||kitHoldsConfirmed(f.csv)));
+  const files=input.files.filter(asksOwner);
   if(!files.length)return [];
   const digest=await sha256(JSON.stringify(files.map(f=>({name:f.name,preset:f.preset,csv:f.csv}))));
   return planAttestations(files.map(f=>({name:f.name,...sourceIdentity(f.preset,f.name),provider:f.preset})),digest,(input.consent??{}) as AttestationScope,input.attestations??[],db);

@@ -1,6 +1,10 @@
 import {attestationKeys,attestationWording,type AttestationInput,type AttestationScope} from '../../move-in/incumbent-policy';
 
-type Source={sourceKey:string;sourceName:string;accepted:boolean;reason?:string;/** People who need the export time, where that is known. */undated?:number};
+type Source={sourceKey:string;sourceName:string;accepted:boolean;reason?:string;/** People the file calls subscribed, those of them who need the export time, and those who get nothing as the answers stand, where that is known. */people?:number;undated?:number;waiting?:number};
+/** What the current answers mean, for the owner's own file and for one an agent sent. */
+const outcome=({people,waiting}:Source)=>people===undefined||waiting===undefined?'':waiting?` As the answers stand, ${waiting.toLocaleString('en-US')} of the ${people.toLocaleString('en-US')} ${people===1?'person':'people'} this file calls subscribed ${waiting===1?'gets':'get'} no mail.`:'';
+/** Said above both kinds of preview: people who would lose the mail they get now. */
+export const StopsMail=({people}:{people?:number})=>people?<p className="notice-warning" role="alert"><strong>{people.toLocaleString('en-US')}</strong> {people===1?'person who gets':'people who get'} your emails now would stop getting them. If you do not want that, check the consent answers and the export time, which is in UTC, and preview again before you start.</p>:null;
 type Props={sources:Source[];scope:AttestationScope;values:AttestationInput[];onChange:(value:AttestationInput)=>void;disabled:boolean;title?:string;
   /** What happens to a changed answer. */ after?:string;
   /** Where a page shows more than one of these. */ id?:string};
@@ -23,7 +27,7 @@ export function IncumbentAttestations({sources,scope,values,onChange,disabled,ti
           <label>Export creation time (UTC, {source.undated?`needed for ${source.undated.toLocaleString('en-US')} ${source.undated===1?'person':'people'}`:'for rows'} with no recorded time)<input type="datetime-local" value={value?.exportCreatedAt?.slice(0,16)??''} onChange={event=>update({exportCreatedAt:event.currentTarget.value?event.currentTarget.value+':00Z':undefined})}/></label>
         </div>
         <p className="quiet-caption">{source.accepted?source.reason==='source-evidence-time-in-future'?'The export creation time is later than now, so nobody is subscribed. Enter it in UTC, not local time.'
-          :source.reason==='source-export-creation-time-missing'?'Rows with no recorded time stay non-subscribed until you enter the export creation time.':'Attestation affirmed in the current preview.':`Preview reason: ${source.reason??'attestation-missing'}.`} {after}</p>
+          :source.reason==='source-export-creation-time-missing'?'Rows with no recorded time stay non-subscribed until you enter the export creation time.':'Attestation affirmed in the current preview.':`Preview reason: ${source.reason??'attestation-missing'}.`}{outcome(source)} {after}</p>
       </fieldset>;
     })}
   </section>;

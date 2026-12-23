@@ -6,6 +6,7 @@ import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRowError, csvRows, parseCsv } from './csv';
 import { brevoColumnCanMap, campaignStatusKeys, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
 import { isListExport } from '../move-in/kit-contacts';
+import { exportTimeAhead, exportTimeMissing } from '../move-in/owner-word';
 import { canonicalEmail, canonicalPhone } from './identity';
 import { writtenAddress } from './import-address';
 import { presetStatuses, type ImportInput, type AudienceSnapshot } from './import-types';
@@ -32,7 +33,7 @@ export type NormalizedImportRow = {
   held?: { contactId: string | null; reason: string };
   /** An opt-out-only ledger line: written outside the undo plan when the import starts. */
   optOuts?: OptOutLine;
-  /** In a file an agent sent: this row asks for a subscription, which only the owner's answers can give. */
+  /** This row asks for a subscription that only the owner's answers can give. */
   asksConsent?: true;
   /** And the owner has not confirmed it: on these channels the row neither subscribes nor lowers anyone. */
   unconfirmed?: { email: boolean; sms: boolean };
@@ -188,6 +189,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             for (const observation of row.ledger?.tables?.audience_import_observations ?? []) if (observation.source_display_name === null) delete observation.source_display_name;
           } else if (incumbentSources[file.name]) {
             const source=incumbentSources[file.name];
+            if(row.status==='subscribed')row.asksConsent=true;
             if(!source.accepted&&row.smsStatus==='subscribed'){row.smsStatus='non-subscribed';row.warnings.push(source.reason??'attestation-not-affirmed');}
             if(!source.accepted&&!['unsubscribed','suppressed'].includes(row.status)){row.status='non-subscribed';row.warnings.push(source.reason??'attestation-not-affirmed');}
             if(row.status==='subscribed') {
@@ -201,9 +203,13 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
               const choices=[['CONFIRM_TIME',values.confirmed_at],['OPTIN_TIME',values.occurred_at],['LAST_CHANGED',values.last_changed]] as const;
               const selected=choices.find(([,value])=>Boolean(value?.trim()));
               const at=selected?timestamp(selected[1]):source.exportCreatedAt;
-              if(!at)reason??='source-export-creation-time-missing';
-              if(at&&at>Date.now())reason='source-evidence-time-in-future';
-              if(reason){row.status='non-subscribed';row.warnings.push(reason);}
+              if(!at)reason??=exportTimeMissing;
+              if(at&&at>Date.now())reason=exportTimeAhead;
+              if(reason){
+                row.status='non-subscribed';row.warnings.push(reason);
+                // An agent's file takes nobody off the list because its export time is missing or wrong.
+                if(affirmed&&!selected&&(reason===exportTimeMissing||reason===exportTimeAhead))row.unconfirmed={email:true,sms:false};
+              }
               else row.incumbent={id:source.id,evidenceAt:at!,timeQuality:selected?selected[0]:'time-unknown',source:`${source.sourceName}; attestation ${source.id}`,facts:{...Object.fromEntries(choices.map(([name,value])=>[name,value??''])),SOURCE_METHOD:values.capture_method??''}};
             }
           } else if (row.status === 'subscribed') {

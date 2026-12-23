@@ -26,7 +26,7 @@ export type ImportPresetsResponse = {
 };
 
 export type ImportPreview = {
-  attestationSources?:Array<{sourceKey:string;sourceName:string;accepted:boolean;reason?:string}>;evidenceKinds?:Record<string,number>;stopsMail?:number;
+  attestationSources?:Array<{sourceKey:string;sourceName:string;accepted:boolean;reason?:string;people?:number;undated?:number;waiting?:number}>;evidenceKinds?:Record<string,number>;stopsMail?:number;
   fingerprint: string;
   counts: {
     created: number;

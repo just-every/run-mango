@@ -74,12 +74,12 @@ function ownerQuestions({ manifest }: AgentPlan, origin: string) {
 const people = ({ manifest: { review: { counts } } }: AgentPlan) => counts.created + counts.updated
 
 function planned(plan: AgentPlan, state: Standing['state'], origin: string) {
-  const { manifest } = plan, { counts, rejected, notes, tags, columns } = manifest.review, questions = ownerQuestions(plan, origin)
+  const { manifest } = plan, { counts, stopsMail, rejected, notes, tags, columns } = manifest.review, questions = ownerQuestions(plan, origin)
   const next = state === 'applied' ? 'These files are already applied, and nothing in them is new. There is nothing to apply.'
     : state !== 'planned' ? 'This import has started. Go on with mango.data.import_apply and this plan_id.'
       : questions.open ? `Nobody is written yet. Ask the owner the questions in owner_questions, word for word, to answer at ${questions.answer_at}. You cannot answer them. Afterwards call mango.data.import_plan with only this plan_id. Applying before that is allowed: those people arrive not subscribed.`
         : 'Nobody is written yet. Compare the counts with the old tool and tell the owner what is rejected. Then call mango.data.import_apply with this plan_id.'
-  return { plan_id: plan.id, state, already_applied: state === 'applied', files: manifest.files.map(({ name, preset }) => ({ name, source: preset })), counts, owner_questions: questions, rejected, notes, tags, columns, next }
+  return { plan_id: plan.id, state, already_applied: state === 'applied', files: manifest.files.map(({ name, preset }) => ({ name, source: preset })), counts, ...(stopsMail ? { stops_mail: { people: stopsMail, meaning: 'They get mail now and would not after this import, though they did not opt out. Tell the owner before you apply.' } } : {}), owner_questions: questions, rejected, notes, tags, columns, next }
 }
 
 const origins = (platform: Platform, ctx: ToolContext) => platform.config.local ? ctx.origin : platform.config.publicBaseUrl.origin
@@ -140,9 +140,9 @@ export const importApply = (platform: Platform) => defineTool({
   async summary(args, ctx) {
     const plan = await readAgentPlan(platform.database.$client, ctx.person.id, String(args.plan_id))
     if (!plan) return { items: ['An audience import Mango does not hold. Nothing would change.'] }
-    const { counts, groups } = plan.manifest.review
+    const { counts, groups, stopsMail } = plan.manifest.review
     return { target: { id: plan.id, name: args.undo === true ? `Take back an audience import of ${people(plan)} people` : `Import ${counts.created} new and ${counts.updated} changed people into the audience` },
-      items: [`Files: ${plan.manifest.files.map(item => item.name).join(', ')}`, ...Object.entries(counts).map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`),
+      items: [`Files: ${plan.manifest.files.map(item => item.name).join(', ')}`, ...(stopsMail && args.undo !== true ? [`Stops mail for ${stopsMail} ${stopsMail === 1 ? 'person who gets' : 'people who get'} it now and did not opt out`] : []), ...Object.entries(counts).map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`),
         ...groups.map(group => `${group.sourceName}: ${group.people} people, ${group.accepted ? 'consent confirmed by you' : 'not confirmed, so they arrive not subscribed'}`)] }
   },
   async run(args, ctx) {

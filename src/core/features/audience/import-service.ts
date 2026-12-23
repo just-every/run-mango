@@ -8,7 +8,7 @@ import {exportedPropertyColumns} from './import-mapping';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
-import {csvAttestations,heldConsent,sourceIdentity} from '../move-in/csv-sources';
+import {asksOwner,csvAttestations,sourceIdentity} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import {settleAgentImport} from './agent-import/settle';
 import {agentImportReport,readAgentPlan} from './agent-import/manifest';
@@ -109,7 +109,7 @@ export function createAudienceImportService(platform: Platform) {
     async readRows(input: ImportInput, context: D1ImportContext, previewDb: D1Database = db, options: {archive?: boolean;incumbentSources?:Record<string,IncumbentFile>;agent?:{planId:string;proof:PlannedAttestation[]}} = {}) {
       // agent: files an agent sent through the agent door. The owner's answers cover every one of them.
       const csvProof=options.agent?.proof??(options.incumbentSources?[]:await csvAttestations(input,previewDb));
-      const csvSources=Object.fromEntries(input.files.filter(file=>heldConsent(file.preset)).flatMap(file=>{const id=sourceIdentity(file.preset,file.name),record=csvProof.find(r=>r.sourceKey===id.sourceKey);return record?[[file.name,{...record,exportCreatedAt:record.exportCreatedAt}]]:[];}));
+      const csvSources=Object.fromEntries(input.files.filter(asksOwner).flatMap(file=>{const id=sourceIdentity(file.preset,file.name),record=csvProof.find(r=>r.sourceKey===id.sourceKey);return record?[[file.name,{...record,exportCreatedAt:record.exportCreatedAt}]]:[];}));
       const incumbentSources=options.incumbentSources??csvSources;
       const normalized = normalizeImport(input,incumbentSources,options.agent&&new Set(input.files.filter(file=>csvProof.some(record=>record.accepted&&record.sourceKey===sourceIdentity(file.preset,file.name).sourceKey)).map(file=>file.name)));
       await useHeldSpelling(previewDb,normalized.rows,platform.config.contactHashSalt);
@@ -190,7 +190,7 @@ export function createAudienceImportService(platform: Platform) {
             const native = await importSnapshot(state,row,input,platform.config.contactHashSalt,now,sourceId,options.archive===true);
             reportMangoPropertyColumns(row,state.definitions);
             row.status=native.status;
-            if(row.email&&row.status==='non-subscribed'&&contactId&&state.snapshots.get(contactId)?.tables.contacts[0].email_status==='subscribed')row.stopsMail=true;
+            if(row.email&&['non-subscribed','pending'].includes(row.status)&&contactId&&state.snapshots.get(contactId)?.tables.contacts[0].email_status==='subscribed')row.stopsMail=true;
             if(native.kept)row.warnings.push(native.kept);
             const current=state.targets.get(native.id);
             effects.set(sourceId,{targetKind:'contact',targetId:native.id,value:native.snapshot as unknown as Json,...(current?{expectedRevision:current.revision}:{})});

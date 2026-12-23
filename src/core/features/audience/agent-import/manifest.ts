@@ -6,10 +6,11 @@ export const audienceImports = { destination: 'mango', namespace: 'mango-audienc
 export type RowNumbers = Array<{ file: string; rows: number[] }>;
 export type Reasons = { total: number; items: Array<{ reason: string; total: number; rows: RowNumbers }> };
 export type Counts = Record<'rows' | 'created' | 'updated' | 'unchanged' | 'duplicates' | 'rejected' | 'subscribed' | 'not_subscribed' | 'unsubscribed' | 'suppressed', number>;
-/** People in one file whose subscription rests on the owner's word. undated have no time of their own in the file, waiting are kept off until the owner answers. */
+/** People in one file whose subscription rests on the owner's word. undated have no time of their own in the file, waiting get nothing as the answers stand. */
 export type ConsentGroup = { sourceKey: string; sourceName: string; file: string; people: number; accepted: boolean; reason?: string; undated?: number; waiting?: number };
 export type Review = {
   counts: Counts; groups: ConsentGroup[]; rejected: Reasons; notes: Reasons;
+  /** People who get mail now and would not after this import, though they did not opt out. */ stopsMail?: number;
   tags: { total: number; items: Array<{ tag: string; people: number }> };
   columns: Array<{ file: string; columns: string[]; used: Record<string, string> }>;
 };

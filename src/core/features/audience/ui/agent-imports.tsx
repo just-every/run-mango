@@ -5,23 +5,26 @@ import { useResource } from '@/core/app/client/lib/use-resource';
 import type { AttestationInput } from '../../move-in/incumbent-policy';
 import type { ImportConsent } from './audience-import-types';
 import { ImportConsentFields } from './import-consent-fields';
-import { IncumbentAttestations } from './incumbent-attestations';
+import { IncumbentAttestations, StopsMail } from './incumbent-attestations';
 
 type Plan = {
   id: string; agent: string; state: 'planned' | 'applying' | 'applied' | 'undoing' | 'undone' | 'cancelled'; done: number; total: number;
   files: string[]; counts: Record<string, number>; readAgain: boolean;
-  groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string; undated?: number }>;
+  groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string; undated?: number; waiting?: number }>; stopsMail?: number;
   answers: { consent: ImportConsent; attestations: AttestationInput[] } | null;
 };
 
 const none: ImportConsent = { brandOrLegalSender: '', messageCategory: '', frequencyDisclosure: '', destinationJurisdiction: '', consentText: '', consentVersion: '' };
 const number = (value: number) => value.toLocaleString('en-US');
 
-/** Groups the owner said yes to while leaving out the export time their people cannot do without. */
+const savedFor = (plan: Plan, group: Plan['groups'][number]) => plan.answers?.attestations.find(row => row.sourceKey === group.sourceKey);
+/** The export time their people cannot do without is not there yet: left out, or not in the past. */
+const timeAhead = (saved?: AttestationInput) => Boolean(saved?.exportCreatedAt && Date.parse(saved.exportCreatedAt) > Date.now());
 const untimed = (plan: Plan) => plan.groups.filter(group => {
-  const saved = plan.answers?.attestations.find(row => row.sourceKey === group.sourceKey);
-  return Boolean(group.undated && saved && !saved.exportCreatedAt && Object.values(saved.answers).every(answer => answer === 'yes'));
+  const saved = savedFor(plan, group);
+  return Boolean(group.undated && saved && (!saved.exportCreatedAt || timeAhead(saved)) && Object.values(saved.answers).every(answer => answer === 'yes'));
 });
+const timeFault = (saved?: AttestationInput) => timeAhead(saved) ? 'the export creation time is later than now; enter it in UTC, not local time' : 'the export creation time is missing';
 
 /** Groups that stay off the list as the owner's saved answers stand. */
 const unaffirmed = (plan: Plan) => plan.groups.filter(group => {
@@ -31,8 +34,8 @@ const unaffirmed = (plan: Plan) => plan.groups.filter(group => {
 });
 
 function standing(plan: Plan) {
-  const waiting = untimed(plan).reduce((sum, group) => sum + (group.undated ?? 0), 0);
-  if (plan.state === 'planned' && waiting) return `Your answers are saved, but the export creation time is missing. Without it ${waiting === 1 ? '1 person comes in as not subscribed' : `${number(waiting)} people come in as not subscribed`}. Add it below and save again.`;
+  const waiting = untimed(plan).reduce((sum, group) => sum + (group.undated ?? 0), 0), ahead = untimed(plan).some(group => timeAhead(savedFor(plan, group)));
+  if (plan.state === 'planned' && waiting) return `Your answers are saved, but the export creation time is ${ahead ? 'later than now. It is asked for in UTC, not local time' : 'missing'}. Without it ${waiting === 1 ? '1 person comes in as not subscribed' : `${number(waiting)} people come in as not subscribed`}. Add it below and save again.`;
   const off = plan.answers ? unaffirmed(plan).reduce((sum, group) => sum + group.people, 0) : 0;
   if (plan.state === 'planned' && plan.readAgain && off) return `Your answers are saved. As they stand, ${off === 1 ? '1 person comes in as not subscribed' : `${number(off)} people come in as not subscribed`}, because an answer is “not sure”, empty or not as shown. Change it below and save again, or ask your agent to go on.`;
   if (plan.state === 'planned') return plan.readAgain ?'Your answers are saved. Ask your agent to go on: it reads the files again, then imports them.' : 'Nobody is imported yet.';
@@ -67,11 +70,12 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       <h2>{plan.agent} read {plan.files.length === 1 ? 'one file' : `${plan.files.length} files`}</h2>
       <p className="muted-copy">{plan.files.join(', ')}</p>
       <p>{number(plan.counts.created)} new people, {number(plan.counts.updated)} changed, {number(plan.counts.unchanged)} unchanged, {number(plan.counts.rejected)} rows left out. {number(plan.counts.unsubscribed)} unsubscribed and {number(plan.counts.suppressed)} suppressed addresses stay that way.</p>
+      {plan.state === 'planned' && !plan.readAgain ? <StopsMail people={plan.stopsMail} /> : null}
       <p role="status">{standing(plan)}</p>
       {asks ? <>
         <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers they come in as not subscribed. Nobody is mailed by an import.</p>
         <ImportConsentFields held consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
-        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, accepted: false, reason: untimed(plan).includes(group) ? 'the export creation time is missing' : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after={plan.readAgain && !untimed(plan).length ? 'Ask your agent to go on.' : 'Save your answers, then ask your agent to go on.'}
+        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, waiting: undefined, accepted: false, reason: untimed(plan).includes(group) ? timeFault(savedFor(plan, group)) : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after={plan.readAgain && !untimed(plan).length ? 'Ask your agent to go on.' : 'Save your answers, then ask your agent to go on.'}
           onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
         {error ? <p className="inline-error" role="alert">{error}</p> : null}
         <button className="primary-action" type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save answers for your agent'}</button>

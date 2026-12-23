@@ -1,4 +1,5 @@
 import { sourcePresets } from '../../move-in/csv-sources';
+import { kitPreset } from '../../move-in/kit-contacts';
 import type { NormalizedImportRow } from '../import-normalize';
 
 const proof = ['consent_evidence', 'consent_capture_metadata', 'consent_confirmations', 'incumbent_consent_links'];
@@ -15,7 +16,9 @@ export function gateConsent(row: NormalizedImportRow, preset: string, affirmed: 
   const ledgerAsks = tables && (proof.some(table => tables[table]?.length) || Object.entries(statuses).some(([table, columns]) => tables[table]?.some(item => columns.some(column => asks(item[column])))));
   // A plain CSV can only subscribe a row that carries its own opt-in and confirmation times.
   const provable = Object.hasOwn(sourcePresets, preset) || Boolean(row.values.occurred_at && row.values.confirmed_at);
-  if (!ledgerAsks && !(asks(row.status) && provable) && !asks(row.smsStatus)) return;
+  // Somebody who never confirmed in Kit waits for their own click, not for the owner's word.
+  const unconfirmedInKit = preset === kitPreset && row.status === 'pending';
+  if (!ledgerAsks && !(asks(row.status) && provable && !unconfirmedInKit) && !asks(row.smsStatus)) return;
   row.asksConsent = true;
   if (affirmed) return;
   row.unconfirmed = { email: asks(row.status), sms: asks(row.smsStatus) };

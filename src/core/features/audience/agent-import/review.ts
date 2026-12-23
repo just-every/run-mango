@@ -5,6 +5,7 @@ import type { Platform } from '@/core/shared/platform';
 import { agentAttestations, consentGroup, heldConsent } from '../../move-in/csv-sources';
 import type { PlannedAttestation } from '../../move-in/incumbent-attestation';
 import { csvCounts } from '../../move-in/csv-review';
+import { exportTimeAhead, exportTimeMissing, ownerWord } from '../../move-in/owner-word';
 import type { NormalizedImportRow } from '../import-normalize';
 import { createAudienceImportService } from '../import-service';
 import type { ImportFile } from '../import-types';
@@ -44,6 +45,7 @@ export function tagCounts(tags: string[][]) {
 const notAnswered: Record<string, string> = {
   'attestation-missing': 'not answered yet', 'attestation-not-affirmed': 'not every statement is answered', 'attestation-not-sure': 'the owner is not sure',
   'attestation-scope-missing': 'the sender, category, frequency or jurisdiction is missing', 'attestation-source-name-mismatch': 'the source name was not typed as shown', 'attestation-revoked': 'the owner withdrew this answer',
+  [exportTimeMissing]: 'the export creation time is missing', [exportTimeAhead]: 'the export creation time is later than now; it is asked for in UTC',
 };
 
 /** The rows and their effects in the shape every import reads. The kit plans, checks and hashes the
@@ -73,8 +75,6 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
   const written = plan.entries.filter(entry => entry.effects.length).map(entry => entry.source.payload as unknown as NormalizedImportRow);
   const with_ = (status: string) => written.filter(row => row.status === status).length, place = (row: NormalizedImportRow) => `${row.row}:${row.file}`;
   const writes = new Set(written.map(place));
-  // Somebody another file, or an opt-out Mango holds, keeps from being mailed: the owner's word changes nothing for them.
-  const elsewhere = new Set(rows.filter(row => !row.reason && !row.asksConsent && row.status !== 'subscribed').map(row => row.email));
   const total: Counts = {
     rows: rows.length, created: counts.created, updated: counts.updated,
     unchanged: rows.filter(row => row.skipped).length, rejected: counts.rejected,
@@ -83,17 +83,14 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
     unsubscribed: counts.unsubscribed, suppressed: counts.suppressed,
   };
   const groups: ConsentGroup[] = files.flatMap(file => {
-    // Somebody a file lists twice is one person to answer for.
-    const asked = rows.filter(row => row.file === file.name && row.asksConsent && !row.reason && !row.skipped && !['unsubscribed', 'suppressed'].includes(row.status) && !elsewhere.has(row.email));
-    const people = new Set(asked.map(row => row.email || place(row))).size, named = consentGroup(file.preset, file.name), record = proof.find(item => item.sourceKey === named.sourceKey)!;
-    // A row without a time of its own takes the time of the export, which only the owner's answer holds.
-    const undated = !heldConsent(file.preset) ? 0 : new Set(asked.filter(row => ![row.values.confirmed_at, row.values.occurred_at, row.values.last_changed].some(value => value?.trim())).map(row => row.email || place(row))).size;
-    const accepted = record.accepted && !(undated && record.exportCreatedAt === undefined);
-    return people ? [{ ...named, file: file.name, people, accepted, ...(undated ? { undated } : {}),
-      ...(accepted ? {} : { reason: record.accepted ? 'the export creation time is missing' : notAnswered[record.reason ?? ''] ?? 'not confirmed', waiting: record.accepted ? undated : people }) }] : [];
+    const named = consentGroup(file.preset, file.name), record = proof.find(item => item.sourceKey === named.sourceKey)!;
+    const { people, undated, waiting, timeProblem } = ownerWord(rows, file.name), accepted = record.accepted && !timeProblem;
+    return people ? [{ ...named, file: file.name, people, accepted, ...(undated && heldConsent(file.preset) ? { undated } : {}), waiting,
+      ...(accepted ? {} : { reason: notAnswered[timeProblem ?? record.reason ?? ''] ?? 'not confirmed' }) }] : [];
   });
+  const stopsMail = rows.filter(row => row.stopsMail).length;
   const review: Review = {
-    counts: total, groups,
+    counts: total, groups, ...(stopsMail ? { stopsMail } : {}),
     rejected: reasons(rows.flatMap(row => row.reason ? [{ row, reason: row.reason }] : [])),
     notes: reasons(rows.flatMap(row => [...new Set(row.warnings)].map(reason => ({ row, reason })))),
     tags: tagCounts(written.map(row => JSON.parse(row.values.source_tags_json || '[]') as string[])),
