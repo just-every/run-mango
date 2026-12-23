@@ -33,7 +33,7 @@ export async function answerOnPage(page: Page, store: Store, planned: any) {
     return route.fulfill({ status: response.status, headers: Object.fromEntries([...response.headers].filter(([name]: string[]) => name !== 'content-encoding')), body: Buffer.from(await response.arrayBuffer()) });
   });
   await openPage(page, planned.owner_questions.answer_at);
-  const prepared = page.getByRole('region', { name: /^Import prepared by/ });
+  const prepared = page.getByRole('region', { name: /^Import prepared by/ }).filter({ hasText: planned.files[0].name });
   for (const [label, value] of [['Brand or legal sender', scope.brandOrLegalSender], ['Disclosed frequency', scope.frequencyDisclosure], ['Destination jurisdiction', scope.destinationJurisdiction]]) await prepared.getByLabel(label, { exact: true }).fill(value);
   await prepared.getByRole('combobox', { name: 'Message category', exact: true }).selectOption(scope.messageCategory);
   // The page asks the very statements the agent was given.
@@ -43,10 +43,12 @@ export async function answerOnPage(page: Page, store: Store, planned: any) {
   await expectNoSeriousAxeViolations(page, 'owner-answers');
   await prepared.getByRole('button', { name: 'Save answers for your agent' }).click();
   await expect(prepared.getByRole('status')).toHaveText(/Your answers are saved/);
-  store.note('owner', 'answers on the Import page, by hand', true, await prepared.getByRole('status').innerText());
+  const status = await prepared.getByRole('status').innerText();
+  store.note('owner', 'answers on the Import page, by hand', true, status);
   // The page keeps itself up to date; it leaves before the Worker does.
   await page.goto('about:blank');
   await page.unrouteAll({ behavior: 'wait' });
+  return status;
 }
 
 /** Repeats the call until the import, or its undo, is done. */

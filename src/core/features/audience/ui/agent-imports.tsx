@@ -10,14 +10,22 @@ import { IncumbentAttestations } from './incumbent-attestations';
 type Plan = {
   id: string; agent: string; state: 'planned' | 'applying' | 'applied' | 'undoing' | 'undone' | 'cancelled'; done: number; total: number;
   files: string[]; counts: Record<string, number>; readAgain: boolean;
-  groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string }>;
+  groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string; undated?: number }>;
   answers: { consent: ImportConsent; attestations: AttestationInput[] } | null;
 };
 
 const none: ImportConsent = { brandOrLegalSender: '', messageCategory: '', frequencyDisclosure: '', destinationJurisdiction: '', consentText: '', consentVersion: '' };
 const number = (value: number) => value.toLocaleString('en-US');
 
+/** Groups the owner said yes to while leaving out the export time their people cannot do without. */
+const untimed = (plan: Plan) => plan.groups.filter(group => {
+  const saved = plan.answers?.attestations.find(row => row.sourceKey === group.sourceKey);
+  return Boolean(group.undated && saved && !saved.exportCreatedAt && Object.values(saved.answers).every(answer => answer === 'yes'));
+});
+
 function standing(plan: Plan) {
+  const waiting = untimed(plan).reduce((sum, group) => sum + (group.undated ?? 0), 0);
+  if (plan.state === 'planned' && waiting) return `Your answers are saved, but the export creation time is missing. Without it ${waiting === 1 ? '1 person comes in as not subscribed' : `${number(waiting)} people come in as not subscribed`}. Add it below and save again.`;
   if (plan.state === 'planned') return plan.readAgain ? 'Your answers are saved. Ask your agent to go on: it reads the files again, then imports them.' : 'Nobody is imported yet.';
   if (plan.state === 'applying') return `Your agent is importing: ${number(plan.done)} of ${number(plan.total)} people are in.`;
   if (plan.state === 'undoing') return 'Your agent is taking this import back.';
@@ -54,7 +62,7 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       {asks ? <>
         <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers they come in as not subscribed. Nobody is mailed by an import.</p>
         <ImportConsentFields consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
-        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, accepted: false, reason: 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after="Save your answers, then ask your agent to go on."
+        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, accepted: false, reason: untimed(plan).includes(group) ? 'the export creation time is missing' : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after="Save your answers, then ask your agent to go on."
           onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
         {error ? <p className="inline-error" role="alert">{error}</p> : null}
         <button className="primary-action" type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save answers for your agent'}</button>

@@ -122,7 +122,7 @@ export async function agentImport(page: Page) {
     const made = (value: any) => value.owner_questions.groups[0].statements.at(-1);
     expect(undated).toMatchObject({ counts: { unsubscribed: 1 }, owner_questions: { open: 1, people_waiting: 2 } });
     expect(made(undated)).toEqual({ statement: 'Export creation time (UTC), with the clock time, such as 2026-01-31 09:00. 2 people have no recorded time, so nobody of them is subscribed without it.', answer: 'no answer' });
-    await answer(store, undated);
+    expect(await answerOnPage(page, store, undated)).toContain('the export creation time is missing. Without it 2 people come in as not subscribed. Add it below and save again.');
     expect((await planAgain(store, undated.plan_id)).value).toMatchObject({ counts: { subscribed: 0 }, owner_questions: { open: 1, people_waiting: 2, groups: [{ confirmed: false, because: 'the export creation time is missing' }] } });
     await answer(store, undated, item => ({ ...item, exportCreatedAt: '2026-01-31T09:00:00Z' }));
     const dated = (await planAgain(store, undated.plan_id)).value;
