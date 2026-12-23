@@ -1528,11 +1528,16 @@ the policy in force at that moment, so a policy that now forbids the act stops
 it. Nothing runs after a no, Pause, Business Stop, unpairing, or revocation of
 the asking credential, agent or consent. An issue's yes covers the saved
 revision and the exact eligible readers shown. If they change while it waits,
-the yes answers `approval_evidence_changed` and you ask again. A yes after the
-send window has closed, or after the owner's sender check has ended, sends
-nothing. When that check ends before the work is done, the held answer says so
-in its message and in `_meta["com.run-mango/sender-check"]`, and the person
-reads it above the buttons at `/agents`. After such a late yes the collected
+the yes answers `approval_evidence_changed` and you ask again. When the letter
+holds products from the shop, the person sees them at `/agents` as readers would
+get them now, with the time they were read, what is left out and why. Names,
+prices and stock are read again for each email as it is sent. The yes covers the
+chosen products and not their price, so a new price does not void it. You are not
+given these values. A yes after the send window has closed, or after the owner's
+sender check has ended, sends nothing. When that check ends before the work is
+done, the held answer says so in its message and in
+`_meta["com.run-mango/sender-check"]`, and the person reads it above the buttons
+at `/agents`. After such a late yes the collected
 answer has `scheduled: false`, or `activated: false` for a flow. `next` says
 that nothing was sent, why, and where an owner renews the check. After the
 renewal, review again and ask with a new `idempotency_key`. A renewal while a
