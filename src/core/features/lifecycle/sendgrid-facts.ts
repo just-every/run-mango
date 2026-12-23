@@ -13,7 +13,10 @@ export async function parseSendgridFacts(verified: VerifiedWebhook): Promise<Pro
   const kinds: Record<string, ProviderFact['kind']> = { processed: 'accepted', delivered: 'delivered',
     bounce: 'bounced', spamreport: 'complained', dropped: 'failed', unsubscribe: 'unsubscribed', group_unsubscribe: 'unsubscribed' };
   const facts: ProviderFact[] = [];
-  for (const row of rows) {
+  let unreadable = 0;
+  // SendGrid sends the whole batch again after a refusal, and one account can carry another system's mail. An event
+  // that cannot be read is left out, so the stops and complaints beside it still count.
+  for (const row of rows) try {
     if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('SendGrid event is invalid.');
     const unrelatedBounce=row.event==='bounce'&&['Content','Frequency or Volume Too High','Reputation','Technical Failure'].includes(row.bounce_classification);
     const kind = unrelatedBounce?'failed':row.event==='dropped' && ['Unsubscribed Address','Bounced Address','Spam Reporting Address'].includes(row.reason) ? 'suppressed' : kinds[row.event];
@@ -34,6 +37,7 @@ export async function parseSendgridFacts(verified: VerifiedWebhook): Promise<Pro
         reason:providerDiagnostic(row.reason),response:providerDiagnostic(row.response),status:providerDiagnostic(row.status),
         bounceType: kind === 'bounced' ? row.type === 'bounce' ? 'hard' : 'soft' : undefined,
         mangoReference: typeof reference === 'string' ? decodeProviderReference(reference) : undefined } });
-  }
+  } catch { unreadable++; }
+  if (unreadable) console.warn(`${unreadable} of ${rows.length} SendGrid events could not be read and were left out.`);
   return facts;
 }
