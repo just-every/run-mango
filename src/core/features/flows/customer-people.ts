@@ -75,8 +75,8 @@ export async function writable(platform: Platform, kind: Kind, sender: string, p
       }
       if (left.some(out => out.reason.startsWith('erasure'))) return 'erased-before'
       // The operator records an opt-out for someone who asked the company
-      // itself. That is wider than a newsletter unsubscribe.
-      if (left.some(out => out.reason === 'operator-recorded-opt-out')) return 'opted-out'
+      // itself, and another tool of the company passes one on. Both are wider than a newsletter unsubscribe.
+      if (left.some(out => out.reason === 'operator-recorded-opt-out' || out.reason === 'company-stop')) return 'opted-out'
       const latest = Math.max(0, ...left.map(out => out.at), ...(row.contactStatus === 'unsubscribed' ? [row.contactAt] : []),
         ...(row.addressStatus === 'unsubscribed' ? [row.addressAt ?? 0] : []))
       if (optedOut && latest >= at) return 'opted-out-since'

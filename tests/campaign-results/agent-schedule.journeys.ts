@@ -3,10 +3,13 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { sender } from '../go-live/harness'
 import { commit, error, fresh, newsletter, schedule, sendScope, sendTime, independentSteps } from './agent-newsletter'
 import { answerReaders } from './agent-readers'
+import { companyStops } from './company-stops'
 import { sameForEveryAddress } from './same-for-every-address'
 
 const automatic = { id: 'all', class: '*', do: 'autonomous' }
 const approval = { id: 'sign', class: 'commitment', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }
+
+test('[CONT-004][CONT-013][CONT-027] a stop said to any tool of the company ends Mango’s letters, and Mango hands its own on', companyStops)
 
 test('[SURFACE-005][SEND-001] a scoped agent commits the reviewed issue and follows actual email outcomes after restart', async () => {
   const readers = ['one@example.test', 'two@example.test', 'leave@example.test', 'cleaned@example.test', 'fail@example.test']

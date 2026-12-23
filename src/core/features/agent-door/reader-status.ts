@@ -4,6 +4,7 @@ import { sha256 } from '@/core/shared/ids'
 import { canonicalEmail } from '../audience/identity'
 import { emailRestrictions } from '../audience/reader-standing'
 import { ownStopSql } from '../audience/public-resubscribe-policy'
+import { saidOn, whereSaid } from '../company-stops/said'
 import { dispositionLabel } from '../campaigns/ui/result-copy'
 import { flowMessage } from '../lifecycle/flow-revisions'
 import { marketingHistory, marketingHistorySql, unresolvedHandoff, type MarketingHistoryRow } from '../lifecycle/marketing-history'
@@ -116,8 +117,11 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
   ])
   const stop = restrictions.find(row => row.kind === 'stop'), everything = restrictions.find(row => row.reason === 'reader-stop')
   const stopped = found && found.contact_status === 'unsubscribed' && !stop ? { at: found.contact_at ?? found.at, reason: 'unsubscribed' } : stop
-  const said_stop = stopped ? { how_far: everything ? 'everything' : 'marketing_email', since: iso((everything ?? stopped).at),
-    says: everything ? 'The reader asked the company never to write again.' : 'The reader stopped the newsletter.' } : null
+  const said = stopped ? await readerHash(platform, email).then(hash => whereSaid(db, hash)) : null
+  const said_stop = stopped ? { how_far: everything ? 'everything' : 'marketing_email', since: iso((everything ?? stopped).at), said_to: said?.said_to ?? null,
+    says: everything ? 'The reader asked the company never to write again.'
+      : stopped.reason === 'company-stop' && said ? `The person told the company not to write to them on ${saidOn(said.at)}: ${said.said_to}. Mango writes to them no more.`
+        : 'The reader stopped the newsletter.' } : null
   const undeliverable = restrictions.find(row => row.kind === 'delivery'), blocked = restrictions.find(row => row.kind === 'block')
   const problems = {
     said_stop,
@@ -204,10 +208,10 @@ const batch = 50
 export const readerStops = (desk: () => NewsletterDesk, platform: Platform) => defineTool({
   name: 'mango.subscribers.stops',
   title: 'Check who asked not to be written to',
-  description: 'Ask before you write to people from another tool, and carry a reader’s stop there. Pass up to 50 addresses you already hold. '
+  description: 'Ask before you write to people from another tool. To carry every stop to and from the company’s other tools, use mango.stops.read and mango.stops.take. Pass up to 50 addresses you already hold. '
     + 'Each answer keeps your order: stop is null, or says how far it goes (everything = never write again, marketing_email = the newsletter and other marketing) and since when. '
     + 'null means no stop is recorded. It never means permission. Failed mail and missing permission are not listed as stops. '
-    + 'With since, it also counts newer stops at addresses you did not name, by opaque id. Record a stop from another tool with mango.subscribers.stop_all and its asked_at.',
+    + 'With since, it also counts newer stops at addresses you did not name, by opaque id. Record a stop from another tool with mango.stops.take.',
   scope: 'subscribers:read',
   readOnly: true,
   classes: ['sensitive'],

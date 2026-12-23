@@ -127,6 +127,7 @@ export interface LifecycleAudience {
     destination?: string;
     channel: Channel;
     reason: string;
+    detail?: string;
     occurredAt: Date;
     stableId?: string;
   }): Promise<void>;

@@ -3,6 +3,8 @@ import { sameForEveryAddress } from './list-knowledge'
 import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import type { MoveOutcome } from '../audience/address-change'
+import { companyMailRelay } from '../company-mail/connection'
+import { takeStops } from '../company-stops/take'
 import { settleSignupFailure } from '../audience/confirmation-resume'
 import { emailRestrictions, rejoinedSql } from '../audience/reader-standing'
 import { admitSignup, refundSignup } from '../audience/signup-admission'
@@ -55,13 +57,17 @@ async function keepWords(ctx: ToolContext, email: string, what: string, args: Re
   return kept.meta.changes > 0
 }
 
+const handedOn = (platform: Platform) => companyMailRelay(platform.config)
+  ? 'Mango tells the company’s mail relay within a minute, and the relay refuses letters to them from every tool that sends through it.'
+  : 'The company’s other tools do not know this yet. Take it to each of them now with their stops.take.'
+
 export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) => sameForEveryAddress(defineTool({
   name: 'mango.subscribers.stop_all',
   title: 'Record "never write to me again"',
   description: 'Use when a reader tells the whole company to stop: "never write to me again, you or anyone". It ends the newsletter, every other marketing message and text message from Mango to all addresses Mango knows for that reader, '
-    + 'and keeps the wish readable for other tools with mango.subscribers.stops. It works for an address Mango does not know and survives erasure. '
+    + 'and hands the wish on to the company’s other tools: through the company’s mail relay where there is one, else you carry it there with mango.stops.read and their stops.take. It works for an address Mango does not know and survives erasure. '
     + 'For "unsubscribe me from the newsletter" use mango.subscribers.unsubscribe. It cannot be undone here: only the reader can join again. '
-    + 'Mango cannot stop other tools. Record the stop there too. For a stop that another tool received earlier, pass its asked_at. If the reader confirmed a new subscription after that moment, the subscription stays and the answer says so.',
+    + 'For a stop that another tool received, use mango.stops.take. For one the reader sent earlier, pass its asked_at. If the reader confirmed a new subscription after that moment, the subscription stays and the answer says so.',
   scope: 'subscribers:write',
   readOnly: false,
   classes: ['standard'],
@@ -84,6 +90,8 @@ export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) =>
     ])).map(result => result.results.map(row => row.value)) : [[email], []]
     const newer = await ctx.db.prepare(`SELECT 1 FROM json_each(?1) j WHERE ${rejoinedSql('j.value', '?2')}`).bind(JSON.stringify(emails), at).first()
     await authorize(ctx, 'contact.never-write-recorded', reader?.id, { how: args.how, asked_at: at, newer_permission: Boolean(newer) })
+    // An address Mango did not know is kept with its stop, so the company's other tools can be told.
+    if (!reader) await takeStops(ctx.db, platform.config.contactHashSalt, now, [{ email, at: new Date(at).toISOString(), said_to: `Mango. ${asked[args.how as Asked]}` }], statements => ctx.db.batch(statements))
     // The wish itself comes first, so a retry after an interruption finds it and finishes the rest.
     await ctx.db.batch(await Promise.all(emails.map(async (value, index) => ctx.db.prepare(`INSERT INTO reader_stops(destination_hash,id,asked_at,recorded_at,asked_how,recorded_by)
       VALUES(?,?,?,?,?,?) ON CONFLICT(destination_hash) DO UPDATE SET asked_at=excluded.asked_at,recorded_at=excluded.recorded_at,asked_how=excluded.asked_how,recorded_by=excluded.recorded_by
@@ -97,13 +105,13 @@ export const readerStopAll = (desk: () => NewsletterDesk, platform: Platform) =>
       ? { status: 'newer_permission_kept', asked_at: new Date(at).toISOString(), words_kept: kept,
           note: 'The earlier wish is recorded, but the reader confirmed a new subscription after it. Mango left that in place. If they want it to end too, ask them, then call again without asked_at.' }
       : { status: 'stopped', how_far: 'everything', asked_at: new Date(at).toISOString(), words_kept: kept,
-          note: 'Mango sends this person no more marketing by email or text. Mail already handed to the provider cannot be called back. Other tools of the company do not know this yet. Record it there as well.' } }
+          note: 'Mango sends this person no more marketing by email or text. Mail already handed to the provider cannot be called back. ' + handedOn(platform) } }
   },
 }), (args, ctx) => args.asked_at === undefined
   ? { status: 'stopped', how_far: 'everything', asked_at: new Date(ctx.now()).toISOString(),
-      note: 'Mango sends this address no more marketing by email or text. Other tools of the company do not know this yet. Record it there as well.' }
+      note: 'Mango sends this address no more marketing by email or text. ' + handedOn(platform) }
   : { status: 'recorded', asked_at: new Date(Date.parse(args.asked_at as string)).toISOString(),
-      note: 'Mango recorded the wish. It ends all marketing to this address, unless the reader confirmed a new subscription after asked_at. Record it in the company’s other tools as well.' })
+      note: 'Mango recorded the wish. It ends all marketing to this address, unless the reader confirmed a new subscription after asked_at. ' + handedOn(platform) })
 
 export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => sameForEveryAddress(defineTool({
   name: 'mango.subscribers.signup',
@@ -133,7 +141,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
     const current = await ctx.db.prepare(`SELECT c.email_status contact,a.channel_status address FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id WHERE a.email=?`)
       .bind(email).first<{ contact: string; address: string }>()
     if (restrictions.some(row => row.kind === 'stop') || current?.contact === 'unsubscribed') return answer('said_stop',
-      'This person asked Mango to stop earlier, so Mango does not mail them, not even a confirmation. If they changed their mind, send them signup_url. Only they can join again.', form)
+      'This person asked the company to stop earlier, so Mango does not mail them, not even a confirmation. mango.subscribers.status says where and when. If they changed their mind, send them signup_url. Only they can join again.', form)
     if (restrictions.length || current?.contact === 'suppressed') return answer('mail_not_possible',
       'Mail to this address failed before or was blocked. Ask the reader for another address, or the owner to look at the reader’s page.', reader ? { contact_url: contactUrl(platform, reader.id) } : {})
     if (current?.contact === 'subscribed') return current.address === 'subscribed'

@@ -169,6 +169,8 @@ delegated path for an eligible issue.
 | `mango.subscribers.signup` | `subscribers:write` | Mails a sign-up confirmation, subscribes nobody | external | FORM-001, FORM-004, CONT-008 |
 | `mango.subscribers.move_address` | `subscribers:write` | Moves a reader once the new inbox confirms, or asks the owner | external | CONT-004, CONT-008, CONT-013, FORM-001 |
 | `mango.subscribers.set_preferences` | `subscribers:write` | Sets one reader’s topics, pace or pause | standard | CONT-004, CONT-016 |
+| `mango.stops.read` | `stops:read` | Read only | standard | CONT-004, CONT-006, CONT-013, CONT-027 |
+| `mango.stops.take` | `stops:write` | Ends all marketing to people who said stop to another tool | standard | CONT-004, CONT-006, CONT-013, CONT-027 |
 | `mango.forms.draft` | `forms:write` | Saves a private page revision | standard | FORM-001, FORM-004, SURFACE-002 |
 | `mango.forms.review` | `forms:inspect` | Read only | standard | FORM-001, FORM-004, SURFACE-007 |
 | `mango.forms.publish` | `forms:publish` | Activates a reviewed signup page | commitment, external, live | FORM-001, FORM-004, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -237,19 +239,21 @@ request in Mango and tell you what you may truthfully answer.
 | The reader says | Use | Scope |
 | --- | --- | --- |
 | "Unsubscribe me" | `mango.subscribers.unsubscribe` | `preferences:write` |
-| "Never write to me again, you or anyone" | `mango.subscribers.stop_all`, then your other tools | `subscribers:write` |
+| "Never write to me again, you or anyone" | `mango.subscribers.stop_all` | `subscribers:write` |
 | "Please sign me up" | `mango.subscribers.signup` | `subscribers:write` |
 | "I have a new address" | `mango.subscribers.move_address` | `subscribers:write` |
 | "Less often", "not this topic", "pause it" | `mango.subscribers.set_preferences` | `subscribers:write` |
 | "Why do I still get this?", "Why did it not come?" | `mango.subscribers.status` | `subscribers:read` |
-| Before another tool writes to people | `mango.subscribers.stops` | `subscribers:read` |
+| Before another tool writes to people you name | `mango.subscribers.stops` | `subscribers:read` |
+| "Stop", said to another tool of the company | `mango.stops.take` | `stops:write` |
 
 No connected agent gets these scopes by an update. If `tools/list` lacks the
 tools, ask the owner for `subscribers:read` and `subscribers:write` through
 `rer business call app.access`, and say what the reader is waiting for.
 
 **What these tools tell you.** You name an address you already hold. Mango
-never gives you one. No answer holds an address or a name. A person Mango
+gives you one only for a person who said stop, in `mango.stops.read` and
+`mango.stops.take`. No other answer holds an address or a name. A person Mango
 knows and you did not name appears only as an opaque id. With
 `subscribers:read` an answer does show whether the address you named is on the
 list. Ask only about people who wrote to you, or whom another tool is about to
@@ -283,10 +287,38 @@ stays, as a hash, when the person is erased.
 
 Do not write to confirm it. The person asked for silence.
 
-Mango cannot stop your other tools. Record the stop there yourself. The other
-way round, pass a stop that a CRM received to `stop_all` with its `asked_at`.
-If the reader confirmed a new subscription after that time, it stays, and the
-answer says `newer_permission_kept`.
+For a stop the reader sent earlier, pass its `asked_at`. If the reader
+confirmed a new subscription after that time, it stays, and the answer says
+`newer_permission_kept`.
+
+### One stop for every tool
+
+A person who tells one tool of the company to stop gets no more letters from
+any of them. Each tool that writes to people has the same two calls. Here they
+are `mango.stops.read` (`stops:read`) and `mango.stops.take` (`stops:write`).
+
+- **With the company's mail relay**, Mango tells the relay within a minute and
+  the relay refuses the letter. When somebody says stop to you or to the owner,
+  record it once, with `mango.stops.take` or `stop_all`.
+- **Without the relay**, you carry the stops. Before letters go out, and at
+  least once a day, call `stops.take` on every tool, with the stops you have
+  and `since`. `since` is the `mark` of that tool's last answer. The first time
+  pass an empty text, and the answer lists all of them.
+
+`take` accepts up to 1,000 at once, each with the address, when it was said
+and where. It also works for an address Mango never saw. The same stop again
+changes nothing. Letters already approved or waiting do not go. Text messages
+end as well. A subscription the person confirmed here after the stop stays and
+comes back in `newer_yes`. An erased person stays erased. Nothing here ever
+lifts a stop: the person signs up again themselves.
+
+Mango hands on everybody who ended all its mail: the unsubscribe link, a letter
+marked as spam, all mail turned off on the preferences page, a stop you or the
+team recorded, and an unsubscribe carried in from an earlier tool. It keeps to
+itself a topic turned off, a pause or a slower pace, because leaving one
+newsletter is not "do not write to me". It hands on no bounce and no block by
+the company, because the person said neither. `address_unknown` counts stops kept
+only as a hash, whose address Mango cannot give you.
 
 Before another tool writes, pass up to 50 addresses to `stops`. Answers keep
 your order. `everything` means never write again. `marketing_email` means the
@@ -2256,8 +2288,7 @@ evidence. Never reapprove, replay or recreate that send.
    the newest issues with their state. Each sent issue includes its
    recipients, deliveries, clicks, unsubscribes and complaints. Open rates
    appear only as an estimate, and only when the owner turned open tracking
-   on. Results are counts: no subscriber address or name leaves Mango through
-   this door.
+   on. Results are counts: they name no subscriber and hold no address.
    - To report on one week, pass its `from` and `to`. `list.window` then gives
      the subscribers at each end, the net change and the joins and leaves in
      `[from,to)`. A company week can start mid-day in UTC: Monday in Brisbane

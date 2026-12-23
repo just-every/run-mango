@@ -1,4 +1,4 @@
-export const recipientReasons = ['recipient-unsubscribe','provider-unsubscribe','unsubscribe','operator-recorded-opt-out','preference-unsubscribe','import-unsubscribed'];
+export const recipientReasons = ['recipient-unsubscribe','provider-unsubscribe','unsubscribe','operator-recorded-opt-out','preference-unsubscribe','import-unsubscribed','company-stop'];
 const erasureReason = 'erasure-opt-out';
 /** The id prefix of an erasure opt-out written by an erasure that kept the address's own reasons
  * beside it (CONT-013). An erasure before that dropped those reasons and wrote a plain id. */
