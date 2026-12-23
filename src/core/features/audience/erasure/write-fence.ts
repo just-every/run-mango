@@ -1,6 +1,6 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 
-const operations=new AsyncLocalStorage<{generation:number;reader?:string}>();
+const operations=new AsyncLocalStorage<{generation:number;reader?:string}|undefined>();
 const bindings=new WeakMap<D1Database,D1Database>();
 const originals=new WeakMap<D1Database,D1Database>();
 /** True for a contact that exists and that no pending deletion names, merged records included. Takes the contact three times. */
@@ -25,6 +25,8 @@ export async function withErasureWriteFence<T>(db:D1Database,work:()=>Promise<T>
  const state=await raw.prepare('SELECT count(*) AS generation FROM audience_erasures').first<{generation:number}>();
  return operations.run({generation:state!.generation,reader},work);
 }
+/** For a stop that keeps only the hash of an address or number. A deletion keeps those, so one can be written while it runs. */
+export const outsideErasureWriteFence=<T>(work:()=>Promise<T>)=>operations.run(undefined,work);
 /** Whether this request runs for a reader beside a pending deletion. */
 export const runsBesideErasure=()=>operations.getStore()?.reader!==undefined;
 export function erasureFencedDatabase(database:D1Database):D1Database{
