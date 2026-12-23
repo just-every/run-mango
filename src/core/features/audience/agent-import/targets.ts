@@ -30,7 +30,7 @@ export function readTogether(targets: D1TargetAdapter, salt: string, ids: string
 type Database = D1ImportContext['storage']['database'];
 /** The plan's contacts that Mango already holds and this import has not written yet, in its own order. */
 export async function contactsToMeet(db: Database, planId: string, streamId: string) {
-  return (await db.prepare(`SELECT c.contact_id AS id FROM audience_import_plan_contacts c JOIN contacts k ON k.id=c.contact_id WHERE c.fingerprint=? AND c.contact_id<>''
+  return (await db.prepare(`SELECT c.contact_id AS id FROM agent_import_plan_contacts c JOIN contacts k ON k.id=c.contact_id WHERE c.fingerprint=? AND c.contact_id<>''
     AND NOT EXISTS(SELECT 1 FROM ik_provenance p JOIN ik_d1_stream_pages s ON s.job_id=p.job_id AND s.stream_id=? WHERE p.reversed=0 AND p.destination='mango' AND p.target_kind='contact' AND p.target_id=c.contact_id)
     GROUP BY c.contact_id ORDER BY min(c.rowid)`).bind(planId, streamId).all<{ id: string }>()).results.map(row => row.id);
 }

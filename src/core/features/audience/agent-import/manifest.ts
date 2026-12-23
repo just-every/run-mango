@@ -1,11 +1,7 @@
 import type { AttestationInput } from '../../move-in/incumbent-policy';
 
-/** An import an agent sent through the agent door. Its files wait in audience_import_plan_chunks only
- * until the import has started; this record of counts and answers is what stays, and it names nobody. */
-export const agentPlanFormat = 'mango-agent-import-v1';
 /** What the import kit binds every audience import to, an agent's like the owner's own. */
 export const audienceImports = { destination: 'mango', namespace: 'mango-audience-v1', mappingVersion: 'mango-audience-v1' };
-export const isAgentPlan = (planJson: string) => JSON.parse(planJson).format === agentPlanFormat;
 
 export type RowNumbers = Array<{ file: string; rows: number[] }>;
 export type Reasons = { total: number; items: Array<{ reason: string; total: number; rows: RowNumbers }> };
@@ -18,8 +14,11 @@ export type Review = {
   columns: Array<{ file: string; columns: string[]; used: Record<string, string> }>;
 };
 export type OwnerAnswers = { consent: Record<string, string>; attestations: AttestationInput[]; by: string; at: number };
+/** An import an agent sent through the agent door, in agent_import_plans. Its files wait in
+ * agent_import_plan_chunks only until the import has started; this record of counts and answers is
+ * what stays, and it names nobody. */
 export type Manifest = {
-  format: typeof agentPlanFormat; content: string; attempt: number;
+  content: string; attempt: number;
   files: Array<{ name: string; preset: string }>;
   agent: { id: string; name: string };
   plannedAt: number; review: Review;
@@ -30,10 +29,10 @@ export type AgentPlan = { id: string; manifest: Manifest };
 
 type Row = { fingerprint: string; plan_json: string };
 const plan = (row: Row): AgentPlan => ({ id: row.fingerprint, manifest: JSON.parse(row.plan_json) });
-const owned = `FROM audience_import_plans WHERE principal_id=? AND json_extract(plan_json,'$.format')='${agentPlanFormat}'`;
+const owned = 'FROM agent_import_plans WHERE principal_id=?';
 
 /** Every attempt to import the same files shares this prefix; the last one counts. */
-export const contentKey = (content: string, attempt: number | '') => `agent-import:${content}:${attempt}`;
+export const contentKey = (content: string, attempt: number | '') => `${content}:${attempt}`;
 
 export async function readAgentPlan(db: D1Database, principalId: string, id: string) {
   const row = await db.prepare(`SELECT fingerprint,plan_json ${owned} AND fingerprint=?`).bind(principalId, id).first<Row>();
@@ -50,10 +49,10 @@ export async function listAgentPlans(db: D1Database, principalId: string, limit 
   return (await db.prepare(`SELECT fingerprint,plan_json ${owned} ORDER BY created_at DESC,rowid DESC LIMIT ?`).bind(principalId, limit).all<Row>()).results.map(plan);
 }
 
-/** SQL on audience_import_plans: a plan nobody has applied to the end or begun to take back. */
+/** SQL on agent_import_plans: a plan nobody has applied to the end or begun to take back. */
 export const open = "json_extract(plan_json,'$.settled') IS NULL AND json_extract(plan_json,'$.undoAt') IS NULL";
 /** And whose import is not under way either. */
-export const unsettled = `${open} AND NOT EXISTS(SELECT 1 FROM ik_d1_streams s WHERE s.destination='mango' AND s.operation_key=audience_import_plans.fingerprint)`;
+export const unsettled = `${open} AND NOT EXISTS(SELECT 1 FROM ik_d1_streams s WHERE s.destination='mango' AND s.operation_key=agent_import_plans.fingerprint)`;
 /** Straight after a conditional write: aborts the batch when that write met another state. */
 export const onlyIfWritten = (db: D1Database) => db.prepare("SELECT json_extract('[]','$[mango_import_moved_on') WHERE changes()=0");
 

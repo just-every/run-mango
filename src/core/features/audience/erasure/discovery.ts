@@ -2,16 +2,19 @@ import {readAudiencePlan} from '../import-plans';
 import {containsLiteral} from './literals';
 import {identifierNeedles,splitFreeText} from './needles';
 import type {ErasureScope} from './types';
-import {isAgentPlan} from '../agent-import/manifest';
 import {waitingAgentRows} from '../agent-import/waiting-rows';
 import {personalSourceLiterals} from './source-literals';
+// The one durable cursor runs through the owner's plans, then from here through the agents'. A release
+// that knows only the owner's plans finds none past it and goes on.
+const agentPlansFrom=2**40;
 /** One reviewed file set per request. A plan joins the scope only when it names
  * the contact's exact id, email or phone; what this contact's own rows teach
  * (IPs, names, notes) never selects another plan, so one pass is complete. */
 export async function discoverPlan(db:D1Database,scope:ErasureScope,cursor:number){
- const row=await db.prepare('SELECT rowid AS cursor,fingerprint,plan_json FROM audience_import_plans WHERE rowid>? ORDER BY rowid LIMIT 1').bind(cursor).first<{cursor:number;fingerprint:string;plan_json:string}>();
+ const row=await db.prepare(`SELECT rowid AS cursor,fingerprint,plan_json FROM audience_import_plans WHERE rowid>?1
+  UNION ALL SELECT rowid+${agentPlansFrom},fingerprint,plan_json FROM agent_import_plans WHERE rowid>?1-${agentPlansFrom} ORDER BY 1 LIMIT 1`).bind(cursor).first<{cursor:number;fingerprint:string;plan_json:string}>();
  if(!row)return {stage:-1,cursor:0};
- const plan=isAgentPlan(row.plan_json)?await waitingAgentRows(db,row):await readAudiencePlan(db,row);
+ const plan=row.cursor>agentPlansFrom?await waitingAgentRows(db,row):await readAudiencePlan(db,row);
  for(const entry of plan.entries){
   const source=entry.source.payload as Record<string,unknown>,values=source.values as Record<string,unknown>|undefined;
   if(!scope.emails.includes(String(source.email))&&!entry.effects.some(effect=>scope.ids.includes(effect.targetId)))continue;

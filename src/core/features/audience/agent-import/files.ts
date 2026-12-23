@@ -36,6 +36,6 @@ export function fileChunks(files: ImportFile[]) {
 
 export async function storedFiles(db: D1Database, planId: string, chunks: number | undefined): Promise<ImportFile[] | undefined> {
   if (!chunks) return undefined;
-  const rows = (await db.prepare('SELECT content FROM audience_import_plan_chunks WHERE fingerprint=? ORDER BY ordinal').bind(planId).all<{ content: string }>()).results;
+  const rows = (await db.prepare('SELECT content FROM agent_import_plan_chunks WHERE fingerprint=? ORDER BY ordinal').bind(planId).all<{ content: string }>()).results;
   return rows.length === chunks ? JSON.parse(rows.map(row => row.content).join('')) : undefined;
 }

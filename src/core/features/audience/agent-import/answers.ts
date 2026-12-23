@@ -37,7 +37,7 @@ export async function saveAnswers(db: D1Database, plan: AgentPlan, input: z.infe
   if (records.some(record => record.reason === 'attestation-record-changed')) throw new AnswersRefused('These answers were already recorded in other words. Answer again.');
   const answers: OwnerAnswers = { ...input, by: owner.id, at: now };
   const [, saved] = await db.batch([guard,
-    db.prepare("UPDATE audience_import_plans SET plan_json=json_set(plan_json,'$.answers',json(?)) WHERE fingerprint=?").bind(JSON.stringify(answers), plan.id),
+    db.prepare("UPDATE agent_import_plans SET plan_json=json_set(plan_json,'$.answers',json(?)) WHERE fingerprint=?").bind(JSON.stringify(answers), plan.id),
     ...attestationStatements(db, records, 'csv:' + plan.id, owner, request, local, {}, now)]);
   if (!saved.meta.changes) throw new AnswersRefused('This plan is gone.');
   return records.map(record => ({ sourceKey: record.sourceKey, accepted: record.accepted, reason: record.reason }));

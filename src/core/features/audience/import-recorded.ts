@@ -1,7 +1,6 @@
 import {canonicalJson,sha256 as digest,type D1Database} from '@/vendor/base/import-kit/src/d1/index';
 import type {AudienceSnapshot,NativeRow} from './import-types';
 import {readAudiencePlan} from './import-plans';
-import {isAgentPlan} from './agent-import/manifest';
 import {loadPlans} from '@/vendor/base/import-kit/src/d1/plans';
 import type {ImportPlan} from '@/vendor/base/import-kit/src/types';
 
@@ -65,7 +64,7 @@ export async function restoredValues(db:D1Database,destination:string,changed:Ar
  });
  const plan=once(async fingerprint=>{
   const stored=await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(fingerprint).first<{fingerprint:string;plan_json:string}>();
-  if(!stored||isAgentPlan(stored.plan_json))return undefined;
+  if(!stored)return undefined;
   return effects((await readAudiencePlan(db as unknown as Parameters<typeof readAudiencePlan>[0],stored)).entries);
  });
  const sources=[...written,...applied.map(row=>({id:row.target_id,revision:row.revision,value:async()=>(await plan(row.fingerprint)??await page(row.job_id)).get(row.source_id)?.[row.effect_ordinal]}))];

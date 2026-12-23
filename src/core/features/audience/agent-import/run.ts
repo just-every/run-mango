@@ -87,11 +87,11 @@ async function startAs(caller: Caller, plan: AgentPlan, startedAt: number) {
   if (!files) throw new AgentImportRefusal('files_gone', 'Mango no longer holds the files of this plan.', 'Send the same files to mango.data.import_plan again. The owner’s answers for them are kept.');
   const review = await reviewAgentFiles(platform, id, manifest.content, files, manifest.answers, context), changes = changesOf(review, id);
   const contacts = changes.entries.map(entry => ({ id: entry.effects[0].targetId, email: (entry.source.payload as { email?: string }).email ?? '' }));
-  await caller.first(db.prepare(`UPDATE audience_import_plans SET plan_json=json_set(plan_json,'$.startedAt',?,'$.review',json(?)) WHERE fingerprint=? AND ${unsettled}
+  await caller.first(db.prepare(`UPDATE agent_import_plans SET plan_json=json_set(plan_json,'$.startedAt',?,'$.review',json(?)) WHERE fingerprint=? AND ${unsettled}
       AND json_extract(plan_json,'$.startedAt') IS ? AND json_extract(plan_json,'$.answers.at') IS ?`).bind(startedAt, JSON.stringify(review.review), id, manifest.startedAt ?? null, manifest.answers?.at ?? null), [
     onlyIfWritten(db),
-    db.prepare("DELETE FROM audience_import_plan_contacts WHERE fingerprint=? AND contact_id<>''").bind(id),
-    ...Array.from({ length: Math.ceil(contacts.length / 2000) }, (_, page) => db.prepare("INSERT INTO audience_import_plan_contacts(fingerprint,contact_id,email) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.email') FROM json_each(?) WHERE true ON CONFLICT DO NOTHING")
+    db.prepare("DELETE FROM agent_import_plan_contacts WHERE fingerprint=? AND contact_id<>''").bind(id),
+    ...Array.from({ length: Math.ceil(contacts.length / 2000) }, (_, page) => db.prepare("INSERT INTO agent_import_plan_contacts(fingerprint,contact_id,email) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.email') FROM json_each(?) WHERE true ON CONFLICT DO NOTHING")
       .bind(id, JSON.stringify(contacts.slice(page * 2000, page * 2000 + 2000)))),
     ...attestationsApplied(db, id, review),
   ]);
@@ -100,7 +100,7 @@ async function startAs(caller: Caller, plan: AgentPlan, startedAt: number) {
   await applyStartRestrictions(db, platform.config.contactHashSalt, { ...review.plan, fingerprint: id });
   if (!changes.entries.length) return undefined;
   const { sql, params = [] } = context.authorization.predicate('create', context.destination);
-  const mine = { ...context, authorization: { ...context.authorization, predicate: () => ({ sql: `(${sql}) AND EXISTS(SELECT 1 FROM audience_import_plans WHERE fingerprint=? AND ${open} AND json_extract(plan_json,'$.startedAt')=?)`, params: [...params, id, startedAt] }) } };
+  const mine = { ...context, authorization: { ...context.authorization, predicate: () => ({ sql: `(${sql}) AND EXISTS(SELECT 1 FROM agent_import_plans WHERE fingerprint=? AND ${open} AND json_extract(plan_json,'$.startedAt')=?)`, params: [...params, id, startedAt] }) } };
   // A start cut off half way left a private stage nobody can finish: these rows were read afresh.
   await cancelD1ImportStaging(id, mine);
   await createAudienceStream(changes, mine, id);
@@ -167,7 +167,7 @@ export async function finishAgentImport(db: D1Database, planId: string, streamId
 export async function undoAgentPlan(caller: Caller, plan: AgentPlan): Promise<Standing> {
   const began = Date.now(), { platform, principalId, context } = caller, db = platform.database.$client, salt = platform.config.contactHashSalt;
   if (plan.manifest.settled?.state === 'undone') return { ...await standing(caller, plan), state: 'undone' };
-  await caller.first(db.prepare("UPDATE audience_import_plans SET plan_json=json_set(plan_json,'$.undoAt',COALESCE(json_extract(plan_json,'$.undoAt'),?)) WHERE fingerprint=?").bind(caller.now(), plan.id));
+  await caller.first(db.prepare("UPDATE agent_import_plans SET plan_json=json_set(plan_json,'$.undoAt',COALESCE(json_extract(plan_json,'$.undoAt'),?)) WHERE fingerprint=?").bind(caller.now(), plan.id));
   // From here no start can publish this import, so whether there is one to reverse is settled.
   const stream = await agentStream(db, principalId, plan.id);
   if (!stream) {

@@ -9,8 +9,8 @@ const files = (audience: Record<string, string>, raffle: string) => [...Object.e
   { name: 'tag_xmas_raffle_2021.csv', csv: raffle, preset: 'mailchimp-non-subscribed' }];
 const statuses = async (store: Store) => Object.fromEntries((await store.rows('SELECT email_status status,count(*) n FROM contacts GROUP BY 1')).map(row => [row.status, row.n]));
 /** Everything Mango keeps of what the agent sent, beside the contacts themselves. */
-const held = async (store: Store) => (await store.rows(`SELECT (SELECT count(*) FROM audience_import_plan_chunks) files,(SELECT count(*) FROM audience_import_plan_contacts) people,
-  (SELECT count(*) FROM audience_import_plans WHERE plan_json LIKE '%@%') plans,(SELECT count(*) FROM agent_door_audit WHERE instr(row||coalesce(evidence,''),'@example.')>0) calls`))[0];
+const held = async (store: Store) => (await store.rows(`SELECT (SELECT count(*) FROM agent_import_plan_chunks) files,(SELECT count(*) FROM agent_import_plan_contacts) people,
+  (SELECT count(*) FROM agent_import_plans WHERE plan_json LIKE '%@%') plans,(SELECT count(*) FROM agent_door_audit WHERE instr(row||coalesce(evidence,''),'@example.')>0) calls`))[0];
 
 test('an agent moves the audience alone but for the owner\'s answers, and takes it back', async () => {
   const company = exports(scale), store = await open();

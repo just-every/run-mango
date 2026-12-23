@@ -1,7 +1,7 @@
 import { sha256, stableJson } from '@/core/shared/ids';
 import { fileChunks, storedFiles } from './files';
 import type { ImportFile } from '../import-types';
-import { agentPlanFormat, agentStream, contentKey, latestAttempt, onlyIfWritten, readAgentPlan, unsettled, type AgentPlan, type Manifest } from './manifest';
+import { agentStream, contentKey, latestAttempt, onlyIfWritten, readAgentPlan, unsettled, type AgentPlan, type Manifest } from './manifest';
 import { reviewAgentFiles, type AgentReview } from './review';
 import { AgentImportRefusal, type Caller } from './run';
 
@@ -13,22 +13,22 @@ function namedPeople(rows: AgentReview['rows']) {
 /** False when the import went on, or was taken back, while the files were read: then nothing is kept. */
 async function save(caller: Caller, id: string, manifest: Manifest, chunks: string[], people: string[]) {
   const db = caller.platform.database.$client, pages = Math.ceil(people.length / 2000);
-  const kept = caller.first(db.prepare(`INSERT INTO audience_import_plans(fingerprint,principal_id,plan_json,source_digest,created_at) VALUES(?,?,?,?,?)
+  const kept = caller.first(db.prepare(`INSERT INTO agent_import_plans(fingerprint,principal_id,plan_json,source_digest,created_at) VALUES(?,?,?,?,?)
     ON CONFLICT(fingerprint) DO UPDATE SET plan_json=json_patch(plan_json,?) WHERE ${unsettled}`)
     .bind(id, caller.principalId, JSON.stringify(manifest), contentKey(manifest.content, manifest.attempt), manifest.plannedAt,
       // The owner may answer while the files are read: their answers are never written over from here.
       // A start that published nothing gives way to the newer reading.
       JSON.stringify({ plannedAt: manifest.plannedAt, review: manifest.review, chunks: manifest.chunks, agent: manifest.agent, startedAt: null })), [
     onlyIfWritten(db),
-    db.prepare('DELETE FROM audience_import_plan_chunks WHERE fingerprint=?').bind(id),
-    db.prepare('DELETE FROM audience_import_plan_contacts WHERE fingerprint=?').bind(id),
-    ...chunks.map((chunk, ordinal) => db.prepare('INSERT INTO audience_import_plan_chunks(fingerprint,ordinal,content) VALUES(?,?,?)').bind(id, ordinal, chunk)),
-    ...Array.from({ length: pages }, (_, page) => db.prepare("INSERT INTO audience_import_plan_contacts(fingerprint,contact_id,email) SELECT ?,'',value FROM json_each(?) WHERE true ON CONFLICT DO NOTHING")
+    db.prepare('DELETE FROM agent_import_plan_chunks WHERE fingerprint=?').bind(id),
+    db.prepare('DELETE FROM agent_import_plan_contacts WHERE fingerprint=?').bind(id),
+    ...chunks.map((chunk, ordinal) => db.prepare('INSERT INTO agent_import_plan_chunks(fingerprint,ordinal,content) VALUES(?,?,?)').bind(id, ordinal, chunk)),
+    ...Array.from({ length: pages }, (_, page) => db.prepare("INSERT INTO agent_import_plan_contacts(fingerprint,contact_id,email) SELECT ?,'',value FROM json_each(?) WHERE true ON CONFLICT DO NOTHING")
       .bind(id, JSON.stringify(people.slice(page * 2000, page * 2000 + 2000)))),
   ]);
   try { await kept; return true; }
   catch (error) {
-    if (await db.prepare(`SELECT 1 FROM audience_import_plans WHERE fingerprint=? AND NOT (${unsettled})`).bind(id).first()) return false;
+    if (await db.prepare(`SELECT 1 FROM agent_import_plans WHERE fingerprint=? AND NOT (${unsettled})`).bind(id).first()) return false;
     throw error;
   }
 }
@@ -36,7 +36,7 @@ async function save(caller: Caller, id: string, manifest: Manifest, chunks: stri
 async function prepare(caller: Caller, content: string, files: ImportFile[], prior: AgentPlan | undefined, attempt: number): Promise<AgentPlan> {
   const id = await sha256(`${content}:${attempt}`), answers = prior?.manifest.answers, plannedAt = caller.now();
   const { review, rows } = await reviewAgentFiles(caller.platform, id, content, files, answers, caller.context), chunks = fileChunks(files);
-  const manifest: Manifest = { format: agentPlanFormat, content, attempt, files: files.map(({ name, preset }) => ({ name, preset })), agent: caller.agent, plannedAt, review, chunks: chunks.length, ...(answers ? { answers } : {}) };
+  const manifest: Manifest = { content, attempt, files: files.map(({ name, preset }) => ({ name, preset })), agent: caller.agent, plannedAt, review, chunks: chunks.length, ...(answers ? { answers } : {}) };
   if (await save(caller, id, manifest, chunks, namedPeople(rows))) return { id, manifest };
   return (await readAgentPlan(caller.platform.database.$client, caller.principalId, id))!;
 }

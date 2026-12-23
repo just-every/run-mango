@@ -10,7 +10,7 @@ import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../mo
 import {csvAttestations,heldConsent,sourceIdentity} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import {settleAgentImport} from './agent-import/settle';
-import {agentImportReport,isAgentPlan} from './agent-import/manifest';
+import {agentImportReport,readAgentPlan} from './agent-import/manifest';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import {isMailchimpPreset} from '../move-in/mailchimp-contacts';
 import {unchangedMailchimpRow,unchangedReason} from '../move-in/mailchimp-unchanged';
@@ -65,12 +65,13 @@ export function createAudienceImportService(platform: Platform) {
     return {key,stored:key?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(key).first<{fingerprint:string;plan_json:string}>():null};
   };
   // The owner may finish, abandon or take back an agent's import on the Import page: its files go either way.
-  const settleAgents=async(job:{state:string},stored:{fingerprint:string;plan_json:string}|null)=>{
-    if(stored&&isAgentPlan(stored.plan_json)&&['completed','undone','rolled_back'].includes(job.state))await settleAgentImport(db,stored.fingerprint,job.state==='completed'?'applied':'undone');
+  // The key of the owner's own import names no agent's plan, so this leaves that import alone.
+  const settleAgents=async(job:{state:string},key?:string)=>{
+    if(key&&['completed','undone','rolled_back'].includes(job.state))await settleAgentImport(db,key,job.state==='completed'?'applied':'undone');
   };
   const abandon=async(id:string,context:D1ImportContext)=>{
     const job=await abandonImport(db,platform.config.contactHashSalt,id,context);
-    await settleAgents(job,(await planOf(id)).stored);
+    await settleAgents(job,(await planOf(id)).key);
     return job;
   };
   // An archive's contacts are continued and undone with the archive, never as a separate CSV import.
@@ -80,8 +81,8 @@ export function createAudienceImportService(platform: Platform) {
     if(!plan){
       const {key,stored}=await planOf(job.id);
       fingerprint=key;
-      await settleAgents(job,stored);
-      if(!(stored&&isAgentPlan(stored.plan_json))&&stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);
+      await settleAgents(job,key);
+      if(stored&&JSON.parse(stored.plan_json).hasSourceExtras===true)plan=await readAudiencePlan(db,stored);
     }
     if(plan){if(job.state==='completed')await applySourceExtras(platform,plan,context.authorization.principalId);else await undoSourceExtras(platform,plan);}
     if(job.state==='completed'&&fingerprint)await recordSourceImportCompletion(db,fingerprint,job.id,audienceImportActor(context));
@@ -151,8 +152,8 @@ export function createAudienceImportService(platform: Platform) {
       // A contact an unfinished import has planned but not written yet is that import's to create.
       // Only an import that has written rows counts: a refused Start wrote nothing and holds nothing.
       const unwritten=[...winners.keys()].filter(identity=>!state.byIdentity.has(identity));
-      const plannedIdentities=new Set(unwritten.length?(await previewDb.prepare(`SELECT DISTINCT c.email FROM audience_import_plan_contacts c WHERE c.contact_id<>'' AND c.email IN (SELECT value FROM json_each(?))
-        AND EXISTS(SELECT 1 FROM ik_jobs j WHERE j.destination=? AND j.state IN (SELECT value FROM json_each(?)) AND ((j.operation_key=c.fingerprint AND j.checkpoint>0)
+      const plannedIdentities=new Set(unwritten.length?(await previewDb.prepare(`SELECT DISTINCT c.email FROM (${['audience_import_plan_contacts','agent_import_plan_contacts'].map(table=>`SELECT fingerprint,email FROM ${table} WHERE contact_id<>'' AND email IN (SELECT value FROM json_each(?1))`).join(' UNION ALL ')}) c
+        WHERE EXISTS(SELECT 1 FROM ik_jobs j WHERE j.destination=?2 AND j.state IN (SELECT value FROM json_each(?3)) AND ((j.operation_key=c.fingerprint AND j.checkpoint>0)
           OR j.id IN (SELECT p.job_id FROM ik_d1_stream_pages p JOIN ik_d1_streams s ON s.id=p.stream_id WHERE s.operation_key=c.fingerprint
             AND EXISTS(SELECT 1 FROM ik_d1_stream_pages q JOIN ik_jobs k ON k.id=q.job_id WHERE q.stream_id=s.id AND k.checkpoint>0))))`)
         .bind(JSON.stringify(unwritten),context.destination,JSON.stringify(unfinished)).all<{email:string}>()).results.map(row=>row.email):[]);
@@ -260,10 +261,12 @@ export function createAudienceImportService(platform: Platform) {
     report:async(id:string,input:D1ImportContext)=>{
       const context=await sharedAudienceImport(id,input);
       if(await isAudienceStream(id,context))await audienceStreamActions.read(id,context);else await readD1ImportJob(id,context);
-      const job=await db.prepare(importKey).bind(id,id).first<{operation_key:string}>();
-      const stored=job?await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=?').bind(job.operation_key).first<{fingerprint:string;plan_json:string}>():null;
-      if(!stored)throw new Error('The reviewed source is no longer held.');
-      if(isAgentPlan(stored.plan_json))return agentImportReport({id:stored.fingerprint,manifest:JSON.parse(stored.plan_json)});
+      const {key,stored}=await planOf(id);
+      if(!stored){
+        const agents=key?await readAgentPlan(db,context.authorization.principalId,key):undefined;
+        if(agents)return agentImportReport(agents);
+        throw new Error('The reviewed source is no longer held.');
+      }
       const plan = await readAudiencePlan(db,stored);
       return csvReconciliation(plan)+'\n'+await apiImageReport(db,'csv:'+plan.fingerprint);
     },

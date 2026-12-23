@@ -149,4 +149,8 @@ export const contactErasureTables:ErasureTable[]=[
   // and the table has no rowid to page by.
   // A move names two addresses, and the other one can be this person's. The hashed stops in reader_stops stay.
   {table:'reader_address_changes',where:s=>({sql:'contact_id IN (SELECT value FROM json_each(?)) OR from_email IN (SELECT value FROM json_each(?)) OR to_email IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.emails),JSON.stringify(s.emails)]})},
+  // An import an agent prepared goes whole while its files still name the person. A finished one keeps
+  // counts and the owner's answers, whose words are redacted.
+  ...['agent_import_plan_chunks','agent_import_plan_contacts'].map(table=>({table,where:(s:ErasureScope)=>set('fingerprint',s.plans)})),
+  {table:'agent_import_plans',literal:true,where:s=>set('fingerprint',s.plans)},
 ];

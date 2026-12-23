@@ -104,7 +104,21 @@ export async function agentImport(page: Page) {
     await site.scheduled({ scheduledTime: Date.now() + 8 * 86_400_000 });
     expect((await start(store, forgotten.plan_id)).answer.result.content[0].text).toContain('files_gone');
     // Nothing the agent sent stays, settled whichever way.
-    for (const table of ['audience_import_plan_chunks', 'audience_import_plan_contacts', 'ik_d1_staging']) expect(await store.rows(`SELECT count(*) n FROM ${table}`)).toEqual([{ n: 0 }]);
+    for (const table of ['agent_import_plan_chunks', 'agent_import_plan_contacts', 'ik_d1_staging']) expect(await store.rows(`SELECT count(*) n FROM ${table}`)).toEqual([{ n: 0 }]);
+
+    // A person's deletion takes the waiting plan that names them whole. A finished one keeps its counts, and a plan about others its files.
+    const [finished, waiting, others] = [(await plan(store, [subscribed([600, 601])])).value, (await plan(store, [subscribed([600, 602])])).value, (await plan(store, [subscribed([603])])).value];
+    expect((await apply(store, finished.plan_id)).value).toMatchObject({ state: 'applied', done: true });
+    const [{ id }] = await store.rows(`SELECT id FROM contacts WHERE email='${reader(600)}'`);
+    let { receipt } = await site.api(`/api/contacts/${id}`, 'DELETE');
+    while (receipt.state === 'pending') ({ receipt } = await site.api(`/api/audience/erasures/${receipt.reference}/resume`, 'POST', {}));
+    expect(receipt.removed).toMatchObject({ agent_import_plan_chunks: 1, agent_import_plan_contacts: 2, agent_import_plans: 1 });
+    expect(code(await store.agent('mango.data.import_status', { plan_id: waiting.plan_id }, permission))).toBe('import_refused');
+    expect((await status(store, finished.plan_id)).value).toMatchObject({ state: 'applied', counts: { created: 2 } });
+    expect((await store.rows('SELECT fingerprint FROM agent_import_plan_chunks')).map(row => row.fingerprint)).toEqual([others.plan_id]);
+    expect((await apply(store, others.plan_id)).value.state).toBe('applied');
+    // An older release reads every row here when it deletes somebody, and knows only the owner's own plans.
+    expect(await store.rows('SELECT count(*) n FROM audience_import_plans')).toEqual([{ n: 0 }]);
     expect(store.edge.sends).toEqual([]);
   } finally { await store.close(); }
 }

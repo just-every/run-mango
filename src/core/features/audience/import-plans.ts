@@ -1,5 +1,4 @@
 import type {AudiencePreviewBudget} from './import-query-budget';
-import {agentPlanFormat} from './agent-import/manifest';
 import {planFingerprint} from '@/vendor/base/import-kit/src/plan/index';
 import {canonicalJson,sha256} from '@/vendor/base/import-kit/src/d1/index';
 import type {AudienceSnapshot} from './import-types';
@@ -9,8 +8,6 @@ type StoredPlan={fingerprint:string;plan_json:string};
 const format='mango-plan-chunks-v1';
 export async function readAudiencePlan(db:D1Database,stored:StoredPlan):Promise<ImportPlan>{
  const value=JSON.parse(stored.plan_json);
- // An agent's import keeps no reviewed plan: only the agent door starts it (agent-import).
- if(value.format===agentPlanFormat)throw new Error('An agent prepared this import. It is applied through the agent door.');
  if(value.format!==format){if(value.fingerprint!==stored.fingerprint||planFingerprint(value)!==stored.fingerprint)throw new Error('Audience import plan fingerprint has changed.');return value as ImportPlan;}
  const rows=(await db.prepare('SELECT ordinal,content FROM audience_import_plan_chunks WHERE fingerprint=? ORDER BY ordinal').bind(stored.fingerprint).all<{ordinal:number;content:string}>()).results;
  if(rows.length!==value.chunks||rows.some((row,index)=>row.ordinal!==index))throw new Error('Audience import plan custody is incomplete.');
