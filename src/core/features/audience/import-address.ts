@@ -9,7 +9,7 @@ import {portableHash} from './portable-hashes';
  * in quotes, or with a stray comma or an invisible character. */
 export function writtenAddress(value:string|undefined){
  if(!value||value.length>1000)return value;
- const text=value.normalize('NFC').replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/gu,'').trim();
+ const text=value.normalize('NFC').replace(/\p{Cf}/gu,'').trim();
  return (/^[^<>＜＞]*[<＜]([^<>＜＞]+)[>＞][\s,;]*$/u.exec(text)?.[1]??text).trim()
   .replace(/^["'“‘(]+/u,'').replace(/^mailto:/iu,'').replace(/["'”’),;.]+$/u,'');
 }
@@ -57,6 +57,11 @@ export async function useHeldSpelling(db:D1Database,rows:NormalizedImportRow[],s
  for(const {hash,status} of await inParts<{hash:string;status:string}>(db,`SELECT destination_hash AS hash,'unsubscribed' AS status FROM surviving_opt_outs WHERE channel='email' AND destination_hash IN (SELECT value FROM json_each(?1))
   UNION SELECT destination_hash,'suppressed' FROM contact_suppressions WHERE channel='email' AND destination_hash IN (SELECT value FROM json_each(?1))`,hashes.keys())){
   const email=hashes.get(hash)!;kept.set(email,stricter(kept.get(email),status)!);
+ }
+ // A Mango export in the same import counts as held already: its contacts, and the stops it keeps only as a hash.
+ for(const row of rows){
+  if(row.ledger&&row.email)held.set(row.email,stricter(held.get(row.email),row.status)??held.get(row.email)??row.status);
+  const email=row.optOuts&&hashes.get(row.optOuts.hash);if(email)kept.set(email,stricter(kept.get(email),row.status)??row.status);
  }
  const first=new Map<string,string>(),key=(email:string)=>accented(email)?asciiDomain(email):email;
  for(const row of written)if(!first.has(key(row.email)))first.set(key(row.email),row.email);
