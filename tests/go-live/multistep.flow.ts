@@ -26,7 +26,7 @@ export const walk0 = async ({page}, info) => {
     for (const email of emails) await confirmedContact(site, edge, cookie, email, `Ready ${email.split('@')[0]}`);
     await confirmedContact(site, edge, cookie, newcomer, 'Outside audience');
     const credential = await json(await site.call('/api/settings/integrations', {method: 'POST', cookie,
-      body: {name: 'Audience profile updates', scopes: ['contacts:write']}}), 201);
+      body: {name: 'Audience profile updates', scopes: ['contacts:read', 'contacts:write']}}), 201);
     const rename = async (email: string, displayName: string) => {
       const result = await json(await site.call('/api/integrations/v1/contacts', {method: 'PUT',
         headers: {Authorization: `Bearer ${credential.token}`}, body: {email, displayName, segmentName: 'Profile updates'}}), 200);
