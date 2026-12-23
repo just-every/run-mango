@@ -307,10 +307,6 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
   }, { movableClock: true })
 })
 
-test('[SURFACE-005][SEND-001] an owner reads a letter with its products from the shop where the request waits, and that form leaves', async ({}, info) => {
-  await letterProducts(info)
-})
-
 test('[SURFACE-006][SEND-001] daily limits cover competing commitments and review holds the queue until marked', async () => {
   await newsletter(['reader@example.test'], async site => {
     const first = await site.draft(), second = await site.draft()
@@ -439,7 +435,7 @@ test('[SEND-001][SURFACE-002] a policy change during handoff preserves the first
   })
 })
 
-test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] Business Stop and revocations hold due work for owner cancellation, and readers’ letters to an agent decide who gets the next issue', async () => {
+test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] Business Stop and revocations hold due work for owner cancellation, and readers’ letters to an agent decide who gets the next issue', async ({}, info) => {
   const changes = ['Business Stop', 'consent revoked', 'agent revoked']
   await independentSteps([...changes.map((stop): [string, () => Promise<void>] => [
     stop, () => newsletter(['held@example.test'], async site => {
@@ -466,5 +462,6 @@ test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] 
       ])
       expect(site.marketing()).toHaveLength(0)
     }),
-  ]), ['an agent finishes readers’ letters', answerReaders], ['no answer tells whether an address is on the list', sameForEveryAddress]])
+  ]), ['an agent finishes readers’ letters', answerReaders], ['no answer tells whether an address is on the list', sameForEveryAddress],
+  ['an owner reads a letter with its products from the shop where the request waits, and that form leaves', () => letterProducts(info)]])
 })
