@@ -201,7 +201,7 @@ export const switchOnRead = (desk: () => NewsletterDesk) => defineTool({
   name: 'mango.switchon.read',
   title: 'Read the switch-on comparison: what would have happened if Mango had done this',
   description: 'Answers “What would have happened last month if Mango had done this?” for a period you name with from and to, or days. It changes nothing and reaches nobody. Tell the owner headline, then measures (old is what really went out, new is Mango, better is null unless the records show it), the worst examples, everything in not_compared, and url, where the owner sees every case. '
-    + 'unknown is never zero and never clear. It holds only what you recorded with mango.switchon.record and loaded with mango.switchon.load, so if headline says nothing is recorded, record first and read again. '
+    + 'unknown is never zero and never clear. It holds only what you recorded with mango.switchon.record and loaded with mango.switchon.load (both need campaigns:write), so if headline says nothing is recorded, record first and read again. '
     + 'The rest reads back your proposals beside what went out: your scripts’ loaded messages, Mango’s own sends, and bad rows. near lists messages that went out within a day of each proposal. '
     + 'collision follows the owner’s page: another message to the same person within 24 hours, or with the same subject within 30 days. clear means nobody, on the page too. '
     + 'possible means the messages in collision.with went out in that time, to at most people_at_most of your people. The page alone says how many, because the number could show whether a known address is subscribed. '

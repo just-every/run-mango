@@ -43,7 +43,7 @@ export async function switchOn() {
     expect(answer).toMatchObject({ basis: 'replay', period: { from: at(-6 * day), to: at(-4 * day) }, cases: 1, url: expect.stringMatching(/\/app\/switch-on\?days=7$/),
       headline: expect.stringContaining('who was already written to is unknown'), examples: [{ title: 'Market day', old: 'unknown', better: null }] })
     expect(answer.not_compared[0]).toContain('No log')
-    expect(measure(answer, 'People written to twice if').new).toBe('unknown, at most 3')
+    expect(measure(answer, 'People written to twice in all').new).toBe('unknown, at most 3')
     // A period with nothing recorded has nothing to compare, and never counts the message next to it.
     answer = await replay({ from: at(-4 * day), to: at(-3 * day) })
     expect(answer).toMatchObject({ cases: 0, examples: [], proposals: [], headline: expect.stringContaining('nothing to compare yet') })

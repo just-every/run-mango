@@ -84,7 +84,7 @@ export async function replay(work: NewsletterDesk, ctx: ToolContext, report: Swi
       new: planned(number(emails) + (uncounted.length ? `, ${number(sum(uncounted, row => row.people ?? 0))} of them by your manager’s own count` : '')) },
     { label: 'Different people reached', old: 'unknown', new: planned(counted(own.people)), better: null },
     { label: 'People written to twice by Mango’s messages alone', old: null, new: planned(counted(own.twice)), better: null },
-    { label: 'People written to twice if your scripts had kept going too', old: null, new: planned(twice), better: null },
+    { label: 'People written to twice in all, if your scripts had kept going too', old: null, new: planned(twice), better: null },
     { label: 'People left out because they opted out or never agreed, as of now', old: 'unknown',
       new: `${number(optedOut + neverAgreed)} (${number(optedOut)} opted out, ${number(neverAgreed)} never agreed)`, better: null },
     { label: 'Issues that would have waited for your yes', old: null, new: planned(waited), better: null },
@@ -94,7 +94,7 @@ export async function replay(work: NewsletterDesk, ctx: ToolContext, report: Swi
     ? `Nothing is recorded that Mango would have sent in this period${outside.loaded ? `, and the loaded log shows ${count(outside.sent, 'email')} from your scripts` : ' and no log of what your scripts sent is loaded'}, so there is nothing to compare yet.`
     : `Mango would have sent ${count(emails, 'email')} in ${count(mine.length, 'message')}${someCounted ? ` to ${counted(own.people)} ${own.people === 1 && !uncounted.length ? 'person' : 'people'}` : ''}${own.twice ? `, ${counted(own.twice)} of them written to twice by its own messages` : ''}; `
       + (outside.loaded ? `the loaded log shows ${number(outside.sent)} from your scripts, and ${twice === '0' ? 'nobody would have been written to twice'
-        : unsure ? 'how many people would have got both is unknown' : `${twice} ${most === 1 ? 'person' : 'people'} would have been written to twice`}.`
+        : unsure ? 'how many people would have got mail from both is unknown' : `${twice} ${most === 1 ? 'person' : 'people'} would have been written to twice`}.`
         : 'what your scripts sent is not loaded, so who was already written to is unknown.')
   // The largest script sends keep a place, so what Mango would have missed is never crowded out.
   const cases = mine.map(row => plannedExample(row, outside.loaded, work.issueUrl)).sort((a, b) => a.rank - b.rank)
