@@ -64,7 +64,7 @@ async function named(platform: Platform, ctx: ToolContext, args: Record<string, 
 function ownerQuestions({ manifest }: AgentPlan, origin: string) {
   const { review, answers, plannedAt } = manifest, open = review.groups.filter(group => !group.accepted)
   return {
-    open: open.length, people_waiting: open.reduce((sum, group) => sum + group.people, 0), answer_at: `${origin}/app/audience/import`,
+    open: open.length, people_waiting: open.reduce((sum, group) => sum + (group.waiting ?? group.people), 0), answer_at: `${origin}/app/audience/import`,
     about: Object.entries(scopeQuestions).map(([field, label]) => ({ asks_for: label, answer: answers?.consent[field] || null })),
     groups: review.groups.map(group => ({ group: group.sourceName, people: group.people, confirmed: group.accepted, ...(group.reason ? { because: group.reason } : {}), statements: groupQuestions(group, answers) })),
     ...(answers && answers.at > plannedAt ? { answered_since: true } : {}),

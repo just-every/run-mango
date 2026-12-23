@@ -1,6 +1,6 @@
 import {attestationKeys,attestationWording,type AttestationInput,type AttestationScope} from '../../move-in/incumbent-policy';
 
-type Source={sourceKey:string;sourceName:string;accepted:boolean;reason?:string};
+type Source={sourceKey:string;sourceName:string;accepted:boolean;reason?:string;/** People who need the export time, where that is known. */undated?:number};
 type Props={sources:Source[];scope:AttestationScope;values:AttestationInput[];onChange:(value:AttestationInput)=>void;disabled:boolean;title?:string;
   /** What happens to a changed answer. */ after?:string;
   /** Where a page shows more than one of these. */ id?:string};
@@ -20,7 +20,7 @@ export function IncumbentAttestations({sources,scope,values,onChange,disabled,ti
         </fieldset>)}
         <div className="audience-import-consent-grid">
           <label>Type the source name to confirm: {source.sourceName}<input value={value?.typedSource??''} onChange={event=>update({typedSource:event.currentTarget.value})}/></label>
-          <label>Export creation time (UTC, for rows with no recorded time)<input type="datetime-local" value={value?.exportCreatedAt?.slice(0,16)??''} onChange={event=>update({exportCreatedAt:event.currentTarget.value?event.currentTarget.value+':00Z':undefined})}/></label>
+          <label>Export creation time (UTC, {source.undated?`needed for ${source.undated.toLocaleString('en-US')} ${source.undated===1?'person':'people'}`:'for rows'} with no recorded time)<input type="datetime-local" value={value?.exportCreatedAt?.slice(0,16)??''} onChange={event=>update({exportCreatedAt:event.currentTarget.value?event.currentTarget.value+':00Z':undefined})}/></label>
         </div>
         <p className="quiet-caption">{source.accepted?'Attestation affirmed in the current preview.':`Preview reason: ${source.reason??'attestation-missing'}.`} {after}</p>
       </fieldset>;

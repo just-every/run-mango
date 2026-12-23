@@ -2,7 +2,7 @@ import type { D1ImportContext } from '@/vendor/base/import-kit/src/d1/index';
 import { assertNoCredentials, CredentialError, credentialFieldText } from '@/vendor/base/import-kit/src/provenance/credentials';
 import type { ImportPlan, SourceBundle, TargetEffect } from '@/vendor/base/import-kit/src/types';
 import type { Platform } from '@/core/shared/platform';
-import { agentAttestations, consentGroup } from '../../move-in/csv-sources';
+import { agentAttestations, consentGroup, heldConsent } from '../../move-in/csv-sources';
 import type { PlannedAttestation } from '../../move-in/incumbent-attestation';
 import { csvCounts } from '../../move-in/csv-review';
 import type { NormalizedImportRow } from '../import-normalize';
@@ -86,7 +86,11 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
     // Somebody a file lists twice is one person to answer for.
     const asked = rows.filter(row => row.file === file.name && row.asksConsent && !row.reason && !row.skipped && !['unsubscribed', 'suppressed'].includes(row.status) && !elsewhere.has(row.email));
     const people = new Set(asked.map(row => row.email || place(row))).size, named = consentGroup(file.preset, file.name), record = proof.find(item => item.sourceKey === named.sourceKey)!;
-    return people ? [{ ...named, file: file.name, people, accepted: record.accepted, ...(record.accepted ? {} : { reason: notAnswered[record.reason ?? ''] ?? 'not confirmed' }) }] : [];
+    // A row without a time of its own takes the time of the export, which only the owner's answer holds.
+    const undated = !heldConsent(file.preset) ? 0 : new Set(asked.filter(row => ![row.values.confirmed_at, row.values.occurred_at, row.values.last_changed].some(value => value?.trim())).map(row => row.email || place(row))).size;
+    const accepted = record.accepted && !(undated && record.exportCreatedAt === undefined);
+    return people ? [{ ...named, file: file.name, people, accepted, ...(undated ? { undated } : {}),
+      ...(accepted ? {} : { reason: record.accepted ? 'the export creation time is missing' : notAnswered[record.reason ?? ''] ?? 'not confirmed', waiting: record.accepted ? undated : people }) }] : [];
   });
   const review: Review = {
     counts: total, groups,

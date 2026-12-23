@@ -22,7 +22,8 @@ const empty: AttestationScope = { brandOrLegalSender: '', messageCategory: '', f
 /** The questions of one group, word for word as the owner reads them. */
 export function groupQuestions(group: ConsentGroup, answers?: OwnerAnswers) {
   const wording = attestationWording({ ...empty, ...answers?.consent }, group.sourceName.split(' — ')[0]), given = answers?.attestations.find(item => item.sourceKey === group.sourceKey);
-  return attestationKeys.map(key => ({ statement: wording[key], answer: given?.answers[key] === 'yes' ? 'yes' : given?.answers[key] === 'not-sure' ? 'not sure' : 'no answer' }));
+  return [...attestationKeys.map(key => ({ statement: wording[key], answer: given?.answers[key] === 'yes' ? 'yes' : given?.answers[key] === 'not-sure' ? 'not sure' : 'no answer' })),
+    ...(group.undated ? [{ statement: `Export creation time (UTC), with the clock time, such as 2026-01-31 09:00. ${group.undated} ${group.undated === 1 ? 'person has' : 'people have'} no recorded time, so nobody of them is subscribed without it.`, answer: given?.exportCreatedAt ?? 'no answer' }] : [])];
 }
 
 export class AnswersRefused extends Error {}

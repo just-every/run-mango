@@ -41,7 +41,9 @@ addresses Mango already knows. Without it a preview answers `insufficient_scope`
    tags, how each column is read, and the owner's open questions.
 2. **Ask the owner.** Pass on `owner_questions` word for word with the `answer_at` link. The owner
    answers there, signed in, once for each group. You cannot answer. **Not sure** and no answer
-   both keep those people not subscribed.
+   both keep those people not subscribed. Where a file holds no sign-up time, one question asks
+   when the export was made. Give the owner the date and the clock time in UTC. After the owner
+   saved, the page shows the group as confirmed only once you have planned again.
    People who never plainly asked for the mail, such as addresses typed in from business cards,
    go into one more file as `mailchimp-non-subscribed` in the same call. That keeps them off the
    list although the subscribed file holds them too.

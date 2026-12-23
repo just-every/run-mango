@@ -117,6 +117,19 @@ export async function agentImport(page: Page) {
     expect((await status(store, finished.plan_id)).value).toMatchObject({ state: 'applied', counts: { created: 2 } });
     expect((await store.rows('SELECT fingerprint FROM agent_import_plan_chunks')).map(row => row.fingerprint)).toEqual([others.plan_id]);
     expect((await apply(store, others.plan_id)).value.state).toBe('applied');
+    // An export without a sign-up time needs the time it was made. The first questions name it, and a yes without it leaves the question open.
+    const undated = (await plan(store, [{ name: 'beehiiv.csv', preset: 'beehiiv', csv: `email,status\n${reader(700)},active\n${reader(701)},active\n${reader(702)},inactive\n` }])).value;
+    const made = (value: any) => value.owner_questions.groups[0].statements.at(-1);
+    expect(undated).toMatchObject({ counts: { unsubscribed: 1 }, owner_questions: { open: 1, people_waiting: 2 } });
+    expect(made(undated)).toEqual({ statement: 'Export creation time (UTC), with the clock time, such as 2026-01-31 09:00. 2 people have no recorded time, so nobody of them is subscribed without it.', answer: 'no answer' });
+    await answer(store, undated);
+    expect((await planAgain(store, undated.plan_id)).value).toMatchObject({ counts: { subscribed: 0 }, owner_questions: { open: 1, people_waiting: 2, groups: [{ confirmed: false, because: 'the export creation time is missing' }] } });
+    await answer(store, undated, item => ({ ...item, exportCreatedAt: '2026-01-31T09:00:00Z' }));
+    const dated = (await planAgain(store, undated.plan_id)).value;
+    expect(dated).toMatchObject({ counts: { subscribed: 2, unsubscribed: 1 }, owner_questions: { open: 0, people_waiting: 0 } });
+    expect(made(dated).answer).toBe('2026-01-31T09:00:00Z');
+    expect((await apply(store, undated.plan_id)).value.state).toBe('applied');
+
     // An older release reads every row here when it deletes somebody, and knows only the owner's own plans.
     expect(await store.rows('SELECT count(*) n FROM audience_import_plans')).toEqual([{ n: 0 }]);
     expect(store.edge.sends).toEqual([]);

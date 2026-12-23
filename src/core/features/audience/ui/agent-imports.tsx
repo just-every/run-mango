@@ -54,7 +54,7 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       {asks ? <>
         <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers they come in as not subscribed. Nobody is mailed by an import.</p>
         <ImportConsentFields consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
-        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.groups} scope={consent} values={attestations} disabled={busy} after="Save your answers, then ask your agent to go on."
+        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, accepted: false, reason: 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after="Save your answers, then ask your agent to go on."
           onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
         {error ? <p className="inline-error" role="alert">{error}</p> : null}
         <button className="primary-action" type="button" onClick={() => void save()} disabled={busy}>{busy ? 'Saving…' : 'Save answers for your agent'}</button>

@@ -302,6 +302,9 @@ are retained as `importedTopics` for review; membership alone grants no consent.
 Original `consent_timestamp`, `email_consent_timestamp`, `subscribed_at` and
 `updated_at` are read as source facts. If no source time exists, explicitly supply
 the export creation time in the attestation; Mango labels that evidence time unknown.
+Without it those people stay non-subscribed. The Import page takes a date with a clock
+time in UTC, such as 2026-01-31 09:00, and says how many people need it. An agent's
+plan asks for it with the other questions.
 
 Preview first. The source-held consent section starts unanswered and requires each
 statement and the typed source name; “Not sure” keeps the source non-subscribed.
