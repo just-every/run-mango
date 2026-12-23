@@ -1,4 +1,4 @@
-import { frequencyHeldDetail, frequencyLeftOutDetail } from '@/core/features/campaigns/approval-finding-words';
+import { frequencyHeldDetail, frequencyLeftOutDetail, valuelessTokenDetail } from '@/core/features/campaigns/approval-finding-words';
 import { subjectTestCheck } from './subject-test-dispatch';
 import { planRecipientLocalSteps } from './schedule';
 import { evaluateAudience } from './evaluate-audience';
@@ -66,9 +66,12 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
         detail: frequencyLeftOutDetail(frequencyHeld, Math.min(...snapshot.steps.map(step => step.scheduledAt.getTime()))),
       });
 
- const personalisationUsage = selectedChannels.map(channel => ({channel,
-   eligibleContactCount: candidates.filter(candidate=>candidate.channels[channel]).length,
-   fallbackContactCount: candidates.filter(candidate=>candidate.channels[channel] && messageFallbackKeys(snapshot.revision,channel,personalisations.get(`${candidate.contactId}:${channel}`)??{}).length).length,
- }));
+ const fallbacks = selectedChannels.map(channel => ({channel, readers: candidates.filter(candidate=>candidate.channels[channel])
+   .map(candidate=>messageFallbackKeys(snapshot.revision,channel,personalisations.get(`${candidate.contactId}:${channel}`)??{}))}));
+ const personalisationUsage = fallbacks.map(({channel,readers}) => ({channel,
+   eligibleContactCount: readers.length, fallbackContactCount: readers.filter(keys=>keys.length).length}));
+ // A misnamed property greets everybody with the fallback, and no other check would say so.
+ const valueless = [...new Set(fallbacks.flatMap(({readers}) => readers.length ? readers.reduce((left,keys)=>left.filter(key=>keys.includes(key))) : []))];
+ if (valueless.length) checkResult.checks.push({kind:'message.personalisation-unused',status:'advisory',blocking:false,detail:valuelessTokenDetail(valueless)});
  return {candidates, schedule, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage};
 }

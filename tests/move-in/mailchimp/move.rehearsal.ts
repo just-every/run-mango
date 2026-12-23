@@ -134,12 +134,14 @@ test('the next week: Thursday\'s letter goes out once, late opt-outs hold, and o
 
     // Thursday's letter.
     const inBrisbane = (at: number) => new Date(at + 36_000_000).toISOString().slice(0, 16), due = Math.ceil((Date.now() + 45_000) / 60_000) * 60_000;
-    const letter = await store.agent('mango.issues.draft', { subject: 'Quince time', preheader: 'And Christmas hours', body_html: '<p>Hello {{displayName | fallback: there}},</p><p>Quinces are in.</p>', audience_id: 'newsletter', send_at: inBrisbane(due), idempotency_key: crypto.randomUUID() }, 'campaigns:write',
+    const letter = await store.agent('mango.issues.draft', { subject: 'Quince time', preheader: 'And Christmas hours', body_html: '<p>Hello {{displayName | fallback: there}},</p><p>Quinces are in, {{first_name | fallback: friend}}.</p>', audience_id: 'newsletter', send_at: inBrisbane(due), idempotency_key: crypto.randomUUID() }, 'campaigns:write',
       value => ({ ready: value.ready_to_schedule, blockers: value.checks?.blockers ?? value.blockers, eligible: value.audience?.eligible_count, exclusions: value.audience?.exclusions }));
     const review = (await store.agent('mango.issues.review', { campaign_id: letter.value.campaign_id }, 'campaigns:read', value => ({ ready: value.ready_to_schedule, audience: value.audience, blockers: value.blockers, advisories: value.advisories }))).value;
     // The newcomer had the welcome today, so the 24-hour limit leaves them out of this letter, and the review says so.
     expect(review.audience.eligible_count).toBe(readers.length);
     expect(JSON.stringify(review.advisories)).toContain('1 person is left out only because they were messaged too recently');
+    // Mailchimp's first name joins the saved name, so nobody has a first_name of their own.
+    expect(JSON.stringify(review.advisories)).toContain('No reader in this audience has a value for first_name,');
     const scheduled = await store.agent('mango.issues.schedule', { campaign_id: review.campaign_id, revision_id: review.revision_id, saved_at: review.saved_at, audience_id: review.audience.id, review_digest: review.review_digest, idempotency_key: crypto.randomUUID() }, 'campaigns:send');
     expect(scheduled.refused).toBe(false);
     // One reader presses unsubscribe in an old Mailchimp letter after the export and after approval.
