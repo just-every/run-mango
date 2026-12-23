@@ -35,7 +35,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 27 | If Mango can’t tell whether a letter went out, it says so and never sends it twice. Open counts and forecasts are labelled as estimates. | `SEND-006` partial; `SEND-008` partial; `RESULT-009` partial; `PROP-008` partial | partial |
 | 28 | With click tracking on, Mango counts clicks without the known automatic scanners, and can test two or more subject lines on part of your list. | `RESULT-005` partial; `EXP-001` partial | partial |
 | 29 | Your list stays yours. Host Mango yourself and your list lives in your own Cloudflare account. | `DATA-001` partial; `DATA-002` partial; `MGMT-001` partial | partial |
-| 30 | Your readers, letters and history stay in your own database. Your mail provider sees only the letters it delivers and who they go to. | `DATA-001` partial; `DATA-002` partial; `MGMT-001` partial; `SEND-001` partial | partial |
+| 30 | Your readers, letters and history stay in your own database. SendGrid or Resend sees only the letters it delivers and who they go to. | `DATA-001` partial; `DATA-002` partial; `MGMT-001` partial; `SEND-001` partial | partial |
 | 31 | Owners and admins can download the audience as a CSV file, with its consent history. | `DATA-001` partial; `OPER-004` partial | partial |
 | 32 | The owner gives each person on the team one of six roles, and approvals and cancellations record who made them. | `OPER-004` partial; `CAMP-004` partial; `CAMP-009` partial | partial |
 | 33 | The source is MIT licensed: you, your developer or your coding agent can change it. | `MGMT-002` partial | partial |

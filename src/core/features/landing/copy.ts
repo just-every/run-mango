@@ -93,7 +93,7 @@ export const copy = {
     title: 'Your list stays yours.',
     sub: 'Host Mango yourself and your list lives in your own Cloudflare account.',
     features: [
-      { icon: 'account', title: 'Your readers, your data', text: 'Your readers, letters and history stay in your own database. Your mail provider sees only the letters it delivers and who they go to.' },
+      { icon: 'account', title: 'Your readers, your data', text: 'Your readers, letters and history stay in your own database. SendGrid or Resend sees only the letters it delivers and who they go to.' },
       { icon: 'download', title: 'Export any time', text: 'Owners and admins can download the audience as a CSV file, with its consent history.' },
       { icon: 'team', title: 'Roles for your team', text: 'The owner gives each person on the team one of six roles, and approvals and cancellations record who made them.' },
       { icon: 'code', title: 'Yours to change', text: 'The source is MIT licensed: you, your developer or your coding agent can change it.' },

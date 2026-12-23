@@ -101,7 +101,7 @@
           "slug": "agents",
           "source": "docs/agents.md",
           "label": "Connect a company agent",
-          "description": "Pair Mango with a Business and read setup readiness through its agent door."
+          "description": "Let your own agent in with a key you make, or connect agents through a Business, and see what each tool does."
         },
         {
           "slug": "newsletter-segments",

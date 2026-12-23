@@ -4051,7 +4051,7 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | 27 | If Mango can’t tell whether a letter went out, it says so and never sends it twice. Open counts and forecasts are labelled as estimates. | SEND-006, SEND-008, RESULT-009, PROP-008 |
 | 28 | With click tracking on, Mango counts clicks without the known automatic scanners, and can test two or more subject lines on part of your list. | RESULT-005, EXP-001 |
 | 29 | Your list stays yours. Host Mango yourself and your list lives in your own Cloudflare account. | DATA-001, DATA-002, MGMT-001 |
-| 30 | Your readers, letters and history stay in your own database. Your mail provider sees only the letters it delivers and who they go to. | DATA-001, DATA-002, MGMT-001, SEND-001 |
+| 30 | Your readers, letters and history stay in your own database. SendGrid or Resend sees only the letters it delivers and who they go to. | DATA-001, DATA-002, MGMT-001, SEND-001 |
 | 31 | Owners and admins can download the audience as a CSV file, with its consent history. | DATA-001, OPER-004 |
 | 32 | The owner gives each person on the team one of six roles, and approvals and cancellations record who made them. | OPER-004, CAMP-004, CAMP-009 |
 | 33 | The source is MIT licensed: you, your developer or your coding agent can change it. | MGMT-002 |
