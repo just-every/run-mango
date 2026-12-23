@@ -22,6 +22,8 @@ The move-in guide now covers two documented formats. For each: documented format
 | Kit Bounced | source-b-bounced.csv | csv-cleaned | suppressed |
 | Kit Blocked | source-b-blocked.csv | csv-cleaned | suppressed |
 
+The six Kit files also run through the **Kit (ConvertKit) subscriber export** preset in `tests/move-in/csv-rules-journey.ts`, with the owner's answers for the Confirmed file. The exact header wording, the comma between tags and the export's time zone are assumptions: the help page names the columns and does not publish a sample file.
+
 Anonymous public help retrieval on 2026-10-11, retained with raw bytes in the task evidence `m2-research/`:
 
 | Help page | SHA-256 | Bytes |

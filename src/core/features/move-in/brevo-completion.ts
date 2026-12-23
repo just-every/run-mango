@@ -5,7 +5,9 @@ export const brevoAttestationVersion = 'brevo-subscribed-incumbent.v1';
 export const brevoCompletionKey = 'brevo-import-completed:';
 export const mailchimpAttestationVersion = 'mailchimp-subscribed-incumbent.v1';
 export const mailchimpCompletionKey = 'mailchimp-import-completed:';
-const completions = [[brevoAttestationVersion, brevoCompletionKey], [mailchimpAttestationVersion, mailchimpCompletionKey]];
+export const kitAttestationVersion = 'kit-incumbent.v1';
+export const kitCompletionKey = 'kit-import-completed:';
+const completions = [[brevoAttestationVersion, brevoCompletionKey], [mailchimpAttestationVersion, mailchimpCompletionKey], [kitAttestationVersion, kitCompletionKey]];
 
 export async function recordSourceImportCompletion(db: D1Database, fingerprint: string, jobId: string, actorId: string) {
   const { results } = await db.prepare(`SELECT DISTINCT wording_version AS version FROM consent_attestations

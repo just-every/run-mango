@@ -21,7 +21,8 @@ your own grant, extend expiry or substitute an owner session.
 
 ## Move a company to Mango
 
-Start with [Move from Mailchimp](./moving-in.md#move-from-mailchimp). It lists what to ask
+Start with [Move from Mailchimp](./moving-in.md#move-from-mailchimp) or
+[Move from Kit](./moving-in.md#move-from-kit) (formerly ConvertKit). Each lists what to ask
 the owner for, which steps are theirs, and when the old product can stop. The import has no
 agent tool: the owner starts it in **Audience → Import contacts**. Afterwards check the counts
 with `mango.audiences.list`, preview groups with `mango.segments.preview`, and read

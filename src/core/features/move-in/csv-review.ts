@@ -1,4 +1,4 @@
-import {unchangedReason} from './mailchimp-unchanged';
+import {unchangedReasons} from './mailchimp-unchanged';
 import {extrasOf} from './source-extras';
 import {heldRows} from '../audience/import-held';
 import {optOutRows} from '../audience/import-opt-out-lines';
@@ -11,7 +11,7 @@ export function csvCounts(plan:ImportPlan) {
   const effects=plan.entries.flatMap(entry=>entry.effects), held=heldRows(plan);
   // An opt-out-only line counts toward the restrictions it restores, never as a contact.
   const statuses=[...effects.map(effect=>{const c=(effect.value as unknown as AudienceSnapshot).tables.contacts[0];return restrictiveRank[String(c.sms_status)]>restrictiveRank[String(c.email_status)]?c.sms_status:c.email_status;}),...held.map(row=>restrictiveRank[row.smsStatus]>restrictiveRank[row.status]?row.smsStatus:row.status),...optOutRows(plan).map(row=>row.status)];
-  const unchanged=plan.entries.filter(entry=>(entry.source.payload as unknown as NormalizedImportRow).skipped===unchangedReason).length;
+  const unchanged=plan.entries.filter(entry=>Object.values(unchangedReasons).includes((entry.source.payload as unknown as NormalizedImportRow).skipped??'')).length;
   return {...plan.counts,...(unchanged?{unchanged}:{}),created:effects.filter(effect=>!effect.expectedRevision).length,updated:effects.filter(effect=>effect.expectedRevision).length+held.length,
     unsubscribed:statuses.filter(status=>status==='unsubscribed').length,suppressed:statuses.filter(status=>status==='suppressed').length};
 }

@@ -25,7 +25,7 @@ export function isMailchimpPreset(preset: string): preset is MailchimpPreset {
 const heldElsewhere = new Set(['email address', 'tags', 'optin_time', 'optin_ip', 'confirm_time', 'confirm_ip']);
 
 /** TAGS holds quoted names, and a name may itself contain a comma. */
-function tagNames(cell: string) {
+export function tagNames(cell: string) {
   if (!cell.trim()) return [];
   let names: string[];
   try { names = csvRows(cell.trim()).flat(); } catch { names = cell.replaceAll('"', '').split(','); }

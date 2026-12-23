@@ -9,8 +9,8 @@ import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
 import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
 import {csvAttestations,sourceIdentity} from '../move-in/csv-sources';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
-import {isMailchimpPreset} from '../move-in/mailchimp-contacts';
-import {unchangedMailchimpRow,unchangedReason} from '../move-in/mailchimp-unchanged';
+import {isListExport,kitPreset} from '../move-in/kit-contacts';
+import {unchangedListRow,unchangedReasons} from '../move-in/mailchimp-unchanged';
 // @ts-expect-error Portable Base ESM has no separate declaration for this helper.
 import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
@@ -91,10 +91,10 @@ export function createAudienceImportService(platform: Platform) {
       // One native effect per canonical identity, across every file. All restrictive
       // rows are handled before any sendable row, including between resume calls.
       const winners = new Map<string,typeof normalized.rows[number]>();
-      const mailchimpFiles=new Set(input.files.filter(file=>isMailchimpPreset(file.preset)).map(file=>file.name));
-      // Mailchimp's phone is a profile field people share, not an identity: a clash must not lose the person or their opt-out.
+      const listFiles=new Map(input.files.filter(file=>isListExport(file.preset)).map(file=>[file.name,file.preset]));
+      // A list export's phone is a profile field people share, not an identity: a clash must not lose the person or their opt-out.
       const leavePhone=(rows:Array<typeof normalized.rows[number]>,why='This phone number is not used by this contact alone')=>{
-        if(!rows.every(row=>mailchimpFiles.has(row.file)))return false;
+        if(!rows.every(row=>listFiles.has(row.file)))return false;
         for(const row of rows){row.phone='';row.warnings.push(`${why}; it stays a profile field only.`);}
         return true;
       };
@@ -136,7 +136,7 @@ export function createAudienceImportService(platform: Platform) {
       // A later export often holds one file unchanged beside files that did change. Each reviewed set of
       // files, scope and answers names its own rows, so that file never collides with its earlier import.
       const {attestations:_nonces,...reviewed}=sourceReplayInput(input,normalized.columns,sourceIdentity);
-      const origin=input.origin??(mailchimpFiles.size?await sha256(canonicalJson({...reviewed,files:input.files.map(({csv:_csv,...file},index)=>({...file,sha256:artifacts[index].sha256})),answers:(input.attestations??[]).map(({nonce:_nonce,...answer})=>answer)})):undefined);
+      const origin=input.origin??(listFiles.size?await sha256(canonicalJson({...reviewed,files:input.files.map(({csv:_csv,...file},index)=>({...file,sha256:artifacts[index].sha256})),answers:(input.attestations??[]).map(({nonce:_nonce,...answer})=>answer)})):undefined);
       for (const [index,row] of normalized.rows.entries()) {
         const sourceId = `${origin?`${origin}:`:''}${artifacts.find(artifact=>artifact.name===row.file)!.sha256}:${index}:${row.file}:${row.row}`;
         // An opt-out-only line takes no contact effect: the import writes it when it starts (import-start).
@@ -156,7 +156,7 @@ export function createAudienceImportService(platform: Platform) {
             row.warnings.push(row.held.reason);
           }
           else if(holder){row.skipped=`${holder}; left ${contactId?'as it is now':'to that import'}.`;row.warnings.push(row.skipped);}
-          else if(contactId&&!input.origin&&mailchimpFiles.has(row.file)&&unchangedMailchimpRow(state,contactId,row,input.consent??{})){row.skipped=unchangedReason;row.warnings.push(row.skipped);}
+          else if(contactId&&!input.origin&&listFiles.has(row.file)&&unchangedListRow(state,contactId,row,input.consent??{})){row.skipped=unchangedReasons[listFiles.get(row.file)===kitPreset?'kit':'mailchimp'];row.warnings.push(row.skipped);}
           else try {
             const native = await importSnapshot(state,row,input,platform.config.contactHashSalt,now,sourceId,options.archive===true);
             reportMangoPropertyColumns(row,state.definitions);

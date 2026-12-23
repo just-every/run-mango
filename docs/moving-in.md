@@ -72,6 +72,68 @@ It is safe when all of these are true:
 
 These paths are a **documented format, tested on synthetic files shaped from the published help page, not on a real export**. The generic CSV presets still work for a file you have edited. They keep only mapped columns and need full consent evidence on each row.
 
+## Move from Kit
+
+Kit was called ConvertKit. Follow this order, whether a person or an agent does the work. Signing in to Kit, answering for consent, publishing the download and pressing **Start import** are the owner's. Mango offers no agent tool for the import itself.
+
+### Ask the owner for these
+
+1. **Subscriber export.** [Kit exports the people a filter shows](https://help.kit.com/en/articles/2502489-how-to-export-subscribers-in-kit) as a CSV and emails a link that lasts five days. Export every [status](https://help.kit.com/en/articles/2502651-the-subscriber-profile-page-and-status): Confirmed, Unconfirmed, Unsubscribed, Bounced, Complained and Blocked. A large list arrives as several files. Ask **when** each file was exported: Kit gives no consent time, so Mango needs that one. First rename any tag with a comma in its name, because the Tags column separates tags with commas.
+2. **Doubtful people.** Ask which people never plainly asked for this email. Export each such tag on its own.
+3. **Sequences.** Every email, its wait, what starts it, and who is inside now. No file holds them. The owner copies them or reads them through Kit's API.
+4. **Past letters**, if they are wanted. See [below](#bring-the-letters-from-kit).
+5. **What is scheduled**, with its date, time and zone, and every place a Kit form, landing page or download link appears.
+6. **The newsletter time zone.** Set it with `mango.settings.time_zone` or under **Settings → Newsletter time zone** before any letter gets a time.
+
+### Import the subscriber files
+
+Choose all the files together under **Audience → Import contacts** and give every one the preset **Kit (ConvertKit) subscriber export**. The Status column decides, not the file's name:
+
+| Status in Kit | In Mango |
+| --- | --- |
+| Confirmed | Subscribed when the owner attests to the consent, otherwise non-subscribed |
+| Unconfirmed | Pending: no letters until the person confirms |
+| Unsubscribed or cancelled | Unsubscribed |
+| Bounced, complained or blocked | Suppressed |
+| Missing, or any other word | Non-subscribed |
+
+- **Consent.** Fill in **Email consent evidence**: sender, category `newsletter`, frequency and countries. Name every country found in the files, separated by commas. Kit estimates the location, but a person placed outside the named countries still stays non-subscribed. Press **Preview import**. Under **Source-held consent**, each file with confirmed people then asks for six answers, the typed source name, such as `Kit — confirmed.csv`, and the **export creation time in UTC**. Preview again after answering. **Not sure** is a valid answer. Use it for a doubtful file: those people stay non-subscribed even though they are in the confirmed file too.
+- **What it records.** Permission held by Kit, never a confirmation Mango collected, with an unknown consent time. **Created date and time** stays a profile field. It is not a consent time.
+- **Tags** become tags. Location, attribution and custom fields become profile fields. Both work in segments.
+- **Dormancy.** The files hold no opens or clicks, so the no-history window starts when the import finishes. An old created date makes nobody dormant.
+
+### Bring the letters from Kit
+
+Kit has no file export for broadcasts. Its [API](https://developers.kit.com) reads each one with its content, send time and statistics, using a key the owner creates in Kit. Lay out what it returns as below, make a ZIP, and import it under **Audience → Import contacts**:
+
+```text
+emails/emails.csv                       one row per letter
+emails/campaigns_content/<id>.html      the letter's own HTML
+```
+
+Give `emails.csv` the columns `id`, `title`, `subject` and `sent at`, then any figures to keep, such as `recipients`, `opens` and `clicks`. Give it no email address column. One ZIP holds up to 500 letters. They become read-only imported history with Kit's figures and send nothing. An agent finds one with `mango.newsletter.report` and `{"imported_only":true,"search":"reading corners"}`.
+
+### Change over without sending anything twice
+
+1. **The scheduled letter goes out from one product.** Let Kit send it and start Mango with the next one, or cancel it in Kit first. Mango cannot see or cancel a Kit broadcast.
+2. **People halfway through a sequence** finish in Kit. Stop new people entering it, but keep it running and keep the Kit plan that runs it. Imported people never enter Mango's welcome.
+3. **New readers** get Mango's [welcome series](./agents.md#manage-a-welcome-series). It starts for everyone who confirms through a Mango form or page, whichever one it was.
+4. **The free download.** The owner attaches the PDF under **Audience → Signup landing pages** as a lead magnet, or under **Audience → Hosted form and embed → Signup guide**. The page a reader sees after confirming then offers it. See [Offer a downloadable guide](./signup-and-consent.md#offer-a-downloadable-guide).
+5. **Replace every form and link.** Until then Kit keeps collecting. Mango has no live link to Kit, so before each Mango letter export every status again and import the files with the same preset and answers. New people come in, an unsubscribe made in Kit is applied, and unchanged rows are skipped. Someone who leaves through Mango must also be unsubscribed in Kit while Kit still writes to them.
+6. **Start small from the new sender**, by tag, and widen while bounces and complaints stay low.
+
+### Switch Kit off
+
+It is safe when all of these are true:
+
+- nobody is left inside a sequence and nothing is scheduled in Kit;
+- no form, landing page or download link still points to Kit;
+- a last export of every status, taken after that, has been imported;
+- at least 30 days have passed since Kit's last email, because its unsubscribe links must keep working;
+- the owner has saved the exports and the old letters.
+
+This is a **documented format, tested on synthetic files shaped from the published help page, not on a real export**. Kit's help names the columns without publishing their exact headings. Mango reads **Email address**, **First name**, **Status** and **Tags**. If a real file uses another heading for one of these, rename it in a copy.
+
 ## Mailchimp full account export
 
 Mailchimp's [account export](https://mailchimp.com/help/export-back-up-data/) puts audiences, emails, templates and more into one ZIP. Mango reads that ZIP in one review: audiences by status, sent emails as imported history and templates as library templates, with a reconciliation report and an undo. This route is a **documented format, tested on synthetic files shaped from the published help page, not on a real export**. No real export has been reconciled yet.
@@ -237,33 +299,6 @@ One archive is read inside a single Worker request (128 MB memory). These limits
 Mango refuses an archive, saving nothing and naming the reason, when it is not a ZIP or is truncated, split or ZIP64, or when an entry has an absolute or `..` path, a duplicate name, a symbolic link or encryption. Entries that overlap, use an unknown compression method, fail their CRC, disagree with their header or exceed a limit are refused the same way. Archives nested inside the export are never opened: they are skipped and counted as kept as raw source. A larger export gets a plain message naming what to take out: import the audience CSV files as above, then the same ZIP without its `audiences` folder, or export again with a shorter time frame and without the gallery.
 
 The sample archive is built by `tests/move-in/archive.ts` from sample files under `tests/move-in`, which use reserved addresses only.
-
-## Kit
-
-Use Kit's [subscriber CSV export](https://help.kit.com/en/articles/2502489-how-to-export-subscribers-in-kit), filtering by status so each file can use the matching generic preset. Its [subscriber status guide](https://help.kit.com/en/articles/2502651-the-subscriber-profile-page-and-status) documents the statuses below.
-
-| Source Status | Mango preset | Result |
-| --- | --- | --- |
-| Confirmed | CSV: subscribed | Non-subscribed without full original consent evidence |
-| Unconfirmed | CSV: subscribed | Pending, because the Status column restricts the preset |
-| Unsubscribed | CSV: unsubscribed | Unsubscribed |
-| Complained | CSV: cleaned | Suppressed |
-| Bounced | CSV: cleaned | Suppressed |
-| Blocked | CSV: cleaned | Suppressed |
-
-For an Unconfirmed file, keep **Status** mapped and confirm **Pending** in the preview. If the column is missing, use **CSV: non-subscribed**; never infer confirmation from the file's name. Cold describes engagement among confirmed subscribers, not a separate subscription status.
-
-| Source column | Mango field |
-| --- | --- |
-| Email address | Email |
-| First name | First name |
-| Status | Email marketing status |
-| Created date and time | Leave unmapped |
-| Tags, location, attribution and custom fields | Leave unmapped unless you have deliberately prepared a supported field |
-
-Created date and time records creation of the profile, not original opt-in or confirmation. Confirmed can include automatic confirmation when double opt-in was disabled. Neither supplies Mango's original consent evidence. A plain Confirmed export therefore imports as non-subscribed with the standard missing-evidence warning.
-
-The six `source-b-*.csv` examples cover these six statuses. They are a **documented format, tested on synthetic files shaped from the published help page, not on a real export**.
 
 ## Keep permission intact
 

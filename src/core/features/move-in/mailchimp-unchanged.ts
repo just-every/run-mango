@@ -3,14 +3,18 @@ import { sourceProfile } from '../audience/import-snapshot';
 import type { NormalizedImportRow } from '../audience/import-normalize';
 import { recipientOptOuts } from '../audience/public-resubscribe-policy';
 
-export const unchangedReason = 'Nothing changed in Mailchimp since this contact was last imported.';
+export const unchangedReasons = {
+  mailchimp: 'Nothing changed in Mailchimp since this contact was last imported.',
+  kit: 'Nothing changed in Kit since this contact was last imported.',
+};
 const scopeColumns = [['brand_or_legal_sender', 'brandOrLegalSender'], ['message_category', 'messageCategory'],
   ['frequency_disclosure', 'frequencyDisclosure'], ['destination_jurisdiction', 'destinationJurisdiction']] as const;
 
 /** True when a later export says nothing new about a contact: the same profile, name, phone and
  * status, and for a subscriber the same consent under a live attestation. Such a row is left out,
- * so a second export brings only what changed. */
-export function unchangedMailchimpRow(state: ImportState, contactId: string, row: NormalizedImportRow, scope: Record<string, string>) {
+ * so a second export brings only what changed. Where the source gives no consent time, only the
+ * day of the export differs, and that says nothing new about the person. */
+export function unchangedListRow(state: ImportState, contactId: string, row: NormalizedImportRow, scope: Record<string, string>) {
   const tables = state.snapshots.get(contactId)?.tables;
   if (!tables) return false;
   const [contact] = tables.contacts;
@@ -28,7 +32,8 @@ export function unchangedMailchimpRow(state: ImportState, contactId: string, row
   if (row.status !== 'subscribed') return true;
   return tables.incumbent_consent_links.some(link => {
     const evidence = tables.consent_evidence.find(item => item.id === link.id);
-    return evidence?.destination === row.email && link.evidence_at === row.incumbent?.evidenceAt && state.activeAttestations.has(String(link.attestation_id))
+    const sameTime = link.evidence_at === row.incumbent?.evidenceAt || link.time_quality === 'time-unknown' && row.incumbent?.timeQuality === 'time-unknown';
+    return evidence?.destination === row.email && sameTime && state.activeAttestations.has(String(link.attestation_id))
       && scopeColumns.every(([column, field]) => evidence[column] === scope[field]);
   });
 }
