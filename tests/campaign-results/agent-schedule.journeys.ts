@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { setTimeout as wait } from 'node:timers/promises'
 import { activityDetail, activityWords } from '../../src/core/features/auth/ui/activity-wording'
+import { readableDetail } from '../../src/core/features/campaigns/approval-finding-words'
 import { sender } from '../go-live/harness'
 import { commit, error, fresh, newsletter, schedule, sendScope, sendTime, independentSteps } from './agent-newsletter'
 import { answerReaders } from './agent-readers'
@@ -238,6 +239,10 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     const { scheduledBy } = (await site.owner(campaign_id)).attribution
     expect(scheduledBy.approvedBy).toBe(scheduledBy.forName)
     expect(await scheduledInActivity(site)).toEqual(['Scheduled a campaign', `Approved by ${scheduledBy.forName}`])
+    // Who was left out stands among the checks in words.
+    const leftOut = (await site.owner(campaign_id)).checks.find(item => item.kind === 'audience.exclusions')
+    expect(readableDetail(leftOut.detail)).toBe('No matching contact was left out.')
+    expect(readableDetail('{"email-pending":2,"dormant":1}')).toBe('Left out: Email Pending 2, Dormant 1.')
     await site.tick()
     await expect.poll(async () => (await site.report(campaign_id)).results.accepted, { timeout: 30000 }).toBe(1)
     expect(site.marketing().map(row => row.to)).toEqual(['second@example.test'])

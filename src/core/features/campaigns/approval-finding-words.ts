@@ -1,4 +1,5 @@
 import { outsideSwitchPlace } from '@/core/features/company-mail/words';
+import { titleCase } from '@/core/app/client/lib/format';
 import { plainServiceText } from '@/core/app/client/ui/product-copy';
 
 /** The words the review page and the agent door use for one approval finding. */
@@ -20,7 +21,17 @@ export function readableKind(kind:string) {
 }
 export function readableDetail(detail:string) {
   const labels:Record<string,string>={'authentication-unobserved':'Verify this sender in Settings before approval.','verification-not-configured':'Configure sender verification in Settings before approval.','provider-domain-unverified':'Verify the sending domain with your email provider.'};
-  return plainServiceText(labels[detail]??detail);
+  return plainServiceText(labels[detail]??leftOutDetail(detail)??detail);
+}
+
+/** The exclusions check saves its counts as data, or one saved sentence where the counts are gone. */
+function leftOutDetail(detail:string) {
+  if(!/^[{"]/.test(detail))return;
+  let saved:unknown;
+  try{saved=JSON.parse(detail);}catch{return;}
+  if(typeof saved==='string')return saved;
+  const counts=Object.entries(saved as Record<string,number>);
+  return counts.length?`Left out: ${counts.map(([reason,count])=>`${titleCase(reason)} ${count}`).join(', ')}.`:'No matching contact was left out.';
 }
 
 export function approvalFindingDescription(finding: {kind: string; detail: string}) {
