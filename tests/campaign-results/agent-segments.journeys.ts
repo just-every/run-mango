@@ -41,6 +41,15 @@ test('[SEG-001][AUD-002][CAMP-004] dynamic membership, private rule copies and a
     // Channel eligibility and exact sender/category permission are separate native checks.
     const mismatch = { status: 'ok', member_count: 7, candidate_count: 8, excluded_count: 5, eligible_count: 3, consent_scope_matches: false }
     expect(await call(inspect, { definition: weekly })).toMatchObject({ ...mismatch, state: 'proposed' })
+    // A shortened tag would leave out nobody, so the preview names it and the tag that was meant.
+    await api('/api/audience/bulk', 'POST', { contactIds: ['segment-reader-1'], action: 'tag', value: 'No emails until Feb - promised' })
+      .then(({ job }) => api('/api/audience/bulk/' + job.id + '/resume', 'POST', {}))
+    const promise = value => ({ ...weekly, exclusions: [{ version: 1, reason: 'Promised', predicate: { sourceType: 'contact', field: 'tags', comparator: 'contains', value } }] })
+    expect((await call(inspect, { definition: promise('no emails until Feb') })).unmatched_tags)
+      .toEqual([{ tag: 'guest', similar: [] }, { tag: 'no emails until Feb', similar: ['No emails until Feb - promised'] }])
+    const meant = await call(inspect, { definition: promise('No emails until Feb - promised') })
+    expect(meant.unmatched_tags).toEqual([{ tag: 'guest', similar: [] }])
+    expect(meant.audience_exclusions).toContainEqual({ reason: 'Promised', count: 1 })
     expect((await api('/api/audience/segments')).segments).toHaveLength(0)
     const created = await call(save, { action: 'create', definition: weekly, ...fresh() })
     const { segment_id, revision } = created
