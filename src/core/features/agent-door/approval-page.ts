@@ -28,7 +28,8 @@ export async function approvalPicture(request: Request, platform: Platform, owne
 export async function withApprovalDetail(request: Request, response: Response, platform: Platform) {
   const match = pages.exec(new URL(request.url).pathname)
   if (!match || match[2] || request.method !== 'GET' || !response.ok) return response
-  const publication = await platform.database.$client.prepare("SELECT 1 FROM agent_door_approvals WHERE id=? AND json_extract(saved,'$.tool')='mango.forms.publish'")
+  // A closed request no longer names the revision, so it has no picture to show.
+  const publication = await platform.database.$client.prepare("SELECT 1 FROM agent_door_approvals WHERE id=? AND json_extract(saved,'$.tool')='mango.forms.publish' AND json_type(saved,'$.args.revision_id')='text'")
     .bind(match[1]).first()
   return new HTMLRewriter()
     .on('[data-approval-summary]', { element(summary) {

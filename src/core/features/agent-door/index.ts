@@ -10,7 +10,7 @@ import { createAppServices } from '@/core/app/app'
 import { campaignSchedulingSettings } from '../auth/campaign-approval-policy'
 import { effectiveRole } from '@/core/features/auth/product-roles'
 import { createBusinessSettings } from '../../../vendor/base/business-settings/index.ts'
-import { CORE_CAPABILITIES, createAgentDoor, operatorAuthPeople, type AgentDoorOptions, type Trust } from '../../../vendor/base/agent-door/index.ts'
+import { CORE_CAPABILITIES, createAgentDoor, isAgentDoorPath, operatorAuthPeople, type AgentDoorOptions, type Trust } from '../../../vendor/base/agent-door/index.ts'
 import { approvalPicture, withApprovalDetail } from './approval-page'
 import { setupStatus } from './setup-status.ts'
 import { heldLandingPages } from '../audience/landing-pages/repository'
@@ -46,7 +46,8 @@ const instructions = (origin: string) => `the company's email newsletter: its su
 
 export async function agentResponse(request: Request, bindings: AppBindings, platform: Platform): Promise<Response | null> {
   const { pathname } = new URL(request.url)
-  if (!/^\/(?:mcp$|agents(?:\/|$)|api\/rer\/|\.well-known\/oauth-protected-resource(?:\/|$)|rer-business(?:-logo|\.css)$)/.test(pathname)) return null
+  // The door names its own paths. The rest are the Business settings this function also answers.
+  if (!isAgentDoorPath(pathname) && !/^\/(?:api\/rer\/|rer-business(?:-logo|\.css)$)/.test(pathname)) return null
   const env = bindings
   if (env.MANGO_RESTORE_MODE === '1') return Response.json({ error: 'restore_in_progress' }, { status: 503 })
   const origin = platform.config.local ? new URL(request.url).origin : platform.config.publicBaseUrl.origin

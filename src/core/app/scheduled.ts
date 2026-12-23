@@ -8,6 +8,7 @@ import { createCampaignReuseService } from '@/core/features/campaigns/reuse-serv
 import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
 import { expireAgentPlans } from '@/core/features/audience/agent-import/settle';
 import { reconcileSegmentMembership } from '@/core/features/audience/segment-membership';
+import { expireReplayCalls } from '../../vendor/base/agent-door/index.ts';
 
 /** Records the production Worker scheduler entry, never an HTTP read or a deployment. */
 export async function runScheduled<Environment extends {DB:D1Database; MANGO_RESTORE_MODE?:string}>(
@@ -27,6 +28,8 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
       await reconcileSegmentMembership(platform, new Date());
     }
     await withErasureWriteFence(environment.DB, () => expireAgentPlans(services.platform, controller.scheduledTime));
+    // Agent requests that can no longer run let go of what they carried.
+    await withErasureWriteFence(environment.DB, () => expireReplayCalls({options:{db:environment.DB},now:Date.now}));
     await summariseSignupRefusals(environment.DB,controller.scheduledTime);
     await sendApprovalRequestMail(services.platform);
     await environment.DB.prepare("DELETE FROM oa_limits WHERE key GLOB 'signup-landing-read:*' AND window<?")

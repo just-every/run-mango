@@ -106,6 +106,7 @@ export const readerSignup = (desk: () => NewsletterDesk, platform: Platform) => 
   }, required: ['email', 'how', 'words', 'came_from'], additionalProperties: false },
   outputSchema: { type: 'object' },
   classify: () => [{ class: 'external', facts: { measure: 1, counterparty: 'new' } }],
+  standing: { words: { 'mango.signup-confirmation': 'Agents may mail a sign-up confirmation to somebody who asked to join. Nobody is subscribed until they press its link.' }, kind: () => 'mango.signup-confirmation' },
   summary: args => ({ target: { name: 'Mail a sign-up confirmation to', email: args.email as string },
     // A review keeps this summary after an erasure, with only addresses and names taken out. So the reader's own words stay off it.
     items: [asked[args.how as Asked], `Came from: ${(args.came_from as string).trim()}`, 'The person is subscribed only after pressing the link in that mail'] }),
@@ -204,7 +205,8 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => de
   }, required: ['old_email', 'new_email', 'how', 'words'], additionalProperties: false },
   outputSchema: { type: 'object' },
   classify: () => [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],
-  summary: args => ({ target: { name: 'Move a reader away from', email: args.old_email as string },
+  standing: { words: { 'mango.address-confirmation': 'Agents may mail a confirmation to the new address of a reader who asked to move. The move waits for its link.' }, kind: () => 'mango.address-confirmation' },
+  summary: args => ({ target: { name: 'Move a reader away from', email: args.old_email as string }, recipients: [args.new_email as string],
     items: [`To ${args.new_email}`, asked[args.how as Asked], 'The new address is used only after its inbox confirms'] }),
   async run(args, ctx) {
     const from = address(args.old_email, 'old_email'), to = address(args.new_email, 'new_email')

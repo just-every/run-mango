@@ -34,7 +34,7 @@ async function selection(work: NewsletterDesk, delegated: boolean, args: Record<
   if (choice && choice.id !== args.delegation_id) throw changed()
   return { ...(choice ? { delegation_id: choice.id } : {}), delegation_enabled: !choice || (revision.subjectTest ? choice.subjectTests : choice.retrospective),
     retrospective: !!choice?.retrospective,
-    sender_name: revision.senderName, subject: revision.emailSubject,
+    sender_name: revision.senderName, subject: revision.emailSubject, text: revision.emailText,
     subject_test: revision.subjectTest ? testPreview(revision.subjectTest, candidates.length) : null,
     campaign_id: campaignId, revision_id: revisionId, saved_at: revision.updatedAt.getTime(),
     audience_id: draftAudienceId, scheduled_at: step.scheduledAt.toISOString(), send_by: step.sendByAt.toISOString(),
@@ -60,7 +60,7 @@ export async function execution(ctx: ToolContext, tool: string) {
 export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: string, delegated = false) {
   const name = delegated ? 'mango.issues.delegate' : 'mango.issues.schedule'
   // The registry is per request. Delayed approval reclassifies from storage.
-  let selected: Omit<Awaited<ReturnType<typeof selection>>, 'subject'>, subject: string
+  let selected: Omit<Awaited<ReturnType<typeof selection>>, 'subject' | 'text'>, subject: string, text: string
   const clock = (at: string) => localScheduleTime(new Date(at), zone).replace('T', ' ')
   return defineTool({
     name,
@@ -72,6 +72,13 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
     readOnly: false,
     classes: ['commitment', 'external', 'live'],
     clauses: ['CAMP-004', 'SEND-001', 'SURFACE-002', 'SURFACE-005', 'SURFACE-006'],
+    standing: delegated ? {
+      words: { 'mango.newsletter-delegated': 'Agents may schedule newsletter issues with a subject test or a later review, within your delegation in Settings, without asking you about each one.' },
+      kind: () => 'mango.newsletter-delegated',
+    } : {
+      words: { 'mango.newsletter': 'Agents may schedule newsletter issues to your subscribers without asking you about each one.' },
+      kind: () => 'mango.newsletter',
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -93,14 +100,18 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
     },
     async classify(args, _ctx, completed) {
       if (completed) return [...completed]
-      const { subject: words, ...facts } = await selection(desk(), delegated, args)
+      const { subject: words, text: body, ...facts } = await selection(desk(), delegated, args)
       subject = words
+      text = body
       selected = facts
       hold(heldNote(await desk().senderCheck(), Date.parse(selected.send_by)))
       return scheduleClasses(selected.campaign_id, selected.recipients)
     },
     summary: async (args, ctx) => ({
       target: { id: selected.revision_id, name: 'Newsletter email' },
+      // What the owner reads first here and on their Today. The review digest binds both.
+      recipients: [`${selected.recipients} ${selected.recipients === 1 ? 'reader' : 'readers'} of your newsletter`],
+      ...(text.trim() ? { text } : {}),
       items: [desk().reviewUrl(selected.campaign_id),
         // A subject test lists its subjects below.
         ...await cardLines(ctx, 'Subject: ', selected.subject_test ? null : subject), `Saved at ${new Date(selected.saved_at).toISOString()}`,

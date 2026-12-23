@@ -30,6 +30,15 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
     description:'Copy activation unchanged from mango.flows.preview. For a welcome, authorizes up to max_contacts new confirmed readers for 30 days including waits. For a customer flow, authorizes up to max_contacts people named by its trigger, under the owner reason in the preview, until its last possible send. A paused version resumes under a fresh full policy decision. Review holds all handoffs. Reconcile in mango.flows.report.',
     scope:'flows:activate',readOnly:false,classes:['commitment','external','live','money'],
     clauses:['FLOW-008','FLOW-009','SURFACE-005','SURFACE-006'],
+    standing:{
+      words:{
+        'mango.welcome':'Agents may turn on a welcome series for new confirmed subscribers, within your limits, without asking you about each one.',
+        'mango.customer-service':'Agents may turn on service messages to customers, for a reason you recorded and within its limits, without asking you about each one.',
+        'mango.customer-marketing':'Agents may turn on marketing messages to customers, for a reason you recorded and within its limits, without asking you about each one.',
+      },
+      // Read from the saved plan and the owner's recorded reason.
+      kind:()=>!('key' in plan)?'mango.welcome':plan.reason?.kind==='service'?'mango.customer-service':'mango.customer-marketing',
+    },
     inputSchema:{type:'object',properties:activation,required:Object.keys(activation),additionalProperties:false},
     outputSchema,target,
     async classify(args,_ctx,completed) {
@@ -42,6 +51,9 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
     },
     summary:async (args,ctx)=>({
       target:{id:plan.review.revision_id,name:(args.version?'Resume ':'Activate ')+('key' in plan?'customer flow':'welcome')},
+      recipients:[`Up to ${plan.review.max_contacts} ${'key' in plan?'customers':'new confirmed subscribers'}`],
+      // Every email of the flow, as its reader gets it. The review digest binds them.
+      text:plan.messages.map(m=>`${redact(m.subject)}\n\n${redact(m.text)}`).join('\n\n---\n\n'),
       // A company with mail off has no payee yet. It is left out, never sent empty.
       ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},...(plan.provider ? {payee:plan.provider} : {})} : {}),
       items:[...('key' in plan ? [
