@@ -1,7 +1,7 @@
 import {confirmOperatorSmsReply} from './confirm-reply';
 import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
 import { erasureInProgress } from '@/core/features/audience/erasure/reader-links';
-import { besidePendingErasure, outsideErasureWriteFence, withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
+import { besidePendingErasure, withErasureWriteFence, writeHashedStop } from '@/core/features/audience/erasure/write-fence';
 import { recordPortableHash } from '@/core/features/audience/portable-hashes';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -79,7 +79,7 @@ export function createSmsInboundRoutes(platform:Platform){
   const beside=contact&&await db.prepare(`SELECT 1 WHERE ${besidePendingErasure}`).bind(contact.id,contact.id,contact.id).first();
   if(beside)return withErasureWriteFence(db,finish,contact.id);
   // Of somebody who is being deleted, and of a number nobody holds, only the hashed stop is kept.
-  await outsideErasureWriteFence(()=>db.batch(hashed()));
+  await writeHashedStop(db,hashed());
   return context.body(null,204);
  });
  return routes;
