@@ -18,8 +18,7 @@ export function confirmations(guard: string, page: number) {
         WHERE capture.evidence_id=e.id AND capture.confirmed_at=e.confirmed_at
           AND capture.confirmation_required=1 AND capture.resubscribe=0)
       OR (e.capture_method='landing-page' AND EXISTS(
-        SELECT 1 FROM signup_landing_captures l JOIN signup_form_revisions page ON page.form_id=l.page_id
-        WHERE l.consent_id=e.id AND page.published_at<=e.occurred_at AND page.decision_id IS NOT NULL)
+        SELECT 1 FROM signup_landing_captures l WHERE l.consent_id=e.id)
         AND NOT EXISTS(SELECT 1 FROM contact_history WHERE id=e.id||'_resubscribe')))
     AND e.occurred_at>f.started_at AND e.confirmed_at>=e.occurred_at
     AND NOT EXISTS(SELECT 1 FROM consent_evidence old WHERE old.channel='email'

@@ -8,7 +8,8 @@ test('[FORM-004][FLOW-010] only an affirmative signup on the published page star
   await campaign(async site => {
     const form = await formDesk(site)
     const page = await form.tool('draft',form.create)
-    await form.tool('publish',publication(await form.review()))
+    const reviewed = await form.review(), image = reviewed.image_sha256
+    await form.tool('publish',publication(reviewed))
     const before = await form.capture('prior@example.test')
     expect(await before()).toBe(200)
     const delayed = await form.capture('prior-request@example.test')
@@ -48,6 +49,17 @@ test('[FORM-004][FLOW-010] only an affirmative signup on the published page star
     await site.tick()
     expect(site.marketing().map(send => send.body.subject)).toEqual(messages.map(m => m.subject))
     expect((await read()).steps).toMatchObject([{enrolled:1,delivered:1},{enrolled:1,delivered:1}])
+    // A page the owner published, such as one with a free download, welcomes its readers too.
+    const planner = new FormData()
+    for (const [name, value] of Object.entries({slug:'free-planner',template:'event',title:'Free planner',
+      description:'A planner and our letter.',privacyUrl:form.create.privacy_url,imageSha256:image})) planner.set(name,String(value))
+    const published = await site.ownerForm('/api/audience/landing-pages',planner)
+    expect(published.status).toBe(201)
+    await published.body?.cancel()
+    expect(await (await (await formDesk(site,'free-planner')).capture('planner@example.test'))()).toBe(200)
+    await wait(650)
+    await site.tick()
+    await expect.poll(async () => (await read()).steps[0],{timeout:20000}).toMatchObject({enrolled:2,accepted:2})
     expect(await control(site,revision_id,1,'retire')).toMatchObject({applied:true})
   })
 })
