@@ -91,11 +91,20 @@ export function maskCampaignReportResponse(value: unknown): Row {
 /** Audience rules and their authored reasons can name individual addresses; masked roles see that a rule exists, not its conditions. */
 const restrictedRules = {audienceRule: 'Restricted audience rule', audienceMasked: true, inclusionRuleJson: '', exclusionRulesJson: '', authoredExclusionReasonsJson: '[]'};
 
-/** Saved exclusion counts are keyed by reason: Mango's own codes, or words a person wrote. The written ones become one count. */
+/** A reason is one of Mango's own codes, or words a person wrote. */
+const reasonShown = (reason: string, written?: ReadonlySet<unknown>) => /^[a-z]+(?:-[a-z]+)*$/.test(reason) && !written?.has(reason) ? reason : 'Restricted';
+const writtenReasons = (revision: Row) => {
+  try { return new Set<unknown>(JSON.parse(String(revision.authoredExclusionReasonsJson ?? '[]'))); } catch { return undefined; }
+};
+/** Each step's outcome counts name why people were skipped. */
+const maskResults = (value: unknown, revision: Row): Row => ({...object(value), steps: rows(object(value).steps).map(step => ({...step,
+  counts: rows(step.counts).map(row => typeof row.reason === 'string' ? {...row, reason: reasonShown(row.reason, writtenReasons(revision))} : row)}))});
+
+/** Saved exclusion counts are keyed by reason. The written ones become one count. */
 function maskExclusions(value: unknown, revision: Row) {
   try {
     const written = new Set<unknown>(JSON.parse(String(revision.authoredExclusionReasonsJson ?? '[]')));
-    const shown = (reason: string) => /^[a-z]+(?:-[a-z]+)*$/.test(reason) && !written.has(reason) ? reason : 'Restricted';
+    const shown = (reason: string) => reasonShown(reason, written);
     const saved: unknown = JSON.parse(String(value));
     if (typeof saved === 'string') return value;
     const counts: Record<string, number> = {};
@@ -157,7 +166,8 @@ export function projectPrivateResponse(role: ProductRole, path: string, value: u
   }
   if(pathname==='/api/campaigns') {
     const body=object(value);
-    return {...body,campaigns:rows(body.campaigns).map(row=>({...row,audienceSummary:'Restricted audience rule'})),masked:true};
+    return {...body,campaigns:rows(body.campaigns).map(row=>({...row,audienceSummary:'Restricted audience rule',
+      ...(typeof row.lastSkipReason==='string'?{lastSkipReason:reasonShown(row.lastSkipReason)}:{})})),masked:true};
   }
   if (/^\/api\/campaigns\/[^/]+(?:\/(?:review|scheduled))?$/.test(pathname ?? '')) {
     const body = object(value), exclusions = (saved: unknown) => maskExclusions(saved, object(body.revision));
@@ -170,6 +180,7 @@ export function projectPrivateResponse(role: ProductRole, path: string, value: u
       ...(object(body.audience).exclusions===undefined?{}:{audience:{...object(body.audience),exclusions:exclusions(object(body.audience).exclusions)}}), uncertainDeliveries: rows(body.uncertainDeliveries).map(row => ({
       id: id(row.id), destination: masked(row.destination), providerMessageId: null, detail: 'Restricted',
     })),
+    ...(Array.isArray(object(body.results).steps) ? {results: maskResults(body.results, object(body.revision))} : {}),
     ...(Array.isArray(body.steps) ? {steps: operatorReasons(body.steps)} : {}),
     ...(body.smsPreview ? {smsPreview: {examples: [], detail: 'Recipient examples are restricted by your role.'}} : {})};
   }
