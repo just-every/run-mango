@@ -36,5 +36,8 @@ rer-package/
 
 .rer/demo/
 
+# Backups hold readers' addresses.
+/exports/
+
 .env*
 !.env.example
