@@ -423,6 +423,33 @@ confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements and complete the [withdrawal and epoch
 checks](#recovery-for-v0546) on the matched return build before reopening. Never replay, expand scope or rewind storage.
 
+### Own agent keys and return to v0.5.46
+
+The version after v0.5.46 uses rer 0.2.281 and adds two migrations.
+`0143_business_open.sql` adds the table that ends a used Business Open.
+`0144_outside_events.sql` adds three indexes for `mango.outside.list`. Both only
+add. Own agent keys use `agent_door_installer_grants` from 0117.
+
+**After the update**, in an installation paired with a Business:
+
+- The owner opens Mango from the Business once, or signs in by mail, before they
+  answer a request or make a key. An older session, the installation claim,
+  `rer signin` and the owner key let the owner read, Pause and stop a key, and
+  answer with `person_proof_required` to anything else. The Business must send
+  the signed Open. Without one and without mail the owner cannot answer.
+- People, roles, waiting requests, lasting yeses and Business access stay as they
+  are. A private reader check (`mango.subscribers.welcome`, `.preference`,
+  `.confirmation` or `.trace`) that was approved and not collected before the
+  update answers `approval_evidence_changed`. The agent asks for it again.
+
+An installation without a Business has nothing to do.
+
+**The way back** is .46 with rer 0.2.278 over the same store, as in
+[hosted recovery](#hosted-worker-recovery). Keep the table and the indexes.
+The .46 Worker ignores them, refuses every own key and still lets the Business
+agent in. Coming forward again, a key that was not stopped and has not ended
+works again: stop the keys on `/agents/keys` first if they should not.
+
 ### Recovery for v0.5.46
 
 Follow [hosted recovery](#hosted-worker-recovery) for every change. The

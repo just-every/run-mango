@@ -106,13 +106,15 @@ function comparison(issue: Issue, rows: Bucket[]) {
   }
   const sample = rows.filter(row => row.variant !== null)
   const remainder = rows.filter(row => row.variant === null)
+  // The ids let an approved comparison be collected with its current counts.
   return {
+    id: issue.revision_id,
     approved_at: approved_at === null ? null : new Date(approved_at).toISOString(),
     campaign_id: issue.campaign_id, revision_id: issue.revision_id, version, active: Boolean(active), at_approval: target, approval_frequency,
     total: totals(rows),
     subject_test: testing ? {
       waiting_for_winner: decided ? 0 : remainder[0]?.queued ?? 0,
-      sample: totals(sample), variants: sample.map(row => ({ variant: row.variant, ...totals([row]) })),
+      sample: totals(sample), variants: sample.map(row => ({ id: row.variant, variant: row.variant, ...totals([row]) })),
       remainder: totals(remainder),
     } : null,
   }

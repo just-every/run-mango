@@ -532,6 +532,7 @@ links and names cannot identify it.
 }
 ```
 
+Every answer carries an `id` that names the kind of record, not the person.
 A `resume_required` answer contains no evidence. Only a successful
 authorized read can supply evidence. For `status: available`, report the facts at `as_of` (UTC).
 

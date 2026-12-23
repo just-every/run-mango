@@ -63,7 +63,7 @@ export function welcomeProjection(rows: WelcomeCopy[], now: number) {
         ? null : row[key]
       return [key, value === null ? null : new Date(value).toISOString()]
     }))
-    return { revision_in_snapshot: revisions.size, version: row.version, run_state: row.state,
+    return { id: index + 1, revision_in_snapshot: revisions.size, version: row.version, run_state: row.state,
       projected_due_at: projectedDue(row, rows[index - 1]), outcome_unconfirmed: !!row.outcome_unconfirmed,
       step: row.position, disposition: row.disposition, attempts: row.attempts, ...times }
   })

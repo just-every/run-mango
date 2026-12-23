@@ -6,7 +6,7 @@ import type { NewsletterDesk } from './newsletter-desk'
 const instant = { type: 'string', format: 'date-time' }
 const optionalTime = { anyOf: [instant, { type: 'null' }] }
 const copyFields = {
-  revision_in_snapshot: { type: 'integer' }, version: { type: 'integer' }, step: { type: 'integer' },
+  id: { type: 'integer' }, revision_in_snapshot: { type: 'integer' }, version: { type: 'integer' }, step: { type: 'integer' },
   run_state: { enum: ['live', 'paused', 'retired'] }, attempts: { type: 'integer' },
   disposition: { enum: ['queued', 'handoff-unknown', 'handed-off', 'accepted', 'delivered', 'bounced', 'skipped', 'failed'] },
   projected_due_at: optionalTime, outcome_unconfirmed: { type: 'boolean' },
@@ -31,6 +31,7 @@ const subscriberReads = {
       channel: { const: 'email' }, history: { enum: ['observed', 'unknown'] },
       truncated: { type: 'boolean' }, copies: { type: 'array', maxItems: 100, items: welcomeCopy },
     },
+    form: { copies: Array.from({ length: 100 }, (_, index) => ({ id: index + 1 })) },
   },
   preference: {
     name: 'mango.subscribers.preference',
@@ -56,6 +57,7 @@ const subscriberReads = {
       },
       other_restriction: { type: 'boolean' }, paused_until: optionalTime,
     },
+    form: { preference: {}, suppression: {} },
   },
   confirmation: {
     name: 'mango.subscribers.confirmation',
@@ -71,6 +73,7 @@ const subscriberReads = {
       transport: { enum: ['accepted', 'rejected', 'uncertain', 'deferred', 'unknown'] }, attempts: { enum: [0, 1, null] },
       attempt_started_at: optionalTime, acceptance_recorded_at: optionalTime, deferred_at: optionalTime, confirmed_at: optionalTime,
     },
+    form: {},
   },
 }
 
@@ -94,7 +97,7 @@ type Selector =
 
 export function subscriberEvidence(desk: () => NewsletterDesk, installation: Platform['agentInstallation'], key: keyof typeof reads,
   retain: (scope: string, current: () => Promise<boolean>) => void) {
-  const { name, title, description, scope, clauses, kind, note, summary, fields } = reads[key]
+  const { name, title, description, scope, clauses, kind, note, summary, fields, form } = reads[key]
   const references = new WeakMap<object, Selector>()
   return defineTool({
     name, title, description, scope, clauses,
@@ -130,10 +133,15 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
     outputSchema: {
       type: 'object',
       oneOf: [
-        { required: ['status'], properties: { status: { enum: ['resume_required', 'unavailable'] } }, additionalProperties: false },
+        { required: ['status', 'id'], properties: { status: { const: 'unavailable' }, id: { const: kind } }, additionalProperties: false },
         {
-          required: ['status', 'as_of', ...Object.keys(fields), 'note'],
-          properties: { status: { const: 'available' }, as_of: instant, note: { const: note }, ...fields },
+          required: ['status', 'id', 'as_of', ...Object.keys(fields), 'note'],
+          properties: { status: { const: 'available' }, id: { const: kind }, as_of: instant, note: { const: note }, ...fields },
+          additionalProperties: false,
+        },
+        {
+          required: ['status', 'id'],
+          properties: { status: { const: 'resume_required' }, id: { const: kind }, ...Object.fromEntries(Object.keys(form).map(key => [key, true])) },
           additionalProperties: false,
         },
       ],
@@ -165,9 +173,11 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
     async run(args, ctx) {
       // The person approval endpoint persists its execution receipt. Leave the
       // private read to the freshly authorized MCP continuation with requestState.
+      // The door hands on only records that the approved answer named, so the
+      // receipt names this one record and keeps none of its evidence.
       const selector = references.get(args)
-      if (!selector) return { result: { status: 'resume_required' } }
-      if (ctx.door !== 'mcp' || !installation || !ctx.clientId || !ctx.consent) return { result: { status: 'unavailable' } }
+      if (!selector) return { result: { status: 'resume_required', id: kind, ...form } }
+      if (ctx.door !== 'mcp' || !installation || !ctx.clientId || !ctx.consent) return { result: { status: 'unavailable', id: kind } }
       const reader = { sponsor: ctx.person.id, agent: ctx.agent.id, client: ctx.clientId, consent: ctx.consent }
       const audience = desk().services.audienceService
       const answer = 'receipt' in selector
@@ -175,9 +185,9 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
         : 'welcome' in selector
         ? await audience.welcomeEvidence.named(installation, reader, selector.welcome, selector.position, ctx.now())
         : await audience[`${selector.kind}Evidence`].read(installation, reader, selector.list, selector.subscriber, ctx.now())
-      if (!answer) return { result: { status: 'unavailable' } }
+      if (!answer) return { result: { status: 'unavailable', id: kind } }
       retain(scope, answer.current)
-      return { result: { status: 'available', ...answer.evidence, note } }
+      return { result: { status: 'available', id: kind, ...answer.evidence, note } }
     },
   })
 }
