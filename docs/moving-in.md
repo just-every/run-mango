@@ -7,7 +7,7 @@ Use **Audience → Import contacts** to review a CSV or account archive before a
 1. Export your email contacts, including opt-outs and suppressions. Unzip the download and keep each status file separate. Choose CSV files, not campaign reports or SMS exports.
 2. Choose the preset listed for your export. A preset establishes how Mango reads that file's consent and restrictions.
 3. Press **Preview import**. Review the suggested field mapping, change it if needed, then refresh the preview. Suggestions ignore case, spaces and underscores; absent fields stay unmapped.
-4. Check the created, updated, rejected, unsubscribed and suppressed counts and every warning. Preview saves a review plan but changes no contacts. Correct rejected rows before starting.
+4. Check the created, updated, rejected, unsubscribed and suppressed counts and every warning. Preview saves a review plan but changes no contacts. A rejected row, such as one without a usable address, is left out and does not stop the others. Correct it and preview again only if you need that person.
 5. Press **Start import**. The journal shows progress and offers resume or retry after an interruption. Repeating the same reviewed file is safe. Use **Undo import** to reverse that job's changes; a later opt-out or other conflicting edit prevents undo from overwriting it.
 
 See [Importing contacts](./importing-contacts.md) for limits, evidence requirements, resume and undo details.
@@ -40,6 +40,7 @@ Choose all the files together under **Audience → Import contacts**:
 Add the doubtful file to **every** later import as well. Without it, the subscribed file alone would make those people subscribed.
 
 - **Consent.** Mailchimp exports a time and an IP address, not the wording people saw. In **Source-held consent** the owner answers for sender, category, frequency, countries, wording and source, then types the source name. **Not sure** is a valid answer: it keeps that file non-subscribed. The contact shows permission held by Mailchimp, never a confirmation Mango collected. `CONFIRM_TIME`, then `OPTIN_TIME`, then `LAST_CHANGED` gives the evidence time.
+- **People who come back.** Import before you send anybody the new sign-up form. An unsubscribed row counts as an opt-out from the moment it is imported, so somebody who left in Mailchimp and has already joined again in Mango would be taken off. If that has happened, leave their row out.
 - **Tags** become tags, including names with commas. **Groups and every other column** become profile fields. Both work in segments. Field names become lower case and values are text, so ask for `member_rating` **is** `5`, not a numeric comparison.
 - **Phones** stay a profile field unless they are in international form and belong to one person. They never carry SMS permission.
 - **Dormancy.** These files hold no opens or clicks. The no-history window therefore starts when the import finishes, and old sign-up dates do not make people dormant.

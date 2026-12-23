@@ -8,6 +8,13 @@ function count(value: number) {
   return new Intl.NumberFormat().format(value);
 }
 
+/** Each warning once, with how many rows it is about, so the totals below stay in sight. */
+function tally(warnings: string[]) {
+  const times = new Map<string, number>();
+  for (const warning of warnings) times.set(warning, (times.get(warning) ?? 0) + 1);
+  return times;
+}
+
 // The ledger's tones: yes is leaf, a person's own opt-out is the quiet stopped tone, and a suppression or a rejected
 // row is the alarm.
 function statusClass(value: string) {
@@ -51,7 +58,7 @@ export function AudienceImportPreview({ preview, isCurrent }: { preview: ImportP
         {preview.warnings.length ? (
           <div className="audience-import-warnings notice-warning" role="status" aria-label="Import warnings">
             <p className="eyebrow">Review warnings</p>
-            <ul>{preview.warnings.map((warning, index) => <li key={`${index}:${warning}`}>{warning}</li>)}</ul>
+            <ul>{[...tally(preview.warnings)].map(([warning, times]) => <li key={warning}>{warning}{times > 1 ? ` (${count(times)} times)` : ''}</li>)}</ul>
           </div>
         ) : null}
         <dl className="audience-import-stats">
