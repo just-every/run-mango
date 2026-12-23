@@ -6,6 +6,7 @@ import {providerEdge} from './edge';
 import {openPage} from '../support/navigation';
 import {eventSigner} from './sendgrid-events';
 import {installation,json,sender,confirmedContact,draftCampaign,approve,availableTransport,consent} from './harness';
+import {accentedDomainJourney} from './accented-domain-journey';
 import {permanentRejectionJourney} from './permanent-rejection-journey';
 
 
@@ -46,6 +47,7 @@ export const walk0 = async({page})=>{
     expect(edge.sends.filter(send=>send.to===email&&send.body.headers?.['List-Unsubscribe'])).toEqual([]);
     const detail=await json(await site.call(`/api/campaigns/${campaign.campaignId}`,{cookie}),200);
     expect(detail.results.steps[0].failures.some((f:any)=>f.count===1&&f.code)).toBe(true);
+    await accentedDomainJourney(site,edge,signer,cookie);
     await permanentRejectionJourney(site,edge,cookie,page);
     expect(edge.unexpected).toEqual([]);
   } finally {await site.runtime.close();await edge.close();}

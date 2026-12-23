@@ -3,6 +3,7 @@ import { createMailSender } from '@/vendor/base/mail/index.mjs';
 import { ProviderTransportError, type AppConfig, type SenderAdapter } from '@/core/shared/platform';
 import type { CompanyMail } from '@/core/features/company-mail/sender';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
+import { mailableAddress } from '@/core/features/audience/import-address';
 import { refusedInput } from './mail-input';
 import { logRelayRefusal, relaySubscriberStatus, requestRelayConfirmation, type RelayAnswer } from './rer-subscribers';
 
@@ -87,7 +88,7 @@ export function createRerAdapter(config: Pick<AppConfig, 'mailProviderApiKey' | 
         },
       });
       const result = await mail.send({ deliveryId: request.idempotencyKey, from: config.mailAuthFrom,
-        to: [request.to], subject: request.content.subject ?? '', text: request.content.text,
+        to: [mailableAddress(request.to)], subject: request.content.subject ?? '', text: request.content.text,
         ...(request.content.html ? { html: request.content.html } : {}),
       }).catch(refusedInput(() => asked));
       if (result.status === 'rejected' || result.status === 'rate_limited') logRelayRefusal('send', { code: result.code ?? undefined },

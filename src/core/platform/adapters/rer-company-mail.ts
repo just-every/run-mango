@@ -1,3 +1,4 @@
+import { mailableAddress } from '@/core/features/audience/import-address';
 import { stopAddress } from '@/core/features/company-stops/company-stops';
 import { relaySubscriberList, relaySubscriberStatus, type RelaySubscriberConfig } from './rer-subscribers';
 
@@ -77,7 +78,7 @@ export function createRelayClient(config: RelaySubscriberConfig) {
     /** Throws only when no answer arrived, which leaves the outcome unknown. */
     async send(route: CompanyMailRoute, message: RelayMessage): Promise<RelayReply> {
       const { to, subject, text, html, messageKey, replyTo, listUnsubscribe } = message;
-      const content = { to, subject, text, ...(html ? { html } : {}), messageKey, ...(replyTo ? { replyTo } : {}) };
+      const content = { to: mailableAddress(to), subject, text, ...(html ? { html } : {}), messageKey, ...(replyTo ? { replyTo } : {}) };
       const answer = route === 'list' ? await post(config, door(config, 'subscribers/send'), { ...content, list: relaySubscriberList })
         // The subscriber route is newsletter mail by its own rules. This address also carries sign-in mail, so it is told.
         : await post(config, new URL(config.relayUrl), { ...content, ...(listUnsubscribe ? { listUnsubscribe, listUnsubscribePost: true } : {}) });

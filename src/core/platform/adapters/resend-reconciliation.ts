@@ -1,5 +1,6 @@
 import type {DeliveryRequest,ProviderFact} from '@/core/shared/platform';
 import {encodeProviderReference} from '@/core/shared/provider-reference';
+import {sameMailbox} from '@/core/features/audience/import-address';
 import {parseVerifiedWebhook} from '@/core/features/lifecycle/webhook-facts';
 import {sha256} from '@/core/platform/crypto';
 import {boundedJson} from './bounded-read';
@@ -17,7 +18,7 @@ function exactEmail(email:Record<string,unknown>,request:DeliveryRequest) {
   const from=request.content.from?`${request.content.from.name} <${request.content.from.email}>`:request.sender;
   return tags.mango_recipient_step===encodeProviderReference(request.recipientStepId)
     &&tags.mango_handoff_key===encodeProviderReference(request.idempotencyKey)
-    &&email.from===from&&Array.isArray(email.to)&&email.to.length===1&&email.to[0]===request.to
+    &&email.from===from&&Array.isArray(email.to)&&email.to.length===1&&sameMailbox(email.to[0],request.to)
     &&email.subject===request.content.subject&&email.text===request.content.text
     &&(request.content.html===undefined||email.html===request.content.html);
 }

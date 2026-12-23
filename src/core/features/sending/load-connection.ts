@@ -6,6 +6,7 @@ import {createResendAdapter} from '@/core/platform/adapters/resend';
 import {createSendgridAdapter} from '@/core/platform/adapters/sendgrid';
 import {pacedAdapter} from '@/core/features/lifecycle/transport-pacing';
 import {parseSendgridFacts} from '@/core/features/lifecycle/sendgrid-facts';
+import {domainSpellings} from '@/core/features/audience/import-address';
 import {ownerConnectorId} from '@/core/features/sender-verification/types';
 import {ProviderTransportError,type Platform,type SenderAdapter} from '@/core/shared/platform';
 import {openSendingSecret} from './secrets';
@@ -54,8 +55,8 @@ export async function loadSendingConnection(platform:Platform) {
       const delivered=facts.filter(fact=>fact.kind==='delivered'&&fact.providerMessageId);
       if(delivered.length)await db.batch(delivered.map(fact=>db.prepare(`UPDATE sending_connection SET delivery_proved_at=? WHERE id=1 AND generation=? AND state='connected'
         AND EXISTS(SELECT 1 FROM sender_verification_challenges c JOIN sender_verification_state s ON s.id=c.state_id AND s.generation=c.generation
-          WHERE c.provider_message_id=? AND c.recipient=? AND c.connector_id=? AND c.created_at>=? AND c.sent_at IS NOT NULL AND c.expires_at>?)`)
-        .bind(verified.receivedAt.getTime(),row.generation,fact.providerMessageId,fact.detail.destination,ownerConnectorId,row.connected_at,verified.receivedAt.getTime())));
+          WHERE c.provider_message_id=? AND c.recipient IN (SELECT value FROM json_each(?)) AND c.connector_id=? AND c.created_at>=? AND c.sent_at IS NOT NULL AND c.expires_at>?)`)
+        .bind(verified.receivedAt.getTime(),row.generation,fact.providerMessageId,JSON.stringify(domainSpellings(String(fact.detail.destination??''))),ownerConnectorId,row.connected_at,verified.receivedAt.getTime())));
       if(provider==='resend')await recordSignedSendingEvent(platform,row.generation,verified);
       return verified;
     },

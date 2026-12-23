@@ -1,3 +1,5 @@
+import { mailableAddress } from '@/core/features/audience/import-address';
+
 /** RER's relay subscriber calls (platform business.md "Mail to a tool's subscribers"). A Business tool's relay key mails
  * only the Business owner through MAIL_RELAY_URL; a visitor is mailed only through these calls: `check` verifies the
  * visitor's Turnstile token and the relay's limits and answers a pass, `confirm` has the relay send ONE confirmation in
@@ -31,17 +33,17 @@ async function call(config: RelaySubscriberConfig, path: 'check' | 'confirm' | '
 }
 
 export function relaySubscriberStatus(config: RelaySubscriberConfig, email: string) {
-  return call(config, 'status', { email, list: relaySubscriberList });
+  return call(config, 'status', { email: mailableAddress(email), list: relaySubscriberList });
 }
 
 /** Every visitor's first call, before Mango reads its own list. It mails and stores nothing. */
 export function checkRelaySubscriber(config: RelaySubscriberConfig, email: string, visitor: { turnstileToken: string; remoteIp?: string }) {
-  return call(config, 'check', { email, list: relaySubscriberList, turnstileToken: visitor.turnstileToken, ...(visitor.remoteIp ? { remoteIp: visitor.remoteIp } : {}) });
+  return call(config, 'check', { email: mailableAddress(email), list: relaySubscriberList, turnstileToken: visitor.turnstileToken, ...(visitor.remoteIp ? { remoteIp: visitor.remoteIp } : {}) });
 }
 
 /** The pass stands for the visitor's check, so the token is never sent twice. The relay mails once per pass. */
 export function requestRelayConfirmation(config: RelaySubscriberConfig, email: string, check: { pass: string }) {
-  return call(config, 'confirm', { email, list: relaySubscriberList, check: check.pass });
+  return call(config, 'confirm', { email: mailableAddress(email), list: relaySubscriberList, check: check.pass });
 }
 
 /** One log line per relay refusal: the route, status and the relay's fixed code, never the address, token, pass or key. */

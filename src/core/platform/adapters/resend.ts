@@ -1,3 +1,4 @@
+import {mailableAddress} from '@/core/features/audience/import-address';
 import {senderDomain} from '@/core/features/lifecycle/provider-holds';
 import {boundedSubmission} from './bounded-submission';
 import {reconcileResend} from './resend-reconciliation';
@@ -43,7 +44,7 @@ async function sendEmail(apiKey: string, request: DeliveryRequest): Promise<Rese
     }),
     body: JSON.stringify({
       from: request.content.from ? `${request.content.from.name} <${request.content.from.email}>` : request.sender,
-      to: [request.to],
+      to: [mailableAddress(request.to)],
       subject: request.content.subject,
       html: request.content.html,
       text: request.content.text,
