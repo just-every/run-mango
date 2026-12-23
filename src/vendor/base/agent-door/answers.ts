@@ -108,7 +108,7 @@ export const doorAnswers = {
   consent_revoked: f => ({ message: 'The consent that let this agent act here was withdrawn.', next: stopForOwner(f.origin) }),
   sponsor_unavailable: f => ({ message: 'The person this agent acts for is no longer active in this app, so the agent cannot act for them.', next: stopForOwner(f.origin) }),
   insufficient_scope: f => ({ message: `This call needs the ${f.scope ?? 'tool\'s'} scope, which this agent's grant does not include.`,
-    next: `Stay within existing scopes. Ask the owner to verify any unresolved earlier action. Do not request more access or repeat the action to recover a reply.` }),
+    next: `Stay within existing scopes. For new work, tell the owner which one is missing. If they let you in with a Look only key, everyday changes need a Look and work key, which they make at ${agentsPage(f.origin)}/keys. No key there covers sending or publishing: the owner does that in the app, or through a paired Business. Ask the owner to verify any unresolved earlier action. Do not request more access or repeat the action to recover a reply.` }),
   self_escalation: { message: 'This call would widen the access of the person this agent acts for (or the agent itself), which an agent cannot do for its own sponsor.',
     next: 'Leave your own sponsor out of the access change; the same call for another person is allowed. A person makes their own access change in the app.' },
   narrowing_contract_violation: { message: 'This tool refused these arguments because they would widen access.',

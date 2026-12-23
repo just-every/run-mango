@@ -38,8 +38,8 @@ Mango is your company's newsletter desk: the subscriber list with each reader's 
 You need no Business account and no mail set-up for this.
 
 1. Start Mango on your computer with the line under [Run it on your computer](#run-it-on-your-computer), and open the private `RER_OPEN` link it prints. You are the owner. For a copy you host, sign in there as the owner; `rer signin` in its checkout prints a sign-in link without mail.
-2. Open `/agents/keys` on that address, for example `http://127.0.0.1:8787/agents/keys`. Settings links to it under **Your own agent**.
-3. Name the agent, choose **Look only** or **Look and work**, and press **Make key**. The page shows the key once, with the exact line for Claude Code and the lines for Codex. Paste them there. Start a new session of the agent afterwards.
+2. A new copy opens on a form for your sender identity. You can leave it for later: open `/agents/keys` on that address, for example `http://127.0.0.1:8787/agents/keys`. The form links to it, and so does Settings under **Your own agent**.
+3. Name the agent, choose **Look only** or **Look and work**, and press **Make key**. A key works for 30 days unless you choose another time. The page shows the key once, with the exact line for Claude Code and the lines for Codex. Paste them there. The lines call the connection `mango`, so a second key in the same agent replaces the first; change that name to keep both. Start a new session of the agent afterwards.
 4. Ask the agent to call `mango.setup.status`. It says what is set up and what is missing.
 
 A copy on your computer answers only on that computer and only while it runs, so the agent has to run there too.

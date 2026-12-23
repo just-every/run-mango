@@ -3188,7 +3188,7 @@
           "mode": "100644"
         },
         "src/vendor/base/agent-door/answers.ts": {
-          "sha256": "5fbd9eebdc883733dbd4a2ccce2b01f40687d6c9713a9601d86752b5e70d56c8",
+          "sha256": "0c51ff4efaa3ac82008110d91beecc7dc682664ed5a0a1614650c7dc1de7e420",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/wire.ts": {
