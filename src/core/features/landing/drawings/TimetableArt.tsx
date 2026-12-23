@@ -7,7 +7,7 @@ import { sample } from './sample';
 
 const { title, zone, step, facts, actions } = sample.schedule;
 
-/** A campaign's schedule: one step at a time in the newsletter's zone, its queued letters and the pause and cancel buttons, the stamped letter it will send tucked behind. */
+/** A campaign's schedule: the zone its times are shown in, one step, its queued letters and the pause and cancel buttons, the stamped letter it will send tucked behind. */
 export function TimetableArt() {
   return (
     <Art label={copy.schedule.art} className="band-art timetable-art">

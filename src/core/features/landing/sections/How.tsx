@@ -6,7 +6,7 @@ import { BodyText } from '../../site/BodyText';
 import { SectionHead } from '../parts/SectionHead';
 
 const { how } = copy;
-const drawings: ReactNode[] = [<CollectArt />, <WriteArt />, <ApproveArt />, <ScheduleArt />, <DeliverArt />];
+const drawings: ReactNode[] = [<CollectArt />, <WriteArt />, <ScheduleArt />, <ApproveArt />, <DeliverArt />];
 
 /** How a letter leaves Mango: five numbered steps, each with a small decorative drawing, joined by pen arrows. */
 export function How() {

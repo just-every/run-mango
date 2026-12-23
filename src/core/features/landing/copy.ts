@@ -40,9 +40,9 @@ export const copy = {
     sub: 'Five calm steps, from the first signup to the delivery report.',
     steps: [
       { title: 'Collect', text: 'Readers join on your own signup page and, by default, confirm by email first.' },
-      { title: 'Write', text: 'Start from a template or a blank page, then preview it at desktop and phone widths.' },
-      { title: 'Approve', text: 'Someone on your team approves the saved version, and that version is the one that goes.' },
-      { title: 'Schedule', text: 'Pick the date and time in your newsletter’s time zone. The calendar shows the week or the month.' },
+      { title: 'Write', text: 'Start from a template or a blank page, choose who receives it, and preview it at desktop and phone widths.' },
+      { title: 'Schedule', text: 'Pick the date and time. The calendar shows what is planned for the week or the month.' },
+      { title: 'Approve', text: 'Someone on your team approves the saved version and its time together. That version is the one that goes.' },
       { title: 'Deliver', text: 'Once Mango is online, it hands each letter to your mail provider and records what the provider reports.' },
     ],
   },
@@ -52,7 +52,7 @@ export const copy = {
     features: [
       { icon: 'userPlus', title: "A signup page that's ready", text: 'Share the page or place the form on your own website. Insights counts views, signups and confirmations.' },
       { icon: 'consent', title: 'Consent on record', text: 'For every signup, Mango keeps when and how the reader agreed, and the exact words they agreed to.' },
-      { icon: 'upload', title: 'Bring the list you have', text: 'Import a CSV file, or an export from Mailchimp or Klaviyo. People who opted out stay opted out, whatever a later import says.' },
+      { icon: 'upload', title: 'Bring the list you have', text: 'Import a CSV file, or an export from Mailchimp or Klaviyo. You can undo an import, and people who opted out stay opted out.' },
       { icon: 'unsubscribe', title: 'Readers can always leave', text: 'Every newsletter carries an unsubscribe link. With SendGrid or Resend, a second link lets readers ask for fewer letters or pause for 30, 60 or 90 days.' },
     ] satisfies Feature[],
     art: 'A signup card with a ticked consent box and a Request confirmation button, the confirmation email it sends, and the consent evidence kept once the reader confirms.',
@@ -63,8 +63,8 @@ export const copy = {
     features: [
       { icon: 'send', title: 'Test it first', text: 'Send a test to yourself and your team before anyone approves.' },
       { icon: 'checks', title: 'Checks before approval', text: 'Mango blocks approval until the sender, postal address, unsubscribe link, other links and audience are in order.' },
-      { icon: 'recorded', title: 'Approval is recorded', text: 'Mango records who approved which version, and when. A connected AI agent can approve or schedule only as far as the owner allows.' },
-      { icon: 'lock', title: 'Locked once approved', text: 'An approved version can’t be changed. Until sending starts, you can edit a copy to replace it, and the copy needs its own approval.' },
+      { icon: 'recorded', title: 'Approval is recorded', text: 'Mango records who approved which version, and when. The owner can require a second person, and decides whether a connected AI agent may approve or schedule at all.' },
+      { icon: 'lock', title: 'Locked once approved', text: 'An approved version and its list of readers can’t be changed; anyone who unsubscribes is still left out. Until sending starts, you can edit a copy to replace it and approve that.' },
     ] satisfies Feature[],
     art: 'The same letter twice: a draft with a pencil beside it, and the approved version, locked, marked approved by Ana, carrying the mango stamp and an APPROVED postmark.',
   },
@@ -72,20 +72,20 @@ export const copy = {
     title: 'Send it when you mean to.',
     sub: 'Choose the date and time; Mango starts sending then.',
     features: [
-      { icon: 'clock', title: 'Your time zone, a steady pace', text: 'Times are in your newsletter’s time zone. Mango sends ten letters a minute until you raise the rate in its deployment settings, so allow time for a long list.' },
+      { icon: 'clock', title: 'Your time zone, a steady pace', text: 'You pick the time in your newsletter’s time zone. Mango sends ten letters a minute unless whoever installs it raises the limit; letters still waiting at your deadline are skipped.' },
       { icon: 'history', title: 'Every step in view', text: 'The calendar shows what is due. Each campaign’s schedule page shows the state of every step and what happened to its letters.' },
-      { icon: 'pause', title: 'Stop what can still stop', text: 'Pause a campaign and resume it later, or cancel what is still waiting. A letter already sent can’t be recalled.' },
+      { icon: 'pause', title: 'Stop what can still stop', text: 'Pause a campaign and resume it later, or cancel what is still waiting. Pausing doesn’t move the deadline, and a letter already sent can’t be recalled.' },
     ] satisfies Feature[],
-    art: 'A campaign schedule in London time: one step on 13 October 2026 at 9:00 am, marked scheduled, with 1,212 letters queued and buttons to pause or cancel, and a letter bearing the mango stamp tucked behind it.',
+    art: 'A campaign schedule with its times shown in London time: one step on 13 October 2026 at 9:00 am, marked scheduled, with 1,212 letters queued and buttons to pause or cancel, and a letter bearing the mango stamp tucked behind it.',
   },
   delivery: {
     title: 'Know what was delivered.',
     sub: 'Reports show what your mail provider confirmed.',
     features: [
-      { icon: 'delivered', title: 'Delivered means delivered', text: 'A letter counts as delivered only when SendGrid or Resend says so; until then it is accepted. You turn this reporting on when you connect the provider.' },
+      { icon: 'delivered', title: 'Delivered means delivered', text: 'A letter counts as delivered only when SendGrid or Resend reports it, once you connect that reporting. So far this is tested with replayed reports only, so compare your first send with your provider’s own count.' },
       { icon: 'bounce', title: 'Bounces and complaints handled', text: 'After a hard bounce or a spam complaint, Mango stops sending to that address.' },
       { icon: 'eye', title: 'Unknown stays unknown', text: 'If Mango can’t tell whether a letter went out, it says so and never sends it twice. Open counts and forecasts are labelled as estimates.' },
-      { icon: 'click', title: 'See what readers click', text: 'With click tracking on, Mango counts clicks and can test two or more subject lines on part of your list.' },
+      { icon: 'click', title: 'See what readers click', text: 'With click tracking on, Mango counts clicks without the known automatic scanners, and can test two or more subject lines on part of your list.' },
     ] satisfies Feature[],
     art: 'Delivery results: 2 accepted, 1,204 delivered, 6 bounced and 1 complaint, with a slip counting 402 human clicks from 318 people.',
   },
@@ -95,7 +95,7 @@ export const copy = {
     features: [
       { icon: 'account', title: 'Your readers, your data', text: 'Your readers, letters and history stay in your own database. Your mail provider sees only the letters it delivers and who they go to.' },
       { icon: 'download', title: 'Export any time', text: 'Owners and admins can download the audience as a CSV file, with its consent history.' },
-      { icon: 'team', title: 'Roles for your team', text: 'The owner gives each operator one of six roles, and approvals and cancellations record who made them.' },
+      { icon: 'team', title: 'Roles for your team', text: 'The owner gives each person on the team one of six roles, and approvals and cancellations record who made them.' },
       { icon: 'code', title: 'Yours to change', text: 'The source is MIT licensed: you, your developer or your coding agent can change it.' },
     ] satisfies Feature[],
     art: 'Your account, stamped with a mango, holding readers and consent, letters and results, and images, with a CSV sheet of readers, their email status and consent dates sliding out as an export.',
@@ -104,6 +104,6 @@ export const copy = {
     title: 'Write the first one today.',
     line: 'Set up Mango and send a newsletter people are glad to get.',
     // The run site's visitor has no Mango yet.
-    runLine: 'One line starts Mango on your computer. Put it online when you are ready to send.',
+    runLine: 'One line in a terminal starts Mango on your computer. Put it online when you are ready to send.',
   },
 } as const;
