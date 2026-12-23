@@ -44,6 +44,13 @@ export function frequencyHeldDetail({count, clearAt, unclear}: {count: number; c
   return (count ? ` ${count} ${tooRecent}. The contact limit clears for all of them after ${new Date(Math.ceil(clearAt / 60000) * 60000).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : '')
     + (unclear ? ` ${unclear} had an earlier email whose outcome is unknown. It counts as received here and is never sent again.` : '');
 }
+/** Approval freezes the list, so people held for a day today would miss a letter planned for next week. */
+export function frequencyLeftOutDetail({count, clearAt}: {count: number; clearAt: number}, firstSendAt: number) {
+  const clear = new Date(Math.ceil(clearAt / 60000) * 60000).toISOString().slice(0, 16).replace('T', ' ');
+  return `${count === 1 ? '1 person is' : `${count} people are`} left out only because they were ${tooRecent}. Approval freezes the list without them. `
+    + (clearAt < firstSendAt ? `To include them, approve after ${clear} UTC, when the contact limit has cleared for all of them.`
+      : `The contact limit clears for all of them after ${clear} UTC, which is after this send time.`);
+}
 /** The limit is measured when the campaign is checked, so moving the send time cannot clear it. */
 export function frequencyNextStep(detail: string) {
   if (detail.includes(tooRecent)) return 'Wait until the time shown, then check again. The limit is measured at each check, so choosing a later send time does not clear it.';
