@@ -18,15 +18,17 @@ A backup is two things kept together: the archive and the private settings. With
 
 1. Stop it: `rer dev --stop`.
 2. `rer export --output exports/2026-12-23.rer`
-3. Copy that file, `.dev.vars` and the output of `git rev-parse HEAD` to a private place off this computer.
+3. `git bundle create exports/source.bundle HEAD` keeps the source with the company's own commits, which the public repository does not have.
+4. Copy both files and `.dev.vars` to a private place off this computer.
 
 **Prove the copy.** Do this in a new folder and leave the running copy alone.
 
-1. Check out the same Mango version or a newer one into the new folder and run `rer install`.
+1. `git clone source.bundle NEWFOLDER` (or check out a newer Mango release) and run `rer install` in it.
 2. Copy the saved `.dev.vars` into it first. Make `exports/` there and copy the archive into it. Both files need mode 0600.
 3. `rer import --input exports/2026-12-23.rer --yes`. The folder must hold no data yet, so run this before `rer setup`.
 4. Export again: `rer export --output exports/check.rer`. The last line of both files carries a `contentHash`. The same hash means that every record and every file came back. This holds only on the same version, before `rer setup` and `rer dev`, and without `--journal`.
-5. To look at it, run `rer setup`, then `rer dev`.
+5. To look at it, run `rer setup --port 8899` (the saved settings name the port of the running copy), then `rer dev`. The first `rer dev` may download a browser. Where that is blocked, set `PLAYWRIGHT_BROWSERS_PATH` to a folder that has one.
+6. Stop it again with `rer dev --stop`. It holds the same waiting letters and the same private data, so never give a test copy a mail key.
 
 **Restore an older backup.** Everyone who was deleted or who unsubscribed after that day is in it as they were then. If any later backup exists, export the present copy first if it still runs, and give the latest one along:
 
@@ -50,7 +52,7 @@ Mango then deletes the same people again and keeps every later unsubscribe, stop
 ### Update
 
 1. **Read** `RELEASE.json` of the new version: `agentUpdateInstructions` names what the owner must decide first.
-2. **Settle** what waits for the owner at `/agents`. Letters that are scheduled can stay scheduled.
+2. **Settle** what waits for the owner at `/agents`. If the owner cannot be asked, leave it unanswered. You may have to ask again after the update. Letters that are scheduled can stay scheduled.
 3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). That copy is the way back.
 4. **Merge** the release into your checkout and install its tools:
 
@@ -64,11 +66,11 @@ Mango then deletes the same people again and keeps every later unsubscribe, stop
    Use the merge, not `git pull --ff-only`: setup saved the company's answers as a commit of your own, so the pull refuses.
 
 5. **Switch.** Local: `rer setup`, then `rer dev`. Hosted: `rer deploy --environment production`. Both apply the new migrations, each once. Never apply or skip one by hand.
-6. **Check** three things. `/health` answers `ok` with the new `version`. After some minutes its `schedule` says `observed` and `completed` (on a new Worker Cloudflare can take up to two hours to start it). The scheduled letters are still there with the same times.
+6. **Check** three things. `/health` answers `ok` with the new `version` (a local copy says `null`: read `package.json`). After some minutes its `schedule` says `observed` and `completed` (on a new Worker Cloudflare can take up to two hours to start it). The scheduled letters are still there with the same times.
 
 A deploy that stopped half way is finished by running the same command again from the same commit.
 
-**The way back.** Prefer a repaired forward update. Local: stop the updated copy and start the folder you copied in step 3. Everything done since the update is missing there, also deletions and unsubscribes, so tell the owner which. Do not restore the archive with an earlier release: some refuse their own archive (`schema_mismatch`) in an installation that was set up with company answers. The release this page came with restores it. Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.46](#recovery-for-v0546) first. Never deploy an old checkout.
+**The way back.** Prefer a repaired forward update. Local: stop the updated copy and start the folder you copied in step 3. Everything done since the update is missing there, also deletions and unsubscribes, so tell the owner which. Never run both: each holds the waiting letters. Do not restore the archive with an earlier release: some refuse their own archive (`schema_mismatch`) in an installation that was set up with company answers. The release this page came with restores it. Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.46](#recovery-for-v0546) first. Never deploy an old checkout.
 
 ### It stopped working
 
