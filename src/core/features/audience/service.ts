@@ -225,15 +225,19 @@ export function createAudienceService(
     let destination: string | undefined;
     try { destination = canonicalEmail(email); } catch { return undefined; }
     if (!destination) return undefined;
-    const [contact, address, optOuts] = await Promise.all([
-      repository.findContactByEmail(destination), repository.destinationStatus('email', destination),
-      repository.listDestinationOptOuts(await hashDestination(destination), 'email'),
-    ]);
-    const recorded = optOuts.find((row) => row.reason === 'operator-recorded-opt-out');
-    const statuses = [address?.channelStatus, contact?.email === destination ? contact.emailStatus : undefined];
-    const stands = recorded !== undefined && statuses.every((status) => !status || ['unsubscribed', 'suppressed'].includes(status))
-      && !await repository.hasConsentSince('email', destination, recorded.occurredAt);
-    return { destination, contactId: contact?.id, stands };
+    const recordedFor = async (spelling: string) => {
+      const [contact, address, optOuts] = await Promise.all([
+        repository.findContactByEmail(spelling), repository.destinationStatus('email', spelling),
+        repository.listDestinationOptOuts(await hashDestination(spelling), 'email'),
+      ]);
+      const recorded = optOuts.find((row) => row.reason === 'operator-recorded-opt-out');
+      const statuses = [address?.channelStatus, contact?.email === spelling ? contact.emailStatus : undefined];
+      return { contact, stands: recorded !== undefined && statuses.every((status) => !status || ['unsubscribed', 'suppressed'].includes(status))
+        && !await repository.hasConsentSince('email', spelling, recorded.occurredAt) };
+    };
+    // The stop stands when it holds for every spelling of the address.
+    const found = await Promise.all(domainSpellings(destination).map(recordedFor));
+    return { destination, contactId: found.find((row) => row.contact)?.contact?.id, stands: found.every((row) => row.stands) };
   }
 
   async function optOut(input: { contactId?: string; destination?: string; channel: Channel; reason: string; detail?: string; occurredAt: Date; stableId?: string }) {
