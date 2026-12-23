@@ -13,11 +13,17 @@ export function commerceContactPlanner(db:D1Database,salt:string|undefined,now:D
   const planned=new Map<string,string>();
   return async(input:ContactInput)=>{
     if(!salt)throw new Error('Commerce identity import requires the contact hash salt.');
-    const email=canonicalEmail(input.email),phone=canonicalPhone(input.phone);
+    const email=canonicalEmail(input.email);
+    let phone=canonicalPhone(input.phone);
     if(!email&&!phone)throw new Error('A contact requires an email address or E.164 phone number.');
     const emailOwner=email?await db.prepare('SELECT contact_id id FROM contact_email_addresses WHERE email=? UNION SELECT id FROM contacts WHERE email=?').bind(email,email).all<{id:string}>():null;
-    const phoneOwner=phone?await db.prepare('SELECT contact_id id FROM contact_phones WHERE phone_e164=?').bind(phone).first<{id:string}>():null;
-    const owners=new Set([...(emailOwner?.results.map(row=>row.id)??[]),phoneOwner?.id,email?planned.get(`email:${email}`):undefined,phone?planned.get(`phone:${phone}`):undefined].filter((id):id is string=>!!id));
+    let phoneOwner=phone?await db.prepare('SELECT contact_id id FROM contact_phones WHERE phone_e164=?').bind(phone).first<{id:string}>():null;
+    const byEmail=[...(emailOwner?.results.map(row=>row.id)??[]),email?planned.get(`email:${email}`):undefined].filter((id):id is string=>!!id);
+    const byPhone=phoneOwner?.id??(phone?planned.get(`phone:${phone}`):undefined);
+    // Two contacts share this customer until a person merges them. The email address decides, and the phone number
+    // stays where it is, so one such customer never holds up the rest of the store.
+    if(byEmail.length&&byPhone&&!byEmail.includes(byPhone)){phone=undefined;phoneOwner=null;}
+    const owners=new Set([...byEmail,phone?byPhone:undefined].filter((id):id is string=>!!id));
     if(owners.size>1)throw new Error('The supplied email and phone already identify different contacts; merge them before linking identities.');
     const id=owners.values().next().value??ulid(now.getTime());
     const existed=(emailOwner?.results.length??0)>0||!!phoneOwner;
