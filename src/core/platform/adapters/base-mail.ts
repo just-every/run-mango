@@ -32,7 +32,9 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
   });
   const provider = config.mailProvider;
   if (!provider) throw new Error('Mail provider is not configured.');
-  const deliver = async (message: Parameters<MailSender['send']>[0] & { messageKey?: string }): ReturnType<MailSender['send']> => {
+  const deliver = async ({ kind: _kind, ...message }: Parameters<MailSender['send']>[0] & { messageKey?: string; kind?: string }): ReturnType<MailSender['send']> => {
+    // Base labels a link somebody asked for. The mail module here does not know that label and would refuse the first try,
+    // which costs a second place in the send limit and a second record of one email.
     // Base owns the token, authorization and envelope. Accounting never changes or retries its transport.
     const policy=await boundPolicy(config.deliveryPolicies?.[provider],config.mailProviderApiKey);
     if(config.deliveryPolicies?.[provider]&&!policy)throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-policy-unavailable');
