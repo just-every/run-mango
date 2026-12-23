@@ -118,6 +118,10 @@ export function createAudienceImportRoutes(platform: Platform) {
     }
     catch(error){return context.json({error:'import_conflict',...importConflict(error,'start')},409);}
   });
+  routes.post('/audience/import-preview/:fingerprint/withdraw',async context=>{
+    const withdrawn=await service.withdraw(context.req.param('fingerprint'),await audienceImportContext(platform,context.get('operator').id,context.req.raw));
+    return withdrawn?context.json({withdrawn}):context.json({error:'import_started',detail:'This import has already started or was withdrawn, so there is nothing to withdraw. If it started, you can undo it under Imports.'},409);
+  });
   routes.get('/audience/imports',async context=>{
     const authority=await audienceImportContext(platform,context.get('operator').id,context.req.raw);
     const jobs=await Promise.all((await service.jobs()).map(job=>service.read(job.id,authority)));

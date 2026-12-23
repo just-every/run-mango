@@ -18,7 +18,7 @@ Up to 10 files, 10 MB in total, and 50,000 rows per review. Files must end in `.
 2. **Field mapping.** Map your columns to **Email** (required), **Email marketing status**, **First Name**, **Last Name**, **Occurred At** (the original opt-in time), **Capture Ip**, **Confirmed At** and **Confirmation Ip**. Mango suggests matching headers, ignoring case, spaces and underscores. It recognizes `email` or `email address`; `status`, `email_status`, `email marketing`, `marketing status` or `email marketing status`; first and last names; and the original `optin_time`, `optin_ip`, `confirm_time` and `confirm_ip` fields (or the corresponding Mango field names). Missing fields stay unmapped, and your explicit choices are retained. Record creation dates are never suggested as consent.
 3. **Consent evidence.** Fill in **Brand or legal sender**, **Disclosed frequency**, **Destination jurisdiction**, **Consent version** and **Original consent text**, and choose **Message category** from this installation’s drafts and consent records (`newsletter` is always available for the hosted signup form). To add a category, save it in a draft first. These details must describe what people actually saw when they opted in.
 4. Press **Preview import**. Nothing is imported yet. You see counts for created, updated, rejected, unsubscribed and suppressed rows, plus a row-by-row table with warnings.
-5. Press **Start import**.
+5. Press **Start import**. If you do not want it, press **Withdraw import** instead: this review is deleted and can no longer start, and nobody is imported.
 
 ## When your agent imports
 

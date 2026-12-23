@@ -54,7 +54,7 @@ export function AudienceImportPage() {
   const [preview, setPreview] = useState<ImportPreview>();
   const [previewIsCurrent, setPreviewIsCurrent] = useState(false);
   const [startedFingerprint, setStartedFingerprint] = useState<string>();
-  const [busy, setBusy] = useState<'preview' | 'start'>();
+  const [busy, setBusy] = useState<'preview' | 'start' | 'withdraw'>();
   const [busyJobId, setBusyJobId] = useState<string>();
   const [fileError, setFileError] = useState<string>();
   const [error, setError] = useState<string>();
@@ -231,6 +231,30 @@ export function AudienceImportPage() {
     }
   };
 
+  const withdrawImport = async () => {
+    const operation = preview && owner.acquire('csv');
+    if (!operation) return;
+    setBusy('withdraw');
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const response = await requestJson<ImportApiError>(`/api/audience/import-preview/${preview.fingerprint}/withdraw`, { method: 'POST' });
+      if (!ownsOperation(operation)) return;
+      if (response.status >= 300) {
+        setPreviewIsCurrent(false);
+        setError(requestError(response.data, 'The import could not be withdrawn. Refresh imports before trying again.'));
+        await jobsResource.reload();
+        return;
+      }
+      setPreview(undefined); setPreviewIsCurrent(false); setFiles([]); setMappings({}); setAttestations([]); setSourceExtras(undefined);
+      setNotice('Import withdrawn. Nobody was imported, and this review is deleted.');
+    } catch {
+      if (ownsOperation(operation)) setError('The withdrawal could not be confirmed. Refresh imports before trying again.');
+    } finally {
+      releaseOperation(operation);
+    }
+  };
+
   const writing = (job: ImportJob) => ['queued', 'applying'].includes(job.state) && !job.abandonedAt;
 
   const runJobAction = async (id: string, action: 'resume' | 'undo' | 'abandon') => {
@@ -334,9 +358,12 @@ export function AudienceImportPage() {
             <p>{!previewIsCurrent ? 'This preview is out of date. Refresh it before starting the import.' : startedFingerprint === preview.fingerprint ? 'Import started. Check the Imports list below for saved progress and actions.' : 'This is the reviewed preview. Check the Imports list below for saved progress.'}</p>
             {busyJobId ? <p role="status">An import is still running. Wait for it to finish or press Stop in Imports below before starting another.</p> : archive.busyId ? <p role="status">An archive import is still running. Wait for it to finish before starting another.</p> : null}
           </div>
+          <div className="audience-import-job__actions">
+          {startedFingerprint === preview.fingerprint ? null : <button className="danger-action--line" type="button" onClick={() => void withdrawImport()} disabled={Boolean(busy) || owner.busy || Boolean(busyJobId) || Boolean(archive.busy) || Boolean(archive.busyId)}>{busy === 'withdraw' ? 'Withdrawing…' : 'Withdraw import'}</button>}
           <button className="primary-action" type="button" onClick={() => void startImport()} disabled={!previewIsCurrent || startedFingerprint === preview.fingerprint || !preview.rows.length || Boolean(busy) || owner.busy || Boolean(busyJobId) || Boolean(archive.busy) || Boolean(archive.busyId)}>
             {busy === 'start' ? 'Starting…' : startedFingerprint === preview.fingerprint ? 'Import started' : 'Start import'}
           </button>
+          </div>
         </section>
       ) : null}
 

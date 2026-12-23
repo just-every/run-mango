@@ -95,6 +95,20 @@ export async function lastAnswers(page: Page, site: Installation, cookie: string
   await start('cara');
   expect(await status('cara')).toBe('subscribed');
 
+  // A reviewed import the owner does not want is withdrawn: what was kept of it goes, and it cannot start.
+  const kept = async (fingerprint: string) => (await site.rows(`SELECT (SELECT count(*) FROM audience_import_plans WHERE fingerprint='${fingerprint}')+(SELECT count(*) FROM audience_import_plan_chunks WHERE fingerprint='${fingerprint}')+(SELECT count(*) FROM audience_import_plan_contacts WHERE fingerprint='${fingerprint}') n`))[0].n;
+  const unwanted = (await choose('2027-01-15', 'eve')).fingerprint;
+  expect(await kept(unwanted)).toBeGreaterThan(0);
+  await page.getByRole('region', { name: 'Start reviewed import' }).screenshot({ path: test.info().outputPath('withdraw-import.png') });
+  await page.getByRole('button', { name: 'Withdraw import', exact: true }).click();
+  await expect(page.getByText('Import withdrawn. Nobody was imported, and this review is deleted.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Start reviewed import' })).toHaveCount(0);
+  expect(await kept(unwanted)).toBe(0);
+  const begin = (fingerprint: string) => site.call('/api/audience/imports', { method: 'POST', cookie, body: { fingerprint } }), withdraw = (fingerprint: string) => site.call(`/api/audience/import-preview/${fingerprint}/withdraw`, { method: 'POST', cookie });
+  await json(await begin(unwanted), 409);
+  await json(await withdraw(unwanted), 409);
+  expect(await site.rows(`SELECT actor_type FROM lifecycle_audit_entries WHERE action='import.withdrawn' AND entity_id='${unwanted}'`)).toEqual([{ actor_type: 'operator' }]);
+
   // Only the same list of the same tool in this Mango.
   const offered = async (name = exported('2027-02-01'), preset = 'beehiiv', from = { site, cookie }) =>
     (await json(await from.site.call(previewPath, { method: 'POST', cookie: from.cookie, body: { files: [{ name, preset, csv: listed('dora') }] } }), 200)).attestationSources[0].last;
@@ -110,4 +124,16 @@ export async function lastAnswers(page: Page, site: Installation, cookie: string
   expect((await offered()).at).toBe(last.created_at);
   await json(await site.call(`/api/audience/attestations/${last.id}/revoke`, { method: 'POST', cookie }), 200);
   expect(await offered()).toBeUndefined();
+
+  // Started and withdrawn at once, as one job and as a stream of pages: one of the two happens, whole.
+  for (const size of [1, 400]) {
+    const names = Array.from({ length: size }, (_, index) => `race-${size}-${index}`);
+    const { fingerprint } = await json(await site.call(previewPath, { method: 'POST', cookie, body: { files: [{ name: `race-${size}.csv`, preset: 'beehiiv', csv: listed(...names) }] } }), 200);
+    const [begun, taken] = await Promise.all([begin(fingerprint), withdraw(fingerprint)]);
+    expect([begun.status, taken.status].sort()).toEqual([200, 409]);
+    if (taken.status !== 200) continue;
+    expect(await kept(fingerprint)).toBe(0);
+    expect(await status(names[0])).toBeUndefined();
+    expect((await site.rows('SELECT count(*) n FROM ik_d1_staging'))[0].n).toBe(0);
+  }
 }

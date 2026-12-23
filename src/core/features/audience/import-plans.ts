@@ -1,6 +1,6 @@
 import type {AudiencePreviewBudget} from './import-query-budget';
 import {planFingerprint} from '@/vendor/base/import-kit/src/plan/index';
-import {canonicalJson,sha256} from '@/vendor/base/import-kit/src/d1/index';
+import {canonicalJson,sha256,type D1ImportContext} from '@/vendor/base/import-kit/src/d1/index';
 import type {AudienceSnapshot} from './import-types';
 import type {ImportPlan} from '@/vendor/base/import-kit/src/types';
 
@@ -16,6 +16,24 @@ export async function readAudiencePlan(db:D1Database,stored:StoredPlan):Promise<
  const plan=JSON.parse(content) as ImportPlan;
  if(plan.fingerprint!==stored.fingerprint||planFingerprint(plan)!==stored.fingerprint)throw new Error('Audience import plan fingerprint has changed.');
  return plan;
+}
+/** SQL: no import has begun from the plan with this fingerprint. */
+const unstarted="NOT EXISTS(SELECT 1 FROM ik_jobs WHERE operation_key=?1) AND NOT EXISTS(SELECT 1 FROM ik_d1_streams WHERE operation_key=?1)";
+const discard=(db:D1Database,fingerprint:string)=>['audience_import_plan_chunks','audience_import_plan_contacts','audience_import_plans'].map(table=>db.prepare(`DELETE FROM ${table} WHERE fingerprint=?1 AND ${unstarted}`).bind(fingerprint));
+/** A review nobody started that the audience has since outrun. */
+export const discardAudiencePlan=(db:D1Database,fingerprint:string)=>db.batch(discard(db,fingerprint));
+/** Takes a reviewed import back before it starts, with everything kept of its files. False when it began first, or
+ * is not this person's. A start that has not published its import yet finds the review gone and stops (mayStart). */
+export async function withdrawAudiencePlan(db:D1Database,fingerprint:string,principalId:string,record:D1PreparedStatement){
+ try{await db.batch([db.prepare(`SELECT json_extract('[]','$[mango_import_moved_on') WHERE NOT EXISTS(SELECT 1 FROM audience_import_plans WHERE fingerprint=?1 AND principal_id=?2 AND ${unstarted})`).bind(fingerprint,principalId),...discard(db,fingerprint),record]);return true;}
+ catch(error){if(error instanceof Error&&error.message.includes('$[mango_import_moved_on'))return false;throw error;}
+}
+/** An import is published only while its review is still held: a withdrawal at the same moment wins or loses whole. */
+export function mayStart(context:D1ImportContext,fingerprint:string):D1ImportContext{
+ return {...context,authorization:{...context.authorization,predicate:(action,destination)=>{
+  const allowed=context.authorization.predicate(action,destination);
+  return action==='create'?{sql:`(${allowed.sql}) AND EXISTS(SELECT 1 FROM audience_import_plans WHERE fingerprint=?)`,params:[...allowed.params??[],fingerprint]}:allowed;
+ }}};
 }
 export async function saveAudiencePlan(db:D1Database,plan:ImportPlan,principalId:string,sourceDigest:string,now:number,budget:AudiencePreviewBudget){
  const content=canonicalJson(plan),chunks:string[]=[];

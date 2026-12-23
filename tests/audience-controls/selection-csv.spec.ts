@@ -59,6 +59,24 @@ test('[CONT-010][CONT-014][CONT-022] selected CSV import preserves typed propert
       files:[{name:'legacy-selection.csv', csv:legacyCsv, preset:'csv-non-subscribed'}],
     });
     expect(legacy.warnings).toContain('Legacy selection list "interests" may use semicolons in option labels. Re-export it to import this property.');
+
+    // A review withdrawn after its start has read it, as one job and as a stream of pages: nothing of it is laid ready or published.
+    const db = destination.f.db, reviews = ['audience_import_plan_chunks', 'audience_import_plan_contacts', 'audience_import_plans'];
+    const count = async (sql: string) => (await db.prepare(`SELECT count(*) n FROM ${sql}`).first<{n:number}>())!.n;
+    const attestation = {typedSource:'', answers:{brand:'yes', category:'yes', frequency:'yes', jurisdiction:'yes', wording:'yes', notPurchased:'yes'}};
+    await db.prepare(`CREATE TRIGGER withdrawn_meanwhile AFTER INSERT ON consent_attestations BEGIN ${reviews.map(table => `DELETE FROM ${table};`).join(' ')} END`).run();
+    for (const size of [3, 300]) {
+      const name = `withdrawn-${size}.csv`, csv = ['email,status,subscribed_at', ...Array.from({length:size}, (_, index) => `withdrawn-${size}-${index}@example.test,active,2026-01-01T00:00:00.000Z`)].join('\n');
+      const input = {files:[{name, preset:'beehiiv', csv}], consent:{brandOrLegalSender:'Mango Garden', messageCategory:'newsletter', frequencyDisclosure:'Monthly', destinationJurisdiction:'AU', consentText:'Send me the letter.', consentVersion:'v1'}};
+      const [source] = (await destination.json('/api/audience/import-preview', input)).attestationSources;
+      const {fingerprint} = await destination.json('/api/audience/import-preview', {...input, attestations:[{...attestation, nonce:crypto.randomUUID(), sourceKey:source.sourceKey, typedSource:source.sourceName}]});
+      const started = await destination.call('/api/audience/imports', {fingerprint});
+      expect(started.status).toBe(409);
+      expect((await started.json() as {detail:string}).detail).toBe('This import was withdrawn before it started, so nobody was imported.');
+      expect(await count(`contacts WHERE email LIKE 'withdrawn-%'`)).toBe(0);
+      for (const table of ['ik_d1_staging', ...reviews]) expect(await count(table)).toBe(0);
+      expect(await count(`(SELECT id FROM ik_jobs WHERE operation_key='${fingerprint}' UNION ALL SELECT id FROM ik_d1_streams WHERE operation_key='${fingerprint}')`)).toBe(0);
+    }
   } finally {
     await destination.dispose();
   }

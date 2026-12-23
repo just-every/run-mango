@@ -20,12 +20,13 @@ import { localCookieName } from '@/vendor/base/operator-auth/http.mjs';
 import {audiencePreviewBudget} from './import-query-budget';
 import {audienceImportActor,sharedAudienceImport} from './import-authority';
 import {createAudienceStream,isAudienceStream,audienceStreamActions} from './import-stream';
-import {readAudiencePlan,saveAudiencePlan} from './import-plans';
+import {discardAudiencePlan,mayStart,readAudiencePlan,saveAudiencePlan,withdrawAudiencePlan} from './import-plans';
 import type {IncumbentFile} from '../move-in/incumbent-policy';
 import {readImportState} from './import-state';
 import {useHeldSpelling} from './import-address';
 import { Buffer } from 'node:buffer';
-import { canonicalJson, planD1Import, createD1ImportJob, applyD1ImportBatches, resumeD1Import, readD1ImportJob, type D1ImportContext } from '@/vendor/base/import-kit/src/d1/index';
+import { activityStatement } from '../auth/activity-record';
+import { cancelD1ImportStaging, canonicalJson, planD1Import, createD1ImportJob, applyD1ImportBatches, resumeD1Import, readD1ImportJob, type D1ImportContext } from '@/vendor/base/import-kit/src/d1/index';
 import type { SourceBundle, ImportPlan, TargetEffect, Json } from '@/vendor/base/import-kit/src/types';
 import { hashToken } from '@/vendor/base/operator-auth/crypto.mjs';
 import { sha256 } from '@/core/shared/ids';
@@ -239,10 +240,7 @@ export function createAudienceImportService(platform: Platform) {
         const used=users.results.length>0,reversed=used&&users.results.every(row=>['rolled_back','undone'].includes(row.state));
         if(reversed)await previewDb.prepare("UPDATE audience_import_plans SET source_digest=source_digest||':reversed:'||fingerprint WHERE fingerprint=?").bind(existing.fingerprint).run();
         else if(current||used){const rows=cached.entries.map(entry=>entry.source.payload as unknown as typeof normalized.rows[number]);return {...csvReview(cached),fingerprint:cached.fingerprint,counts:csvCounts(cached),columns:normalized.columns,rows:rows.map(({values,ledger,optOuts,...row})=>({...row,...(optOuts?{optOut:true}:{})})),warnings:rows.flatMap(row=>row.warnings)};}
-        else{
-          const unused="NOT EXISTS(SELECT 1 FROM ik_jobs WHERE operation_key=?) AND NOT EXISTS(SELECT 1 FROM ik_d1_streams WHERE operation_key=?)";
-          await previewDb.batch(['audience_import_plan_chunks','audience_import_plan_contacts','audience_import_plans'].map(table=>previewDb.prepare(`DELETE FROM ${table} WHERE fingerprint=? AND ${unused}`).bind(existing.fingerprint,existing.fingerprint,existing.fingerprint)));
-        }
+        else await discardAudiencePlan(previewDb,existing.fingerprint);
       }
       await saveAudiencePlan(previewDb,plan,context.authorization.principalId,sourceDigest,now,budget);
       const saved=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
@@ -253,14 +251,24 @@ export function createAudienceImportService(platform: Platform) {
       const row=await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=? AND principal_id=?').bind(fingerprint,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(!row) throw new Error('Review this import before applying it.');
       const plan=await readAudiencePlan(db,row);
+      context=mayStart(context,fingerprint);
       if(plan.entries.some(e=>(e.source.payload as unknown as {sourceAttestation?:unknown}).sourceAttestation)){if(!actor)throw new Error('Source attestation requires the applying operator.');await recordCsvAttestations(db,plan,actor.operator,actor.request,platform.config.local===true);}
       await applyStartRestrictions(db,platform.config.contactHashSalt,plan);
       // One job rereads its whole plan for every ten contacts, so its time grows with the square of
       // the file. A larger file is written as a stream of small pages; a job already begun stays one.
-      if(plan.entries.length>singleJobRows&&!await db.prepare('SELECT 1 FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?').bind(context.destination,context.authorization.principalId,fingerprint).first())return finish(await createAudienceStream(plan,context),context,plan);
+      const begun=<T>(start:Promise<T>)=>start.catch(async error=>{throw await db.prepare('SELECT 1 FROM audience_import_plans WHERE fingerprint=?').bind(fingerprint).first()?error:new Error('This import was withdrawn before it started, so nobody was imported.');});
+      if(plan.entries.length>singleJobRows&&!await db.prepare('SELECT 1 FROM ik_jobs WHERE destination=? AND principal_id=? AND operation_key=?').bind(context.destination,context.authorization.principalId,fingerprint).first())return finish(await begun(createAudienceStream(plan,context)),context,plan);
       const reviewed={...context,reviewedFingerprint:fingerprint,operationKey:fingerprint};
-      const job=await createD1ImportJob(plan,reviewed);
+      const job=await begun(createD1ImportJob(plan,reviewed));
       return finish(await applyD1ImportBatches(job,reviewed),context,plan);
+    },
+    /** The person who reviewed an import takes it back before it starts. */
+    async withdraw(fingerprint:string,context:D1ImportContext){
+      const principalId=context.authorization.principalId;
+      const done=await withdrawAudiencePlan(db,fingerprint,principalId,activityStatement(db,{key:crypto.randomUUID(),action:'import.withdrawn',entityType:'audience-import',entityId:fingerprint,actorId:principalId}));
+      // What a start that was cut off had laid ready goes too.
+      if(done)await cancelD1ImportStaging(fingerprint,context);
+      return done;
     },
     report:async(id:string,input:D1ImportContext)=>{
       const context=await sharedAudienceImport(id,input);
