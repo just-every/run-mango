@@ -161,7 +161,7 @@ export function createStoreService(repository: ReturnType<typeof createStoreRepo
       if (!proof || proof.mode!=='observations' || !proof.channel_id) return [{sourceType,reason:'source-not-synced',detail:'This observation source has no completed verified replay range.'}];
       const channels = (await repository.channelStatus()).filter(channel=>channel.id===proof.channel_id);
       if (!channels.length || channels.some(channel => channel.last_error || Number(channel.healthy_at) < Date.now()-3600000)) return [{sourceType,reason:'source-unavailable',detail:'Observation installation or channel health is unverified, failed or expired.'}];
-      if (channels.some(channel => from.getTime() < Number(channel.retention_start))) return [{sourceType,reason:'source-not-synced',detail:'The requested observation interval precedes coverage or contains a retention/privacy gap.'}];
+      if (channels.some(channel => from.getTime() < Math.max(Number(channel.coverage_start), Number(channel.evidence_start ?? 0)))) return [{sourceType,reason:'source-not-synced',detail:'The requested observation interval precedes coverage or contains events cleared before Mango read them.'}];
       return [];
     },
 

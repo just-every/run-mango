@@ -82,7 +82,8 @@ export function createShopifyAdapter(options:{storeUrl:URL;accessToken:string;we
     async synchronize(type,cursor,progress){
       if(type==='cart'||type==='browsing-event'){
         if(!log)throw new Error('Shopify observation channel is not configured.');
-        return log.read(type,cursor);
+        // Only a sync reports progress, and it reads on past a withdrawal: ingestion refuses that shopper's rows itself.
+        return log.read(type,cursor,!!progress);
       }
       if(!Object.hasOwn(querySpecs,type))throw new Error(`Shopify does not supply ${type}.`);
       await verifyAccess(progress);

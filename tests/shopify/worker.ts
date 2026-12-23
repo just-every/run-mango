@@ -32,6 +32,11 @@ export default {
     installNetworkEdge(env);
     const input=await envelope.json();
     if(input.url.includes('/test/erasure-race/'))return Response.json(await erasureRace(new URL(input.url).pathname.split('/').at(-1)!));
+    if(input.url.endsWith('/test/scheduled')){
+      // The production Cron entry, with its own completion promise awaited.
+      const work=[];await productionWorker.scheduled({cron:'* * * * *',scheduledTime:Date.now()},env,{waitUntil:promise=>work.push(promise),passThroughOnException(){}});
+      return Response.json((await Promise.allSettled(work)).map(result=>result.status==='rejected'?String(result.reason):result.status));
+    }
     env={...env,DB:raceDatabase(env.DB)};
     return productionWorker.fetch(new Request(input.url,{method:input.method,headers:input.headers,...(input.body!==undefined?{body:input.body}:{})}),env,context);
   },
