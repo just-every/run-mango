@@ -81,13 +81,26 @@ Look before you change anything. These four answers name nearly every cause:
 
 | What you see | Cause | Mend |
 | --- | --- | --- |
-| `/health` says `misconfigured` and names a setting. Or every page answers error 1101 and the log says `… is required` | The setting was lost in a deployment | Put the **saved** value back: `rer deploy --environment production --env-file FILE --set-secret NAME` |
+| `/health` says `misconfigured` and names a setting. Or every page answers error 1101 and the log says `… is required` | The setting is gone, after a deployment or a change in Cloudflare | Put the **saved** value back: `rer deploy --environment production --env-file FILE --set-secret NAME` |
 | The log says `no such table` or `no such column` | An update stopped before its migrations were done | Run the same `rer deploy` again from the same commit |
 | `/health` and the log look fine, no letter goes out, and `mail.missing` holds `provider_key` | The mail provider's key expired or was deleted | The owner makes a new key. Set it as `MAIL_PROVIDER_API_KEY` with `--set-secret`. A new key ends the sender check, so the owner then sends a new one in Settings → Sender identity and presses the button in that email. Until then letters wait. Mango tries again about every five minutes |
 | `schedule` is `overdue`, or still `not-observed` two hours after the first deployment | Cloudflare does not start the minute job | First settle the letters that are due (below). Then run `rer deploy` again from the same commit. It attaches the schedule |
 | `schedule` is observed with outcome `failed` | The minute job starts and fails | The log names the reason |
 
-**Never make a new `CONTACT_HASH_SALT`, `SESSION_SECRET` or `SESSION_SIGNING_KEY`** for an installation that has data. Mango recognises everyone who unsubscribed by the salt. With another one it would no longer know them. If the saved value is lost, stop and tell the owner.
+**Never make a new `CONTACT_HASH_SALT`, `SESSION_SECRET` or `SESSION_SIGNING_KEY`** for an installation that has data. Mango recognises everyone who unsubscribed by the salt. With another one it would no longer know them. If the saved value is lost, stop and tell the owner. To prove a saved salt, take the address (in small letters) of somebody who unsubscribed. The count is 1 or more with the right salt and 0 with a wrong one:
+
+```sh
+printf '%s' "$CONTACT_HASH_SALT:reader@example.com" | openssl dgst -sha256 -r
+npx wrangler d1 execute mango-production-db --remote --command "SELECT count(*) FROM surviving_opt_outs WHERE destination_hash='HASH'"
+```
+
+**See which letters wait.** This only reads, and works while the agent door is down:
+
+```sh
+npx wrangler d1 execute mango-production-db --remote --command "SELECT r.email_subject, datetime(s.scheduled_at/1000,'unixepoch') due_utc, datetime(s.send_by_at/1000,'unixepoch') send_by_utc, count(*) readers FROM recipient_steps p JOIN campaign_steps s ON s.id=p.step_id JOIN campaign_revisions r ON r.id=p.revision_id WHERE p.transport_disposition='queued' GROUP BY 1,2,3 ORDER BY 2"
+```
+
+**After the mend.** `/health` keeps the outcome of the last run until the next minute. Then compare `mango.newsletter.report` for each letter with the list above.
 
 **Letters while it was broken.** A letter that was due waits and goes out once when Mango works again, unless its send-by time has passed. Then it is never sent: once the minute job runs again the campaign reads `completed` with its messages skipped (`send-window-expired`) and none accepted. Tell the owner which letters nobody received. So before you mend something that stood still for hours or days, look which letters are due, and ask the owner whether each should still go. An owner can cancel one, or make a new one with a later time. Never send one again by hand. An email with an unclear outcome stays unclear and is not repeated.
 
