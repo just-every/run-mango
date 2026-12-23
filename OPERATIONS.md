@@ -51,7 +51,7 @@ Mango then deletes the same people again and keeps every later unsubscribe, stop
 
 1. **Read** `RELEASE.json` of the new version: `agentUpdateInstructions` names what the owner must decide first.
 2. **Settle** what waits for the owner at `/agents`. Letters that are scheduled can stay scheduled.
-3. **Back up** as above. Write down the version you leave.
+3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). That copy is the way back.
 4. **Merge** the release into your checkout and install its tools:
 
    ```sh
@@ -68,7 +68,7 @@ Mango then deletes the same people again and keeps every later unsubscribe, stop
 
 A deploy that stopped half way is finished by running the same command again from the same commit.
 
-**The way back.** Prefer a repaired forward update. Local: restore the backup from step 3 into a new folder with the old version. Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.46](#recovery-for-v0546) first. Never deploy an old checkout.
+**The way back.** Prefer a repaired forward update. Local: stop the updated copy and start the folder you copied in step 3. Everything done since the update is missing there, also deletions and unsubscribes, so tell the owner which. Do not restore the archive with an earlier release: some refuse their own archive (`schema_mismatch`) in an installation that was set up with company answers. The release this page came with restores it. Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.46](#recovery-for-v0546) first. Never deploy an old checkout.
 
 ### It stopped working
 
@@ -89,7 +89,7 @@ Look before you change anything. These four answers name nearly every cause:
 
 **Never make a new `CONTACT_HASH_SALT`, `SESSION_SECRET` or `SESSION_SIGNING_KEY`** for an installation that has data. Mango recognises everyone who unsubscribed by the salt. With another one it would no longer know them. If the saved value is lost, stop and tell the owner.
 
-**Letters while it was broken.** A letter that was due waits and goes out once when Mango works again, unless its send-by time has passed. Then it is not sent, and the campaign says so. So before you mend something that stood still for hours or days, look which letters are due, and ask the owner whether each should still go. An owner can cancel one, or make a new one with a later time. Never send one again by hand. An email with an unclear outcome stays unclear and is not repeated.
+**Letters while it was broken.** A letter that was due waits and goes out once when Mango works again, unless its send-by time has passed. Then it is never sent: once the minute job runs again the campaign reads `completed` with its messages skipped (`send-window-expired`) and none accepted. Tell the owner which letters nobody received. So before you mend something that stood still for hours or days, look which letters are due, and ask the owner whether each should still go. An owner can cancel one, or make a new one with a later time. Never send one again by hand. An email with an unclear outcome stays unclear and is not repeated.
 
 **Readers while it was broken.** An unsubscribe click or a sign-up that met an error was not recorded. Mail providers and readers may not try again. Tell the owner from when until when that was.
 
