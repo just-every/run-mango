@@ -931,8 +931,8 @@ over it retires by itself, and readers partway through get no more of it. The
 preview gives `lifetime_days` and `complete_for_signups_before`, the last moment
 to confirm and still get every email. Activate a new draft once it has retired. The
 scheduler looks for a first newsletter signup submitted and confirmed
-through `/subscribe` or a [managed newsletter signup page](#open-a-newsletter-signup-page)
-after activation. Publishing a page and activating a series require separate
+after activation through `/subscribe`, a [landing page the owner published](./signup-and-consent.md#signup-landing-pages)
+or a [managed newsletter signup page](#open-a-newsletter-signup-page). Publishing a page and activating a series require separate
 grants. If you manage both, compare `mango.forms.measure` with the flow
 report. Form counts include earlier signups. Closing the page stops new
 captures. Use the flow controls to stop existing paths.
