@@ -314,7 +314,9 @@ export function createAudienceService(
 
   async function recordPublicSignupRefusal(destination: string, reason: string, now = new Date(), channel: Channel = 'email') {
     const contact = channel === 'sms' ? await repository.findContactByPhone(destination) : await repository.findContactByEmail(canonicalEmail(destination) ?? '');
-    if (contact && (channel === 'sms' ? contact.smsStatus : contact.emailStatus)!=='subscribed') await recordHistory(contact.id,'resubscribe-refused',reason,now);
+    if (contact && (channel === 'sms' ? contact.smsStatus : contact.emailStatus)!=='subscribed') await recordHistory(contact.id,'resubscribe-refused',reason,now,
+      // Anybody can ask again and again for an address that is refused, so one entry stands for an hour of it.
+      `resubscribe-refused:${await sha256(JSON.stringify([contact.id,channel,reason,Math.floor(now.getTime()/3_600_000)]))}`);
   }
 
   // Public reconsent creates evidence without relaxing the existing channel state.
