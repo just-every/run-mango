@@ -27,7 +27,8 @@ you [import the audience yourself](#import-an-audience), but for the owner's ans
 Afterwards check the counts with `mango.audiences.list`, preview groups with
 `mango.segments.preview`, and read the old product's letters with `{"imported_only":true}` on
 `mango.newsletter.report`. Its `source_figures` are the old product's own numbers. Add `search`
-to find one letter.
+with words from its title or subject to find one letter. When exactly one matches, `body_html`
+holds its message, which you can check, bring up to date and pass to `mango.issues.draft`.
 
 ## Import an audience
 
