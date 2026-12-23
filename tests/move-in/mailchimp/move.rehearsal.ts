@@ -132,16 +132,17 @@ test('the next week: Thursday\'s letter goes out once, late opt-outs hold, and o
     expect(best.refused).toBe(false);
     await store.agent('mango.segments.preview', segment('Owed an answer', tagged('needs reply - T')), 'segments:read', value => ({ member_count: value.member_count }));
 
-    // Thursday's letter.
+    // Thursday's letter greets by first name, as Mailchimp did: the owner names the property once and it reads the imported column.
+    expect((await store.owner('/api/settings/properties', { key: 'first_name', label: 'First name', type: 'text' })).status).toBe(201);
     const inBrisbane = (at: number) => new Date(at + 36_000_000).toISOString().slice(0, 16), due = Math.ceil((Date.now() + 45_000) / 60_000) * 60_000;
-    const letter = await store.agent('mango.issues.draft', { subject: 'Quince time', preheader: 'And Christmas hours', body_html: '<p>Hello {{displayName | fallback: there}},</p><p>Quinces are in, {{first_name | fallback: friend}}.</p>', audience_id: 'newsletter', send_at: inBrisbane(due), idempotency_key: crypto.randomUUID() }, 'campaigns:write',
+    const letter = await store.agent('mango.issues.draft', { subject: 'Quince time', preheader: 'And Christmas hours', body_html: '<p>Hello {{first_name | fallback: there}},</p><p>Quinces are in, {{nickname | fallback: friend}}.</p>', audience_id: 'newsletter', send_at: inBrisbane(due), idempotency_key: crypto.randomUUID() }, 'campaigns:write',
       value => ({ ready: value.ready_to_schedule, blockers: value.checks?.blockers ?? value.blockers, eligible: value.audience?.eligible_count, exclusions: value.audience?.exclusions }));
     const review = (await store.agent('mango.issues.review', { campaign_id: letter.value.campaign_id }, 'campaigns:read', value => ({ ready: value.ready_to_schedule, audience: value.audience, blockers: value.blockers, advisories: value.advisories }))).value;
     // The newcomer had the welcome today, so the 24-hour limit leaves them out of this letter, and the review says so.
     expect(review.audience.eligible_count).toBe(readers.length);
     expect(JSON.stringify(review.advisories)).toContain('1 person is left out only because they were messaged too recently');
-    // Mailchimp's first name joins the saved name, so nobody has a first_name of their own.
-    expect(JSON.stringify(review.advisories)).toContain('No reader in this audience has a value for first_name,');
+    // Nobody defined this property, so every reader would get its fallback.
+    expect(JSON.stringify(review.advisories)).toContain('No reader in this audience has a value for nickname,');
     const scheduled = await store.agent('mango.issues.schedule', { campaign_id: review.campaign_id, revision_id: review.revision_id, saved_at: review.saved_at, audience_id: review.audience.id, review_digest: review.review_digest, idempotency_key: crypto.randomUUID() }, 'campaigns:send');
     expect(scheduled.refused).toBe(false);
     // One reader presses unsubscribe in an old Mailchimp letter after the export and after approval.
@@ -154,6 +155,8 @@ test('the next week: Thursday\'s letter goes out once, late opt-outs hold, and o
     expect(to).not.toContain(late);
     for (const person of company.everyone.filter(row => row.raffle || row.kind !== 'subscribed')) expect(to).not.toContain(person.email.toLowerCase());
     store.note('agent', 'copies counted at the provider', true, `${to.length} letters, ${new Set(to).size} people, nobody opted out`);
+    const given = new Map(readers.map(person => [person.email.toLowerCase(), String(person.row[1]) || 'there']));
+    for (const send of marketing('Quince time')) expect(send.body.content.find((part: any) => part.type === 'text/plain').value).toContain(`Hello ${given.get(send.to.toLowerCase())},`);
     // A sent letter can be read back, so a company can keep it or take it elsewhere.
     expect((await store.agent('mango.issues.review', { campaign_id: letter.value.campaign_id }, 'campaigns:read', value => value.message)).value.message).toMatchObject({ subject: 'Quince time', body_html: expect.stringContaining('Quinces are in') });
     // Nobody who came across is put into the new welcome: it holds the newcomer alone.
