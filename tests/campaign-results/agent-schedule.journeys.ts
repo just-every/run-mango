@@ -256,6 +256,14 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     await site.tick()
     expect(site.marketing()).toHaveLength(2)
 
+    // Where only the company's rule on inactive readers holds everybody back, the advice names that rule and who can change it.
+    const rule = (enabled: boolean) => site.api('/api/settings/audience-exclusions', 'PUT', { policy: { enabled, windowDays: enabled ? 20 : 365 } })
+    await rule(true)
+    const inactive = await site.draft()
+    expect(inactive).toMatchObject({ ready_to_approve: false, audience_exclusions: expect.arrayContaining([{ reason: 'dormant', count: 1 }]) })
+    expect(inactive.blockers.find(item => item.check === 'audience.eligible').next_step).toContain('switch off “Exclude dormant contacts by default” in Settings → Audience inactivity default')
+    await rule(false)
+
     // The owner's sender check ends before the next issue goes out. The agent and the person are told in time.
     await site.optOut('third@example.test')
     await site.signup('fourth@example.test')

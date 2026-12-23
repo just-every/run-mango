@@ -105,7 +105,9 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         if (senderChanged && ['message.email-configured-identity', 'message.email-sender', 'message.email-authentication'].includes(check.kind)) return 'This draft keeps the sender it was first saved with, which is no longer the one in Settings. '
           + 'Save the issue as a new draft without campaign_id, then discard this one.'
         if (check.kind === 'audience.eligible' && !frequencyNextStep(check.detail)) return 'Nobody in this audience can receive it yet. audience_exclusions says why readers were left out. '
-          + 'Share a published signup page and wait for readers to confirm, or choose another audience.'
+          + (exclusions?.some(item => item.reason === 'dormant') ? 'Dormant readers showed no click, order or new consent for longer than the company allows. If the owner wants to write to them all the same, '
+            + 'they switch off “Exclude dormant contacts by default” in Settings → Audience inactivity default; then save the issue as a new draft without campaign_id. Nobody who unsubscribed comes back by it. Otherwise share' : 'Share')
+          + ' a published signup page and wait for readers to confirm, or choose another audience.'
         return findingNextStep(check.kind, check.detail)
       }
       const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)
