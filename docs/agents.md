@@ -866,6 +866,9 @@ can remain. A later read cannot reconstruct what the manager knew then.
    `newsletters` have what they need in settings. Each `missing` entry gives what it stops and
    the request to put to the owner in `ask_owner`. `sender_check_unknown`
    means the provider or DNS could not be read, so check again before asking.
+   `provider_key` means the provider refused the key: the owner makes a new one.
+   `schedule` says when the minute job that sends everything last ran and how
+   it ended. Ready mail settings send nothing while that job stands still.
    `ready` and `configured` describe settings. They never prove delivery.
    `signup_pages` is `held` when they are complete but a published page of an
    agent is closed. `held_signup_pages` names each one with its `reason`

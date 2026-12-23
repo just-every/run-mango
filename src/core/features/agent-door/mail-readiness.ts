@@ -64,11 +64,12 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
     const inspection = await platform.mailer.inspectSender?.(configuredFrom(platform.config))
     inspected = { inspection }
     if (!inspection?.ready || !inspection.lease) {
-      // A provider or DNS read that failed is not evidence that anything is missing.
-      unknown = inspectionUnread(inspection)
-      missing.push({ needs: unknown ? 'sender_check_unknown' : 'sender_check', stops: ['newsletters'],
+      // A provider or DNS read that failed is not evidence that anything is missing. A refused key is an answer.
+      const refused = inspection?.reason === 'provider-access-denied'
+      unknown = !refused && inspectionUnread(inspection)
+      missing.push({ needs: refused ? 'provider_key' : unknown ? 'sender_check_unknown' : 'sender_check', stops: ['newsletters'],
         ask_owner: senderReasonText(inspection?.reason ?? 'verification-unavailable')
-          + (unknown ? '' : ' The owner clears this in Settings → Sender identity.') })
+          + (unknown || refused ? '' : ' The owner clears this in Settings → Sender identity.') })
     }
   }
   if (capabilities.configured && (await activeProviderHolds(platform.database, capabilities.provider ?? platform.config.mailProvider ?? 'resend', 'email', sender.fromEmail)).length) {

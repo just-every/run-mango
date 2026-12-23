@@ -1,5 +1,6 @@
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 import type { heldLandingPages } from '../audience/landing-pages/repository'
+import { schedulerObservation, type SchedulerObservation } from '../lifecycle/scheduler-observation.ts'
 import type { MailReadiness } from './mail-readiness'
 import type { websiteForm } from './signup-form'
 import type { zoneAnswer } from './time-zone'
@@ -20,12 +21,22 @@ const heldPages = (pages: Awaited<ReturnType<typeof heldLandingPages>>, agent: s
   form_id: page.id, slug: page.slug, title: page.title, reason: page.reason, says: why[page.reason], next: reopen(page.reason, page.agent === agent),
 }))
 
-export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadiness>, zone: ReturnType<typeof zoneAnswer>,
+/** The minute job that sends everything. Ready mail settings send nothing while it stands still. */
+const scheduleAnswer = ({ state, lastTickAt, outcome }: SchedulerObservation) => ({ state, last_run_at: lastTickAt, outcome,
+  says: state === 'not-observed' ? 'The minute job has never run here. Nothing is sent until it does.'
+    : state === 'overdue' ? `The minute job last ran at ${lastTickAt} and should run every minute. Nothing is sent while it stands still.`
+      : outcome === 'failed' ? `The minute job ran at ${lastTickAt} and failed. Letters that are due may be waiting. The Worker’s log has the cause.`
+        : outcome?.startsWith('blocked') ? `The minute job ran at ${lastTickAt} and held all sending (${outcome}).`
+          : `The minute job runs. It last started at ${lastTickAt}.`,
+  next: state === 'observed' && (outcome === 'completed' || outcome === 'running') ? null : 'Follow “It stopped working” in OPERATIONS.md.' })
+
+export const setupStatus =(mail: (senderSaved: boolean) => Promise<MailReadiness>, zone: ReturnType<typeof zoneAnswer>,
   closed: () => ReturnType<typeof heldLandingPages>, form: () => ReturnType<typeof websiteForm>) => defineTool({
   name: 'mango.setup.status',
   title: 'What is set up, and what mail still needs',
   description: 'Start here on a new installation. mail says whether signup pages, signup confirmations and newsletters have what they need in settings. It never shows that mail was sent or delivered. '
     + 'Each mail.missing entry names what is absent, what it stops and what to ask the owner for. '
+    + 'schedule says whether the minute job that sends everything is running. '
     + 'mail.sender_check says whether the sender check is in force, the exact moment it ends and how an owner renews it. Ask for the renewal before planning an issue past that moment. '
     + 'held_signup_pages lists published pages that visitors find closed right now, each with why and what brings it back. mail.signup_pages then reads held. '
     + 'before_first_signup is a decision to settle before sharing a signup page, or null. '
@@ -42,6 +53,7 @@ export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadines
       ownerClaimed: { type: 'boolean' },
       senderProfileSaved: { type: 'boolean' },
       mail: { type: 'object' },
+      schedule: { type: 'object' },
       held_signup_pages: { type: 'array', items: { type: 'object' } },
       newsletter_time_zone: { type: 'object' },
       website_form: {
@@ -60,7 +72,7 @@ export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadines
         additionalProperties: false,
       },
     },
-    required: ['ownerClaimed', 'senderProfileSaved', 'mail', 'held_signup_pages', 'newsletter_time_zone', 'website_form'],
+    required: ['ownerClaimed', 'senderProfileSaved', 'mail', 'schedule', 'held_signup_pages', 'newsletter_time_zone', 'website_form'],
     additionalProperties: false,
   },
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
@@ -70,12 +82,13 @@ export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadines
       EXISTS(SELECT 1 FROM sender_settings WHERE id='business') AS senderProfileSaved
     `).first<Record<string, number>>()
     const senderProfileSaved = state?.senderProfileSaved === 1
-    const [readiness, pages, website_form] = await Promise.all([mail(senderProfileSaved), closed(), form()])
+    const [readiness, pages, website_form, last] = await Promise.all([mail(senderProfileSaved), closed(), form(), schedulerObservation(db).read()])
     const held = heldPages(pages, agent.id)
     return { result: {
       ownerClaimed: state?.ownerClaimed === 1,
       senderProfileSaved,
       mail: held.length && readiness.signup_pages === 'ready' ? { ...readiness, signup_pages: 'held' } : readiness,
+      schedule: scheduleAnswer(last),
       held_signup_pages: held,
       newsletter_time_zone: zone,
       website_form,
