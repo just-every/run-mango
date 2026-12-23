@@ -165,7 +165,7 @@ export function createContactErasure(db:D1Database,salt:string,buckets:Record<st
         if(!columns.length)throw new Error(`Erasure declaration table missing: ${table.table}`);
         const selected=table.where?.(scope);
         const pageSize=table.table==='ik_jobs'?50:table.mode==='redact'?30:140;
-        const rows=(await db.prepare(`SELECT rowid AS _cursor,* FROM ${quote(table.table)} WHERE rowid>?${selected&&!table.literal?` AND (${selected.sql})`:''} ORDER BY rowid LIMIT ${pageSize}`).bind(job.cursor,...selected&&!table.literal?selected.params:[]).all<ErasureRow>()).results;
+        const rows=table.kept?[]:(await db.prepare(`SELECT rowid AS _cursor,* FROM ${quote(table.table)} WHERE rowid>?${selected&&!table.literal?` AND (${selected.sql})`:''} ORDER BY rowid LIMIT ${pageSize}`).bind(job.cursor,...selected&&!table.literal?selected.params:[]).all<ErasureRow>()).results;
         let matches:ErasureRow[],direct:Set<number>;
         if(table.literal){
           direct=new Set(selected?(await db.prepare(`SELECT rowid AS _cursor FROM ${quote(table.table)} WHERE rowid>? AND rowid<=? AND (${selected.sql})`).bind(job.cursor,rows.at(-1)?._cursor??job.cursor,...selected.params).all<{_cursor:number}>()).results.map(row=>row._cursor):[]);

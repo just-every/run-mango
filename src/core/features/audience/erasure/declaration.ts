@@ -3,7 +3,9 @@ import {recipientReasons} from '../public-resubscribe-policy';
 import type {ErasureScope} from './types';
 export type ErasureTable={table:string;where?:(s:ErasureScope)=>{sql:string;params:unknown[]};literal?:boolean;mode?:'audit'|'recipient'|'redact'|'contact-data'|'invalidate-campaign'|'invalidate-recipient';
   /** A restriction erasure keeps: the assignments that detach each selected row instead of deleting it. */
-  retain?:string};
+  retain?:string;
+  /** Why a table that names no contact is kept whole. Erasure steps past it without reading its rows. */
+  kept?:string};
 /** A restriction erasure keeps holds no free text (CONT-013): its reason or cause stays only when it is
  * one of Mango's own codes. The owner's integration door takes any reason, which can name the person,
  * so any other reason becomes this owner block, still a restriction no recipient can clear (CONT-027). */
@@ -145,8 +147,8 @@ export const contactErasureTables:ErasureTable[]=[
   {table:'customer_reasons',literal:true,mode:'redact'},
   // An agent's held or reviewed opt-out keeps the address it named.
   ...['agent_door_approvals','agent_door_reviews'].map(table=>({table,literal:true,mode:'redact' as const})),
-  // agent_door_standing_approvals is left out: a lasting yes names its owner and a kind of send, never a contact,
-  // and the table has no rowid to page by.
+  // This table also has no rowid to page by.
+  {table:'agent_door_standing_approvals',kept:'A lasting yes names its owner and a kind of send, never a contact.'},
   // A move names two addresses, and the other one can be this person's. The hashed stops in reader_stops stay.
   {table:'reader_address_changes',where:s=>({sql:'contact_id IN (SELECT value FROM json_each(?)) OR from_email IN (SELECT value FROM json_each(?)) OR to_email IN (SELECT value FROM json_each(?))',params:[JSON.stringify(s.ids),JSON.stringify(s.emails),JSON.stringify(s.emails)]})},
   // An import an agent prepared goes whole while its files still name the person. A finished one keeps
