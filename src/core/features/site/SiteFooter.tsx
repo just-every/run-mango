@@ -6,14 +6,15 @@ import { SiteLink } from './SiteLink';
 import { useRunSite } from './run-site';
 
 /**
- * The shared footer: the lockup, Docs and operator sign-in (the run site's Contract instead), never a link to a section of
- * the page being viewed, then the deployment owner's name and
- * one-line summary. The credit shows only while the owner keeps `showPoweredByCredit` on. The run site has no
- * sign-in, and it alone says whose product Mango is.
+ * The shared footer: the lockup, Docs and operator sign-in (the run site's Roadmap instead), never a link to a section of
+ * the page being viewed, then the deployment owner's name and one-line summary (the run site has no owner: it names
+ * Mango). The credit shows only while the owner keeps `showPoweredByCredit` on. The run site has no sign-in, and it
+ * alone says whose product Mango is.
  */
 export function SiteFooter() {
   const { footer } = siteCopy;
   const runSite = useRunSite();
+  const owner = runSite ? footer.runSite : { name: productConfig.organizationName, summary: productConfig.landingSummary };
   return (
     <footer className="site-footer">
       <div className="site-footer-row">
@@ -27,9 +28,9 @@ export function SiteFooter() {
       </div>
       <div className="site-footer-meta">
         <p className="site-footer-owner">
-          <strong>{productConfig.organizationName}</strong>
+          <strong>{owner.name}</strong>
           <span className="site-footer-dash"> — </span>
-          <span>{productConfig.landingSummary}</span>
+          <span>{owner.summary}</span>
         </p>
         {productConfig.showPoweredByCredit ? (
           <p className="site-footer-credit">{footer.poweredBy} {productConfig.productName} · <a href={creditUrl}>{footer.creditLabel}</a></p>

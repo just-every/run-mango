@@ -9,6 +9,9 @@ export const run: RunData = {
   clone: 'npx -y @runeditrun/rer dev just-every/run-mango',
   licence: 'MIT',
   docs: true,
-  paths: { product: 'mango' },
+  paths: {
+    product: 'mango',
+    requirementsExtra: 'To send email, put Mango online with your own Cloudflare account, web domain and SendGrid or Resend account; a copy on your computer sends none.',
+  },
   pricing: runPricing,
 };
