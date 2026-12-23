@@ -21,12 +21,13 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     if(environment.MANGO_RESTORE_MODE==='1') {await observations.finish(runId,'blocked-restore');return;}
     const services=await runtime(environment);
     // While the previous provider cannot be read, mail waits. The jobs below that send no campaign go on.
-    const unread=await (async()=>{await services.synchronizeIncumbent?.();})().then(()=>null,(error:unknown)=>({error}));
-    const outcome=unread?'failed':await runLifecycleCron(controller,services);
+    let failure=await (async()=>{await services.synchronizeIncumbent?.();})().then(()=>null,(error:unknown)=>({error}));
+    const outcome=failure?'failed':await runLifecycleCron(controller,services);
     if (outcome === 'completed') {
       const { platform } = services;
       const { recurrence } = createCampaignReuseService(platform);
-      await withErasureWriteFence(platform.database.$client, () => recurrence.prepareDue(controller.scheduledTime));
+      // A newsletter that cannot be drafted now, such as one whose product left the store, is tried again next minute.
+      failure=await withErasureWriteFence(platform.database.$client, () => recurrence.prepareDue(controller.scheduledTime)).then(()=>null,(error:unknown)=>({error}));
       await reconcileSegmentMembership(platform, new Date());
     }
     await withErasureWriteFence(environment.DB, () => expireAgentPlans(services.platform, controller.scheduledTime));
@@ -38,7 +39,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
     await withErasureWriteFence(environment.DB, async () => {
       if (!await pendingErasure(environment.DB)) await createReferralRewards(services.platform).deliverQueued();
     });
-    if(unread)throw unread.error;
+    if(failure)throw failure.error;
     await observations.finish(runId,outcome);
   } catch(error) {
     await observations.finish(runId,'failed');
