@@ -36,7 +36,7 @@ export function ImportConsentFields({ consent, categories, disabled, held = fals
       <label className="audience-import-consent-grid__wide">
         <span>Original consent text</span>
         <textarea rows={3} value={consent.consentText} onChange={(event) => onChange('consentText', event.currentTarget.value)} disabled={disabled} />
-        <small><BodyText text={`Enter the disclosure that was shown at the time of opt-in.${held ? ' If people saw different wordings, or you no longer have it, leave this empty. The statement below then says that the old tool holds the wording.' : ''}`} /></small>
+        <small><BodyText text={`Enter the disclosure that was shown at the time of opt-in.${held ? ' If people saw different wordings, enter each one and where it was shown. If only the old tool holds the wording, leave this empty. The statement below then says so.' : ''}`} /></small>
       </label>
     </div>
   );

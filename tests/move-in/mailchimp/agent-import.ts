@@ -49,6 +49,8 @@ export async function answerOnPage(page: Page, store: Store, planned: any) {
   await prepared.getByRole('button', { name: 'Save answers for your agent' }).click();
   await expect(prepared.getByRole('status')).toHaveText(/Your answers are saved(?!\. As they stand)/);
   const status = await prepared.getByRole('status').innerText();
+  // Nothing on the page asks for a second save once every answer is there.
+  if (!status.includes('creation time')) await expect(prepared).not.toContainText('Save your answers, then');
   store.note('owner', 'answers on the Import page, by hand', true, status);
   // The page keeps itself up to date; it leaves before the Worker does.
   await page.goto('about:blank');
