@@ -236,7 +236,13 @@ export function createAudienceRepository(database: Database) {
     },
 
     async lastQualifyingActivityFor(contactIds: string[], now: Date) {
-      const rows = await database.$client.prepare(`WITH ids AS MATERIALIZED (SELECT value id FROM json_each(?1))
+      const rows = await database.$client.prepare(`WITH ids AS MATERIALIZED (SELECT value id FROM json_each(?1)),
+        -- A paid order whose amount cannot be read has no commerce row. The plus keeps the search on these contacts' own
+        -- records. D1 joins at most five selects at once, so the two stand on their own.
+        purchases AS MATERIALIZED (SELECT contact_id, purchased_at at FROM commerce_orders WHERE contact_id IN (SELECT id FROM ids) AND qualifying=1 AND purchased_at<=?2
+          UNION ALL SELECT contact_id, unixepoch(json_extract(payload,'$.processedAt'))*1000 FROM source_records WHERE contact_id IN (SELECT id FROM ids) AND +source_type='order'
+            AND (json_extract(payload,'$.financialStatus')='UNKNOWN' OR (json_extract(payload,'$.financialStatus')='PAID' AND json_type(payload,'$.received')='null'))
+            AND unixepoch(json_extract(payload,'$.processedAt'))*1000<=?2)
         SELECT contact_id, MAX(at) at FROM (
         SELECT e.contact_id, CASE WHEN e.confirmed_at<=?2 THEN e.confirmed_at
           WHEN l.time_quality IN ('OPTIN_TIME','CONFIRM_TIME') AND a.revoked_at IS NULL AND l.evidence_at<=?2 THEN l.evidence_at END at
@@ -244,7 +250,7 @@ export function createAudienceRepository(database: Database) {
         UNION ALL SELECT contact_id, occurred_at FROM contact_history WHERE contact_id IN (SELECT id FROM ids) AND kind IN ('consent-captured','consent-confirmed','opt-out') AND occurred_at<=?2
         UNION ALL SELECT r.contact_id, c.occurred_at FROM link_click_facts c JOIN recipient_steps r ON r.id=c.recipient_step_id WHERE r.contact_id IN (SELECT id FROM ids) AND c.automated=0 AND c.occurred_at<=?2
         UNION ALL SELECT f.contact_id, f.occurred_at FROM imported_engagement_facts f JOIN move_in_archives a ON a.id=f.archive_id WHERE f.contact_id IN (SELECT id FROM ids) AND f.kind='click' AND f.occurred_at<=?2 AND a.state='applied'
-        UNION ALL SELECT contact_id, purchased_at FROM commerce_orders WHERE contact_id IN (SELECT id FROM ids) AND qualifying=1 AND purchased_at<=?2
+        UNION ALL SELECT contact_id, at FROM purchases
       ) WHERE at IS NOT NULL GROUP BY contact_id`).bind(JSON.stringify(contactIds),now.getTime()).all<{contact_id:string;at:number}>();
       return new Map(rows.results.map(row => [row.contact_id, new Date(row.at)]));
     },

@@ -129,12 +129,16 @@ test('[INT-002] WooCommerce owner connection syncs store facts and signed replay
     expect((await site.rows("SELECT * FROM source_sync_runs WHERE operation='webhook' AND state='failed'"))).toHaveLength(0);
     const plugin = await wooPluginJourney(site, page, cookie, webhookPath, connection.signingSecret);
     woo.state.order.date_paid_gmt = new Date(Date.now()-1800000).toISOString().replace('Z','');
-    // A paid order whose total cannot be read is still a purchase: no checkout reminder, and no amount instead of a zero.
-    Object.assign(woo.state.order, {total: '', date_modified_gmt: new Date().toISOString().replace('Z','')});
-    await json(await webhook({id: 31}, 'synthetic-mango-12'), 204);
-    await json(await plugin.send({...plugin.event, id: crypto.randomUUID(), checkoutId: crypto.randomUUID()}), 204);
-    expect(await site.count('woocommerce_flow_enrollments')).toBe(1);
-    expect(await site.count('commerce_orders')).toBe(0);
+    // A paid order whose total or refund cannot be read is still a purchase: no checkout reminder, and no amount instead of a zero.
+    for (const [delivery, total, refunded] of [['12', '', '18.50'], ['13', '48.00', '1.005']]) {
+      woo.state.refund.amount = refunded;
+      Object.assign(woo.state.order, {total, date_modified_gmt: new Date().toISOString().replace('Z','')});
+      await json(await webhook({id: 31}, 'synthetic-mango-' + delivery), 204);
+      await json(await plugin.send({...plugin.event, id: crypto.randomUUID(), checkoutId: crypto.randomUUID()}), 204);
+      expect(await site.count('woocommerce_flow_enrollments'), delivery).toBe(1);
+      expect(await site.count('commerce_orders')).toBe(0);
+    }
+    woo.state.refund.amount = '18.50';
     Object.assign(woo.state.order, {total: '48.00', date_modified_gmt: new Date().toISOString().replace('Z','')});
     await json(await webhook({id: 31}, 'synthetic-mango-8'), 204);
     expect(await site.rows('SELECT gross_amount_minor,qualifying FROM commerce_orders')).toEqual([{gross_amount_minor: 4800, qualifying: 1}]);
@@ -222,7 +226,7 @@ test('[INT-002] WooCommerce owner connection syncs store facts and signed replay
     expect((await site.call('/api/store/sync', {method: 'POST', cookie, body: {sourceType: 'order'}})).status).toBe(409);
     expect(await site.count('woocommerce_connection')).toBe(0);
     expect((await site.rows(`SELECT * FROM source_records WHERE provider='${provider}' AND source_type<>'cart'`))).toHaveLength(13);
-    expect((await site.rows(`SELECT * FROM source_records WHERE provider='${provider}' AND source_type='cart'`))).toHaveLength(7);
+    expect((await site.rows(`SELECT * FROM source_records WHERE provider='${provider}' AND source_type='cart'`))).toHaveLength(8);
     expect((await site.rows('SELECT state FROM woocommerce_flows'))).toEqual([{state: 'paused'}]);
     await wooBrowserConsent(page);
     expect(woo.state.authorizations.every(value => value === 'Basic ' + Buffer.from(connection.key + ':' + connection.secret).toString('base64'))).toBe(true);

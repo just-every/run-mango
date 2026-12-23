@@ -64,8 +64,10 @@ export async function enrollWooFlows(platform: Platform, connection: WooConnecti
       AND EXISTS(SELECT 1 FROM woocommerce_flows WHERE id=? AND state='live' AND activated_at<=?)
       AND NOT EXISTS(SELECT 1 FROM commerce_orders o WHERE o.contact_id=c.id AND o.qualifying=1 AND o.purchased_at>=?)
       -- A paid order whose amount cannot be read has no row there, and the checkout was still completed.
-      AND NOT EXISTS(SELECT 1 FROM source_records o WHERE o.contact_id=c.id AND o.source_type='order'
-        AND json_extract(o.payload,'$.financialStatus') IN ('PAID','UNKNOWN') AND json_type(o.payload,'$.received')='null' AND json_extract(o.payload,'$.processedAt')>=?)`;
+      -- The plus keeps the search on this contact's own records.
+      AND NOT EXISTS(SELECT 1 FROM source_records o WHERE o.contact_id=c.id AND +o.source_type='order'
+        AND (json_extract(o.payload,'$.financialStatus')='UNKNOWN' OR (json_extract(o.payload,'$.financialStatus')='PAID' AND json_type(o.payload,'$.received')='null'))
+        AND json_extract(o.payload,'$.processedAt')>=?)`;
     const bindings = ['woocommerce:' + connection.id, sourceId, event.id, contact.email, now, destinationHash, connection.id, connection.generation, flow.id, Date.parse(event.occurredAt), Date.parse(event.checkoutStartedAt!), new Date(event.checkoutStartedAt!).toISOString()];
     await db.batch([
       db.prepare(`INSERT INTO woocommerce_flow_enrollments(id,revision_id,event_id,contact_id,source_record_id,current_node,state,occurred_at)
