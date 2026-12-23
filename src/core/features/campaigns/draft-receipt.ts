@@ -10,6 +10,8 @@ export type AgentSave = {
   batch: NativeBatch;
   segment?: { id: string; revision: string; handoverId: string };
   id: string; operationId: string; agentId: string; agent: string; audienceId?: string;
+  /** When a person last saved the draft this save replaces. A request made before that must not replace it later. */
+  personSavedAt?: number | null;
 };
 type Proposal = typeof campaignRevisions.$inferInsert;
 type Step = DraftStep | typeof campaignSteps.$inferSelect;
@@ -38,6 +40,7 @@ const activity = sqliteTable('lifecycle_audit_entries', {
 export async function receiptInsert(db: Database, save: AgentSave, revision: Proposal, steps: Step[], pending: string | null, edit = false) {
   const at = revision.updatedAt.getTime();
   const detail = JSON.stringify({ agent: save.agent, for: revision.lastEditorOperatorId, subject: revision.emailSubject, segment: save.segment,
+    person_saved_at: save.personSavedAt ?? undefined,
     proposal: { version: 1, revision: revision.id, digest: await fingerprint(revision, steps, pending) } });
   const guard = edit ? sql`WHERE changes() = 1` : sql``;
   return { statement: db.insert(activity).select(sql`

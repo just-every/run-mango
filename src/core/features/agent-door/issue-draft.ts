@@ -59,13 +59,18 @@ async function bodySaved<T>(save: Promise<T>) {
   }
 }
 
-/** A yes to a waiting change must not overwrite what a person wrote into the draft meanwhile. An agent's save leaves a receipt at its time. */
-async function editedByPersonSince(ctx: ToolContext, campaignId: string, savedAt: number) {
-  if (!ctx.approvers.length) return false
-  const row = await ctx.db.prepare(`SELECT (SELECT at FROM agent_door_audit WHERE id=?) asked, EXISTS(SELECT 1 FROM lifecycle_audit_entries
-    WHERE entity_type='campaign' AND entity_id=? AND action='agent.draft-prepared' AND occurred_at=?) agent`)
-    .bind(ctx.operationId, campaignId, savedAt).first<{ asked: string | null; agent: number }>()
-  return !row?.agent && savedAt > Date.parse(row?.asked ?? '')
+/** When a person last saved the draft. An agent's save leaves a receipt at its time, which carries the person's save before it. */
+async function lastPersonSave(ctx: ToolContext, campaignId: string, savedAt: number) {
+  const receipt = await ctx.db.prepare(`SELECT json_extract(detail_json,'$.person_saved_at') person FROM lifecycle_audit_entries
+    WHERE entity_type='campaign' AND entity_id=? AND action='agent.draft-prepared' AND occurred_at=? ORDER BY person DESC LIMIT 1`)
+    .bind(campaignId, savedAt).first<{ person: number | null }>()
+  return receipt ? receipt.person : savedAt
+}
+/** A yes to a waiting change must not overwrite what a person wrote into the draft meanwhile. */
+async function askedBefore(ctx: ToolContext, personSavedAt: number | null) {
+  if (!ctx.approvers.length || personSavedAt === null) return false
+  const row = await ctx.db.prepare('SELECT at FROM agent_door_audit WHERE id=?').bind(ctx.operationId).first<{ at: string }>()
+  return personSavedAt > Date.parse(row?.at ?? '')
 }
 
 /** Write this week's issue as a draft on the owner's desk; it never approves, schedules or sends. */
@@ -145,14 +150,15 @@ export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
       if (typeof args.campaign_id === 'string') {
         const editable = await work.services.campaignService.campaignDetail(args.campaign_id, true)
         if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No editable draft matches this campaign_id. Check its history with the owner.')
-        if (await editedByPersonSince(ctx, args.campaign_id, editable.revision.updatedAt.getTime()))
+        const personSavedAt = await lastPersonSave(ctx, args.campaign_id, editable.revision.updatedAt.getTime())
+        if (await askedBefore(ctx, personSavedAt))
           throw refused('campaign_id', 'Somebody edited this draft after you asked, so nothing was replaced. Read it with mango.issues.review and ask again.')
         if (args.handover_id && editable.revision.messageCategory !== 'newsletter') throw refused('campaign_id', 'Choose a private newsletter draft.')
         if (audience && !cohort && editable.revision.draftAudienceId?.startsWith('signup:')) draft.messageCategory = 'newsletter'
         // Delivery refuses a sender other than the one in Settings, so a draft written before it was saved takes it here.
         const { physicalAddress, ...sender } = work.authoring.sender()
         const saved = await bodySaved(work.services.campaignService.updateDraft(editable.revision.id,
-          { ...draft, ...(draft.emailBody !== undefined && physicalAddress ? { ...sender, physicalAddress } : {}) }, true, ctx.person.id, { ...save, expectedAt: editable.revision.updatedAt.getTime() }))
+          { ...draft, ...(draft.emailBody !== undefined && physicalAddress ? { ...sender, physicalAddress } : {}) }, true, ctx.person.id, { ...save, personSavedAt, expectedAt: editable.revision.updatedAt.getTime() }))
         if (saved.kind !== 'written') throw refused('campaign_id', saved.kind === 'stale_revision' ? 'The draft changed while saving. Check the current draft and its receipts with mango.issues.review.' : 'This draft can no longer be changed here; the owner can open it.')
         campaignId = args.campaign_id
       } else campaignId = (await bodySaved(work.authoring.create(draft, ctx.person.id, save))).campaignId
