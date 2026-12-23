@@ -55,8 +55,9 @@ export function createRestrictionSync(platform:Platform,audience:ReturnType<type
     const seen=keys(await known('SELECT id AS key FROM incumbent_restriction_receipts WHERE id IN (SELECT value FROM json_each(?))',members.flatMap(member=>member.eventId||[])));
     const optedOut=keys(await known("SELECT destination_hash AS key FROM surviving_opt_outs WHERE channel='email' AND destination_hash IN (SELECT value FROM json_each(?))",hashes));
     const suppressed=keys(await known("SELECT destination_hash AS key FROM contact_suppressions WHERE channel='email' AND destination_hash IN (SELECT value FROM json_each(?))",hashes));
-    const statuses=new Map((await known(contactStatuses,members.map(member=>member.destination))).map(row=>[row.key,row.status]));
-    const held=(member:typeof members[number])=>['unsubscribed','suppressed'].includes(statuses.get(member.destination)??'unsubscribed');
+    const statuses=new Map((await known(contactStatuses,members.flatMap(member=>domainSpellings(member.destination)))).map(row=>[row.key,row.status]));
+    // Mango can hold the member under the other spelling of an accented domain, and a stop holds only once every spelling has it.
+    const held=(member:typeof members[number])=>domainSpellings(member.destination).every(spelling=>['unsubscribed','suppressed'].includes(statuses.get(spelling)??'unsubscribed'));
     // Hash-only replay custody prevents an unchanged old snapshot from
     // undoing a recipient's later confirmed resubscribe. It holds no address.
     const receipt=(rows:typeof members)=>db.prepare(`INSERT INTO incumbent_restriction_receipts(id,connection_id,occurred_at)
