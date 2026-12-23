@@ -118,7 +118,7 @@ export function SettingsOperators({ current }: { current: SettingsOperator }) {
       </ul>
       {removing ? <div className="settings-removal notice-warning" role="group" aria-labelledby="remove-operator-title">
         <h3 id="remove-operator-title">Remove {removing.email}?</h3>
-        <p>{removing.id === current.id ? 'You will lose access and be signed out immediately.' : removing.status === 'invited' ? 'Their pending invitation and confirmation links will be cancelled.' : 'Their access and active sessions will be revoked.'} Campaign and approval history will be preserved.</p>
+        <p>{removing.id === current.id ? 'You will lose access and be signed out immediately.' : removing.status === 'invited' ? 'Their pending invitation and confirmation links will be cancelled.' : 'Their access and active sessions will be revoked.'} Campaign and approval history will be preserved.{removing.status !== 'invited' && ['owner', 'admin', 'manager'].includes(removing.role) ? ' Integration credentials they created or saw keep working. Revoke any they could still use under Integration credentials.' : ''}</p>
         <div className="settings-actions">
           <button className="secondary-action" disabled={pending} onClick={() => setRemoving(undefined)}>Keep operator</button>
           <button className="danger-action" disabled={pending} onClick={() => void removeOperator()}>{pending ? 'Removing…' : 'Confirm removal'}</button>

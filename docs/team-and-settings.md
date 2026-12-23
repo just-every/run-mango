@@ -31,7 +31,7 @@ An Owner or Admin uses **Operators** in Settings: enter the person's address in 
 
 ## Remove an operator
 
-Press **Remove** next to a name, then **Confirm removal**. Removal revokes that person's active sessions, and the campaigns, approvals and other history attributed to them are preserved. Removing someone with a pending invitation cancels the invitation, and its links stop working. If you remove yourself, you are signed out immediately.
+Press **Remove** next to a name, then **Confirm removal**. Removal revokes that person's active sessions, and the campaigns, approvals and other history attributed to them are preserved. Integration credentials belong to the connected application, so one that person created keeps working: revoke any they could still use under **Integration credentials**. Removing someone with a pending invitation cancels the invitation, and its links stop working. If you remove yourself, you are signed out immediately.
 
 Two protections apply:
 
