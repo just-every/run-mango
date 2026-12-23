@@ -78,7 +78,7 @@ Mailchimp's [account export](https://mailchimp.com/help/export-back-up-data/) pu
 
 ### Request the export
 
-In Mailchimp, open your profile, then **Account → Settings → Manage my data**. Tick the data you want, choose a time frame and press **Export Data**. Mailchimp allows one export every 24 hours and emails you when the ZIP is ready to download from the same page. Do not unzip it.
+In Mailchimp, open your profile, then **Account → Settings → Manage my data**. Tick the data you want, choose a time frame and press **Export Data**. Mailchimp allows one export every 24 hours and emails you when the ZIP is ready to download from the same page. Mango reads the ZIP itself, so upload a ZIP and not the loose files. To leave a folder out, delete it from a copy of the ZIP and keep the original.
 
 ### What the export holds and what Mango does with it
 
