@@ -65,14 +65,16 @@ async function shownLines(ctx: ToolContext, start: string) {
 export const cardLines = async (ctx: ToolContext, start: string, line: string | null) =>
   await shownLines(ctx, start) ?? (line === null ? [] : [start + showMarks(line)])
 
-/** An email's text on the card, with products from the shop in words: their names and prices are read when the page
- * opens and are not part of what a yes binds. A request held with the raw text repeats it, so its yes still counts. */
-export async function cardWords(ctx: ToolContext, text: string) {
-  const words = catalogInWords(text)
-  if (words === text) return text
-  const held = await ctx.db.prepare(`SELECT 1 FROM agent_door_approvals WHERE json_extract(saved,'$.decision_id')=? AND json_extract(saved,'$.summary.text')=?`)
-    .bind(ctx.operationId, text).first()
-  return held ? text : words
+/** A card in the words it was shown with, when a request held before marks were named or products from the shop were put
+ * in words differs from it in nothing else. So its yes still counts. */
+export async function asShown<T extends { text?: string; items: string[] }>(ctx: ToolContext, card: T): Promise<T> {
+  const saved = await ctx.db.prepare(`SELECT json_object('text',json_extract(saved,'$.summary.text'),'items',json(json_extract(saved,'$.summary.items'))) card
+    FROM agent_door_approvals WHERE json_extract(saved,'$.decision_id')=?`).bind(ctx.operationId).first<{ card: string }>()
+  if (!saved) return card
+  const shown = JSON.parse(saved.card) as { text: string | null; items: string[] | null }
+  const marked = shown.text === null ? null : showMarks(shown.text)
+  return { ...card, ...(marked !== null && [marked, catalogInWords(marked)].includes(card.text ?? '') ? { text: shown.text } : {}),
+    items: card.items.map((line, i) => shown.items?.[i] !== undefined && showMarks(shown.items[i]) === line ? shown.items[i] : line) }
 }
 
 /** The line a person reads where they press yes. It stays true after a renewal. What they were shown must

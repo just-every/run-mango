@@ -10,7 +10,7 @@ import { execution } from './issue-schedule'
 import { changed, digest, flowKind, outputSchema, planFor, proposed, redact, revision, target, welcomeClasses } from './welcome-tools'
 import type { NewsletterDesk } from './newsletter-desk'
 import { cardHidden, cardHover, cardPictures, cardText, messageText, showMarks } from './card-text'
-import { cardLines, cardWarning, flowWarning, heldNote, senderBlocked, type HeldNote } from './sender-check'
+import { asShown, cardLines, cardWarning, flowWarning, heldNote, senderBlocked, type HeldNote } from './sender-check'
 
 const version = {type:'integer',minimum:0}
 const activation = {...proposed,version,review_digest:digest}
@@ -50,7 +50,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
       hold(heldNote(await desk().senderCheck(),plan.endsAt))
       return welcomeClasses(plan)
     },
-    summary:async (args,ctx)=>({
+    summary:async (args,ctx)=>asShown(ctx,{
       target:{id:plan.review.revision_id,name:(args.version?'Resume ':'Activate ')+('key' in plan?'customer flow':'welcome')},
       recipients:[`Up to ${plan.review.max_contacts} ${'key' in plan?'customers':'new confirmed subscribers'}`],
       // Every email of the flow, as its reader gets it. The review digest binds them.
