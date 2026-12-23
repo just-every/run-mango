@@ -9,5 +9,6 @@ export const siteCopy = {
     signIn: 'Operator sign-in',
     poweredBy: 'Powered by',
     creditLabel: 'runeditrun.com',
+    partOf: 'Part of JustEvery',
   },
 } as const;

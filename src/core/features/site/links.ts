@@ -16,4 +16,5 @@ export const sitePaths = {
 } as const satisfies Record<string, SiteTarget>;
 
 export const creditUrl = 'https://runeditrun.com';
+export const partOfUrl = 'https://justevery.com/mango/';
 export const sourceUrl = 'https://github.com/just-every/run-mango';

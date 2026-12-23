@@ -92,6 +92,8 @@ test.describe('public documentation', () => {
       expect((await page.goto(missing))!.status(), missing).toBe(404);
       await expect(page.getByRole('banner')).toBeVisible();
       await expect(page.getByRole('contentinfo')).toBeVisible();
+      // Whose product Mango is stands on the product site alone, never in a company's own installation.
+      await expect(page.getByText('JustEvery')).toHaveCount(0);
       await expect(page.locator('h1')).toHaveCount(1);
       await expect(page.locator('main a[href="/docs"]')).toHaveCount(1);
       await expect(page.locator('main a[href="/"]')).toHaveCount(1);
