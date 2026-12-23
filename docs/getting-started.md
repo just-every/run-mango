@@ -70,7 +70,7 @@ writeFileSync('.rer/hosted.env', Object.entries(values).map(([name, value]) => `
 NODE
 ```
 
-Fill it privately with your account credentials, owner email and mail settings; choose `MANGO_DEPLOY_ENV` for this installation. Link hosts default to your app’s own host; change them later in Mango Settings, or optionally initialize them with `MANGO_ALLOWED_LINK_HOSTS`. Keep the independent generated session, setup and contact keys with your backups. Mango never reads Wrangler credential files.
+Fill it privately with your account credentials, owner email and mail settings; choose `MANGO_DEPLOY_ENV` for this installation. Link hosts default to your app’s own host; change them later in Mango Settings, or optionally initialize them with `MANGO_ALLOWED_LINK_HOSTS`. Keep the independent generated session, setup and contact keys with your backups. Generate them for a new installation only: with another `CONTACT_HASH_SALT`, Mango no longer recognises the people who unsubscribed. Mango never reads Wrangler credential files.
 
 Product settings, including `MAIL_PROVIDER`, app version, timing and rate limits, live in `deploy.json` `vars`. Change those settings there and deploy the change.
 
@@ -98,14 +98,17 @@ rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
 
 ### Update the same installation
 
-Keep your private inputs, deployment receipt and data backups. Load `.rer/hosted.env` as above, then run:
+Back up first, then follow [Update](https://github.com/just-every/run-mango/blob/main/OPERATIONS.md#update), which has the steps in order, the checks and the way back. Keep your private inputs and deployment receipt, and load `.rer/hosted.env` as above. In short, with `vX.Y.Z` as the new release:
 
 ```bash
-git pull --ff-only
+git fetch https://github.com/just-every/run-mango.git refs/tags/vX.Y.Z
+git merge FETCH_HEAD
 rer install
 rer build
 rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
 ```
+
+`git pull --ff-only` refuses once setup has saved your company's answers as a commit. Use the merge.
 
 After upgrading from 0.1.0, run `rer build` before making a fresh export. Add each website that embeds your signup form under Audience → Allowed embed origins: migration 0057 blocks existing iframes until allowed.
 

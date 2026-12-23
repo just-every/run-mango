@@ -242,11 +242,8 @@ needed; deploy refuses uncommitted tracked changes.
 provider request. The default environment is `production`; select another with
 `--environment NAME`. The checkout's pinned rer claims the first hosted owner after the
 health check and removes the one-time setup token. Repeated deployments retain
-the existing owner. Preserve your private inputs, receipt, backups and local
-customizations when updating: run `git pull --ff-only`, then
-`rer deploy --environment NAME` for the same environment with the same private
-inputs loaded. rer installs locked dependencies; no separate owner claim or
-manual dependency installation is required. Local validation does not establish provider acceptance,
+the existing owner. To back up, restore, update or mend an installation, follow
+[Keep Mango running](OPERATIONS.md#keep-mango-running). Local validation does not establish provider acceptance,
 hosted health or mail delivery.
 
 `rer describe` reads the current checkout's actual verbs,

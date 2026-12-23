@@ -61,6 +61,8 @@ Mango then deletes the same people again and keeps every later unsubscribe, stop
    rer build
    ```
 
+   Use the merge, not `git pull --ff-only`: setup saved the company's answers as a commit of your own, so the pull refuses.
+
 5. **Switch.** Local: `rer setup`, then `rer dev`. Hosted: `rer deploy --environment production`. Both apply the new migrations, each once. Never apply or skip one by hand.
 6. **Check** three things. `/health` answers `ok` with the new `version`. After some minutes its `schedule` says `observed` and `completed` (on a new Worker Cloudflare can take up to two hours to start it). The scheduled letters are still there with the same times.
 
@@ -317,17 +319,7 @@ If hosted sign-in email fails, correct the mail connection in Configure and requ
 
 To remove a deployment and everything rer created for it (Worker, D1, R2, Queue), run `rer deploy --environment "$MANGO_DEPLOY_ENV" --remove --yes`; rer reads back that each is gone and touches nothing else. Export data first if you want to keep it.
 
-For a forward update, first check the launcher as described in [Hosted Worker recovery](#hosted-worker-recovery). Preserve private inputs, the deploy receipt and your data backups, then run:
-
-```sh
-git pull --ff-only
-rer install
-rer build
-set -a
-. ./.rer/hosted.env
-set +a
-rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
-```
+For a forward update, follow [Update](#update).
 
 For 0.2.0, stop local writers and apply migrations in filename order through 0059; keep the existing migration bytes and numbering gaps. Run `rer build` before making the fresh post-upgrade export, including when the production configuration is generated on demand. Migration 0044 retires legacy transfer journals and advances erasure floors. After 0057, add every site that embeds your signup form under Audience → Allowed embed origins; existing iframes remain blocked until allowed. Direct hosted signup stays available.
 
