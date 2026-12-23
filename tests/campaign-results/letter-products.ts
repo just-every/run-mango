@@ -58,7 +58,7 @@ async function readAndSend(page: Page, info: TestInfo) {
     for (const picture of await letter.locator('img').all()) await expect(picture).toHaveJSProperty('naturalWidth', 300)
     const shown = await letter.locator('body').evaluate(products)
     expect(shown.map(({ name, price }) => [name, price])).toEqual([['synthetic-mango-160', 'AUD 24.00 AUD 30.00'], ['synthetic-mango-161', 'AUD 24.00 AUD 30.00'], [hostile, 'AUD 24.00 AUD 30.00']])
-    for (const note of ['Left out: a product you chose. It, or the version you chose, is no longer in your shop.', 'Left out: synthetic-mango-164. It is not published in your shop.',
+    for (const note of ['Left out: a product you chose. It, or the version of it that belongs here, is no longer in your shop.', 'Left out: synthetic-mango-164. It is not published in your shop.',
       'Left out: synthetic-mango-165. It is out of stock.', 'The letter goes out without this part.']) {
       await expect(letter.locator('body')).toContainText(note)
       await expect(page.locator('[data-approval-words]')).toContainText(note)

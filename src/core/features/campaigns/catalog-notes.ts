@@ -6,7 +6,7 @@ export type CatalogSkip='catalog-empty'|'catalog-unavailable'|'catalog-blocked';
 export type CatalogReading={renderings:CatalogRenderings;skipped?:CatalogSkip};
 
 const leftOut:Record<CatalogHidden['reason'],string>={
-  deleted:'It, or the version you chose, is no longer in your shop.',
+  deleted:'It, or the version of it that belongs here, is no longer in your shop.',
   unpublished:'It is not published in your shop.',
   'out-of-stock':'It is out of stock.',
   'link-host-not-allowed':'Its link or picture is on a site that Mango is not allowed to use in email.',
@@ -31,7 +31,7 @@ export function annotatedCatalog(emailBody:string,reading:CatalogReading):Catalo
   return Object.fromEntries(catalogBlocks(emailBody).map(({key,state})=>{
     const value=reading.renderings[key];
     if(!value)return [key,noted([missing[reading.skipped??'catalog-unavailable']])];
-    const notes=value.omitted.map(({title,reason})=>`Left out: ${title??'a product you chose'}. ${leftOut[reason]}`);
+    const notes=value.omitted.map(({title,reason})=>`Left out: ${title??(state.version===2?'a bestseller':'a product you chose')}. ${leftOut[reason]}`);
     if(!value.items.length){
       notes.unshift(state.version===2&&!value.omitted.length?`Your shop has no bestsellers in the orders recorded in the last ${bestsellerDays} days.`:missing['catalog-empty']);
       notes.push(state.empty==='skip'?'The letter is set to be skipped then, so no reader gets it.':'The letter goes out without this part.');
