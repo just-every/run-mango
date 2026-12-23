@@ -5,6 +5,7 @@ import { readableDetail } from '../../src/core/features/campaigns/approval-findi
 import { sender } from '../go-live/harness'
 import { commit, error, fresh, newsletter, schedule, sendScope, sendTime, independentSteps } from './agent-newsletter'
 import { answerReaders } from './agent-readers'
+import { followDepartures } from './reader-departures'
 import { sameForEveryAddress } from './same-for-every-address'
 
 const scheduledInActivity = async (site: any) => {
@@ -486,5 +487,6 @@ test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][FORM-001] 
       ])
       expect(site.marketing()).toHaveLength(0)
     }),
-  ]), ['an agent finishes readers’ letters', answerReaders], ['no answer tells whether an address is on the list', sameForEveryAddress]])
+  ]), ['an agent finishes readers’ letters', answerReaders], ['no answer tells whether an address is on the list', sameForEveryAddress],
+  ['an agent lists who has left, and how', followDepartures]])
 })

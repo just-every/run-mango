@@ -27,6 +27,7 @@ const refused: [string, string, (email: string) => Record<string, unknown>][] = 
   ['mango.data.import_plan', 'data:import', email => ({ files: [{ name: 'one.csv', source: 'mailchimp-subscribed', text: `Email Address,OPTIN_TIME\n${email},2024-03-01 00:00:00\n` }] })],
   ['mango.subscribers.status', 'subscribers:write', email => ({ email })],
   ['mango.subscribers.stops', 'subscribers:write', email => ({ emails: [email] })],
+  ['mango.subscribers.left', 'subscribers:write', () => ({ since: '2026-01-31T09:00:00Z' })],
 ]
 
 /** The whole answer, without what is new in every answer: ids, digests of the agent's own words, times and the retry state. */

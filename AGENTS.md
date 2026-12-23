@@ -208,7 +208,9 @@ with `preferences:write`. It works one way and is safe to repeat.
 For a reader’s other wishes (never write again, sign up, a new address,
 topics or a pause, a missing issue) follow
 [Answer a reader who writes](docs/agents.md#answer-a-reader-who-writes) with
-`subscribers:read` and `subscribers:write`. No answer holds an address.
+`subscribers:read` and `subscribers:write`. Only
+[`mango.subscribers.left`](docs/agents.md#keep-another-tool-in-step) answers
+with addresses, of people who left. Use them only to stop mail elsewhere.
 For [one signup confirmation](docs/agents.md#trace-one-signup-confirmation)
 from a known single-use form view, use `mango.subscribers.trace` with
 explicit `confirmations:trace`, the original `formReceipt` and embedded flag.

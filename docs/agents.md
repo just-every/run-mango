@@ -183,6 +183,7 @@ delegated path for an eligible issue.
 | `mango.subscribers.unsubscribe` | `preferences:write` | Takes one reader off all marketing email | standard | CONT-004, CONT-008 |
 | `mango.subscribers.status` | `subscribers:read` | Read only | sensitive | CONT-004, CONT-006, SURFACE-007 |
 | `mango.subscribers.stops` | `subscribers:read` | Read only | sensitive | CONT-006, CONT-027, SURFACE-007 |
+| `mango.subscribers.left` | `subscribers:read` | Read only, answers with the addresses of people who left | sensitive | CONT-006, CONT-013, CONT-027, SURFACE-007 |
 | `mango.subscribers.stop_all` | `subscribers:write` | Records "never write to me again" for one person | standard | CONT-004, CONT-008, CONT-013, CONT-027 |
 | `mango.subscribers.signup` | `subscribers:write` | Mails a sign-up confirmation, subscribes nobody | external | FORM-001, FORM-004, CONT-008 |
 | `mango.subscribers.move_address` | `subscribers:write` | Moves a reader once the new inbox confirms, or asks the owner | external | CONT-004, CONT-008, CONT-013, FORM-001 |
@@ -261,13 +262,15 @@ request in Mango and tell you what you may truthfully answer.
 | "Less often", "not this topic", "pause it" | `mango.subscribers.set_preferences` | `subscribers:write` |
 | "Why do I still get this?", "Why did it not come?" | `mango.subscribers.status` | `subscribers:read` |
 | Before another tool writes to people | `mango.subscribers.stops` | `subscribers:read` |
+| While two tools hold the same list | `mango.subscribers.left` | `subscribers:read` |
 
 No connected agent gets these scopes by an update. If `tools/list` lacks the
 tools, ask the owner for `subscribers:read` and `subscribers:write` through
 `rer business call app.access`, and say what the reader is waiting for.
 
-**What these tools tell you.** You name an address you already hold. Mango
-never gives you one. No answer holds an address or a name. A person Mango
+**What these tools tell you.** You name an address you already hold. Only
+[`mango.subscribers.left`](#keep-another-tool-in-step) gives you addresses, of
+people who left. No other answer holds an address or a name. A person Mango
 knows and you did not name appears only as an opaque id. With
 `subscribers:read` an answer does show whether the address you named is on the
 list. Ask only about people who wrote to you, or whom another tool is about to
@@ -311,6 +314,55 @@ your order. `everything` means never write again. `marketing_email` means the
 newsletter and other marketing. `null` means no stop is recorded. It is not
 permission. With `since`, newer stops at addresses you did not name are
 counted by opaque id, so you know there is something left to look for.
+
+### Keep another tool in step
+
+`mango.subscribers.left` lists who has left since a moment, oldest first, with
+the address, the time and the way. Use it to stop mail in the other tool while
+the company uses both.
+
+```json
+{
+  "name": "mango.subscribers.left",
+  "arguments": { "since": "2026-01-31T09:00:00Z", "limit": 50 }
+}
+```
+
+An agent that already has `subscribers:read` can use it without a new grant,
+and it is the one tool that hands out addresses. An owner who does not want
+that can hold or block `sensitive` reads in the Business policy.
+
+A page holds up to 50 addresses. While `more` is true, call again with the
+same `since` and the `cursor`. Keep the last cursor and carry on from it later.
+People who leave between two pages come on a later page. A stop that reaches
+Mango late, such as a delayed bounce report, an import or a stop passed with
+`asked_at`, keeps its own earlier time and can fall before your cursor. So once
+a day also read again without a cursor, from a few days back. Stopping the same
+address twice does no harm.
+
+| `way` | What happened |
+| --- | --- |
+| `unsubscribed` | The reader stopped the newsletter, or somebody recorded that wish |
+| `complained` | The reader marked an issue as spam |
+| `bounced` | Mail to the address failed. The reader did not ask for that |
+| `blocked_by_owner` | The company blocked the address |
+| `removed_at_provider` | The mail provider or the earlier tool had taken the address off |
+| `not_known` | Mango writes to it no longer, and no record says why |
+
+`also` names other ways on record for the same address. `left_at_is` says what
+`left_at` means: `as_recorded`, `at_the_latest` when an import told Mango, or
+`not_known` with an empty `left_at`. Addresses without a time come first.
+
+Somebody who left and confirmed again is not listed.
+`still_subscribed_at_another_address` means that only this address ended. An
+address comes again when something new is recorded about it.
+
+Erased people are never listed. For a stop whose contact is gone, Mango holds a
+hash and no address, so the list neither shows nor counts it. Pass the
+addresses the other tool holds to `stops` to find those. An opt-out that an
+import adds to a contact an earlier import still holds, or that a restored
+contacts file brings back, keeps the time the address had before. Read from
+before that time, or ask `stops`.
 
 ### Please sign me up
 
@@ -2291,8 +2343,7 @@ evidence. Never reapprove, replay or recreate that send.
    the newest issues with their state. Each sent issue includes its
    recipients, deliveries, clicks, unsubscribes and complaints. Open rates
    appear only as an estimate, and only when the owner turned open tracking
-   on. Results are counts: no subscriber address or name leaves Mango through
-   this door.
+   on. Results are counts: this report holds no subscriber address or name.
    - To report on one week, pass its `from` and `to`. `list.window` then gives
      the subscribers at each end, the net change and the joins and leaves in
      `[from,to)`. A company week can start mid-day in UTC: Monday in Brisbane
