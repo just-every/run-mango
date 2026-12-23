@@ -31,6 +31,28 @@
 
 # Mango
 
+Mango is your company's newsletter desk: the subscriber list with each reader's consent, the issues, and how they did.
+
+## Let the agent on your computer work in Mango
+
+You need no Business account and no mail set-up for this.
+
+1. Start Mango on your computer with the line under [Run it on your computer](#run-it-on-your-computer), and open the private `RER_OPEN` link it prints. You are the owner. For a copy you host, sign in there as the owner; `rer signin` in its checkout prints a sign-in link without mail.
+2. Open `/agents/keys` on that address, for example `http://127.0.0.1:8787/agents/keys`. Settings links to it under **Your own agent**.
+3. Name the agent, choose **Look only** or **Look and work**, and press **Make key**. The page shows the key once, with the exact line for Claude Code and the lines for Codex. Paste them there. Start a new session of the agent afterwards.
+4. Ask the agent to call `mango.setup.status`. It says what is set up and what is missing.
+
+A copy on your computer answers only on that computer and only while it runs, so the agent has to run there too.
+
+| Key | The agent can |
+| --- | --- |
+| Look only | Read the list's counts, issues, reports, sign-ups, stops and one reader's status. It changes nothing. |
+| Look and work | Also draft and discard issues, set the time zone and the website form, and record what readers ask for: stops, choices, sign-ups and new addresses. |
+
+Mango asks you before the first sign-up mail and the first address change. The agent gets a link to the request; you answer at `/agents`. There you also choose what else waits for your yes, and **Pause agents** stops them all. **Stop** beside a key ends that one at once. No key sends an issue, publishes a page or starts a flow. You do that in Mango, or an agent does it through [a connected Business](docs/agents.md#connect-through-a-business). For the agent's side, see [the agent guide](docs/agents.md).
+
+## About this repository
+
 Give `rer setup --answers` a `company` object with its name, postal address and contact email to open `/subscribe` with its first newsletter list.
 Optional `listName`, `senderName` and `replyToEmail` customize those details. Sender settings keep the existing From address and mail connection.
 
@@ -202,7 +224,7 @@ The local `rer export --output FILE` and `rer import --input FILE --yes` command
 
 ### Connect a company agent
 
-Pair Mango through your Business using the installation owner. Connect the agent to
+The agent on your own computer needs only [a key you make](#let-the-agent-on-your-computer-work-in-mango). For agents your Business manages, pair Mango through your Business using the installation owner. Connect the agent to
 `/mcp` at the installation origin with a Business-issued credential carrying
 `setup:read`. Call `mango.setup.status` first. It lists completed setup steps, what mail still
 needs and what to ask the owner for.
