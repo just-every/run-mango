@@ -18,15 +18,16 @@ const text = (value: unknown) => typeof value === 'string' ? value : '';
 export function wooIdentity(connectionId: string, type: string, id: unknown) {return `woocommerce:${connectionId}:${type}:${identifier(id)}`;}
 export function normalizeWoo(type: 'customer'|'product'|'order'|'refund', raw: unknown, connectionId: string, parent?: WooObject): SourceRecordInput {
   const value = object(raw), id = wooIdentity(connectionId, type, value.id);
-  const createdAt = date(value.date_created_gmt), updatedAt = date(value.date_modified_gmt ?? value.date_created_gmt);
+  // A product that is still a draft has no creation time yet.
+  const createdAt = date(value.date_created_gmt ?? value.date_modified_gmt), updatedAt = date(value.date_modified_gmt ?? value.date_created_gmt);
   const profile = type === 'customer' ? value : parent?.billing ?? value.billing;
   const customer = profile && typeof profile.email === 'string' && profile.email ? {email: profile.email, firstName: text(profile.first_name), lastName: text(profile.last_name)} : undefined;
   const lines = (input: unknown) => {
     if (!Array.isArray(input)) throw new Error('WooCommerce order lines are missing.');
-    return input.map(rawLine => {const line = object(rawLine); if (!Number.isSafeInteger(line.quantity)) throw new Error('WooCommerce line quantity is invalid.'); return {
+    return input.map(rawLine => {const line = object(rawLine); if (typeof line.quantity !== 'number' || !Number.isFinite(line.quantity)) throw new Error('WooCommerce line quantity is invalid.'); return {
       id: wooIdentity(connectionId, 'line', line.id),
       // WooCommerce writes 0 when the line names no product, such as one deleted since.
-      productId: line.product_id === 0 ? null : wooIdentity(connectionId, 'product', line.product_id), quantity: line.quantity, name: text(line.name),
+      productId: [0, '0', '', null, undefined].includes(line.product_id) ? null : wooIdentity(connectionId, 'product', line.product_id), quantity: line.quantity, name: text(line.name),
     };});
   };
   let payload: WooObject = {schema: 'woocommerce-record-v1', id, createdAt, updatedAt};
