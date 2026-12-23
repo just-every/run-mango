@@ -186,6 +186,11 @@ export const walk0 = async ({page, browser}, info) => {
       await snapshot.screenshot({path: info.outputPath(`aud-003-review-${width}.png`)});
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
+    // Where this campaign includes inactive readers, the live estimate beside its rules counts them too.
+    await json(await site.call(`/api/campaigns/${productCampaign.campaignId}/dormancy`, {method: 'PUT', cookie: reviewCookie,
+      body: {revisionId: productCampaign.revisionId, policy: {enabled: false, windowDays: 365, includeOpenOnly: false}}}), 200);
+    await openPage(page, `${site.runtime.url}/app/campaigns/${productCampaign.campaignId}/review`);
+    await expect(page.getByLabel('Live audience estimate', {exact: true})).toContainText('6 candidates · 3 eligible contacts · 3 excluded contacts');
     expect(edge.unexpected).toEqual([]);
   } finally {await page.close(); await site.runtime.close(); await edge.close();}
   await declaredCapability(await browser.newPage(), info);

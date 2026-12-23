@@ -1,4 +1,5 @@
 import type { AgentSave } from './draft-receipt';
+import {installationDormancyPolicy} from '@/core/features/audience/dormancy-policy';
 import {loadAnalyticsPolicy} from '@/core/features/settings/analytics-settings';
 import { savedEmailSize } from './saved-email-size';
 import { normalizeAuthoredContent } from './authoring-content';
@@ -67,7 +68,10 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       const channels = [...new Set(draft.channels)];
       // Existing channel-only API clients request one step for each selected channel.
       const stepCounts = draft.stepCounts ?? {email:Number(channels.includes('email')),sms:Number(channels.includes('sms'))};
-      const result=await evaluateAudience(runtime,createLifecycleRepository(platform.database),{...draft,channels},new Date());
+      // A saved campaign counts with its own choice about inactive readers, anything else with the company's default.
+      const saved=draft.campaignId?(await composition.editable(draft.campaignId))?.revision:undefined;
+      const dormancyPolicyJson=draft.dormancyPolicyJson??saved?.dormancyPolicyJson??JSON.stringify(await installationDormancyPolicy(platform.database.$client));
+      const result=await evaluateAudience(runtime,createLifecycleRepository(platform.database),{...draft,dormancyPolicyJson,channels},new Date());
       const {audience,candidates,exclusionCounts,blockingEligibility}=result;
       if(audience.status!=='ok') return {status:audience.status,...unavailableCounts,detail:'sourceIssues' in audience && audience.sourceIssues?.length
         ? authoringSourceIssues(audience.sourceIssues)
