@@ -24,8 +24,9 @@ export function stopTime(value: unknown, now: number): string | null {
   if (typeof value !== 'string') return null
   const day = /^\d{4}-\d{2}-\d{2}$/.test(value)
   if (!day && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value)) return null
-  const time = Date.parse(day ? value + 'T23:59:59.999Z' : value)
-  if (Number.isNaN(time) || day && new Date(time).toISOString().slice(0, 10) !== value) return null
+  const time = Date.parse(day ? value + 'T23:59:59.999Z' : value), midnight = Date.parse(value.slice(0, 10) + 'T00:00:00Z')
+  // 31 February is no day, with a time after it or without.
+  if (Number.isNaN(time) || Number.isNaN(midnight) || new Date(midnight).toISOString().slice(0, 10) !== value.slice(0, 10)) return null
   return new Date(Math.min(time, now)).toISOString()
 }
 
@@ -86,14 +87,20 @@ export interface RelayStops {
 }
 interface RelayEnv { MAIL_PROVIDER?: string; MAIL_RELAY_URL?: string; MAIL_API_KEY?: string; RER_DEMO?: string }
 
-/** Undefined unless this installation sends through the company's relay. */
+function relayBase(value: string | undefined) {
+  try {
+    const url = new URL(value ?? '')
+    return url.protocol === 'https:' ? url : null
+  } catch { return null }
+}
+
+/** Undefined unless this installation sends through the company's relay. With settings that cannot reach it, every call
+ * answers `absent`: a relay that cannot be asked never means that nobody stopped. */
 export function relayStops(env: RelayEnv): RelayStops | undefined {
-  const { MAIL_PROVIDER: provider, MAIL_RELAY_URL: relay, MAIL_API_KEY: key } = env
-  if (provider !== 'rer' || !relay || !key || env.RER_DEMO === '1') return undefined
-  let base: URL
-  try { base = new URL(relay) } catch { return undefined }
-  if (base.protocol !== 'https:' || base.pathname !== '/api/managed-mail/send') return undefined
+  if (env.MAIL_PROVIDER !== 'rer' || env.RER_DEMO === '1') return undefined
+  const base = relayBase(env.MAIL_RELAY_URL), key = env.MAIL_API_KEY
   async function post(path: string, body: unknown): Promise<Record<string, unknown> | RelayProblem> {
+    if (!base || !key) return { problem: 'absent' }
     let response: Response
     try {
       response = await fetch(new URL(path, base), { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15_000),
@@ -101,7 +108,7 @@ export function relayStops(env: RelayEnv): RelayStops | undefined {
     } catch { return { problem: 'unreachable' } }
     if (response.status === 200) {
       const value: unknown = await response.json().catch(() => null)
-      return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : { problem: 'absent' }
+      return value && typeof value === 'object' && !Array.isArray(value) && !('problem' in value) ? value as Record<string, unknown> : { problem: 'absent' }
     }
     await response.body?.cancel()
     const wait = Number(response.headers.get('Retry-After'))
