@@ -61,7 +61,10 @@ export function createBaseMailSender(config: Pick<AppConfig, 'authMail' | 'mailO
     }
     return result;
   };
-  return { async send(message) {
+  return { async send(asked) {
+    // Sign-in labels mail a person just asked for. This copy of modules/mail refuses the label, and the second attempt that
+    // follows would take another place in the lane and leave a false cost record, so the label stops here.
+    const { kind: _asked, ...message } = asked;
     // Base answers an unsent sign-in link with one uniform mail_unavailable. The cause goes to the Worker log: status,
     // error class and code only, never the address, the link or a provider's words. (Base operator-auth from rer
     // 0.2.153 logs this itself; when the vendored copy is refreshed past it, drop this log.)

@@ -425,10 +425,11 @@ checks](#recovery-for-v0546) on the matched return build before reopening. Never
 
 ### Own agent keys and return to v0.5.46
 
-The version after v0.5.46 uses rer 0.2.281 and adds two migrations.
+The version after v0.5.46 uses rer 0.2.281 and adds three migrations.
 `0143_business_open.sql` adds the table that ends a used Business Open.
-`0144_outside_events.sql` adds three indexes for `mango.outside.list`. Both only
-add. Own agent keys use `agent_door_installer_grants` from 0117.
+`0144_outside_events.sql` adds three indexes for `mango.outside.list`.
+`0145_portability_object_inventory.sql` adds the backup bookkeeping for long
+asset lists. All only add. Own agent keys use `agent_door_installer_grants` from 0117.
 
 **After the update**, in an installation paired with a Business:
 

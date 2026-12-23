@@ -950,6 +950,12 @@
       "name": "core-0144_outside_events.sql",
       "sha256": "32e53f2ab2a476f03236a1b65d7303296e842e63bbd342c3c764c4287fd8af4d",
       "sql": "-- Three indexes by time for mango.outside.list, which a company's agent reads every few minutes.\n-- Each holds only what a reader did here, so a look after a large import or letter stays small.\nCREATE INDEX outside_signups ON consent_evidence(confirmed_at)\n WHERE channel='email' AND capture_method IN ('hosted-signup-form','embedded-signup-form','exit-intent-popup','kiosk','landing-page','paid-checkout','reader-request');\nCREATE INDEX outside_stops ON surviving_opt_outs(occurred_at)\n WHERE channel='email' AND reason IN ('recipient-unsubscribe','preference-unsubscribe','provider-unsubscribe','unsubscribe','complained','complaint');\nCREATE INDEX outside_choices ON contact_history(occurred_at)\n WHERE kind IN ('subscriber-preferences','address-changed');\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0145_portability_object_inventory.sql",
+      "sha256": "893713821233d95e2a6cf74d04cac6dc5c6634b8c26135c6d4466f74c3b4ea81",
+      "sql": "-- Install the transfer bookkeeping for long asset lists before archive requests\n-- are admitted, so refusing one never changes the destination's durable schema.\nCREATE TABLE IF NOT EXISTS rer_portability_object_inventory(job TEXT NOT NULL REFERENCES rer_portability_jobs(id) ON DELETE CASCADE, chunk INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(job,chunk));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
