@@ -382,6 +382,20 @@
       ]
     },
     {
+      "path": "migrations/core/0143_business_open.sql",
+      "originPath": "default-seed/migrations/core/0050_business_open.sql",
+      "revision": "7b5c051624c58c85f62ae015b589529afaac9a42",
+      "files": {
+        "migrations/core/0143_business_open.sql": "e29badeca151e4680e8613a6c7838f0064b1db3bff8085209fae579249fdc161"
+      },
+      "modes": {
+        "migrations/core/0143_business_open.sql": "100644"
+      },
+      "originFiles": [
+        "default-seed/migrations/core/0050_business_open.sql"
+      ]
+    },
+    {
       "path": "public/fonts/outfit",
       "originPath": "default-seed/public/fonts/outfit",
       "revision": "25d370982f5bd8afbe650b82cb58adc2137d10e9",

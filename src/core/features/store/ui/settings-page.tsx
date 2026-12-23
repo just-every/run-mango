@@ -47,6 +47,13 @@ export function SettingsPage() {
       <Can permission="settings.manage"><SettingsWooCommerce /></Can>
       <Can permission="settings.manage"><SettingsIncumbentRestrictions /></Can>
       <Can permission="settings.manage"><SettingsDomainGuide /></Can>
+      {operator.data.operator.role === 'owner' ? <section className="panel" aria-labelledby="own-agent-title">
+        <p className="eyebrow">Agents</p>
+        <h2 id="own-agent-title">Your own agent</h2>
+        <p>Let the agent on your own computer work in Mango. You make a key, choose <strong>Look only</strong> or <strong>Look and work</strong>, and can stop it at any time. You need no Business account and no mail set-up for it.</p>
+        <p><a href="/agents/keys">Let your own agent in</a></p>
+        <p><a href="/agents">See what agents did and what waits for you</a></p>
+      </section> : null}
       <div className="settings-grid">
         <section className="panel settings-current" aria-labelledby="current-operator-title">
           <p className="eyebrow">Current operator</p>

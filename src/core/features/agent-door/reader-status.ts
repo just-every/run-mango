@@ -14,6 +14,7 @@ import { preferenceDay } from '../audience/preference-options'
 import { localScheduleTime } from '../lifecycle/schedule'
 import { loadSenderSettings } from '../settings/sender-persistence'
 import { invalid } from './form-record'
+import { redact } from './welcome-tools'
 import type { NewsletterDesk } from './newsletter-desk'
 
 export const iso = (at: number | Date | null | undefined) => at === null || at === undefined || at === 0 ? null : new Date(at).toISOString()
@@ -174,6 +175,8 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
             : (reason === 'frequency-window' || reason === 'recipient-frequency-window') && history.lastUnclear
               ? `${waits[reason]} The last issue had an unclear outcome and counts as received for that time only.` : waits[reason] ?? 'Mango would leave this reader out.' },
     choices: page.kind === 'ready' ? { topics: page.topics.map(topic => ({ topic: topic.name, on: topic.checked })),
+      // What the reader typed on their own page. An address or link in it stays with the owner.
+      answers: page.fields.filter(field => field.value).map(field => ({ question: field.label, answer: redact(field.value) })),
       at_most_every_days: page.frequency || null, paused_until: page.pausedUntil > now ? iso(page.pausedUntil) : null,
       offered: { at_most_every_days: page.settings.options.frequencies, pause_days: [30, 60, 90], pause_until: { latest: lastPauseDay(now, page.timeZone), time_zone: page.timeZone } } } : null,
     address_change: change ? { state: change.state === 'owner' ? 'waiting_for_owner' : change.state === 'confirm' ? change.confirmation ?? 'confirmation_not_sent' : change.state,
@@ -196,12 +199,19 @@ export const readerStatus = (desk: () => NewsletterDesk, platform: Platform) => 
   untrusted: true,
   classes: ['sensitive'],
   clauses: ['CONT-004', 'CONT-006', 'SURFACE-007'],
-  inputSchema: { type: 'object', properties: { email: { ...readerEmail, description: 'The reader’s address. You must already hold it. Mango never looks one up for you.' } },
-    required: ['email'], additionalProperties: false },
+  inputSchema: { type: 'object', properties: { email: { ...readerEmail, description: 'The reader’s address. You must already hold it. Mango never looks one up for you.' },
+    contact_id: { type: 'string', minLength: 1, maxLength: 200, description: 'Instead of email: the id from mango.outside.list, for a reader whose address you do not hold.' } },
+    additionalProperties: false },
   outputSchema: { type: 'object' },
   classify: () => [{ class: 'sensitive', facts: { measure: 1, kind: 'reader_status' } }],
   async run(args, ctx) {
-    return { result: { ...await standing(desk(), platform, await address(platform.database.$client, args.email), ctx.now()), as_of: iso(ctx.now()) } }
+    const db = platform.database.$client
+    if ((args.email === undefined) === (args.contact_id === undefined)) throw invalid('Pass either email or contact_id.')
+    const email = args.email === undefined
+      ? await db.prepare('SELECT email FROM contacts WHERE id=?').bind(args.contact_id).first<string>('email')
+      : await address(db, args.email)
+    if (!email) throw invalid('Mango has no reader with this contact_id and an email address. The reader may have been erased or merged since.')
+    return { result: { ...await standing(desk(), platform, email, ctx.now()), as_of: iso(ctx.now()) } }
   },
 })
 
@@ -212,7 +222,7 @@ export const readerStops = (desk: () => NewsletterDesk, platform: Platform) => d
   description: 'Ask before you write to people from another tool, and carry a reader’s stop there. Pass up to 50 addresses you already hold. '
     + 'Each answer keeps your order: stop is null, or says how far it goes (everything = never write again, marketing_email = the newsletter and other marketing) and since when. '
     + 'null means no stop is recorded. It never means permission. Failed mail and missing permission are not listed as stops. '
-    + 'With since, it also counts newer stops at addresses you did not name, by opaque id. Record a stop from another tool with mango.subscribers.stop_all and its asked_at.',
+    + 'With since, it also counts newer stops at addresses you did not name, by opaque id. With since alone it lists only those. Record a stop from another tool with mango.subscribers.stop_all and its asked_at.',
   scope: 'subscribers:read',
   readOnly: true,
   classes: ['sensitive'],
@@ -220,11 +230,12 @@ export const readerStops = (desk: () => NewsletterDesk, platform: Platform) => d
   inputSchema: { type: 'object', properties: {
     emails: { type: 'array', items: readerEmail, minItems: 1, maxItems: batch, description: 'Addresses you already hold.' },
     since: { type: 'string', format: 'date-time', description: 'Also count stops asked for from this moment on.' },
-  }, required: ['emails'], additionalProperties: false },
+  }, additionalProperties: false },
   outputSchema: { type: 'object' },
-  classify: args => [{ class: 'sensitive', facts: { measure: (args.emails as string[]).length, kind: 'reader_stops' } }],
+  classify: args => [{ class: 'sensitive', facts: { measure: (args.emails as string[] | undefined)?.length ?? 1, kind: 'reader_stops' } }],
   async run(args, ctx) {
-    const db = platform.database.$client, emails = await Promise.all((args.emails as string[]).map((email, index) => address(db, email, `emails[${index}]`)))
+    if (args.emails === undefined && args.since === undefined) throw invalid('Pass emails, since or both.')
+    const db = platform.database.$client, emails = await Promise.all((args.emails as string[] | undefined ?? []).map((email, index) => address(db, email, `emails[${index}]`)))
     const since = args.since === undefined ? undefined : Date.parse(args.since as string)
     if (since !== undefined && !Number.isFinite(since)) throw invalid('Pass since as a UTC time such as 2026-01-31T09:00:00Z.')
     const hashes = await Promise.all(emails.flatMap(stopSpellings).map(email => readerHash(platform, email)))

@@ -337,6 +337,8 @@ export type OptionalModuleConfig<Config> =
 
 export interface Platform {
   agentInstallation?: { issuer: string; id: string; origin: string };
+  /** The Business this deployment trusts, at the origin of a request. null when it is not paired with one. */
+  businessTrust?: (origin: string) => { issuer: string; installationId: string; appOrigin: string; publicKeys: Record<string, JsonWebKey> } | null;
   database: Database;
   config: AppConfig;
   commerce?: CommerceStore;

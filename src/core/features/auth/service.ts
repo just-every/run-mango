@@ -8,6 +8,7 @@ import type { InferSelectModel } from 'drizzle-orm';
 import { createOperatorAuth, createAuthHandler, AuthError, securityHeaders, OWNER_KEY_PATH, OWNER_KEY_SIGNIN_PATH, type AuthOptions, type Operator } from '@/vendor/base/operator-auth/index.mjs';
 // @ts-expect-error Base's shared wire parser is portable ESM without declarations.
 import { readInput, readParameters } from '@/vendor/base/operator-auth/input.mjs';
+import { businessOpenProof } from '@/vendor/base/owner-claim/business-open.mjs';
 import { createBaseMailSender } from '@/core/platform/adapters/base-mail';
 import { runtimeDeploymentHealth } from '@/core/platform/deployment-identity';
 import { renderMessagePage } from '@/core/features/site/message-page';
@@ -50,7 +51,7 @@ async function requestNativeMagicLink(auth: ReturnType<typeof createOperatorAuth
 }
 
 /** Product projection and policy only. Base owns credentials, sessions, limits and transactions. */
-export function createAuthService(repository: ReturnType<typeof createAuthRepository>, platform: Pick<Platform, 'config' | 'mailer'>) {
+export function createAuthService(repository: ReturnType<typeof createAuthRepository>, platform: Pick<Platform, 'config' | 'mailer' | 'businessTrust'>) {
   const { config } = platform;
   const local = config.local === true;
   const db = repository.database.$client;
@@ -88,8 +89,11 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
   // RER's relay delivers to the owner alone, so somebody else's new sign-in address there is an owner's decision.
   const relayed = (config.authMail?.provider ?? config.mailProvider) === 'rer';
   function authOptions(request: Request, deployment?: AppBindings, waitUntil?: AuthOptions['waitUntil']): AuthOptions {
-    return { db, config: authConfig(request, deployment), mailSender: mailSender(), ...(waitUntil ? { waitUntil } : {}),
+    const settings = authConfig(request, deployment), trust = platform.businessTrust?.(settings.origin);
+    return { db, config: settings, mailSender: mailSender(), ...(waitUntil ? { waitUntil } : {}),
       hooks: { mailReaches: ({ email }) => !config.mailOff && (!relayed || config.initialOperatorEmails.includes(email)) },
+      // The owner who opens Mango from the Business can answer an agent at once, without mail.
+      ...(trust ? { businessOpenProof: businessOpenProof({ db, trust }) } : {}),
       clientIp: req => local ? new URL(req.url).hostname : req.headers.get('CF-Connecting-IP') ?? '',
       rolePolicy: async ({ actor, action, target, role }) => {
         const profile = await project(actor);
@@ -108,6 +112,15 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
     };
   }
   const core = (request: Request, waitUntil?: AuthOptions['waitUntil']) => createOperatorAuth(authOptions(request, undefined, waitUntil));
+  /** A new session projects its operator into Mango's own profile before the first page. */
+  async function entered(auth: ReturnType<typeof createOperatorAuth>, request: Request, response: Response | null) {
+    if (response?.status === 303 && response.headers.has('Set-Cookie')) {
+      const cookie = response.headers.getSetCookie()[0].split(';')[0];
+      const session = await auth.getSession(new Request(request.url, { headers: { Host: new URL(request.url).host, Cookie: cookie } }));
+      if (session) await project(session.operator);
+    }
+    return response;
+  }
   // The owner key (Base): the signed-in owner makes it at /auth/owner-key and signs in with it at /auth/owner-key/signin,
   // with mail off and no rer signin link. Base knows every colleague as an owner, so the product role decides here.
   async function ownerKeyResponse(request: Request, waitUntil?: AuthOptions['waitUntil']) {
@@ -153,6 +166,12 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
         if (local && normalized.method === 'POST' && normalized.headers.get('Content-Type')?.split(';')[0] === 'application/json') {
           return createAuthHandler(core(normalized))(normalized);
         }
+        // The page of an Open from the Business posts here without a token of rer signin.
+        if (normalized.method === 'POST' && !new URL(normalized.url).search
+          && normalized.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/x-www-form-urlencoded') {
+          const auth = core(normalized);
+          return entered(auth, normalized, await createAuthHandler(auth)(normalized));
+        }
         return ownerSignin(normalized, db, authConfig(normalized), core(normalized));
       }
       if (pathname === OWNER_KEY_PATH || pathname === OWNER_KEY_SIGNIN_PATH) return (await ownerKeyResponse(normalized, waitUntil))!;
@@ -165,7 +184,10 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
           ? await createVerifiedAuthHandler(createVerifiedOperatorAuth(authOptions(normalized, deployment)))(normalized)
           : await createAuthHandler(auth)(normalized);
       if (pathname === '/auth/signout' && request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded') && response?.status === 204) {
-        return new Response(null, {status: 303, headers: {...Object.fromEntries(response.headers), Location: '/signin'}});
+        // Headers keeps both cookies: the session and what an Open from the Business left here.
+        const headers = new Headers(response.headers);
+        headers.set('Location', '/signin');
+        return new Response(null, {status: 303, headers});
       }
       if (nativeMagicLink && response) {
         const ok = response.status === 202;
@@ -182,12 +204,12 @@ export function createAuthService(repository: ReturnType<typeof createAuthReposi
         answer.set('Content-Type', 'text/html; charset=utf-8');
         return new Response(html, {status: response.status, headers: answer});
       }
-      if (response?.status === 303 && response.headers.has('Set-Cookie')) {
-        const cookie = response.headers.get('Set-Cookie')!.split(';')[0];
-        const session = await auth.getSession(new Request(normalized.url, { headers: { Host: new URL(normalized.url).host, Cookie: cookie } }));
-        if (session) await project(session.operator);
-      }
-      return response;
+      return entered(auth, normalized, response);
+    },
+    /** Whether this session shows that its person is there. A claim, rer signin or the owner key shows only who holds the deployment. */
+    async provesPerson(request: Request) {
+      const normalized = normalize(request);
+      return await core(normalized).provesPerson?.(normalized) ?? false;
     },
     async authenticate(request: Request) {
       const normalized = normalize(request);
