@@ -25,17 +25,17 @@ const platformProxy = (checkout: string) => createRequire(join(checkout, 'packag
   .getPlatformProxy({ configPath: join(checkout, 'wrangler.toml'), persist: { path: join(checkout, '.wrangler/state/v3') }, remoteBindings: false });
 
 // The archive with its settings goes into the empty copy; rer import restores it.
-async function restore(runtime: Awaited<ReturnType<typeof authorityRuntime>>, fixture: string, prepare = async () => {}) {
+async function restore(runtime: Awaited<ReturnType<typeof authorityRuntime>>, fixture: string, acknowledged: string[] = [], prepare = async () => {}) {
   const source = gunzipSync(await readFile(fixture));
   await writeFile(join(runtime.checkout, '.dev.vars'), Object.entries(settings).map(([key, value]) => key + '=' + value).join('\n') + '\n', { mode: 0o600 });
   await runtime.variables();
   await prepare();
   await mkdir(join(runtime.checkout, 'exports'));
   await writeFile(join(runtime.checkout, 'exports/retained.rer'), source, { mode: 0o600 });
-  await expect(runtime.command(['import', '--input', 'exports/retained.rer', '--yes'])).rejects.toBeInstanceOf(Error);
-  // These retained v2 fixtures predate schema-object verification. Exercise
-  // the explicit owner recovery door while retaining every restored-row check.
-  await runtime.command(['import', '--input', 'exports/retained.rer', '--yes', '--acknowledge-unverified-schema-objects']);
+  // These retained v2 fixtures predate the list of schema objects. The migrations
+  // they recorded prove their tables, so no acknowledgment is needed. The owner's
+  // explicit recovery door stays open. Every restored row is compared either way.
+  await runtime.command(['import', '--input', 'exports/retained.rer', '--yes', ...acknowledged]);
   return source.toString('utf8').trim().split('\n').map(line => JSON.parse(line));
 }
 
@@ -79,7 +79,7 @@ test('[DATA-001] a Platform-migrated installation restores the listed version\'s
   test.setTimeout(600000);
   const runtime = await authorityRuntime();
   try {
-    const records = await restore(runtime, 'tests/fixtures/mango-retained-platform-ac686032.rer.gz', async () => {
+    const records = await restore(runtime, 'tests/fixtures/mango-retained-platform-ac686032.rer.gz', ['--acknowledge-unverified-schema-objects'], async () => {
       execFileSync(process.execPath, ['scripts/generate-local-wrangler-config.mjs'], { cwd: runtime.checkout, stdio: 'ignore' });
       const spec = JSON.parse(await readFile(join(runtime.checkout, 'management/integration/deployment-spec.json'), 'utf8'));
       const proxy = await platformProxy(runtime.checkout);
