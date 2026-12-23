@@ -18,7 +18,9 @@ export function commerceExclusions(records:RecordRow[],productIds:string[],now:D
       const purchased=typeof p.processedAt==='string'?Date.parse(p.processedAt):typeof p.createdAt==='string'?Date.parse(p.createdAt):NaN;
       let received=0;
       try {received=shopMoney(p.received).amountMinor;} catch { /* Missing money cannot establish a purchase. */ }
-      if(p.test===false&&received>0&&['PAID','PARTIALLY_PAID','PARTIALLY_REFUNDED','REFUNDED'].includes(String(p.financialStatus))&&purchased<=now.getTime()&&purchased>=now.getTime()-7*dayMs) reasons.add('recent-product-purchase');
+      // The store says it was paid, only not legibly how much: the product was still bought.
+      if(p.received===null&&['PAID','UNKNOWN'].includes(String(p.financialStatus))) received=1;
+      if(p.test===false&&received>0&&['UNKNOWN','PAID','PARTIALLY_PAID','PARTIALLY_REFUNDED','REFUNDED'].includes(String(p.financialStatus))&&purchased<=now.getTime()&&purchased>=now.getTime()-7*dayMs) reasons.add('recent-product-purchase');
       if(Array.isArray(p.returns)&&p.returns.some(value=>{
         const returned=value as {status?:unknown;lines?:Array<{line?:{productId?:string}}>};
         return !['CLOSED','CANCELED','CANCELLED','DECLINED'].includes(String(returned.status)) &&

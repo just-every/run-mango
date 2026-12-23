@@ -1,6 +1,6 @@
 import {wooMoney, refundTotal} from './money';
 import type {SourceRecordInput} from '@/core/shared/platform';
-import {moneyMinor} from '@/core/features/insights/commerce-money';
+import {shopMoney} from '@/core/features/insights/commerce-money';
 export type WooObject = Record<string, any>;
 export function object(value: unknown): WooObject {if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('WooCommerce record is malformed.'); return value as WooObject;}
 export function identifier(value: unknown): string {
@@ -24,8 +24,9 @@ export function normalizeWoo(type: 'customer'|'product'|'order'|'refund', raw: u
   const customer = profile && typeof profile.email === 'string' && profile.email ? {email: profile.email, firstName: text(profile.first_name), lastName: text(profile.last_name)} : undefined;
   const lines = (input: unknown) => {
     if (!Array.isArray(input)) throw new Error('WooCommerce order lines are missing.');
-    return input.map(rawLine => {const line = object(rawLine); if (typeof line.quantity !== 'number' || !Number.isFinite(line.quantity)) throw new Error('WooCommerce line quantity is invalid.'); return {
-      id: wooIdentity(connectionId, 'line', line.id),
+    return input.map((rawLine, index) => {const line = object(rawLine); if (typeof line.quantity !== 'number' || !Number.isFinite(line.quantity)) throw new Error('WooCommerce line quantity is invalid.'); return {
+      // A line the store never numbered is known by its place in its own order or refund.
+      id: [0, '0', '', null, undefined].includes(line.id) ? `${id}:line-${index + 1}` : wooIdentity(connectionId, 'line', line.id),
       // WooCommerce writes 0 when the line names no product, such as one deleted since.
       productId: [0, '0', '', null, undefined].includes(line.product_id) ? null : wooIdentity(connectionId, 'product', line.product_id), quantity: line.quantity, name: text(line.name),
     };});
@@ -35,23 +36,25 @@ export function normalizeWoo(type: 'customer'|'product'|'order'|'refund', raw: u
   if (type === 'product') payload = {...payload, title: text(value.name), status: text(value.status), url: text(value.permalink),
     categories: Array.isArray(value.categories) ? value.categories.map((item: WooObject) => ({id: wooIdentity(connectionId, 'category', item.id), name: text(item.name)})) : []};
   if (type === 'order') {
-    const currency = text(value.currency), total = text(value.total); moneyMinor({amount: total, currency});
+    const currency = text(value.currency), total = wooMoney(value.total, currency);
     const paid = value.date_paid_gmt ? date(value.date_paid_gmt) : null;
     const refunds: WooObject[] = Array.isArray(value.mangoRefunds) ? value.mangoRefunds : [];
     if (!Array.isArray(value.mangoRefunds)) throw new Error('WooCommerce order refunds were not read.');
     const refunded = refundTotal(refunds, currency);
-    const refundedAmount = moneyMinor({amount: refunded, currency}).amountMinor;
-    const totalAmount = moneyMinor({amount: total, currency}).amountMinor;
+    // How much of a paid order went back is unknown when its total or a refund is.
+    const refundedAmount = refunded && shopMoney(refunded).amountMinor;
+    const paidStatus = refundedAmount === 0 ? 'PAID' : refundedAmount === null || !total ? 'UNKNOWN'
+      : refundedAmount >= shopMoney(total).amountMinor ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
     payload = {...payload, schema: 'woocommerce-commerce-v1', customer, status: text(value.status), test: false,
-      total: wooMoney(total, currency), received: wooMoney(paid ? total : '0', currency), refunded: wooMoney(refunded, currency),
-      financialStatus: value.status === 'cancelled' ? 'VOIDED' : paid ? refundedAmount >= totalAmount && refundedAmount > 0 ? 'REFUNDED' : refundedAmount > 0 ? 'PARTIALLY_REFUNDED' : 'PAID' : 'PENDING',
+      total, received: paid ? total : wooMoney('0', currency), refunded,
+      financialStatus: value.status === 'cancelled' ? 'VOIDED' : paid ? refunds.length ? paidStatus : 'PAID' : 'PENDING',
       processedAt: paid ?? createdAt, cancelledAt: value.status === 'cancelled' ? updatedAt : null,
       cancelReason: value.status === 'cancelled' ? 'WooCommerce reports canceled; time is its last reported update.' : null,
       lines: lines(value.line_items), returns: [], refunds: refunds.map(refund => normalizeWoo('refund', refund, connectionId, value).payload)};
   }
   if (type === 'refund') {
     if (!parent) throw new Error('WooCommerce refund requires its order.');
-    const currency = text(parent.currency), amount = text(value.amount); moneyMinor({amount, currency});
+    const currency = text(parent.currency), amount = text(value.amount);
     const orderId = wooIdentity(connectionId, 'order', parent.id);
     payload = {...payload, schema: 'woocommerce-commerce-v1', customer, orderId, amount, currency,
       total: wooMoney(amount, currency), financialState: 'SUCCESS', paymentRefundedViaApi: value.refunded_payment === true,

@@ -129,8 +129,15 @@ test('[INT-002] WooCommerce owner connection syncs store facts and signed replay
     expect((await site.rows("SELECT * FROM source_sync_runs WHERE operation='webhook' AND state='failed'"))).toHaveLength(0);
     const plugin = await wooPluginJourney(site, page, cookie, webhookPath, connection.signingSecret);
     woo.state.order.date_paid_gmt = new Date(Date.now()-1800000).toISOString().replace('Z','');
-    woo.state.order.date_modified_gmt = new Date().toISOString().replace('Z','');
+    // A paid order whose total cannot be read is still a purchase: no checkout reminder, and no amount instead of a zero.
+    Object.assign(woo.state.order, {total: '', date_modified_gmt: new Date().toISOString().replace('Z','')});
+    await json(await webhook({id: 31}, 'synthetic-mango-12'), 204);
+    await json(await plugin.send({...plugin.event, id: crypto.randomUUID(), checkoutId: crypto.randomUUID()}), 204);
+    expect(await site.count('woocommerce_flow_enrollments')).toBe(1);
+    expect(await site.count('commerce_orders')).toBe(0);
+    Object.assign(woo.state.order, {total: '48.00', date_modified_gmt: new Date().toISOString().replace('Z','')});
     await json(await webhook({id: 31}, 'synthetic-mango-8'), 204);
+    expect(await site.rows('SELECT gross_amount_minor,qualifying FROM commerce_orders')).toEqual([{gross_amount_minor: 4800, qualifying: 1}]);
     await json(await plugin.send({...plugin.event, id: crypto.randomUUID(), checkoutId: crypto.randomUUID()}), 204);
     expect(await site.count('woocommerce_flow_enrollments')).toBe(1);
     woo.state.observations.push(plugin.event);
@@ -178,6 +185,18 @@ test('[INT-002] WooCommerce owner connection syncs store facts and signed replay
     woo.state.secondPageFailure = false;
     await queue('product', failed.runId); await finished(failed.runId);
     expect((await site.rows(`SELECT * FROM source_records WHERE provider='${provider}' AND source_type='product'`))).toHaveLength(2);
+    // Orders the store wrote oddly are kept with what is known. An amount that cannot be read stays unknown.
+    const odd = (id: number, change: Record<string, unknown> = {}) => ({...woo.state.order, id, total: '20.00', refunds: [], ...change});
+    woo.state.moreOrders.push(odd(32, {line_items: [{id: 0, product_id: 21, name: 'Unnumbered line', quantity: 1}]}), odd(33, {currency: 'QQQ'}), odd(34, {total: '48.005'}),
+      odd(35, {total: ''}), odd(36, {total: '-5.00'}), odd(37, {refunds: [{...woo.state.refund, id: 57, amount: '1.005'}]}));
+    for (const sourceType of ['order', 'refund']) {const run = await queue(sourceType); await finished(run.runId);}
+    const kept = Object.fromEntries((await site.rows(`SELECT provider_source_id,payload FROM source_records WHERE provider='${provider}' AND source_type='order'`)).map(row => [row.provider_source_id.split(':').at(-1), JSON.parse(row.payload)]));
+    expect(kept[32]).toMatchObject({financialStatus: 'PAID', total: {shop: {amount: '20.00', currency: 'AUD'}}, lines: [{id: `${provider}:order:32:line-1`, quantity: 1}]});
+    for (const id of [33, 34, 35, 36]) expect(kept[id]).toMatchObject({financialStatus: 'PAID', total: null, received: null, lines: [{productId: provider + ':product:21'}]});
+    expect(kept[37]).toMatchObject({financialStatus: 'UNKNOWN', total: {shop: {amount: '20.00'}}, refunded: null, refunds: [{total: null}]});
+    expect((await site.rows('SELECT provider_order_id FROM commerce_orders ORDER BY provider_order_id')).map(row => row.provider_order_id)).toEqual([provider + ':order:31', provider + ':order:32']);
+    expect(await site.count('commerce_refunds')).toBe(1);
+    await json(await site.call('/api/insights/retention', {cookie}), 200);
     for (const width of [1440]) {
       await page.setViewportSize({width, height: 1000});
       await openPage(page, site.runtime.url + '/app/settings');
@@ -202,8 +221,8 @@ test('[INT-002] WooCommerce owner connection syncs store facts and signed replay
     expect((await webhook()).status).toBe(409);
     expect((await site.call('/api/store/sync', {method: 'POST', cookie, body: {sourceType: 'order'}})).status).toBe(409);
     expect(await site.count('woocommerce_connection')).toBe(0);
-    expect((await site.rows(`SELECT * FROM source_records WHERE provider='${provider}' AND source_type<>'cart'`))).toHaveLength(6);
-    expect((await site.rows(`SELECT * FROM source_records WHERE provider='${provider}' AND source_type='cart'`))).toHaveLength(6);
+    expect((await site.rows(`SELECT * FROM source_records WHERE provider='${provider}' AND source_type<>'cart'`))).toHaveLength(13);
+    expect((await site.rows(`SELECT * FROM source_records WHERE provider='${provider}' AND source_type='cart'`))).toHaveLength(7);
     expect((await site.rows('SELECT state FROM woocommerce_flows'))).toEqual([{state: 'paused'}]);
     await wooBrowserConsent(page);
     expect(woo.state.authorizations.every(value => value === 'Basic ' + Buffer.from(connection.key + ':' + connection.secret).toString('base64'))).toBe(true);

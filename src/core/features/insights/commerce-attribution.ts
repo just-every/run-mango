@@ -15,8 +15,16 @@ function currencyGuard(db:Database,input:Input,table:'commerce_orders'|'commerce
       AND EXISTS(SELECT 1 FROM ${table} WHERE provider_order_id=? AND currency<>?)`)
     .bind(input.sourceRecordId,stableJson(input.payload),input.contactId??null,orderId,currency);
 }
+/** WooCommerce can send an amount that cannot be read, and the source record then holds null. An unknown amount is
+ * no revenue and no zero, so money recorded from an earlier version of the same record goes too. */
+const unreadable=(value:Record<string,unknown>,fields:string[])=>value.schema==='woocommerce-commerce-v1'&&fields.some(field=>value[field]===null);
+function forget(db:Database,input:Input,table:string,column:string,id:string) {
+  return db.$client.prepare(`DELETE FROM ${table} WHERE ${column}=? AND EXISTS(SELECT 1 FROM source_records WHERE id=? AND payload=? AND contact_id IS ?)`)
+    .bind(id,input.sourceRecordId,stableJson(input.payload),input.contactId??null);
+}
 function refundStatements(db:Database,input:Input,value:Record<string,unknown>,parentCurrency?:string) {
   if(typeof value.id!=='string'||typeof value.orderId!=='string') throw new Error('Refund requires original refund and order identities.');
+  if(unreadable(value,['total'])) return [forget(db,input,'commerce_refunds','provider_refund_id',value.id)];
   const money=shopMoney(value.total), at=instant(value.createdAt,'refund time');
   if(parentCurrency!==undefined&&money.currency!==parentCurrency) throw new Error('Order and refund shop currencies disagree.');
   if(!Array.isArray(value.transactions)) throw new Error('Refund transactions are missing.');
@@ -47,6 +55,8 @@ export function commerceAttributionStatements(db:Database,input:Input):D1Prepare
   if(!['shopify-commerce-v1','woocommerce-commerce-v1'].includes(String(p.schema))||!['order','refund'].includes(input.sourceType)) return [];
   if(input.sourceType==='refund') return refundStatements(db,input,p);
   if(typeof p.test!=='boolean'||typeof p.financialStatus!=='string') throw new Error('Order financial status is missing.');
+  if(unreadable(p,['total','received','refunded'])) return [forget(db,input,'attribution_facts','order_source_record_id',input.sourceRecordId),
+    forget(db,input,'commerce_orders','provider_order_id',input.providerSourceId)];
   const total=shopMoney(p.total), received=shopMoney(p.received), refunded=shopMoney(p.refunded);
   if(total.currency!==received.currency||total.currency!==refunded.currency) throw new Error('Order money currencies disagree.');
   const purchasedAt=instant(p.processedAt??p.createdAt,'purchase time');
