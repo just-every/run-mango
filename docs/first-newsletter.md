@@ -91,7 +91,7 @@ You do not write the footer. When you save, Mango adds a rule, your postal addre
 
 ## Personalization
 
-Text may include a name token with a mandatory fallback, for example `{{displayName | fallback: "friend"}}`. A token without a fallback blocks approval. `displayName` is the whole saved name, such as "Alex Example". A contact with no saved name gets the fallback, never their email address. A contact property's key works the same way, for example `{{first_name | fallback: "friend"}}` once you have defined and filled a `first_name` property.
+Text may include a name token with a mandatory fallback, for example `{{displayName | fallback: "friend"}}`. A token without a fallback blocks approval. `displayName` is the whole saved name, such as "Alex Example". A contact with no saved name gets the fallback, never their email address. A contact property's key works the same way, for example `{{first_name | fallback: "friend"}}` once you have defined and filled a `first_name` property. An Owner or Admin defines it under **Settings → Custom properties** with the key `first_name` and the type text. If you imported a column with that name, such as First Name, the property already holds everybody's value. A contact without a value, such as someone who joined with an email address only, gets the fallback.
 
 ## Who receives it
 

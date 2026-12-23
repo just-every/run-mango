@@ -6,10 +6,10 @@ export const propertyLimit=seed.limits.maxContactProperties;
 export const definitionInput=z.object({key:z.string().regex(/^[a-z][a-z0-9_]{0,99}$/).refine(key=>!['displayName','unsubscribe_url','physical_address','__proto__','constructor','prototype'].includes(key)),label:z.string().trim().min(1).max(160),type:z.enum(propertyTypes),options:z.array(z.string().trim().min(1).max(160)).max(100).default([])}).strict().refine(d=>d.type!=='list'||(d.options.length>0&&new Set(d.options).size===d.options.length));
 export async function definitionUsage(db:D1Database,definition:PropertyDefinition) {
   const rows=(await db.prepare(`SELECT contact_id,fields_json,NULL detail,'' kind,0 phase,0 occurred_at,contact_id id FROM integration_contact_profiles p
-    WHERE EXISTS(SELECT 1 FROM json_each(p.fields_json) e WHERE e.key=?)
+    WHERE EXISTS(SELECT 1 FROM json_each(p.fields_json) e WHERE e.key IN (?1,replace(?1,'_',' ')))
     UNION ALL SELECT contact_id,NULL,detail,kind,CASE kind WHEN 'incumbent-profile' THEN 1 ELSE 2 END,occurred_at,id FROM contact_history h
-    WHERE (kind='property-change' AND json_extract(detail,'$.key')=?) OR (kind='incumbent-profile' AND EXISTS(SELECT 1 FROM json_each(h.detail,'$.fields') e WHERE e.key=?))
-    ORDER BY contact_id,phase,occurred_at,id`).bind(definition.key,definition.key,definition.key).all<{contact_id:string;fields_json:string|null;kind:string;detail:string}>()).results;
+    WHERE (kind='property-change' AND json_extract(detail,'$.key')=?1) OR (kind='incumbent-profile' AND EXISTS(SELECT 1 FROM json_each(h.detail,'$.fields') e WHERE e.key IN (?1,replace(?1,'_',' '))))
+    ORDER BY contact_id,phase,occurred_at,id`).bind(definition.key).all<{contact_id:string;fields_json:string|null;kind:string;detail:string}>()).results;
   const contacts=new Map<string,{fields:Record<string,unknown>;history:Array<{kind:string;detail:string}>}>();
   for(const row of rows){let state=contacts.get(row.contact_id);if(!state){state={fields:{},history:[]};contacts.set(row.contact_id,state);}if(row.fields_json!==null)state.fields=JSON.parse(row.fields_json);else state.history.push(row);}
   let invalid=0;for(const state of contacts.values())if(readTypedProperty(definition,propertyFields(state.fields,state.history)).error)invalid++;

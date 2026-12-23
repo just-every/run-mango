@@ -41,7 +41,7 @@ export function frequencyLeftOutDetail({count, clearAt}: {count: number; clearAt
       : `The contact limit clears for all of them after ${clear} UTC, which is after this send time.`);
 }
 export function valuelessTokenDetail(keys: string[]) {
-  return `No reader in this audience has a value for ${keys.join(', ')}, so all of them read the fallback text. Check that the token names a filled contact property, or use displayName for the saved name.`;
+  return `No reader in this audience has a value for ${keys.join(', ')}, so all of them read the fallback text. A property needs a definition under Settings, Custom properties. displayName is the whole saved name.`;
 }
 /** The limit is measured when the campaign is checked, so moving the send time cannot clear it. */
 export function frequencyNextStep(detail: string) {

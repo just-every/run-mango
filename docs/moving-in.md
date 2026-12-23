@@ -41,6 +41,7 @@ Add the doubtful file to **every** later import as well. Without it, the subscri
 
 - **Consent.** Mailchimp exports a time and an IP address, not the wording people saw. In **Source-held consent** the owner answers for sender, category, frequency, countries, wording and source, then types the source name. **Not sure** is a valid answer: it keeps that file non-subscribed. The contact shows permission held by Mailchimp, never a confirmation Mango collected. `CONFIRM_TIME`, then `OPTIN_TIME`, then `LAST_CHANGED` gives the evidence time.
 - **Tags** become tags, including names with commas. **Groups and every other column** become profile fields. Both work in segments. Field names become lower case and values are text, so ask for `member_rating` **is** `5`, not a numeric comparison.
+- **First names.** The saved name is first and last name together. To greet by first name only, the owner adds a property with the key `first_name` and the type text under **Settings → Custom properties**. It reads the imported First Name, and `{{first_name | fallback: "there"}}` then works in letters. Another column works the same way: `skill_level` reads Skill Level.
 - **Phones** stay a profile field unless they are in international form and belong to one person. They never carry SMS permission.
 - **Dormancy.** These files hold no opens or clicks. The no-history window therefore starts when the import finishes, and old sign-up dates do not make people dormant.
 

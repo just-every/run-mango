@@ -1989,8 +1989,10 @@ evidence. Never reapprove, replay or recreate that send.
    an HTML `body_html` written from what the company shipped. You can add a
    `preheader`. Mango adds the postal address and unsubscribe footer, and
    writes the plain-text part. `{{displayName | fallback: there}}` greets a
-   subscriber by name. If the review’s `advisories` say no reader has a value
-   for a token, everybody would read its fallback.
+   subscriber by the whole saved name. First names alone need a property the
+   owner defines: see [Personalization](./first-newsletter.md#personalization).
+   If the review’s `advisories` say no reader has a value for a token,
+   everybody would read its fallback.
    - Include `tracking_enabled: true` with content to propose tracking link
      clicks. New issues default to off. Omitting it preserves an edit's saved
      choice. Check the returned value in the draft and review.
