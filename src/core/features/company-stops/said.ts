@@ -14,7 +14,7 @@ export const saidToSql = `COALESCE(h.detail,CASE WHEN o.reason='company-stop' TH
   ELSE 'Mango, the unsubscribe link in a letter' END)`;
 
 /** A person's own stop with no confirmed subscription after it. `a` is the address, `o` the stop. Mango gives these to
- * the company's mail relay and to its other tools, and no other block. */
+ * the company's mail relay, and no other block. The relay would hold a letter the person signed up for again. */
 export const standingStopSql = `a.channel_status IN ('unsubscribed','suppressed') AND o.channel='email' AND ${ownStopSql('o')}
   AND NOT EXISTS(SELECT 1 FROM consent_evidence e WHERE e.channel='email' AND e.destination=a.email AND e.confirmed_at>o.occurred_at)`;
 

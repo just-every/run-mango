@@ -63,6 +63,11 @@ export async function companyStops() {
     expect((await status(back)).subscription.state).toBe('subscribed')
     expect(await take([{ ...said, email: back }], own.mark)).toMatchObject({ taken: 0, newer_yes: [{ email: back }] })
     expect((await status(back)).subscription.state).toBe('subscribed')
+    // That yes was for Mango. The other tools still hear of the stop, also when nobody read the list in between.
+    await site.optOut(stays)
+    await site.signup(stays)
+    expect((await status(stays)).subscription.state).toBe('subscribed')
+    expect((await read()).stops.map(stop => stop.email)).toEqual(expect.arrayContaining([back, stays]))
 
     // An erased person stays erased and still gets nothing.
     const contact = async (email: string) => (await db.prepare('SELECT contact_id id FROM contact_email_addresses WHERE email=?').bind(email).first())?.id
@@ -73,14 +78,14 @@ export async function companyStops() {
     expect(await contact(elsewhere)).toBeUndefined()
     const after = await read()
     expect(after.address_unknown).toBe(1)
-    expect(after.stops.map(stop => stop.email).sort()).toEqual([leaves, 'never.met@example.test', spelled, 'stranger@example.test'].sort())
+    expect(after.stops.map(stop => stop.email).sort()).toEqual([back, stays, leaves, 'never.met@example.test', spelled, 'stranger@example.test'].sort())
 
     // The old list of a new tool, a thousand at once.
     const many = Array.from({ length: 1000 }, (_, index) => ({ email: `old-${index}@example.test`, at: '2025-06-30', said_to: 'An old list' }))
     expect(await take(many)).toMatchObject({ taken: 1000 })
     expect(await take(many)).toMatchObject({ taken: 0, already: 1000 })
     const page = await read(), rest = await read(page.mark)
-    expect([page.stops.length, page.more, rest.stops.length, rest.more]).toEqual([1000, true, 4, false])
+    expect([page.stops.length, page.more, rest.stops.length, rest.more]).toEqual([1000, true, 6, false])
     expect(await read(rest.mark)).toMatchObject({ stops: [], mark: rest.mark })
   })
 }

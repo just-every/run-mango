@@ -2,15 +2,16 @@ import { sha256 } from '@/core/shared/ids';
 import { ownStopSql } from '../audience/public-resubscribe-policy';
 import { createCompanyMailStore } from '../company-mail/store';
 import { stopAddress, STOPS_AT_ONCE, type Stop } from './company-stops';
-import { saidElsewhereJoin, saidToSql, standingStopSql } from './said';
+import { saidElsewhereJoin, saidToSql } from './said';
 
 type Listed = { email: string; at: number; said_to: string; learned: number; id: string };
 
-/** One row for each person, their latest stop, in the order Mango learned of it. */
+/** One row for each person, their latest stop, in the order Mango learned of it. Whoever signed up here again is still
+ * in it: that yes was given to Mango, and the other tools have to hear of the stop. */
 const listed = `SELECT * FROM (SELECT a.email,o.id,o.occurred_at at,o.updated_at learned,${saidToSql} said_to,
     row_number() OVER (PARTITION BY o.destination_hash ORDER BY o.occurred_at DESC,o.reason='provider-unsubscribe',o.id) latest
   FROM company_mail_addresses m JOIN contact_email_addresses a ON a.id=m.address_id
-  JOIN surviving_opt_outs o ON o.destination_hash=m.destination_hash ${saidElsewhereJoin} WHERE ${standingStopSql}) WHERE latest=1`;
+  JOIN surviving_opt_outs o ON o.destination_hash=m.destination_hash ${saidElsewhereJoin} WHERE o.channel='email' AND ${ownStopSql('o')}) WHERE latest=1`;
 /** Stops kept only as a hash: the address is gone, or was never a contact here. */
 const unknown = `SELECT count(*) n FROM (SELECT o.destination_hash hash FROM surviving_opt_outs o WHERE o.channel='email' AND ${ownStopSql('o')}
     UNION SELECT destination_hash FROM reader_stops)
@@ -20,7 +21,7 @@ const unknown = `SELECT count(*) n FROM (SELECT o.destination_hash hash FROM sur
 async function nameHashes(db: D1Database, salt: string) {
   const store = createCompanyMailStore({ $client: db }), batch = 5000;
   for (;;) {
-    const rows = await store.stoppedWithoutHash(batch);
+    const rows = await store.stoppedWithoutHash(batch, true);
     if (rows.length) await store.saveHashes(await Promise.all(rows.map(async row => ({ id: row.id, hash: await sha256(`${salt}:${row.email}`) }))));
     if (rows.length < batch) return;
   }

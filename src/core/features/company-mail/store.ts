@@ -61,10 +61,12 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
       return db.prepare(`SELECT a.id,m.opt_out_checked_at AS optOutCheckedAt,m.opt_out_seen_at AS optOutSeenAt FROM contact_email_addresses a
         LEFT JOIN company_mail_addresses m ON m.address_id=a.id WHERE a.email=?`).bind(email).first<AddressState>();
     },
-    /** Blocked addresses whose recorded reasons cannot be read yet, because those are kept under the address's hash. */
-    async stoppedWithoutHash(limit: number) {
+    /** Blocked addresses whose recorded reasons cannot be read yet, because those are kept under the address's hash.
+     * `rejoined` adds the people who stopped once and signed up again. */
+    async stoppedWithoutHash(limit: number, rejoined = false) {
       return (await db.prepare(`SELECT a.id,a.email FROM contact_email_addresses a LEFT JOIN company_mail_addresses m ON m.address_id=a.id
-        WHERE ${stopped} AND m.destination_hash IS NULL LIMIT ?`).bind(limit).all<{ id: string; email: string }>()).results;
+        WHERE m.destination_hash IS NULL AND (${stopped}${rejoined ? ` OR EXISTS(SELECT 1 FROM contact_history h
+          WHERE h.contact_id=a.contact_id AND h.kind IN ('opt-out','resubscribed'))` : ''}) LIMIT ?`).bind(limit).all<{ id: string; email: string }>()).results;
     },
     async saveHashes(rows: Array<{ id: string; hash: string }>) {
       await db.prepare(`INSERT INTO company_mail_addresses(address_id,destination_hash) SELECT value->>'id',value->>'hash' FROM json_each(?) WHERE 1

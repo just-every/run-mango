@@ -402,7 +402,8 @@ changes nothing. Letters already approved or waiting do not go. Text messages
 end as well. A subscription the person confirmed here after the stop stays and
 comes back in `newer_yes`. An erased person stays erased. Nothing here ever
 lifts a stop: the person signs up again themselves. That new yes counts for
-Mango alone. Never carry it to another tool: their stop stays there.
+Mango alone. Never carry it to another tool. `read` keeps listing their stop,
+which holds in the other tools.
 
 Mango hands on everybody who ended all its mail: the unsubscribe link, a letter
 marked as spam, all mail turned off on the preferences page, a stop you or the
