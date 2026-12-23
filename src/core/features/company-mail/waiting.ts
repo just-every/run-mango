@@ -1,5 +1,7 @@
 import type { Channel, LifecycleRuntime } from '@/core/features/lifecycle/types';
 import type { LifecycleRepository } from '@/core/features/lifecycle/repository';
+import { relayWords, saidElsewhereId } from '@/core/features/company-stops/said';
+import { sha256 } from '@/core/shared/ids';
 import { createCompanyMailStore } from './store';
 import { companyMailWait } from './words';
 
@@ -18,6 +20,7 @@ export async function noteCompanyMailWait(repository: LifecycleRepository, at: {
 export async function recordRelayOptOut(runtime: Pick<LifecycleRuntime, 'platform' | 'audience'>, email: string, at?: number) {
   const store = createCompanyMailStore(runtime.platform.database), address = await store.address(email), now = Date.now();
   const stoppedAt = at ?? await store.untimedStop(email, now);
-  await runtime.audience.recordChannelOptOut({ destination: email, channel: 'email', reason: 'provider-unsubscribe', occurredAt: new Date(stoppedAt) });
+  await runtime.audience.recordChannelOptOut({ destination: email, channel: 'email', reason: 'provider-unsubscribe', occurredAt: new Date(stoppedAt),
+    detail: relayWords, stableId: saidElsewhereId(await sha256(`${runtime.platform.config.contactHashSalt}:${email}`), stoppedAt) });
   if (address) await store.settleOptOuts([address.id], Math.max(now, stoppedAt));
 }

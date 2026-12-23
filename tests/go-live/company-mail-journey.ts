@@ -93,7 +93,7 @@ export async function companyMail(builtWorker: string) {
     relay.room = 4;
     await reach(letter);
     const first = await run(letter);
-    expect(relay.calls.findIndex(call => call.path.endsWith('opt-outs') && call.body.emails.includes(at('left'))))
+    expect(relay.calls.findIndex(call => call.path.endsWith('opt-outs') && call.body.opt_outs.some((stop: {email: string}) => stop.email === at('left'))))
       .toBeLessThan(relay.calls.findIndex(call => /mail$|send$/.test(call.path)));
     expect(relay.mail.filter(mail => mail.messageKey === `campaign:${letter.campaignId}`)).toHaveLength(5);
     expect(first).toMatchObject({kim: 'accepted', ada: 'handoff-unknown', ben: 'handoff-unknown', eve: 'company-mail-limit', gone: 'company-mail-limit'});
@@ -139,7 +139,9 @@ export async function companyMail(builtWorker: string) {
     expect((await fetch(site.local(url), {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'List-Unsubscribe=One-Click'})).status).toBe(200);
     await later(minute);
     await cron();
-    expect(relay.optedOut.has(at('reader'))).toBe(true);
+    // With the moment they said it, not the later one it was given, so it ends no yes from in between.
+    const [{said}] = await site.rows(`SELECT occurred_at AS said FROM contact_history WHERE contact_id='${id}' AND kind='opt-out'`);
+    expect(relay.optedOut.get(at('reader'))).toBe(said);
 
     // Only a subscription confirmed afterwards opens the list again, and never the outside route. Left had stopped in
     // Mango; Zoe had stopped in another of the company's tools, which Mango first hears of after the confirmation.

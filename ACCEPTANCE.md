@@ -4538,7 +4538,7 @@ Core · target · **partial** · From new · Cites BASE-DATA-005, BASE-DATA-004,
 5. With a Business tool’s key the relay supplies the MSG-001 From address and postal footer, the MSG-002 signing and the MSG-003 unsubscribe channel, so Mango adds none of its own. Consent, suppression, approval, Pause and Stop still decide first.
 6. Mail to anyone who did not confirm through the relay, and was not carried in, waits for the company owner’s switch. While it is off approval is refused with that reason, no agent can change it, and an agent is told to ask once.
 7. One message key per campaign email reaches each person once. Each copy is handed over once: one with an unclear answer is never sent again, not even under the same key. A limit leaves the rest queued, and acceptance is never shown as delivery.
-8. An opt-out given to Mango or to the relay ends list and outside mail in both. The existing opt-outs that people are known to have made themselves are given before the first send. Every other block stays in Mango and still holds there. Only a later confirmed subscription opens the list again.
+8. An opt-out given to Mango or to the relay ends list and outside mail in both. The existing opt-outs that people are known to have made themselves are given before the first send, each with the time the person said it. Every other block stays in Mango and still holds there. Only a later confirmed subscription opens the list again.
 
 **Evidence.** `tests/go-live/managed-mail.journeys.ts`
 **Gap.** Configured Managed service-mail journeys exercise the selected relay. Full hosted revocation and service-availability acceptance remains unproved.

@@ -4,6 +4,7 @@ import { logRelayRefusal } from '@/core/platform/adapters/rer-subscribers';
 import { ProviderDeferredError } from '@/core/shared/provider-deferred-error';
 import { ProviderTransportError, type AppConfig, type DeliveryRequest, type ProviderHandoff, type SenderAdapter } from '@/core/shared/platform';
 import type { companyMailRelay } from './connection';
+import { saidOn } from '@/core/features/company-stops/said';
 import { createRelayInspection } from './evidence';
 import { createRelayState } from './relay-state';
 import type { CompanyMailWait } from './words';
@@ -15,7 +16,7 @@ type Answer = { kind: 'accepted'; messageId?: string } | { kind: 'refused'; repl
 const wait = (code: CompanyMailWait, until: number) => new ProviderDeferredError(new Date(until), code);
 const refuse = (code: string, detail: string, optedOut = false) =>
   new ProviderTransportError({ outcome: 'known-not-accepted', permanent: true, code, detail, ...(optedOut ? { optedOut } : {}) });
-const left = () => refuse('company_mail_opted_out', 'This person opted out of your company’s mail. Mango will not write to them again unless they confirm a new subscription.', true);
+const left = (at?: number | null) => refuse('company_mail_opted_out', `This person told your company to stop writing${at ? ` on ${saidOn(at)}` : ''}. Mango heard it through the company’s mail relay and will not write to them again unless they confirm a new subscription.`, true);
 
 /** Newsletters and campaigns as the company's own domain, through its Run Edit Run relay. The relay chooses From, adds
  * the footer and unsubscribe link, and refuses while its owner has not allowed mail to people outside the company. */
@@ -54,7 +55,7 @@ export function createCompanyMail(config: AppConfig, database: Database, connect
     const subscription = await before(() => relay.subscriberState(request.to));
     await store.saveSubscriber(request.to, subscription === 'confirmed', Date.now());
     // An opt-out ends outside mail for good, and at the relay every list too. A list it calls confirmed was confirmed since.
-    if (subscription === 'unsubscribed' || (optedOut && subscription !== 'confirmed')) throw left();
+    if (subscription === 'unsubscribed' || (optedOut && subscription !== 'confirmed')) throw left((await store.address(request.to))?.optOutSeenAt);
     return subscription === 'confirmed' ? 'list' : 'outside';
   }
 
