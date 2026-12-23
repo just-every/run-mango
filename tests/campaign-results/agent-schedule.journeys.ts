@@ -204,6 +204,8 @@ test('[SURFACE-005][CAMP-004] policy denial, stale edits, human approval and sam
     const updated = await site.review(campaign_id)
     expect(updated.open_tracking_enabled).toBe(true)
     const edited = await site.draft({ campaign_id, subject: 'Changed after review' })
+    // The log names the agent that saved the draft, not the owner it works for.
+    expect((await site.api('/api/activity?action=draft.saved')).entries[0]).toMatchObject({ actorType: 'agent', objectId: edited.revision_id, detail: { campaignId: campaign_id, agent: expect.any(String) } })
     expect(error(await site.send(commit(updated)))).toBe('approval_evidence_changed')
     const held = await site.send(commit(edited))
     expect(held.result.resultType).toBe('input_required')

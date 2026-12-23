@@ -285,8 +285,9 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       if (actorId) {
         const operation = ulid(updatedAt.getTime());
         prepare(`INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)
-          SELECT ?,?,'campaign-revision',?,'draft.saved','operator',?,json_object('campaignId',?),?,? WHERE ${guard}`,
-          operation, operation, id, actorId, storedRevision.campaignId, updatedAt.getTime(), updatedAt.getTime());
+          SELECT ?,?,'campaign-revision',?,'draft.saved',?,?,?,?,? WHERE ${guard}`,
+          operation, operation, id, save ? 'agent' : 'operator', save?.agentId ?? actorId,
+          JSON.stringify({campaignId: storedRevision.campaignId, ...(save ? {agent: save.agent} : {})}), updatedAt.getTime(), updatedAt.getTime());
         // The one-row guarded audit insert admits the edit before any
         // invalidations. Keep revision update and receipt adjacent.
         if (save) statements.unshift(statements.pop()!);
