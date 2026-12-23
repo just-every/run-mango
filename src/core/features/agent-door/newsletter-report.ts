@@ -101,10 +101,11 @@ export function newsletterReport(desk: () => NewsletterDesk) {
       + 'revision_history shows retained email revisions including older attempts and outcomes. Pass history_only with campaign_id for just these counts. Page with before_version from next_before_version until null. '
       + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
       + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. Pass a row’s non-null audience_id to mango.audiences.list for an eligibility preview or mango.issues.draft for just that cohort through the reported cutoff. '
-      + 'Pass imported_only for emails an earlier tool sent before a move, with that tool’s own figures. '
+      + 'Pass imported_only for emails an earlier tool sent before a move, with that tool’s own figures; add search until one email matches to read its message. '
       + 'Counts only: no subscriber address or name is returned. Opens are an estimate and only appear when the owner turned open tracking on.',
     scope: 'reports:read',
     readOnly: true,
+    untrusted: true,
     classes: ['standard'],
     clauses: ['CONT-002', 'RESULT-001', 'REPORT-002', 'SURFACE-007'],
     inputSchema: {
@@ -118,7 +119,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         revision_limit: { type: 'integer', minimum: 1, maximum: 10, description: 'Email revisions per campaign_id page. Defaults to 5.' },
         before_version: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: 'Exclusive. Pass revision_history.next_before_version with the same campaign_id for older revisions.' },
         imported_only: { type: 'boolean', description: 'Return only emails sent by an earlier tool and imported here, newest import first. Page with limit and offset.' },
-        search: { type: 'string', minLength: 1, maxLength: 120, description: 'With imported_only, match the title or subject, such as last year’s gift guide.' },
+        search: { type: 'string', minLength: 1, maxLength: 120, description: 'With imported_only, match the title or subject, such as last year’s gift guide. When exactly one email matches, body_html returns its message to read or reuse.' },
         offset: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Pass next_offset for older issues. issue_total counts all campaigns. Ignored with campaign_id.' },
         limit: { type: 'integer', minimum: 1, maximum: 50, description: 'How many of the newest issues to return; 10 when left out.' } },
       additionalProperties: false,

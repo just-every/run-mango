@@ -50,9 +50,17 @@ test('the move: everyone, their tags and two years of letters, a second run, a l
 
     const letters = await importArchive(store, company.contentOnly());
     expect(letters.archive.state).toBe('applied');
-    const guide = await store.agent('mango.newsletter.report', { imported_only: true, search: 'gift guide' }, 'reports:read');
+    // One match also brings the letter as it was sent, with the company's own links and nobody's address.
+    const readLetters = await store.site.delegate('reports:read');
+    const guide = { value: (await readLetters('mango.newsletter.report', { imported_only: true, search: 'gift guide' })).result.structuredContent };
+    expect(JSON.stringify(guide.value)).not.toContain('@');
     const sent = company.sent.find(item => item.title === 'Gift guide 2025')!;
-    expect(guide.value).toMatchObject({ imported_issue_total: 1, imported_issues: [{ title: 'Gift guide 2025', source_figures: { 'unique clicks': String(sent.clicks), 'unique opens': String(sent.opens) } }] });
+    expect(guide.value).toMatchObject({ imported_issue_total: 1, imported_issues: [{ title: 'Gift guide 2025', source_figures: { 'unique clicks': String(sent.clicks), 'unique opens': String(sent.opens) },
+      body_html: expect.stringMatching(/\{\{displayName \| fallback: "there"\}\}[\s\S]*https:\/\/shop\.example\.test\/letters/) }] });
+    // A search that still matches several letters lists them without their messages.
+    const letterList = await store.agent('mango.newsletter.report', { imported_only: true, search: 'weekly letter' }, 'reports:read');
+    expect(letterList.value.imported_issues.length).toBeGreaterThan(1);
+    expect(letterList.value.imported_issues.some((item: object) => 'body_html' in item)).toBe(false);
     expect((await store.agent('mango.newsletter.report', {}, 'reports:read', value => ({ issue_total: value.issue_total }))).value.issue_total).toBe(0);
 
     // The same files again, as a form opened afresh would send them.

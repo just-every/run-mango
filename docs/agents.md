@@ -26,7 +26,9 @@ the owner for, which steps are theirs, and when the old product can stop. The im
 agent tool: the owner starts it in **Audience → Import contacts**. Afterwards check the counts
 with `mango.audiences.list`, preview groups with `mango.segments.preview`, and read
 the old product's letters with `{"imported_only":true}` on `mango.newsletter.report`. Its
-`source_figures` are the old product's own numbers. Add `search` to find one letter.
+`source_figures` are the old product's own numbers. Add `search` with words from its title or
+subject to find one letter. When exactly one matches, `body_html` holds its message, which you
+can check, bring up to date and pass to `mango.issues.draft`.
 
 Read `newsletter_time_zone` in `mango.setup.status` before you give a letter a time. The move
 does not bring the old product's zone. While `ask_owner` is not null, ask, then
