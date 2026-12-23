@@ -190,6 +190,7 @@ export function createAudienceImportService(platform: Platform) {
             const native = await importSnapshot(state,row,input,platform.config.contactHashSalt,now,sourceId,options.archive===true);
             reportMangoPropertyColumns(row,state.definitions);
             row.status=native.status;
+            if(row.email&&row.status==='non-subscribed'&&contactId&&state.snapshots.get(contactId)?.tables.contacts[0].email_status==='subscribed')row.stopsMail=true;
             if(native.kept)row.warnings.push(native.kept);
             const current=state.targets.get(native.id);
             effects.set(sourceId,{targetKind:'contact',targetId:native.id,value:native.snapshot as unknown as Json,...(current?{expectedRevision:current.revision}:{})});

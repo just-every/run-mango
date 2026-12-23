@@ -16,11 +16,18 @@ export function csvCounts(plan:ImportPlan) {
     unsubscribed:statuses.filter(status=>status==='unsubscribed').length,suppressed:statuses.filter(status=>status==='suppressed').length};
 }
 
+const exportTimeReasons=['source-export-creation-time-missing','source-evidence-time-in-future'];
 export function csvReview(plan:ImportPlan){
   const rows=plan.entries.map(e=>e.source.payload as unknown as NormalizedImportRow),records=rows.flatMap(r=>r.sourceAttestation?[r.sourceAttestation]:[]);
   const evidenceKinds:Record<string,number>={};
   for(const entry of plan.entries){const row=entry.source.payload as unknown as NormalizedImportRow;const subscribed=entry.effects.length&&row.status==='subscribed';const kind=entry.rejection?'rejected':subscribed?(row.incumbent?'incumbent-held':'confirmed'):'none';evidenceKinds[kind]=(evidenceKinds[kind]??0)+1;}
-  return {attestationSources:records.map(({sourceKey,sourceName,accepted,reason})=>({sourceKey,sourceName,accepted,reason})),evidenceKinds};
+  // Affirmed answers cover nobody when the time of the export is missing or has not happened yet.
+  const unusable=(record:PlannedAttestation)=>{
+    const file=rows.find(row=>row.sourceAttestation===record)!.file;
+    return rows.filter(row=>row.file===file).flatMap(row=>row.warnings).find(reason=>exportTimeReasons.includes(reason));
+  };
+  const stopsMail=rows.filter(row=>row.stopsMail).length;
+  return {attestationSources:records.map(record=>({sourceKey:record.sourceKey,sourceName:record.sourceName,accepted:record.accepted,reason:record.reason??unusable(record)})),evidenceKinds,...(stopsMail?{stopsMail}:{})};
 }
 export async function recordCsvAttestations(db:D1Database,plan:ImportPlan,operator:{id:string;role:string},request:Request,local:boolean){
   const records:PlannedAttestation[]=[],covered:Record<string,number>={};
@@ -57,7 +64,7 @@ export function csvReconciliation(plan:ImportPlan){
     ...(evidence.size?['| Incumbent time source | Attestation | Rows |','| --- | --- | ---: |',
       ...[...evidence.values()].map(row=>`| ${cell(row.timeQuality)} | ${cell(row.id)} | ${row.total} |`),'']:[]),
     '## Source attestations','',
-    ...summary.attestationSources.map(s=>`${s.sourceName}: ${s.accepted?'affirmed':s.reason??'not affirmed'}`),'',
+    ...summary.attestationSources.map(s=>`${s.sourceName}: ${s.accepted?'affirmed'+(s.reason?`, but ${s.reason}`:''):s.reason??'not affirmed'}`),'',
     '## Source outlines and review snapshots','',...(extras?.notes??[]),
     ...(extras?.segments.map(s=>`${s.name}: ${s.conditions}`)??[]),'',
     '## Templates','',...(extras?.templates.map(t=>`${t.name}: imported through the restricted template-library conversion; unsafe markup is removed and unsupported merge tags remain held for review.`)??[]),'',
