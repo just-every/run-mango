@@ -1,6 +1,7 @@
 import {recipientHandoffGuard} from './recipient-handoff-guard';
 import {installationValues} from './schedule-authority';
 import {flowRunning,welcomeWindowMs} from './flow-revisions';
+import {samePersonGotCopy} from './marketing-history';
 import type {Platform} from '@/core/shared/platform';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
 import type { SenderLease } from '@/core/features/sender-verification/types';
@@ -367,6 +368,27 @@ export function createRecipientLifecycleRepository(database: Database) {
 
     readRevisionById(revisionId: string) {
       return client.prepare('SELECT * FROM campaign_revisions WHERE id = ?').bind(revisionId).first<Row>();
+    },
+
+    /** A reader who confirmed a new address keeps the copy approved for them. One write moves it, only while
+     * nothing was ever handed over. The recorded move must lead from the approved address to the confirmed
+     * one the contact has now. The lease ends here, so every check and the message itself start again. */
+    async followReader(input: { id: string; leaseToken: string; from: string; to: string; now: Date }) {
+      const { id, leaseToken, from, to } = input, now = input.now.getTime();
+      const result = await client.prepare(`UPDATE recipient_steps SET destination=?, outbound_request_json=NULL, next_attempt_at=NULL,
+          last_error_code=NULL, last_error_detail=NULL, lease_token=NULL, lease_expires_at=NULL, updated_at=?
+        WHERE id=? AND lease_token=? AND lease_expires_at>? AND destination=? AND channel='email'
+          AND transport_disposition='queued' AND attempt_count=0 AND first_attempt_at IS NULL AND provider IS NULL AND ${noHandoff}
+          AND NOT EXISTS (SELECT 1 FROM welcome_nodes WHERE revision_id=recipient_steps.revision_id)
+          AND NOT EXISTS (SELECT 1 FROM customer_flow_nodes WHERE revision_id=recipient_steps.revision_id)
+          AND EXISTS (SELECT 1 FROM reader_address_changes moved
+            JOIN contacts c ON c.id=moved.contact_id AND c.email=moved.to_email AND c.email_status='subscribed' AND c.merge_lock IS NULL
+            JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=moved.to_email AND a.channel_status='subscribed'
+            WHERE moved.contact_id=recipient_steps.contact_id AND moved.state='done' AND moved.from_email=recipient_steps.destination AND moved.to_email=?
+              AND EXISTS (SELECT 1 FROM consent_evidence e WHERE e.contact_id=c.id AND e.channel='email' AND e.destination=a.email AND e.confirmed_at IS NOT NULL))
+          AND NOT ${samePersonGotCopy}`)
+        .bind(to, now, id, leaseToken, now, from, to, to).run();
+      return result.meta.changes === 1;
     },
 
     async markSkipped(id: string, leaseToken: string, reason: string, now: Date, detail: string | null = null, exclusion: DispatchExclusion | null = null) {

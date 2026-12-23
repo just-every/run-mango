@@ -27,6 +27,7 @@ import { marketingFrequencyWindowMs } from './policies';
 import {recheckDeliveryEligibility} from './delivery-eligibility';
 
 import { settleConfirmationFact } from '@/core/features/audience/confirmation-outcomes';
+import { emailRestrictions } from '@/core/features/audience/reader-standing';
 import type { LifecycleRepository } from './repository';
 import type {
   Channel,
@@ -124,6 +125,16 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
         await repository.markSkipped(claimed.id, claimed.leaseToken!, eligibility.reason, now, null, eligibility.exclusion ?? 'other');
       }
     };
+    // The approval names the reader. After a confirmed move their waiting copy follows them once, and the next
+    // run checks and prepares it afresh. Any stop, block or failed mail at either address leaves it out.
+    const followOrLeaveOut = async (to: string) => {
+      const { database, config } = runtime.platform, from = claimed.destination;
+      const standing = await Promise.all([from, to].map(async email =>
+        emailRestrictions(database.$client, await sha256(`${config.contactHashSalt}:${email}`), email)));
+      if (!standing.flat().length
+        && await repository.followReader({ id: claimed.id, leaseToken: claimed.leaseToken!, from, to, now: new Date() })) return;
+      await repository.markSkipped(claimed.id, claimed.leaseToken!, 'destination-changed', new Date(), null, 'other');
+    };
     if (!dispatchEligibility.eligible) {
       await handleIneligible(dispatchEligibility);
       return;
@@ -134,9 +145,8 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       await handleIneligible(eligibility);
       return;
     }
-    // The approval named this address. Waiting cannot make a copy to another one leave.
     if (claimed.channel === 'email' && eligibility.contact.destination !== claimed.destination) {
-      await repository.markSkipped(claimed.id, claimed.leaseToken, 'destination-changed', new Date(), null, 'other');
+      await followOrLeaveOut(eligibility.contact.destination);
       return;
     }
     if (claimed.channel === 'sms') {
@@ -211,6 +221,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       return;
     }
     if (finalEligibility.contact.destination !== request.to) {
+      if (claimed.channel === 'email') return await followOrLeaveOut(finalEligibility.contact.destination);
       await repository.markSkipped(claimed.id, claimed.leaseToken, 'destination-changed-after-preparation', new Date());
       return;
     }
@@ -260,6 +271,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
           await handleIneligible(current);
           return;
         }
+        if (current.eligible && current.contact.destination !== request.to) return await followOrLeaveOut(current.contact.destination);
       }
       await repository.deferRecipient(claimed.id, claimed.leaseToken,
         new Date(Date.now() + runtime.platform.config.providerReconciliationIntervalMinutes * 60_000),

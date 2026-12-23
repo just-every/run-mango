@@ -14,7 +14,7 @@ const reasons: Record<string,string> = {
   'not-subscribed':'not subscribed', 'not-eligible':'no longer eligible', 'inclusion-rule':'no longer matches audience',
   'quiet-hours-deadline':'quiet hours extend beyond send window', 'timezone-unknown':'recipient time zone unknown',
   'timezone-stale':'recipient time zone evidence expired', 'country-unknown':'recipient country unknown',
-  'sender-unregistered':'SMS sender not registered', 'destination-changed':'destination changed',
+  'sender-unregistered':'SMS sender not registered', 'destination-changed':'reader moved to a new address',
 };
 export function dispositionLabel(bucket: DispositionCount) {
   if (bucket.disposition === 'skipped') return `Skipped — ${bucket.reason ? reasons[bucket.reason] ?? bucket.reason.replaceAll('-', ' ') : 'reason not recorded'}`;

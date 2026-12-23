@@ -62,8 +62,11 @@ export function recipientHandoffGuard(senderGuard: string, provider: string, rep
       AND (b.kind IN ('complained','suppressed') OR (b.kind='bounced' AND json_extract(b.detail_json,'$.hard')=1)))`,
     // A customer message rests on the owner's recorded reason, so its own
     // guard above reads the opt-out instead of a newsletter subscription.
+    // An address the reader has just left no longer takes the newsletter.
     `EXISTS (SELECT 1 FROM contacts ct WHERE ct.id=recipient_steps.contact_id AND ct.merge_lock IS NULL
-      AND (EXISTS (SELECT 1 FROM customer_flow_nodes WHERE revision_id=recipient_steps.revision_id) OR (CASE WHEN channel='email' THEN ct.email_status ELSE ct.sms_status END)='subscribed'))`,
+      AND (EXISTS (SELECT 1 FROM customer_flow_nodes WHERE revision_id=recipient_steps.revision_id) OR ((CASE WHEN channel='email' THEN ct.email_status ELSE ct.sms_status END)='subscribed'
+        AND NOT EXISTS (SELECT 1 FROM contact_email_addresses left_behind WHERE channel='email' AND left_behind.contact_id=ct.id
+          AND left_behind.email=recipient_steps.destination AND left_behind.channel_status<>'subscribed'))))`,
     "NOT EXISTS(SELECT 1 FROM provider_outages o WHERE o.channel=recipient_steps.channel AND o.state='paused')",
     `EXISTS(SELECT 1 FROM campaign_revisions pv WHERE pv.id=recipient_steps.revision_id
       AND ${providerHoldGuard(provider, 'pv', 'recipient_steps.channel')}

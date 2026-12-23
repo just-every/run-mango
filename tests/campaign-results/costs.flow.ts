@@ -6,6 +6,7 @@ import { localSessionCookieName } from '../support/local-session';
 import { expect, test } from '@playwright/test';
 import { authoringRuntime } from '../campaign-authoring/browser-runtime.mjs';
 import { proveCampaignCostFailure } from './cost-campaign-proof';
+import { proveMoveInFlight } from './move-in-flight';
 import { proveOperationalMailCosts } from './cost-mail-proof';
 import { rememberCost, assertCostIdentities, assertVisibleCostIdentities, type ExpectedCost } from './cost-identity-proof';
 import { createOpenAiAdapter } from '../../src/core/platform/adapters/openai';
@@ -30,6 +31,7 @@ export const walk0 = async ({page,request}) => {
   } finally {globalThis.fetch=originalFetch;}
 
   await proveCampaignCostFailure();
+  await proveMoveInFlight();
   await proveOperationalMailCosts();
   const builtWorker = await buildFixture('external-costs', './tests/campaign-results/cost-worker.ts');
   const runtime = await authoringRuntime({suite:'external-costs', builtWorker});

@@ -402,9 +402,12 @@ two records for good, so it is never yours to give. Do not unsubscribe one of
 the two as a shortcut. That records a stop, and a later join would carry it to
 both. Until a move is done,
 issues go to the old address. A copy that already waits when the reader confirms
-was approved for the old address and goes to neither. `last_issues` then says
-`destination-changed`. When an issue is due soon, ask the reader to press the
-link after it arrived. Call again with a new key to see where it stands.
+follows them to the new address, once, after every check is made again. It is
+left out when a first try was already made, when mail to either address was
+stopped or failed, or when a joined record already got it. A welcome or customer
+message does not follow. `last_issues` then says `destination-changed`, and the
+owner’s report counts it as “reader moved to a new address”. The reader gets the
+next issue. Call again with a new key to see where it stands.
 It never sends a second mail. `status` for the new address says whether the
 reader pressed the link. The payment provider keeps its own address for
 receipts.

@@ -59,11 +59,11 @@ export async function newsletter(readers: string[], journey, installation = {}) 
     }
     for (const reader of readers) await signup(reader)
     const marketing = () => edge.sends.filter(send => send.body.headers?.['List-Unsubscribe'])
-    const notify = async (send, kinds: string[]) => {
+    const notify = async (send, kinds: string[], extra = {}) => {
       // The transport emits correlation on the message, outside personalizations.
       expect(typeof send.body.custom_args.mango_handoff_key).toBe('string')
       const body = Buffer.from(JSON.stringify(kinds.map(kind => event(kind, send.to, send.at,
-        send.messageId, send.body.custom_args))))
+        send.messageId, send.body.custom_args, extra))))
       const response = await request(site.origin + '/webhooks/mail/sendgrid', { method: 'POST', body, headers: signer.headers(body) })
       expect(response.status).toBe(204)
     }

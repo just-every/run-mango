@@ -133,7 +133,7 @@ export async function answerReaders() {
     expect(error(await site.call('mango.subscribers.set_preferences', { email: pauser, how: 'email', words, subscribe: true, ...fresh() }, write))).toBe('undeclared_arguments')
 
     const draft = await site.draft({ audience_id: 'newsletter', tracking_enabled: true, body_html: '<p>Visit the <a href="https://shop.example.test/market">market</a>.</p>' })
-    // One reader's move completes while their copy waits. It was approved for the old address, so it leaves for neither.
+    // One reader's move completes while their copy waits. It follows them, once.
     expect(await act('move_address', { old_email: mover, new_email: 'mover.new@example.test', written_from: mover, words })).toMatchObject({ status: 'confirmation_accepted' })
     site.queues.hold()
     const answer = await site.send(commit(draft))
@@ -141,8 +141,8 @@ export async function answerReaders() {
     await press()
     site.queues.release()
     await expect.poll(async () => { await site.tick(); return (await site.report(draft.campaign_id)).results?.queued }, { timeout: 40000 }).toBe(0)
-    expect(site.marketing().map(send => send.to).sort()).toEqual([first, 'joins@example.test', 'payer.new@example.test', stays].sort())
-    expect(await status('mover.new@example.test')).toMatchObject({ last_issues: [{ outcome: 'not_sent', reason: 'destination-changed' }], next_issue: { would_be_sent: true } })
+    expect(site.marketing().map(send => send.to).sort()).toEqual([first, 'joins@example.test', 'mover.new@example.test', 'payer.new@example.test', stays].sort())
+    expect(await status('mover.new@example.test')).toMatchObject({ last_issues: [{ outcome: 'accepted_delivery_unknown' }] })
     expect((await status(stays)).last_issues).toMatchObject([{ outcome: 'accepted_delivery_unknown' }])
     expect((await status(pauser)).last_issues).toMatchObject([{ outcome: 'not_for_this_reader', says: 'The reader had paused all mail when this issue went out.' }])
 
