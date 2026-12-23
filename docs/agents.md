@@ -927,7 +927,9 @@ retrospective review.
    is permanent. There is no automatic migration or resend of old work.
 
 Only one series can be live or paused. Its days include waits: when they are
-over it retires by itself, and readers partway through get no more of it. The
+over it retires by itself, and readers partway through get no more of it. An
+email that cannot go within six hours of being due counts as `expired`, for
+example after a long pause, and that reader gets no more of the series. The
 preview gives `lifetime_days` and `complete_for_signups_before`, the last moment
 to confirm and still get every email. Activate a new draft once it has retired. The
 scheduler looks for a first newsletter signup submitted and confirmed
