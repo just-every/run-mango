@@ -11,7 +11,11 @@ export function SettingsIncumbentRestrictions() {
   async function act(path:string,method:string,body?:unknown) {
     setBusy(true);setError('');
     try {
-      const result=await requestJson(path,{method,body:body===undefined?undefined:JSON.stringify(body)});
+      const result=await requestJson<{error?:string}>(path,{method,body:body===undefined?undefined:JSON.stringify(body)});
+      if(result.data.error==='incumbent_still_readable'){
+        setError('Mailchimp still answers, so Mango goes on reading its opt-outs. Use End parallel connection once the synchronization has finished. To end the connection now, revoke this key in Mailchimp first.');
+        return;
+      }
       if(result.status>=300)throw new Error();
       if(method==='POST'&&body){setApiKey('');setConsent(false);}
       await status.reload();

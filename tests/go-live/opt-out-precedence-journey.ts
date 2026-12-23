@@ -119,7 +119,14 @@ export async function optOutPrecedenceJourney(site:Installation,edge:Awaited<Ret
   expect(incumbent.members[0].status).toBe('unsubscribed');
   expect((await site.call('/api/contacts/'+contacts[0].id,{cookie})).status).toBe(404);
   expect((await json(await site.call('/api/contacts/search?address='+encodeURIComponent(addresses[0]),{cookie}),200)).contacts).toEqual([]);
-  await json(await site.call('/api/settings/incumbent-restrictions/'+status.connections[0].id,{method:'DELETE',cookie}),200);
+  // Mailchimp still answers, so it is read to the end. With a dead key the owner can end the connection, and every stop stays.
+  const ending='/api/settings/incumbent-restrictions/'+status.connections[0].id;
+  expect((await site.call(ending+'?withoutSync=true',{method:'DELETE',cookie})).status).toBe(409);
+  incumbent.failures.readStatus=401;
+  expect((await site.call(ending,{method:'DELETE',cookie})).status).toBe(409);
+  await json(await site.call(ending+'?withoutSync=true',{method:'DELETE',cookie}),200);
+  expect((await json(await site.call('/api/contacts/'+contacts[1].id,{cookie}),200)).contact.emailStatus).toBe('suppressed');
+  expect((await json(await site.call('/api/contacts/'+contacts[2].id,{cookie}),200)).contact.emailStatus).toBe('unsubscribed');
   const calls=incumbent.requests.length;
   await json(await site.call('/api/settings/incumbent-restrictions/sync',{method:'POST',cookie}),200);
   expect(incumbent.requests).toHaveLength(calls);
