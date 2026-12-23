@@ -4,9 +4,12 @@ type TextConsent = {channel: string; destination: string; captureMethod: string;
  * holds the number now need not be the person on record, so texts to it use the author's fallbacks. A contact that
  * began with that form, or whose newest text consent came from the owner, keeps its recorded details. */
 export function joinedByTextOnly(contact: {createdAt: Date}, evidence: TextConsent[], destination: string) {
-  const newest = evidence.filter(entry => entry.channel === 'sms' && entry.destination === destination && entry.confirmedAt)
+  const texts = evidence.filter(entry => entry.channel === 'sms' && entry.destination === destination);
+  const newest = texts.filter(entry => entry.confirmedAt)
     .reduce<TextConsent | undefined>((last, entry) => last && last.confirmedAt! >= entry.confirmedAt! ? last : entry, undefined);
-  return newest?.captureMethod === 'hosted-sms-signup' && contact.createdAt < newest.createdAt;
+  // Someone who asked twice began with the first request, confirmed or not.
+  return newest?.captureMethod === 'hosted-sms-signup'
+    && texts.every(entry => entry.captureMethod !== 'hosted-sms-signup' || contact.createdAt < entry.createdAt);
 }
 
 /** Capture, imports and store sync historically use a destination as the contact's
