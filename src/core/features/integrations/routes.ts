@@ -106,7 +106,11 @@ export function createIntegrationApiRoutes(service: Service, platform: Platform)
   });
   router.put('/contacts', scope('contacts:write'), async context => {
     const input = await body(context, contactInput, true);
-    return context.json(await service.contacts.upsert(context.get('integrationCredential').id, input));
+    const credential = context.get('integrationCredential'), {contact} = await service.contacts.upsert(credential.id, input);
+    if (credential.scopes.includes('contacts:read')) return context.json({contact});
+    // What others recorded about this person takes the read scope.
+    const {displayName: _name, fields: _fields, tags: _tags, ...written} = contact;
+    return context.json({contact: written});
   });
   router.post('/suppressions', scope('contacts:write'), async context => {
     const input = await body(context, suppressionInput);
