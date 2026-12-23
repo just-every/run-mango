@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import type { MessageField } from '../site/message-forms';
 import { invalidLink, messagePage, tooManyRequests } from './message-response';
-import type { createPreferenceCenter, PreferenceForm } from './preference-center';
+import { pauseEndWords, type createPreferenceCenter, type PreferenceForm } from './preference-center';
 import { preferenceDisplayNameLimit, preferenceFrequencies } from './preference-options';
 import { preferencePath } from './preference-path';
 
@@ -70,7 +70,7 @@ function preferencePage(page: Ready, token: string) {
   for (const field of page.fields) fields.push({ kind: 'textarea', name: `field:${field.key}`, label: field.label, value: field.value, maxLength: 2000 });
   return {
     title: 'Marketing preferences', heading: 'Marketing preferences',
-    text: `Email settings for ${page.contact.destination}.${page.pausedUntil > Date.now() ? ` Marketing is paused until ${new Date(page.pausedUntil).toISOString().slice(0,10)} (UTC).` : ''}`,
+    text: `Email settings for ${page.contact.destination}.${page.pausedUntil > Date.now() ? ` Marketing is paused until ${pauseEndWords(page.pausedUntil, page.timeZone)}.` : ''}`,
     form: { action, fields, button: 'Confirm changes', submit: { name: 'action', value: 'save' } },
     extraForm: {
       action, fields: hidden, heading: 'Unsubscribe from all marketing',

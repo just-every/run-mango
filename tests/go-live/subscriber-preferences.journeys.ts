@@ -137,6 +137,8 @@ test('[CONT-016] a sent preference link applies confirmed choices only to its re
     expect(JSON.parse(record.detail)).toMatchObject({
       topics: [{ name: 'newsletter', subscribed: false }], frequency: 7, pausedUntil: record.occurred_at + 30 * 24 * hour,
     });
+    const paused = new Date(record.occurred_at + (30 * 24 + 10) * hour).toISOString().slice(0, 16).replace('T', ' ');
+    expect(await (await fetch(readerUrl)).text()).toContain(`Marketing is paused until ${paused} (Australia/Brisbane).`);
     const profile = await json(await site.call(`/api/contacts/${record.contact_id}/personalisation`, { cookie }), 200);
     expect(profile.values).toMatchObject({ displayName: longName, garden: 'The Spring Beds' });
 

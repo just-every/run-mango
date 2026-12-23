@@ -1,3 +1,6 @@
+import { newsletterTimeZone } from '@/core/features/settings/newsletter-time-zone';
+import { pauseEndWords } from './preference-center';
+
 type RecordedTime = Date | string | number;
 export type ContactTimelineEntry = {
   id: string;
@@ -125,9 +128,12 @@ export async function readContactTimeline(db:D1Database, contactId:string, detai
     // the activity feed. History shows source facts without provider payloads.
     if(row.kind==='incumbent-profile')continue;
     if (row.kind === 'subscriber-preferences' || row.kind === 'preference-unsubscribe') {
+      const saved = JSON.parse(row.detail) as { source: string; pausedUntil?: number };
+      const pause = saved.pausedUntil && saved.pausedUntil > milliseconds(row.occurredAt)
+        ? `. Marketing paused until ${pauseEndWords(saved.pausedUntil, (await newsletterTimeZone(db)).timeZone)}` : '';
       add({id:`history:${row.id}`,kind:row.kind,
-        detail:row.kind === 'subscriber-preferences' ? 'Confirmed marketing preferences' : 'Unsubscribed from all marketing',
-        source:'Subscriber preference center'},row.occurredAt);
+        detail:row.kind === 'subscriber-preferences' ? `Confirmed marketing preferences${pause}` : 'Unsubscribed from all marketing',
+        source:saved.source},row.occurredAt);
       continue;
     }
     if (row.kind === 'segment-joined' || row.kind === 'segment-left') {

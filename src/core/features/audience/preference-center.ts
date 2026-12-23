@@ -7,8 +7,13 @@ import { readPropertyFields, readTypedProperty } from './properties/read';
 import { PropertyError } from './properties/types';
 import { propertyWriteStatements } from './properties/write';
 import { contactPersonalisation } from './contact-personalisation';
+import { localScheduleTime } from '@/core/features/lifecycle/schedule';
+import { newsletterTimeZone } from '@/core/features/settings/newsletter-time-zone';
 import type { createAudienceRepository } from './repository';
 import type { AudienceDependencies } from './service';
+
+/** When a pause ends, on the newsletter's own clock. A pause can end at midnight there, which is another day in UTC. */
+export const pauseEndWords = (at: number, timeZone: string) => `${localScheduleTime(new Date(at), timeZone).replace('T', ' ')} (${timeZone})`;
 
 const purpose = 'subscriber-preferences';
 const recipient = `
@@ -30,7 +35,7 @@ type PreferenceContact = { id: string; email: string | null; displayName: string
 
 export type PreferenceForm = { revision: string; settingsRevision: string } & (
   | { action: 'unsubscribe' }
-  | { action: 'save'; topics: Record<string, boolean>; frequency?: number; pause: number; displayName?: string; fields: Record<string, string> }
+  | { action: 'save'; topics: Record<string, boolean>; frequency?: number; pause: number; pausedUntil?: number; displayName?: string; fields: Record<string, string> }
 );
 
 export function createPreferenceCenter(
@@ -69,7 +74,8 @@ export function createPreferenceCenter(
   }
 
   async function load(source: Source, contact: PreferenceContact, now: Date) {
-    const [settings, state, evidence, withdrawn, definitions, values] = await Promise.all([
+    const [{ timeZone }, settings, state, evidence, withdrawn, definitions, values] = await Promise.all([
+      newsletterTimeZone(db),
       loadPreferenceSettings(db),
       db.prepare('SELECT email_interval_days AS frequency, paused_until AS pausedUntil FROM subscriber_preferences WHERE contact_id=?')
         .bind(contact.id).first<{ frequency: number; pausedUntil: number }>(),
@@ -85,7 +91,7 @@ export function createPreferenceCenter(
       .map(row => row.messageCategory))].sort();
     const optedOut = new Set(withdrawn.results.map(row => row.topic));
     return {
-      kind: 'ready' as const, source, contact, settings,
+      kind: 'ready' as const, source, contact, settings, timeZone,
       topics: available.map(name => ({ name, checked: !optedOut.has(name) })),
       displayName: settings.options.displayName ? (contactPersonalisation(contact, contact.destination).displayName ?? '').replace(/[\r\n]/g, '').trim() : undefined,
       fields: definitions.filter(field => settings.options.textFields.includes(field.key))
@@ -116,7 +122,7 @@ export function createPreferenceCenter(
         || Object.keys(form.fields).some(field => !fields.has(field))) return { kind: 'invalid-input' as const };
 
       frequency = form.frequency ?? frequency;
-      pausedUntil = form.pause === -1 ? pausedUntil : form.pause === 0 ? 0 : at + form.pause * preferenceDay;
+      pausedUntil = form.pausedUntil !== undefined ? form.pausedUntil : form.pause === -1 ? pausedUntil : form.pause === 0 ? 0 : at + form.pause * preferenceDay;
       topicChanges = page.topics.filter(topic => Object.hasOwn(form.topics, topic.name) && topic.checked !== form.topics[topic.name])
         .map(topic => ({ name: topic.name, subscribed: form.topics[topic.name] }));
       const recorded = { sql: 'EXISTS (SELECT 1 FROM contact_history WHERE id=?)', params: [operation] };
