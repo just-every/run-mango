@@ -22,13 +22,15 @@ export function createAtomicCommerceIngestion(database: Database) {
     for (const input of records) {
       const record={...input};
       const payload = stableJson(record.payload), digest = await sha256(payload);
-      const prior = await db.prepare('SELECT id,coalesce(provider_updated_at,occurred_at) version FROM source_records WHERE provider=? AND source_type=? AND provider_source_id=?').bind(provider,record.sourceType,record.providerSourceId).first<{id:string;version:number}>();
+      const prior = await db.prepare(`SELECT id,coalesce(provider_updated_at,occurred_at) version,contact_id contactId,
+        json_extract(payload,CASE WHEN json_type(payload,'$.customer')='object' THEN '$.customer.email' ELSE '$.email' END) email
+        FROM source_records WHERE provider=? AND source_type=? AND provider_source_id=?`).bind(provider,record.sourceType,record.providerSourceId).first<{id:string;version:number;contactId:string|null;email:string|null}>();
       const id = prior?.id ?? `source_${await sha256(`${provider}:${record.sourceType}:${record.providerSourceId}`)}`, version = (record.providerUpdatedAt ?? record.occurredAt).getTime();
       if(prior && prior.version>version)continue;
       // A newer source accepted after planning must abort the whole identity and
       // source transaction. Retrying reads that authority and skips stale work.
       statements.push(db.prepare(`INSERT INTO commerce_transaction_guard SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM source_records WHERE provider=? AND source_type=? AND provider_source_id=? AND coalesce(provider_updated_at,occurred_at)>?) THEN 1 ELSE 0 END`).bind(provider,record.sourceType,record.providerSourceId,version));
-      if(record.contact){const contact=await planContact(record.contact,record.sourceType);record.contactId=contact.id;statements.push(...contact.statements);}
+      if(record.contact){const contact=await planContact(record.contact,record.sourceType,prior);record.contactId=contact.id;statements.push(...contact.statements);}
       if(record.contactId)statements.push(db.prepare(`INSERT INTO commerce_transaction_guard SELECT CASE WHEN EXISTS(SELECT 1 FROM contacts WHERE id=? AND merge_lock IS NULL) AND NOT EXISTS(SELECT 1 FROM contacts WHERE merge_lock IS NOT NULL) THEN 1 ELSE 0 END`).bind(record.contactId));
       if (record.contactId && record.payload.identity === 'shopify-signed-logged-in-customer' && record.payload.observation !== 'privacy_revoked') {
         statements.push(db.prepare('INSERT INTO commerce_transaction_guard SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM commerce_privacy_controls WHERE contact_id=? AND revoked_at>=?) THEN 1 ELSE 0 END').bind(record.contactId,record.occurredAt.getTime()));
