@@ -36,6 +36,20 @@ export async function switchOn() {
     expect(report.proposals[0]).toMatchObject({ words: 'Blood oranges this week.', collision: { state: 'unknown' } })
     expect(report.needs.map(need => need.text)).toEqual(expect.arrayContaining([issue.needs_from_owner[0], expect.stringContaining('Load a file')]))
 
+    // The answer for the owner names its period, and without a log says unknown rather than clear.
+    const replay = (args = {}) => site.tool('mango.switchon.read', args, read)
+    const measure = (answer, label: string) => answer.measures.find(item => item.label.startsWith(label))
+    let answer = await replay({ from: at(-6 * day), to: at(-4 * day) })
+    expect(answer).toMatchObject({ basis: 'replay', period: { from: at(-6 * day), to: at(-4 * day) }, cases: 1, url: expect.stringMatching(/\/app\/switch-on\?days=7$/),
+      headline: expect.stringContaining('who was already written to is unknown'), examples: [{ title: 'Market day', old: 'unknown', better: null }] })
+    expect(answer.not_compared[0]).toContain('No log')
+    expect(measure(answer, 'People written to twice if').new).toBe('unknown, at most 3')
+    // A period with nothing recorded has nothing to compare, and never counts the message next to it.
+    answer = await replay({ from: at(-4 * day), to: at(-3 * day) })
+    expect(answer).toMatchObject({ cases: 0, examples: [], proposals: [], headline: expect.stringContaining('nothing to compare yet') })
+    expect(answer.measures.every(item => item.better === null)).toBe(true)
+    expect(error(await site.call('mango.switchon.read', { from: at(-91 * day) }, read))).toBe('invalid_arguments')
+
     // A complete log of another month says nothing about this one.
     const older = await load({ from: at(-60 * day), to: at(-50 * day), complete: true, rows: [{ to: readers[0], sent_at: at(-55 * day), subject: 'Spring greens' }] })
     expect((await page()).totals).toMatchObject({ outside: { loaded: false }, collisions: { state: 'unknown' } })
@@ -55,6 +69,13 @@ export async function switchOn() {
     expect(report.totals).toMatchObject({ outside: { messages: 1, sent: 2 }, mango: { sent: 0 }, collisions: { state: 'overlap', people: 1, atLeast: true } })
     const mine = await site.tool('mango.switchon.read', {}, read)
     expect(mine.proposals[0]).toMatchObject({ ref: 'market-day', near: [{ subject: 'Oranges are in', sent: 2 }] })
+    // Where the scripts wrote and nothing was recorded for Mango, the old way did better.
+    const far = await load({ rows: [{ to: readers[2], sent_at: at(-12 * day), subject: 'Cam, your box' }] })
+    answer = await replay()
+    expect(answer).toMatchObject({ cases: 2, examples: [{ title: 'Market day', better: null }, { title: 'Weekly script', old: '1 email sent', better: 'old' }] })
+    expect(measure(answer, 'Script sends')).toMatchObject({ old: '1', new: '0', better: 'old' })
+    expect(measure(answer, 'Issues that would have waited')).toMatchObject({ new: '0 of 1' })
+    await unload(far.load_id)
     // The manager sees what the owner sees, without learning who Mango holds.
     expect(mine.proposals[0].collision).toMatchObject({ state: 'possible', people_at_most: 3, reasons: ['Some loaded rows could not be read.'], with: [{ from: 'Weekly script', sent: 2 }] })
     await record({ ref: 'plan', send_at: at(-20 * day), subject: 'Oranges are in', words: 'Oranges.', audience_id: 'newsletter' })

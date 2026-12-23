@@ -22,7 +22,8 @@ export function switchOnRoutes(platform: Platform) {
   routes.get('/switch-on', async context => {
     const days = Number(context.req.query('days') ?? 30)
     if (!periods.includes(days)) return context.json({ error: 'invalid_request' }, 400)
-    return context.json(await switchOnReport(db, days, Date.now()))
+    const now = Date.now()
+    return context.json(await switchOnReport(db, { from: now - days * 86_400_000 }, now))
   })
   routes.post('/switch-on/loads', async context => {
     const refused = (detail: string, status: 400 | 413 = 400) => context.json({ error: 'load_refused', detail }, status)
