@@ -16,6 +16,10 @@ export function SettingsIncumbentRestrictions() {
         setError('Mailchimp still answers, so Mango goes on reading its opt-outs. Use End parallel connection once the synchronization has finished. To end the connection now, revoke this key in Mailchimp first.');
         return;
       }
+      if(result.data.error==='incumbent_unclear'){
+        setError('Mailchimp could not be read just now, and it did not say that the account or key is gone. Opt-outs can still wait there. Try again later. To end the connection now, revoke this key in Mailchimp first.');
+        return;
+      }
       if(result.status>=300)throw new Error();
       if(method==='POST'&&body){setApiKey('');setConsent(false);}
       await status.reload();
