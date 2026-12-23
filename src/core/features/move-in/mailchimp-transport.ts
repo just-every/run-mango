@@ -39,7 +39,9 @@ async function request(url:string, apiKey:string, method:'GET'|'PATCH', remainin
         headers:{Authorization:`Bearer ${apiKey}`,Accept:'application/json',...(method === 'PATCH' ? {'Content-Type':'application/json'} : {})},
         ...(method === 'PATCH' ? {body:JSON.stringify({status:'unsubscribed'})} : {})});
       if (method === 'PATCH' && response.status === 404) { void response.body?.cancel().catch(() => {}); return {value:null,size:0,notFound:true}; }
-      if (!response.ok || !response.body) { void response.body?.cancel().catch(() => {}); throw new MailchimpFailure([401,403,404,410].includes(response.status)); }
+      if (!response.ok || !response.body) { void response.body?.cancel().catch(() => {});
+        // A web page with 403 is a firewall in front of Mailchimp; Mailchimp's own refusal is JSON.
+        throw new MailchimpFailure([401,404,410].includes(response.status)||response.status===403&&/json/i.test(response.headers.get('content-type')??'')); }
       reader = response.body.getReader();
       const chunks:Uint8Array[] = []; let size = 0;
       while (true) {
