@@ -48,7 +48,7 @@ Preview shows every count and rejected row before anything is written. More than
 
 ### Bring the letters and templates
 
-Import the account export ZIP next. If the audience has more than 5,000 people, take the `audiences` folder out of the ZIP first. If Mango says the ZIP expands to too much text, take out `reports/granular_activity`. Sent emails become imported history with Mailchimp's own result figures. An agent reads them with `mango.newsletter.report` and `{"imported_only":true,"search":"gift guide"}`. They are Mailchimp's counts, never Mango's results. See [Mailchimp full account export](#mailchimp-full-account-export).
+Import the account export ZIP next. Take the `audiences` folder out of the ZIP first: the people are already in, and that folder cannot take the doubtful file with it, so it could make those people subscribed. If Mango says the ZIP expands to too much text or has too many engagement rows, take out `reports/granular_activity` too. Letters keep their total figures without it. What is lost is who clicked what. Sent emails become imported history with Mailchimp's own result figures. An agent reads them with `mango.newsletter.report` and `{"imported_only":true,"search":"gift guide"}`, and reads one letter's message when the search matches only that letter. They are Mailchimp's counts, never Mango's results. See [Mailchimp full account export](#mailchimp-full-account-export).
 
 ### Change over without sending twice
 

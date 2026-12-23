@@ -61,7 +61,7 @@ export function reviewEngagement(parts: Array<{entry:ArchiveEntry;part:ArchivePa
     let rows:ReturnType<typeof parseCsv>;
     try {
       const count=Math.max(0,csvRows(entry.text!).length-1);
-      if (summary.rows+count>archiveLimits.engagementRows) throw new ArchiveRefused('too-many-entries',`This archive exceeds ${archiveLimits.engagementRows} engagement rows. Export a shorter time frame.`);
+      if (summary.rows+count>archiveLimits.engagementRows) throw new ArchiveRefused('too-many-entries',`This archive exceeds ${archiveLimits.engagementRows} engagement rows. Take the reports/granular_activity folder out of the ZIP and import it again: letters keep their total figures. Or export a shorter time frame.`);
       if(!count)continue;
       rows=parseCsv(entry.text!);
     } catch(error) {
