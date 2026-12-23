@@ -69,6 +69,9 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
         `Delegation ${plan.settings.id}, up to ${plan.amount ?? 'unknown'} USD cents including retries.`,
         `Clicks ${plan.review.tracking_enabled?'on':'off'}, open estimates ${plan.opens.enabled?'on':'off'}.`,
         ...plan.messages.map(m=>`After ${m.delay} hours — ${m.subject}`),`Review ${plan.review.review_digest}`]),
+        // Inboxes show it beside the subject.
+        ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Preview line of email ${i+1}: `,
+          message.preheader.trim() || null)))).flat(),
         // Where each email leads, once more on a line of its own.
         ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Links in email ${i+1}: `,
           [...new Set(message.links.map(link=>link.destinationUrl))].join(' , ') || null)))).flat(),
