@@ -64,6 +64,16 @@ async function shownLines(ctx: ToolContext, start: string) {
 export const cardLines = async (ctx: ToolContext, start: string, line: string | null) =>
   await shownLines(ctx, start) ?? (line === null ? [] : [start + showMarks(line)])
 
+/** A card in the words it was shown with, when a request held before marks were named differs from it in nothing else. */
+export async function asShown<T extends { text?: string; items: string[] }>(ctx: ToolContext, card: T): Promise<T> {
+  const saved = await ctx.db.prepare(`SELECT json_object('text',json_extract(saved,'$.summary.text'),'items',json(json_extract(saved,'$.summary.items'))) card
+    FROM agent_door_approvals WHERE json_extract(saved,'$.decision_id')=?`).bind(ctx.operationId).first<{ card: string }>()
+  if (!saved) return card
+  const shown = JSON.parse(saved.card) as { text: string | null; items: string[] | null }
+  return { ...card, ...(shown.text !== null && showMarks(shown.text) === card.text ? { text: shown.text } : {}),
+    items: card.items.map((line, i) => shown.items?.[i] !== undefined && showMarks(shown.items[i]) === line ? shown.items[i] : line) }
+}
+
 /** The line a person reads where they press yes. It stays true after a renewal. What they were shown must
  * match when their yes runs, so a held call repeats the saved line: a renewed check, or a request
  * held before this line existed, does not void the yes. */
