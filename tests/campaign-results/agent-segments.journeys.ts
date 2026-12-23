@@ -39,6 +39,9 @@ test('[SEG-001][AUD-002][CAMP-004][CONT-015] dynamic membership, private rule co
       version: 1, operator: 'all', predicates: [{ sourceType: 'order', field: 'count', comparator: 'gte', value: 1, lookbackDays: 30 }],
     } } })
     expect(unavailable).toMatchObject({ status: 'unavailable', member_count: null, eligible_count: null })
+    // Tags from an older tool are often written with a colon.
+    expect(await call(inspect, { definition: { ...weekly, exclusions: [], inclusion: { version: 1, operator: 'all', predicates: [
+      { sourceType: 'contact', field: 'tags', comparator: 'contains', value: 'Clicked: reading corner' }] } } })).toMatchObject({ status: 'ok', member_count: 0 })
     // Channel eligibility and exact sender/category permission are separate native checks.
     const mismatch = { status: 'ok', member_count: 7, candidate_count: 8, excluded_count: 5, eligible_count: 3, consent_scope_matches: false }
     expect(await call(inspect, { definition: weekly })).toMatchObject({ ...mismatch, state: 'proposed' })

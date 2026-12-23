@@ -6,7 +6,7 @@ import { summarizeAudienceRules } from '../campaigns/audience-summary'
 // a contact ID list, name, address, arbitrary event path or link is never a rule here.
 // Tags and groups brought from another tool are named in people's own words and languages.
 const letters = 'A-Za-z0-9\\u00C0-\\u1FFF\\u3040-\\uD7FF'
-export const label = { type: 'string', minLength: 1, maxLength: 80, pattern: `^(?!.*(?:[0-9][ ._-]*){7})[${letters}][${letters} _.,?!&'()+-]*$` }
+export const label = { type: 'string', minLength: 1, maxLength: 80, pattern: `^(?!.*(?:[0-9][ ._:#-]*){7})[${letters}][${letters} _.,:#?!&'()+-]*$` }
 const safe = new RegExp(label.pattern)
 export const safeLabel = (text: string) => text.length <= label.maxLength && safe.test(text)
 /** Say why readers were left out. Staff can write any rule reason, so an unsafe label becomes audience-rule. */
