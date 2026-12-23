@@ -335,7 +335,10 @@ owner decides on the reader’s page. The answer gives `contact_url`. A yes join
 two records for good, so it is never yours to give. Do not unsubscribe one of
 the two as a shortcut. That records a stop, and a later join would carry it to
 both. Until a move is done,
-issues go to the old address. Call again with a new key to see where it stands.
+issues go to the old address. A copy that already waits when the reader confirms
+was approved for the old address and goes to neither. `last_issues` then says
+`destination-changed`. When an issue is due soon, ask the reader to press the
+link after it arrived. Call again with a new key to see where it stands.
 It never sends a second mail. `status` for the new address says whether the
 reader pressed the link. The payment provider keeps its own address for
 receipts.

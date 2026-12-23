@@ -134,6 +134,11 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       await handleIneligible(eligibility);
       return;
     }
+    // The approval named this address. Waiting cannot make a copy to another one leave.
+    if (claimed.channel === 'email' && eligibility.contact.destination !== claimed.destination) {
+      await repository.markSkipped(claimed.id, claimed.leaseToken, 'destination-changed', new Date(), null, 'other');
+      return;
+    }
     if (claimed.channel === 'sms') {
       if(!smsLocationFresh(now,eligibility.contact.timeZone??null,eligibility.contact.timeZoneEvidenceSource??null,eligibility.contact.timeZoneEvidenceAt?.getTime()??null)) {
         await repository.markSkipped(claimed.id,claimed.leaseToken,'recipient-timezone-unknown-or-stale',now);
