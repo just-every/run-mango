@@ -2,6 +2,7 @@ import { defineTool } from '../../../vendor/base/agent-door/index.ts'
 import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import { canonicalEmail } from '../audience/identity'
+import { domainSpellings, writtenAddress } from '../audience/import-address'
 import { emailRestrictions } from '../audience/reader-standing'
 import { ownStopSql } from '../audience/public-resubscribe-policy'
 import { dispositionLabel } from '../campaigns/ui/result-copy'
@@ -17,12 +18,16 @@ import type { NewsletterDesk } from './newsletter-desk'
 
 export const iso = (at: number | Date | null | undefined) => at === null || at === undefined || at === 0 ? null : new Date(at).toISOString()
 export const readerEmail = { type: 'string', minLength: 3, maxLength: 320 }
-export function address(value: unknown, field = 'email') {
-  try {
-    const email = canonicalEmail(value as string)
-    if (email) return email
-  } catch { /* The shared answer below names the field, never the value. */ }
-  throw invalid(`Pass one valid email address in ${field}.`)
+/** The address as Mango holds it. A mail program writes it as "<ann@example.com>", and an accented domain has two spellings,
+ * so a stop taken only for the words passed would be answered as done and stop nobody. */
+export async function address(db: D1Database, value: unknown, field = 'email') {
+  const read = (text: unknown) => { try { return canonicalEmail(text as string) } catch { return undefined } }
+  const plain = read(writtenAddress(value as string)), passed = read(value)
+  // The answer names the field, never the value. Only the shape is refused, so it never says whether Mango knows the address.
+  if (!plain || /[<>()[\]",;:\\]/.test(plain)) throw invalid(`Pass one valid email address in ${field}.`)
+  const spellings = [...new Set([...domainSpellings(plain), ...(passed ? [passed] : [])])]
+  const { results } = await db.prepare('SELECT email FROM contact_email_addresses WHERE email IN (SELECT value FROM json_each(?))').bind(JSON.stringify(spellings)).all<{ email: string }>()
+  return spellings.find(email => results.some(row => row.email === email)) ?? plain
 }
 export const readerHash = (platform: Platform, email: string) => sha256(`${platform.config.contactHashSalt}:${email}`)
 export const contactUrl = (platform: Platform, id: string) => `${platform.config.publicBaseUrl.origin}/app/audience/${id}`
@@ -196,7 +201,7 @@ export const readerStatus = (desk: () => NewsletterDesk, platform: Platform) => 
   outputSchema: { type: 'object' },
   classify: () => [{ class: 'sensitive', facts: { measure: 1, kind: 'reader_status' } }],
   async run(args, ctx) {
-    return { result: { ...await standing(desk(), platform, address(args.email), ctx.now()), as_of: iso(ctx.now()) } }
+    return { result: { ...await standing(desk(), platform, await address(platform.database.$client, args.email), ctx.now()), as_of: iso(ctx.now()) } }
   },
 })
 
@@ -219,7 +224,7 @@ export const readerStops = (desk: () => NewsletterDesk, platform: Platform) => d
   outputSchema: { type: 'object' },
   classify: args => [{ class: 'sensitive', facts: { measure: (args.emails as string[]).length, kind: 'reader_stops' } }],
   async run(args, ctx) {
-    const db = platform.database.$client, emails = (args.emails as string[]).map((email, index) => address(email, `emails[${index}]`))
+    const db = platform.database.$client, emails = await Promise.all((args.emails as string[]).map((email, index) => address(db, email, `emails[${index}]`)))
     const since = args.since === undefined ? undefined : Date.parse(args.since as string)
     if (since !== undefined && !Number.isFinite(since)) throw invalid('Pass since as a UTC time such as 2026-01-31T09:00:00Z.')
     const hashes = await Promise.all(emails.map(email => readerHash(platform, email)))

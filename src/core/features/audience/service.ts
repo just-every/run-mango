@@ -15,6 +15,7 @@ import { createPreferenceCenter } from './preference-center';
 import { audienceFacts } from './audience-facts';
 import { createAudienceEligibility, selectedChannel } from './eligibility';
 import { destinationForChannel, canonicalEmail, canonicalPhone } from './identity';
+import { domainSpellings } from './import-address';
 import type { createAudienceRepository } from './repository';
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -247,14 +248,15 @@ export function createAudienceService(
     if (!destination) throw new Error('An opt-out requires a known destination.');
     const normalized = input.channel === 'email' ? canonicalEmail(destination) : canonicalPhone(destination);
     if (!normalized) throw new Error('An opt-out requires a valid destination.');
-    if (!contact) contact = input.channel === 'email' ? await repository.findContactByEmail(normalized) : await repository.findContactByPhone(normalized);
-    const destinationHash = await hashDestination(normalized);
-    await repository.upsertSurvivingOptOut({
-      id: ulid(input.occurredAt.getTime()), destinationHash, channel: input.channel, reason: input.reason,
+    // An accented domain has two spellings and one mailbox, so the stop holds for both.
+    const spellings = input.channel === 'email' ? domainSpellings(normalized) : [normalized];
+    for (const spelling of spellings) contact ??= input.channel === 'email' ? await repository.findContactByEmail(spelling) : await repository.findContactByPhone(spelling);
+    for (const spelling of spellings) await repository.upsertSurvivingOptOut({
+      id: ulid(input.occurredAt.getTime()), destinationHash: await hashDestination(spelling), channel: input.channel, reason: input.reason,
       occurredAt: input.occurredAt, createdAt: input.occurredAt, updatedAt: input.occurredAt,
-    }, normalized);
+    }, spelling);
     if (contact) {
-      await repository.setDestinationStatus(input.channel, normalized, 'unsubscribed', input.occurredAt);
+      for (const spelling of spellings) await repository.setDestinationStatus(input.channel, spelling, 'unsubscribed', input.occurredAt);
       await recordHistory(contact.id, 'opt-out', input.detail ?? input.reason, input.occurredAt, input.stableId);
     }
     await dependencies?.restrictionChanged?.(normalized,input.channel,input.readFrom);
@@ -301,7 +303,13 @@ export function createAudienceService(
     const destination=canonicalEmail(email);
     if(!destination)return false;
     await repository.claimPortableRestrictions(requiredDependencies().contactHashSalt,[destination]);
-    return repository.canCaptureManualEmail(destination,await hashDestination(destination));
+    if(!await repository.canCaptureManualEmail(destination,await hashDestination(destination)))return false;
+    // A stop given under the other spelling of an accented domain holds too, unless this person has subscribed under this one.
+    const others=domainSpellings(destination).filter(spelling=>spelling!==destination);
+    if(!others.length||(await repository.findContactByEmail(destination))?.emailStatus==='subscribed')return true;
+    await repository.claimPortableRestrictions(requiredDependencies().contactHashSalt,others);
+    for(const other of others)if(!await repository.canCaptureManualEmail(other,await hashDestination(other)))return false;
+    return true;
   }
 
   async function recordPublicSignupRefusal(destination: string, reason: string, now = new Date(), channel: Channel = 'email') {
