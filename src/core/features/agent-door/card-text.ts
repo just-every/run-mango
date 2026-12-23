@@ -1,4 +1,18 @@
 import { parsePersonalisationToken } from '../campaigns/authoring-tokens'
+import { parseEmailHtml, type EmailNode } from '../campaigns/email-html-parse'
+
+/** Every picture in an email with its address and description, or null when it has none. An email's text leaves them out. */
+export function cardPictures(html: string) {
+  const found = new Set<string>()
+  const visit = (node: EmailNode) => {
+    if (node.kind !== 'element') return
+    const alt = node.attributes.get('alt')?.trim()
+    if (node.tag === 'img') found.add(`${node.attributes.get('src') ?? 'no address'} (${alt ? `described as “${alt}”` : 'no description'})`)
+    node.children.forEach(visit)
+  }
+  parseEmailHtml(html).nodes.forEach(visit)
+  return [...found].join(' , ') || null
+}
 
 /** An email's text as the person who decides reads it: the address in full, the reader's name and links in words. */
 export function cardText(text: string, physicalAddress: string) {

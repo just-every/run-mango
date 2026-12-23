@@ -9,7 +9,7 @@ import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { execution } from './issue-schedule'
 import { changed, digest, flowKind, outputSchema, planFor, proposed, redact, revision, target, welcomeClasses } from './welcome-tools'
 import type { NewsletterDesk } from './newsletter-desk'
-import { cardText } from './card-text'
+import { cardPictures, cardText } from './card-text'
 import { cardLines, cardWarning, flowWarning, heldNote, senderBlocked, type HeldNote } from './sender-check'
 
 const version = {type:'integer',minimum:0}
@@ -72,6 +72,8 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
         // Inboxes show it beside the subject.
         ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Preview line of email ${i+1}: `,
           message.preheader.trim() || null)))).flat(),
+        ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Pictures in email ${i+1}: `,
+          cardPictures(message.html))))).flat(),
         // Where each email leads, once more on a line of its own.
         ...(await Promise.all(plan.messages.map((message,i) => cardLines(ctx,`Links in email ${i+1}: `,
           [...new Set(message.links.map(link=>link.destinationUrl))].join(' , ') || null)))).flat(),

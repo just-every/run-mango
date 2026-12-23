@@ -7,7 +7,7 @@ import { openTrackingSettings } from '../insights/open-tracking'
 import { issueReviewDigest } from '../lifecycle/issue-commitment'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { localScheduleTime } from '../lifecycle/schedule'
-import { cardText } from './card-text'
+import { cardPictures, cardText } from './card-text'
 import { cardLines, cardWarning, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
 
 const changed = () => new ToolRefusal('approval_evidence_changed',
@@ -36,7 +36,8 @@ async function selection(work: NewsletterDesk, delegated: boolean, args: Record<
   return { ...(choice ? { delegation_id: choice.id, delegation_enabled: revision.subjectTest ? choice.subjectTests : choice.retrospective } : {}),
     retrospective: !!choice?.retrospective,
     sender_name: revision.senderName,
-    shown: { subject: revision.emailSubject, preheader: revision.preheader, text: cardText(revision.emailText, revision.physicalAddress) },
+    shown: { subject: revision.emailSubject, preheader: revision.preheader, text: cardText(revision.emailText, revision.physicalAddress),
+      pictures: cardPictures(revision.emailBody) },
     subject_test: revision.subjectTest ? testPreview(revision.subjectTest, candidates.length) : null,
     campaign_id: campaignId, revision_id: revisionId, saved_at: revision.updatedAt.getTime(),
     audience_id: draftAudienceId, scheduled_at: step.scheduledAt.toISOString(), send_by: step.sendByAt.toISOString(),
@@ -118,7 +119,8 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
         // A subject test lists its subjects below.
         ...await cardLines(ctx, 'Subject: ', selected.subject_test ? null : shown.subject),
         // Inboxes show it beside the subject.
-        ...await cardLines(ctx, 'Preview line: ', shown.preheader.trim() || null), `Saved at ${new Date(selected.saved_at).toISOString()}`,
+        ...await cardLines(ctx, 'Preview line: ', shown.preheader.trim() || null),
+        ...await cardLines(ctx, 'Pictures: ', shown.pictures), `Saved at ${new Date(selected.saved_at).toISOString()}`,
         `${selected.recipients} eligible readers in ${selected.audience_id}`,
         ...(delegated ? [`Delegation ${selected.delegation_id}. Review ${selected.retrospective ? 'does not delay delivery' : 'holds delivery until marked'}.`] : []),
         ...(selected.subject_test ? [
