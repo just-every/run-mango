@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { invitationRuntime } from '../../operations/fixtures/invitation-runtime.mjs';
 import { eraseHttp } from './erase';
+import { csvRows } from '../../src/core/features/audience/csv';
 import { consent } from './native';
 import { archiveRecords, durableRows as dump } from '../portability/flows';
 
@@ -18,6 +19,15 @@ async function importCsv(f: any, cookie: string, csv: string, preset = 'mango') 
     expect(next.status).toBe(200); ({ job } = await next.json());
   }
   expect(job.state).toBe('completed'); return { job, preview };
+}
+function earlierLayouts(exported: string) {
+  const [header, ...rows] = csvRows(exported), at = (name: string) => header.indexOf(name);
+  expect(at('tags')).toBeGreaterThan(at('ledger_json'));
+  const kept = header.flatMap((name, index) => name === 'tags' || name.startsWith('Field: ') ? [] : [index]);
+  const write = (lines: string[][]) => lines.map(line => line.map(value => `"${value.replaceAll('"', '""')}"`).join(',')).join('\n');
+  const without = [header, ...rows].map(line => kept.map(index => line[index]));
+  const behind = without[0].indexOf('ledger_json') + 1;
+  return [write(without), write(without.map((line, index) => line.toSpliced(behind, 0, index ? 'VIP, Trade' : 'tags')))];
 }
 for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 different-salt imported subscribed erasure removes every mapping alias and source custody${passedMappingStage ? ' after a pre-upgrade mapping cursor' : ''}`, async () => {
   test.setTimeout(60_000);
@@ -38,6 +48,11 @@ for (const passedMappingStage of [false, true]) test(`CONT-013 CONT-029 differen
   const f = await invitationRuntime({ contactHashSalt: destinationSalt });
   try {
     const cookie = await f.bootstrap();
+    // Earlier releases wrote the same file without tags and fields, or with the tags right behind the ledger. Both still come in whole.
+    if (!passedMappingStage) for (const layout of earlierLayouts(exported)) {
+      const earlier = await f.call('/api/audience/import-preview', { cookie, method: 'POST', body: { files: [{ name: 'contacts.csv', csv: layout, preset: 'mango' }], consent } });
+      expect((await earlier.json()).counts).toMatchObject({ created: 2, rejected: 0 });
+    }
     const { job, preview } = await importCsv(f, cookie, exported);
     const contact = await f.db.prepare('SELECT id,email_status FROM contacts WHERE email=?').bind(email).first<any>();
     expect(contact.email_status).toBe('subscribed');
