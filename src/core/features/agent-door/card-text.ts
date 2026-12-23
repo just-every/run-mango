@@ -1,5 +1,13 @@
 import { parsePersonalisationToken } from '../campaigns/authoring-tokens'
 import { parseEmailHtml, type EmailNode } from '../campaigns/email-html-parse'
+import { htmlToText } from '../campaigns/authoring-content'
+
+/** What a flow email says. Its plain-text part is written separately in the flow editor and most readers never see it,
+ * so the words come from the HTML part, with the plain-text part after them when it says something else. */
+export function messageText({ html, text }: { html: string; text: string }) {
+  const read = htmlToText(html), words = (value: string) => value.replace(/\s+/g, '')
+  return words(read) === words(text) ? text : `${read}\n\nThe plain-text version says something else:\n\n${text}`
+}
 
 /** Every picture in an email with its address and description, or null when it has none. An email's text leaves them out. */
 export function cardPictures(html: string) {

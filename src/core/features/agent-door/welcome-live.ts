@@ -9,7 +9,7 @@ import { admitted, installationValues } from '../lifecycle/schedule-authority'
 import { execution } from './issue-schedule'
 import { changed, digest, flowKind, outputSchema, planFor, proposed, redact, revision, target, welcomeClasses } from './welcome-tools'
 import type { NewsletterDesk } from './newsletter-desk'
-import { cardPictures, cardText } from './card-text'
+import { cardPictures, cardText, messageText } from './card-text'
 import { cardLines, cardWarning, flowWarning, heldNote, senderBlocked, type HeldNote } from './sender-check'
 
 const version = {type:'integer',minimum:0}
@@ -55,7 +55,7 @@ export function welcomeActivate(desk:()=>NewsletterDesk, hold:HeldNote) {
       recipients:[`Up to ${plan.review.max_contacts} ${'key' in plan?'customers':'new confirmed subscribers'}`],
       // Every email of the flow, as its reader gets it. The review digest binds them.
       // Only an agent's answers leave addresses out. The person who decides reads every word.
-      text:plan.messages.map(m=>`${m.subject}\n\n${cardText(m.text,plan.sender.physicalAddress)}`).join('\n\n---\n\n'),
+      text:plan.messages.map(m=>`${m.subject}\n\n${cardText(messageText(m),plan.sender.physicalAddress)}`).join('\n\n---\n\n'),
       // A company with mail off has no payee yet. It is left out, never sent empty.
       ...(plan.amount ? {amount:{value:plan.amount,currency:'USD'},...(plan.provider ? {payee:plan.provider} : {})} : {}),
       items:[...('key' in plan ? [

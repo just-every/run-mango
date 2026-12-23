@@ -7,6 +7,7 @@ import { customerReport } from '../flows/customer-report'
 import { checkWelcome, day, mostEmails, welcomePlan, type WelcomePlan } from '../flows/welcome-plan'
 import { welcomeReport } from '../flows/welcome-report'
 import type { NewsletterDesk } from './newsletter-desk'
+import { messageText } from './card-text'
 import { flowWarning } from './sender-check'
 import type { Platform } from '@/core/shared/platform'
 
@@ -114,7 +115,7 @@ export const welcomePreview = (desk:()=>NewsletterDesk) => defineTool({
       complete_for_signups_before:new Date(plan.endsAt-plan.messages.reduce((hours,m)=>hours+m.delay,0)*3600000).toISOString(),
       messages:plan.messages.map((m,i)=>({
         position:i+1,delay_hours:m.delay,subject:redact(m.subject),preheader:redact(m.preheader),
-        text:redact(m.text),links:m.links.length,blockers:nodes[i].blockers,
+        text:redact(messageText(m)),links:m.links.length,blockers:nodes[i].blockers,
       })),
       next:blockers.length?'Resolve blockers before activation.':'Use mango.flows.activate with a new idempotency_key. Company policy decides.',
     }}
