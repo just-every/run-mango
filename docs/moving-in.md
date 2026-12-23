@@ -288,7 +288,9 @@ beehiiv calls a reader who unsubscribed `inactive`, so Mango records an opt-out
 for them. beehiiv does not tell those apart from readers it switched off for
 showing no activity: they can join again themselves. An address on beehiiv's
 suppression list can still read `active` in the export. Send that list too, as
-**CSV: cleaned**.
+**CSV: cleaned**. The same holds for somebody who asked to leave by phone or in
+person and is marked only by a tag or a note: import those addresses as
+**CSV: unsubscribed**, because Mango never reads a tag or a note as an opt-out.
 
 Unsubscribed, bounced, cleaned, complained and suppressed states always restrict
 sending, including a separate true `unsubscribed`, `bounced` or `suppressed` flag.

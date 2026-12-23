@@ -45,8 +45,11 @@ addresses Mango already knows. Without it a preview answers `insufficient_scope`
    when the export was made. Give the owner the date and the clock time in UTC. After the owner
    saved, the page shows the group as confirmed only once you have planned again.
    People who never plainly asked for the mail, such as addresses typed in from business cards,
-   go into one more file as `mailchimp-non-subscribed` in the same call. That keeps them off the
-   list although the subscribed file holds them too.
+   go into one more file as `mailchimp-non-subscribed`, or `csv-non-subscribed` from any other tool,
+   in the same call. That keeps them off the list although the subscribed file holds them too.
+   Read the notes and tags of the export before you plan. Mango takes a tag such as `do-not-mail` as
+   a tag and never as an opt-out. Put everybody who left only in a note or a tag into one more file
+   as `csv-unsubscribed`, and those whose mail bounces as `csv-cleaned`.
 3. **Plan again** with only the `plan_id`. Mango reads the same files with the answers.
 4. **Apply.** Call `mango.data.import_apply` with the `plan_id` until `done` is true, each time with
    a new `idempotency_key`. The first call prepares a long list and can answer with nobody written yet;
