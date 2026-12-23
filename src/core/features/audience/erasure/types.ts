@@ -11,6 +11,7 @@ export type ErasureScope = {
   freeText: string[];
   /** Free text too short or single-token to match safely; never matched, refused at admission when needed. */
   unsafeText: string[];
+  /** networkKeys: sign-up counters of the person's networks and mailboxes. */
   hashes: string[]; signupHashes: string[]; networkKeys: string[];
   channels: string[]; jobs: string[]; plans: string[]; streams: string[]; stages: string[];
 };

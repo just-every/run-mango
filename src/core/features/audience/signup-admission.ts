@@ -6,7 +6,7 @@ import type {SignupRefusalReason} from './signup-refusals';
 /** `at` is the time a counter was spent, when that differs from the time of the claim. */
 type Counter={key:string;seconds:number;limit:number;reason:SignupRefusalReason;at?:number};
 /** With `reserved` the request already spent its network and installation counters (reserveSignup). */
-type Input={id:string;destinationHash:string;networkKey:string;kiosk:boolean;challenged:boolean;confirmation:boolean;destinationCounterKey?:string;oncePerHour?:boolean;levels:CapacityLevels;reserved?:SignupReservation};
+type Input={id:string;destinationHash:string;networkKey:string;kiosk:boolean;challenged:boolean;confirmation:boolean;networkBlockKey?:string;destinationCounterKey?:string;oncePerHour?:boolean;levels:CapacityLevels;reserved?:SignupReservation};
 export type SignupReservation={marker:string;now:number;pools:Counter[]};
 
 /** The unique request claim and all accepted counters are one D1 transaction.
@@ -21,6 +21,12 @@ function counterPlan(input:Input) {
     {key:input.challenged?'signup-challenged-global':'signup-global',seconds:3600,limit:input.challenged?l.globalHour:l.unchallengedHour,reason:'global-allowance'},
     {key:input.challenged?'signup-challenged-minute':'signup-global-minute',seconds:60,limit:input.challenged?l.globalMinute:l.unchallengedMinute,reason:'global-allowance'},
   ];
+  // Without a challenge the /48 around an IPv6 network leaves two thirds of each shared pool to everyone else.
+  if(!input.reserved&&!input.kiosk&&!input.challenged&&input.networkBlockKey){
+    const share=(pool:number)=>Math.max(l.networkUnchallenged,Math.floor(pool/3));
+    counters.push({key:`signup-block:${input.networkBlockKey}`,seconds:3600,limit:share(l.unchallengedHour),reason:'network-rate-limit'},
+      {key:`signup-block-minute:${input.networkBlockKey}`,seconds:60,limit:share(l.unchallengedMinute),reason:'network-rate-limit'});
+  }
   if(input.confirmation)counters.push({key:input.destinationCounterKey??`signup-email:${input.destinationHash}`,seconds:86400,limit:3,reason:'daily-allowance'});
   return counters;
 }
@@ -83,28 +89,28 @@ const answeredPrefix='signup-answered:';
 const unfinishedSeconds=120;
 
 /** Every limit of Mango's own, taken in one transaction BEFORE Mango looks at its list, so a refusal is the same for every
- * address. The network spends one address an hour, the shared pools one request. The marker stands for a visitor who has
+ * address. The network and the /48 around it spend one address an hour, the shared pools one request. The marker stands for a visitor who has
  * the answer and whose request is not settled yet: closeSignup, releaseSignup or the claim in admitSignup ends it. */
 export async function reserveSignup(db:D1Database,input:Omit<Input,'id'|'confirmation'|'oncePerHour'|'reserved'>) {
   const counters=counterPlan({...input,id:'',confirmation:false}),marker=`${answeredPrefix}${input.kiosk?'kiosk':'hosted'}:${ulid()}`;
   const window=(seconds:number)=>`CAST((${databaseNow})/${seconds*1000} AS INTEGER)`;
   const full=(c:Counter)=>`EXISTS(SELECT 1 FROM oa_limits WHERE key=? AND (window>${window(c.seconds)} OR (window=${window(c.seconds)} AND count>=?)))`;
-  const values=counters.flatMap(c=>[c.key,c.limit]);
+  const values=counters.flatMap(c=>[c.key,c.limit]),shared=(c:Counter)=>c.reason==='global-allowance';
   const results=await db.batch([
     db.prepare(`SELECT ${databaseNow} AS now,${counters.map((c,i)=>`${full(c)} AS blocked${i}`).join(',')}`).bind(...values),
     db.prepare(`INSERT INTO oa_limits(key,window,count) SELECT ?,CAST(strftime('%s','now') AS INTEGER),1
       WHERE ${counters.map(c=>`NOT ${full(c)}`).join(' AND ')} RETURNING window`).bind(marker,...values),
-    ...counters.map((c,i)=>db.prepare(`INSERT INTO oa_limits(key,window,count)
+    ...counters.map(c=>db.prepare(`INSERT INTO oa_limits(key,window,count)
       SELECT ?,CAST(m.window/${c.seconds} AS INTEGER),1 FROM oa_limits m WHERE m.key=?
-        ${i?'':'AND NOT EXISTS(SELECT 1 FROM oa_limits s WHERE s.key=? AND s.window>=CAST(m.window/3600 AS INTEGER))'}
+        ${shared(c)?'':'AND NOT EXISTS(SELECT 1 FROM oa_limits s WHERE s.key=? AND s.window>=CAST(m.window/3600 AS INTEGER))'}
       ON CONFLICT(key) DO UPDATE SET window=excluded.window,count=CASE WHEN oa_limits.window=excluded.window THEN oa_limits.count+1 ELSE 1 END`)
-      .bind(c.key,marker,...(i?[]:[seenKey(input)]))),
+      .bind(c.key,marker,...(shared(c)?[]:[seenKey(input)]))),
     db.prepare(markSeen(' FROM oa_limits WHERE key=?')).bind(seenKey(input),marker),
   ]);
   const taken=results[1].results[0] as {window:number}|undefined;
   if(taken) {
     const now=taken.window*1000;
-    return {kind:'reserved' as const,marker,now,pools:counters.slice(1).map(c=>({...c,at:now}))};
+    return {kind:'reserved' as const,marker,now,pools:counters.filter(shared).map(c=>({...c,at:now}))};
   }
   const observation=results[0].results[0] as Record<string,number>,blocked=counters.find((_,i)=>observation[`blocked${i}`]);
   if(!blocked)throw new Error('Signup reservation changed without a capacity refusal.');

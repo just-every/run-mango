@@ -4,6 +4,7 @@ import { native } from './native';
 import { requests } from '../audience-controls/runtime';
 import { createApp } from '../../src/core/app/app';
 import { createSignupRoutes, signupDescription, loadSignupDescription } from '../../src/core/features/audience/signup-routes';
+import { recordSignupFormView } from '../../src/core/features/audience/signup-form-analytics';
 import { createAudiencePublicRoutes } from '../../src/core/features/audience/public-routes';
 
 // Each case boots a native Worker and exercises the complete admission path.
@@ -132,6 +133,17 @@ test('security: equivalent IP addresses share a signup budget and invalid IPs fa
   for (const [index, network] of networks.entries()) {
    await expectSignup(`other-${index}@example.test`, network.other);
   }
+  await test.step('many IPv6 networks of one customer leave room for everyone else', async () => {
+   // The shared pool is counted by the minute, so stay inside one.
+   const second = new Date().getSeconds();
+   if (second > 35) await new Promise(resolve => setTimeout(resolve, (61 - second) * 1000));
+   const answers: number[] = [];
+   for (let index = 0; index < 34; index++) answers.push((await signup(`customer-${index}@example.test`, `2001:db8:9:${index}::1`)).status);
+   expect(answers.filter(status => status === 202)).toHaveLength(33);
+   expect(answers.at(-1)).toBe(429);
+   await expectSignup('beside@example.test', '2001:db8:a:1::1');
+   await expectSignup('beside-v4@example.test', '192.0.2.46');
+  });
  } finally {
   await h.close();
  }
@@ -296,5 +308,22 @@ test('[CONT-027] repeated public requests share the durable UTC destination allo
   expect((await client(restarted)('daily-return@example.test','198.51.100.11')).status).toBe(202);expect(restarted.outbound).toHaveLength(1);
   expect(await restarted.db.prepare("SELECT window,count FROM oa_limits WHERE key LIKE 'signup-email:%'").first()).toEqual({window:current!.day,count:1});
   expect(await restarted.db.prepare('SELECT email_status FROM contacts').first()).toEqual({email_status:'unsubscribed'});
+  // Every +tag reaches one mailbox, so all of them together get its three confirmations a day.
+  const uses=()=>restarted.db.prepare('SELECT count(*) n FROM signup_form_uses').first('n');
+  const view=await recordSignupFormView(restarted.db,new Request('https://mango.example.test/subscribe'),{embedded:false});
+  for(const [index,tag] of ['','+one','+two','+three','+four'].entries()){
+   expect((await client(restarted)(`tagged${tag}@example.test`,`198.51.103.${index+1}`,{formReceipt:view!.receipt})).status).toBe(202);
+   expect(restarted.outbound).toHaveLength(1+Math.min(index+1,3));
+   if(!index)expect(await uses()).toBe(1);
+  }
+  // The trace only asks whether a form was posted exactly once, so repeats stop adding rows.
+  expect(await uses()).toBe(2);
+  expect((await client(restarted)('untagged@example.test','198.51.103.9')).status).toBe(202);expect(restarted.outbound).toHaveLength(5);
+  // Erasing one of them leaves no counter of that mailbox behind.
+  const tagged=await restarted.db.prepare("SELECT id FROM contacts WHERE email='tagged+one@example.test'").first<{id:string}>();
+  const counters=()=>restarted.db.prepare("SELECT count(*) n FROM oa_limits WHERE key LIKE 'signup-email:%'").first('n');
+  expect(await counters()).toBe(3);
+  await eraseFixture(restarted,tagged!.id);
+  expect(await counters()).toBe(2);
  }finally{await h.close();}
 });

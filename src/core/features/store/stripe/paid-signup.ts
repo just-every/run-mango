@@ -1,7 +1,7 @@
 import type {Platform} from '@/core/shared/platform';
 import type {createAudienceService, SubscriberCheck} from '@/core/features/audience/service';
 import {loadSignupDescription} from '@/core/features/audience/signup-routes';
-import {signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relayVisitor, relayPlainAddress} from '@/core/features/audience/signup-security';
+import {signupNetwork, networkBlockKey, dailyConfirmationKey, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relayVisitor, relayPlainAddress} from '@/core/features/audience/signup-security';
 import {signupCapacity} from '@/core/features/audience/signup-capacity';
 import {admitSignup, afterAnswer, closeSignup, refundSignup, releaseSignup, reserveSignup, signupCapacityRefusal, type SignupReservation} from '@/core/features/audience/signup-admission';
 import {countSignupRefusal, type SignupRefusalReason} from '@/core/features/audience/signup-refusals';
@@ -22,7 +22,7 @@ export class PaidSignupCapacityError extends Error {
 export class PaidSignupCheckError extends Error {
   constructor(readonly refused: VisitorRefusal) {super(refused.detail);}
 }
-type PaidAdmission = {description: Awaited<ReturnType<typeof loadSignupDescription>>; ip: string; networkKey: string; challenged: boolean; subscriberCheck?: SubscriberCheck};
+type PaidAdmission = {description: Awaited<ReturnType<typeof loadSignupDescription>>; ip: string; networkKey: string; networkBlockKey?: string; challenged: boolean; subscriberCheck?: SubscriberCheck};
 
 export type PaidSignupInput = {email: string; consent?: true; disclosure?: string; requestId?: string; website?: string; 'cf-turnstile-response'?: string};
 export type PaidSignupInfo = {sender: string; consentText: string; frequencyDisclosure: string; disclosure: string; privacyNote: string; turnstileSiteKey?: string; turnstileAction?: 'subscribe'; paidTopic: string; price: string};
@@ -55,7 +55,7 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
       if (input.disclosure !== JSON.stringify({newsletter:description.disclosure,priceId:tier.priceId,paidTopic:tier.paidTopic})) throw new Error('Newsletter details changed. Reload and review your consent.');
       const ip=request.headers.get('CF-Connecting-IP')??'', network=signupNetwork(ip);
       if (!network) throw new Error('Complete signup verification before continuing.');
-      const networkKey=await sha256(`${platform.config.contactHashSalt}:signup:${network}`);
+      const networkKey=await sha256(`${platform.config.contactHashSalt}:signup:${network}`), blockKey=await networkBlockKey(platform.config.contactHashSalt,network);
       // RER's relay verifies its own widget's token below (MAIL_SUBSCRIBE_SITE_KEY).
       const visitor=relayVisitor(platform,input['cf-turnstile-response'],ip);
       const capacity=await signupCapacity(db), challenged=Boolean(description.turnstileSiteKey)&&!relaySubscribeSiteKey(platform);
@@ -73,7 +73,7 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
       }
       if (input.website) {await badAttempt();throw new Error('Signup refused.');}
       if (visitor&&!relayPlainAddress(input.email.trim().toLowerCase())) {await badAttempt();throw new Error('Use your plain email address, without a +tag or other alias.');}
-      const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey,kiosk:false,challenged,confirmation:false,levels:capacity.levels});
+      const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey,networkBlockKey:blockKey,kiosk:false,challenged,confirmation:false,levels:capacity.levels});
       if(blocked)return refused(blocked.reason,blocked.retryAfter);
       const checked=visitor&&await checkRelayVisitor(platform,input.email.trim().toLowerCase(),visitor);
       if(checked?.refused){
@@ -81,14 +81,15 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
         if(checked.refused.reason)await countSignupRefusal(db,'hosted',checked.refused.reason);
         throw new PaidSignupCheckError(checked.refused);
       }
-      return {description,ip,networkKey,challenged,...(checked?{subscriberCheck:{pass:checked.pass}}:{})};
+      return {description,ip,networkKey,networkBlockKey:blockKey,challenged,...(checked?{subscriberCheck:{pass:checked.pass}}:{})};
     },
     /** Takes every limit before the look at the list, so a refusal is the same for every address. The rest runs after the answer. */
     async capture(context: Context, input: PaidSignupInput, sessionId: string, admission: PaidAdmission | undefined) {
       if (!admission) return;
       const email=input.email.trim().toLowerCase();
       const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`), capacity=await signupCapacity(db);
-      const request={destinationHash,networkKey:admission.networkKey,kiosk:false,challenged:admission.challenged,levels:capacity.levels};
+      const destinationCounterKey=await dailyConfirmationKey(platform.config.contactHashSalt,email);
+      const request={destinationHash,destinationCounterKey,networkKey:admission.networkKey,networkBlockKey:admission.networkBlockKey,kiosk:false,challenged:admission.challenged,levels:capacity.levels};
       const reservation=await reserveSignup(db,request);
       if(reservation.kind==='refused'){
         await countSignupRefusal(db,'hosted',reservation.reason);
@@ -99,7 +100,7 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
     },
   };
 
-  async function settle(email: string, sessionId: string, admission: PaidAdmission, request: Parameters<typeof reserveSignup>[1], reservation: SignupReservation) {
+  async function settle(email: string, sessionId: string, admission: PaidAdmission, request: Parameters<typeof reserveSignup>[1] & {destinationCounterKey: string}, reservation: SignupReservation) {
     const {description,ip,subscriberCheck}=admission;
     // The relay's own limits already counted this reader, so Mango's shared pools keep the request too.
     const acknowledge=()=>subscriberCheck?closeSignup(db,reservation):releaseSignup(db,reservation);
@@ -129,7 +130,7 @@ export function paidSignupConsent(platform: Platform, audience: ReturnType<typeo
       }
     } catch (error) {
       if(subscriberCheck) {
-        const became=await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${request.destinationHash}`,reservedAt:now});
+        const became=await settleRelaySignupFailure(db,evidenceId,error,{key:request.destinationCounterKey,reservedAt:now});
         await countSignupRefusal(db,'hosted',error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');
         return audience.recordPublicSignupRefusal(email,became);
       }

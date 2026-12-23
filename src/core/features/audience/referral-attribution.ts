@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mailbox } from './identity';
 
 let disposableDomains: Promise<Set<string>> | undefined;
 const referralCodeSchema = z.string().regex(/^r_[0-9a-f]{32}$/);
@@ -11,13 +12,6 @@ async function hasDisposableDomain(email: string) {
   const disposable = await disposableDomains;
   const labels = email.slice(email.lastIndexOf('@') + 1).toLowerCase().split('.');
   return labels.some((_, index) => disposable.has(labels.slice(index).join('.')));
-}
-
-/** The mailbox behind an address: a +tag, and at Gmail a dot, still reaches the same person. It only decides referral credit. */
-function mailbox(email: string) {
-  const at = email.lastIndexOf('@'), domain = email.slice(at + 1).toLowerCase().replace(/^googlemail\.com$/, 'gmail.com');
-  const name = email.slice(0, at).toLowerCase().replace(/(.)\+.*$/, '$1');
-  return `${domain === 'gmail.com' ? name.replaceAll('.', '') : name}@${domain}`;
 }
 
 export async function signupReferral(db: D1Database, candidate: unknown, email: string) {

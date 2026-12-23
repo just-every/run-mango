@@ -7,6 +7,14 @@ export function canonicalEmail(value: string | undefined) {
   return email;
 }
 
+/** The mailbox behind an address: a +tag, and at Gmail a dot, still reaches the same person. It decides referral credit
+ * and the day's confirmations, never whose contact or stop something is. */
+export function mailbox(email: string) {
+  const at = email.lastIndexOf('@'), domain = email.slice(at + 1).toLowerCase().replace(/^googlemail\.com$/, 'gmail.com');
+  const name = email.slice(0, at).toLowerCase().replace(/(.)\+.*$/, '$1');
+  return `${domain === 'gmail.com' ? name.replaceAll('.', '') : name}@${domain}`;
+}
+
 export function canonicalPhone(value: string | undefined) {
   if (!value) return undefined;
   const normalized = value.trim().replace(/[\s().-]/gu, '');

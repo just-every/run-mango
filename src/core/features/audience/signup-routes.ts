@@ -26,7 +26,7 @@ import { campaignAssetKey, mediaPath } from '@/core/features/campaign-assets/lim
 import { landingPath, landingSlug, type LandingPage } from './landing-pages/model';
 import { findPublishedLandingPage, heldLandingPages } from './landing-pages/repository';
 import { downloadLandingFile, landingReadAllowed } from './landing-pages/public';
-import { signupNetwork, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relayVisitor, relayPlainAddress } from './signup-security';
+import { signupNetwork, networkBlockKey, dailyConfirmationKey, reserveSignupAllowance, verifySignupChallenge, relaySubscribeSiteKey, relayVisitor, relayPlainAddress } from './signup-security';
 import { activeSignupGuide } from './signup-guides';
 
 const signup = z.object({ email: z.string().trim().toLowerCase().email(), displayName: z.string().max(200).optional(), consent: z.union([z.literal(true), z.literal('true')]), website: z.string().max(500).optional(), disclosure: z.string().optional(), referral: z.unknown().optional() });
@@ -207,6 +207,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     const network = signupNetwork(ip);
     if (!network) return context.json({ error: 'client_ip_required' }, 400);
     const key = await sha256(`${platform.config.contactHashSalt}:signup:${network}`);
+    const blockKey = await networkBlockKey(platform.config.contactHashSalt, network);
     const capacity=await signupCapacity(db);
     const badAttempt=async()=>{await reserveSignupAllowance(db,`signup-refused:${key}`,'hour',capacity.levels.networkRefused);};
     let body:unknown;
@@ -237,7 +238,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     // Every later 202 or capture follows this point, so the view records each POST.
     const counted = [...attribution ? [signupFormEvent(db, attribution, 'submission')] : [], ...formView !== undefined ? [signupFormUse(db, formView)] : []];
     if (counted.length) await db.batch(counted);
-    const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});
+    const blocked=await signupCapacityRefusal(db,{id:'',destinationHash:'',networkKey:key,networkBlockKey:blockKey,kiosk:description.kioskEnabled,challenged,confirmation:false,levels:capacity.levels});
     if(blocked)return rateLimited(blocked.reason,blocked.retryAfter);
     const submitted=parsed.data,email=submitted.email;
     // RER's relay takes each address in one spelling.
@@ -252,7 +253,8 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
     }
     const subscriberCheck=checked&&{pass:checked.pass};
     const destinationHash=await sha256(`${platform.config.contactHashSalt}:signup-email:${email}`);
-    const reservation=await reserveSignup(db,{destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,levels:capacity.levels});
+    const destinationCounterKey=await dailyConfirmationKey(platform.config.contactHashSalt,email);
+    const reservation=await reserveSignup(db,{destinationHash,networkKey:key,networkBlockKey:blockKey,kiosk:description.kioskEnabled,challenged,levels:capacity.levels});
     if(reservation.kind==='refused')return rateLimited(reservation.reason,reservation.retryAfter);
     // Nothing above read Mango's list, and nothing below can change the answer or its time.
     await afterAnswer(context,()=>settle(reservation));
@@ -277,7 +279,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
       const confirmationRequired=state==='resubscribe'||optIn?.mode!=='single'||Boolean(referral || guide);
       // A relay signup gets its own evidence: a request the relay refused must never stand in for the visitor's next one.
       const evidenceId=state==='resubscribe'?`resubscribe_${crypto.randomUUID()}`:subscriberCheck?`relay-signup_${ulid()}`:lookupId;
-      const admitted=await admitSignup(db,{id:evidenceId,destinationHash,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,oncePerHour:true,levels:capacity.levels,reserved:reservation});
+      const admitted=await admitSignup(db,{id:evidenceId,destinationHash,destinationCounterKey,networkKey:key,kiosk:description.kioskEnabled,challenged,confirmation:confirmationRequired,oncePerHour:true,levels:capacity.levels,reserved:reservation});
       if(admitted.kind==='duplicate')return acknowledge();
       if(admitted.kind==='refused'){await refuse(admitted.reason);await service.recordPublicSignupRefusal(email,'Daily confirmation allowance exhausted.');return acknowledge();}
       const now=admitted.now;
@@ -304,7 +306,7 @@ export function createSignupRoutes(service: ReturnType<typeof createAudienceServ
           return service.recordPublicSignupRefusal(email,outcome==='unsent'?'The confirmation was refused and not sent. The reader can sign up again after an hour.'
             :'Confirmation delivery could not be established; no automatic retry.');
         }
-        const became=await settleRelaySignupFailure(db,evidenceId,error,{key:`signup-email:${destinationHash}`,reservedAt:now});
+        const became=await settleRelaySignupFailure(db,evidenceId,error,{key:destinationCounterKey,reservedAt:now});
         await refuse(error instanceof ProviderDeferredError?'delivery-deferred':'delivery-failed');
         await service.recordPublicSignupRefusal(email,became);
       }
