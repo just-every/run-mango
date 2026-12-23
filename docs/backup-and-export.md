@@ -37,7 +37,7 @@ You can leave with your people, their tags, their fields and every opt-out. An O
 | `email_status` | Where it goes |
 | --- | --- |
 | `unsubscribed`, `suppressed` | The new tool's unsubscribed or suppression import, **before any other file** |
-| `subscribed` | Subscribed, with `consent_timestamp`, `consent_ip` and `confirmation_timestamp` as the sign-up record |
+| `subscribed` | Subscribed, with `consent_timestamp`, `consent_ip` and `confirmation_timestamp` as the sign-up record. For permission held from an earlier tool, `consent_timestamp` is that tool's own time and `confirmation_timestamp` stays empty; every time the tool gave is in `ledger_json` |
 | `pending`, `non-subscribed` | Contacts without permission, or leave them out |
 
 4. Rename `tags` and the `Field:` columns to what the new tool expects. `Field: first name` and `Field: last name` hold names that came in as separate columns.
@@ -46,7 +46,9 @@ A row with no address is an opt-out or suppression whose address Mango no longer
 
 Stop sending from Mango before the new tool sends, and download the CSV again after the last Mango letter so that late opt-outs go too. Keep Mango running for at least 30 days after that letter, because its unsubscribe links must keep working. Opt-outs that arrive in that time belong in the new tool as well.
 
-Letters, welcome emails and segments have no export file on a hosted installation. The original account export from the tool you used before still holds the letters sent there.
+If you go back to Mailchimp while it is still connected, the connection carries those opt-outs for you. Until you press **End parallel connection**, it also unsubscribes anyone who left in Mango and then joins again on the Mailchimp form.
+
+Letters, welcome emails and segments have no export file on a hosted installation. A connected agent can read each sent letter with `mango.issues.review` and its `campaign_id`, and save the text for you. The original account export from the tool you used before still holds the letters sent there.
 
 ## Campaigns CSV
 

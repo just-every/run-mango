@@ -154,6 +154,8 @@ test('the next week: Thursday\'s letter goes out once, late opt-outs hold, and o
     expect(to).not.toContain(late);
     for (const person of company.everyone.filter(row => row.raffle || row.kind !== 'subscribed')) expect(to).not.toContain(person.email.toLowerCase());
     store.note('agent', 'copies counted at the provider', true, `${to.length} letters, ${new Set(to).size} people, nobody opted out`);
+    // A sent letter can be read back, so a company can keep it or take it elsewhere.
+    expect((await store.agent('mango.issues.review', { campaign_id: letter.value.campaign_id }, 'campaigns:read', value => value.message)).value.message).toMatchObject({ subject: 'Quince time', body_html: expect.stringContaining('Quinces are in') });
     // Nobody who came across is put into the new welcome: it holds the newcomer alone.
     expect((await store.agent('mango.flows.report', { revision_id: draft.value.revision_id }, 'flows:read', value => value.steps)).value.steps[0].enrolled).toBe(1);
     // Friday: a second note to the best readers waits for the 24-hour limit, and Mango says so.
