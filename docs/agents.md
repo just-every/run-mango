@@ -1,5 +1,54 @@
 # Connect a company agent
 
+## Let the agent on your own computer in
+
+The owner needs no Business account and no mail set-up for this. It works the same
+on a copy that runs on the owner's computer and on a hosted one.
+
+1. The owner signs in and opens `/agents/keys` (**Settings > Your own agent**).
+   On their own computer that is the private `RER_OPEN` link of `rer dev`, then
+   for example `http://127.0.0.1:8787/agents/keys`. On a hosted copy `rer signin`
+   prints a sign-in link without mail.
+2. They name the agent, choose **Look only** or **Look and work**, and make the key.
+   The page shows it once, with the line for Claude Code and the lines for Codex.
+3. The agent connects to `/mcp` at that address with `Authorization: Bearer rerk_…`
+   and starts with `mango.setup.status`. A local copy answers only on that computer,
+   while it runs.
+
+| Key | Scopes |
+| --- | --- |
+| Look only | `setup:read`, `reports:read`, `reports:eligibility`, `reports:comparison`, `campaigns:read`, `segments:read`, `forms:read`, `flows:read`, `subscribers:read`, `events:read`. Every tool behind them only reads. |
+| Look and work | Also `campaigns:write`, `settings:write`, `subscribers:write`, `preferences:write`. |
+
+Any other client sends the same header:
+
+```sh
+curl -s http://127.0.0.1:8787/mcp -H "Authorization: Bearer $MANGO_KEY" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"mango.setup.status","arguments":{}}}'
+```
+
+A change needs an `idempotency_key` among its arguments. A write with a **Look only** key
+answers HTTP 403 `insufficient_scope`: ask the owner for a **Look and work** key.
+HTTP 401 means the key is wrong, stopped or past its end date.
+
+The owner decides at `/agents`. Without any setting Mango asks before the first
+sign-up mail and the first address change, and the owner can give a yes for one or for all
+later ones. Under **Agent policy** they can make every change wait. The answer
+`approval_required` carries the link for the owner. After the yes, call again with the
+same arguments and the same `idempotency_key` to get the result. **Pause agents** stops
+every agent. **Stop** beside a key ends that key at once, and the others go on.
+
+A key does not send, schedule, publish or start a flow, and it does not tag people, save
+segments or import a list. Those writes check a Business's decision. Without a
+Business, prepare the draft and leave the step to the owner in Mango.
+
+On a Mango connected to a Business, the owner makes keys and gives a yes only in a session
+that shows who they are: opened from the Business, or signed in by a mailed link or an
+identity provider. After `rer signin` or with the owner key they can read, and still stop a key.
+
+## Connect through a Business
+
 Pair Mango through your Business as the installation owner. Connect your agent
 to `/mcp` on your Mango installation using its Business-issued credential, with
 only the scopes of the tools it needs. Scheduling an issue requires a separate
@@ -202,6 +251,7 @@ delegated path for an eligible issue.
 | `mango.flows.activate` | `flows:activate` | Activate or resume a bounded welcome or customer flow | commitment, external, live, money | FLOW-008, FLOW-009, SURFACE-005, SURFACE-006 |
 | `mango.flows.report` | `flows:read` | Reconcile counts | standard | FLOW-010, FLOW-013, SURFACE-007 |
 | `mango.flows.pause` | `flows:pause` | Pause or retire your series or flow | live | FLOW-011, SURFACE-006 |
+| `mango.outside.list` | `events:read` | Read only | standard | CONT-004, CONT-006, SURFACE-007, SURFACE-009 |
 | `mango.switchon.record` | `campaigns:write` | Records what you would have sent, never sends it | standard | CAMP-002, SURFACE-002 |
 | `mango.switchon.load` | `campaigns:write` | Loads past sends made outside Mango for comparison | standard | CAMP-002, SURFACE-002 |
 | `mango.switchon.read` | `campaigns:read` | Read only | standard | CAMP-002, SURFACE-007 |
@@ -217,6 +267,23 @@ For a [handover](newsletter-segments.md#hand-one-segment-to-another-agent),
 the sponsoring owner chooses a second agent’s proposal in Settings.
 Include the current `handover_id` in preview, edit and private draft calls.
 The handover cannot schedule or retire anything.
+
+## Hear what readers did
+
+`mango.outside.list` with `since` lists what readers did here, oldest first: ids and times,
+never a name, an address or their words. Each event names the read that shows it in `open`.
+
+| `kind` | One event for | `open` |
+| --- | --- | --- |
+| `signed_up` | each UTC hour in which somebody confirmed a sign-up | `mango.audiences.list` for that hour |
+| `asked_to_stop` | each UTC hour in which somebody stopped the emails or reported them as spam | `mango.subscribers.stops` since then |
+| `changed` | each time a reader saved their choices or confirmed a new address | `mango.subscribers.status` with `contact_id` |
+
+`waits` is false for all of them: Mango welcomes, stops and remembers by itself. An hour
+with three thousand stops is one event, and `at` is the first of them. What you, the owner, an
+import or an integration recorded is not listed, nor is anybody who was erased. Text
+messages are not listed. The answers a reader typed on their choices page are in
+`choices.answers` of `mango.subscribers.status`, with links and addresses taken out.
 
 ## Take a reader off the list
 
