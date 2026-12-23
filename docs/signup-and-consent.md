@@ -42,7 +42,7 @@ The hosted email form shows one of two headlines. It asks for an email address, 
 
 Under the default double opt-in mode, Mango then sends one confirmation email. Opening the link only shows a page with a **Confirm subscription** button; the person is not subscribed until they press it, so mailbox scanners and link previewers cannot subscribe anyone. A link works once and expires after 30 days. Until confirmed, a new contact is "pending" and receives no marketing. A returning unsubscriber keeps their restricted state until confirmation, even when this form uses single opt-in. An Owner or Admin can choose single opt-in for future hosted or kiosk captures in Settings → Opt-in. A new eligible person then subscribes with the saved affirmative evidence and receives no confirmation email; repeating a subscribed address changes nothing. The acknowledgment stays generic in every mode.
 
-When Mango sends through a Business tool's Run Edit Run relay sender (`MAIL_SUBSCRIBE_SITE_KEY` deployed), the relay sends that confirmation in its own words, with its own **Confirm** page, and only after the owner has proved the Business's domain. Mango marks the person confirmed within a few minutes of their pressing it. The relay sends no new confirmation to an address it already lists as confirmed, and logs such a refusal (`mango.relay_mail_refused`). When the relay also sends your newsletters, Mango gives it each unsubscribe within a minute, so the person can sign up again. With SendGrid or Resend for newsletters the relay does not hear of the unsubscribe, and that person cannot resubscribe through its form.
+When Mango sends through a Business tool's Run Edit Run relay sender (`MAIL_SUBSCRIBE_SITE_KEY` deployed), the relay sends that confirmation in its own words, with its own **Confirm** page, and only after the owner has proved the Business's domain. Mango marks the person confirmed within a few minutes of their pressing it. The relay checks every visitor first, whoever they are. A visitor who passes reads the usual sentence at once, and Mango asks for the email afterwards. If the check cannot be made, the form asks everybody to try again later. The relay sends no new confirmation to an address it already lists as confirmed, and Mango logs such a refusal (`mango.relay_mail_refused`). When the relay also sends your newsletters, Mango gives it each unsubscribe within a minute, so the person can sign up again. With SendGrid or Resend for newsletters the relay does not hear of the unsubscribe, and that person cannot resubscribe through its form.
 
 ## What Mango records
 
@@ -80,7 +80,7 @@ Replacing or withdrawing the offer changes what new visitors see. Confirmation r
 
 An already subscribed address gets the same acknowledgment and no mail. A suppression caused only by the recipient's unsubscribe can be resolved by their new confirmation. Hard bounces, complaints, owner suppressions and unknown suppression reasons never receive confirmation mail through this path. A legacy erasure restriction whose original reason is no longer known also stays blocked.
 
-Every valid request has the same acknowledgment regardless of the address's state, confirmation allowance or provider outcome. A fourth confirmation request in the same UTC day sends no further mail. The operator can see refused requests and delivery problems in contact history.
+Every valid request has the same acknowledgment regardless of the address's state, confirmation allowance or provider outcome. Mango sends it before it looks at your list, so it also takes the same time for everybody. A fourth confirmation request in the same UTC day sends no further mail. The operator can see refused requests and delivery problems in contact history.
 
 ## Spam protection and limits
 
@@ -95,7 +95,7 @@ Mango stores accepted-signup allowances durably, so restarting does not reset a 
 
 Only an Owner changes an allowance, never below its floor or above the email hand-off ceiling (3,000 per minute, or its hourly equivalent). An Admin receives a named refusal. A change starts with the next UTC window and records the operator and effective time in Activity.
 
-Sender, body, challenge, honeypot, field, disclosure and destination checks precede accepted admission. A bot, invalid request, protected destination or pending duplicate spends none of the shared pools. A request that gets the usual acknowledgment but captures nothing (an address already subscribed, protected, waiting for its confirmation or past its three confirmations) counts once an hour against the visitor's own network, as a captured one does, so what a network has left never tells a stranger whether you know an address. The unique request claim and all its counters are atomic: concurrent duplicates spend one reservation. A capture that loses before hand-off is refunded in its original windows; an attempted or uncertain hand-off remains spent. Requests over 8,192 bytes are refused.
+Sender, body, challenge, honeypot, field, disclosure and destination checks precede accepted admission. Mango reserves an allowance before it looks at your list, so a refusal is the same for everybody. A bot, invalid request, protected destination or pending duplicate spends none of the shared pools: Mango gives back what it reserved for an address that needs no email. With a Business tool's relay sender every visitor the relay checked counts. A request that gets the usual acknowledgment but captures nothing (an address already subscribed, protected, waiting for its confirmation or past its three confirmations) counts once an hour against the visitor's own network, as a captured one does, so what a network has left never tells a stranger whether you know an address. The unique request claim and all its counters are atomic: concurrent duplicates spend one reservation. A capture that loses before hand-off is refunded in its original windows; an attempted or uncertain hand-off remains spent. Requests over 8,192 bytes are refused.
 
 Every existing form defaults to requiring verification. An Owner or Admin may turn it off under Signup-form settings; Authors and Managers cannot, and kiosks always require it. Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` together for the hostname in `MANGO_PUBLIC_BASE_URL`. The script loads only after a trusted interaction. Mango sends the token and visitor IP to Cloudflare once, verifies action, hostname and challenge time within five minutes, and fails closed for missing, reused, expired or unverifiable tokens. One-sided configuration fails startup. Without keys, ordinary forms use their unchallenged partition and Home shows a warning; kiosks remain blocked.
 
@@ -267,7 +267,13 @@ them by hand with their permission. When the provider or the relay reports
 later what became of the email, Mango corrects the count and the history.
 
 Confirmations requested through the API, by an operator or through RER's relay
-are not resent by the Cron. Their caller is told about the refusal.
+are not resent by the Cron. An operator or API caller is told about the refusal.
+A visitor of the relay's form already has the usual answer, so the contact
+history says that no email was sent, or that its outcome is unknown.
+
+If Mango stops between the answer and the email, the minute Cron finds it within
+a few minutes and counts it as `delivery-failed`. It never says that an email
+went out when it does not know.
 
 ## Shared tablets and event kiosks
 
