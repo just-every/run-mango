@@ -106,6 +106,8 @@ export async function switchOn() {
     for (const { id, badRows } of (await page()).loads) if (badRows) await site.api('/api/switch-on/loads/' + id, 'DELETE')
     report = await page()
     expect(report.totals.collisions).toEqual({ state: 'overlap', people: 1, atLeast: false })
+    // Asked what would have happened had Mango done it, the answer says that two copies need both to have gone out.
+    expect((await replay()).headline).toMatch(/from your scripts\. If both had gone out, at most \d people would have been written to twice\.$/)
     expect(report.outside).toMatchObject([{ subject: 'Oranges are in', sent: 2, refused: 1, collides: true }])
 
     // One send across midnight UTC is one send, also when two loads split one copy there.

@@ -43,7 +43,7 @@ function plannedExample(row: Proposal, loaded: boolean, url: (campaignId: string
   const { state, atMost, near, plan, reasons } = row.forAgent!, sent = sum(near, item => item.sent), unclear = sum(near, item => item.unknown)
   const missed = row.counted && !row.people && near.some(item => item.origin === 'outside' && item.sent)
   const twice = !row.people && row.counted ? '' : state === 'overlap' ? `, ${plan.length > 1 ? 'at least ' : ''}${number(Math.max(...plan.map(hit => hit.people)))} of them written to twice by Mango’s own messages`
-    : state === 'possible' ? `, at most ${number(atMost!)} of them written to twice` : state === 'unknown' ? ', who was already written to is unknown' : ', nobody written to twice'
+    : state === 'possible' ? `, at most ${number(atMost!)} of them written to twice if both had gone out` : state === 'unknown' ? ', who was already written to is unknown' : ', nobody written to twice'
   const notes = [row.kind === 'welcome' ? `Welcome mail to each new signup, until ${iso(row.to)}.` : '',
     missed ? 'Mango would have written to nobody here, and your scripts did write.' : '', ...reasons].filter(Boolean)
   return { at: iso(row.from), title: row.subject,
@@ -93,8 +93,8 @@ export async function replay(work: NewsletterDesk, ctx: ToolContext, report: Swi
   const headline = !compared
     ? `Nothing is recorded that Mango would have sent in this period${outside.loaded ? `, and the loaded log shows ${count(outside.sent, 'email')} from your scripts` : ' and no log of what your scripts sent is loaded'}, so there is nothing to compare yet.`
     : `Mango would have sent ${count(emails, 'email')} in ${count(mine.length, 'message')}${someCounted ? ` to ${counted(own.people)} ${own.people === 1 && !uncounted.length ? 'person' : 'people'}` : ''}${own.twice ? `, ${counted(own.twice)} of them written to twice by its own messages` : ''}; `
-      + (outside.loaded ? `the loaded log shows ${number(outside.sent)} from your scripts, and ${twice === '0' ? 'nobody would have been written to twice'
-        : unsure ? 'how many people would have got mail from both is unknown' : `${twice} ${most === 1 ? 'person' : 'people'} would have been written to twice`}.`
+      + (outside.loaded ? `the loaded log shows ${number(outside.sent)} from your scripts. ${twice === '0' ? 'Nobody would have been written to twice, even if both had gone out'
+        : unsure ? 'If both had gone out, how many people would have got mail from both is unknown' : `If both had gone out, ${twice} ${most === 1 ? 'person' : 'people'} would have been written to twice`}.`
         : 'what your scripts sent is not loaded, so who was already written to is unknown.')
   // The largest script sends keep a place, so what Mango would have missed is never crowded out.
   const cases = mine.map(row => plannedExample(row, outside.loaded, work.issueUrl)).sort((a, b) => a.rank - b.rank)
