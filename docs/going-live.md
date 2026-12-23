@@ -35,7 +35,7 @@ Mango's checks cover SPF, DKIM, DMARC and alignment as above, and every campaign
 
 Different countries set different rules for marketing email. Mango does not decide which apply to you, and this page is not legal advice. Until you name your jurisdiction, treat Mango's own rules as the floor:
 
-- send only to contacts with a recorded confirmation: they confirmed through Mango's emailed link, or were imported with their original opt-in and confirmation times;
+- send only to contacts with a recorded confirmation: they confirmed through Mango's emailed link, or were imported with their original opt-in and confirmation times, or came from an earlier tool whose consent the owner answered for in the import. For those people the time comes from the export, also when it shows only a sign-up and no confirmation;
 - every campaign carries your postal address, a visible unsubscribe link and one-click unsubscribe;
 - an unsubscribe takes effect before Mango acknowledges it, and nothing in Mango reverses it without new confirmed consent.
 

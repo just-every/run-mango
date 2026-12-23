@@ -30,7 +30,9 @@ export async function ownedForm(ctx: ToolContext, args: Record<string, unknown>)
       AND ${available}
       AND f.business=(SELECT json_extract(document,'$.business') FROM bs_settings WHERE singleton=1 AND stopped=0)
     ORDER BY f.version DESC LIMIT 1`).bind(args.form_id ?? args.slug,ctx.agent.id,ctx.person.id).first<RecordRow>()
-  if (!row || (args.slug && args.slug !== row.slug)) throw changed()
+  if (!row || (args.slug && args.slug !== row.slug)) throw new ToolRefusal('approval_evidence_changed',
+    'Mango finds no signup form that you saved under this form_id or slug and may use now. A page somebody else made is not shown to you. This attempt changed no page and sent nothing. '
+      + 'Save a new one with mango.forms.draft, or copy the form_id from its answer.')
   return row
 }
 
