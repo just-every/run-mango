@@ -92,8 +92,25 @@ type Selector =
   | { kind: 'preference' | 'confirmation'; list: string; subscriber: string }
   | { receipt: string; embedded: boolean }
 
+/** All that an approved read about one reader leaves in the door's records: that its answer has to be collected. */
+const collect = { status: 'resume_required' }
+
+/** Puts the fresh evidence of an approved read into the answer the door let through. The door compares such a read with
+ * what it stored at the yes, and it stores nothing about a reader. So the evidence travels beside it, for one request. */
+export async function withReaderEvidence(response: Response, evidence: Record<string, unknown> | undefined) {
+  if (!evidence || !response.headers.get('content-type')?.includes('application/json')) return response
+  const body = await response.clone().json<{ result?: { isError?: boolean; structuredContent?: Record<string, unknown>; content?: { type: string; text?: string }[] } }>()
+  const { result } = body
+  if (!result || result.isError || result.structuredContent?.status !== collect.status) return response
+  result.structuredContent = { ...result.structuredContent, ...evidence }
+  result.content = [{ type: 'text', text: JSON.stringify(result.structuredContent) }, ...(result.content ?? []).slice(1)]
+  const headers = new Headers(response.headers)
+  headers.delete('content-length')
+  return new Response(JSON.stringify(body), { status: response.status, headers })
+}
+
 export function subscriberEvidence(desk: () => NewsletterDesk, installation: Platform['agentInstallation'], key: keyof typeof reads,
-  retain: (scope: string, current: () => Promise<boolean>) => void) {
+  retain: (scope: string, current: () => Promise<boolean>) => void, release: (evidence: Record<string, unknown>) => void) {
   const { name, title, description, scope, clauses, kind, note, summary, fields } = reads[key]
   const references = new WeakMap<object, Selector>()
   return defineTool({
@@ -166,7 +183,7 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
       // The person approval endpoint persists its execution receipt. Leave the
       // private read to the freshly authorized MCP continuation with requestState.
       const selector = references.get(args)
-      if (!selector) return { result: { status: 'resume_required' } }
+      if (!selector) return { result: collect }
       if (ctx.door !== 'mcp' || !installation || !ctx.clientId || !ctx.consent) return { result: { status: 'unavailable' } }
       const reader = { sponsor: ctx.person.id, agent: ctx.agent.id, client: ctx.clientId, consent: ctx.consent }
       const audience = desk().services.audienceService
@@ -177,7 +194,10 @@ export function subscriberEvidence(desk: () => NewsletterDesk, installation: Pla
         : await audience[`${selector.kind}Evidence`].read(installation, reader, selector.list, selector.subscriber, ctx.now())
       if (!answer) return { result: { status: 'unavailable' } }
       retain(scope, answer.current)
-      return { result: { status: 'available', ...answer.evidence, note } }
+      const evidence = { status: 'available', ...answer.evidence, note }
+      if (!ctx.approvers.length) return { result: evidence }
+      release(evidence)
+      return { result: collect }
     },
   })
 }
