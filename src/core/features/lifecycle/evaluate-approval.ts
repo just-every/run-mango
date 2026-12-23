@@ -1,4 +1,4 @@
-import { frequencyHeldDetail } from '@/core/features/campaigns/approval-finding-words';
+import { frequencyHeldDetail, frequencyLeftOutDetail } from '@/core/features/campaigns/approval-finding-words';
 import { subjectTestCheck } from './subject-test-dispatch';
 import { planRecipientLocalSteps } from './schedule';
 import { evaluateAudience } from './evaluate-audience';
@@ -58,6 +58,12 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
         status: candidates.length > 0 ? 'passed' : 'blocked',
         blocking: candidates.length === 0,
         detail: candidates.length ? `${candidates.length} eligible candidates have at least one eligible channel.` : 'No eligible candidate can be scheduled.' + frequencyHeldDetail(frequencyHeld),
+      });
+      if (candidates.length && frequencyHeld.count) checkResult.checks.push({
+        kind: 'audience.frequency-held',
+        status: 'advisory',
+        blocking: false,
+        detail: frequencyLeftOutDetail(frequencyHeld, Math.min(...snapshot.steps.map(step => step.scheduledAt.getTime()))),
       });
 
  const personalisationUsage = selectedChannels.map(channel => ({channel,

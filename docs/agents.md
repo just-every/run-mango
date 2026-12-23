@@ -801,6 +801,8 @@ under several reasons, so they need not add up.
 
 `frequency-window` is the 24-hour limit between marketing emails to one
 reader. It is measured at each check, so a later `send_at` does not clear it.
+Approval freezes the list. If the review's `advisories` say people are left out
+only for this reason, ask for approval after the time given there.
 When it alone leaves nobody, the review's `audience.eligible` blocker gives
 the time it clears. Wait until then and review again. Do not change the
 audience. An earlier email with an unknown outcome counts as received from
