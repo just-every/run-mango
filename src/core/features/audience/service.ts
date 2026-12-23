@@ -627,9 +627,10 @@ export function createAudienceService(
   }
 
   async function recordBounce(input: { destination: string; kind: 'hard' | 'soft' | 'complaint' | 'provider-suppression'; occurredAt: Date; providerEventId?: string }) {
-    const email = canonicalEmail(input.destination);
+    let email = canonicalEmail(input.destination);
     if (!email) throw new Error('A bounce requires an email destination.');
-    const contact = await repository.findContactByEmail(email);
+    let contact: Awaited<ReturnType<typeof repository.findContactByEmail>> | undefined = undefined;
+    for (const spelling of domainSpellings(email)) if (contact = await repository.findContactByEmail(spelling)) { email = spelling; break; }
     if (input.kind === 'soft') {
       if (!contact) return { kind: 'recorded' as const };
       if (!input.providerEventId) throw new Error('A provider soft-bounce event identifier is required.');

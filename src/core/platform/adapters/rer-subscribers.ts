@@ -1,4 +1,6 @@
-/** RER's relay subscriber calls (platform business.md "Mail to a tool's subscribers"). A Business tool's relay key mails
+import { mailableAddress } from '@/core/features/audience/import-address';
+
+/** RER's relay subscriber calls(platform business.md "Mail to a tool's subscribers"). A Business tool's relay key mails
  * only the Business owner through MAIL_RELAY_URL; a visitor is mailed only through these calls: `confirm` has the relay
  * send ONE confirmation in its own words with its own link, and `status` reports whether the visitor pressed Confirm. */
 export type RelaySubscriberConfig = { apiKey: string; relayUrl: string };
@@ -26,11 +28,11 @@ async function call(config: RelaySubscriberConfig, path: 'confirm' | 'status', b
 }
 
 export function relaySubscriberStatus(config: RelaySubscriberConfig, email: string) {
-  return call(config, 'status', { email, list: relaySubscriberList });
+  return call(config, 'status', { email: mailableAddress(email), list: relaySubscriberList });
 }
 
 export function requestRelayConfirmation(config: RelaySubscriberConfig, email: string, check: { turnstileToken: string; remoteIp?: string }) {
-  return call(config, 'confirm', { email, list: relaySubscriberList, turnstileToken: check.turnstileToken, ...(check.remoteIp ? { remoteIp: check.remoteIp } : {}) });
+  return call(config, 'confirm', { email: mailableAddress(email), list: relaySubscriberList, turnstileToken: check.turnstileToken, ...(check.remoteIp ? { remoteIp: check.remoteIp } : {}) });
 }
 
 /** One log line per relay refusal: the route, status and the relay's fixed code, never the address, token or key. */

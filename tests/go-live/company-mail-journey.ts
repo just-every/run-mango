@@ -163,6 +163,22 @@ export async function companyMail() {
     // The relay takes a second notice of the same person as a new stop, so each is given once.
     expect(relay.given().sort()).toEqual(['left', 'reader', ...theyStopped].map(at).sort());
 
+    // The relay takes an accented domain as xn--, and its answer about that spelling holds for the person Mango knows.
+    const accented = ['una', 'uwe'].map(name => ({held: `${name}@b\u00fccher.example`, mailed: `${name}@xn--bcher-kva.example`}));
+    const proof = new Date(started - 30 * day).toISOString();
+    await carry('csv-subscribed', [], ['email,OPTIN_TIME,CONFIRM_TIME', ...accented.map(({held}) => `${held},${proof},${proof}`)].join('\n'));
+    await later(minute);
+    relay.leave(accented[1].mailed);
+    const due = new Date((await later(0)).now + 10 * minute);
+    const spelled = {...await draftCampaign(site, cookie, 'Accented letter', accented.map(({held}) => held), due), due};
+    await approve(site, cookie, spelled);
+    await reach(spelled);
+    expect(await run(spelled)).toEqual({una: 'accepted', uwe: 'channel-not-subscribed'});
+    expect(relay.mail.filter(mail => mail.to.includes('cher'))).toMatchObject([{route: 'outside', to: accented[0].mailed}]);
+    await later(2 * minute);
+    await cron();
+    await expect.poll(() => site.rows(`SELECT email_status AS status FROM contacts WHERE email='${accented[1].held}'`), {timeout: 30_000}).toEqual([{status: 'unsubscribed'}]);
+
     // Stop part way: the people still queued, and the one whose reply never came, are not asked for again.
     const stop = await draft('Stopped letter', stopped);
     await approve(site, cookie, stop);

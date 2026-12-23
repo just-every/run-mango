@@ -26,6 +26,7 @@ import { parseDeliveryRequest, prepareDeliveryRequest } from './message-renderer
 import { marketingFrequencyWindowMs } from './policies';
 import {recheckDeliveryEligibility} from './delivery-eligibility';
 
+import { domainSpellings, sameMailbox } from '@/core/features/audience/import-address';
 import { settleConfirmationFact } from '@/core/features/audience/confirmation-outcomes';
 import type { LifecycleRepository } from './repository';
 import type {
@@ -430,7 +431,8 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       // A verified address-level safety fact is authoritative even if no Mango
       // hand-off can be correlated. It must not fabricate a delivery outcome.
       // Uncorrelated facts may only restrict an address, never relax it.
-      if (safetyFact && suppliedDestination) await suppress(suppliedDestination);
+      // An accented domain is handed off as xn--, so the report holds for the address under both spellings.
+      if (safetyFact && suppliedDestination) for (const spelling of channel === 'email' ? domainSpellings(suppliedDestination) : [suppliedDestination]) await suppress(spelling);
       const factKey = async (kind: string) => `${kind}:${await sha256(JSON.stringify([provider, fact.identity, channel]))}`;
       if (fact.kind === 'unsubscribed' && suppliedDestination) {
         await runtime.audience.recordChannelOptOut({ destination: suppliedDestination, channel, reason: 'provider-unsubscribe',
@@ -451,7 +453,7 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
           : reference ? await repository.findRecipientByMangoReference(reference) : undefined;
       if (!row || !row.destination || row.channel !== channel || (row.provider && row.provider !== provider)
         || (row.provider_message_id && fact.providerMessageId && row.provider_message_id !== fact.providerMessageId)
-        || (suppliedDestination && suppliedDestination !== row.destination)) continue;
+        || (suppliedDestination && suppliedDestination !== row.destination && !(channel === 'email' && sameMailbox(suppliedDestination, String(row.destination))))) continue;
       const recipientStepId = String(row.id);
       if(provider==='mobile-message'&&fact.detail.providerEvent==='part-status'&&!await matchesMobileMessagePart(runtime.platform.database,recipientStepId,fact))continue;
       if (fact.providerMessageId) await repository.bindProviderMessage(recipientStepId, fact.providerMessageId, provider, new Date());

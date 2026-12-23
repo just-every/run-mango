@@ -1,3 +1,4 @@
+import { mailableAddress } from '@/core/features/audience/import-address';
 import { relaySubscriberList, relaySubscriberStatus, type RelaySubscriberConfig } from './rer-subscribers';
 
 /** Newsletters and campaigns through RER's relay with a Business tool's key (platform mail-relay.md, "Mail to people
@@ -17,6 +18,7 @@ export type OutsideStatus = { outside: 'on' | 'off'; optedOut: string[];
 export const emailsPerCall = 1000, messagesPerCall = 100;
 /** The relay's own bounds on one message. */
 export const relayPartLimit = 65_536, relaySubjectLimit = 200;
+const mailable = (emails: string[]) => [...new Set(emails.map(mailableAddress))];
 const word = (value: unknown) => typeof value === 'string' && /^[a-z0-9_]{1,80}$/.test(value) ? value : undefined;
 const messageIdentity = (value: unknown) => typeof value === 'string' && /^[\x21-\x7e]{1,300}$/.test(value) ? value : undefined;
 const outcomes: readonly string[] = ['accepted', 'handed_on', 'refused', 'unconfirmed'];
@@ -48,17 +50,21 @@ export function createRelayClient(config: RelaySubscriberConfig) {
   return {
     /** The owner's switch, who opted out, and how accepted messages ended. */
     async outsideStatus(emails: string[] = [], messageIds: string[] = []): Promise<OutsideStatus> {
-      const body = await call('outside/status', { ...(emails.length ? { emails } : {}), ...(messageIds.length ? { messageIds } : {}) });
+      const body = await call('outside/status', { ...(emails.length ? { emails: mailable(emails) } : {}), ...(messageIds.length ? { messageIds } : {}) });
       if (body.outside !== 'on' && body.outside !== 'off') throw new RelayCallError(200, undefined);
-      const asked = new Set(emails), sent = new Set(messageIds);
+      const sent = new Set(messageIds);
+      // The relay answers with the spelling it was asked with. Mango knows the person by the one it holds.
+      const heldBy = new Map<unknown, string[]>();
+      for (const held of emails) heldBy.set(mailableAddress(held), [...heldBy.get(mailableAddress(held)) ?? [], held]);
+      const asked = (email: unknown) => heldBy.get(email) ?? [];
       return { outside: body.outside,
-        optedOut: Array.isArray(body.opted_out) ? body.opted_out.filter((email): email is string => asked.has(email as string)) : [],
-        optedOutAt: Object.fromEntries(Array.isArray(body.opt_outs) ? body.opt_outs.flatMap(item => asked.has(item?.email) && Number.isFinite(Date.parse(item.at)) ? [[item.email, Date.parse(item.at)]] : []) : []),
+        optedOut: Array.isArray(body.opted_out) ? body.opted_out.flatMap(asked) : [],
+        optedOutAt: Object.fromEntries(Array.isArray(body.opt_outs) ? body.opt_outs.flatMap(item => Number.isFinite(Date.parse(item?.at)) ? asked(item.email).map(held => [held, Date.parse(item.at)]) : []) : []),
         sends: Array.isArray(body.sends) ? body.sends.flatMap(item => sent.has(item?.sendId ?? item?.messageId) && outcomes.includes(item?.outcome)
           ? [{ messageId: (item.sendId ?? item.messageId) as string, outcome: item.outcome as RelayOutcome, ...(word(item.reason) ? { reason: word(item.reason) } : {}) }] : []) : [] };
     },
     /** People who told Mango to stop. Works while the switch is off. */
-    async giveOptOuts(emails: string[]) { await call('outside/opt-outs', { emails }); },
+    async giveOptOuts(emails: string[]) { await call('outside/opt-outs', { emails: mailable(emails) }); },
     /** An address the relay's list cannot hold (a +tag) is not a subscriber of it. */
     async subscriberState(email: string) {
       const answer = await relaySubscriberStatus(config, email);
@@ -69,7 +75,7 @@ export function createRelayClient(config: RelaySubscriberConfig) {
     /** Throws only when no answer arrived, which leaves the outcome unknown. */
     async send(route: CompanyMailRoute, message: RelayMessage): Promise<RelayReply> {
       const { to, subject, text, html, messageKey, replyTo, listUnsubscribe } = message;
-      const content = { to, subject, text, ...(html ? { html } : {}), messageKey, ...(replyTo ? { replyTo } : {}) };
+      const content = { to: mailableAddress(to), subject, text, ...(html ? { html } : {}), messageKey, ...(replyTo ? { replyTo } : {}) };
       const answer = route === 'list' ? await post(config, door(config, 'subscribers/send'), { ...content, list: relaySubscriberList })
         // The subscriber route is newsletter mail by its own rules. This address also carries sign-in mail, so it is told.
         : await post(config, new URL(config.relayUrl), { ...content, ...(listUnsubscribe ? { listUnsubscribe, listUnsubscribePost: true } : {}) });

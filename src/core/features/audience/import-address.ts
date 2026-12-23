@@ -19,6 +19,10 @@ const asciiDomain=(email:string)=>{const at=email.lastIndexOf('@')+1;try{return 
 const unicodeDomain=(email:string)=>{const at=email.lastIndexOf('@')+1;return email.slice(0,at)+(domainToUnicode(email.slice(at))||email.slice(at));};
 /** An address, and the same one with its accented domain written the other way. Both reach one mailbox, so a stop holds for both. */
 export const domainSpellings=(email:string)=>accented(email)?[...new Set([email,asciiDomain(email),unicodeDomain(asciiDomain(email))])]:[email];
+/** The spelling a mail provider takes: an accented domain as xn--. Mango keeps the address as the person's list had it. */
+export const mailableAddress=(email:string)=>/@(?=.*[^\x00-\x7f])[\p{L}\p{M}\p{N}.-]+$/u.test(email)?asciiDomain(email):email;
+/** Whether a provider's report names this address, in either spelling. */
+export const sameMailbox=(a:unknown,b:string)=>a===b||typeof a==='string'&&domainSpellings(b).includes(a);
 /** The cell as it was written, which is how an earlier import can have saved it. */
 const cell=(row:NormalizedImportRow)=>{try{return canonicalEmail(row.values.email);}catch{return undefined;}};
 /** Every other spelling under which Mango can hold this row's person: as the cell had it, in brackets, or with the

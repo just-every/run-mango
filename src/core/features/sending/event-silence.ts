@@ -1,5 +1,6 @@
 import type {DeliveryRequest,Platform,VerifiedWebhook} from '@/core/shared/platform';
 import {canonicalEmail} from '../audience/identity';
+import {domainSpellings} from '../audience/import-address';
 import {resendEvents} from './resend-account';
 
 /** Only an actual accepted marketing handoff can start this connection's watch. */
@@ -20,10 +21,10 @@ export async function recordSignedSendingEvent(platform:Platform,generation:stri
   if(!Number.isFinite(at)||at>verified.receivedAt.getTime()+1000)return;
   await platform.database.$client.prepare(`UPDATE recipient_steps
     SET sending_signed_event_at=MAX(COALESCE(sending_signed_event_at,0),?)
-    WHERE sending_generation=? AND provider='resend' AND provider_message_id=? AND destination=?
+    WHERE sending_generation=? AND provider='resend' AND provider_message_id=? AND destination IN (SELECT value FROM json_each(?))
       AND sending_accepted_at IS NOT NULL AND ?>=COALESCE(handoff_started_at,sending_accepted_at)-1000
       AND EXISTS(SELECT 1 FROM sending_connection WHERE id=1 AND generation=? AND state='connected' AND connected_at<=?+1000)`)
-    .bind(at,generation,data.email_id,canonicalEmail(data.to[0]),at,generation,at).run();
+    .bind(at,generation,data.email_id,JSON.stringify(domainSpellings(canonicalEmail(data.to[0])??'')),at,generation,at).run();
 }
 
 export async function sendingEventsSilent(platform:Platform,generation:string,now:number) {

@@ -1,5 +1,6 @@
 import {asRecord} from './http';
 import {boundedJson} from './bounded-read';
+import { sameMailbox } from '@/core/features/audience/import-address';
 import { sha256 } from '@/core/platform/crypto';
 import type { DeliveryRequest, ProviderFact, ProviderReconciliation } from '@/core/shared/platform';
 
@@ -17,9 +18,9 @@ export async function reconcileSendgrid(apiKey: string, request: DeliveryRequest
   if (!Array.isArray(data.messages)) throw new Error('SendGrid Activity response is malformed.');
   const facts: ProviderFact[] = [];
   for (const item of data.messages.slice(0,4)) {
-    if (typeof item.msg_id !== 'string' || submissionId(item.msg_id) !== id || item.to_email !== request.to) continue;
+    if (typeof item.msg_id !== 'string' || submissionId(item.msg_id) !== id || !sameMailbox(item.to_email, request.to)) continue;
     const detail = await read(`https://api.sendgrid.com/v3/messages/${encodeURIComponent(item.msg_id)}`);
-    if (detail.msg_id !== item.msg_id || detail.to_email !== request.to || !Array.isArray(detail.events)) throw new Error('SendGrid Activity correlation failed.');
+    if (detail.msg_id !== item.msg_id || !sameMailbox(detail.to_email, request.to) || !Array.isArray(detail.events)) throw new Error('SendGrid Activity correlation failed.');
     const kinds: Record<string, ProviderFact['kind']> = { processed: 'accepted', delivered: 'delivered', bounced: 'bounced', dropped: 'failed', spam_report: 'complained', unsubscribe: 'suppressed', group_unsubscribe: 'suppressed' };
     for (const event of detail.events) {
       const kind = event.event_name==='dropped' && ['Unsubscribed Address','Bounced Address','Spam Reporting Address'].includes(event.reason) ? 'suppressed' : kinds[event.event_name], occurredAt = new Date(event.processed);

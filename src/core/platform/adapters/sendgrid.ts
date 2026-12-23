@@ -3,6 +3,7 @@ import { probeProvider } from './provider-health';
 import { readWebhookBytes } from './webhook-body';
 // @ts-expect-error Base mail ships runtime-validated portable ESM.
 import { createMailSender, verifyWebhook } from '@/vendor/base/mail/index.mjs';
+import { mailableAddress } from '@/core/features/audience/import-address';
 import { refusedInput } from './mail-input';
 import { reconcileSendgrid } from './sendgrid-activity';
 import type { SenderVerification } from '@/core/features/sender-verification/service';
@@ -34,7 +35,7 @@ export function createSendgridAdapter(options: { apiKey: string; webhookPublicKe
       }});
       const result = await mail.send({ deliveryId: request.idempotencyKey,
         from: request.content.from ? `${request.content.from.name} <${request.content.from.email}>` : request.sender,
-        to: [request.to], subject: request.content.subject ?? '', text: request.content.text,
+        to: [mailableAddress(request.to)], subject: request.content.subject ?? '', text: request.content.text,
         ...(request.content.html === undefined ? {} : { html: request.content.html }),
         ...(request.content.replyTo === undefined ? {} : { replyTo: request.content.replyTo }),
         ...(request.content.headers === undefined ? {} : { headers: request.content.headers }),
