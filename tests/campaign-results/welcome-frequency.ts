@@ -1,7 +1,7 @@
 import { emailFrequencyConflict } from '../../src/core/features/lifecycle/marketing-history'
 import { expect } from '@playwright/test'
 import { commit, error, fresh, newsletter, sendTime } from './agent-newsletter'
-import { control, enable, preview, report, save, start } from './welcome'
+import { control, enable, limits, preview, report, save, start } from './welcome'
 
 const timeout = 30000
 const day = 86400000
@@ -88,6 +88,46 @@ export async function newsletterFirst() {
     expect((await read()).steps[1]).toMatchObject({earlier_exits:2,queued:1})
     expect(site.marketing()).toHaveLength(3)
   })
+}
+
+// A weekly letter lands the day before a welcome email. The reader still gets
+// the rest of a series as long as the one their old tool sent.
+export async function letterBetween() {
+  await newsletter([],async site=>{
+    const hours = (n: number) => site.advance(n*3600000), reader = 'between@example.test'
+    await enable(site,{...limits,runDays:120})
+    const subjects = ['One','Two','Three','Four','Five','Six','Seven']
+    const {revision_id} = await save(site,{messages:subjects.map((subject,index) => ({subject,preheader:'Letter '+subject,
+      html:`<p>${subject}</p>`,delay_hours:index ? 48 : 0}))})
+    const checked = await preview(site,revision_id)
+    expect(checked).toMatchObject({blockers:[],lifetime_days:120,maximum_messages:28})
+    expect(checked.messages.map(message=>message.subject)).toEqual(subjects)
+    expect((await start(site,{...checked.activation,...fresh()})).result.structuredContent.activated).toBe(true)
+    const run = await report(site,revision_id), step = async (index: number) => (await report(site,revision_id)).steps[index]
+    expect(run.ends_at-run.started_at).toBe(120*day)
+    const accepted = async (index: number) => {
+      await site.tick()
+      await expect.poll(()=>step(index),{timeout}).toMatchObject({accepted:1})
+    }
+    await site.signup(reader)
+    await site.waitForHandoff()
+    await accepted(0)
+    await hours(47)
+    const issue = await site.draft({send_at:sendTime(site.now())})
+    expect((await site.send(commit(issue))).result.structuredContent.recipients).toBe(1)
+    await site.tick()
+    await expect.poll(async ()=>(await site.report(issue.campaign_id)).results.accepted,{timeout}).toBe(1)
+    await hours(2)
+    await site.tick()
+    await expect.poll(async ()=>(await (await site.database('DB')).prepare(`SELECT last_error_code FROM recipient_steps
+      WHERE transport_disposition='queued' AND scheduled_at IS NOT NULL`).first('last_error_code')),{timeout}).toBe('frequency-window')
+    expect(await step(1)).toMatchObject({queued:1,skipped:0,accepted:0})
+    await hours(23)
+    await accepted(1)
+    await hours(49)
+    await accepted(2)
+    expect(site.marketing().map(send=>send.body.subject)).toEqual(['One','Winter harvest','Two','Three'])
+  },{movableClock:true})
 }
 
 export async function separateReference(site, email: string, kind: 'preference' | 'confirmation') {

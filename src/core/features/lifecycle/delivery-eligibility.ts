@@ -12,13 +12,20 @@ export async function recheckDeliveryEligibility(runtime:LifecycleRuntime,reposi
   const customer=await customerEligibility(runtime.platform,repository,envelope,now);
   if(customer)return customer;
   const rules=parseStructuredRules(envelope.inclusionRuleJson,envelope.exclusionRulesJson);
-  return repository.readMarketingHistory(envelope.recipient.contactId,envelope.recipient.channel).then(history=>runtime.audience.recheckHandoffEligibility({
+  const history=await repository.readMarketingHistory(envelope.recipient.contactId,envelope.recipient.channel);
+  const frequencyWindowMs=marketingFrequencyWindowMs(envelope.recipient.channel,runtime.platform.config);
+  const answer=await runtime.audience.recheckHandoffEligibility({
     campaignId: envelope.recipient.campaignId,
     dormancyPolicyJson:envelope.dormancyPolicyJson,
     preferenceCampaign:envelope.revision,
     contactId:envelope.recipient.contactId,channel:envelope.recipient.channel,sourceTypes:envelope.sourceTypes,
     productIds:rules.ok?productIdsFromRules(rules.inclusion,rules.exclusions):undefined,
     inclusionRule:rules.ok?rules.inclusion:undefined,exclusionRules:rules.ok?rules.exclusions:undefined,
-    now,...history,frequencyWindowMs:marketingFrequencyWindowMs(envelope.recipient.channel,runtime.platform.config),
-  }));
+    now,...history,frequencyWindowMs,
+  });
+  // A newsletter issue in between only delays the rest of a welcome the reader already started.
+  if(answer.eligible||answer.reason!=='frequency-window'||!history.lastMarketingAt)return answer;
+  const started=await runtime.platform.database.$client.prepare('SELECT 1 FROM welcome_nodes WHERE revision_id=? AND position>1')
+    .bind(envelope.recipient.revisionId).first();
+  return started?{...answer,retryAt:new Date(history.lastMarketingAt.getTime()+frequencyWindowMs)}:answer;
 }
