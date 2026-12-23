@@ -62,8 +62,11 @@ export async function enrollWooFlows(platform: Platform, connection: WooConnecti
       AND NOT EXISTS(SELECT 1 FROM contact_suppressions x WHERE x.contact_id=c.id OR (x.channel='email' AND x.destination_hash=?))
       AND EXISTS(SELECT 1 FROM woocommerce_connection WHERE id=? AND generation=?)
       AND EXISTS(SELECT 1 FROM woocommerce_flows WHERE id=? AND state='live' AND activated_at<=?)
-      AND NOT EXISTS(SELECT 1 FROM commerce_orders o WHERE o.contact_id=c.id AND o.qualifying=1 AND o.purchased_at>=?)`;
-    const bindings = ['woocommerce:' + connection.id, sourceId, event.id, contact.email, now, destinationHash, connection.id, connection.generation, flow.id, Date.parse(event.occurredAt), Date.parse(event.checkoutStartedAt!)];
+      AND NOT EXISTS(SELECT 1 FROM commerce_orders o WHERE o.contact_id=c.id AND o.qualifying=1 AND o.purchased_at>=?)
+      -- A paid order whose amount cannot be read has no row there, and the checkout was still completed.
+      AND NOT EXISTS(SELECT 1 FROM source_records o WHERE o.contact_id=c.id AND o.source_type='order'
+        AND json_extract(o.payload,'$.financialStatus') IN ('PAID','UNKNOWN') AND json_type(o.payload,'$.received')='null' AND json_extract(o.payload,'$.processedAt')>=?)`;
+    const bindings = ['woocommerce:' + connection.id, sourceId, event.id, contact.email, now, destinationHash, connection.id, connection.generation, flow.id, Date.parse(event.occurredAt), Date.parse(event.checkoutStartedAt!), new Date(event.checkoutStartedAt!).toISOString()];
     await db.batch([
       db.prepare(`INSERT INTO woocommerce_flow_enrollments(id,revision_id,event_id,contact_id,source_record_id,current_node,state,occurred_at)
         SELECT ?,?,?,contact_id,source_id,'tag','entered',? FROM (${eligible}) WHERE 1 ON CONFLICT(revision_id,event_id) DO NOTHING`).bind(id, flow.id, event.id, Date.parse(event.occurredAt), ...bindings),
