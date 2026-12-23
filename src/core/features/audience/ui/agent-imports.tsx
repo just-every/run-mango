@@ -23,10 +23,19 @@ const untimed = (plan: Plan) => plan.groups.filter(group => {
   return Boolean(group.undated && saved && !saved.exportCreatedAt && Object.values(saved.answers).every(answer => answer === 'yes'));
 });
 
+/** Groups that stay off the list as the owner's saved answers stand. */
+const unaffirmed = (plan: Plan) => plan.groups.filter(group => {
+  const saved = plan.answers?.attestations.find(row => row.sourceKey === group.sourceKey), consent = plan.answers?.consent;
+  return !(consent?.brandOrLegalSender && consent.messageCategory && consent.frequencyDisclosure && consent.destinationJurisdiction
+    && saved?.typedSource === group.sourceName && Object.values(saved.answers).every(answer => answer === 'yes'));
+});
+
 function standing(plan: Plan) {
   const waiting = untimed(plan).reduce((sum, group) => sum + (group.undated ?? 0), 0);
   if (plan.state === 'planned' && waiting) return `Your answers are saved, but the export creation time is missing. Without it ${waiting === 1 ? '1 person comes in as not subscribed' : `${number(waiting)} people come in as not subscribed`}. Add it below and save again.`;
-  if (plan.state === 'planned') return plan.readAgain ? 'Your answers are saved. Ask your agent to go on: it reads the files again, then imports them.' : 'Nobody is imported yet.';
+  const off = plan.answers ? unaffirmed(plan).reduce((sum, group) => sum + group.people, 0) : 0;
+  if (plan.state === 'planned' && plan.readAgain && off) return `Your answers are saved. As they stand, ${off === 1 ? '1 person comes in as not subscribed' : `${number(off)} people come in as not subscribed`}, because an answer is “not sure”, empty or not as shown. Change it below and save again, or ask your agent to go on.`;
+  if (plan.state === 'planned') return plan.readAgain ?'Your answers are saved. Ask your agent to go on: it reads the files again, then imports them.' : 'Nobody is imported yet.';
   if (plan.state === 'applying') return `Your agent is importing: ${number(plan.done)} of ${number(plan.total)} people are in.`;
   if (plan.state === 'undoing') return 'Your agent is taking this import back.';
   if (plan.state !== 'applied') return 'Taken back. Every opt-out stays.';
@@ -61,7 +70,7 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       <p role="status">{standing(plan)}</p>
       {asks ? <>
         <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers they come in as not subscribed. Nobody is mailed by an import.</p>
-        <ImportConsentFields consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
+        <ImportConsentFields held consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
         <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, accepted: false, reason: untimed(plan).includes(group) ? 'the export creation time is missing' : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after="Save your answers, then ask your agent to go on."
           onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
         {error ? <p className="inline-error" role="alert">{error}</p> : null}

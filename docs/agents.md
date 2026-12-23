@@ -44,6 +44,8 @@ addresses Mango already knows. Without it a preview answers `insufficient_scope`
    both keep those people not subscribed. Where a file holds no sign-up time, one question asks
    when the export was made. Give the owner the date and the clock time in UTC. After the owner
    saved, the page shows the group as confirmed only once you have planned again.
+   **Consent version** and **Original consent text** may stay empty. Where people read different
+   wordings, leave the text empty or send one file for each wording: the owner's word covers a whole file.
    People who never plainly asked for the mail, such as addresses typed in from business cards,
    go into one more file as `mailchimp-non-subscribed`, or `csv-non-subscribed` from any other tool,
    in the same call. That keeps them off the list although the subscribed file holds them too.

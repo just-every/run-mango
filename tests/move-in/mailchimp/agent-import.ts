@@ -38,11 +38,16 @@ export async function answerOnPage(page: Page, store: Store, planned: any) {
   await prepared.getByRole('combobox', { name: 'Message category', exact: true }).selectOption(scope.messageCategory);
   // The page asks the very statements the agent was given.
   for (const group of planned.owner_questions.groups) await prepared.getByLabel(`Type the source name to confirm: ${group.group}`, { exact: true }).fill(group.group);
+  // One statement left open: the page says at once that these people stay off the list.
   for (const radio of await prepared.getByRole('radio', { name: 'I attest', exact: true }).all()) await radio.check();
+  await prepared.getByRole('radio', { name: 'Not sure', exact: true }).first().check();
+  await prepared.getByRole('button', { name: 'Save answers for your agent' }).click();
+  await expect(prepared.getByRole('status')).toHaveText(/Your answers are saved\. As they stand, [\d,]+ (person comes|people come) in as not subscribed/);
+  await prepared.getByRole('radio', { name: 'I attest', exact: true }).first().check();
   await test.info().attach('owner-answers', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   await expectNoSeriousAxeViolations(page, 'owner-answers');
   await prepared.getByRole('button', { name: 'Save answers for your agent' }).click();
-  await expect(prepared.getByRole('status')).toHaveText(/Your answers are saved/);
+  await expect(prepared.getByRole('status')).toHaveText(/Your answers are saved(?!\. As they stand)/);
   const status = await prepared.getByRole('status').innerText();
   store.note('owner', 'answers on the Import page, by hand', true, status);
   // The page keeps itself up to date; it leaves before the Worker does.
