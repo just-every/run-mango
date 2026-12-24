@@ -73,11 +73,12 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
         ON CONFLICT(address_id) DO UPDATE SET destination_hash=excluded.destination_hash`).bind(JSON.stringify(rows)).run();
     },
     /** People who said stop themselves, and have not confirmed since. Any other block, a bounce or an owner's or another
-     * system's reason, or one Mango cannot tell, holds here and is not given to the relay as their word. */
+     * system's reason, or one Mango cannot tell, holds here and is not given to the relay as their word. A stop can reach
+     * Mango long after it was said, so it also counts as new from the moment Mango learned of it. */
     async optOutsToGive(limit: number) {
       return (await db.prepare(`SELECT a.id,a.email,max(o.occurred_at) AS at FROM contact_email_addresses a JOIN company_mail_addresses m ON m.address_id=a.id
         JOIN surviving_opt_outs o ON o.destination_hash=m.destination_hash
-        WHERE ${standingStopSql} AND o.occurred_at>COALESCE(m.opt_out_settled_at,-1) GROUP BY a.id LIMIT ?`)
+        WHERE ${standingStopSql} AND MAX(o.occurred_at,o.updated_at)>COALESCE(m.opt_out_settled_at,-1) GROUP BY a.id LIMIT ?`)
         .bind(limit).all<{ id: string; email: string; at: number }>()).results;
     },
     /** Both sides hold these opt-outs. */

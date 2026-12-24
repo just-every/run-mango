@@ -18,9 +18,10 @@ export async function noteCompanyMailWait(repository: LifecycleRepository, at: {
  * a subscription the person confirms afterwards opens the list again. Without the relay's time, a sign-up that still
  * waits for its confirmation is the newer choice. */
 export async function recordRelayOptOut(runtime: Pick<LifecycleRuntime, 'platform' | 'audience'>, email: string, at?: number) {
-  const store = createCompanyMailStore(runtime.platform.database), address = await store.address(email), now = Date.now();
-  const stoppedAt = at ?? await store.untimedStop(email, now);
+  const store = createCompanyMailStore(runtime.platform.database), address = await store.address(email);
+  const stoppedAt = at ?? await store.untimedStop(email, Date.now());
   await runtime.audience.recordChannelOptOut({ destination: email, channel: 'email', reason: 'provider-unsubscribe', occurredAt: new Date(stoppedAt),
     detail: relayWords, stableId: saidElsewhereId(await sha256(`${runtime.platform.config.contactHashSalt}:${email}`), stoppedAt) });
-  if (address) await store.settleOptOuts([address.id], Math.max(now, stoppedAt));
+  // Settled after it is recorded, so the relay does not get its own word back as a new stop.
+  if (address) await store.settleOptOuts([address.id], Math.max(Date.now(), stoppedAt));
 }

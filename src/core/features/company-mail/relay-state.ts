@@ -29,10 +29,11 @@ export function createRelayState(database: Pick<Database, '$client'>, relay: Rel
       if (givenAt > Date.now() - 30_000) return true;
       const unread = await store.stoppedWithoutHash(emailsPerCall);
       if (unread.length) await store.saveHashes(await Promise.all(unread.map(async row => ({ id: row.id, hash: await sha256(`${contactHashSalt}:${row.email}`) }))));
-      const waiting = await store.optOutsToGive(emailsPerCall);
+      // A stop that Mango learns of during the call is still to give.
+      const readAt = Date.now(), waiting = await store.optOutsToGive(emailsPerCall);
       if (waiting.length) {
         await relay.giveOptOuts(waiting);
-        await store.settleOptOuts(waiting.map(row => row.id), Date.now());
+        await store.settleOptOuts(waiting.map(row => row.id), readAt);
       }
       if (unread.length === emailsPerCall || waiting.length === emailsPerCall) return false;
       givenAt = Date.now();

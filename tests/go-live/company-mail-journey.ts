@@ -143,6 +143,17 @@ export async function companyMail(builtWorker: string) {
     const [{said}] = await site.rows(`SELECT occurred_at AS said FROM contact_history WHERE contact_id='${id}' AND kind='opt-out'`);
     expect(relay.optedOut.get(at('reader'))).toBe(said);
 
+    // Somebody given long ago had said it once more soon after, and another tool passes that on only now.
+    const {key} = await post('/agents/api/keys', {name: 'Stops', access: 'work', days: 30}, 201);
+    const [{once}] = await site.rows(`SELECT h.occurred_at AS once FROM contact_history h JOIN contacts c ON c.id=h.contact_id WHERE c.email='${at('told-owner')}' AND h.kind='opt-out'`);
+    const repeated = once + 1000, stops = [{email: at('told-owner'), at: new Date(repeated).toISOString(), said_to: 'Another tool'}];
+    const taken = await json(await site.call('/mcp', {method: 'POST', headers: {Authorization: `Bearer ${key.token}`, Accept: 'application/json, text/event-stream'},
+      body: {jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'mango.stops.take', arguments: {stops, idempotency_key: crypto.randomUUID()}}}}), 200);
+    expect(taken.result?.structuredContent, JSON.stringify(taken)).toMatchObject({taken: 1});
+    await later(minute);
+    await cron();
+    expect(relay.optedOut.get(at('told-owner'))).toBe(repeated);
+
     // Only a subscription confirmed afterwards opens the list again, and never the outside route. Left had stopped in
     // Mango; Zoe had stopped in another of the company's tools, which Mango first hears of after the confirmation.
     relay.leave(at('zoe'));
@@ -160,8 +171,8 @@ export async function companyMail(builtWorker: string) {
     await reach(again);
     expect(await run(again)).toEqual({left: 'accepted', zoe: 'accepted'});
     for (const name of back) expect(mailTo(name).map(mail => mail.route)).toEqual(['list']);
-    // The relay takes a second notice of the same person as a new stop, so each is given once.
-    expect(relay.given().sort()).toEqual(['left', 'reader', ...theyStopped].map(at).sort());
+    // Each stop is given once, and only the one that was said again is given again.
+    expect(relay.given().sort()).toEqual(['left', 'reader', 'told-owner', ...theyStopped].map(at).sort());
 
     // The relay takes an accented domain as xn--, and its answer about that spelling holds for the person Mango knows.
     const accented = ['una', 'uwe'].map(name => ({held: `${name}@b\u00fccher.example`, mailed: `${name}@xn--bcher-kva.example`}));
