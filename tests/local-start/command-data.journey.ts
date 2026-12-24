@@ -95,14 +95,17 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
         UPDATE reader_stops SET asked_at=3,recorded_at=4,asked_how='phone' WHERE id='again';
         UPDATE agent_door_agents SET revoked=1 WHERE id='own-agent';
         INSERT INTO contacts(id,email,display_name,email_status,sms_status,email_status_at,created_at,updated_at)
-          VALUES('told','told@example.test','told@example.test','unsubscribed','non-subscribed',3,4,4);
+          VALUES('told','told@example.test','told@example.test','unsubscribed','non-subscribed',3,4,4),
+            ('relayed','relayed@example.test','relayed@example.test','unsubscribed','non-subscribed',3,4,4);
         UPDATE contacts SET email_status='unsubscribed',email_status_at=3 WHERE id='archive-retained-contact';
         UPDATE contact_email_addresses SET channel_status='unsubscribed',channel_status_at=3 WHERE contact_id='archive-retained-contact'`);
       // Two people told another tool to stop: a reader, who has a second address since, and somebody Mango never met.
-      for(const [contact,email] of [['told','told@example.test'],['archive-retained-contact',reader],['archive-retained-contact','second@example.test']]) {
+      // A third joined after that backup and stopped at the company's mail relay.
+      for(const [contact,email,reason='company-stop'] of [['told','told@example.test'],['archive-retained-contact',reader],['archive-retained-contact','second@example.test'],
+        ['relayed','relayed@example.test','provider-unsubscribe']]) {
         const hash=createHash('sha256').update(`${variables.CONTACT_HASH_SALT}:${email}`).digest('hex');
         db.prepare("INSERT OR IGNORE INTO contact_email_addresses(id,contact_id,email,channel_status,channel_status_at,created_at,updated_at) VALUES(?,?,?,'unsubscribed',3,4,4)").run(email,contact,email);
-        db.prepare("INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at) VALUES(?,?,'email','company-stop',3,4,4)").run('stop-'+email,hash);
+        db.prepare("INSERT INTO surviving_opt_outs(id,destination_hash,channel,reason,occurred_at,created_at,updated_at) VALUES(?,?,'email',?,3,4,4)").run('stop-'+email,hash,reason);
         db.prepare("INSERT INTO contact_history(id,contact_id,kind,detail,occurred_at,created_at,updated_at) VALUES(?,?,'opt-out','The door plate',3,4,4)").run(`said-elsewhere:${hash}:3`,contact);
       }
     } finally {db.close();}
@@ -125,8 +128,8 @@ test('[DATA-001] rer upgrades a retained backup, exports private local records a
       expect(db.prepare("SELECT asked_at,recorded_at,asked_how FROM reader_stops WHERE id='again'").all()).toEqual([{asked_at:3,recorded_at:4,asked_how:'phone'}]);
       // Said to another tool: the stop, the address and the words are all here, so every tool can still be told.
       expect(db.prepare(`SELECT a.contact_id,a.email,a.channel_status,c.email_status,h.detail FROM contact_email_addresses a JOIN contacts c ON c.id=a.contact_id
-        JOIN contact_history h ON h.contact_id=c.id JOIN surviving_opt_outs o ON h.id='said-elsewhere:'||o.destination_hash||':'||o.occurred_at AND o.id='stop-'||a.email AND o.reason='company-stop' ORDER BY a.email`).all())
-        .toEqual([['archive-retained-contact',reader],['archive-retained-contact','second@example.test'],['told','told@example.test']]
+        JOIN contact_history h ON h.contact_id=c.id JOIN surviving_opt_outs o ON h.id='said-elsewhere:'||o.destination_hash||':'||o.occurred_at AND o.id='stop-'||a.email ORDER BY a.email`).all())
+        .toEqual([['archive-retained-contact',reader],['relayed','relayed@example.test'],['archive-retained-contact','second@example.test'],['told','told@example.test']]
           .map(([contact_id,email])=>({contact_id,email,channel_status:'unsubscribed',email_status:'unsubscribed',detail:'The door plate'})));
       // An agent the owner stopped since stays stopped. No backup holds a key.
       expect(db.prepare("SELECT revoked FROM agent_door_agents WHERE id='own-agent'").all()).toEqual([{revoked:1}]);

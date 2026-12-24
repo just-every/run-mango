@@ -97,10 +97,13 @@ async function writeAll(db, statements) {
   for (let index = 0; index < statements.length; index += 50) await db.batch(statements.slice(index, index + 50));
 }
 
-/** Whoever told another tool to stop is kept with the address they did it for, so the company's tools can still be told.
- * Mango may have met them, or their new address, only after the older backup. They come back stopped, with nothing else. */
+/** Whoever told another tool or the mail relay to stop is kept with the address they did it for, so the company's tools
+ * can still be told. Mango may have met them, or their new address, only after the older backup. They come back stopped,
+ * with nothing else. */
 async function keepSaidElsewhere(db, salt, rows) {
-  const taken = new Set(rows.surviving_opt_outs.flatMap(row => row.channel === 'email' && row.reason === 'company-stop' ? [row.destination_hash] : []));
+  const told = new Set(rows.contact_history.map(row => row.id));
+  const taken = new Set(rows.surviving_opt_outs.flatMap(row => row.channel === 'email'
+    && (row.reason === 'company-stop' || told.has(`said-elsewhere:${row.destination_hash}:${row.occurred_at}`)) ? [row.destination_hash] : []));
   if (!taken.size) return;
   const people = new Map(rows.contacts.map(row => [row.id, row]));
   // A person's main address first, so that one stays their main address.
