@@ -7,6 +7,7 @@ import { ownStopSql } from './public-resubscribe-policy';
 import { emailRestrictions, stopSpellings } from './reader-standing';
 import { admitSignup } from './signup-admission';
 import { signupCapacity } from './signup-capacity';
+import { dailyConfirmationKey } from './signup-security';
 import type { createAudienceRepository } from './repository';
 import type { AudienceDependencies } from './service';
 
@@ -112,7 +113,7 @@ export function createAddressChanges(db: D1Database, repository: Repository, too
     const { contactHashSalt } = tools.dependencies(), capacity = await signupCapacity(db), id = `address-change_${ulid()}`;
     const [destinationHash, networkKey] = await Promise.all([
       sha256(`${contactHashSalt}:signup-email:${change.to_email}`), sha256(`${contactHashSalt}:signup:${change.requested_by}`)]);
-    const admitted = await admitSignup(db, { id, destinationHash, networkKey, kiosk: false, challenged: false, confirmation: true, levels: capacity.levels });
+    const admitted = await admitSignup(db, { id, destinationHash, destinationCounterKey: await dailyConfirmationKey(contactHashSalt, change.to_email), networkKey, kiosk: false, challenged: false, confirmation: true, levels: capacity.levels });
     if (admitted.kind !== 'accepted') return 'too_many_confirmations';
     // The reader confirms the list they already read here, or the newsletter when none was confirmed.
     const now = new Date(admitted.now), held = await db.prepare(`SELECT message_category category FROM consent_evidence

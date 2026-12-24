@@ -50,6 +50,9 @@ export async function answerReaders() {
     expect(await status(payer)).toMatchObject({ subscription: { state: 'moved_to_another_address' },
       next_issue: { would_be_sent: false, reason: 'moved-to-another-address' } })
     expect((await site.tool('mango.audiences.list', { audience_id: 'newsletter' }, 'campaigns:read')).preview.eligible_count).toBe(7)
+    // The move spent one of its mailbox's three confirmations a day, which addresses with a +tag share.
+    const tagged = async (tag: string) => (await act('signup', { email: `payer.new+${tag}@example.test`, words, came_from: 'support inbox' })).status
+    expect([await tagged('one'), await tagged('two'), await tagged('three')]).toEqual(['confirmation_accepted', 'confirmation_accepted', 'too_many_confirmations'])
 
     // An issue to paying readers leaves out a plan that ended, and the answer says that the topic itself is still on.
     await db.prepare(`INSERT INTO paid_tier(id,paid_topic,free_topic,price_id,automatic_tax,updated_by,updated_at) VALUES(1,'newsletter','notes','price_test',1,'owner',?)`).bind(Date.now()).run()
