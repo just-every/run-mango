@@ -34,7 +34,7 @@ HTTP 401 means the key is wrong, stopped or past its end date.
 
 The owner decides at `/agents`. Without any setting Mango asks before the first
 sign-up mail and the first address change, and the owner can give a yes for one or for all
-later ones. Under **Agent policy** they can make every change wait. The answer
+later ones, and [take a lasting yes back](#take-back-a-lasting-yes). Under **Agent policy** they can make every change wait. The answer
 `approval_required` carries the link for the owner. After the yes, call again with the
 same arguments and the same `idempotency_key` to get the result. **Pause agents** stops
 every agent. **Stop** beside a key ends that key at once, and the others go on.
@@ -1763,6 +1763,53 @@ infer an earlier effect from a refusal. Stop on withdrawal, Pause or Stop.
 Ask the owner to reconcile expired, unbound, executing or uncertain work
 in Activity and the native record. Never start another change to obtain a
 receipt. A successful tool result can still describe a hold or no change.
+
+## Take back a lasting yes
+
+**Goes out without asking you** at `/agents` lists the kinds of mail the owner
+said a lasting yes to. **Take back** ends one from then on, also when an
+earlier approval of that kind finishes later. It ends the permission for the
+next one. It does not undo what was approved with it.
+
+What the next one of that kind does is up to the company policy in force:
+
+| What the policy says about sending outside the company (`external`) | The next one |
+| --- | --- |
+| No rule names it | Asks the owner, unless they gave a newer lasting yes |
+| **Ask first** | Asks whom the rule names, each time |
+| **Block** | Is refused, and nobody is asked |
+| **Allow** | Goes out without asking, whatever was taken back |
+| **Allow, then review** | Is scheduled without asking, whatever was taken back. It waits for the reviewer's mark, unless the owner [allowed review afterwards](#delegate-a-subject-test-or-allow-retrospective-review) |
+
+A narrower rule, for one agent or specialist or up to a limit, wins over the
+general rule where it fits, also when it is the looser one. Rules for the other effects of a call count too, such as
+`commitment` and `live`, and the strictest effect decides. Limits still apply.
+Read `authority` in `mango.issues.review` or `mango.flows.preview` before you
+act. To be asked for the first of each kind again, the owner removes the rule
+that names `external`. **Allow** does not do that.
+
+**Mail that is already scheduled goes on.** A take-back stops no scheduled
+issue and no running series or customer flow. Cancel the issue with
+[`mango.issues.cancel`](#stop-or-undo-queued-work) or in the campaign. Pause or
+retire the series with `mango.flows.pause` or under Flows. A request the owner
+had already approved when they took the yes back still goes out, once. Nothing
+recalls mail the provider already has.
+
+**A new policy holds it.** When the company adopts a changed policy, everything
+agents scheduled under the old one waits, also mail the owner wants, and pages
+they published close. Renewing the same policy holds nothing. Held is not
+cancelled, and going back to the old rules does not release it. The deadlines
+do not move:
+
+- An issue that is still held at its `send_by` is never sent. To send it, cancel
+  it, draft it again and ask under the new policy.
+- A series keeps its end date. A message whose window passes is dropped, and in
+  a welcome series that ends the path of its reader. To go on, pause the series,
+  preview the same revision and activate it again.
+
+So list the scheduled issues and the running flows before the owner changes the
+policy. To hold everything for a while without a new policy, the owner uses
+**Pause agents**. What waits goes on afterwards if its time has not passed.
 
 ## Resolve a missing schedule reply
 

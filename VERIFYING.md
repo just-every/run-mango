@@ -78,13 +78,21 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.49
+## Combined read checks on 0.5.50
 
-Use adjacent released .48 (`befe8356fc9faed6ce14ff53c10dda2c7f12acfc`)
-for undo. Follow [recovery for v0.5.49](OPERATIONS.md#recovery-for-v0549).
+Use adjacent released .49 (`293b8104021d8122e9094e7e2fbd0baae239f246`)
+for undo. Follow [recovery for v0.5.50](OPERATIONS.md#recovery-for-v0550).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0142 unchanged. This version adds 0143 to 0146.
+migration ledgers through 0146 unchanged. This version adds none.
+
+Under a policy that names no `external` rule, give a lasting yes to newsletter
+issues, schedule one with it for tomorrow and take the yes back at `/agents`.
+Require the next issue to wait and the scheduled one to go out once at its time.
+Schedule another, then set **Ask first** for **Sending outside the company** and
+require it to be held. Remove the rule again and require it still held, and
+never sent once its send-by time has passed. With **Allow** require the next one
+to go without asking, also after a take-back.
 
 Without a Business and without mail, make a **Look only** and a **Look and
 work** key at `/agents/keys`. Require every tool of the first to only read, a
@@ -106,7 +114,7 @@ none, and require the first with its own reader. Send to an address with an
 accented domain and require its bounce and unsubscribe at the same reader. Sign
 one mailbox up under four +tags on a day and require three confirmations.
 
-The update and the way back run on one store of a paired installation:
+The update from .48 and the way back run on one store of a paired installation:
 
 ```sh
 MANGO_PREVIOUS_DIST=/path/to/v0.5.48/dist node --test operations/own-keys.rehearsal.mjs
@@ -193,7 +201,7 @@ revoked credential, agent or consent, and a refusal where the policy in force
 forbids the act. For an email issue also require that a late yes sends nothing
 when the issue was edited, its send window closed or a reader left meanwhile.
 The Node test below moves the clock on the built Worker, so nothing waits.
-Released .48 keeps these requests. The
+Released .49 keeps these requests. The
 [return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543)
 was the drill for the version that added them.
 
@@ -218,7 +226,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Released .48 has customer flows. The
+Switch on calls no day near it clear. Released .49 has customer flows. The
 [return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
 was the drill for the version that added them.
 
@@ -380,7 +388,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0549) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0550) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie

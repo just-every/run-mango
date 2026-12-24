@@ -3207,11 +3207,11 @@
           "mode": "100644"
         },
         "src/vendor/base/agent-door/answers.ts": {
-          "sha256": "b8b6bc653503facf0765415f5b6758fadc22a413134adf216f1c2ac71e9a0d06",
+          "sha256": "3a73bcfd6b436549d2f154354a1f4f8a94c65dab0351e550298ee5c37e274e37",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/wire.ts": {
-          "sha256": "9f300a9a78e447cd42eb103517c500868ac6b84da465cbd9f03492bc9c7dba17",
+          "sha256": "b4f63ed5408d098c550fa9a7795db0cd8a48c9dd1b9e7a8412361572cc386e5d",
           "mode": "100644"
         },
         "src/vendor/base/agent-door/README.md": {
