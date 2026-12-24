@@ -47,6 +47,8 @@ Mango then deletes the same people again, keeps every later unsubscribe, stop an
 3. The files in the bucket `mango-production-assets-bucket`. The export does not hold them.
 4. `.rer/hosted.env`, `.rer/deploy/production.json` and, if it exists, `.rer/deploy/production.secrets.env`.
 
+Make this backup at a quiet hour. Mango does not answer at all while its database is copied in step 1: about five seconds with a small store, longer with a larger one. A health check in that time fails and needs no repair.
+
 `rer import` does not read the `.sql` file. Taking a hosted database back has not been tried by Mango's maintainers. It brings back deleted people and lost unsubscribes, and a letter that went out after that moment waits again and would go out twice until its send-by time has passed. Ask the owner first, and do not use it to undo an update.
 
 ### Update
