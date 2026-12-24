@@ -34,8 +34,8 @@ export async function relaySignup(builtWorker: string) {
 
     const {disclosure} = await json(await site.call('/subscribe/info'), 200);
     let visitor = 0;
-    /** One visitor's own request. Everything a stranger could compare is returned. */
-    const signup = async (name: string, token = `good-${++visitor}`, ip = `2001:db8:0:${(++visitor).toString(16)}::1`) => {
+    /** One visitor's own request, from a customer line of their own. Everything a stranger could compare is returned. */
+    const signup = async (name: string, token = `good-${++visitor}`, ip = `2001:db8:${(++visitor).toString(16)}::1`) => {
       const started = performance.now();
       const response = await site.call('/subscribe', {method: 'POST', headers: {'CF-Connecting-IP': ip, 'X-Answer-First': '1'},
         body: {email: at(name), consent: true, disclosure, 'cf-turnstile-response': token}});
