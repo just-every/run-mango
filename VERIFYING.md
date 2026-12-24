@@ -78,13 +78,39 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.48
+## Combined read checks on 0.5.49
 
-Use adjacent released .47 (`f784d57a39dc737d1452d06bc9df641db9f5f164`)
-for undo. Follow [recovery for v0.5.48](OPERATIONS.md#recovery-for-v0548).
+Use adjacent released .48 (`befe8356fc9faed6ce14ff53c10dda2c7f12acfc`)
+for undo. Follow [recovery for v0.5.49](OPERATIONS.md#recovery-for-v0549).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
-migration ledgers through 0142 unchanged. This version adds none.
+migration ledgers through 0142 unchanged. This version adds 0143 to 0146.
+
+Without a Business and without mail, make a **Look only** and a **Look and
+work** key at `/agents/keys`. Require every tool of the first to only read, a
+write with it to answer `insufficient_scope`, and a stopped key to answer 401
+while the other goes on. Take a stop with the second through
+`mango.stops.take`, for a reader with two addresses, for the other spelling of
+an accented domain and for somebody Mango never met. Require no letter to any
+of them, also none already approved, and `mango.stops.read` to list them with
+the time and the words. Say one again with a later day and require the later
+day. Erase a person, take their stop again and require them to stay erased.
+Make the mail relay answer without saying who opted out and require the letter
+to wait with a reason.
+
+With a Shopify shop, let one shopper withdraw and require every audience of the
+others to stay as it was. Move the clock past 30 days and require the browsing
+log cleared and an audience over 90 days still answered from what was read.
+Sync two orders with one phone number, one with another address and one with
+none, and require the first with its own reader. Send to an address with an
+accented domain and require its bounce and unsubscribe at the same reader. Sign
+one mailbox up under four +tags on a day and require three confirmations.
+
+The update and the way back run on one store of a paired installation:
+
+```sh
+MANGO_PREVIOUS_DIST=/path/to/v0.5.48/dist node --test operations/own-keys.rehearsal.mjs
+```
 
 Import a file that writes one address in several ways, with a stop under one
 of them, and require one person who stays stopped. On the approval page of an
@@ -167,7 +193,7 @@ revoked credential, agent or consent, and a refusal where the policy in force
 forbids the act. For an email issue also require that a late yes sends nothing
 when the issue was edited, its send window closed or a reader left meanwhile.
 The Node test below moves the clock on the built Worker, so nothing waits.
-Released .47 keeps these requests. The
+Released .48 keeps these requests. The
 [return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543)
 was the drill for the version that added them.
 
@@ -192,7 +218,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Released .47 has customer flows. The
+Switch on calls no day near it clear. Released .48 has customer flows. The
 [return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
 was the drill for the version that added them.
 
@@ -354,7 +380,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0548) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0549) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
