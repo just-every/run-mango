@@ -1701,8 +1701,10 @@ own pace only. The account can have limits for an hour or a day, so ask the
 owner about them. When another issue waits near this one, the advisory
 `schedule.overlap` says how many would get both and which times keep the two
 apart. A reader who got one issue less than 24 hours before is left out of the
-next for good. The advisory `schedule.series` says the same of a welcome or
-another series: how many readers of this issue it writes to around that time.
+next for good. The advisory `schedule.series` says the same of a welcome
+series: how many readers of this issue it writes to around that time. A
+customer flow does not know its later messages yet, so while one is live its
+readers can miss the issue without this advisory.
 Tell the owner before they say yes. Saving
 and reviewing leave the draft unsent. For one fixed-time email, copy the
 following values from the review, using `audience.id` for `audience_id`

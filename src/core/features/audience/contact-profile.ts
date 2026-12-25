@@ -7,14 +7,19 @@ export type ContactProfile = {
   properties: Record<string, unknown>; tags: string[]; definitions: import('./properties/types').PropertyDefinition[]; propertyErrors:Record<string,string>;
   mergedIdentities: Array<{id:string;occurredAt:number}>;
   segments: Array<{id:string;name:string;state:'member'|'unavailable'}>;
-  flows: Array<{id:string;name:string;letters:number;gone:number;waiting:number;nextAt:number|null}>;
+  flows: Array<{id:string;name:string;letters:number;gone:number;finished:number;nextAt:number|null}>;
 };
 
-/** Every series this person was started in, with how many of its letters left and when the next one is due. */
-const enrolledFlows = `SELECT n.flow_id id,min(CASE WHEN n.position=1 THEN v.name END) name,count(*) letters,
+/** Every series this person was started in, with how many of its letters left and when the next one is due. A customer
+ * flow writes a message only when it falls due, so its letters are counted from the flow. */
+const enrolledFlows = `WITH nodes AS (SELECT revision_id,flow_id,position FROM welcome_nodes UNION ALL SELECT revision_id,flow_id,position FROM customer_flow_nodes)
+  SELECT n.flow_id id,min(CASE WHEN n.position=1 THEN v.name END) name,(SELECT count(*) FROM nodes a WHERE a.flow_id=n.flow_id) letters,
     count(*) FILTER(WHERE r.transport_disposition IN ('handed-off','accepted','delivered','bounced')) gone,
-    count(*) FILTER(WHERE r.transport_disposition='queued') waiting,min(CASE WHEN r.transport_disposition='queued' THEN r.scheduled_at END) nextAt
-  FROM recipient_steps r JOIN (SELECT revision_id,flow_id,position FROM welcome_nodes UNION ALL SELECT revision_id,flow_id,position FROM customer_flow_nodes) n ON n.revision_id=r.revision_id
+    count(*) FILTER(WHERE r.transport_disposition='queued')=0 AND (count(*) FILTER(WHERE r.transport_disposition IN ('skipped','bounced','failed'))>0
+      OR max(n.position)=(SELECT max(a.position) FROM nodes a WHERE a.flow_id=n.flow_id)
+      OR EXISTS(SELECT 1 FROM customer_flow_runs w WHERE w.revision_id=n.flow_id AND w.state='retired')) finished,
+    min(CASE WHEN r.transport_disposition='queued' THEN r.scheduled_at END) nextAt
+  FROM recipient_steps r JOIN nodes n ON n.revision_id=r.revision_id
   LEFT JOIN campaign_revisions v ON v.id=r.revision_id WHERE r.contact_id=? GROUP BY n.flow_id ORDER BY min(r.created_at) DESC,n.flow_id`;
 
 /** Uses the audience editor's matcher. Membership never grants sending authority. */

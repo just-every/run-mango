@@ -128,7 +128,7 @@ function ContactProfilePanels({data,reload}:{data:ContactDetail;reload:()=>Promi
       <p className="muted-copy">Calculated from current recorded facts using saved audience rules.</p>
     </section>
     <section className="panel" aria-label="Flow enrollments"><h2>Flow enrollments</h2>
-      {data.masked?<p>Flow details restricted for this role.</p>:profile?.flows.length?profile.flows.map(flow=><p key={flow.id}>{flow.name??'A series'} · {flow.gone} of {flow.letters} letters sent{flow.nextAt?` · Next one due ${formatDate(new Date(flow.nextAt).toISOString())}`:flow.waiting?'':' · Finished'}</p>):<p>No flow enrollments.</p>}
+      {data.masked?<p>Flow details restricted for this role.</p>:profile?.flows.length?profile.flows.map(flow=><p key={flow.id}>{flow.name??'A series'} · {flow.gone} of {flow.letters} letters sent{flow.nextAt?` · Next one due ${formatDate(new Date(flow.nextAt).toISOString())}`:flow.finished?' · Finished':''}</p>):<p>No flow enrollments.</p>}
     </section>
     <section className="panel" aria-label="Contact predictions"><h2>Predictions</h2><p>Predictions not available.</p></section>
   </>;
