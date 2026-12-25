@@ -99,6 +99,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
               exclusions: audienceExclusions(preview.exclusions),
             }
       const senderChanged = preview.checks.some(check => check.kind === 'message.email-configured-identity' && check.blocking && check.detail !== postalAddressWait)
+      const sending = preview.checks.find(check => check.sendingTime)?.sendingTime
       const nextStep = (check: { kind: string; detail: string }) => {
         if (provider && (check.kind.startsWith('mail.') || check.kind === 'message.email-sender' || check.kind === 'message.email-authentication')) return provider.ask_owner
         if (check.kind === 'message.email-consent-scope') return `Narrow the audience to readers who agreed to “${revision.senderName}”. If the sender name changed after they signed up, `
@@ -110,6 +111,9 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
           + (exclusions?.some(item => item.reason === 'dormant') ? 'Dormant readers showed no click, order or new consent for longer than the company allows. If the owner wants to write to them all the same, '
             + 'they switch off “Exclude dormant contacts by default” in Settings → Audience inactivity default; then save the issue as a new draft without campaign_id. Nobody who unsubscribed comes back by it. Otherwise share' : 'Share')
           + ' a published signup page and wait for readers to confirm, or choose another audience.'
+        if (check.kind === 'company-mail.pace' && sending) return `The send-by time stays as it is until you change it. Tell the owner that this letter takes about ${sending.takes_about} and that whoever still waits at the send-by time gets none. `
+          + `With their yes, save it again with the same send_at and send_by ${sending.feasible_send_by} (${sending.time_zone}) or later.`
+          + (sending.not_known_yet ? ` Or review again later: Mango asks Run Edit Run about ten people a minute, and those who confirmed a subscription go faster.` : '')
         return findingNextStep(check.kind, check.detail)
       }
       const findings = (kind: (check: { status: string; blocking: boolean }) => boolean) => preview.checks.filter(kind)
@@ -169,6 +173,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
         // A step keeps the zone it was timed in, which can be older than the newsletter's current one.
         local_schedule: step ? { time_zone: step.timezone, send_at: localScheduleTime(step.scheduledAt, step.timezone),
           send_by: localScheduleTime(step.sendByAt, step.timezone) } : null,
+        ...(sending ? { sending_time: sending } : {}),
         newsletter_time_zone: newsletterZone,
         sender_check: { ...check, warning },
         revision_id: revision.id, saved_at: revision.updatedAt.getTime(), subject: revision.emailSubject, sender_name: revision.senderName,

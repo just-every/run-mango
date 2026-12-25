@@ -7,12 +7,12 @@ import { logRelayRefusal } from '@/core/platform/adapters/rer-subscribers';
 import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
 import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
 import { companyMailRelay } from './connection';
-import { createRelayState } from './relay-state';
+import { createRelayState, subscriberCallsPerTick } from './relay-state';
 import { recordRelayOptOut } from './waiting';
 
 const minute = 60_000, day = 86_400_000;
-// These share one scheduled invocation's subrequests (50 on Workers Free) with the other Cron consumers.
-const subscriberCallsPerTick = 10, optOutsRecordedPerTick = 10;
+// This and subscriberCallsPerTick share one scheduled invocation's subrequests (50 on Workers Free) with the other Cron consumers.
+const optOutsRecordedPerTick = 10;
 
 /** Each minute: gives the relay Mango's new opt-outs, reads back the relay's, and settles what became of accepted mail. */
 export async function syncCompanyMail(runtime: Pick<LifecycleRuntime, 'platform' | 'audience'>) {

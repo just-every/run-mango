@@ -185,8 +185,13 @@ export async function runApprovalChecks(input: {
     }catch(error){if(error instanceof CatalogUnavailable)checks.push(check('message.catalog',false,error.message));else throw error;}
     const inspection = mailInspection!;
     checks.push(...adapterChecks('email', mailCapabilities, requiredWindow('email')));
+    // The shortest window decides. A letter approved after its send time has only what is left of it.
+    const windows = snapshot.steps.filter(step => step.channel === 'email').map(step => {
+      const opens = Math.max(now.getTime(), step.scheduledAt.getTime()), longest = input.recipientLocalSchedule.get(step.id)?.longestWindowMs;
+      return {opens, sendBy: longest ? step.scheduledAt.getTime() + longest : step.sendByAt.getTime(), timeZone: step.timezone, testMs: (snapshot.revision.subjectTest?.durationMinutes ?? 0) * 60_000};
+    }).sort((left, right) => left.sendBy - left.opens - right.sendBy + right.opens);
     checks.push(...await companyMailChecks(platform, {subjects:snapshot.revision.subjectTest?.subjects??[snapshot.revision.emailSubject], size:measured,
-      emails:input.candidates.flatMap(candidate=>candidate.channels.email?.destination??[]), windowMs:requiredWindow('email')-baseReconciliationWindow}));
+      emails:input.candidates.flatMap(candidate=>candidate.channels.email?.destination??[]), window:windows[0]}));
     if(mailCapabilities.deliveryEventsVerified!==undefined)checks.push(check('delivery-events-missing',mailCapabilities.deliveryEventsVerified,'A signed delivered event for the Owner sender check is required.'));
     const holds=await activeProviderHolds(platform.database,mailCapabilities.provider??platform.config.mailProvider??'resend','email',snapshot.revision.fromEmail);
     checks.push(check('provider.restrictions',holds.length===0,holds.length?holds.map(h=>`${h.provider} ${h.scope}: ${h.detail}`).join('; '):'No observed provider restriction.'));

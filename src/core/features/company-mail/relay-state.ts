@@ -4,6 +4,8 @@ import { sha256 } from '@/core/shared/ids';
 import { createCompanyMailStore } from './store';
 
 const optOutLifetimeMs = 15 * 60_000;
+/** How many people the minute job asks the relay about each time: whether they confirmed a subscription. */
+export const subscriberCallsPerTick = 10;
 
 /** What Mango and the relay tell each other before mail may leave: the owner's switch and who said stop. */
 export function createRelayState(database: Pick<Database, '$client'>, relay: RelayClient, contactHashSalt: string) {
