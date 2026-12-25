@@ -42,7 +42,7 @@ export function createOpenTrackingSettingsRoutes(platform:Platform) {
             JOIN campaign_revisions r ON r.id=c.active_revision_id AND r.state='approved'
             JOIN campaign_steps s ON s.revision_id=r.id AND s.channel='email'
             LEFT JOIN step_dispatches d ON d.step_id=s.id
-            WHERE c.state IN ('scheduled','dispatching','paused') AND s.send_by_at>?
+            WHERE c.state IN ('scheduled','dispatching','paused') AND COALESCE(s.dispatch_until,s.send_by_at)>?
               AND (d.step_id IS NULL OR d.state<>'completed'))
           ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,generation=open_tracking_settings.generation+1,
           updated_at=excluded.updated_at,operator_id=excluded.operator_id WHERE open_tracking_settings.enabled<>excluded.enabled`)
