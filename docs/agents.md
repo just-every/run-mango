@@ -2667,7 +2667,9 @@ evidence. Never reapprove, replay or recreate that send.
 3. **Draft this week's issue.** Call `mango.issues.draft` with a `subject` and
    an HTML `body_html` written from what the company shipped. You can add a
    `preheader`. Mango adds the postal address and unsubscribe footer, and
-   writes the plain-text part. `{{displayName | fallback: there}}` greets a
+   writes the plain-text part. When Run Edit Run sends the mail, it adds the
+   footer to each reader's copy, and an owner's test can arrive without it.
+   `{{displayName | fallback: there}}` greets a
    subscriber by the whole saved name. First names alone need a property the
    owner defines: see [Personalization](./first-newsletter.md#personalization).
    If the review’s `advisories` say no reader has a value for a token,

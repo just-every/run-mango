@@ -1,5 +1,6 @@
 import {testSendAllowance} from './test-send-allowance';
 import {productAuthority} from '@/core/features/auth/product-roles';
+import {relayAddsFooter} from '@/core/features/company-mail/content';
 import { canonicalEmail, canonicalPhone } from '@/core/features/audience/identity';
 import { saidOn, whereSaid } from '@/core/features/company-stops/said';
 import { sha256 } from './digest';
@@ -44,7 +45,7 @@ export async function testSendAccess(runtime:LifecycleRuntime, operatorId:string
     db.prepare("SELECT email FROM oa_operators WHERE status='active'").all<{email:string}>(),
     testSendAllowance(runtime,now),
   ]);
-  return {allowance,canType:Boolean(actor&&['owner','admin','manager'].includes(actor.role)),
+  return {allowance,footerByRelay:relayAddsFooter(runtime.platform.config),canType:Boolean(actor&&['owner','admin','manager'].includes(actor.role)),
     destinations:{email:[...new Set([...runtime.platform.config.testEmailAllowlist,...operators.results.map(row=>row.email)])],
       sms:runtime.platform.config.modules.sms.enabled?runtime.platform.config.modules.sms.config.testAllowlist:[]}};
 }

@@ -3,6 +3,8 @@ import {useDateFormatter} from '@/core/app/client/lib/use-date-formatter';
 export type TestSendAccess = {
   tests:Array<{destination?:string;channel:string;operatorId:string;operatorName:string;occurredAt:string}>;
   allowance:{day:string;limit:number;remaining:number;resetsAt:string};
+  /** The mail service, not Mango, adds the postal address and unsubscribe link. A test can come without them. */
+  footerByRelay:boolean;
   canType:boolean;
   destinations:{email:string[];sms:string[]};
 };
