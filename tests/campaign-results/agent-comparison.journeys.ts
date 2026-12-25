@@ -396,7 +396,7 @@ for (const timing of ['lost', 'paced', 'ID-less 202']) {
         expect(current).toMatchObject({ eligible_recipients: 0, audience: { excluded_count: 1 } })
         // An unknown outcome counts as received for the limit, so both have a time to wait for.
         const held = current.blockers.find(row => row.check === 'audience.eligible')
-        expect(held.says).toMatch(/1 messaged too recently.*after \d{4}-\d\d-\d\d \d\d:\d\d UTC/)
+        expect(held.says).toMatch(/1 messaged too recently.*after \d{4}-\d\d-\d\d \d\d:\d\d \([\w/]+\)/)
         if (idless) expect(held.says).not.toContain('outcome is unknown')
         else expect(held.says).toContain('1 had an earlier email whose outcome is unknown. It counts as received here and is never sent again.')
         expect(held.next_step).toMatch(/later send time does not clear it/)

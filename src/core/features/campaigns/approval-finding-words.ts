@@ -41,17 +41,16 @@ export function approvalFindingDescription(finding: {kind: string; detail: strin
 }
 
 const tooRecent = 'messaged too recently';
-/** Why the limit alone leaves an audience empty. The time is the last person's, rounded up to a whole minute. */
-export function frequencyHeldDetail({count, clearAt, unclear}: {count: number; clearAt: number; unclear: number}) {
-  return (count ? ` ${count} ${tooRecent}. The contact limit clears for all of them after ${new Date(Math.ceil(clearAt / 60000) * 60000).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : '')
+/** Why the limit alone leaves an audience empty. The time is the last person's, in the newsletter's time zone. */
+export function frequencyHeldDetail({count, unclear}: {count: number; unclear: number}, clear: string) {
+  return (count ? ` ${count} ${tooRecent}. The contact limit clears for all of them after ${clear}.` : '')
     + (unclear ? ` ${unclear} had an earlier email whose outcome is unknown. It counts as received here and is never sent again.` : '');
 }
 /** Approval freezes the list, so people held for a day today would miss a letter planned for next week. */
-export function frequencyLeftOutDetail({count, clearAt}: {count: number; clearAt: number}, firstSendAt: number) {
-  const clear = new Date(Math.ceil(clearAt / 60000) * 60000).toISOString().slice(0, 16).replace('T', ' ');
+export function frequencyLeftOutDetail({count, clearAt}: {count: number; clearAt: number}, firstSendAt: number, clear: string) {
   return `${count === 1 ? '1 person is' : `${count} people are`} left out only because they were ${tooRecent}. Approval freezes the list without them. `
-    + (clearAt < firstSendAt ? `To include them, approve after ${clear} UTC, when the contact limit has cleared for all of them.`
-      : `The contact limit clears for all of them after ${clear} UTC, which is after this send time.`);
+    + (clearAt < firstSendAt ? `To include them, approve after ${clear}, when the contact limit has cleared for all of them.`
+      : `The contact limit clears for all of them after ${clear}, which is after this send time.`);
 }
 export function valuelessTokenDetail(keys: string[]) {
   return `No reader in this audience has a value for ${keys.join(', ')}, so all of them read the fallback text. A property needs a definition under Settings, Custom properties. displayName is the whole saved name.`;

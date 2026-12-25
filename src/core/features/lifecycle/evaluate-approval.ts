@@ -1,6 +1,7 @@
 import { frequencyHeldDetail, frequencyLeftOutDetail, valuelessTokenDetail } from '@/core/features/campaigns/approval-finding-words';
 import { subjectTestCheck } from './subject-test-dispatch';
 import { planRecipientLocalSteps } from './schedule';
+import { localWords } from './send-window';
 import { evaluateAudience } from './evaluate-audience';
 import { messageFallbackKeys } from '@/core/features/campaigns/message-content';
 import { authoringSourceIssues } from '@/core/features/campaigns/authoring-source-status';
@@ -53,17 +54,19 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
           ? `Source eligibility changed during approval: ${[...blockingEligibility].join(', ')}.`
           : 'Every frozen candidate was rechecked against commerce, dormancy, consent, and frequency policy.',
       });
+      // A whole minute, rounded up, on the clock that the letter's own times use.
+      const limitClears = frequencyHeld.count ? localWords(Math.ceil(frequencyHeld.clearAt / 60_000) * 60_000, snapshot.steps[0].timezone) : '';
       if (audience.status === 'ok') checkResult.checks.push({
         kind: 'audience.eligible',
         status: candidates.length > 0 ? 'passed' : 'blocked',
         blocking: candidates.length === 0,
-        detail: candidates.length ? `${candidates.length} eligible candidates have at least one eligible channel.` : 'No eligible candidate can be scheduled.' + frequencyHeldDetail(frequencyHeld),
+        detail: candidates.length ? `${candidates.length} eligible candidates have at least one eligible channel.` : 'No eligible candidate can be scheduled.' + frequencyHeldDetail(frequencyHeld, limitClears),
       });
       if (candidates.length && frequencyHeld.count) checkResult.checks.push({
         kind: 'audience.frequency-held',
         status: 'advisory',
         blocking: false,
-        detail: frequencyLeftOutDetail(frequencyHeld, Math.min(...snapshot.steps.map(step => step.scheduledAt.getTime()))),
+        detail: frequencyLeftOutDetail(frequencyHeld, Math.min(...snapshot.steps.map(step => step.scheduledAt.getTime())), limitClears),
       });
 
  const fallbacks = selectedChannels.map(channel => ({channel, readers: candidates.filter(candidate=>candidate.channels[channel])
