@@ -23,7 +23,7 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
   try {
     if(environment.MANGO_RESTORE_MODE==='1') {await observations.finish(runId,'blocked-restore');return;}
     const services=await runtime(environment);
-    // Before copies whose time has passed are closed: after a standstill the owner still hears of them. Nothing else waits for it.
+    // Before copies whose time has passed are closed: after a standstill the owner still hears of them.
     await tellLateLetters(services.platform).catch(()=>console.error('Could not look for letters that miss their send-by time.'));
     // While the previous provider cannot be read, mail waits. The jobs below that send no campaign go on.
     const unread=await (async()=>{await services.synchronizeIncumbent?.();})().then(()=>null,(error:unknown)=>({error}));
