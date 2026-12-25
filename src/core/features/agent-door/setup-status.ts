@@ -37,6 +37,7 @@ export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadines
   title: 'What is set up, and what mail still needs',
   description: 'Start here on a new installation. mail says whether signup pages, signup confirmations and newsletters have what they need in settings. It never shows that mail was sent or delivered. '
     + 'Each mail.missing entry names what is absent, what it stops and what to ask the owner for. '
+    + 'mail.newsletters reads confirmed_readers_only while the owner’s switch for mail to customers is off at Run Edit Run. '
     + 'schedule says whether the minute job that sends everything is running. '
     + 'mail.sender_check says whether the sender check is in force, the exact moment it ends and how an owner renews it. Ask for the renewal before planning an issue past that moment. '
     + 'held_signup_pages lists published pages that visitors find closed right now, each with why and what brings it back. mail.signup_pages then reads held. '

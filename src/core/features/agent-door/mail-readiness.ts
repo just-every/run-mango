@@ -1,4 +1,7 @@
 import type { Platform } from '@/core/shared/platform'
+import { companyMailRelay } from '../company-mail/connection'
+import { createCompanyMailStore } from '../company-mail/store'
+import { outsideOffWords } from '../company-mail/words'
 import { landingBlocker } from '../audience/landing-pages/publication'
 import { loadNewsletterFirstContent } from '../audience/first-content'
 import { activeProviderHolds } from '../lifecycle/provider-holds'
@@ -77,7 +80,12 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
     missing.push({ needs: 'provider_restriction', stops: ['newsletters'],
       ask_owner: 'The mail provider reports a restriction on this account or From domain. Ask the owner to resolve it with the provider.' })
   }
-  const stopped = (work: Stops) => missing.some(item => item.stops.includes(work) && item.needs !== 'sender_check_unknown')
+  // Off until the owner turns it on. Read here without using up the one request that a draft hands out.
+  const outside = companyMailRelay(platform.config) ? (await createCompanyMailStore(platform.database).switchState())?.outside : undefined
+  if (outside === 'off') missing.push({ needs: 'mail_to_customers', stops: ['newsletters'],
+    ask_owner: `${outsideOffWords} Until then a newsletter reaches only readers who confirmed a subscription through Run Edit Run. An import alone confirms nobody there.` })
+  const partly = ['sender_check_unknown', 'mail_to_customers']
+  const stopped = (work: Stops) => missing.some(item => item.stops.includes(work) && !partly.includes(item.needs))
   const signup_confirmations = stopped('signup_confirmations') ? 'blocked' : 'configured'
   return {
     provider: capabilities.provider ?? null,
@@ -85,7 +93,7 @@ export async function mailReadiness(platform: Platform, senderSaved?: boolean) {
     signup_pages: stopped('signup_pages') ? 'blocked' : 'ready',
     signup_form: publicFormState(complete, signup_confirmations),
     signup_confirmations,
-    newsletters: stopped('newsletters') ? 'blocked' : unknown ? 'unknown' : 'ready',
+    newsletters: stopped('newsletters') ? 'blocked' : unknown ? 'unknown' : outside === 'off' ? 'confirmed_readers_only' : 'ready',
     missing, before_first_signup,
     // Read after the inspection, which withdraws a check the provider or DNS no longer supports.
     sender_check: await senderCheckEnd(platform, Date.now(), inspected),
