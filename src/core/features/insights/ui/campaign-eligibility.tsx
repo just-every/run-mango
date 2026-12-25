@@ -22,7 +22,9 @@ export function EmailEligibility({revision}: {revision: Revision}) {
       {data.steps.map(step => <div key={step.sequence}>
         <h3>Step {step.sequence}</h3>
         <p>Eligible at dispatch: <strong>{step.atDispatch ?? 'Unknown'}</strong> · Provider acceptances recorded: {step.recordedAcceptances ?? 'Unknown'}</p>
-        {!step.complete && <p>{step.pending ? 'Dispatch unfinished.' : 'Incomplete history.'} Recorded decisions: {step.checked}. {step.unknown === null ? 'The approval total could not be verified.' : `Missing decisions: ${step.unknown}.`}</p>}
+        {!step.complete && (step.pending && step.unknown !== null
+          ? <p>{step.checked} of {step.checked + step.unknown} copies checked so far. Each one is checked just before it leaves.</p>
+          : <p>{step.pending ? 'Dispatch unfinished.' : 'Incomplete history.'} Recorded decisions: {step.checked}. {step.unknown === null ? 'The approval total could not be verified.' : `Missing decisions: ${step.unknown}.`}</p>)}
         {step.observed && <dl className="disposition-counts">
           <div><dt>Passed checks</dt><dd>{step.observed.eligible}</dd></div>
           <div><dt>Permission, suppression or preferences</dt><dd>{step.observed.permission}</dd></div>
