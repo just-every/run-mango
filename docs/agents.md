@@ -141,8 +141,8 @@ const files = [
 An opt-out in any file wins, in this import and in every later one, and so does one that arrives
 while the import runs. For a later export send all files again: new people come in, changed people are
 updated and the rest is left alone. The owner's earlier answers do not count for new files, so ask
-again; until then nobody already subscribed is taken off. Keep each file's name the same apart from its
-date: the page then shows the last answers, and the owner takes them over with **Use these answers**,
+again; until then nobody already subscribed is taken off. Somebody who never confirmed can change from
+pending to not subscribed; neither gets a letter. Keep each file's name the same apart from its date: the page then shows the last answers, and the owner takes them over with **Use these answers**,
 types the source name and gives the new export time.
 
 To take an import back, call `mango.data.import_apply` with `"undo": true` until `done` is true.

@@ -51,7 +51,7 @@ export const readerDepartures = (platform: Platform) => defineTool({
     + 'way is unsubscribed, complained (marked as spam), bounced (mail failed, the reader did not ask for it), blocked_by_owner, removed_at_provider (the mail provider or the earlier tool had taken the address off) or not_known. also names other ways on record. Never report one as another. '
     + 'left_at_is says how far to trust left_at: as_recorded, at_the_latest (an import tells when Mango learned of it, not when the person left) or not_known, where left_at is null. Addresses without a time come first, because they may belong here. '
     + 'Somebody who left and confirmed again is not listed. still_subscribed_at_another_address means only this address ended. An address comes again when something new is recorded about it. '
-    + 'While more is true, call again with the cursor. Keep the last cursor and carry on from it later. A stop that reaches Mango late keeps its own earlier time, so also read again without a cursor from a few days back, once a day. '
+    + 'While more is true, call again with the same since and the cursor. Keep the last cursor and carry on from it later. A stop that reaches Mango late keeps its own earlier time, so also read again without a cursor from a few days back, once a day. '
     + 'Erased people are never listed. A stop whose address Mango does not hold is kept only as a hash and is not listed or counted here: check the addresses you hold with mango.subscribers.stops.',
   scope: 'subscribers:read',
   readOnly: true,
