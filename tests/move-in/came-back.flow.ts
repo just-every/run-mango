@@ -55,8 +55,10 @@ export async function cameBack(page: Page) {
     expect(await named()).toEqual({ bea: 'signed_up_again', ana: 'still_listed', cy: 'leave_alone', eve: 'leave_alone', fay: 'leave_alone', hal: 'leave_alone' });
     // Kit only repeats that Dee left. When and where she said it stays what Mango recorded.
     expect(await lastWord()).toEqual(said);
-    // The company's other tools hear each of these stops as before.
-    expect((await heard()).stops).toEqual(expect.arrayContaining(passedOn));
+    // The company's other tools still hear of everybody who left, and of Dee with the time in Kit's list: she may have said yes there in between.
+    const now = (await heard()).stops, of = (list: typeof now, name: string) => list.find((stop: { email: string }) => stop.email === at(name));
+    expect(now.map((stop: { email: string }) => stop.email)).toEqual(expect.arrayContaining(passedOn.map((stop: { email: string }) => stop.email)));
+    expect(Date.parse(of(now, 'dee').at)).toBeGreaterThan(Date.parse(of(passedOn, 'dee').at));
     // Dee and Gus were unsubscribed in Kit after they left Mango, and then came back there.
     const before = await stops();
     expect(counts(await importKit(kit('12', everybody)))).toEqual({ signed_up_again: 3, still_listed: 1, leave_alone: 4 });

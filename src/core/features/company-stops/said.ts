@@ -13,8 +13,8 @@ export const saidToSql = `COALESCE(h.detail,CASE WHEN o.reason='company-stop' TH
   WHEN o.reason GLOB 'import-unsubscribed*' THEN 'Mango, an unsubscribe carried in from an earlier tool'
   ELSE 'Mango, the unsubscribe link in a letter' END)`;
 
-/** An earlier tool's list repeats a stop the person had said here before. It is not their latest word, unless they
- * confirmed again in between. `o` is the stop, `email` the address it belongs to. */
+/** An earlier tool's list repeats a stop the person had said here before. For the words of a refusal it is not their
+ * latest word, unless they confirmed again in between. `o` is the stop, `email` the address it belongs to. */
 export const repeatedStopSql = (email: string) => `(o.reason GLOB 'import-unsubscribed*' AND EXISTS(SELECT 1 FROM surviving_opt_outs p
   WHERE p.destination_hash=o.destination_hash AND p.channel=o.channel AND p.occurred_at<=o.occurred_at AND p.reason NOT GLOB 'import-unsubscribed*' AND ${ownStopSql('p')}
     AND NOT EXISTS(SELECT 1 FROM consent_evidence e WHERE e.channel='email' AND e.destination=${email} AND e.confirmed_at>p.occurred_at AND e.confirmed_at<=o.occurred_at)))`;
