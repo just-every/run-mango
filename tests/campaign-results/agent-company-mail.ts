@@ -246,7 +246,9 @@ export async function standstillIsHeard() {
     await sendUntil('Figs', 2)
     for (let round = 0; round < 3; round++) { await site.advance(61000); await tick() }
     expect(await report(third.campaign_id)).toMatchObject({ still_open: { copies_waiting: 4 }, results: { handoff_unknown: 2 } })
-    // Then it does not answer at all. Mango stops until it does again, and tells the owner once.
+    const outages = () => relay.mail.filter(mail => mail.body.subject === 'Mango provider outage').map(mail => mail.body.text)
+    expect(outages()).toEqual([expect.stringContaining('2 copies have no clear answer. Each may have arrived and is never sent again.')])
+    // Then it does not answer at all. Mango stops until it does again. The owner has heard it that day.
     const answers = relay.handle
     relay.lose.clear()
     relay.handle = async (_path, _body, _request, response) => { response.destroy() }
@@ -257,7 +259,7 @@ export async function standstillIsHeard() {
     await tick()
     await sendUntil('Figs', 6)
     await tick()
-    expect(relay.mail.filter(mail => mail.body.subject === 'Mango provider outage').map(mail => mail.body.text)).toEqual([expect.stringContaining('2 copies have no clear answer. Each may have arrived and is never sent again.')])
+    expect(outages()).toHaveLength(1)
     expect(got('Figs')).toEqual(readers.filter(name => name !== gone))
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }

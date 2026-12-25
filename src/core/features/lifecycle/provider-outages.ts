@@ -32,6 +32,13 @@ export function outageRepository(database:Database) {
       ]);
       return {paused:Boolean(await this.channelOutage(adapter,channel))};
     },
+    /** The operators hear of an open outage that did not pause the channel. */
+    async tellOfOutage(adapter:string,channel:Channel,now:Date) {
+      await db.prepare(`INSERT INTO provider_outage_notifications(outage_id,operator_id,state,request_json,updated_at)
+        SELECT o.id,u.id,'pending','null',? FROM provider_outages o CROSS JOIN oa_operators u
+        WHERE o.adapter=? AND o.channel=? AND o.state IN ('observing','paused') AND u.status='active' ON CONFLICT DO NOTHING`)
+        .bind(now.getTime(),adapter,channel).run();
+    },
     /** Up to 0.5.1 an adapter with no health probe (RER's relay) was recorded as unavailable at every probe, with this
      * exact text, which no other path writes. Recover that outage as recoverProvider does, and drop its never-attempted
      * notices and the unreachable health row the same probe wrote. One read when there is nothing to release. */

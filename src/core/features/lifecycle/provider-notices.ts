@@ -16,11 +16,21 @@ async function sendThroughRelay({config,database}:Platform,request:DeliveryReque
   return {disposition:receipt.status==='accepted'?'accepted':'handoff-unknown',providerMessageId:receipt.providerMessageId};
 }
 
+/** One status call that fails is no news when no letter waits, and one email a day is enough. Drops the other notices before they are tried. */
+async function dropRelayNotices(db:D1Database,now:number) {
+  await db.prepare(`DELETE FROM provider_outage_notifications AS n WHERE n.state='pending' AND n.attempt_count=0 AND (
+    EXISTS(SELECT 1 FROM provider_outage_notifications m WHERE m.operator_id=n.operator_id AND m.outage_id<>n.outage_id AND m.first_attempt_at>?1-86400000)
+    OR NOT EXISTS(SELECT 1 FROM provider_outages o JOIN recipient_steps r ON r.channel=o.channel JOIN campaign_steps s ON s.id=r.step_id WHERE o.id=n.outage_id AND (
+      r.transport_disposition='handoff-unknown' AND r.handoff_started_at>=o.first_failure_at-300000
+      OR r.transport_disposition='queued' AND MAX(COALESCE(r.next_attempt_at,0),COALESCE(r.scheduled_at,s.dispatch_at,s.scheduled_at))<=?1+1800000)))`).bind(now).run();
+}
+
 /** What happened to the letters, in the owner's words. The answers often get lost before the service is seen to be down. */
-async function outageWords(platform:Platform,outage:{channel:string;first_failure_at:number}) {
+async function outageWords(platform:Platform,outage:{channel:string;first_failure_at:number;last_error:string|null}) {
+  const refused=/http-4|schema/.test(outage.last_error??'');
   const unclear=(await platform.database.$client.prepare("SELECT count(*) n FROM recipient_steps WHERE channel=? AND transport_disposition='handoff-unknown' AND handoff_started_at>=?")
     .bind(outage.channel,outage.first_failure_at-86400000).first<{n:number}>())!.n;
-  return `Your ${outage.channel==='sms'?'SMS':'mail'} service did not answer, so ${productConfig.productName} stopped sending for a while. What had not left waits and goes on by itself while its send-by time lasts. `
+  return `Your ${outage.channel==='sms'?'SMS':'mail'} service ${refused?`refused ${productConfig.productName}’s key or gave an answer that ${productConfig.productName} cannot use`:'did not answer'}, so ${productConfig.productName} stopped sending for a while. What had not left waits and goes on by itself while its send-by time lasts. `
     +(unclear?`From the day before until now ${unclear} ${unclear===1?'copy has':'copies have'} no clear answer. ${unclear===1?'It':'Each'} may have arrived and is never sent again. `:'')
     +`Look at the letters that go out now: ${new URL('/app/campaigns',platform.config.publicBaseUrl).href}`;
 }
@@ -52,10 +62,11 @@ export async function notifyProviderOutages(platform:Platform) {
         .bind(accepted?'accepted':'handoff-unknown',accepted?.providerMessageId??null,result.exhausted?null:result.cursor??null,now,row.outage_id,row.operator_id).run();
     }catch{/* No assertion of nonacceptance; the durable fence remains. */}
   }
-  const rows=await db.prepare(`SELECT o.id,o.channel,o.first_failure_at,u.id operator_id,u.email
+  if(provider==='rer')await dropRelayNotices(db,now);
+  const rows=await db.prepare(`SELECT o.id,o.channel,o.first_failure_at,o.last_error,u.id operator_id,u.email
     FROM provider_outage_notifications n JOIN provider_outages o ON o.id=n.outage_id JOIN oa_operators u ON u.id=n.operator_id
     WHERE u.status='active' AND n.state='pending' AND (n.next_attempt_at IS NULL OR n.next_attempt_at<=?) LIMIT 20`)
-    .bind(now).all<{id:string;channel:string;first_failure_at:number;operator_id:string;email:string}>();
+    .bind(now).all<{id:string;channel:string;first_failure_at:number;last_error:string|null;operator_id:string;email:string}>();
   for(const row of rows.results) {
     const key=`outage:${row.id}:${row.operator_id}`;
     const request:DeliveryRequest={recipientStepId:key,idempotencyKey:key,handoffStartedAt:new Date(now),to:row.email,sender:platform.config.mailAuthFrom,

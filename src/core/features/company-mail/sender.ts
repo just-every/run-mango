@@ -7,6 +7,7 @@ import type { companyMailRelay } from './connection';
 import { saidOn } from '@/core/features/company-stops/said';
 import { createRelayInspection } from './evidence';
 import { createRelayState } from './relay-state';
+import { CompanyMailUnanswered } from './unanswered';
 import type { CompanyMailWait } from './words';
 
 const minute = 60_000;
@@ -101,9 +102,9 @@ export function createCompanyMail(config: AppConfig, database: Database, connect
   }
 
   /** The relay may have taken it, and a mail that then failed there frees its key. So it is never asked for again. */
-  function unanswered(route: CompanyMailRoute, cause: string): never {
+  function unanswered(route: CompanyMailRoute, cause: string, othersHeld = false): never {
     logRelayRefusal(route === 'list' ? 'subscribers/send' : 'mail', {}, `${cause}; the outcome is unknown and it is not sent again`);
-    throw new Error('company_mail_outcome_unknown');
+    throw new CompanyMailUnanswered(othersHeld);
   }
 
   async function sendCampaign(request: DeliveryRequest): Promise<ProviderHandoff> {
@@ -120,8 +121,7 @@ export function createCompanyMail(config: AppConfig, database: Database, connect
         return { providerMessageId: answer.messageId ?? '', disposition: 'accepted', providerAcceptedAt: new Date(now) };
       }
       if (answer.kind === 'unknown') {
-        await store.countUnanswered(route, Date.now() + 5 * minute);
-        return unanswered(route, answer.cause);
+        return unanswered(route, answer.cause, await store.countUnanswered(route, Date.now()));
       }
       if (route === 'list' && answer.reply.code === 'business_mail_subscriber_not_confirmed') {
         // They left the list between the read and the send, or it never held them.

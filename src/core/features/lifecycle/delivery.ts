@@ -20,6 +20,7 @@ import { serializedFrom } from '@/core/features/sender-verification/identity';
 import { unavailableInspection } from '@/core/features/sender-verification/service';
 import { ProviderTransportError } from '@/core/shared/platform';
 
+import { CompanyMailUnanswered } from '@/core/features/company-mail/unanswered';
 import { noteCompanyMailWait, recordRelayOptOut } from '@/core/features/company-mail/waiting';
 import { sha256 } from './digest';
 import { parseDeliveryRequest, prepareDeliveryRequest } from './message-renderer';
@@ -325,6 +326,8 @@ export function createDeliveryService(runtime: LifecycleRuntime, repository: Lif
       }
       await repository.noteUnknownFailure(claimed.id, claimed.leaseToken, detail, new Date());
       await repository.recordProviderFailure(adapterName(claimed.channel), claimed.channel, detail, new Date());
+      // The relay's status can look well while its answers to letters get lost, so the owner hears it from here.
+      if (error instanceof CompanyMailUnanswered && error.othersHeld) await repository.tellOfOutage(adapterName(claimed.channel), claimed.channel, new Date());
       await settleHandoffFailure(runtime.platform.database, adapter, request, costContext, error);
     }
     if (handoff) {
