@@ -173,7 +173,7 @@ test('[CAMP-012] approval verifies this deployment\'s own images in storage, nev
       lease: { id: 'lease', stateId: 'state', generation: 1, bindingDigest: 'binding', configurationDigest: 'configuration', observationId: 'observation', expiresAt: now.getTime() + 300000 },
       authentication: { spf: true, dkim: true, dmarc: true, aligned: true } }; } };
   const platform = { database: createDatabase(runtime.db), blobs: createBlobStore(runtime.bucket), mailer: sender,
-    config: { publicBaseUrl, allowedLinkHosts: ['shop.example.test'], unresolvedProviderOutcomeHours: 1, providerReconciliationIntervalMinutes: 1, deliverabilityReportingWindowDays: 30,
+    config: { publicBaseUrl, allowedLinkHosts: ['shop.example.test'], unresolvedProviderOutcomeHours: 1, emailHandoffsPerMinute: 50, providerReconciliationIntervalMinutes: 1, deliverabilityReportingWindowDays: 30,
       mailSender: { displayName: 'Mango', fromEmail: 'offers@example.test', replyToEmail: 'help@example.test', physicalAddress: '5 Main Street' } },
     linkInspector: { async inspect(url: string) { inspected.push(url); return { ok: url.startsWith('https://shop.example.test/'), finalUrl: url, detail: 'Network edge fake' }; } },
   } as unknown as LifecyclePlatform;
