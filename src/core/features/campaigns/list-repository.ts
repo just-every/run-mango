@@ -7,6 +7,8 @@ type ListRow = {
   createdAt:number; updatedAt:number; name:string|null; inclusionRuleJson:string|null; exclusionRulesJson:string|null;
   channels:string; draftedBy:string|null; nextScheduledAt:number|null; plannedAt:number|null; lastOutcomeAt:number|null; lastOutcome:string|null; lastSkipReason:string|null; unclearCopies:number; flow:FlowKind|null;
 };
+/** When a copy got its latest outcome. Asking again about a copy without a clear answer is no new outcome. */
+const outcomeAt = `CASE WHEN r.transport_disposition='handoff-unknown' THEN COALESCE(r.handoff_started_at,r.first_attempt_at,r.updated_at) ELSE r.updated_at END`;
 export function createCampaignListRepository(database: Database) {
   return async (filters: CampaignFilters = {}, now = new Date()) => {
     const rows = await database.$client.prepare(`SELECT c.id, c.proposal_id proposalId, c.state,
@@ -24,12 +26,12 @@ export function createCampaignListRepository(database: Database) {
             AND r.transport_disposition='queued' AND r.handoff_started_at IS NULL AND r.send_by_at > ?))) nextScheduledAt,
       (SELECT MIN(s.scheduled_at) FROM campaign_steps s
         WHERE s.revision_id = c.active_revision_id AND c.state = 'draft') plannedAt,
-      (SELECT MAX(r.updated_at) FROM recipient_steps r WHERE r.campaign_id = c.id AND r.revision_id = c.active_revision_id
+      (SELECT MAX(${outcomeAt}) FROM recipient_steps r WHERE r.campaign_id = c.id AND r.revision_id = c.active_revision_id
         AND r.transport_disposition <> 'queued') lastOutcomeAt
       , (SELECT r.transport_disposition FROM recipient_steps r WHERE r.campaign_id = c.id AND r.revision_id = c.active_revision_id
-        AND r.transport_disposition <> 'queued' ORDER BY r.updated_at DESC, r.id DESC LIMIT 1) lastOutcome
+        AND r.transport_disposition <> 'queued' ORDER BY ${outcomeAt} DESC, r.id DESC LIMIT 1) lastOutcome
       , (SELECT r.skip_reason FROM recipient_steps r WHERE r.campaign_id = c.id AND r.revision_id = c.active_revision_id
-        AND r.transport_disposition <> 'queued' ORDER BY r.updated_at DESC, r.id DESC LIMIT 1) lastSkipReason
+        AND r.transport_disposition <> 'queued' ORDER BY ${outcomeAt} DESC, r.id DESC LIMIT 1) lastSkipReason
       , (SELECT count(*) FROM recipient_steps r WHERE c.state='dispatching' AND r.campaign_id = c.id AND r.revision_id = c.active_revision_id
         AND r.transport_disposition='handoff-unknown' AND NOT (r.lease_token IS NOT NULL AND COALESCE(r.lease_expires_at,0) > ?)) unclearCopies
       , (SELECT json_extract(a.detail_json,'$.agent') FROM lifecycle_audit_entries a WHERE a.entity_type='campaign' AND a.entity_id=c.id
