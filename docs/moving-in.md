@@ -188,6 +188,21 @@ It is safe when all of these are true:
 - at least 30 days have passed since Kit's last email, because its unsubscribe links must keep working;
 - the owner has saved the exports and the old letters.
 
+### Kit: go back
+
+Keep the Kit account until you are sure. To return:
+
+1. **End what sends in Mango.** Let the last letter finish, or cancel it. Then retire the welcome series under **Flows**: it goes on by itself when only the letters stop. Wait until no copy is leaving.
+2. **Change the form.** Put Kit's form back and take Mango's off. Switch on the sequence for new readers in Kit, and test it with an address of your own.
+3. **Only then read Mango.** The owner downloads the readers under **Audience → Download contacts CSV**. An agent with `subscribers:read` can [list who left](./agents.md#keep-another-tool-in-step) since the move; no tool gives it the readers' addresses.
+4. **In Kit, first unsubscribe the people who left Mango.** Leave out those who signed up again on Kit's form after that: they want the letters. **Audience → Import contacts** names [the ones the last import held](#how-the-people-come-in); ask the owner about each. Also take off everybody Mango kept without permission.
+5. **Then add the readers who joined in Mango** and are not in Kit. Do not put them into Kit's welcome sequence when they had Mango's.
+6. **Look for old broadcasts in Kit** that are still scheduled from before the move, and delete them.
+7. **Compare the counts** of subscribed people on both sides, and find out who makes up every difference, before Kit sends anything.
+8. **Keep Mango running at the same address** until 30 days after its last letter, because the unsubscribe links in its letters must keep working. Before each Kit letter, unsubscribe in Kit whoever left through Mango since.
+
+This way was tried with invented people and a stand-in for Kit. Nobody has loaded such files into a real Kit yet.
+
 ## Move from beehiiv
 
 1. **Ask the owner once.** Besides [what every move needs](#start-here): the subscriber export, the **suppression list** as a file of its own, and when each was made.
@@ -267,6 +282,8 @@ Only Mailchimp has a live link. For every other tool the files keep the two in s
 - a last export of every status, taken after that, has been imported;
 - at least 30 days have passed since its last email, because its unsubscribe links must keep working;
 - the owner has saved the exports and the old letters.
+
+To return to such a tool, take the steps of [Kit: go back](#kit-go-back) there.
 
 ### Headings Mango understands
 
