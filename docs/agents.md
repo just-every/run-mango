@@ -110,7 +110,7 @@ addresses Mango already knows. Without it a preview answers `insufficient_scope`
    a tag and never as an opt-out. Put everybody who left only in a note or a tag into one more file
    as `csv-unsubscribed`, and those whose mail bounces as `csv-cleaned`.
 3. **Plan again** with only the `plan_id`. Mango reads the same files with the answers.
-4. **Apply.** Call `mango.data.import_apply` with the `plan_id` until `done` is true, each time with
+4. **Apply.** Show the owner the new numbers first and wait for a yes. Call `mango.data.import_apply` with the `plan_id` until `done` is true, each time with
    a new `idempotency_key`. The first call prepares a long list and can answer with nobody written yet;
    each later one writes about 400 people. A list of 9,000 took about 25 calls and three minutes in a
    local test. If a reply is lost, call again: nobody is written twice.
@@ -1125,9 +1125,13 @@ can remain. A later read cannot reconstruct what the manager knew then.
    read who received it, clicked and left in `mango.newsletter.report`.
 
 With no mail provider connected, drafts, reviews and unpublished pages still
-work. No confirmation or newsletter can leave. The managed relay carries
-sign-in and confirmation mail only, so newsletters still need the owner's
-own SendGrid or Resend account.
+work. No confirmation or newsletter can leave. With the company's mail relay,
+newsletters leave through it too, from `notifications@` the company's own
+domain. Readers who did not confirm a subscription there, such as those just
+imported, get none until the owner turns on mail to customers. Until then
+`mail.newsletters` reads `confirmed_readers_only`. A relay without
+`MAIL_SUBSCRIBE_SITE_KEY` carries sign-in and confirmation mail only, so
+newsletters then need the owner's own SendGrid or Resend account.
 
 ## Put the sign-up form on the company's website
 
@@ -1659,7 +1663,15 @@ company brief and get clarification if the intended revision is unclear. An unch
 proposal. Readers may have joined or left since that save.
 
 Check `ready_to_schedule`, `audience.selection_recorded`, the audience and
-`eligible_recipients`. Verify `scheduled_at` and `send_by` in UTC. Saving
+`eligible_recipients`. Verify `scheduled_at` and `send_by` in UTC. Whoever
+still waits at `send_by` gets no letter. Without a `send_by` of your own it is
+the end of the send day. With the company's mail relay, `sending_time` says how
+long this issue takes, how many readers confirmed a subscription, how many did
+not and how many Mango does not know yet, and a `feasible_send_by`. The blocker
+`company-mail.pace` means that the window is too short: tell the owner, and with
+their yes save the draft again with the same `send_at` and that `send_by`. Mango
+never moves the time itself. The count assumes that no other mail leaves
+meanwhile. Saving
 and reviewing leave the draft unsent. For one fixed-time email, copy the
 following values from the review, using `audience.id` for `audience_id`
 and the actual numeric `saved_at` in milliseconds. Choose a fresh key for
@@ -2091,7 +2103,8 @@ still spans campaigns. Its filters never change the issue’s scope.
   copies. `rest_finished` is true when nothing waits or leaves any more.
   `waiting_on` names what holds the waiting copies. Read again at
   `look_again_at`. It follows the send time, the sending pace, the next try
-  and the send window. When it is null, nothing more is due.
+  and the send window. When it is null, nothing more is due. `says` also names
+  the copies that were never sent because the send-by time came first.
   - An issue can stay `dispatching` because the answer for one copy was lost.
     Then `rest_finished` is true and `says` states that the issue is otherwise
     finished. Mango never sends that copy again.
@@ -2674,7 +2687,8 @@ The owner also handles common first-send blockers.
 - the sender inbox check;
 - allowing a link host that is not on the allowed list. Read
   `newsletter_links` in `mango.setup.status` before you write. If
-  `own_website_missing` names the company’s own site, ask for it early.
+  `own_website_missing` names the company’s own site, ask for it early. It is
+  empty as well while Mango knows no website; `next` then says so.
 
 An argument refusal can name the field to fix, for example
 `{"code":"invalid_arguments","field":"send_at","reason":"invalid"}`.
