@@ -528,6 +528,11 @@ run in turn on one store of the built Workers, forward, back and forward
 again. A letter begun on one went on from the other, once to each reader, and
 more time given to a letter on .52 held on .51. A hosted return was not tried.
 
+One case does not go on: a letter with a subject test that got more time and has
+not chosen its subject yet. .51 chooses only until the time that was approved
+first, so the readers outside the test would get nothing. Let such a letter
+choose its subject before you go back.
+
 **What .51 does not say.** While it serves, nobody hears beforehand that a
 scheduled letter will miss readers, for example after the minute job stood
 still. Look at each letter while it goes out: compare the copies that wait with
