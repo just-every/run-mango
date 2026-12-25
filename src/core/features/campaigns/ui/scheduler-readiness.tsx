@@ -9,7 +9,7 @@ export function SchedulerReadiness({scheduler,expired}:{scheduler:SchedulerObser
     {scheduler.state==='not-observed'
       ? <p>Cloudflare has not run this Worker's every-minute schedule yet; a new deployment can take a while. Letters due within 12 hours of approval were also queued for their exact time, so they do not wait for it.</p>
       : scheduler.state==='overdue'
-        ? <p>A scheduled tick was observed, but the next tick is overdue. Check the Worker schedule in Cloudflare before relying on upcoming sends.</p>
+        ? <p>Mango has stopped looking for letters to send. A few copies may still leave, and the rest wait until it runs again. Tell whoever put Mango online to check the Worker schedule in Cloudflare.</p>
         : <p>Cloudflare's schedule has been observed. Each due send still requires the approved revision and current eligibility checks.</p>}
     <p>Last actual scheduled tick: {scheduler.lastTickAt ? <time dateTime={scheduler.lastTickAt}>{formatDate(scheduler.lastTickAt)}</time> : 'Not yet observed'}.</p>
     {scheduler.outcome==='running' ? <p>The latest tick entered Mango; its completion has not been recorded.</p> : null}

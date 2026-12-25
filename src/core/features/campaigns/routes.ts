@@ -142,9 +142,9 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
   routes.get('/campaigns', async context => {
     const parsed = z.object({state:z.enum(campaignStates).optional(),channel:z.enum(['email','sms']).optional()}).safeParse(context.req.query());
     if (!parsed.success) return context.json({error:'invalid_campaign_filters'},400);
-    const [collection, late] = await Promise.all([service.listCampaigns(parsed.data), service.lateLetters()]);
+    const [collection, late, scheduler] = await Promise.all([service.listCampaigns(parsed.data), service.lateLetters(), service.scheduler()]);
     if (parsed.data.channel === 'sms' && !collection.smsEnabled) return context.json({error:'sms_disabled'},400);
-    return context.json({...collection, late});
+    return context.json({...collection, late, scheduler});
   });
   routes.get('/campaigns/export', async context => {
     if (!hasPermission(context.get('operator').role, 'audience.export')) return context.json({error:'role_forbidden'},403);

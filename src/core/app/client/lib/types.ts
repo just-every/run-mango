@@ -1,6 +1,7 @@
 import type { SubjectTest } from '@/core/features/campaigns/subject-test';
 import type { CampaignResults } from '@/core/features/campaigns/result-model';
 import type { LateLetter } from '@/core/features/lifecycle/late-copies';
+import type { SchedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 import type { FlowKind } from '@/core/features/lifecycle/flow-revisions';
 export type Channel = 'email' | 'sms';
 
@@ -135,7 +136,7 @@ export type CampaignDetail = {
   blockedHosts?: BlockedHost[];
   attribution?: import('@/core/features/campaigns/campaign-attribution').CampaignAttribution;
   smsPreview?: import('@/core/features/sms/review-preview').SmsReviewPreview;
-  scheduler?: import('@/core/features/lifecycle/scheduler-observation').SchedulerObservation;
+  scheduler?: SchedulerObservation;
   results?: CampaignResults;
   late?: LateLetter[];
   uncertainDeliveries?: Array<{id:string;destination:string;providerMessageId:string|null;detail:string}>;
@@ -230,5 +231,5 @@ export type Insight = {
 };
 
 export type CampaignListEntry = Campaign & { name:string|null; channels:Channel[]; draftedBy?:string|null; audienceSummary:string; nextScheduledAt:string|null; plannedAt:string|null; lastOutcomeAt:string|null; lastOutcome:string|null; lastSkipReason:string|null; /** Handed over without a clear answer from the mail service. */ unclearCopies:number; flow:FlowKind|null };
-export type CampaignCollection = { campaigns:CampaignListEntry[]; late?:LateLetter[]; total:number; smsEnabled:boolean; commerceEnabled:boolean; aiEnabled:boolean; marketingConnectionRequired:boolean; timezone:string;
+export type CampaignCollection = { campaigns:CampaignListEntry[]; late?:LateLetter[]; scheduler?:SchedulerObservation; total:number; smsEnabled:boolean; commerceEnabled:boolean; aiEnabled:boolean; marketingConnectionRequired:boolean; timezone:string;
   counts:{allStates:number;allChannels:number;states:Record<string,number>;channels:Record<Channel,number>} };

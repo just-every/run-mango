@@ -4,7 +4,8 @@ import { revisionHistory, unknownCampaign } from './revision-history.ts'
 import { importedIssues } from './imported-issues.ts'
 import { issueResults } from './issue-results.ts'
 import { openWork } from './issue-open.ts'
-import { lateWork } from './issue-late.ts'
+import { lateWork, standsStill } from './issue-late.ts'
+import { schedulerObservation } from '../lifecycle/scheduler-observation'
 import { issueBounces } from './issue-bounces.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { flowAudience } from '@/core/features/campaigns/audience-summary'
@@ -94,13 +95,16 @@ async function issues(work: NewsletterDesk, agentId: string, limit: number, offs
     campaign, result: campaign.state === 'draft' ? undefined : results.get(campaign.id),
   }))
   const coverage = await issueCoverage(work.services.database.$client, issues.flatMap(({ result }) => result ? [result.revisionId] : []))
-  const [open, lateness] = await Promise.all([openWork(work.services.lifecycleRuntime.platform,
+  const [open, lateness, job] = await Promise.all([openWork(work.services.lifecycleRuntime.platform,
     selected.flatMap(campaign => campaign.state !== 'draft' && campaign.activeRevisionId ? [campaign.activeRevisionId] : [])),
-  lateWork(work.services.lifecycleRuntime.platform, agentId, work.scheduledUrl)])
+  lateWork(work.services.lifecycleRuntime.platform, agentId, work.scheduledUrl), schedulerObservation(work.services.database.$client).read()])
   const page = await Promise.all(issues.map(async ({ campaign, result }) => {
     const waits = campaign.state !== 'draft' && campaign.activeRevisionId ? open.get(campaign.activeRevisionId) : undefined
     const late = waits && lateness.get(campaign.activeRevisionId!)
-    const still_open = late ? { ...waits, send_by_too_early: late, says: `${late.says} ${waits.says}` } : waits
+    // While the minute job stands still, no other sentence here tells the real reason why copies wait.
+    const stands = waits?.copies_waiting ? standsStill(job) : ''
+    const still_open = waits && { ...waits, ...(late ? { send_by_too_early: late } : {}), ...(stands ? { minute_job_last_ran: job.lastTickAt } : {}),
+      says: [late?.says, stands, waits.says].filter(Boolean).join(' ') }
     // Read the detailed transport totals and their overlaps in one statement.
     const [detail, bounces, evidence] = campaignId && result ? await Promise.all([
       issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy),

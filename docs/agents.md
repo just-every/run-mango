@@ -1101,7 +1101,8 @@ can remain. A later read cannot reconstruct what the manager knew then.
    means the provider or DNS could not be read, so check again before asking.
    `provider_key` means the provider refused the key: the owner makes a new one.
    `schedule` says when the minute job that sends everything last ran and how
-   it ended. Ready mail settings send nothing while that job stands still.
+   it ended. No letter starts while that job stands still, however ready the
+   mail settings are.
    `ready` and `configured` describe settings. They never prove delivery.
    `signup_form` says whether the public form at `/subscribe` takes a sign-up
    now. It can be `open` while `signup_pages` is `blocked`, because
@@ -2184,10 +2185,12 @@ still spans campaigns. Its filters never change the issue’s scope.
   - `send_by_too_early` appears when the waiting copies cannot all leave before
     their send-by time, counted from now. Mango can have stood still, or the
     mail service takes fewer letters than expected. It gives `copies_waiting`,
-    `would_miss`, `send_by`, `feasible_send_by` in UTC and
-    `minute_job_last_ran`. Act on it at once, see
-    [Ask for more time](#ask-for-more-time). Without a new yes nothing leaves
-    after `send_by`.
+    `would_miss`, `send_by` and `feasible_send_by` in UTC. Act on it at once,
+    see [Ask for more time](#ask-for-more-time). Without a new yes nothing
+    leaves after `send_by`.
+  - `minute_job_last_ran` appears when copies wait and Mango’s minute job
+    stands still, also while there is still time for everybody. Tell the owner
+    then, and whoever put Mango online.
   - An issue can stay `dispatching` because the answer for one copy was lost.
     Then `rest_finished` is true and `says` states that the issue is otherwise
     finished. Mango never sends that copy again.

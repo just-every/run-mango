@@ -25,7 +25,7 @@ const heldPages = (pages: Awaited<ReturnType<typeof heldLandingPages>>, agent: s
 /** The minute job that sends everything. Ready mail settings send nothing while it stands still. */
 const scheduleAnswer = ({ state, lastTickAt, outcome }: SchedulerObservation) => ({ state, last_run_at: lastTickAt, outcome,
   says: state === 'not-observed' ? 'The minute job has never run here. Nothing is sent until it does.'
-    : state === 'overdue' ? `The minute job last ran at ${lastTickAt} and should run every minute. Nothing is sent while it stands still.`
+    : state === 'overdue' ? `The minute job last ran at ${lastTickAt} and should run every minute. No letter starts while it stands still. A few copies of one that had started may still leave, and the rest wait.`
       : outcome === 'failed' ? `The minute job ran at ${lastTickAt} and failed. Letters that are due may be waiting. The Worker’s log has the cause.`
         : outcome?.startsWith('blocked') ? `The minute job ran at ${lastTickAt} and held all sending (${outcome}).`
           : `The minute job runs. It last started at ${lastTickAt}.`,

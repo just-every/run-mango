@@ -118,6 +118,7 @@ export function createCampaignService(
 
     campaignDetail,
     lateLetters: async () => await options.lateLetters?.() ?? [],
+    scheduler: () => repository.scheduler(options.now?.() ?? new Date()),
     sponsorshipSlots: compositionRepository.sponsorshipSlots,
     bookSponsorship(booking: SponsorshipBooking, actorId: string) {
       return compositionRepository.saveDraft(booking.revisionId, {}, new Date(), true, actorId, { booking, actorId });
