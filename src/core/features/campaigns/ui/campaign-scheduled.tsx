@@ -65,7 +65,7 @@ export function CampaignScheduledPage() {
         <Link className="back-link" to="/app/campaigns/$id" params={{ id }}>← Back to campaign</Link>
         <p className="eyebrow">Campaign schedule</p><h1>{data.revision.name}</h1>
         <p className="page-head__meta scheduled-head__state">State: <CampaignStatusPill state={data.campaign.state} results={results} flow={flow} /></p>
-        {flow ? null : <p className="overall-result">{overallResult(results,data.steps,formatDate)}</p>}
+        {flow ? null : <p className="overall-result">{overallResult(results,data.steps,new Set(data.late?.map(letter => letter.stepId)),formatDate)}</p>}
         <p className="scheduled-head__recall">Messages already with the provider cannot be recalled.</p>
       </div>
       {waiting ? <ScheduledEnvelopeArt /> : null}
