@@ -54,6 +54,8 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
     authoring,
     reviewUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/review`,
     issueUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}`,
+    /** The results page, opened at the readers whose copy was never sent. */
+    unsentUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/scheduled?recipients=unsent`,
     /** Runs the draft's approval checks, as saving it on the review page does, and says what stops a send. */
     async review(campaignId: string, ctx: ToolContext, receiptId?: string) {
       const editable = await services.campaignService.campaignDetail(campaignId, true)
@@ -111,7 +113,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
           + (exclusions?.some(item => item.reason === 'dormant') ? 'Dormant readers showed no click, order or new consent for longer than the company allows. If the owner wants to write to them all the same, '
             + 'they switch off “Exclude dormant contacts by default” in Settings → Audience inactivity default; then save the issue as a new draft without campaign_id. Nobody who unsubscribed comes back by it. Otherwise share' : 'Share')
           + ' a published signup page and wait for readers to confirm, or choose another audience.'
-        if (check.kind === 'company-mail.pace' && sending) return `The send-by time stays as it is until you change it. Tell the owner that this letter takes about ${sending.takes_about} and that whoever still waits at the send-by time gets none. `
+        if ((check.kind === 'company-mail.pace' || check.kind === 'schedule.pace') && sending) return `The send-by time stays as it is until you change it. Tell the owner that this letter takes about ${sending.takes_about} and that whoever still waits at the send-by time gets none. `
           + `With their yes, save it again with the same send_at and send_by ${sending.feasible_send_by} (${sending.time_zone}) or later.`
           + (sending.not_known_yet ? ` Or review again later: Mango asks Run Edit Run about ten people a minute, and those who confirmed a subscription go faster.` : '')
         return findingNextStep(check.kind, check.detail)

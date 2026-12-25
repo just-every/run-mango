@@ -106,8 +106,12 @@ test('[SEND-001][SURFACE-005] recipient authority covers the whole list across r
     expect(job.state).toBe('completed')
     const report = await site.tool('mango.newsletter.report', { limit: 1 }, 'reports:read')
     expect(report.list.contacts_by_status.subscribed).toBe(count)
-    const draft = await site.draft({ send_at: tomorrow() })
-    expect(draft.eligible_recipients).toBe(count)
+    // One minute is too short for 125 letters at this pace. Mango stops the letter and names a time, and only the next save changes it.
+    const at = tomorrow(), later = (days: number) => sendTime(Date.parse(at + 'Z') - 10 * 3600000 + days * 86400000)
+    const short = await site.draft({ send_at: at, send_by: at.replace(/..$/, minute => String(Number(minute) + 1).padStart(2, '0')) })
+    expect(short).toMatchObject({ ready_to_schedule: false, blockers: [{ check: 'schedule.pace', next_step: expect.stringContaining(short.sending_time.feasible_send_by) }] })
+    const draft = await site.draft({ campaign_id: short.campaign_id, send_at: at, send_by: short.sending_time.feasible_send_by })
+    expect(draft).toMatchObject({ ready_to_schedule: true, eligible_recipients: count })
     const limit = max => site.policy([{ id: 'otherwise', class: '*', do: 'blocked' },
       ...['standard', 'commitment', 'live'].map(name => ({ id: name, class: name, do: 'autonomous' })),
       { id: 'readers', class: 'external', max, do: 'autonomous' }])
@@ -119,6 +123,10 @@ test('[SEND-001][SURFACE-005] recipient authority covers the whole list across r
     expect(answer.result.structuredContent).toMatchObject({ scheduled: true, recipients: count })
     const { campaign_id, revision_id } = draft
     expect((await site.report(campaign_id)).results).toMatchObject({ queued: count, accepted: 0 })
+    // A second letter the next morning would miss these readers. One three weeks later is no trouble.
+    const near = async (days: number) => (await site.draft({ send_at: later(days) })).advisories.find(item => item.check === 'schedule.overlap')?.says
+    expect(await near(1)).toContain(`${count} people would get both`)
+    expect(await near(21)).toBeUndefined()
     expect((await site.tool(cancel, { campaign_id, revision_id, ...fresh() }, 'campaigns:cancel')).cancelled).toBe(true)
     expect((await site.report(campaign_id)).results).toMatchObject({ skipped: count, queued: 0 })
     expect(site.marketing()).toHaveLength(0)

@@ -89,8 +89,8 @@ export type ApprovalCheck = {
   detail: string;
   blocking: boolean;
   blockedHosts?: Array<{host: string; links: string[]}>;
-  /** How long the company's mail service needs for these people, and a send-by time that is long enough. */
-  sendingTime?: {confirmed_subscribers: number; outside_people: number; not_known_yet: number; takes_about: string; feasible_send_by: string; time_zone: string};
+  /** How long these people's copies need to leave, and a send-by time that is long enough. The company's mail service also tells its subscribers from others. */
+  sendingTime?: {confirmed_subscribers?: number; outside_people?: number; not_known_yet?: number; takes_about: string; feasible_send_by: string; time_zone: string};
 };
 
 export function createCampaignLifecycleRepository(database: Database) {

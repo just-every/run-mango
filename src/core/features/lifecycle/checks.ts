@@ -5,6 +5,8 @@ import { emailSizeAdvisory } from '@/core/features/campaigns/email-size-advisory
 import { savedEmailSize } from '@/core/features/campaigns/saved-email-size';
 import { formatEmailSize, type EmailSize } from '@/core/features/campaigns/email-size';
 import { companyMailChecks } from '@/core/features/company-mail/approval';
+import { companyMailRelay } from '@/core/features/company-mail/connection';
+import { allowedPerMinute, overlapCheck, ownPaceCheck, type SendWindow } from './send-window';
 import { relaySignedReason } from '@/core/features/sender-verification/types';
 import { contactLink } from '@/core/features/campaigns/contact-links';
 import { blockedLinkHosts } from './link-checks';
@@ -118,6 +120,37 @@ function adapterChecks(
   ];
 }
 
+type CheckInput = Pick<Parameters<typeof runApprovalChecks>[0], 'snapshot' | 'recipientLocalSchedule' | 'candidates' | 'platform' | 'now'>;
+const emailsOf = (candidates: FrozenCandidate[]) => candidates.flatMap(candidate => candidate.channels.email?.destination ?? []);
+
+function emailWindow(step: CampaignRevisionSnapshot['steps'][number], { snapshot, recipientLocalSchedule, now }: CheckInput) {
+  const longest = recipientLocalSchedule.get(step.id)?.longestWindowMs;
+  return {id: step.id, opens: Math.max(now.getTime(), step.scheduledAt.getTime()), sendBy: longest ? step.scheduledAt.getTime() + longest : step.sendByAt.getTime(),
+    timeZone: step.timezone, testMs: (snapshot.revision.subjectTest?.durationMinutes ?? 0) * 60_000};
+}
+
+/** Whether everybody's copy can leave in time, and whether another letter is near. The company's mail service has a pace
+ * of its own, which companyMailChecks counts. */
+async function sendingTimeChecks(input: CheckInput, windows: ReturnType<typeof emailWindow>[], mail: SenderCapabilities): Promise<ApprovalCheck[]> {
+  const { platform, snapshot, candidates, now } = input, emails = emailsOf(candidates);
+  if (!emails.length || !windows.length || !mail.configured || !mail.canSendMarketing) return [];
+  const checks: ApprovalCheck[] = [];
+  if (!companyMailRelay(platform.config)) {
+    const allowed = await allowedPerMinute(platform);
+    const paces = windows.map(window => {
+      const local = input.recipientLocalSchedule.get(window.id), groups = new Map<number, SendWindow & {people: number}>();
+      for (const at of local ? local.recipients.values() : []) {
+        const group = groups.get(at.scheduledAt) ?? {...window, opens: Math.max(now.getTime(), at.scheduledAt), sendBy: at.sendByAt, people: 0};
+        group.people++; groups.set(at.scheduledAt, group);
+      }
+      return ownPaceCheck(local ? [...groups.values()] : [{...window, people: emails.length}], window, allowed);
+    });
+    checks.push(paces.find(pace => pace.blocking) ?? paces[0]!);
+  }
+  return [...checks, ...await overlapCheck(platform, snapshot.campaign.id, emails,
+    {...windows[0]!, opens: Math.min(...windows.map(window => window.opens)), sendBy: Math.max(...windows.map(window => window.sendBy))})];
+}
+
 export async function runApprovalChecks(input: {
   snapshot: CampaignRevisionSnapshot;
   recipientLocalSchedule: ReturnType<typeof planRecipientLocalSteps>['schedule'];
@@ -186,12 +219,13 @@ export async function runApprovalChecks(input: {
     const inspection = mailInspection!;
     checks.push(...adapterChecks('email', mailCapabilities, requiredWindow('email')));
     // The shortest window decides. A letter approved after its send time has only what is left of it.
-    const windows = snapshot.steps.filter(step => step.channel === 'email').map(step => {
-      const opens = Math.max(now.getTime(), step.scheduledAt.getTime()), longest = input.recipientLocalSchedule.get(step.id)?.longestWindowMs;
-      return {opens, sendBy: longest ? step.scheduledAt.getTime() + longest : step.sendByAt.getTime(), timeZone: step.timezone, testMs: (snapshot.revision.subjectTest?.durationMinutes ?? 0) * 60_000};
-    }).sort((left, right) => left.sendBy - left.opens - right.sendBy + right.opens);
-    checks.push(...await companyMailChecks(platform, {revisionId:snapshot.revision.id, subjects:snapshot.revision.subjectTest?.subjects??[snapshot.revision.emailSubject], size:measured,
-      emails:input.candidates.flatMap(candidate=>candidate.channels.email?.destination??[]), window:windows[0]}));
+    const windows = snapshot.steps.filter(step => step.channel === 'email').map(step => emailWindow(step, input))
+      .sort((left, right) => left.sendBy - left.opens - right.sendBy + right.opens);
+    checks.push(...await companyMailChecks(platform, {subjects:snapshot.revision.subjectTest?.subjects??[snapshot.revision.emailSubject], size:measured,
+      emails:emailsOf(input.candidates), window:windows[0]}));
+    checks.push(...await sendingTimeChecks(input, windows, mailCapabilities));
+    // An approved letter keeps its send-by time. Refusing the rest of it because not everybody can be reached would reach nobody.
+    if (snapshot.revision.state !== 'draft') for (const pace of checks) if (pace.sendingTime && pace.blocking) Object.assign(pace, {blocking: false, status: 'advisory'});
     if(mailCapabilities.deliveryEventsVerified!==undefined)checks.push(check('delivery-events-missing',mailCapabilities.deliveryEventsVerified,'A signed delivered event for the Owner sender check is required.'));
     const holds=await activeProviderHolds(platform.database,mailCapabilities.provider??platform.config.mailProvider??'resend','email',snapshot.revision.fromEmail);
     checks.push(check('provider.restrictions',holds.length===0,holds.length?holds.map(h=>`${h.provider} ${h.scope}: ${h.detail}`).join('; '):'No observed provider restriction.'));
