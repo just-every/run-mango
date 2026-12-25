@@ -65,8 +65,9 @@ browser journeys use 1440 pixels. `test-budget.json` records the 200-case cap
 and the last measured count. `node scripts/verification/test-budget.mjs` lists
 the routine, nightly and Fernleaf Playwright cases and discovers and runs the Node tests
 under `operations/` that match `*.test.mjs`.
-The static verification stage enforces the cap. Prove changed public flows and
-fold useful behaviour into a surviving journey before deleting duplicate
+The static verification stage warns when the suite is over the cap and says by
+how many. That alone does not stop a release, but a failed operations test does.
+Prove changed public flows and fold useful behaviour into a surviving journey before deleting duplicate
 coverage. Do not add copy, version, hash, file-list or presentation-threshold
 pins.
 

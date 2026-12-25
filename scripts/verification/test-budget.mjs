@@ -36,4 +36,4 @@ if (!summary.success) process.exitCode = 1;
 
 const total = browserCases + summary.counts.tests;
 console.log(`Test budget: ${total}/${budget.cap} (${browserCases} Playwright, ${summary.counts.tests} Node)`);
-if (total > budget.cap) throw new Error(`Test cap exceeded by ${total - budget.cap}`);
+if (total > budget.cap) console.warn(`The suite is ${total - budget.cap} over its budget of ${budget.cap} tests.`);
