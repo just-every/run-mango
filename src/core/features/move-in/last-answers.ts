@@ -1,16 +1,8 @@
 import { normalizeConsent } from './archive-review';
 import { sourceOf, type LastAnswers } from './incumbent-policy';
+import { listOf } from './list-name';
 
 const unnamed = sourceOf('').key;
-const exportDate = /[-_. ]*(?<!\d)(?:19|20)\d\d[-_.]?(?:0[1-9]|1[0-2])[-_.]?(?:0[1-9]|[12]\d|3[01])(?:[-_. t]?[0-2]\d[-_.:]?[0-5]\d(?:[-_.:]?[0-5]\d)?z?)?(?!\d)/g;
-
-/** The list a source stands for. A tool puts the day of the export in the file's name and a browser adds
- * a copy number; every other difference in the name is another list. */
-function listOf(sourceKey: string) {
-  const list = sourceKey.toLowerCase().replace(/ ?\(\d+\)(?=\.csv$)/, '').replace(exportDate, '');
-  return /(^|[:/])(\.csv)?$/.test(list) ? sourceKey : list;
-}
-
 /** Puts what this person answered last time for the same list beside each source, to look at and confirm.
  * It is never an answer by itself. Nothing is offered when the newest answers are somebody else's, were
  * withdrawn or were given to another version of the statements. */

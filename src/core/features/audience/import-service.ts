@@ -38,6 +38,7 @@ import { heldRows, heldStatus } from './import-held';
 import { applyStartRestrictions } from './import-start';
 import { optOutCsvRow, optOutLines, optOutRows } from './import-opt-out-lines';
 import { heldContacts, holdReason, unfinished } from './import-hold';
+import { importMethod, readListed } from './listed-elsewhere';
 import { abandonImport, abandoning, abandonments } from './import-abandon';
 import { undoImport } from './import-undo';
 import { encodeCsv } from './csv';
@@ -161,6 +162,8 @@ export function createAudienceImportService(platform: Platform) {
           OR j.id IN (SELECT p.job_id FROM ik_d1_stream_pages p JOIN ik_d1_streams s ON s.id=p.stream_id WHERE s.operation_key=c.fingerprint
             AND EXISTS(SELECT 1 FROM ik_d1_stream_pages q JOIN ik_jobs k ON k.id=q.job_id WHERE q.stream_id=s.id AND k.checkpoint>0))))`)
         .bind(JSON.stringify(unwritten),context.destination,JSON.stringify(unfinished)).all<{email:string}>()).results.map(row=>row.email):[]);
+      const methods=new Map(input.files.map(file=>[file.name,importMethod(file.preset)]));
+      const elsewhere=await readListed(previewDb as unknown as D1Database,state,[...winners.values()].filter(row=>!row.reason),platform.config.contactHashSalt,now,methods,file=>incumbentSources[file]?.exportCreatedAt);
       const source: SourceBundle = {records:[],artifacts,diagnostics:[]};
       const klaviyoFiles = new Set(input.files.filter(file => file.preset === klaviyoListPreset).map(file => file.name));
       // A later export often holds one file unchanged beside files that did change. Each reviewed set of
@@ -177,6 +180,10 @@ export function createAudienceImportService(platform: Platform) {
           else if(row.phone&&emailContact&&!phoneContact&&state.snapshots.get(emailContact)?.tables.contact_phones.length)leavePhone([row],'This contact has a different phone number in Mango');
           const destination=row.email||row.phone;
           const contactId=state.byIdentity.get(destination) ?? state.byIdentity.get(row.phone) ?? null, holder=contactId?held.get(contactId):plannedIdentities.has(destination)?planned:undefined;
+          const heard=elsewhere.get(row);if(heard?.listed)row.listed=heard.listed;
+          // An earlier import that is done still holds the contact: the file's word on them is kept beside it (import-start).
+          const note=()=>{if(contactId&&(holder===holdReason.changed||holder===holdReason.restricted))row.noted={contactId,method:methods.get(row.file)!};};
+          if(heard?.news)note();
           const emailOwner=state.byIdentity.get(row.email),phoneOwner=state.byIdentity.get(row.phone);
           if(emailOwner&&phoneOwner&&emailOwner!==phoneOwner){row.reason='Email and phone belong to different contacts. Resolve the identities explicitly.';}
           else if(holder&&Math.max(restrictiveRank[row.status],restrictiveRank[row.smsStatus])>=restrictiveRank.unsubscribed){
@@ -184,11 +191,13 @@ export function createAudienceImportService(platform: Platform) {
             if(row.phone)row.smsStatus=heldStatus(state,contactId,row.smsStatus,await sha256(`${platform.config.contactHashSalt}:${row.phone}`),'sms');
             row.held={contactId,reason:`${holder}; its ${row.status==='suppressed'?'suppression':'opt-out'} is applied and its other details are left ${contactId?'as they are now':'to that import'}.`};
             row.warnings.push(row.held.reason);
+            if(row.email)note();
           }
+          else if(heard?.outdated&&restrictiveRank[row.smsStatus]<restrictiveRank.unsubscribed){row.skipped='This file was made before Mango recorded that this person left, so it changes nothing about them.';row.warnings.push(row.skipped);}
           else if(holder){row.skipped=`${holder}; left ${contactId?'as it is now':'to that import'}.`;row.warnings.push(row.skipped);}
-          else if(contactId&&!input.origin&&listFiles.has(row.file)&&unchangedListRow(state,contactId,row,input.consent??{})){row.skipped=unchangedReasons[listFiles.get(row.file)===kitPreset?'kit':'mailchimp'];row.warnings.push(row.skipped);}
+          else if(contactId&&!heard?.news&&!input.origin&&listFiles.has(row.file)&&unchangedListRow(state,contactId,row,input.consent??{})){row.skipped=unchangedReasons[listFiles.get(row.file)===kitPreset?'kit':'mailchimp'];row.warnings.push(row.skipped);}
           else try {
-            const native = await importSnapshot(state,row,input,platform.config.contactHashSalt,now,sourceId,options.archive===true);
+            const native = await importSnapshot(state,row,input,platform.config.contactHashSalt,now,sourceId,options.archive===true,methods.get(row.file));
             reportMangoPropertyColumns(row,state.definitions);
             row.status=native.status;
             if(row.email&&['non-subscribed','pending'].includes(row.status)&&contactId&&state.snapshots.get(contactId)?.tables.contacts[0].email_status==='subscribed')row.stopsMail=true;

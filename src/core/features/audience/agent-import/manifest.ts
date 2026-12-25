@@ -1,4 +1,5 @@
 import type { AttestationInput } from '../../move-in/incumbent-policy';
+import type { ListedGroup } from '../listed-elsewhere';
 
 /** What the import kit binds every audience import to, an agent's like the owner's own. */
 export const audienceImports = { destination: 'mango', namespace: 'mango-audience-v1', mappingVersion: 'mango-audience-v1' };
@@ -11,6 +12,7 @@ export type ConsentGroup = { sourceKey: string; sourceName: string; file: string
 export type Review = {
   counts: Counts; groups: ConsentGroup[]; rejected: Reasons; notes: Reasons;
   /** People who get mail now and would not after this import, though they did not opt out. */ stopsMail?: number;
+  /** Who left and is subscribed in these files, by what the files show (listed-elsewhere). */ listed?: Record<ListedGroup, number>;
   tags: { total: number; items: Array<{ tag: string; people: number }> };
   columns: Array<{ file: string; columns: string[]; used: Record<string, string> }>;
   /** Exports in which Mango read no status for anybody: whoever left there would only arrive as not subscribed. */ statusUnread?: string[];

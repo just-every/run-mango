@@ -24,7 +24,7 @@ export async function answer(store: Store, planned: any, change: (item: any) => 
 }
 
 /** The owner's Import page. The hosted Worker has no public address, so the browser's requests are passed to it. */
-async function importPage(page: Page, store: Store, planned: any) {
+export async function ownerImportPage(page: Page, store: Store) {
   const { site } = store;
   await page.route(url => url.origin === site.origin, async route => {
     const request = route.request(), path = request.url().slice(site.origin.length);
@@ -32,11 +32,15 @@ async function importPage(page: Page, store: Store, planned: any) {
     const response = await site.read(path);
     return route.fulfill({ status: response.status, headers: Object.fromEntries([...response.headers].filter(([name]: string[]) => name !== 'content-encoding')), body: Buffer.from(await response.arrayBuffer()) });
   });
-  await openPage(page, planned.owner_questions.answer_at);
+  await openPage(page, `${site.origin}/app/audience/import`);
+}
+async function importPage(page: Page, store: Store, planned: any) {
+  expect(planned.owner_questions.answer_at).toBe(`${store.site.origin}/app/audience/import`);
+  await ownerImportPage(page, store);
   return page.getByRole('region', { name: /^Import prepared by/ }).filter({ hasText: planned.files[0].name });
 }
 /** The page keeps itself up to date; it leaves before the Worker does. */
-async function leave(page: Page) {
+export async function leave(page: Page) {
   await page.goto('about:blank');
   await page.unrouteAll({ behavior: 'wait' });
 }

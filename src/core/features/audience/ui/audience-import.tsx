@@ -8,6 +8,7 @@ import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { LoadState } from '@/core/app/client/ui/layout';
 
+import { LeftButListed, type LeftPerson, type SignupPage } from './left-but-listed';
 import { AgentImports } from './agent-imports';
 import {IncumbentAttestations} from './incumbent-attestations';
 import { AudienceArchiveImports } from './audience-archive-imports';
@@ -59,6 +60,8 @@ export function AudienceImportPage() {
   const [fileError, setFileError] = useState<string>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const left = useResource<{ people: LeftPerson[]; more: boolean; signup: SignupPage }>('/api/audience/import-left');
+  const reloadSaved = () => Promise.all([jobsResource.reload(), left.reload()]);
   const owner = useImportOperation();
   const archive = useArchiveImport({ setError, setNotice, owner });
 
@@ -222,7 +225,7 @@ export function AudienceImportPage() {
       const { job } = response.data;
       setStartedFingerprint(preview.fingerprint);
       setNotice(`Import ${job.state.replaceAll('_', ' ')}: ${job.checkpoint} of ${job.total} rows processed.`);
-      await jobsResource.reload();
+      await reloadSaved();
       if (writing(job)) await driveJob(job.id, 'resume', operation);
     } catch {
       if (ownsOperation(operation)) setError('The start result could not be confirmed. Refresh imports before trying again.');
@@ -243,7 +246,7 @@ export function AudienceImportPage() {
       if (response.status >= 300) {
         setPreviewIsCurrent(false);
         setError(requestError(response.data, 'The import could not be withdrawn. Refresh imports before trying again.'));
-        await jobsResource.reload();
+        await reloadSaved();
         return;
       }
       setPreview(undefined); setPreviewIsCurrent(false); setFiles([]); setMappings({}); setAttestations([]); setSourceExtras(undefined);
@@ -281,7 +284,7 @@ export function AudienceImportPage() {
         if (!ownsOperation(operation)) return;
         if (response.status >= 300 || !response.data.job) {
           setError(requestError(response.data, `The import could not be ${{ resume: 'resumed', undo: 'undone', abandon: 'abandoned' }[action]}. Review the import status before trying again.`));
-          await jobsResource.reload();
+          await reloadSaved();
           return;
         }
         const { job } = response.data;
@@ -290,7 +293,7 @@ export function AudienceImportPage() {
           : action === 'abandon' || job.abandonedAt
             ? abandonNotice(job)
             : `Import ${job.state.replaceAll('_', ' ')}: ${job.checkpoint} of ${job.total} rows processed.`);
-        await jobsResource.reload();
+        await reloadSaved();
         if (action !== 'resume' || !writing(job)) return;
       }
     } catch {
@@ -311,6 +314,7 @@ export function AudienceImportPage() {
       {notice ? <p className="action-notice" role="status">{notice}</p> : null}
 
       <AgentImports categories={presets.data.messageCategories} />
+      {left.data ? <LeftButListed id="left-title" title="People who left and are subscribed in the old tool" {...left.data} /> : null}
       <SourceApiForm disabled={owner.busy||Boolean(busy)||Boolean(archive.busy)} onExport={value=>{archive.choose(undefined);setFiles(value.files.map(file=>({name:file.name,preset:file.preset,file:new File([file.csv],file.name,{type:'text/csv'})})));setSourceExtras(value.sourceExtras);setAttestations([]);setMappings({});setPreview(undefined);setPreviewIsCurrent(false);setNotice('Source export read. Review the original scope and make the source attestation before applying it.');}}/>
       {sourceExtras?<section className="panel audience-import-panel"><h2>Source outlines and review notes</h2><ul>{sourceExtras.notes.map((note,index)=><li key={index}>{note}</li>)}{sourceExtras.segments.map((segment,index)=><li key={'segment-'+index}>{segment.name}: {segment.conditions}</li>)}</ul><p>{sourceExtras.templates.length} templates and {sourceExtras.history.length} recorded history events wait for the reviewed import.</p></section>:null}
       <AudienceImportSourceForm
@@ -350,6 +354,8 @@ export function AudienceImportPage() {
         </section>
       ) : null}
       {!archive.archive&&preview?.attestationSources?.length?<IncumbentAttestations title="Source-held consent" sources={preview.attestationSources} scope={consent} values={attestations} onChange={value=>{setAttestations(rows=>[...rows.filter(r=>r.sourceKey!==value.sourceKey),value]);markPreviewStale();}} onScope={takeScope} disabled={owner.busy}/>:null}
+      {!archive.archive && preview && startedFingerprint !== preview.fingerprint ? <LeftButListed id="left-in-preview-title" title="In these files: people who left and are subscribed there" signup={left.data?.signup}
+        people={preview.rows.flatMap(row => row.listed ? [{ ...row.listed, email: row.email }] : [])} /> : null}
       {!archive.archive && preview ? <AudienceImportPreview preview={preview} isCurrent={previewIsCurrent} /> : null}
       {!archive.archive && preview ? (
         <section className="audience-import-final-action notice-note" aria-label="Start reviewed import">
@@ -376,7 +382,7 @@ export function AudienceImportPage() {
         error={jobsResource.error}
         busyJobId={busyJobId}
         actionsBusy={owner.busy}
-        onRefresh={() => void jobsResource.reload()}
+        onRefresh={() => void reloadSaved()}
         onResume={(id) => void runJobAction(id, 'resume')}
         onUndo={(id) => void runJobAction(id, 'undo')}
         onAbandon={(id) => void runJobAction(id, 'abandon')}

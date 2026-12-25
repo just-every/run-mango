@@ -15,8 +15,8 @@ export type Entry = { at: number; who: string; what: string; ok: boolean; note: 
 export const sender = { ...sample, displayName: 'Larch & Kettle' };
 
 /** The built Worker on an empty local store, with a trace of every call and who made it. */
-export async function open(options: { mailchimp?: ReturnType<typeof mailchimpEdge> } = {}) {
-  const edge = await providerEdge(options.mailchimp ? { incumbent: options.mailchimp.handle } : {}), site: any = await agentInstallation(edge, eventSigner(), { handoffsPerMinute: 600 } as any);
+export async function open(options: { mailchimp?: ReturnType<typeof mailchimpEdge>; challenge?: boolean } = {}) {
+  const edge = await providerEdge(options.mailchimp ? { incumbent: options.mailchimp.handle } : {}), site: any = await agentInstallation(edge, eventSigner(), { handoffsPerMinute: 600, challenge: options.challenge } as any);
   const began = Date.now(), trace: Entry[] = [];
   const seconds = () => Math.round((Date.now() - began) / 100) / 10;
   const note = (who: string, what: string, ok: boolean, detail: unknown) => {

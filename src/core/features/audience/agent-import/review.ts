@@ -9,6 +9,7 @@ import { exportTimeAhead, exportTimeMissing, ownerWord } from '../../move-in/own
 import type { NormalizedImportRow } from '../import-normalize';
 import { createAudienceImportService } from '../import-service';
 import type { ImportFile } from '../import-types';
+import { listedCounts } from '../listed-elsewhere';
 import type { ConsentGroup, Counts, OwnerAnswers, Reasons, Review } from './manifest';
 
 const shownRows = 20, shownReasons = 40, shownTags = 200;
@@ -98,7 +99,7 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
   });
   const review: Review = {
     // Written also when it is 0 or empty: a newer reading replaces the one before.
-    counts: total, groups, statusUnread, stopsMail: rows.filter(row => row.stopsMail).length,
+    counts: total, groups, statusUnread, stopsMail: rows.filter(row => row.stopsMail).length, listed: listedCounts(rows),
     rejected: reasons(rows.flatMap(row => row.reason ? [{ row, reason: row.reason }] : [])),
     notes: reasons(rows.flatMap(row => [...new Set(row.warnings)].map(reason => ({ row, reason })))),
     tags: tagCounts(written.map(row => JSON.parse(row.values.source_tags_json || '[]') as string[])),

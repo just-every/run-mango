@@ -13,7 +13,7 @@ export const sourceProfile=(row:NormalizedImportRow)=>JSON.stringify({fields:JSO
 
 /** keepName: an archive move-in leaves the name of a contact that existed before it; the
  * exported name is kept only in the import observation. A row with no name never renames. */
-export async function importSnapshot(state: ImportState, row: NormalizedImportRow, input: ImportInput, salt: string, now: number, identity: string, keepName = false) {
+export async function importSnapshot(state: ImportState, row: NormalizedImportRow, input: ImportInput, salt: string, now: number, identity: string, keepName = false, captureMethod = 'csv-import') {
   const phone=row.phone || row.ledger?.tables.contact_phones[0]?.phone_e164;
   const owners = new Set([row.email, phone].filter(Boolean).map(value=>state.byIdentity.get(String(value))).filter(Boolean));
   if(owners.size>1)throw new Error('Email and phone belong to different contacts. Resolve the identities explicitly before importing.');
@@ -72,7 +72,7 @@ export async function importSnapshot(state: ImportState, row: NormalizedImportRo
     }
     appendImportProperties(snapshot,row,state.definitions,state.propertyOpening.get(id)??{},identity,now);
     const sourceName=row.sourceDisplayName??row.displayName;
-    snapshot.tables.audience_import_observations.push({id:ulid(now),contact_id:id,source_file:row.file,source_row:row.row,source_status:row.values.source_status,...(sourceName?{source_display_name:sourceName}:{}),capture_method:'csv-import',capture_source:`CSV import: ${row.file}`,optin_time:row.values.occurred_at || null,confirm_time:row.values.confirmed_at || null,capture_ip:row.values.capture_ip || null,confirmation_ip:row.values.confirmation_ip || null,created_at:now,updated_at:now});
+    snapshot.tables.audience_import_observations.push({id:ulid(now),contact_id:id,source_file:row.file,source_row:row.row,source_status:row.values.source_status,...(sourceName?{source_display_name:sourceName}:{}),capture_method:captureMethod,capture_source:`CSV import: ${row.file}`,optin_time:row.values.occurred_at || null,confirm_time:row.values.confirmed_at || null,capture_ip:row.values.capture_ip || null,confirmation_ip:row.values.confirmation_ip || null,created_at:now,updated_at:now});
     snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'audience-import',detail:`${row.file} row ${row.row}: ${row.status}`,occurred_at:now,created_at:now,updated_at:now});
   }
   // A subscription the owner has not confirmed says nothing about somebody Mango already holds.

@@ -22,6 +22,8 @@ import { relaySubscribeSiteKey } from './signup-security';
 import { AudienceCsvUnavailable } from './import-opt-out-lines';
 import { importConflict } from './import-conflict';
 import { recordActivity } from '@/core/features/auth/activity-record';
+import { peopleListed } from './listed-elsewhere';
+import { signupPage } from './confirmation-mail';
 const inputSchema=z.object({files:z.array(z.object({name:z.string().min(1).max(200),csv:z.string().min(1),preset:z.enum(Object.keys(presetStatuses)),mapping:z.record(z.string(),z.string()).optional()})).min(1).max(10),consent:z.record(z.string(),z.string()).optional(),attestations:attestationsSchema.optional(),sourceExtras:sourceExtrasSchema.optional()});
 export function createAudienceImportRoutes(platform: Platform) {
   const routes=new Hono<{Variables:AuthVariables}>(); const service=createAudienceImportService(platform);
@@ -30,6 +32,11 @@ export function createAudienceImportRoutes(platform: Platform) {
     if(!input.success)return context.json({error:'invalid_source_export'},400);
     try{const result=await readSourceExport(input.data.provider,input.data.endpoint,input.data.key);sourceExtrasSchema.parse(result.sourceExtras);return context.json(result);}
     catch{return context.json({error:'source_export_refused',detail:'The endpoint, credential or export could not be verified. Nothing was imported.'},422);}
+  });
+  // Named to signed-in staff who may import, never to an agent.
+  routes.get('/audience/import-left',async context=>{
+    const [listed,signup]=await Promise.all([peopleListed(platform),signupPage(platform)]);
+    return context.json({...listed,signup});
   });
   routes.get('/audience/import-presets',async context=>{
     const categories=await platform.database.$client.prepare(`SELECT 'newsletter' AS category

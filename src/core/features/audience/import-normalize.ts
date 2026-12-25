@@ -15,6 +15,7 @@ import { maxContactImportRows } from './import-limits';
 import { optOutLedger, optOutStatus, type OptOutLine } from './import-opt-out-lines';
 import { isSelectionCsv, selectionPropertyEncoding } from './selection-csv';
 import { gateConsent } from './agent-import/consent-gate';
+import { wordOf, type Listed } from './listed-elsewhere';
 
 export type NormalizedImportRow = {
   file: string; row: number; email: string; phone: string; smsStatus: string; displayName: string; status: string; reason?: string; skipped?: string; warnings: string[];
@@ -31,6 +32,10 @@ export type NormalizedImportRow = {
   /** A contact another import still attributes: only this row's opt-out or suppression is applied to it.
    * contactId is null while an unfinished import has planned the contact but not written it. */
   held?: { contactId: string | null; reason: string };
+  /** They left, and this file calls them subscribed. */
+  listed?: Listed;
+  /** Recorded on a contact this import may not change: what the file said about somebody who left. */
+  noted?: { contactId: string; method: string };
   /** An opt-out-only ledger line: written outside the undo plan when the import starts. */
   optOuts?: OptOutLine;
   /** This row asks for a subscription that only the owner's answers can give. */
@@ -187,6 +192,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           const unsubscribed = restrictions.includes('unsubscribed') || sourceStatuses.includes('unsubscribed')
             || row.status === 'unsubscribed' && (Boolean(sourceRow) || !sourceStatuses.length);
           for (const state of restrictions) if (restrictiveRank[state] > restrictiveRank[row.status]) row.status = state;
+          if (file.preset !== 'mango') values.source_status = wordOf(values.source_status, row.status);
           if (unsubscribed || row.smsStatus === 'unsubscribed') row.optedOut = [...(unsubscribed ? ['email' as const] : []), ...(row.smsStatus === 'unsubscribed' ? ['sms' as const] : [])];
           if (affirmed) gateConsent(row, file.preset, affirmed.has(file.name));
           if (file.preset === 'mango') {

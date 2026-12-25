@@ -1,4 +1,5 @@
 import type { LastAnswers } from '../../move-in/incumbent-policy';
+import type { Listed } from '../listed-elsewhere';
 
 export type ImportConsent = {
   brandOrLegalSender: string;
@@ -55,6 +56,8 @@ export type ImportPreview = {
     reason?: string;
     /** An opt-out for an address no contact holds, named only by its portable identity. */
     optOut?: boolean;
+    /** They left, and this file calls them subscribed. */
+    listed?: Listed;
     warnings: string[];
   }>;
   warnings: string[];

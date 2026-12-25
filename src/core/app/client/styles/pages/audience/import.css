@@ -85,6 +85,15 @@
 .audience-import-pagination > div { display: flex; align-items: center; gap: var(--sp-3); }
 .audience-import-pagination > div > span { color: var(--ms-muted); font-size: 13px; white-space: nowrap; }
 
+/* People who left and are subscribed in the old tool: a group for each thing the owner can do. */
+.audience-import-left > section { display: grid; gap: var(--sp-3); padding: var(--sp-4) 0; border-top: 1px solid var(--ms-hairline); }
+.audience-import-left > section > * { margin: 0; }
+.audience-import-left > section > p { max-width: 68ch; }
+.audience-import-left :is(p, li) { overflow-wrap: anywhere; }
+.audience-import-left ul { display: grid; gap: var(--sp-3); padding: 0; list-style: none; }
+.audience-import-left li > small { display: block; color: var(--ms-muted); }
+.audience-import-left button { justify-self: start; }
+
 /* Saved import activity: a row per job with its progress. */
 .audience-import-jobs { min-width: 0; }
 .audience-import-job { min-width: 0; padding: var(--sp-4) 0; border-top: 1px solid var(--ms-hairline); }

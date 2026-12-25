@@ -71,6 +71,18 @@ function ownerQuestions({ manifest }: AgentPlan, origin: string) {
   }
 }
 
+const heard = {
+  signed_up_again: 'The files show that they left and were subscribed in the old tool again later. It told them they are on the list. Mango keeps them off until they confirm in Mango. Tell the owner, who can send them the sign-up page.',
+  still_listed: 'They left, and the old tool still calls them subscribed. The files do not show that they signed up there again after they left, and cannot rule it out. Ask the owner to unsubscribe them there.',
+  leave_alone: 'They complained, asked never to be written to again, were blocked, or mail to them failed. Do not ask them back. Ask the owner to take them off in the old tool too.',
+}
+/** People who left and are subscribed in these files. Who they are is for the owner’s signed-in page only. */
+function leftButListed({ manifest: { review } }: AgentPlan, state: Standing['state'], origin: string) {
+  const groups = Object.entries(heard).flatMap(([group, meaning]) => { const people = review.listed?.[group as keyof typeof heard]; return people ? [[group, { people, meaning }]] : [] })
+  return groups.length ? { left_but_subscribed_there: { ...Object.fromEntries(groups), owner_page: `${origin}/app/audience/import`,
+    note: `${state === 'planned' ? 'The page names them to the owner once this import has started.' : 'The page names them to the owner.'} Every opt-out stays, and Mango writes to none of them. Do not start a sign-up for them.` } } : {}
+}
+
 const people = ({ manifest: { review: { counts } } }: AgentPlan) => counts.created + counts.updated
 
 function planned(plan: AgentPlan, state: Standing['state'], origin: string) {
@@ -81,7 +93,8 @@ function planned(plan: AgentPlan, state: Standing['state'], origin: string) {
       : statusUnread?.length ? `Nobody is written yet, and do not apply this plan. Mango read no status in ${statusUnread.join(', ')}, so it does not know who left there. Look in columns for the column that says who is subscribed. Send every file again with a new idempotency_key and name that column under columns of its file, such as { "status": "Subscriber State" }. If the file has none, export it again with the status.`
       : questions.open ? `Nobody is written yet. Ask the owner the questions in owner_questions, word for word, to answer at ${questions.answer_at}. You cannot answer them. Afterwards call mango.data.import_plan with only this plan_id. Applying before that is allowed: those people arrive not subscribed.`
         : 'Nobody is written yet. Compare the counts with the old tool and tell the owner what is rejected. Then call mango.data.import_apply with this plan_id.'
-  return { plan_id: plan.id, state, already_applied: state === 'applied', files: manifest.files.map(({ name, preset }) => ({ name, source: preset })), counts, ...(stopsMail ? { stops_mail: { people: stopsMail, meaning: 'They get mail now and would not after this import, though they did not opt out. Tell the owner before you apply.' } } : {}), ...(statusUnread?.length ? { status_unread: statusUnread } : {}), owner_questions: questions, rejected, notes, tags, columns, next }
+  return { plan_id: plan.id, state, already_applied: state === 'applied', files: manifest.files.map(({ name, preset }) => ({ name, source: preset })), counts, ...(stopsMail ? { stops_mail: { people: stopsMail, meaning: 'They get mail now and would not after this import, though they did not opt out. Tell the owner before you apply.' } } : {}), ...(statusUnread?.length ? { status_unread: statusUnread } : {}), ...leftButListed(plan, state, origin),
+    owner_questions: questions, rejected, notes, tags, columns, next }
 }
 
 const origins = (platform: Platform, ctx: ToolContext) => platform.config.local ? ctx.origin : platform.config.publicBaseUrl.origin
@@ -91,7 +104,7 @@ export const importPlan = (platform: Platform) => {
   const contents = new WeakMap<object, SentFile[]>()
   return defineTool({
     name: 'mango.data.import_plan', title: 'Preview an audience import',
-    description: `Read a newsletter audience exported from another tool and say what importing it would do. Nobody is written and nobody is mailed. Send every file of the export in one call: up to 10 files, ${maxFileBytes / 1_000_000} MB unpacked and ${maxContactImportRows.toLocaleString('en-US')} rows. An opt-out in any file wins over every other file. Sending files also needs subscribers:read, because the counts show who is on the list already. You get counts, reasons with row numbers, and the consent questions only the owner can answer; no addresses. The same files give the same plan_id. Call it with only plan_id to read the same files again after the owner has answered.`,
+    description: `Read a newsletter audience exported from another tool and say what importing it would do. Nobody is written and nobody is mailed. Send every file of the export in one call: up to 10 files, ${maxFileBytes / 1_000_000} MB unpacked and ${maxContactImportRows.toLocaleString('en-US')} rows. An opt-out in any file wins over every other file. Sending files also needs subscribers:read, because the counts show who is on the list already. You get counts, reasons with row numbers, and the consent questions only the owner can answer; no addresses. left_but_subscribed_there counts people who left and are subscribed in these files, among them those who signed up again in the old tool: tell the owner. The same files give the same plan_id. Call it with only plan_id to read the same files again after the owner has answered.`,
     scope, readOnly: false, untrusted: true, classes: ['standard'], clauses,
     inputSchema: { type: 'object', additionalProperties: false, properties: { files: { type: 'array', minItems: 1, maxItems: 10, items: file }, plan_id: planId } },
     outputSchema: { type: 'object' },
@@ -155,6 +168,7 @@ export const importApply = (platform: Platform) => defineTool({
     try { now = await (undo ? undoAgentPlan : applyAgentPlan)(by, plan) } catch (error) { return refusal(error) }
     const done = ['applied', 'undone', 'cancelled'].includes(now.state)
     return { result: { plan_id: plan.id, state: now.state, records: { done: now.done, total: now.total }, done,
+      ...(!undo && done ? leftButListed((await readAgentPlan(platform.database.$client, ctx.person.id, plan.id)) ?? plan, now.state, origins(platform, ctx)) : {}),
       ...(undo && done ? { kept: await keptByUndo(platform.database.$client, ctx.person.id, plan.id) } : {}),
       next: !done ? `Call mango.data.import_apply again with the same plan_id${undo ? ', undo true' : ''} and a new idempotency_key.`
         : now.state === 'applied' ? 'Read it back with mango.data.import_status and compare with the old tool. Nobody was mailed.'
