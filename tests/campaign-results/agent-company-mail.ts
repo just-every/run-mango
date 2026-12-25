@@ -78,7 +78,8 @@ export async function ownerTurnsMailOn() {
     await expect.poll(async () => { await site.scheduled({ cron: '* * * * *' }); return (await report()).still_open }, { timeout: 90000, intervals: [2000] }).toMatchObject({ copies_waiting: 0, copies_leaving: 0, copies_unknown: 1,
       rest_finished: true, unknown_can_change: 'no', look_again_at: null, says: expect.stringMatching(/otherwise finished\..*never sends it again\..*No further reading is needed\.$/) })
     expect(await report()).toMatchObject({ state: 'dispatching', results: { accepted: 1, handoff_unknown: 1, failure_reasons: [], skip_reasons: [],
-      cannot_say: [expect.stringMatching(/does not report what reached an inbox/), expect.stringMatching(/^Clicks were not counted/)] } })
+      cannot_say: [expect.stringMatching(/does not report what reached an inbox/), expect.stringMatching(/^Clicks were not counted/),
+        expect.stringMatching(/never received an order.*do not mean that nobody bought/), expect.stringMatching(/^unsubscribes counts the link/)] } })
     expect(relay.requests.filter(request => request.status !== 429)).toHaveLength(2)
     const newsletterMail = { route: 'outside', body: { listUnsubscribe: expect.stringMatching(/^<https?:\/\/[^<>\s]+\/unsubscribe\/one-click\/[^<>\s]+>$/), listUnsubscribePost: true } }
     expect(relay.mail).toMatchObject([newsletterMail, newsletterMail])

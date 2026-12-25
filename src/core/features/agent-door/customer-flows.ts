@@ -154,7 +154,7 @@ export async function customerPreview(work: NewsletterDesk, args: Record<string,
 
 export const flowOptions = (platform: Platform) => defineTool({
   name: 'mango.flows.options', title: 'See what can start a flow and which reasons exist',
-  description: 'Read this before mango.flows.draft for a customer flow. Lists supported trigger events with how many people have each recorded, date properties, the reasons the owner recorded for writing to customers with their limits, flows that are live or paused, and what is missing. Counts only.',
+  description: 'Read this before mango.flows.draft for a customer flow. Lists supported trigger events with how many people have each recorded, date properties, the reasons the owner recorded for writing to customers with their limits, flows that are live or paused, and what is missing. welcome_series names the welcome that is live or paused, for whom it starts and when it ends. Counts only.',
   scope: 'flows:read', readOnly: true, untrusted: true, classes: ['standard'], clauses: ['FLOW-002', 'SURFACE-002', 'SURFACE-007'],
   inputSchema: { type: 'object', properties: {}, additionalProperties: false }, outputSchema: { type: 'object' },
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
@@ -162,12 +162,17 @@ export const flowOptions = (platform: Platform) => defineTool({
     const reasons = await customerReasons(platform), { events, dates, known } = await supported(platform, reasons)
     const { results: flows } = await platform.database.$client.prepare(`SELECT w.revision_id,w.trigger_key trigger_name,w.reason_id,w.state,w.version
       FROM customer_flow_runs w WHERE w.state<>'retired' ORDER BY w.started_at DESC LIMIT 100`).all()
+    const welcome = await platform.database.$client.prepare(`SELECT revision_id,state,version,max_contacts,started_at,ends_at
+      FROM welcome_runs WHERE state<>'retired'`).first<{ started_at: number; ends_at: number }>()
     const recorded = new Map(known.events.map(event => [event.name, event]))
     return { result: {
       events: events.map(name => ({ trigger: redact(name), people_recorded: recorded.get(name)?.people ?? 0,
         last_recorded_at: recorded.get(name)?.last_at ? new Date(recorded.get(name)!.last_at!).toISOString() : null })),
       dates: dates.map(date => ({ property: date.property, label: redact(date.label) })),
       reasons: reasons.map(reasonView), flows,
+      welcome_series: welcome ? { ...welcome, started_at: new Date(welcome.started_at).toISOString(), ends_at: new Date(welcome.ends_at).toISOString(),
+        starts_for: 'Whoever signs up for the first time on a Mango form and confirms, after started_at. Imported readers and people who come back never get it.',
+        next: 'mango.flows.report with this revision_id counts each letter.' } : null,
       welcome: 'Leave trigger and date_trigger out of mango.flows.draft for a newsletter welcome.',
       reply_event: replyEvent,
       record_events: 'Events and contact dates arrive through the integration API described in the integrations guide.',

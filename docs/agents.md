@@ -1407,7 +1407,9 @@ retrospective review.
    refuse the retry. Reconcile the saved revision and the decision at
    `/agents` before considering any further write.
 
-4. Call `mango.flows.report` with only `revision_id`. Check the current
+4. Call `mango.flows.report` with only `revision_id`. When you do not know it,
+   `welcome_series` in `mango.flows.options` names the series that is live or
+   paused, for whom it starts and when it ends. Check the current
    version, pending approvals, review state, `authority_current`, daily
    attempts and waiting confirmations. Each step counts enrolled, queued,
    waiting on the previous step, accepted, delivered, uncertain and skipped
@@ -2219,9 +2221,10 @@ still spans campaigns. Its filters never change the issue’s scope.
   counts handoff evidence available by the cutoff. Late signed facts
   can change a group’s recorded acceptance without changing the winner.
 - Read `cannot_say` first. It names each count that stays 0 because nobody
-  measured it: arrivals and bounces with Run Edit Run's mail, and clicks when
-  the issue went out without counting them. Tell the owner that these are
-  unknown, never that nothing bounced or nobody clicked.
+  measured it: arrivals and bounces with Run Edit Run's mail, clicks when
+  the issue went out without counting them, and sales when Mango never received
+  an order or another goal. Tell the owner that these are unknown, never that
+  nothing bounced, nobody clicked or nobody bought.
 - Compare `delivered`, `bounced` and `unresolved` with `unique_clickers`
   and the human clicks by link position. `unsubscribes` counts message-linked
   opt-outs. A reader can click and unsubscribe. Late evidence can change

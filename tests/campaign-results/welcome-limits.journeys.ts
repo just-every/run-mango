@@ -41,11 +41,16 @@ test('[FLOW-008] native drafts stay inert and spending needs an explicit owner d
     expect((await report(site,other.id)).state).toBe('draft')
     const active = await report(site,native.id)
     expect(active.ends_at-active.started_at).toBe(30*86400000)
+    // An agent that was not told the id finds the running series and its end by itself.
+    const running = async () => (await site.tool('mango.flows.options',{},'flows:read')).welcome_series
+    expect(await running()).toMatchObject({revision_id:native.id,state:'live',max_contacts:free.activation.max_contacts,
+      ends_at:new Date(active.ends_at).toISOString(),starts_for:expect.stringContaining('Imported readers')})
     // Reach the end in the synthetic store, then let Cron retire the series.
     await (await site.database('DB')).prepare('UPDATE welcome_runs SET ends_at=? WHERE revision_id=?')
       .bind(Date.now()-1,native.id).run()
     await site.tick()
     expect(await report(site,native.id)).toMatchObject({state:'retired',authority_current:false})
+    expect(await running()).toBe(null)
     expect(site.marketing()).toHaveLength(0)
   })
 })

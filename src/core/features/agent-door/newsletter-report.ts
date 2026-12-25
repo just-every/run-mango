@@ -63,18 +63,21 @@ async function listStanding(work: NewsletterDesk, args: Record<string, unknown>)
 }
 
 /** Which zeros mean "not measured", so nobody tells the owner that nothing bounced or nobody clicked. */
-const cannotSay = (relay: boolean, clicks: string) => [
-  ...(relay
+const cannotSay = (evidence: { relay: boolean; sales: boolean }, clicks: string) => [
+  ...(evidence.relay
     ? ['Run Edit Run’s mail does not report what reached an inbox. The copies it took never count in delivered or bounced, whatever happens. accepted says that the mail service took the copy.'] : []),
   ...(clicks === 'tracking_off'
     ? ['Clicks were not counted in this letter, so 0 does not mean that nobody clicked. A sent letter cannot be changed. For the next one ask the owner, then save the draft with tracking_enabled true.'] : []),
+  ...(evidence.sales ? [] : ['Mango never received an order or another goal, so observed 0 and attributed 0 do not mean that nobody bought. Ask the owner what was sold.']),
+  'unsubscribes counts the link in this letter. Who wrote a mail or left in another tool is only in the list’s own changes: call again with from and to.',
 ]
 
-/** Whether Run Edit Run's mail carried this letter. A letter keeps the service that took it, also after the company changes. */
-async function carriedByRelay(work: NewsletterDesk, revisionId: string) {
-  const { taken, relay } = (await work.services.database.$client.prepare(`SELECT count(*) taken, count(*) FILTER (WHERE provider='rer') relay
-    FROM recipient_steps WHERE revision_id=? AND channel='email' AND provider_accepted_at IS NOT NULL`).bind(revisionId).first<{ taken: number; relay: number }>())!
-  return taken ? relay > 0 : Boolean(companyMailRelay(work.services.lifecycleRuntime.platform.config))
+/** Whether Run Edit Run's mail carried this letter, and whether any sale could be seen. A letter keeps the service that took it, also after the company changes. */
+async function evidenceFor(work: NewsletterDesk, revisionId: string) {
+  const { taken, relay, sales } = (await work.services.database.$client.prepare(`SELECT count(*) taken, count(*) FILTER (WHERE provider='rer') relay,
+      EXISTS(SELECT 1 FROM commerce_orders) OR EXISTS(SELECT 1 FROM source_records WHERE source_type='conversion-event') sales
+    FROM recipient_steps WHERE revision_id=? AND channel='email' AND provider_accepted_at IS NOT NULL`).bind(revisionId).first<{ taken: number; relay: number; sales: number }>())!
+  return { relay: taken ? relay > 0 : Boolean(companyMailRelay(work.services.lifecycleRuntime.platform.config)), sales: Boolean(sales) }
 }
 
 /** The newest issues with their state and, once sent, the provider's counts. */
@@ -98,10 +101,10 @@ async function issues(work: NewsletterDesk, agentId: string, limit: number, offs
     const late = waits && lateness.get(campaign.activeRevisionId!)
     const still_open = late ? { ...waits, send_by_too_early: late, says: `${late.says} ${waits.says}` } : waits
     // Read the detailed transport totals and their overlaps in one statement.
-    const [detail, bounces, relay] = campaignId && result ? await Promise.all([
+    const [detail, bounces, evidence] = campaignId && result ? await Promise.all([
       issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy),
       issueBounces(work.services.database.$client, result.campaignId, result.revisionId),
-      carriedByRelay(work, result.revisionId),
+      evidenceFor(work, result.revisionId),
     ]) : []
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
@@ -112,7 +115,7 @@ async function issues(work: NewsletterDesk, agentId: string, limit: number, offs
         ...coverage(result), recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks,
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }),
         ...detail,
-        ...(campaignId ? { cannot_say: cannotSay(relay!, coverage(result).click_coverage) } : {}),
+        ...(campaignId ? { cannot_say: cannotSay(evidence!, coverage(result).click_coverage) } : {}),
         ...(bounces?.length ? { bounces_by_domain: bounces } : {}),
         // Addresses stay with the owner. This page names each affected reader to signed-in staff.
         ...(detail && (detail.handoff_unknown || detail.outcome_unconfirmed) ? { uncertain_readers_url: work.issueUrl(campaign.id) } : {}),
