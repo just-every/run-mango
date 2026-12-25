@@ -119,7 +119,10 @@ export function createCompanyMail(config: AppConfig, database: Database, connect
         await store.clearHold(route);
         return { providerMessageId: answer.messageId ?? '', disposition: 'accepted', providerAcceptedAt: new Date(now) };
       }
-      if (answer.kind === 'unknown') return unanswered(route, answer.cause);
+      if (answer.kind === 'unknown') {
+        await store.countUnanswered(route, Date.now() + 5 * minute);
+        return unanswered(route, answer.cause);
+      }
       if (route === 'list' && answer.reply.code === 'business_mail_subscriber_not_confirmed') {
         // They left the list between the read and the send, or it never held them.
         if (await before(() => relay.subscriberState(request.to)) === 'unsubscribed') throw left();

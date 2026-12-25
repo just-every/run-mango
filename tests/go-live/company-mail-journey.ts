@@ -90,13 +90,19 @@ export async function companyMail(builtWorker: string) {
     // The replies for Ada and Ben are lost, and the relay's hour fills part way through the list. A machine too busy to
     // answer anyone else within 15 seconds loses that reply too, and the outcome below then names them.
     relay.lose.set(at('ada'), 1).set(at('ben'), 1);
-    relay.room = 4;
+    relay.room = 5; // One of them is the email that tells the operator of the lost replies.
     await reach(letter);
+    // Two lost replies in a row hold everybody behind them on that route for five minutes. Kim's route goes on.
+    expect(await run(letter)).toMatchObject({kim: 'accepted', ada: 'handoff-unknown', ben: 'handoff-unknown', cam: 'company-mail-relay', dee: 'company-mail-relay', eve: 'company-mail-relay'});
+    expect(relay.mail.filter(mail => mail.messageKey === `campaign:${letter.campaignId}`)).toHaveLength(3);
+    await later(6 * minute);
     const first = await run(letter);
     expect(relay.calls.findIndex(call => call.path.endsWith('opt-outs') && call.body.opt_outs.some((stop: {email: string}) => stop.email === at('left'))))
       .toBeLessThan(relay.calls.findIndex(call => /mail$|send$/.test(call.path)));
     expect(relay.mail.filter(mail => mail.messageKey === `campaign:${letter.campaignId}`)).toHaveLength(5);
-    expect(first).toMatchObject({kim: 'accepted', ada: 'handoff-unknown', ben: 'handoff-unknown', eve: 'company-mail-limit', gone: 'company-mail-limit'});
+    // By now Mango has read that Gone left at the relay, and closes that copy without asking.
+    expect(first).toMatchObject({kim: 'accepted', ada: 'handoff-unknown', ben: 'handoff-unknown', eve: 'company-mail-limit', gone: 'failed'});
+    expect(relay.requests.filter(request => request.to === at('gone'))).toEqual([]);
     expect(relay.requests.filter(request => request.status === 429)).toHaveLength(1);
     // Before the hour opens nothing is asked again, whatever the Cron does.
     const asked = relay.requests.length;

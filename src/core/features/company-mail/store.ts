@@ -48,6 +48,11 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
         ON CONFLICT(route) DO UPDATE SET long_limits=long_limits+1,reason=excluded.reason,
           held_until=CASE WHEN long_limits>=2 THEN MAX(held_until,?) ELSE held_until END`).bind(route, reason, until).run();
     },
+    /** A copy without a clear answer is never sent again. One can happen; the second in a row holds the people behind it. */
+    async countUnanswered(route: CompanyMailRoute, until: number) {
+      await db.prepare(`INSERT INTO company_mail_holds(route,held_until,reason) VALUES(?,0,'company-mail-relay')
+        ON CONFLICT(route) DO UPDATE SET held_until=CASE WHEN reason=excluded.reason THEN MAX(held_until,?) ELSE held_until END,reason=excluded.reason`).bind(route, until).run();
+    },
     async clearHold(route: CompanyMailRoute) {
       await db.prepare('DELETE FROM company_mail_holds WHERE route=?').bind(route).run();
     },
