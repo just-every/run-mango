@@ -1,5 +1,5 @@
 import { ToolRefusal, type ToolContext } from '../../../vendor/base/agent-door/index.ts'
-import { extendableCopy } from '../lifecycle/late-copies'
+import { extendableCopy, nextLetter } from '../lifecycle/late-copies'
 import { localWords } from '../lifecycle/send-window'
 import { cardText } from './card-text'
 import { catalogInWords } from '../campaigns/catalog-notes'
@@ -41,6 +41,7 @@ export async function moreTime(work: NewsletterDesk, args: Record<string, unknow
         items: [page, ...await cardLines(ctx, 'Subject: ', revision.emailSubject),
           ...await cardLines(ctx, 'Still waiting: ', `${letter.waiting} of ${letter.readers} copies, when this was asked`),
           ...await cardLines(ctx, 'Send until ', `${until} instead of ${localWords(letter.ends, letter.zone)}`),
+          ...await cardLines(ctx, 'Next letter: ', await nextLetter(ctx.db, letter.step, sendBy)),
           'Only the send-by time changes. The text and the readers stay as approved, and nobody gets a second copy.', `Review ${args.review_digest}`],
       })
     },

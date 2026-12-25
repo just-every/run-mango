@@ -2,6 +2,7 @@ import { outsidePace, reopening, subscriberPace } from '@/core/features/company-
 import { companyMailRelay } from '@/core/features/company-mail/connection';
 import type { Platform } from '@/core/shared/platform';
 import { flowMessage } from './flow-revisions';
+import { marketingFrequencyWindowMs } from './policies';
 import { allowedPerMinute, enoughUntil, handoffsPerMinute, localWords, missedWords } from './send-window';
 
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
@@ -50,6 +51,18 @@ function leave(groups: Group[], room: Room, now: number, inTime: boolean) {
   }
 }
 
+/** What more time costs: nobody gets two letters within the frequency window, so a reader who gets this one late can lose the next. */
+export async function nextLetter(db: D1Database, step: string, sendBy: number) {
+  const gap = marketingFrequencyWindowMs('email');
+  const row = await db.prepare(`SELECT count(DISTINCT r.id) readers FROM recipient_steps r
+    JOIN recipient_steps o ON o.contact_id=r.contact_id AND o.campaign_id<>r.campaign_id AND o.channel='email' AND o.transport_disposition='queued'
+    JOIN campaign_steps s ON s.id=o.step_id
+    WHERE r.step_id=? AND ${extendableCopy} AND COALESCE(o.scheduled_at,s.scheduled_at)<? AND o.send_by_at>r.send_by_at AND NOT ${flowMessage('o.revision_id')}`)
+    .bind(step, sendBy + gap).first<{ readers: number }>();
+  return row?.readers ? `${row.readers} of them also ${row.readers === 1 ? 'waits' : 'wait'} for another letter that can leave less than ${gap / hour} hours after that time. `
+    + 'Whoever gets this letter that late is left out of the other one for good.' : null;
+}
+
 /** Every letter that cannot reach everybody before its send-by time, read from the queue itself. So it also holds while
  * the minute job stands still: it takes the job to run again right now. */
 export async function lateLetters(platform: Pick<Platform, 'config' | 'database'>, now = Date.now()): Promise<LateLetter[]> {
@@ -79,17 +92,19 @@ export async function lateLetters(platform: Pick<Platform, 'config' | 'database'
   const late = [...new Set(results.map(group => group.step))].filter(step => missed(step));
   if (!late.length) return [];
   const everybody = leave(open, room, now, false);
-  return late.map(step => {
+  return Promise.all(late.map(async step => {
     const copies = results.filter(group => group.step === step), { campaign, revision, name, zone, deadline } = copies[0]!, reachable = copies.filter(group => group.until > now);
     const waiting = copies.reduce((sum, group) => sum + group.copies, 0), wouldMiss = missed(step);
-    const sendBy = Math.min(...(reachable.length ? reachable : copies).map(group => group.until));
-    // A reader in a later time zone can have a later time of their own.
-    const enough = reachable.length && inTime.get(step)?.missed ? enoughUntil(Math.max(everybody.get(step)!.last, sendBy)).getTime() : null;
+    // A reader in a later time zone can have a later time of their own, so one group's time can have passed while the others still wait.
+    const helps = Boolean(reachable.length && inTime.get(step)?.missed);
+    const sendBy = Math.min(...copies.filter(group => (group.until > now) === helps).map(group => group.until));
+    const enough = helps ? enoughUntil(Math.max(everybody.get(step)!.last, sendBy)).getTime() : null;
     const later = enough === null ? null : { at: new Date(enough).toISOString(), words: localWords(enough, zone) };
+    const next = enough === null ? null : await nextLetter(db, step, enough);
     return { campaignId: campaign, revisionId: revision, stepId: step, name, timeZone: zone, waiting, wouldMiss, deadline,
       sendBy: new Date(sendBy).toISOString(), later,
       says: later === null ? `The send-by time ${localWords(sendBy, zone)} passed while ${wouldMiss} of ${waiting} waiting ${waiting === 1 ? 'copy' : 'copies'} had not left. Mango does not send ${wouldMiss === 1 ? 'it' : 'them'} any more.`
         : `${wouldMiss} of ${waiting} waiting ${waiting === 1 ? 'copy' : 'copies'} cannot leave before the send-by time ${localWords(sendBy, zone)}, even if sending goes on from now. ${missedWords} `
-          + `A send-by time of ${later.words} leaves enough time for ${reachable.length === copies.length ? 'everybody' : 'everybody whose time has not passed'}.` };
-  });
+          + `A send-by time of ${later.words} leaves enough time for ${reachable.length === copies.length ? 'everybody' : 'everybody whose time has not passed'}.${next ? ` ${next}` : ''}` };
+  }));
 }

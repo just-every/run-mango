@@ -132,7 +132,10 @@ export async function standstillIsHeard() {
         audience_id: 'newsletter', send_at: sendTime(site.now()), send_by: sendTime(site.now() + 40 * minute), ...fresh() }, 'campaigns:write')
       const args = commit(await site.tool('mango.issues.review', { campaign_id: draft.campaign_id }, 'campaigns:read'))
       const answer = await site.call(schedule, args, sendScope)
-      if (answer.result.resultType === 'input_required') expect((await site.decide(answer)).body.approval.state).toBe('executed')
+      if (answer.result.resultType === 'input_required') {
+        const { id } = answer.result._meta['com.runeditrun/business-request'].arguments, { approval: { revision, summary_sha256, standing } } = await site.person('/agents/api/approvals/' + id)
+        expect((await site.control(`/agents/api/approvals/${id}/approve`, { revision, summary_sha256, ...(standing ? { yes: 'standing' } : {}) })).approval.state).toBe('executed')
+      }
       expect(await site.tool(schedule, args, sendScope)).toMatchObject({ scheduled: true })
       return args
     }
@@ -153,7 +156,10 @@ export async function standstillIsHeard() {
       await site.advance(Date.parse(step.dispatchUntil ?? step.sendByAt) - site.now() - before)
     }
 
+    // The owner allows this letter and later ones. That is no yes to a letter that arrives later than it said.
+    await site.policy([{ id: 'all', class: '*', do: 'autonomous' }], { silentOnSends: true })
     const first = await letter('Quinces')
+    expect((await site.lastingYeses()).map(yes => [yes.surface, yes.in_force])).toEqual([['mango.newsletter', true]])
     expect((await report(first.campaign_id)).still_open.send_by_too_early).toBeUndefined()
     await sendUntil('Quinces', 1)
     expect(notices()).toEqual([])
@@ -168,6 +174,7 @@ export async function standstillIsHeard() {
     // The job runs again: the owner hears it by email, once.
     await tick(); await tick()
     expect(notices()).toEqual([expect.stringMatching(/^Quinces: 2 of 6 waiting copies cannot leave[\s\S]*allow a later one[\s\S]*\/scheduled$/)])
+    expect((await site.call(schedule, { ...still_open.send_by_too_early.ask_for_more_time, ...fresh() }, sendScope)).result.resultType).toBe('input_required')
     // Nobody says yes. Nothing leaves after the approved time, and a late yes revives nobody.
     await site.advance(5 * minute)
     site.queues.release()

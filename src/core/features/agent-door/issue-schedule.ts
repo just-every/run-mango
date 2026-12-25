@@ -83,8 +83,10 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
       // While the owner's setting is off, the call sends nothing and says so. That needs nobody's yes.
       kind: () => selected.delegation_enabled ? 'mango.newsletter-delegated' : null,
     } : {
-      words: { 'mango.newsletter': 'Agents may schedule newsletter issues to your subscribers without asking you about each one.' },
-      kind: () => 'mango.newsletter',
+      words: { 'mango.newsletter': 'Agents may schedule newsletter issues to your subscribers without asking you about each one.',
+        'mango.newsletter-more-time': 'Agents may let newsletter issues that are already scheduled go out later than the time you approved, without asking you about each one.' },
+      // A yes to scheduling is no yes to a letter that arrives later than it said.
+      kind: () => more ? 'mango.newsletter-more-time' : 'mango.newsletter',
     },
     inputSchema: {
       type: 'object',

@@ -1777,8 +1777,11 @@ gives `ask_for_more_time`. Call `mango.issues.schedule` with
 }
 ```
 
-The same scope, policy, first yes and approval apply as for scheduling, and
-`external` counts the whole approved list again, also toward a daily limit.
+The same scope, policy and approval apply as for scheduling. A lasting yes to
+scheduling does not cover it: more time has a first yes of its own. When
+`says` names readers who also wait for another letter, tell the owner that
+they can lose that one. `external` counts the whole approved list again,
+also toward a daily limit.
 `more_time: true` with `copies` means that the waiting copies may now leave
 until `send_by`. The approved text and readers stay, nobody gets a second
 copy, and whoever left the list meanwhile gets none. While the request waits
