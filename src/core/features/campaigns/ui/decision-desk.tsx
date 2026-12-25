@@ -48,7 +48,7 @@ export function DecisionDeskPage() {
         </div>
       </header>
       {generationNotice?<p className={generationSuccess?'action-notice':'inline-error'} role={generationSuccess?'status':'alert'}>{plainServiceText(generationNotice)}</p>:null}
-      <DeskAttention campaigns={campaigns.data?.campaigns} sources={sourceStatus?.sourceSyncs} capabilities={capabilities} store={modules.store} />
+      <DeskAttention campaigns={campaigns.data?.campaigns} late={campaigns.data?.late} sources={sourceStatus?.sourceSyncs} capabilities={capabilities} store={modules.store} />
       <ApprovalInbox />
       <DeskWork data={campaigns.data} loading={campaigns.loading} />
       {data ? <>

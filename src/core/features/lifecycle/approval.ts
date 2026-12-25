@@ -4,6 +4,7 @@ import { digestJson } from './digest';
 import { issueReviewDigest, type IssueCommitment } from './issue-commitment';
 import { messageRendererVersion } from '@/core/features/campaigns/message-content';
 import { smsPolicyAuthority } from '@/core/features/sms/content';
+import { allowLaterSendBy, type LaterSendBy } from './later-send-by';
 import { createTestSender } from './test-send';
 import { createProposalRepository } from '@/core/features/proposals/repository';
 import { loadSenderSettings } from '@/core/features/settings/sender-persistence';
@@ -200,6 +201,8 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       if (result.kind !== 'approved') return { kind: 'conflict' as const, detail: 'The revision, pending work, reapproval key or sender authority changed during reapproval.' };
       return result;
     },
+
+    allowLaterSendBy: (input: LaterSendBy) => allowLaterSendBy(runtime.platform, input),
 
     ...createTestSender(runtime, repository),
   };

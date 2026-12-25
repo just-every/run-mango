@@ -14,9 +14,9 @@ export const outsideOffCheck = 'company-mail.outside';
 const uncheckedCheck = 'company-mail.unchecked';
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 /** The relay's present pace for people outside the company, and the higher one for confirmed subscribers. */
-const outsidePace = { hour: 200, day: 1000 }, subscriberPace = { hour: 1000, day: 5000 };
+export const outsidePace = { hour: 200, day: 1000 }, subscriberPace = { hour: 1000, day: 5000 };
 /** The minute job notices that room is open again a little after it opens. */
-const reopening = 2 * minute;
+export const reopening = 2 * minute;
 
 /** How long after the first copy the last of these people's copy leaves. Room opens again an hour, and a day, after it was used. */
 function lastCopyAfter(count: number, pace: { hour: number; day: number }, perMinute: number) {

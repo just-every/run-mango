@@ -54,7 +54,7 @@ export async function decideSubjectTest(platform: Platform, stepId: string, revi
       JOIN campaigns c ON c.id = av.campaign_id AND c.active_revision_id = av.id
       JOIN campaign_steps s ON s.revision_id = av.id
       WHERE av.id = ?2 AND s.id = ?1 AND c.state IN ('scheduled', 'dispatching')
-        AND av.subject_test_ends_at <= ?3 AND s.send_by_at > ?3
+        AND av.subject_test_ends_at <= ?3 AND COALESCE(s.dispatch_until, s.send_by_at) > ?3
         AND av.state='approved' AND (av.approved_by_operator_id IS NOT NULL OR (
           ${savedSenderRevisionGuard('av')} AND ${scheduledAgentGuard}))
     ),

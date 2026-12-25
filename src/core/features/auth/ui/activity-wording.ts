@@ -12,6 +12,8 @@ const known: Record<string, string> = {
   'draft.saved': 'Saved a draft',
   'campaign.approval-requested': 'Asked for approval',
   approved: 'Approved a campaign',
+  'later-send-by-allowed': 'Allowed a later send-by time',
+  'send-by-notice': 'Told staff that a letter cannot reach everybody in time',
   cancelled: 'Cancelled a campaign',
   'test-send': 'Sent a test',
   'consent.entered': 'Recorded permission by hand',
@@ -48,7 +50,9 @@ const refusals: Record<string, string> = {denied: 'Refused', rate_limited: 'Slow
 export function activityDetail(detail: unknown) {
   const value = (detail && typeof detail === 'object' ? detail : {}) as Record<string, unknown>;
   if (typeof value.outcome === 'string') return refusals[value.outcome] ?? '';
-  if ('approvedByNames' in value) return value.approvedByNames ? `Approved by ${value.approvedByNames}` : 'Allowed by company policy';
+  const until = typeof value.sendBy === 'string' ? `Until ${value.sendBy}` : '';
+  if ('approvedByNames' in value) return `${until && `${until}. `}${value.approvedByNames ? `Approved by ${value.approvedByNames}` : 'Allowed by company policy'}`;
+  if (until) return until;
   for (const key of ['name', 'destination', 'host', 'subject']) if (typeof value[key] === 'string' && value[key]) return value[key] as string;
   return '';
 }

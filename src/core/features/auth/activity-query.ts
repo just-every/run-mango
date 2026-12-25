@@ -50,7 +50,7 @@ export function activitySelect(filters: ActivityFilters, before?: string) {
   return {bindings, sql: `SELECT e.id,e.actor_id AS operatorId,COALESCE(p.display_name,ic.name) AS operatorName,e.actor_type AS actorType,e.action,
     e.entity_type AS objectType,e.entity_id AS objectId,
     CASE WHEN v.id IS NOT NULL THEN json_set(e.detail_json,'$.name',v.name)
-      WHEN e.action='approved' AND e.actor_type='agent' THEN json_set(e.detail_json,'$.approvedByNames',${approverNames('e.detail_json')})
+      WHEN e.action IN ('approved','later-send-by-allowed') AND e.actor_type='agent' THEN json_set(e.detail_json,'$.approvedByNames',${approverNames('e.detail_json')})
       ELSE e.detail_json END AS detailJson,e.occurred_at AS occurredAt
     FROM (${entries}) e LEFT JOIN operators p ON p.id=e.actor_id AND e.actor_type='operator'
     LEFT JOIN integration_credentials ic ON ic.id=e.actor_id AND e.actor_type='integration'

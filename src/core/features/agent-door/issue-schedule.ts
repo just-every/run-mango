@@ -8,6 +8,7 @@ import { issueReviewDigest } from '../lifecycle/issue-commitment'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { localScheduleTime } from '../lifecycle/schedule'
 import { cardHidden, cardHover, cardPictures, cardText, showMarks } from './card-text'
+import { moreTime } from './issue-more-time'
 import { catalogInWords } from '../campaigns/catalog-notes'
 import { asShown, cardLines, cardWarning, heldNote, issueWarning, senderBlocked, type HeldNote } from './sender-check'
 
@@ -64,6 +65,7 @@ export async function execution(ctx: ToolContext, tool: string) {
 export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: string, delegated = false) {
   const name = delegated ? 'mango.issues.delegate' : 'mango.issues.schedule'
   // The registry is per request. Delayed approval reclassifies from storage.
+  let more: Awaited<ReturnType<typeof moreTime>> | undefined
   let selected: Omit<Awaited<ReturnType<typeof selection>>, 'shown'>, shown: Awaited<ReturnType<typeof selection>>['shown']
   const clock = (at: string) => localScheduleTime(new Date(at), zone).replace('T', ' ')
   return defineTool({
@@ -71,7 +73,7 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
     title: delegated ? 'Schedule a delegated email or subject test' : 'Approve and schedule a reviewed newsletter issue',
     description: delegated ? 'With campaigns:delegate and explicit owner settings, schedule a saved fixed-time subject test or email with retrospective review enabled. Copy delegation_id and all five schedule fields from mango.issues.review. Policy covers the full audience. Wait for approval at /agents. Do not repeat a request to check its outcome. Follow review and delivery in mango.newsletter.report. sender_check gives the end of the sender check and warns when this email goes out after it.'
       : 'Commit one saved, fixed-time email to its explicitly selected audience. Copy campaign_id, revision_id, saved_at, audience.id as audience_id and review_digest from mango.issues.review. '
-      + 'Requires campaigns:send and the company policy decision. Wait for approval at /agents. Do not repeat a request to check its outcome. Check scheduled and blockers, then follow queued, held, accepted, failed and delivered counts with mango.newsletter.report using campaign_id. sender_check gives the end of the sender check and warns when this email goes out after it.',
+      + 'Requires campaigns:send and the company policy decision. Wait for approval at /agents. Do not repeat a request to check its outcome. Check scheduled and blockers, then follow queued, held, accepted, failed and delivered counts with mango.newsletter.report using campaign_id. For a letter you scheduled that cannot reach everybody in time, pass still_open.send_by_too_early.ask_for_more_time from that report: with send_by this asks for more time for the copies that still wait, under the same policy and approval. sender_check gives the end of the sender check and warns when this email goes out after it.',
     scope: delegated ? 'campaigns:delegate' : 'campaigns:send',
     readOnly: false,
     classes: ['commitment', 'external', 'live'],
@@ -93,6 +95,7 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
         saved_at: { type: 'integer', minimum: 0 },
         audience_id: { type: 'string', minLength: 1, maxLength: 256 },
         review_digest: { type: 'string', pattern: '^[0-9a-f]{64}$', description: 'Binds the saved issue, timing, rules and eligible readers returned by review.' },
+        ...(delegated ? {} : { send_by: { type: 'string' as const, pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,3})?)?Z$', description: 'Only for a letter that is already scheduled: the later UTC time until which its waiting copies may leave. Copy all arguments from ask_for_more_time in mango.newsletter.report. Copies whose time has passed are not sent.' } }),
       },
       required: ['campaign_id', 'revision_id', 'saved_at', 'audience_id', 'review_digest', ...(delegated ? ['delegation_id'] : [])],
       additionalProperties: false,
@@ -103,15 +106,20 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
         .bind(args.campaign_id, args.revision_id).first<{id:string}>()
       return revision && {kind: 'campaign-revision', id: revision.id}
     },
-    async classify(args, _ctx, completed) {
+    async classify(args, ctx, completed) {
       if (completed) return [...completed]
+      if (args.send_by !== undefined) {
+        more = await moreTime(desk(), args, ctx)
+        hold(heldNote(await desk().senderCheck(), Date.parse(args.send_by as string)))
+        return scheduleClasses(args.campaign_id as string, more.readers)
+      }
       const { shown: words, ...facts } = await selection(desk(), delegated, args)
       shown = words
       selected = facts
       hold(heldNote(await desk().senderCheck(), Date.parse(selected.send_by)))
       return scheduleClasses(selected.campaign_id, selected.recipients)
     },
-    summary: async (args, ctx) => asShown(ctx, {
+    summary: async (args, ctx) => more ? more.summary(ctx) : asShown(ctx, {
       target: { id: selected.revision_id, name: 'Newsletter email' },
       // What the owner reads first here and on their Today. The review digest binds both.
       recipients: [`${selected.recipients} ${selected.recipients === 1 ? 'reader' : 'readers'} of your newsletter`],
@@ -138,6 +146,7 @@ export function issueSchedule(desk: () => NewsletterDesk, hold: HeldNote, zone: 
     }),
     async run(args, ctx) {
       const { id, decision, reviewers } = await execution(ctx, name)
+      if (more) return more.run(ctx, { id, decision })
       if (delegated && !selected.delegation_enabled) return { result: { ...selected, scheduled: false, state: 'held',
         blockers: ['delegation_disabled'], next: 'Ask the owner to review delegated email scheduling in Settings.' } }
       const review = decision === 'review'

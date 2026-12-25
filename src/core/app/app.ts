@@ -79,6 +79,7 @@ import { createCampaignCompositionRepository } from '@/core/features/campaigns/c
 import { createCampaignRoutes } from '@/core/features/campaigns/routes';
 import { demoLinkOrigin } from '@/core/features/bootstrap/demo-links';
 import { createCampaignService } from '@/core/features/campaigns/service';
+import { lateLetters } from '@/core/features/lifecycle/late-copies';
 import { companyMailRelay } from '@/core/features/company-mail/connection';
 import { createHealthRepository } from '@/core/features/health/repository';
 import { createHealthRoutes } from '@/core/features/health/routes';
@@ -258,6 +259,7 @@ export function createAppServices(platform: Platform, queueIdentity: object = pl
     storeService,
     { smsEnabled: platform.config.modules.sms.enabled, commerceEnabled:!!platform.commerce, aiEnabled:platform.config.modules.ai.enabled,
       marketingConnectionRequired:platform.config.authMail !== undefined && platform.config.mailProvider === 'rer' && !companyMailRelay(platform.config),
+      lateLetters:()=>lateLetters(platform),
       smsPreview:(campaignId,revisionId)=>smsReviewPreview(lifecycleRuntime!,campaignId,revisionId),
       catalogSummary:campaignId=>catalogSummary(platform.database,campaignId),
       blockedHosts:async input=>blockedLinkHosts(await inspectRevisionLinks(input,platform)) },

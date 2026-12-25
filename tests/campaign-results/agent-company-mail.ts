@@ -1,10 +1,11 @@
+import { setTimeout as wait } from 'node:timers/promises'
 import { expect } from '@playwright/test'
 import { providerEdge } from '../go-live/edge'
 import { eventSigner } from '../go-live/sendgrid-events'
 import { sender } from '../go-live/harness'
 import { consentEvidence } from '../move-in/support'
 import { agentInstallation } from './agent-installation.mjs'
-import { commit, fresh, schedule, sendScope, sendTime } from './agent-newsletter'
+import { commit, error, fresh, schedule, sendScope, sendTime } from './agent-newsletter'
 
 const place = 'Business > Settings > Domain, "Mail to customers and prospects"'
 
@@ -98,6 +99,129 @@ export async function ownerTurnsMailOn() {
     expect(await write({ campaign_id, subject: 'Late summer harvest' })).toMatchObject({ local_schedule: { send_by: sending_time.feasible_send_by } })
     const late = await site.call('mango.issues.draft', { ...summer, campaign_id, send_at: sendTime(opens + 30 * 86400000), ...fresh() }, 'campaigns:write')
     expect(JSON.stringify(late)).toContain('has a send-by time of its own')
+    expect(edge.unexpected).toHaveLength(0)
+  } finally { try { await site?.close() } finally { await edge.close() } }
+}
+
+/** The minute job stands still while a letter leaves. Owner and agent hear in time who would miss it, and after the old
+ * send-by time only copies with a new yes leave, once each. */
+export async function standstillIsHeard() {
+  const edge = await providerEdge({ companyMail: true }), relay = edge.company!, minute = 60000
+  relay.outside = 'on'
+  let site
+  try {
+    site = await agentInstallation(edge, eventSigner(), { provider: 'rer', handoffsPerMinute: 1, movableClock: true })
+    await site.api('/api/settings/sender', 'PUT', sender)
+    const confirmed = new Date(Date.now() - 30 * 86400000).toISOString()
+    const readers = ['ann', 'bea', 'cat', 'dan', 'eve', 'fay', 'gus']
+    const { fingerprint } = await site.api('/api/audience/import-preview', 'POST', { consent: consentEvidence, files: [{ name: 'readers.csv', preset: 'csv-subscribed',
+      csv: ['email,OPTIN_TIME,CONFIRM_TIME', ...readers.map(name => `${name}@example.test,${confirmed},${confirmed}`)].join('\n') }] })
+    let { job } = await site.api('/api/audience/imports', 'POST', { fingerprint })
+    while (['queued', 'applying'].includes(job.state)) ({ job } = await site.api(`/api/audience/imports/${job.id}/resume`, 'POST', {}))
+
+    const tick = () => site.scheduled({ cron: '* * * * *' })
+    const got = (subject: string) => relay.mail.filter(mail => mail.body.subject === subject).map(mail => mail.to.split('@')[0]).sort()
+    const notices = () => relay.mail.filter(mail => mail.messageKey.startsWith('send-by-notice:')).map(mail => mail.body.text as string)
+    const report = async campaign_id => (await site.tool('mango.newsletter.report', { campaign_id }, 'reports:read')).issues[0]
+    const page = campaign_id => site.api('/api/campaigns/' + campaign_id)
+    const allow = (args, late, key = crypto.randomUUID()) => site.api(`/api/campaigns/${args.campaign_id}/reapprove`, 'POST',
+      { revisionId: args.revision_id, idempotencyKey: key, laterSendBy: { stepId: late.stepId, at: late.later.at } })
+    const letter = async (subject: string) => {
+      const draft = await site.tool('mango.issues.draft', { subject, preheader: 'At the market', body_html: '<p>Quinces this week.</p>',
+        audience_id: 'newsletter', send_at: sendTime(site.now()), send_by: sendTime(site.now() + 40 * minute), ...fresh() }, 'campaigns:write')
+      const args = commit(await site.tool('mango.issues.review', { campaign_id: draft.campaign_id }, 'campaigns:read'))
+      const answer = await site.call(schedule, args, sendScope)
+      if (answer.result.resultType === 'input_required') expect((await site.decide(answer)).body.approval.state).toBe('executed')
+      expect(await site.tool(schedule, args, sendScope)).toMatchObject({ scheduled: true })
+      return args
+    }
+    // One copy leaves a minute, so each round is a minute later.
+    const sendUntil = async (subject: string, copies: number) => {
+      for (let round = 0; got(subject).length < copies; round++) {
+        expect(round).toBeLessThan(20)
+        const left = got(subject).length
+        await tick()
+        for (let look = 0; look < 20 && got(subject).length === left; look++) await wait(50)
+        if (got(subject).length < copies) await site.advance(61000)
+      }
+    }
+    // Nothing runs until this long before the time the letter has now.
+    const standStill = async (campaign_id: string, before: number) => {
+      site.queues.hold()
+      const [step] = (await page(campaign_id)).steps
+      await site.advance(Date.parse(step.dispatchUntil ?? step.sendByAt) - site.now() - before)
+    }
+
+    const first = await letter('Quinces')
+    expect((await report(first.campaign_id)).still_open.send_by_too_early).toBeUndefined()
+    await sendUntil('Quinces', 1)
+    expect(notices()).toEqual([])
+    // Three and a half minutes are left, enough for four of the six who wait. Whoever looks hears it while nothing runs.
+    await standStill(first.campaign_id, 3.5 * minute)
+    const { still_open } = await report(first.campaign_id)
+    expect(still_open.send_by_too_early).toMatchObject({ copies_waiting: 6, would_miss: 2, ask_for_more_time: { campaign_id: first.campaign_id, revision_id: first.revision_id } })
+    expect(still_open.says).toMatch(/^2 of 6 waiting copies cannot leave before the send-by time .*Nothing leaves until it runs again\. Tell the owner\./)
+    const { late: [missed] } = await page(first.campaign_id)
+    expect(missed).toMatchObject({ waiting: 6, wouldMiss: 2, later: { at: still_open.send_by_too_early.feasible_send_by } })
+    expect((await site.api('/api/campaigns')).late).toEqual([missed])
+    // The job runs again: the owner hears it by email, once.
+    await tick(); await tick()
+    expect(notices()).toEqual([expect.stringMatching(/^Quinces: 2 of 6 waiting copies cannot leave[\s\S]*allow a later one[\s\S]*\/scheduled$/)])
+    // Nobody says yes. Nothing leaves after the approved time, and a late yes revives nobody.
+    await site.advance(5 * minute)
+    site.queues.release()
+    await tick(); await site.advance(2 * minute); await tick()
+    await expect(allow(first, missed)).rejects.toThrow('HTTP 409')
+    expect(error(await site.call(schedule, { ...still_open.send_by_too_early.ask_for_more_time, ...fresh() }, sendScope))).toBe('invalid_arguments')
+    expect(got('Quinces')).toHaveLength(1)
+    expect((await report(first.campaign_id)).results.expired_unsent).toBe(6)
+    expect(notices()).toHaveLength(1)
+
+    // Company policy now asks a person each time. The next letter stands still the same way, and one reader leaves the list meanwhile.
+    await site.advance(2 * 86400000)
+    await site.policy([{ id: 'all', class: '*', do: 'autonomous' }, { id: 'sign', class: 'commitment', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }])
+    const second = await letter('Pears')
+    await sendUntil('Pears', 1)
+    await standStill(second.campaign_id, 3.5 * minute)
+    const gone = readers.find(name => !got('Pears').includes(name))!
+    const { contacts: [contact] } = await site.api(`/api/contacts/search?address=${gone}@example.test`)
+    await site.api(`/api/contacts/${contact.id}/opt-out`, 'POST', { channel: 'email' })
+    const { send_by_too_early: short } = (await report(second.campaign_id)).still_open
+    expect(short).toMatchObject({ copies_waiting: 5, would_miss: 1 })
+    // The agent asks for more time, and policy decides as it did for the letter. Until the yes, the approved time holds.
+    const agreed = async () => (await page(second.campaign_id)).steps[0].dispatchUntil
+    const before = await agreed()
+    const asked = { ...short.ask_for_more_time, ...fresh() }, held = await site.call(schedule, asked, sendScope)
+    expect(held.result.resultType).toBe('input_required')
+    expect(await agreed()).toBe(before)
+    expect((await site.decide(held)).body.approval.state).toBe('executed')
+    expect(await site.tool(schedule, asked, sendScope)).toMatchObject({ more_time: true, send_by: short.feasible_send_by, decision: 'approval' })
+    expect(await agreed()).toBe(short.feasible_send_by)
+    expect((await report(second.campaign_id)).still_open.send_by_too_early).toBeUndefined()
+    // The approved time passes and copies go on leaving. Then the job stands still again, and this time the owner allows more.
+    site.queues.release()
+    await site.advance(4 * minute)
+    await sendUntil('Pears', 3)
+    await standStill(second.campaign_id, minute)
+    await tick()
+    expect(notices()).toHaveLength(2)
+    const { late: [again] } = await page(second.campaign_id), key = crypto.randomUUID()
+    expect(again).toMatchObject({ waiting: 3, wouldMiss: 2 })
+    const allowed = await allow(second, again, key)
+    expect(allowed.status).toBe('later-send-by-allowed')
+    // A lost answer is asked for again and changes nothing.
+    expect(await allow(second, again, key)).toEqual(allowed)
+    site.queues.release()
+    await site.advance(2 * minute)
+    await sendUntil('Pears', 6)
+    await tick()
+    // Everybody else got exactly one copy.
+    expect(got('Pears')).toEqual(readers.filter(name => name !== gone))
+    const done = await report(second.campaign_id)
+    expect(done).toMatchObject({ still_open: { copies_waiting: 0 }, results: { accepted: 6 } })
+    expect(done.results.expired_unsent).toBeFalsy()
+    const { entries } = await site.api('/api/activity?action=later-send-by-allowed')
+    expect(entries.map(entry => entry.actorType)).toEqual(['operator', 'agent'])
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }
 }

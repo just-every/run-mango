@@ -4,6 +4,7 @@ import { revisionHistory, unknownCampaign } from './revision-history.ts'
 import { importedIssues } from './imported-issues.ts'
 import { issueResults } from './issue-results.ts'
 import { openWork } from './issue-open.ts'
+import { lateWork } from './issue-late.ts'
 import { issueBounces } from './issue-bounces.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
@@ -61,7 +62,7 @@ async function listStanding(work: NewsletterDesk, args: Record<string, unknown>)
 }
 
 /** The newest issues with their state and, once sent, the provider's counts. */
-async function issues(work: NewsletterDesk, limit: number, offset: number, campaignId?: string) {
+async function issues(work: NewsletterDesk, agentId: string, limit: number, offset: number, campaignId?: string) {
   const [collection, performance] = await Promise.all([
     work.services.campaignService.listCampaigns(),
     campaignPerformance(work.services.database, { channel: 'email' }),
@@ -73,10 +74,13 @@ async function issues(work: NewsletterDesk, limit: number, offset: number, campa
     campaign, result: campaign.state === 'draft' ? undefined : results.get(campaign.id),
   }))
   const coverage = await issueCoverage(work.services.database.$client, issues.flatMap(({ result }) => result ? [result.revisionId] : []))
-  const open = await openWork(work.services.lifecycleRuntime.platform,
-    selected.flatMap(campaign => campaign.state !== 'draft' && campaign.activeRevisionId ? [campaign.activeRevisionId] : []))
+  const [open, lateness] = await Promise.all([openWork(work.services.lifecycleRuntime.platform,
+    selected.flatMap(campaign => campaign.state !== 'draft' && campaign.activeRevisionId ? [campaign.activeRevisionId] : [])),
+  lateWork(work.services.lifecycleRuntime.platform, agentId, work.scheduledUrl)])
   const page = await Promise.all(issues.map(async ({ campaign, result }) => {
-    const still_open = campaign.state !== 'draft' && campaign.activeRevisionId ? open.get(campaign.activeRevisionId) : undefined
+    const waits = campaign.state !== 'draft' && campaign.activeRevisionId ? open.get(campaign.activeRevisionId) : undefined
+    const late = waits && lateness.get(campaign.activeRevisionId!)
+    const still_open = late ? { ...waits, send_by_too_early: late, says: `${late.says} ${waits.says}` } : waits
     // Read the detailed transport totals and their overlaps in one statement.
     const [detail, bounces] = campaignId && result ? await Promise.all([
       issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy),
@@ -109,7 +113,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     title: 'Read the list and past issues',
     description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, and with from or to the same counts for exactly that window in list.window, '
       + 'and the newest issues. Pass campaign_id after mango.issues.schedule or mango.issues.delegate for the active revision and counts queued, held, skipped (including cancellation_skips), uncertain, accepted, failed and delivered. '
-      + 'failure_reasons and skip_reasons count why. Each issue’s still_open says what is left and when to look again (look_again_at). When that is null, stop reading: nothing more is due. bounces_by_domain says at which mail domains copies bounced and why. '
+      + 'failure_reasons and skip_reasons count why. Each issue’s still_open says what is left and when to look again (look_again_at). When that is null, stop reading: nothing more is due. still_open.send_by_too_early says that waiting copies cannot all leave in time, how many would miss it, and how to ask for more time. bounces_by_domain says at which mail domains copies bounced and why. '
       + 'revision_history shows retained email revisions including older attempts and outcomes. Pass history_only with campaign_id for just these counts. Page with before_version from next_before_version until null. '
       + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
       + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. Pass a row’s non-null audience_id to mango.audiences.list for an eligibility preview or mango.issues.draft for just that cohort through the reported cutoff. '
@@ -141,7 +145,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     summary: args => ({ items: [args.imported_only ? 'Read imported email history' : args.history_only ? 'Read newsletter revision history'
       : args.campaign_id ? 'Read an issue report' : 'Read newsletter performance and signup cohorts'] }),
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
-    async run(args) {
+    async run(args, ctx) {
       const work = desk()
       const campaignId = typeof args.campaign_id === 'string' ? args.campaign_id : undefined
       if (!campaignId && (args.history_only || args.revision_limit !== undefined || args.before_version !== undefined)) {
@@ -159,7 +163,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
       if (args.history_only) return { result: { revision_history: await history } }
       const [list, recent, cohorts, revisions] = await Promise.all([
         listStanding(work, args),
-        issues(work, typeof args.limit === 'number' ? args.limit : 10, typeof args.offset === 'number' ? args.offset : 0, campaignId),
+        issues(work, ctx.agent.id, typeof args.limit === 'number' ? args.limit : 10, typeof args.offset === 'number' ? args.offset : 0, campaignId),
         signupCohorts(work.services.database.$client, args, Date.now()),
         history,
       ])

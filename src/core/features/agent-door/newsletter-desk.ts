@@ -54,6 +54,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
     authoring,
     reviewUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/review`,
     issueUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}`,
+    scheduledUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/scheduled`,
     /** The results page, opened at the readers whose copy was never sent. */
     unsentUrl: (campaignId: string) => `${origin}/app/campaigns/${campaignId}/scheduled?recipients=unsent`,
     /** Runs the draft's approval checks, as saving it on the review page does, and says what stops a send. */

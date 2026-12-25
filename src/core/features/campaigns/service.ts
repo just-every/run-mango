@@ -11,6 +11,7 @@ import type { createCampaignRepository } from './repository';
 import { proposalReviewSnapshot } from './review-snapshot';
 import { authoringSourceCheck, authoringSourceStatus } from './authoring-source-status';
 import { persistedProposalClaims, projectExclusionClaims, unavailableProposalClaims } from './persisted-proposal-claims';
+import type { LateLetter } from '@/core/features/lifecycle/late-copies';
 import type { LinkCheckInput, blockedLinkHosts } from '@/core/features/lifecycle/link-checks';
 import type { CalendarMove } from './edit-schedule';
 import type { CalendarView } from './calendar';
@@ -20,7 +21,7 @@ export function createCampaignService(
   repository: ReturnType<typeof createCampaignRepository>,
   compositionRepository: ReturnType<typeof createCampaignCompositionRepository>,
   store: ReturnType<typeof createStoreService>,
-  options: { catalogSummary?:(campaignId:string)=>Promise<import('./catalog-outcomes').CatalogSummary>; smsEnabled: boolean; commerceEnabled?: boolean; aiEnabled?: boolean; marketingConnectionRequired?: boolean; now?: () => Date; blockedHosts?:(input:LinkCheckInput)=>Promise<ReturnType<typeof blockedLinkHosts>>; smsPreview?:(campaignId:string,revisionId:string)=>Promise<import('@/core/features/sms/review-preview').SmsReviewPreview|undefined> } = { smsEnabled: false },
+  options: { lateLetters?:()=>Promise<LateLetter[]>; catalogSummary?:(campaignId:string)=>Promise<import('./catalog-outcomes').CatalogSummary>; smsEnabled: boolean; commerceEnabled?: boolean; aiEnabled?: boolean; marketingConnectionRequired?: boolean; now?: () => Date; blockedHosts?:(input:LinkCheckInput)=>Promise<ReturnType<typeof blockedLinkHosts>>; smsPreview?:(campaignId:string,revisionId:string)=>Promise<import('@/core/features/sms/review-preview').SmsReviewPreview|undefined> } = { smsEnabled: false },
 ) {
   async function campaignDetail(id: string, preferEditable = false) {
     const [campaignRead, editableRead, zoneRead] = await Promise.allSettled([
@@ -49,7 +50,8 @@ export function createCampaignService(
     }
 
     const rules=parseStructuredRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson);
-    const [savedChecks, scheduler, results, uncertainDeliveries, attribution] = await Promise.all([
+    const [late, savedChecks, scheduler, results, uncertainDeliveries, attribution] = await Promise.all([
+      ['scheduled','dispatching','paused'].includes(campaign.state) ? options.lateLetters?.() : undefined,
       repository.listChecks(composition.revision.id),
       repository.scheduler(options.now?.() ?? new Date()),
       !editable && ['approved','erasure-invalidated'].includes(composition.revision.state)
@@ -63,7 +65,7 @@ export function createCampaignService(
     return { campaign, ...composition, catalogSummary:composition.revision.emailBody.includes('data-mango-catalog')?await options.catalogSummary?.(id):undefined,
       scheduler,
       revision: {...composition.revision, stepSettings:composition.revision.stepSettings.map(step => ({...step, timezone:untimedZone(zoneRead.value, step.timezone)})), audienceRule:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson)},
-      results, uncertainDeliveries, checks, attribution };
+      results, uncertainDeliveries, checks, attribution, late: late?.filter(letter => letter.campaignId === id) ?? [] };
   }
 
   async function proposalEntry(proposal:NonNullable<Awaited<ReturnType<typeof repository.getProposal>>>) {
@@ -114,6 +116,7 @@ export function createCampaignService(
     },
 
     campaignDetail,
+    lateLetters: async () => await options.lateLetters?.() ?? [],
     sponsorshipSlots: compositionRepository.sponsorshipSlots,
     bookSponsorship(booking: SponsorshipBooking, actorId: string) {
       return compositionRepository.saveDraft(booking.revisionId, {}, new Date(), true, actorId, { booking, actorId });

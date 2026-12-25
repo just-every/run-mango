@@ -3,6 +3,7 @@ import { titleCase } from '@/core/app/client/lib/format';
 import type { CampaignListEntry, SourceSync } from '@/core/app/client/lib/types';
 import { SignupRefusalAlert } from '@/core/features/audience/ui/signup-refusal-report';
 import { usePermissions } from '@/core/features/auth/ui/permissions';
+import type { LateLetter } from '@/core/features/lifecycle/late-copies';
 import { SenderRenewalCard } from '@/core/features/sender-verification/ui/renewal-card';
 import { SendingConnectionAlert } from '@/core/features/sending/alert';
 import { NewsletterZoneQuestion } from '@/core/features/settings/newsletter-zone-fields';
@@ -25,6 +26,18 @@ function PausedLine({ campaigns }: { campaigns: CampaignListEntry[] }) {
   </section>;
 }
 
+function LateLine({ letter }: { letter: LateLetter }) {
+  const name = letter.name || 'Untitled campaign';
+  return <section className="notice-warning desk-attention__line" aria-label="Copies that cannot leave in time">
+    <div className="desk-attention__row">
+      <span>{name}: {letter.says}</span>
+      <span className="desk-attention__actions">
+        <Link className="text-link" to="/app/campaigns/$id/scheduled" params={{ id: letter.campaignId }} aria-label={`Review ${name}`}>Review</Link>
+      </span>
+    </div>
+  </section>;
+}
+
 function StoreSyncLine({ sources, capabilities }: { sources: SourceSync[]; capabilities: SourceCapabilities }) {
   const { can } = usePermissions();
   const unavailable = new Set(capabilities.filter(capability => !capability.available).map(capability => capability.sourceType));
@@ -40,10 +53,11 @@ function StoreSyncLine({ sources, capabilities }: { sources: SourceSync[]; capab
 }
 
 /** Urgent facts, one line each and only when they hold, above the work: nothing renders when nothing is urgent. */
-export function DeskAttention({ campaigns, sources, capabilities, store }: { campaigns?: CampaignListEntry[]; sources?: SourceSync[]; capabilities: SourceCapabilities; store: boolean }) {
+export function DeskAttention({ campaigns, late, sources, capabilities, store }: { campaigns?: CampaignListEntry[]; late?: LateLetter[]; sources?: SourceSync[]; capabilities: SourceCapabilities; store: boolean }) {
   return <div className="desk-attention">
     <SendingConnectionAlert />
     <SenderRenewalCard />
+    {late?.map(letter => <LateLine key={letter.stepId} letter={letter} />)}
     {campaigns ? <PausedLine campaigns={campaigns} /> : null}
     {store && sources ? <StoreSyncLine sources={sources} capabilities={capabilities} /> : null}
     <SignupRefusalAlert />

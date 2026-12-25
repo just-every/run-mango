@@ -1752,6 +1752,45 @@ approval requirement on the Decision Desk.
   further handoffs. An unchanged policy can be renewed. An expired send
   window is never extended.
 
+## Ask for more time
+
+`still_open.send_by_too_early` in `mango.newsletter.report` means that some
+readers will miss a scheduled issue. Tell the owner in any case. When you
+scheduled that issue yourself with `mango.issues.schedule`, the report also
+gives `ask_for_more_time`. Call `mango.issues.schedule` with
+`campaigns:send`, exactly those arguments and a fresh `idempotency_key`:
+
+```json
+{
+  "name": "mango.issues.schedule",
+  "arguments": {
+    "campaign_id": "<campaign_id>",
+    "revision_id": "<revision_id>",
+    "saved_at": 1812412800000,
+    "audience_id": "<audience_id>",
+    "review_digest": "<review_digest>",
+    "send_by": "2027-06-08T01:00:00.000Z",
+    "idempotency_key": "<more-time-key>"
+  }
+}
+```
+
+The same scope, policy, first yes and approval apply as for scheduling, and
+`external` counts the whole approved list again, also toward a daily limit.
+`more_time: true` with `copies` means that the waiting copies may now leave
+until `send_by`. The approved text and readers stay, nobody gets a second
+copy, and whoever left the list meanwhile gets none. While the request waits
+for a person, the old time still holds. A yes after that time is refused, and
+nobody who missed the issue gets it later.
+
+- Without `ask_for_more_time`, give the owner `page_url`, where they allow the
+  time with one button. That is the way for issues that the owner, another
+  agent or `mango.issues.delegate` scheduled.
+- `more_time: false` with `needs_owner_yes` means that company policy wants a
+  review for this call. Give the owner `page_url`.
+- When `says` tells you that the minute job has not run, more time alone does
+  not help. The owner has to look at the installation.
+
 ## Collect an approved result
 
 A held request waits as long as the company policy gives that approval, for
@@ -2126,6 +2165,13 @@ still spans campaigns. Its filters never change the issue’s scope.
   `look_again_at`. It follows the send time, the sending pace, the next try
   and the send window. When it is null, nothing more is due. `says` also names
   the copies that were never sent because the send-by time came first.
+  - `send_by_too_early` appears when the waiting copies cannot all leave before
+    their send-by time, counted from now. Mango can have stood still, or the
+    mail service takes fewer letters than expected. It gives `copies_waiting`,
+    `would_miss`, `send_by`, `feasible_send_by` in UTC and
+    `minute_job_last_ran`. Act on it at once, see
+    [Ask for more time](#ask-for-more-time). Without a new yes nothing leaves
+    after `send_by`.
   - An issue can stay `dispatching` because the answer for one copy was lost.
     Then `rest_finished` is true and `says` states that the issue is otherwise
     finished. Mango never sends that copy again.

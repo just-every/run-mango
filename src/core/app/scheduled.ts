@@ -4,6 +4,7 @@ import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
 import { createReferralRewards } from '@/core/features/audience/referral-rewards';
 import { clearPassedAllowances } from '@/core/features/audience/signup-security';
 import { summariseSignupRefusals } from '@/core/features/audience/signup-refusals';
+import { tellLateLetters } from '@/core/features/lifecycle/late-notices';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 import { createCampaignReuseService } from '@/core/features/campaigns/reuse-service';
 import { withErasureWriteFence } from '@/core/features/audience/erasure/write-fence';
@@ -22,6 +23,8 @@ export async function runScheduled<Environment extends {DB:D1Database; MANGO_RES
   try {
     if(environment.MANGO_RESTORE_MODE==='1') {await observations.finish(runId,'blocked-restore');return;}
     const services=await runtime(environment);
+    // Before copies whose time has passed are closed: after a standstill the owner still hears of them. Nothing else waits for it.
+    await tellLateLetters(services.platform).catch(()=>console.error('Could not look for letters that miss their send-by time.'));
     // While the previous provider cannot be read, mail waits. The jobs below that send no campaign go on.
     const unread=await (async()=>{await services.synchronizeIncumbent?.();})().then(()=>null,(error:unknown)=>({error}));
     const outcome=unread?'failed':await runLifecycleCron(controller,services);

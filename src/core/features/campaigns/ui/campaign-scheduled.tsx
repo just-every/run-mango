@@ -3,6 +3,7 @@ import { SubjectTestSummary } from './subject-test-summary';
 import { CampaignRecurrence } from './campaign-recurrence';
 import {usePermissions} from '@/core/features/auth/ui/permissions';
 import {CampaignPublication} from '@/core/features/archive/campaign-publication';
+import { LateCopies } from './late-copies';
 import { CampaignSendControls } from './campaign-send-controls';
 import {CampaignFollowup,FollowupParent} from './campaign-followup';
 import { CampaignEngagement } from '@/core/features/insights/ui/campaign-engagement';
@@ -73,6 +74,7 @@ export function CampaignScheduledPage() {
     {error ? <p className="inline-error" role="alert">Results could not be refreshed. The last saved results remain below.</p> : null}
     <div className="scheduled-layout">
       <div className="scheduled-layout__main">
+        {data.late?.map(letter => <LateCopies key={letter.stepId} letter={letter} reload={reload} />)}
         {data.scheduler ? <SchedulerReadiness scheduler={data.scheduler} expired={data.steps.length>0 && data.steps.every(step=>Date.parse(step.dispatchUntil ?? step.sendByAt)<=Math.max(now,Date.parse(results.asOf)))} /> : null}
         <CampaignSendControls campaignId={id} state={data.campaign.state}
           operatorPaused={data.campaign.state === 'paused' && results.steps.some(step => step.pauses?.some(pause => pause.reason === 'operator-pause' && pause.resumedAt === null))}
@@ -80,7 +82,7 @@ export function CampaignScheduledPage() {
         {data.revision.state !== 'erasure-invalidated' && data.revision.subjectTest && <SubjectTestSummary test={data.revision.subjectTest} endsAt={data.revision.subjectTestEndsAt}
           result={results.steps.find(step => step.subjectTestResult)?.subjectTestResult}
           showOutcome={can('report.read')}
-          closed={['cancelled', 'completed', 'failed', 'erasure-invalidated'].includes(data.campaign.state) || data.steps.every(step => Date.parse(step.sendByAt) <= Date.parse(results.asOf))} />}
+          closed={['cancelled', 'completed', 'failed', 'erasure-invalidated'].includes(data.campaign.state) || data.steps.every(step => Date.parse(step.dispatchUntil ?? step.sendByAt) <= Date.parse(results.asOf))} />}
         {role === 'owner' && data.steps.some(step => step.channel === 'email') && <EmailEligibility key={data.revision.id} revision={data.revision} />}
         <StepResults awaitingFirstTick={data.scheduler?.state==='not-observed'} steps={data.steps} results={results} now={Math.max(now,Date.parse(results.asOf))} />
         {results.cancellable && can('campaign.send') ? <section className="panel cancellation-panel">

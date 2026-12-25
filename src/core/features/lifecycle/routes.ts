@@ -16,6 +16,10 @@ const approvalBody = z.object({
   savedAt: z.number().int().nonnegative().optional(),
   recipientLocalReviewDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
+/** Another yes to a letter that is already approved: to its sender, or to more time for the copies that still wait. */
+const reapprovalBody = approvalBody.extend({
+  laterSendBy: z.object({ stepId: z.string().min(1).max(200), at: z.iso.datetime() }).strict().optional(),
+});
 const testSendBody = z.object({
   revisionId: z.string().min(1),
   channel: z.enum(['email', 'sms']),
@@ -86,8 +90,15 @@ export function registerLifecycleHttpRoutes(
     if (!actor) return context.json({ error: 'unauthenticated' }, 401);
     const params = readParams(context, identifier);
     if ('error' in params) return params.error;
-    const body = await readJson(context, approvalBody);
+    const body = await readJson(context, reapprovalBody);
     if ('error' in body) return body.error;
+    if (body.data.laterSendBy) {
+      const result = await approval.allowLaterSendBy({ campaignId: params.data.id, revisionId: body.data.revisionId, stepId: body.data.laterSendBy.stepId,
+        sendBy: Date.parse(body.data.laterSendBy.at), idempotencyKey: body.data.idempotencyKey, operatorId: actor });
+      if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
+      if (result.kind === 'conflict') return context.json({ error: 'approval_conflict', detail: result.detail }, 409);
+      return context.json({ status: 'later-send-by-allowed', copies: result.copies });
+    }
     const result = await approval.reapprove({ campaignId: params.data.id, revisionId: body.data.revisionId,
       idempotencyKey: body.data.idempotencyKey, operatorId: actor });
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);

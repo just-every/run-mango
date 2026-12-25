@@ -21,9 +21,17 @@ A local time that does not exist, or occurs twice, because of a daylight saving 
 
 Approval stops when the deadline is too early for everybody on the list and names one that is late enough. Mango never changes the time itself. This check has limits:
 
-- **It assumes that Mango keeps running.** The time it names has half an hour to an hour and a half to spare. If the minute job stands still for longer, some people can still miss the letter. In a trial with 1,448 invented people it stood still for 90 minutes, and 46 of them missed even the time Mango had named. For a large list choose a later deadline than the one named.
+- **It assumes that Mango keeps running.** The time it names has half an hour to an hour and a half to spare. If the minute job stands still for longer, some people can still miss the letter. In a trial with 1,448 invented people it stood still for 90 minutes, and 46 of them missed even the time Mango had named. For a large list choose a later deadline than the one named. Mango also tells you while there is still time, as described below.
 - **It assumes that nothing else is sent meanwhile.** Mail from your other tools, or mail that already left the same day, is not counted.
 - **With your own SendGrid or Resend account it knows Mango's own pace only.** The account can have limits for an hour or a day. Ask your provider.
+
+### When a scheduled letter runs out of time
+
+Mango counts again while copies wait: how many are left, how fast they can leave from now, what the mail service took in the last hour and day, and until when it asked Mango to wait. When not everybody can be reached any more, the **Decision Desk** and the letter's schedule and results page say how many copies wait, how many would miss the send-by time and which later time reaches everybody. They also say it while the minute job stands still. Everybody who may approve campaigns gets one email for each letter and send-by time, as soon as the job runs. It goes the way your sign-in mail goes, so it works with Run Edit Run's mail and with your own SendGrid or Resend account. While that account takes no mail, the email waits too and the pages still say it.
+
+To reach everybody, open the page and choose **Send until** with the time it names. It needs the permission to approve campaigns, and with a second approver that person has to do it. Only the send-by time of the copies that still wait changes. The approved text and list stay, nobody gets a second copy, and whoever opted out meanwhile gets none. The activity log records who allowed it. Without that yes nothing leaves after the old time. Once the old time has passed, a later one brings nobody back: those people are in the list of readers who never got the letter. A subject test's sample keeps the end of its test.
+
+### Letters close together
 
 **Another letter is near** appears when another scheduled letter waits close to this one. Whoever gets one less than 24 hours after the other is left out of the later one for good, so the check names times that keep the two apart.
 
