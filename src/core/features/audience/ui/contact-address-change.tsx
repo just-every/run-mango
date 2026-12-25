@@ -5,7 +5,7 @@ import { Can } from '@/core/features/auth/ui/permissions';
 
 export type AddressChangeRequest = { id: string; from: string; to: string; reason: string; requestedAt: number; /** Where the reader confirms the new address, when Mango cannot mail them. */ signUpFirst?: string };
 const answers: Record<string, string> = {
-  moved: 'Done. Issues go to the new address from now on.',
+  moved: 'Done. Letters go to the new address from now on.',
   stop_kept: 'One of these addresses said stop, so mail to both stays off.',
   confirmation_accepted: 'The mail provider took a confirmation for the new address. The move happens when the reader presses its link.',
   confirmation_waiting: 'The confirmation leaves as soon as mail may be sent. The move happens when the reader presses its link.',

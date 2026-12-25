@@ -13,7 +13,7 @@ const groups: Record<DeskGroupKey, { title: string; empty: string; counted: bool
   waiting: { title: 'Waiting for approval', empty: 'Nothing waiting for approval.', counted: true, more: { label: 'All drafts', state: 'draft' } },
   scheduled: { title: 'Scheduled', empty: 'Nothing scheduled.', counted: true, more: { label: 'All scheduled', state: 'scheduled' } },
   unclear: { title: 'Sent, some copies unclear', empty: '', counted: true, more: { label: 'All sending', state: 'dispatching' } },
-  sent: { title: 'Sent', empty: 'Nothing sent yet.', counted: false, more: { label: 'All sent', state: 'completed' } },
+  sent: { title: 'Sent', empty: 'No letter has gone out to everybody yet.', counted: false, more: { label: 'All sent', state: 'completed' } },
 };
 
 function DeskRow({ group, campaign }: { group: DeskGroupKey; campaign: CampaignListEntry }) {
