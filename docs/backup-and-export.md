@@ -58,6 +58,8 @@ Cells beginning with `=`, `+`, `-`, `@`, a tab or a return get a leading apostro
 
 ## Restoring from an export
 
+Never import a CSV made before an erasure to recover contacts. For a full restore, follow [Export and restore a local copy](#export-and-restore-a-local-copy).
+
 On **Audience**, open **Import contacts**, choose your file, and select the preset **Mango audience export**. Mango reads the `ledger_json` column and restores each contact with its consent evidence and opt-outs. Rows with no address restore their opt-outs and suppressions as they are, before any contact is written, and undoing the import leaves them in place: when that address reaches Mango later, through a file, a signup or a consent capture, it is unsubscribed or suppressed, so the restored installation cannot mail it. See [Importing contacts](./importing-contacts.md) for the preview, start and undo steps.
 
 Restoration has rules:
@@ -84,7 +86,11 @@ Campaign approval settings, last editors and approval request history are restor
 
 Imports an agent prepared are in the archive too, with the files of one that still waits, so it can hold addresses of people who are not contacts yet. The restored copy has a new owner sign-in. That owner does not see the earlier agent imports, and a lasting yes given before does not count: the next send to customers asks again, unless company policy decides it.
 
-To restore, use the latest archive by itself. Copy it and your matching `.dev.vars` into a new, empty local copy with nothing running, then run `rer import --input exports/mango.jsonl --yes`. The archive is bound to the keys in that `.dev.vars` and cannot recover them. An archive from an earlier Mango version restores into a newer one: import replays the destination's own migration files to place the archive in their history, and the migrations since then may only add tables, columns with a default or indexes, or backfills that import replays. A copy whose database Run Edit Run Platform migrated (its `rer_migrations` ledger) restores in place without Wrangler: every migration file must match that ledger by SHA-256, and import refuses with `migration_ledger:unapplied:<file>` until Platform has applied it. Import refuses an archive from an unrelated or newer schema, a damaged archive, mismatched keys or a destination that already has data, and a refused import writes nothing. After a restore, sign in again with a fresh link. Sender evidence is tied to the installation's public address, provider credentials and keys, and every approval and send checks the provider and DNS again; a restored copy with a different address or provider key cannot send until it passes its own sender check. Opt-outs and suppressions do carry over, and provider events that arrive again after the move add no second fact. Restore runs with the ordinary app stopped: its maintenance mode refuses contact deletion, while the ordinary app refuses archive import and finalisation. Do not run separately configured app instances against the same data during a restore.
+**Restore only the latest archive by itself.** Make a new backup after every erasure. Check that it includes all deletions and opt-outs. If the latest backup is missing, damaged, contains bad data or you are unsure, keep the recovery copy isolated, leave sending off and ask the installation maintainer for help. Never substitute an older copy, even with `--journal` and even if Mango accepts it.
+
+A [rollback](https://github.com/just-every/run-mango/blob/main/OPERATIONS.md#return-to-v0551) changes the running version on the same current stores. It does not import a backup or restart an old copy.
+
+To restore the latest archive, use the filename you saved. Copy it and your matching `.dev.vars` into a new, empty local copy with nothing running, then run `rer import --input exports/mango.jsonl --yes`. The archive is bound to the keys in that `.dev.vars` and cannot recover them. An archive from an earlier Mango version restores into a newer one: import replays the destination's own migration files to place the archive in their history, and the migrations since then may only add tables, columns with a default or indexes, or backfills that import replays. A copy whose database Run Edit Run Platform migrated (its `rer_migrations` ledger) restores in place without Wrangler: every migration file must match that ledger by SHA-256, and import refuses with `migration_ledger:unapplied:<file>` until Platform has applied it. Import refuses an archive from an unrelated or newer schema, a damaged archive, mismatched keys or a destination that already has data, and a refused import writes nothing. After a restore, sign in again with a fresh link. Sender evidence is tied to the installation's public address, provider credentials and keys, and every approval and send checks the provider and DNS again; a restored copy with a different address or provider key cannot send until it passes its own sender check. Opt-outs and suppressions do carry over, and provider events that arrive again after the move add no second fact. Restore runs with the ordinary app stopped: its maintenance mode refuses contact deletion, while the ordinary app refuses archive import and finalisation. Do not run separately configured app instances against the same data during a restore.
 
 ## Erasure and older archives
 
@@ -92,36 +98,20 @@ An archive you downloaded before deletion still contains the old personal data. 
 
 The active installation records a source-wide erasure epoch, with no per-row journal hashes. Restore refuses the entire archive if its epoch is below the destination's known source floor or the current matching source authority supplied to the authenticated HTTP restore interface. This deliberately also refuses older archives that happen not to contain the erased contact. The local import enforces the source floors already held by its destination. A new installation with only an old archive and matching keys cannot discover what was decided after that archive was created: people deleted since are back, people who unsubscribed since are subscribed again, and integration credentials revoked since work again until you revoke them. The import says which moment it restored.
 
-So restore the latest archive by itself: it already holds those decisions. Go back to an older one only when the latest can be read but what it holds is spoiled, for example letters lost by mistake. Then give the later archive of the same installation along, to keep its decisions:
-
-```sh
-rer import --input exports/old.jsonl --journal exports/later.jsonl --yes
-```
-
-Mango restores the old archive, deletes everyone again whom the later archive no longer holds, and carries over its opt-outs, suppressions, stops, pauses, topic choices and revoked integration credentials. It never makes anyone reachable whom the old archive had stopped. Afterwards the copy refuses every archive older than the later one. The import refuses before it writes if the later archive comes from another installation, is not later, was made with other private settings, is damaged, or lacks more contacts than it records deletions. It also refuses if, since the older archive, a permission was taken back, a reader changed address or a merged reader stopped. Restore the later archive by itself then: `rer import --input exports/later.jsonl --yes`. If it cannot finish, it says so and names each contact that still has to be deleted by hand.
+Public rer 0.2.282 has a fault in its shared Base restore code. Pairing an old backup with a later one using `--journal` can bring back erased people. Mango has its own checks, but a successful import is no proof that everyone erased stayed out.
 
 ### What a later backup keeps
 
-Every row below is about something that happened after the older backup was made.
+The latest backup records the state at export time. Check that time with the owner before returning the copy to service.
 
-| What happened | With `--journal` |
+| Decision | What to check before sending |
 | --- | --- |
-| Unsubscribe link, preferences page, spam complaint | Kept, with its latest time |
-| Stop recorded by the owner, the team or an agent, "never write again" included | Kept, with its latest time and who recorded a "never write again" |
-| Stop said to another tool of the company or to its mail relay | Kept, with its latest time and where it was said. Somebody Mango did not know at the time of the older backup comes back with their address, stopped, so the other tools can still be told |
-| Stop by text message | Kept |
-| Hard bounce, failed mail, block by the company or an integration | Kept |
-| Topic turned off, pause, slower pace | Kept for everybody the older backup holds |
-| Somebody erased | Erased again |
-| Somebody who stopped before the older backup and signed up again since | Stays stopped. They can sign up again |
-| Integration credential revoked | Stays revoked |
-| Agent stopped at `/agents`, own key stopped or not | Stays stopped. No backup holds an own key, so make a new one for each agent that should work |
-| Reader changed address while subscribed | Refused |
-| Reader merged with another, who then stopped at one address, left a topic or paused | Refused |
-| Permission for a list, a customer reason or a shop permission taken back | Refused |
-| Somebody signed up | Not added |
+| Erasure | The backup was made after the erasure finished and the person is absent. |
+| Unsubscribe, suppression or block | The address is still excluded from sends. |
+| Pause or topic change | The latest preferences are in place. |
+| Agent access | Grant access again only to agents still authorised. No backup holds an agent’s own key. |
 
-A refusal comes before anything is written and asks for the later backup alone.
+If anything is missing or uncertain, keep the copy isolated and get help.
 
 Upgrade 0044 raises every known source floor above its old accepted epoch, clears legacy row journals and invalidates all prior transfer jobs, parts and manifests. The first application request or native transfer finishes the idempotent retirement of dynamic snapshot/staging tables and unfinished transfer objects before proceeding. Restart a transfer using a fresh export after upgrade. Archives or supplied authority with a nonempty legacy row journal are explicitly refused before import staging; they cannot be used as recovery inputs for this version. Keep a current post-upgrade export with matching private settings. Surviving opt-out mappings remain sensitive personal data as described above; subscribed-contact erasure retains no address-derived mapping in the journal.
 

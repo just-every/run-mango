@@ -14,6 +14,10 @@ Three jobs, each in order. Most installations need nothing else from this page. 
 
 A backup is two things kept together: the archive and the private settings. Without the matching settings the archive cannot be restored, and nobody can make them again.
 
+**Restore only the latest backup by itself.** Make a fresh backup after every erasure. Confirm that the latest backup includes all erasures and opt-outs before importing it. If it is missing, damaged, contains bad data or you cannot confirm this, keep the recovery copy isolated with sending off and ask the installation maintainer for help.
+
+Never use an older backup, even with `--journal` and even if Mango accepts it. In public rer 0.2.282, the shared Base restore code can bring back erased people. See [Erasure and older archives](docs/backup-and-export.md#erasure-and-older-archives).
+
 **Back up a local copy**
 
 1. Stop it: `rer dev --stop`.
@@ -21,7 +25,7 @@ A backup is two things kept together: the archive and the private settings. With
 3. `git bundle create exports/source.bundle HEAD` keeps the source with the company's own commits, which the public repository does not have.
 4. Copy both files and `.dev.vars` to a private place off this computer.
 
-**Prove the copy.** Do this in a new folder and leave the running copy alone.
+**Prove the copy.** Use the latest backup alone in a new folder. Replace `2026-12-23.rer` below with its actual filename. Leave the running copy alone.
 
 1. `git clone source.bundle NEWFOLDER` (or check out a newer Mango release) and run `rer install` in it.
 2. Copy the saved `.dev.vars` into it first. Make `exports/` there and copy the archive into it. Both files need mode 0600.
@@ -30,23 +34,7 @@ A backup is two things kept together: the archive and the private settings. With
 5. To look at it, run `rer setup --port 8899` (the saved settings name the port of the running copy), then `rer dev`. The first `rer dev` may download a browser. Where that is blocked, set `PLAYWRIGHT_BROWSERS_PATH` to a folder that has one.
 6. Stop it again with `rer dev --stop`. It holds the same waiting letters and the same private data, so never give a test copy a mail key.
 
-**Restore.** Use the latest backup, by itself. If the present copy still runs and is sound, back it up first: that is the latest one. Do steps 1 to 3 above with it in a new folder:
-
-```sh
-rer import --input exports/latest.rer --yes
-```
-
-Everybody who was deleted or who unsubscribed before that backup stays so. The import prints the moment it restored. Then run `rer setup` and `rer dev`. Ask the owner who asked to be deleted or to stop since that moment, before anything is sent.
-
-If the import calls the file damaged or incomplete, use another copy of it. If there is none, restore the next latest backup by itself in the same way.
-
-**Go back to an older backup** only when the latest one can be read but what it holds is spoiled, for example letters lost by mistake. By itself the older one brings back everybody deleted since and subscribes again everybody who unsubscribed since. So give the latest one along, in a new empty folder:
-
-```sh
-rer import --input exports/old.rer --journal exports/latest.rer --yes
-```
-
-Mango then deletes the same people again, keeps every later unsubscribe, stop and block, also the stops said to another tool of the company, and leaves revoked integration credentials and stopped agents as they are. [What a later backup keeps](docs/backup-and-export.md#what-a-later-backup-keeps) lists each kind. If a permission was taken back since, a reader changed address or a merged reader stopped, it restores nothing and says so: restore the latest backup by itself. It also restores nothing if the later backup is damaged, or lacks people without a record of their deletion: give another later one along. People who joined after the old backup are not added, and the notes of who recorded an unsubscribe stay behind. A letter that waited in the old backup waits again, also when it has gone out since: compare with the later copy and cancel it in the restored one. The old archive still holds the deleted people, so remove it when the owner agrees.
+**Restore a local copy.** If the current installation is sound, stop it and back it up first. Follow steps 1 to 4 under **Prove the copy** with the latest backup alone. Check the time printed by the import with the owner. Before starting Mango, confirm no later deletions, unsubscribes or blocks are missing and no waiting letter has already gone out. If any check fails, keep the copy isolated and get help. Otherwise run `rer setup` and `rer dev`.
 
 **Not in the archive.** After a restore the owner invites the team again, connects the sending account, Stripe, WooCommerce and reviews again, gives agents access again, allows link hosts again and repeats the sender check. Letters that were waiting when the backup was made wait again.
 
@@ -59,13 +47,13 @@ Mango then deletes the same people again, keeps every later unsubscribe, stop an
 
 Make this backup at a quiet hour. Mango does not answer at all while its database is copied in step 1: about five seconds with a small store, longer with a larger one. A health check in that time fails and needs no repair.
 
-`rer import` does not read the `.sql` file. Taking a hosted database back has not been tried by Mango's maintainers. It brings back deleted people and lost unsubscribes, and a letter that went out after that moment waits again and would go out twice until its send-by time has passed. Ask the owner first, and do not use it to undo an update.
+`rer import` does not read the `.sql` file. Taking a hosted database back has not been tried by Mango's maintainers. It brings back deleted people and lost unsubscribes, and a letter that went out after that moment waits again and would go out twice until its send-by time has passed. Keep the database intact and contact the deployment maintainer for help. Never rewind it to undo an update.
 
 ### Update
 
 1. **Read** `RELEASE.json` of the new version: `agentUpdateInstructions` names what the owner must decide first.
 2. **Settle** what waits for the owner at `/agents`. If the owner cannot be asked, leave it unanswered. You may have to ask again after the update. Letters that are scheduled can stay scheduled.
-3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). That copy is the way back.
+3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). Keep that copy offline.
 4. **Merge** the release into your checkout and install its tools:
 
    ```sh
@@ -82,7 +70,9 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
 
 A deploy that stopped half way is finished by running the same command again from the same commit.
 
-**The way back.** Prefer a repaired forward update. Local: stop the updated copy and start the folder you copied in step 3. Everything done since the update is missing there, also deletions and unsubscribes, so tell the owner which. Never run both: each holds the waiting letters. Do not restore the archive with an earlier release: some refuse their own archive (`schema_mismatch`) in an installation that was set up with company answers. The release this page came with restores it. Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.52](#recovery-for-v0552) first. Never deploy an old checkout.
+**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. For a local return, stop the app and follow [Return to v0.5.51](#return-to-v0551) with the current data and settings. If you cannot preserve them, stay isolated and get help.
+
+Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.52](#recovery-for-v0552) first. Never deploy an old checkout.
 
 ### It stopped working
 
@@ -1645,9 +1635,9 @@ Shopify source observations and sync receipts are retained until explicit erasur
 
 After an upgrade run `rer build`; with dev stopped, `rer export --output exports/mango.jsonl` creates a new private archive. It contains every product D1 table and original R2 asset with metadata: contacts, consent, surviving opt-outs, source records, campaigns/revisions, approvals, outcomes, settings, audit and import history. Attribution profiles carry no login authority. Auth sessions/tokens, owner-claim admission, outbox, transfer bookkeeping, secrets/provider credentials and queue transport envelopes and installation-local scheduler observations are excluded. Remote CLI targets are unsupported and fail visibly.
 
-Back up matching private settings separately, including contact and signing authority. The archive binds restoration to their fingerprint and cannot recover them. Copy the archive and private settings into a new empty local destination with no writer running, then run `rer import --input exports/mango.jsonl --yes`. The shared CLI locks state, applies migrations and validates/stages data before atomic restoration; wrong schema, integrity, key fingerprint or nonempty destinations are refused. Re-export to a new filename and compare content before ordinary setup and fresh sign-in. Reconfigure provider inputs separately; never rotate authority during restore.
+Back up matching private settings separately, including contact and signing authority. The archive binds restoration to their fingerprint and cannot recover them. Follow [Back up and restore](#back-up-and-restore) first. Copy only the latest post-erasure archive and matching private settings into a new empty local destination with no writer running, then run `rer import --input exports/mango.jsonl --yes`. The shared CLI locks state, applies migrations and validates/stages data before atomic restoration; wrong schema, integrity, key fingerprint or nonempty destinations are refused. Re-export to a new filename and compare content before ordinary setup and fresh sign-in. Reconfigure provider inputs separately; never rotate authority during restore.
 
-The authenticated transfer API enforces maintenance: product reads/writes and scheduled work stop, queue jobs retry, and only health/auth/transfer remain available. Erasure retires current snapshots and advances a source-wide epoch floor without retaining per-row hashes. Every older archive is refused against a known local floor or supplied current matching authority, even if it contains no erased row. Upgrade 0044 raises all known source floors, removes legacy journals and transfer metadata, and queues dynamic copies and unfinished transfer objects for idempotent retirement before application or native transfer work. Nonempty legacy journals are refused before staging. Native CLI restore enforces locally known floors; supplying current authority on a fresh destination uses the authenticated HTTP restore API. A cold offline destination cannot infer future erasure from an old archive alone. So restore the latest archive by itself. [Back up and restore](#back-up-and-restore) says when an older one is needed and how `--journal` then keeps the later decisions. Offline backups remain subject to owner retention/privacy policy.
+The authenticated transfer API enforces maintenance: product reads/writes and scheduled work stop, queue jobs retry, and only health/auth/transfer remain available. Erasure retires current snapshots and advances a source-wide epoch floor without retaining per-row hashes. Every older archive is refused against a known local floor or supplied current matching authority, even if it contains no erased row. Upgrade 0044 raises all known source floors, removes legacy journals and transfer metadata, and queues dynamic copies and unfinished transfer objects for idempotent retirement before application or native transfer work. Nonempty legacy journals are refused before staging. Native CLI restore enforces locally known floors; supplying current authority on a fresh destination uses the authenticated HTTP restore API. A cold offline destination cannot infer future erasure from an old archive alone. Never substitute an older archive or add `--journal`. If the latest backup is missing or unusable, stay isolated and get help. Offline backups remain subject to owner retention/privacy policy.
 
 `rer reset --non-interactive` prints the local removal inventory and refuses deletion. Review it, then use `reset --yes` for explicit destruction of local data, owners, settings, outbox and command/installer state. It refuses active operations, preserves source/dependencies, exports and deploy receipts, and permits fresh empty setup. Export first if retaining data.
 

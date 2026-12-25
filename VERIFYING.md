@@ -146,9 +146,11 @@ with products from the shop and require the page and the sent email to show the
 same ones, also after a price changed. Change a shared block and require a new
 yes. Let a reader confirm a new address while an approved issue waits and
 require one copy, at the new address. Record a stop in each spelling of an
-accented domain and require no mail to either. Restore an older backup beside a
-later one and require every later stop with its time, or a refusal that writes
-nothing.
+accented domain and require no mail to either. In an isolated test with invented
+contacts, erase one, make a fresh backup and restore only that backup.
+Check that the erased contact stays absent and every stop keeps its time.
+For the separate guard test, use [the synthetic CLI journey](tests/local-start/command-data.journey.ts).
+Require every later stop with its time or a refusal that writes nothing.
 
 As an agent, answer one letter of each kind: stop, never again, pause until a
 date, a new address, fewer topics, "am I on the list" and "sign me up".

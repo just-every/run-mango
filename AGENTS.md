@@ -73,7 +73,7 @@ disposable checkout. Run the candidate's `rer install` and `rer setup` with
 the same local owner and origin to apply pending migrations. Check the
 restored data, sign-in, owner requirements and affected journeys. Stop the app,
 refresh the edition source lock if present, then run `rer verify`. Keep the
-pre-update source and tested backup together for rollback.
+pre-update source and tested backup together for isolated drills.
 
 Once the owner approves the cutover, stop the app and take a fresh backup.
 For a local install, return to the original checkout and run
@@ -118,7 +118,9 @@ rer export --output exports/before-change.rer
 ```
 
 Keep the archive private, encrypted and separate from the installation.
-Record its checksum, source revision and rer pin. For a restore drill, make
+Record its checksum, source revision and rer pin. Restore only the latest
+backup by itself, made after all erasures. Never use an older archive with
+`--journal`, even if accepted. For a restore drill, make
 a separate empty checkout at the recorded revision. Use local-only setup
 answers for the drill. Stage a mode-0600 copy of the archive under its
 `exports/` and run:
@@ -133,10 +135,8 @@ rer dev
 Check records, attachments and owner access. Sessions and credentials stay
 outside the archive. Before a real cutover, confirm how staff will receive
 fresh invites and which provider connections and agent grants require
-renewed approval. Keep private settings separately. If recovering an older
-archive, follow the seed's erasure policy and use a later erasure journal
-with `--journal` when available. Keep the live installation intact during
-the drill.
+renewed approval. Keep private settings separately. Keep the live installation
+intact during the drill.
 
 Plain `rer export` backs up the local copy. For a hosted install, use the
 seed's documented hosted backup and restore for the correct environment.
@@ -151,7 +151,10 @@ on a hosted backup. A database-only dump leaves object storage behind.
 
 To back up, restore, update or mend an installation, follow
 [Keep Mango running](OPERATIONS.md#keep-mango-running). It gives the steps in
-order and replaces the general ones above.
+order and replaces the general ones above. Restore only the latest backup
+by itself after confirming it includes all erasures. Never add `--journal`.
+If the latest backup is missing, bad or uncertain, stay isolated and ask
+the maintainer for help. Roll back code on the same current stores.
 
 For hosted upgrades and every hosted mutation, retry or restore, follow
 [Hosted Worker recovery](OPERATIONS.md#hosted-worker-recovery) first.

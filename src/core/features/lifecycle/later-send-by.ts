@@ -54,6 +54,6 @@ export async function allowLaterSendBy(platform: Platform, input: LaterSendBy) {
   const before = await db.prepare(`SELECT json_extract(detail_json,'$.copies') copies FROM lifecycle_audit_entries
     WHERE operation_key=? AND entity_id=? AND json_extract(detail_json,'$.stepId')=? AND json_extract(detail_json,'$.to')=?`)
     .bind(key, input.revisionId, input.stepId, input.sendBy).first<{ copies: number }>();
-  return before ? { kind: 'allowed' as const, copies: before.copies } 
+  return before ? { kind: 'allowed' as const, copies: before.copies }
     : { kind: 'conflict' as const, detail: 'Nothing was changed. No copy of this letter waits any more that this time could still reach. Reload the page to see who got it.' };
 }

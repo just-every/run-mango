@@ -1020,7 +1020,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "99361c8eccb162a7ce6cbb240598a4e65d0c687469da60a8d8a30b8f781bd1a6",
+      "sha256": "09ca1f47fbbf80ff9a73feb58972435828ff0bbd6316ea350520d1c365f08cd1",
       "executable": false
     },
     "base-copies.json": {
@@ -1032,7 +1032,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7e1a42dbbea018d62668cb57bde8350a16ec846a12c692bf4a0f533659d84791",
+      "sha256": "22cc0fdde20870be1754204e41b40777da3792dbcd1cb1fd7a45d29fef5bb5f8",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1084,7 +1084,7 @@
       "executable": false
     },
     "docs/backup-and-export.md": {
-      "sha256": "c10a99a0d0f233be372e3d01e2616959fe6a092595278607558a9e2867bec669",
+      "sha256": "5213af71c98ff53056925f7f1a1e71f4ea1d45f257623bd69b5a9b967e6b2aab",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "290050906e2990f86eb80aa6d0c0911847200a5abf45ed5633768239e89de82b",
+      "sha256": "8279162070113a0a7a5c1eabd8bd005a143e979234b2345b103abf0c7e7bfbbd",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -6524,7 +6524,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/later-send-by.ts": {
-      "sha256": "907073e0bb9bda138c962e02e340d5930ff8601cb295adbf4eadbde4fd305189",
+      "sha256": "a439d6ecf49fab00edc166cbea7904794232ac03072fae0d4d6da52b92024148",
       "executable": false
     },
     "src/core/features/lifecycle/link-checks.ts": {
@@ -12736,7 +12736,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "5680d23a2d359dc45b69178ba01cd5902e93912eb7e410adc143c561dac45a95",
+      "sha256": "0f3afa38642733913b337baa39dba5e2b3343834357d7a633543a1b043c87476",
       "executable": false
     },
     "vite.config.ts": {
