@@ -14,6 +14,7 @@ export function CampaignEngagement({campaignId,revisionId,emailBody}:{campaignId
   const base=`/api/campaigns/${campaignId}`,query=`revisionId=${encodeURIComponent(revisionId)}`;
   const {data,error}=useResource<Engagement>(`${base}/engagement?${query}`),[destination,setDestination]=useState('');
   if(!data)return <section className="panel"><h2>Link engagement</h2><p>{error?'Link engagement could not be loaded.':'Loading recorded clicks…'}</p></section>;
+  if(!data.counted)return <section className="panel"><h2>Link engagement</h2><p>Clicks were not counted in this letter, so nobody can say how many people clicked. To count them in the next one, turn on click tracking in its draft.</p></section>;
   let html=emailBody===undefined?'':sanitizeEmailPreview(emailBody,false,true).html;
   for(const link of data.links) {
     const title=`title="${escapeHtml(link.destinationUrl)}"`;

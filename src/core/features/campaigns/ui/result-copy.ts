@@ -27,7 +27,9 @@ export function dispositionLabel(bucket: DispositionCount) {
 /** `late` names the steps that cannot reach everybody before their send-by time. */
 export function overallResult(results:CampaignResults, steps:Step[], late:Set<string>, formatDate:(value:string)=>string) {
   const sent = results.steps.filter(step => step.state === 'Sent').length;
-  const parts = [`${sent} of ${results.steps.length} steps sent.`];
+  // A step with unclear copies has nothing left to send, so it is not counted among those still to come.
+  const finished = sent + results.steps.filter(step => step.state === 'Unclear').length;
+  const parts = [finished > sent ? `${finished} of ${results.steps.length} steps finished sending.` : `${sent} of ${results.steps.length} steps sent.`];
   for (const outcome of results.steps) {
     const step = steps.find(step => step.id === outcome.stepId);
     if (!step) continue;

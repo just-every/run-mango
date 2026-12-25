@@ -67,10 +67,10 @@ export function CampaignDetailPage() {
       {editError?<p role="alert">{editError}</p>:null}
       {data.campaign.state==='erasure-invalidated'?<section className="notice-warning" role="status"><h2>Review required after contact erasure</h2><p>This saved revision was redacted. Its historical approval no longer authorizes sending. Create and review a new draft before scheduling another campaign.</p><Link to="/app/campaigns" className="button button--secondary">Create new draft</Link></section>:null}
       {data.uncertainDeliveries?.length ? <section role="status" className="notice-warning uncertain-deliveries">
-        <h2>Uncertain · operator review required</h2>
-        <p>These messages may have been accepted. Mango will never automatically retry them. Each counts as received for the mailing limit, so these readers can get your later issues once it clears. Review receiver mail, provider message IDs, and signed events before deciding what to do.</p>
+        <h2>No clear answer from the mail service</h2>
+        <p>These copies may have arrived. You need not decide anything: Mango never sends them again, so nobody gets the letter twice. These readers get your later letters as usual. To find out more, ask the reader, or look for the address in your mail service’s own log.</p>
         <ul>{data.uncertainDeliveries.map(message => <li key={message.id}>
-          {message.destination} · {message.providerMessageId ?? 'Provider message ID unavailable'} · {message.detail}
+          {message.destination} · {message.providerMessageId ?? 'No message number was returned'} · {message.detail}
         </li>)}</ul>
       </section> : null}
       <SaveCampaignTemplate revisionId={data.revision.id} name={data.revision.name} disabled={false}/>

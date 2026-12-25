@@ -54,7 +54,7 @@ export async function proveResendCompletion({site,cookie,page,campaign,expected,
       await expect(step.locator('.step-result-state')).toHaveText(state);
       await expect(step.locator('[data-disposition]')).toHaveCount(counts.length);
       for(const bucket of counts)await expect(step.locator(`[data-disposition="${bucket.disposition}"] dd`)).toHaveText(String(bucket.count));
-      if(!completed)await expect(page.locator('.overall-result')).toContainText('0 of 1 steps sent.');
+      if(!completed)await expect(page.locator('.overall-result')).toContainText('1 of 1 steps finished sending.');
     }
     await page.screenshot({path:test.info().outputPath(`resend-completion-${stage}-${width}.png`),fullPage:true});
     await read();

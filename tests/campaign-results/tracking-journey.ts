@@ -159,6 +159,10 @@ export async function trackingJourney(page: Page, info: TestInfo, prepared: Awai
       expect((await new AxeBuilder({page}).exclude('iframe[title="Campaign click map"]').analyze()).violations).toEqual([]);
       const engagement = page.locator('section').filter({has: page.getByRole('heading', {name: 'Link engagement', exact: true})});
       await engagement.screenshot({path: info.outputPath(`tracking-map-${width}.png`)});
+      // The same letter without click tracking: no zeros that read as "nobody clicked".
+      await openPage(page, `${site.runtime.url}/app/campaigns/${disabled.campaignId}/scheduled`);
+      await expect(engagement).toContainText('Clicks were not counted in this letter');
+      await expect(engagement.getByText('Human clicks', {exact: true})).toHaveCount(0);
     }
     await attributionJourney({site, edge, commerce, cookie, campaign, links, people, destination, page, info});
     await crossChannelAttributionJourney({site, edge, commerce, destination, page, info});

@@ -30,7 +30,7 @@ The counts are kept separate. Mango never adds them into a single success figure
 
 ## Uncertain handoffs
 
-If a handoff to SendGrid or Resend times out or the response is unclear, Mango does not guess and does not retry automatically. The campaign page lists those messages under "Uncertain · operator review required" with the address, the provider message ID when there is one, and the detail. Review receiver mail, provider message IDs and signed events yourself before deciding what to do.
+If a handoff to SendGrid or Resend times out or the response is unclear, Mango does not guess and does not retry automatically. The campaign page lists those messages under "No clear answer from the mail service" with the address, the provider message ID when there is one, and the detail. You need not decide anything. To find out more, ask the reader or look for the address in your mail provider's own log.
 
 An uncertain message may have arrived, so it counts as received for the mailing limit: 24 hours, or the reader's own longer interval. After that the reader can get your later issues. The uncertain message itself is never sent again. A message still unconfirmed when provider lookups end shows as failed and stays on the same list.
 

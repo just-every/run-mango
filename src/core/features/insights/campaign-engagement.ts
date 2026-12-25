@@ -12,8 +12,8 @@ type CampaignCounts = Omit<ClickCounts, 'destination_url'>;
 export async function campaignEngagement(database: Database, campaignId: string, revisionId: string) {
   await assertCampaignReportReadable(database);
   const client = database.$client;
-  const revision = await client.prepare('SELECT id FROM campaign_revisions WHERE id=? AND campaign_id=?')
-    .bind(revisionId, campaignId).first();
+  const revision = await client.prepare('SELECT tracking_enabled tracking FROM campaign_revisions WHERE id=? AND campaign_id=?')
+    .bind(revisionId, campaignId).first<{ tracking: number }>();
   if (!revision) return null;
   const [authored, counts, campaign] = await Promise.all([
     client.prepare('SELECT id,sequence,label,destination_url FROM campaign_revision_links WHERE revision_id=? ORDER BY sequence,id')
@@ -50,6 +50,8 @@ export async function campaignEngagement(database: Database, campaignId: string,
   });
   const legacy = counts.results.find(row => row.destination_url === null);
   return { campaignId, revisionId, grouping: 'destination' as const, links,
+    // Without click tracking a 0 says nothing about the readers.
+    counted: Boolean(revision.tracking) || counts.results.length > 0,
     totalClicks: Number(campaign?.clicks ?? 0), uniqueClicks: Number(campaign?.unique_clicks ?? 0),
     automatedRequests: Number(campaign?.automated ?? 0),
     legacyUnattributedClicks: Number(legacy?.clicks ?? 0), legacyAutomatedRequests: Number(legacy?.automated ?? 0),

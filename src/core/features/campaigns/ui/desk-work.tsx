@@ -9,9 +9,9 @@ import { Envelope } from '@/core/features/site/drawings/Envelope';
 import { CampaignStatusPill } from './campaign-status-pill';
 import { deskGroup, handedOff, metaParts, type DeskGroupKey } from './desk-work-model';
 
-const groups: Record<DeskGroupKey, { title: string; empty: string; counted: boolean; more: { label: string; state: string } | null }> = {
+const groups: Record<DeskGroupKey, { title: string; empty: string; counted: boolean; more: { label: string; state?: string } | null }> = {
   waiting: { title: 'Waiting for approval', empty: 'Nothing waiting for approval.', counted: true, more: { label: 'All drafts', state: 'draft' } },
-  scheduled: { title: 'Scheduled', empty: 'Nothing scheduled.', counted: true, more: { label: 'All scheduled', state: 'scheduled' } },
+  scheduled: { title: 'Scheduled', empty: 'Nothing scheduled.', counted: true, more: { label: 'All campaigns' } }, // several states, and the list filters by one
   unclear: { title: 'Sent, some copies unclear', empty: '', counted: true, more: { label: 'All sending', state: 'dispatching' } },
   sent: { title: 'Sent', empty: 'No letter has gone out to everybody yet.', counted: false, more: { label: 'All sent', state: 'completed' } },
 };

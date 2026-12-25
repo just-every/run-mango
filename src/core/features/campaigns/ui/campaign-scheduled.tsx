@@ -76,7 +76,7 @@ export function CampaignScheduledPage() {
     <div className="scheduled-layout">
       <div className="scheduled-layout__main">
         {data.late?.map(letter => <LateCopies key={letter.stepId} letter={letter} reload={reload} />)}
-        {data.scheduler ? <SchedulerReadiness scheduler={data.scheduler} expired={data.steps.length>0 && data.steps.every(step=>Date.parse(step.dispatchUntil ?? step.sendByAt)<=Math.max(now,Date.parse(results.asOf)))} /> : null}
+        {data.scheduler ? <SchedulerReadiness scheduler={data.scheduler} expired={results.steps.some(step=>!['Sent','Unclear','Completed'].includes(step.state)) && data.steps.every(step=>Date.parse(step.dispatchUntil ?? step.sendByAt)<=Math.max(now,Date.parse(results.asOf)))} /> : null}
         <CampaignSendControls campaignId={id} state={data.campaign.state} inFlow={Boolean(flow)}
           operatorPaused={data.campaign.state === 'paused' && results.steps.some(step => step.pauses?.some(pause => pause.reason === 'operator-pause' && pause.resumedAt === null))}
           reload={reload} />
