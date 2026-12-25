@@ -2215,6 +2215,10 @@ still spans campaigns. Its filters never change the issue’s scope.
   recipients. Never add them to the issue totals. The frozen decision
   counts handoff evidence available by the cutoff. Late signed facts
   can change a group’s recorded acceptance without changing the winner.
+- Read `cannot_say` first. It names each count that stays 0 because nobody
+  measured it: arrivals and bounces with Run Edit Run's mail, and clicks when
+  the issue went out without counting them. Tell the owner that these are
+  unknown, never that nothing bounced or nobody clicked.
 - Compare `delivered`, `bounced` and `unresolved` with `unique_clickers`
   and the human clicks by link position. `unsubscribes` counts message-linked
   opt-outs. A reader can click and unsubscribe. Late evidence can change
@@ -2677,7 +2681,8 @@ evidence. Never reapprove, replay or recreate that send.
    If the review’s `advisories` say no reader has a value for a token,
    everybody would read its fallback.
    - Include `tracking_enabled: true` with content to propose tracking link
-     clicks. New issues default to off. Omitting it preserves an edit's saved
+     clicks. New issues default to off, and a sent issue cannot be counted
+     later. Ask the owner before the first one. Omitting it preserves an edit's saved
      choice. Check the returned value in the draft and review.
    - Pass the chosen `audience_id`. For a segment you or another agent made,
      also pass the `segment_revision` you inspected with `mango.segments.preview`.

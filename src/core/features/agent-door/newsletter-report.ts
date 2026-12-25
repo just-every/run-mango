@@ -8,6 +8,7 @@ import { lateWork } from './issue-late.ts'
 import { issueBounces } from './issue-bounces.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
+import { companyMailRelay } from '@/core/features/company-mail/connection'
 import { listGrowth, listGrowthBetween } from '@/core/features/insights/list-growth'
 import { optInWindow } from './confirmed-opt-ins.ts'
 import type { NewsletterDesk } from './newsletter-desk.ts'
@@ -61,6 +62,14 @@ async function listStanding(work: NewsletterDesk, args: Record<string, unknown>)
   }
 }
 
+/** Which zeros mean "not measured", so nobody tells the owner that nothing bounced or nobody clicked. */
+const cannotSay = (work: NewsletterDesk, clicks: string) => [
+  ...(companyMailRelay(work.services.lifecycleRuntime.platform.config)
+    ? ['Run Edit Run’s mail does not report what reached an inbox. delivered and bounced stay 0 whatever happens. accepted says that the mail service took the copy.'] : []),
+  ...(clicks === 'tracking_off'
+    ? ['Clicks were not counted in this letter, so 0 does not mean that nobody clicked. A sent letter cannot be changed. For the next one ask the owner, then save the draft with tracking_enabled true.'] : []),
+]
+
 /** The newest issues with their state and, once sent, the provider's counts. */
 async function issues(work: NewsletterDesk, agentId: string, limit: number, offset: number, campaignId?: string) {
   const [collection, performance] = await Promise.all([
@@ -95,6 +104,7 @@ async function issues(work: NewsletterDesk, agentId: string, limit: number, offs
         ...coverage(result), recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks,
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }),
         ...detail,
+        ...(campaignId ? { cannot_say: cannotSay(work, coverage(result).click_coverage) } : {}),
         ...(bounces?.length ? { bounces_by_domain: bounces } : {}),
         // Addresses stay with the owner. This page names each affected reader to signed-in staff.
         ...(detail && (detail.handoff_unknown || detail.outcome_unconfirmed) ? { uncertain_readers_url: work.issueUrl(campaign.id) } : {}),
@@ -116,6 +126,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
       + 'failure_reasons and skip_reasons count why. Each issue’s still_open says what is left and when to look again (look_again_at). When that is null, stop reading: nothing more is due. still_open.send_by_too_early says that waiting copies cannot all leave in time, how many would miss it, and how to ask for more time. bounces_by_domain says at which mail domains copies bounced and why. '
       + 'revision_history shows retained email revisions including older attempts and outcomes. Pass history_only with campaign_id for just these counts. Page with before_version from next_before_version until null. '
       + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
+      + 'With campaign_id, results.cannot_say names each 0 that was never measured. Say those to the owner as unknown. '
       + 'signup_cohorts groups confirmed readers and subsequent human clickers by signup source, list and confirmation evidence across all issues. Pass a row’s non-null audience_id to mango.audiences.list for an eligibility preview or mango.issues.draft for just that cohort through the reported cutoff. '
       + 'Pass imported_only for emails an earlier tool sent before a move, with that tool’s own figures; add search until one email matches to read its message. '
       + 'Counts only: no subscriber address or name is returned. Opens are an estimate and only appear when the owner turned open tracking on.',
