@@ -12,7 +12,7 @@ When you move your newsletter from Mailchimp, the first letter now reaches every
 - **What an agent hears.** It can propose the send-by time with `send_by`. The setup status names the owner’s switch for mail to customers, says when Mango has not asked for it yet, and asks for the company’s website. The report names a sender check that ended. A reader who joined after the approval is told apart from one Mango left out for an unknown reason.
 - **Guides.** [Move from Mailchimp](docs/moving-in.md#move-from-mailchimp) now covers archived contacts, people who come back through the old form, [what needs a person](docs/moving-in.md#what-needs-a-person) and [the way back](docs/moving-in.md#mailchimp-go-back). [Reach everybody before the deadline](docs/approval-and-sending.md#reach-everybody-before-the-deadline) says what the check cannot see.
 
-What to do before and after the update is in `agentUpdateInstructions` of RELEASE.json. The way back is [Recovery for v0.5.51](OPERATIONS.md#recovery-for-v0551).
+What to do before and after the update is in `agentUpdateInstructions` of RELEASE.json. The way back is [Return to v0.5.50](OPERATIONS.md#return-to-v0550).
 
 ## 0.5.50 — 2026-12-24
 

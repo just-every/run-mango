@@ -78,10 +78,10 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.51
+## Combined read checks on 0.5.52
 
-Use adjacent released .50 (`3126c0e71278ef04b62c752274dab175375ca6d1`)
-for undo. Follow [recovery for v0.5.51](OPERATIONS.md#recovery-for-v0551).
+Use adjacent released .51 (`173999ee6c324cf11493ab1fd47dcf62f533b502`)
+for undo. Follow [recovery for v0.5.52](OPERATIONS.md#recovery-for-v0552).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
 migration ledgers through 0146 unchanged. This version adds none.
@@ -211,7 +211,7 @@ revoked credential, agent or consent, and a refusal where the policy in force
 forbids the act. For an email issue also require that a late yes sends nothing
 when the issue was edited, its send window closed or a reader left meanwhile.
 The Node test below moves the clock on the built Worker, so nothing waits.
-Released .50 keeps these requests. The
+Released .51 keeps these requests. The
 [return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543)
 was the drill for the version that added them.
 
@@ -236,7 +236,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Released .50 has customer flows. The
+Switch on calls no day near it clear. Released .51 has customer flows. The
 [return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
 was the drill for the version that added them.
 
@@ -398,7 +398,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0551) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0552) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie
