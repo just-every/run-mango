@@ -13,7 +13,7 @@ export async function ownerTurnsMailOn() {
   const edge = await providerEdge({ companyMail: true }), relay = edge.company!
   let site
   try {
-    site = await agentInstallation(edge, eventSigner(), { provider: 'rer' })
+    site = await agentInstallation(edge, eventSigner(), { provider: 'rer', handoffsPerMinute: 10 })
     await site.api('/api/settings/sender', 'PUT', sender)
     const confirmed = new Date(Date.now() - 30 * 86400000).toISOString()
     const { fingerprint } = await site.api('/api/audience/import-preview', 'POST', { consent: consentEvidence, files: [{ name: 'readers.csv', preset: 'csv-subscribed',
@@ -42,6 +42,8 @@ export async function ownerTurnsMailOn() {
     expect(refused.result?.structuredContent?.scheduled).not.toBe(true)
     await site.scheduled({ cron: '* * * * *' })
     expect(relay.requests).toEqual([])
+    // The status names the same switch, so an agent hears of it before the first draft.
+    expect((await site.tool('mango.setup.status', {}, 'setup:read')).mail).toMatchObject({ newsletters: 'confirmed_readers_only', missing: [{ needs: 'mail_to_customers', stops: ['newsletters'] }] })
 
     // The owner turns it on. Mango reads that within five minutes, and the request is gone from both answers.
     relay.outside = 'on'
@@ -78,6 +80,24 @@ export async function ownerTurnsMailOn() {
     expect(relay.requests.filter(request => request.status !== 429)).toHaveLength(2)
     const newsletterMail = { route: 'outside', body: { listUnsubscribe: expect.stringMatching(/^<https?:\/\/[^<>\s]+\/unsubscribe\/one-click\/[^<>\s]+>$/), listUnsubscribePost: true } }
     expect(relay.mail).toMatchObject([newsletterMail, newsletterMail])
+
+    // Thirty more readers come in, and nobody at Run Edit Run was asked about them yet. At ten letters a minute two minutes are too short:
+    // approval stops and names a send-by time, and only the agent's next save changes the owner's.
+    const { fingerprint: more } = await site.api('/api/audience/import-preview', 'POST', { consent: consentEvidence, files: [{ name: 'more.csv', preset: 'csv-subscribed',
+      csv: ['email,OPTIN_TIME,CONFIRM_TIME', ...Array.from({ length: 30 }, (_, n) => `reader${n}@example.test,${confirmed},${confirmed}`)].join('\n') }] })
+    ;({ job } = await site.api('/api/audience/imports', 'POST', { fingerprint: more }))
+    while (['queued', 'applying'].includes(job.state)) ({ job } = await site.api(`/api/audience/imports/${job.id}/resume`, 'POST', {}))
+    const opens = Date.now() + 3600000, summer = { subject: 'Summer harvest', preheader: 'At the market', body_html: '<p>Plums this week.</p>', send_at: sendTime(opens) }
+    const write = (args: object) => site.tool('mango.issues.draft', { ...summer, ...args, ...fresh() }, 'campaigns:write')
+    const short = await write({ audience_id: 'newsletter', send_by: sendTime(opens + 120000) }), { sending_time } = short
+    expect(short).toMatchObject({ ready_to_schedule: false, local_schedule: { send_by: sendTime(opens + 120000) }, blockers: [{ check: 'company-mail.pace', next_step: expect.stringContaining(sending_time.feasible_send_by) }] })
+    expect(sending_time.confirmed_subscribers + sending_time.outside_people + sending_time.not_known_yet).toBe(short.eligible_recipients)
+    const { campaign_id } = short, long = await write({ campaign_id, send_by: sending_time.feasible_send_by })
+    expect(long).toMatchObject({ ready_to_schedule: true, blockers: [], local_schedule: { send_by: sending_time.feasible_send_by } })
+    // The chosen time outlives a later edit that does not name it, and is never replaced in silence.
+    expect(await write({ campaign_id, subject: 'Late summer harvest' })).toMatchObject({ local_schedule: { send_by: sending_time.feasible_send_by } })
+    const late = await site.call('mango.issues.draft', { ...summer, campaign_id, send_at: sendTime(opens + 30 * 86400000), ...fresh() }, 'campaigns:write')
+    expect(JSON.stringify(late)).toContain('has a send-by time of its own')
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }
 }

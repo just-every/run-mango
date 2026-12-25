@@ -8,6 +8,8 @@ import { ReusableBlockError } from '@/core/features/campaigns/reusable-block-mod
 import { EmailTooLargeError } from '@/core/features/campaigns/email-size'
 import { MobileEmailError } from '@/core/features/campaigns/email-mobile'
 import { UnsettledEmailBodyError } from '@/core/features/campaigns/authoring-content'
+import { defaultSendByLocalTime, localDateAtTime, localScheduleTime } from '@/core/features/lifecycle/schedule'
+import { productConfig } from '@/ext/config'
 import type { NewsletterDesk } from './newsletter-desk.ts'
 import { signupAudienceId, signupCohortInput, signupRules, signupSelection } from './signup-audience.ts'
 import { handoverInput } from './segment-handover'
@@ -25,10 +27,11 @@ const fields: Record<string, string> = { name: 'name', emailSubject: 'subject', 
 
 function composition(args: Record<string, unknown>, agentName: string, timeZone: string, audience: Pick<DraftComposition, 'inclusionRuleJson' | 'exclusionRulesJson' | 'messageCategory'>): DraftComposition {
   let content = {}
+  if (args.send_by !== undefined && args.send_at === undefined) throw refused('send_by', 'Pass send_at along with send_by.')
   const partialEdit = typeof args.campaign_id === 'string' && args.subject === undefined && args.body_html === undefined
   if (partialEdit && (audience.inclusionRuleJson || args.subject_test !== undefined)) {
     if (audience.inclusionRuleJson && args.subject_test !== undefined) throw refused('subject_test', 'Change the test separately from an audience-only edit or pass subject and body_html.')
-    const extra = ['name', 'preheader', 'send_at', 'why_this_time', 'tracking_enabled'].find(field => Object.hasOwn(args, field))
+    const extra = ['name', 'preheader', 'send_at', 'send_by', 'why_this_time', 'tracking_enabled'].find(field => Object.hasOwn(args, field))
     if (extra) throw refused(extra, 'Pass subject and body_html to edit the issue content or proposed time.')
   } else {
     if (typeof args.subject !== 'string') throw refused('subject', 'Pass a subject to create or edit issue content.')
@@ -39,7 +42,7 @@ function composition(args: Record<string, unknown>, agentName: string, timeZone:
       emailSubject: args.subject, emailBody: args.body_html,
       ...(typeof args.preheader === 'string' ? { preheader: args.preheader } : {}),
       ...(typeof args.send_at === 'string' ? { steps: [{ channel: 'email', scheduleMode: 'fixed', timezone: timeZone,
-        localScheduledAt: args.send_at, whyThisTime: typeof args.why_this_time === 'string' ? args.why_this_time : `Proposed by ${agentName}.` }] } : {}),
+        localScheduledAt: args.send_at, ...(typeof args.send_by === 'string' ? { localSendByAt: args.send_by } : {}), whyThisTime: typeof args.why_this_time === 'string' ? args.why_this_time : `Proposed by ${agentName}.` }] } : {}),
     }
   }
   const test = args.subject_test === undefined ? {} : { subjectTest: args.subject_test }
@@ -47,7 +50,21 @@ function composition(args: Record<string, unknown>, agentName: string, timeZone:
   if (parsed.success) return parsed.data
   const issue = parsed.error.issues[0]!
   const field = String(issue.path[0])
+  // The time itself is checked first, so a step refused as a whole is a deadline that comes too early.
+  if (field === 'steps' && args.send_by !== undefined && (issue.path.length === 2 || issue.path.at(-1) === 'localSendByAt')) throw refused('send_by', issue.message)
   throw refused(Object.hasOwn(fields, field) ? fields[field]! : 'send_at', issue.message)
+}
+
+type SavedStep = { channel: string; scheduledAt: Date; sendByAt: Date; timezone: string }
+/** A new send time without a send_by keeps the deadline that somebody chose for this draft. The usual one moves with the day. */
+function keepDeadline(draft: DraftComposition, saved: SavedStep[]) {
+  const [step] = draft.steps ?? [], [before] = saved
+  if (!step || saved.length !== 1 || before!.channel !== 'email') return
+  const usual = localDateAtTime(before!.scheduledAt, before!.timezone, productConfig.defaultSendByLocalTime ?? defaultSendByLocalTime)
+  if (localScheduleTime(before!.sendByAt, before!.timezone) === usual) return
+  if (before!.sendByAt.getTime() <= Date.parse(step.scheduledAt)) throw refused('send_by',
+    `This draft has a send-by time of its own, ${localScheduleTime(before!.sendByAt, before!.timezone)} (${before!.timezone}), which is not after the new send_at. Ask the owner how long the issue may go out and pass send_by.`)
+  step.sendByAt = before!.sendByAt.toISOString()
 }
 
 /** The body refusals the review page's save names (CAMP-022), named here as the body_html argument. */
@@ -99,6 +116,8 @@ export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
         name: { type: 'string', maxLength: 160, description: 'The name on the owner\'s desk; the subject when left out.' },
         preheader: { type: 'string', maxLength: 250, description: 'The preview line inboxes show after the subject.' },
         send_at: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', description: `A proposed send time, YYYY-MM-DDTHH:MM in the newsletter's time zone (${timeZone}). The answer repeats it with its zone and UTC instant. Saving the time does not schedule a send.` },
+        send_by: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$', description: 'The proposed latest time for the last copy, in the same form and zone as send_at, and only along with it. Whoever still waits then gets no letter. '
+          + 'Left out, a new draft stops at the end of the send day, and an existing draft keeps a send-by time chosen for it. sending_time in the answer names one that is long enough. Agree a later time with the owner.' },
         why_this_time: { type: 'string', minLength: 1, maxLength: 1000, description: 'Why this send time, shown to the owner beside it.' },
         campaign_id: { type: 'string', minLength: 1, maxLength: 200, description: 'A draft to replace the content of, from an earlier mango.issues.draft or mango.newsletter.report.' },
         signup_cohort: signupCohortInput,
@@ -122,6 +141,7 @@ export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
       const items = typeof args.subject === 'string' ? [`Draft newsletter issue: ${args.subject}`] : []
       // An approval binds this summary, so a pending proposal cannot be read in a zone chosen later.
       if (typeof args.send_at === 'string') items.push(`Proposed for ${args.send_at} ${timeZone}`)
+      if (typeof args.send_by === 'string') items.push(`Nothing more leaves after ${args.send_by} ${timeZone}`)
       if (args.subject_test !== undefined) items.push(args.subject_test === null ? 'Remove the subject-line test' : 'Save a proposed subject-line test')
       if (!items.length) items.push('Select a newsletter audience for an existing draft')
       if (typeof args.campaign_id === 'string') {
@@ -152,6 +172,7 @@ export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
       if (typeof args.campaign_id === 'string') {
         const editable = await work.services.campaignService.campaignDetail(args.campaign_id, true)
         if (!editable?.revision || editable.revision.state !== 'draft') throw refused('campaign_id', 'No editable draft matches this campaign_id. Check its history with the owner.')
+        if (args.send_by === undefined) keepDeadline(draft, editable.steps)
         const personSavedAt = await lastPersonSave(ctx, args.campaign_id, editable.revision.updatedAt.getTime())
         if (await askedBefore(ctx, personSavedAt))
           throw refused('campaign_id', 'Somebody edited this draft after you asked, so nothing was replaced. Read it with mango.issues.review and ask again.')
