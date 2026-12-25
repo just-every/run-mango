@@ -51,6 +51,9 @@ function outcome(row: Step, joined: number | null, pause: Pause | null) {
     ? { outcome: 'not_for_this_reader', at: null, says: 'The reader had no confirmed subscription when this issue went out.' }
     : pause && pause.set_at <= row.chosen_at && pause.until > row.scheduled_at
       ? { outcome: 'not_for_this_reader', at: null, says: 'The reader had paused all mail when this issue went out.' }
+    // Between the approval and the send time the list is already fixed.
+    : joined !== null && joined > row.chosen_at
+      ? { outcome: 'not_for_this_reader', at: null, says: 'The reader joined after this issue was approved, and an approval fixes the list of readers. They get the next one.' }
     : { outcome: 'not_for_this_reader', at: null, says: 'This reader was not among the recipients when the issue was approved. Mango did not record why.' }
   if (row.complained_at) return { outcome: 'marked_as_spam', at: iso(row.complained_at), says: 'It arrived and was marked as spam. Mango counts that as the reader’s own stop.' }
   if (row.bounced_at || row.disposition === 'bounced') return { outcome: 'bounced', at: iso(row.bounced_at), says: 'The reader’s mail provider returned it.' }
