@@ -29,7 +29,7 @@ const scheduleAnswer = ({ state, lastTickAt, outcome }: SchedulerObservation) =>
       : outcome === 'failed' ? `The minute job ran at ${lastTickAt} and failed. Letters that are due may be waiting. The Worker’s log has the cause.`
         : outcome?.startsWith('blocked') ? `The minute job ran at ${lastTickAt} and held all sending (${outcome}).`
           : `The minute job runs. It last started at ${lastTickAt}.`,
-  next: state === 'observed' && (outcome === 'completed' || outcome === 'running') ? null : 'Follow “It stopped working” in OPERATIONS.md.' })
+  next: state === 'observed' && (outcome === 'completed' || outcome === 'running') ? null : 'Tell the owner now, and whoever put Mango online. They follow “It stopped working” in OPERATIONS.md, in the source of this Mango.' })
 
 export const setupStatus = (mail: (senderSaved: boolean) => Promise<MailReadiness>, zone: ReturnType<typeof zoneAnswer>,
   closed: () => ReturnType<typeof heldLandingPages>, form: () => ReturnType<typeof websiteForm>, links: () => ReturnType<typeof newsletterLinks>) => defineTool({
