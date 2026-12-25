@@ -24,8 +24,8 @@ export function dispositionLabel(bucket: DispositionCount) {
   if (bucket.disposition === 'skipped') return `Skipped — ${bucket.reason ? reasons[bucket.reason] ?? bucket.reason.replaceAll('-', ' ') : 'reason not recorded'}`;
   return ({queued:'Queued','handed-off':'Handed off',accepted:'Accepted',delivered:'Delivered',bounced:'Bounced',failed:'Failed','handoff-unknown':'No clear answer from the mail service'} as Record<string,string>)[bucket.disposition] ?? bucket.disposition;
 }
-/** `late` names the steps that cannot reach everybody before their send-by time. */
-export function overallResult(results:CampaignResults, steps:Step[], late:Set<string>, formatDate:(value:string)=>string) {
+/** `late` names the steps that cannot reach everybody before their send-by time, `stopped` says that the minute job stands still. */
+export function overallResult(results:CampaignResults, steps:Step[], late:Set<string>, stopped:boolean, formatDate:(value:string)=>string) {
   const sent = results.steps.filter(step => step.state === 'Sent').length;
   // A step with unclear copies has nothing left to send, so it is not counted among those still to come.
   const finished = sent + results.steps.filter(step => step.state === 'Unclear').length;
@@ -39,7 +39,7 @@ export function overallResult(results:CampaignResults, steps:Step[], late:Set<st
     } else {
       const expired = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && lateReasons.includes(row.reason ?? '')).reduce((sum,row) => sum + row.count,0);
       if (expired) parts.push(`Step ${step.sequence} left ${expired} ${expired === 1 ? 'message' : 'messages'} unsent when its send window closed (${formatDate(step.dispatchUntil ?? step.sendByAt)}).`);
-      if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Unclear' ? `has finished sending, with ${outcome.unclearCount} unclear` : outcome.state === 'Completed' ? 'completed without a provider handoff' : goesOnByItself(outcome) ? `waits for the sending limit and goes on by itself${late.has(step.id) ? ', but not everybody can get it in time' : '. You need not do anything'}` : `is ${outcome.state.toLowerCase()}`}.`);
+      if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Unclear' ? `has finished sending, with ${outcome.unclearCount} unclear` : outcome.state === 'Completed' ? 'completed without a provider handoff' : goesOnByItself(outcome) ? stopped ? 'waits, because Mango has stopped looking for letters to send' : `waits for the sending limit and goes on by itself${late.has(step.id) ? ', but not everybody can get it in time' : '. You need not do anything'}` : `is ${outcome.state.toLowerCase()}`}.`);
     }
   }
   return parts.join(' ');

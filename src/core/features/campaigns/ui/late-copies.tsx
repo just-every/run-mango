@@ -19,7 +19,7 @@ export function LateCopies({ letter, reload }: { letter: LateLetter; reload: () 
     finally { setBusy(false); }
   };
   return <section className="panel notice-warning" aria-label="Copies that cannot leave in time">
-    <h2>{later ? 'Not everybody can get this letter in time' : 'The send-by time passed'}</h2>
+    <h2>{later ? letter.wouldMiss ? 'Not everybody can get this letter in time' : 'Not everybody may get this letter in time' : 'The send-by time passed'}</h2>
     <p>{letter.says}</p>
     {!later ? <p>Mango adds them to the readers who never got this letter, below. To write to them, save them as a segment there.</p>
       : can('campaign.approve') ? <>

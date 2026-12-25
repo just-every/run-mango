@@ -157,6 +157,7 @@ export async function standstillIsHeard() {
       await site.advance(Date.parse(step.dispatchUntil ?? step.sendByAt) - site.now() - before)
     }
 
+    await tick()
     // The owner allows this letter and later ones. That is no yes to a letter that arrives later than it said.
     await site.policy([{ id: 'all', class: '*', do: 'autonomous' }], { silentOnSends: true })
     const first = await letter('Quinces')
@@ -164,6 +165,11 @@ export async function standstillIsHeard() {
     expect((await report(first.campaign_id)).still_open.send_by_too_early).toBeUndefined()
     await sendUntil('Quinces', 1)
     expect(notices()).toEqual([])
+    // Everybody could still be reached, but nobody knows when the job runs again. More time is offered now.
+    await standStill(first.campaign_id, 20 * minute)
+    const { late: [early] } = await page(first.campaign_id)
+    expect(early).toMatchObject({ waiting: 6, wouldMiss: 0 })
+    expect(Date.parse(early.later.at) - Date.parse(early.sendBy)).toBeGreaterThan(2 * 86400000)
     // Three and a half minutes are left, enough for four of the six who wait. Whoever looks hears it while nothing runs.
     await standStill(first.campaign_id, 3.5 * minute)
     const { still_open } = await report(first.campaign_id)
@@ -232,6 +238,18 @@ export async function standstillIsHeard() {
     expect(done.results.expired_unsent).toBeFalsy()
     const { entries } = await site.api('/api/activity?action=later-send-by-allowed')
     expect(entries.map(entry => entry.actorType)).toEqual(['operator', 'agent'])
+
+    // The mail service takes letters and its answers get lost. After the second in a row the others wait, so they still get theirs.
+    await site.advance(2 * 86400000)
+    for (const name of readers) relay.lose.set(`${name}@example.test`, 1)
+    const third = await letter('Figs')
+    await sendUntil('Figs', 2)
+    for (let round = 0; round < 3; round++) { await site.advance(61000); await tick() }
+    expect(await report(third.campaign_id)).toMatchObject({ still_open: { copies_waiting: 4 }, results: { handoff_unknown: 2 } })
+    relay.lose.clear()
+    await site.advance(5 * minute)
+    await sendUntil('Figs', 6)
+    expect(got('Figs')).toEqual(readers.filter(name => name !== gone))
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }
 }

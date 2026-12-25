@@ -2187,7 +2187,9 @@ still spans campaigns. Its filters never change the issue’s scope.
     mail service takes fewer letters than expected. It gives `copies_waiting`,
     `would_miss`, `send_by` and `feasible_send_by` in UTC. Act on it at once,
     see [Ask for more time](#ask-for-more-time). Without a new yes nothing
-    leaves after `send_by`.
+    leaves after `send_by`. With `would_miss` 0 everybody could still be
+    reached, but the minute job has stopped and nobody knows for how long. It
+    then offers two days more, so ask the owner while there is time.
   - `minute_job_last_ran` appears when copies wait and Mango’s minute job
     stands still, also while there is still time for everybody. Tell the owner
     then, and whoever put Mango online.

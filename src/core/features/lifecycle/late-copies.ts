@@ -3,15 +3,18 @@ import { companyMailRelay } from '@/core/features/company-mail/connection';
 import type { Platform } from '@/core/shared/platform';
 import { flowMessage } from './flow-revisions';
 import { marketingFrequencyWindowMs } from './policies';
+import { schedulerObservation } from './scheduler-observation';
 import { allowedPerMinute, enoughUntil, handoffsPerMinute, localWords, missedWords } from './send-window';
 
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
+/** The minute job can miss a few runs and catch up. After this long it counts as stopped. */
+const stoppedAfter = 15 * minute;
 
 /** A waiting copy that a later send-by time can still reach. A subject test's sample keeps the end of its test. */
 export const extendableCopy = `r.channel='email' AND r.transport_disposition='queued' AND r.handoff_started_at IS NULL
   AND r.provider_message_id IS NULL AND r.subject_test_variant IS NULL`;
 
-/** One letter with waiting copies that cannot all leave before their send-by time. */
+/** One letter with waiting copies that cannot all leave before their send-by time, or may not because the minute job has stopped: then wouldMiss is 0. */
 export type LateLetter = {
   campaignId: string; revisionId: string; stepId: string; name: string; timeZone: string;
   waiting: number; wouldMiss: number; sendBy: string;
@@ -63,8 +66,8 @@ export async function nextLetter(db: D1Database, step: string, sendBy: number) {
     + 'Whoever gets this letter that late is left out of the other one for good.' : null;
 }
 
-/** Every letter that cannot reach everybody before its send-by time, read from the queue itself. So it also holds while
- * the minute job stands still: it takes the job to run again right now. */
+/** Every letter that cannot reach everybody before its send-by time, read from the queue itself, as if the minute job ran
+ * again right now. While that job has stopped, also every letter whose time is less than two days away. */
 export async function lateLetters(platform: Pick<Platform, 'config' | 'database'>, now = Date.now()): Promise<LateLetter[]> {
   const db = platform.database.$client;
   // Readers who left meanwhile get no copy, so they miss nothing. Letters share the pace, so all of them count.
@@ -89,21 +92,28 @@ export async function lateLetters(platform: Pick<Platform, 'config' | 'database'
   }
   const open = results.filter(group => group.until > now), inTime = leave(open, room, now, true);
   const missed = (step: string) => results.filter(group => group.step === step && group.until <= now).reduce((sum, group) => sum + group.copies, 0) + (inTime.get(step)?.missed ?? 0);
-  const late = [...new Set(results.map(group => group.step))].filter(step => missed(step));
+  // Nobody knows when a job that has stopped runs again. Copies that are due then need more time early, while somebody can still allow it.
+  const { state, lastTickAt } = await schedulerObservation(db).read(new Date(now)), last = Date.parse(lastTickAt ?? '');
+  const stopped = state === 'overdue' && now - last > stoppedAfter, spare = stopped ? 2 * day : 0;
+  const atRisk = (step: string) => stopped && open.some(group => group.step === step && group.due <= now)
+    && Math.min(...open.filter(group => group.step === step).map(group => group.until)) - inTime.get(step)!.last < spare;
+  const late = [...new Set(results.map(group => group.step))].filter(step => missed(step) || atRisk(step));
   if (!late.length) return [];
   const everybody = leave(open, room, now, false);
   return Promise.all(late.map(async step => {
     const copies = results.filter(group => group.step === step), { campaign, revision, name, zone, deadline } = copies[0]!, reachable = copies.filter(group => group.until > now);
     const waiting = copies.reduce((sum, group) => sum + group.copies, 0), wouldMiss = missed(step);
     // A reader in a later time zone can have a later time of their own, so one group's time can have passed while the others still wait.
-    const helps = Boolean(reachable.length && inTime.get(step)?.missed);
+    const tooEarly = Boolean(inTime.get(step)?.missed), helps = tooEarly || atRisk(step);
     const sendBy = Math.min(...copies.filter(group => (group.until > now) === helps).map(group => group.until));
-    const enough = helps ? enoughUntil(Math.max(everybody.get(step)!.last, sendBy)).getTime() : null;
+    const enough = helps ? enoughUntil(Math.max(everybody.get(step)!.last, sendBy) + spare).getTime() : null;
     const later = enough === null ? null : { at: new Date(enough).toISOString(), words: localWords(enough, zone) };
     const next = enough === null ? null : await nextLetter(db, step, enough);
     return { campaignId: campaign, revisionId: revision, stepId: step, name, timeZone: zone, waiting, wouldMiss, deadline,
       sendBy: new Date(sendBy).toISOString(), later,
       says: later === null ? `The send-by time ${localWords(sendBy, zone)} passed while ${wouldMiss} of ${waiting} waiting ${waiting === 1 ? 'copy' : 'copies'} had not left. Mango does not send ${wouldMiss === 1 ? 'it' : 'them'} any more.`
+        : !tooEarly ? `Mango has not looked for letters to send since ${localWords(last, zone)}, and ${waiting} ${waiting === 1 ? 'copy waits' : 'copies wait'}. If it does not run again well before the send-by time ${localWords(sendBy, zone)}, not everybody gets this letter. ${missedWords} `
+          + `A send-by time of ${later.words} gives two days more.${next ? ` ${next}` : ''}`
         : `${wouldMiss} of ${waiting} waiting ${waiting === 1 ? 'copy' : 'copies'} cannot leave before the send-by time ${localWords(sendBy, zone)}, even if sending goes on from now. ${missedWords} `
           + `A send-by time of ${later.words} leaves enough time for ${reachable.length === copies.length ? 'everybody' : 'everybody whose time has not passed'}.${next ? ` ${next}` : ''}` };
   }));
