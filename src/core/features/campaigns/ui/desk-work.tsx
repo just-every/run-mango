@@ -51,7 +51,7 @@ function DeskGroup({ group, campaigns }: { group: DeskGroupKey; campaigns: Campa
   return <section className="panel desk-group" aria-labelledby={`desk-${group}-title`}>
     <div className="section-heading">
       <h2><span id={`desk-${group}-title`}>{title}</span>{counted && total > 0 ? <span className="desk-group__count"> · {total}</span> : null}</h2>
-      {link ? <Link className="text-link" to="/app/campaigns" search={{ state: more.state }}>{more.label}</Link> : null}
+      {link ? <Link className="text-link" to="/app/campaigns" search={{ state: more.state }}>{more.label}{counted && overflow ? ` (${total - rows.length} more)` : ''}</Link> : null}
     </div>
     {rows.length
       ? <ul className="desk-rows" role="list">{rows.map(campaign => <DeskRow key={campaign.id} group={group} campaign={campaign} />)}</ul>

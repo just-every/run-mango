@@ -75,7 +75,7 @@ export function newsletterDesk(platform: Platform, runtime: Runtime) {
       if (revision.state !== 'draft') return {
         ...unavailable, ...evidence, revision_id: revision.id,
         message: { subject: revision.emailSubject, preheader: revision.preheader, body_html: revision.emailBody },
-        note: 'This campaign is no longer a draft. message is its saved text, to read, copy or keep. Read mango.newsletter.report with campaign_id for outcomes.',
+        note: 'This campaign is no longer a draft. message is its saved text, to read, copy or keep. No check ran now, so ready_to_approve and checks_passed say nothing about it. Read mango.newsletter.report with campaign_id for outcomes.',
       }
       const step = editable.steps.length === 1 ? editable.steps[0] : undefined
       const [newsletterZone, identity, restriction, choice, provider, preview] = await Promise.all([
