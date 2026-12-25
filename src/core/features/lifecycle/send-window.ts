@@ -49,6 +49,21 @@ export function ownPaceCheck(groups: Array<SendWindow & { people: number }>, ste
     sendingTime: { takes_about: about(busy), feasible_send_by: localScheduleTime(sendBy, step.timeZone), time_zone: step.timeZone } };
 }
 
+/** A series writes to some of these readers around this letter. The series waits for the letter, the letter does not wait for the series. */
+export async function seriesNearCheck(platform: Pick<Platform, 'config' | 'database'>, emails: string[], window: SendWindow): Promise<ApprovalCheck[]> {
+  const gap = marketingFrequencyWindowMs('email', platform.config), readers = new Set(emails);
+  if (!gap) return [];
+  const { results } = await platform.database.$client.prepare(`SELECT r.destination email,r.scheduled_at due FROM recipient_steps r
+    WHERE r.transport_disposition='queued' AND r.channel='email' AND r.scheduled_at>?1 AND r.scheduled_at<?2 AND ${flowMessage('r.revision_id')}`)
+    .bind(window.opens - gap, window.sendBy).all<{ email: string; due: number }>();
+  const near = results.filter(row => readers.has(row.email)), count = new Set(near.map(row => row.email)).size;
+  if (!count) return [];
+  const due = near.map(row => row.due), first = due.reduce((a, b) => Math.min(a, b)), last = due.reduce((a, b) => Math.max(a, b));
+  return [{ kind: 'schedule.series', status: 'advisory', blocking: false,
+    detail: `${people(count)} on this list also ${count === 1 ? 'gets' : 'get'} a welcome letter or another series, with the next one due ${first === last ? `at ${localWords(first, window.timeZone)}` : `between ${localWords(first, window.timeZone)} and ${localWords(last, window.timeZone)}`}. `
+      + `Whoever gets that one less than ${gap / hour} hours before this letter is left out of this letter for good. Tell the owner if this letter must reach them too.` }];
+}
+
 /** Another issue still waits near this one. They share the room there is, and nobody gets two issues within the frequency window. */
 export async function overlapCheck(platform: Pick<Platform, 'config' | 'database'>, campaignId: string, emails: string[], window: SendWindow): Promise<ApprovalCheck[]> {
   if (!emails.length) return [];

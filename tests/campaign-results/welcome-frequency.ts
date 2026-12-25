@@ -113,7 +113,10 @@ export async function letterBetween() {
     await site.waitForHandoff()
     await accepted(0)
     await hours(47)
+    await site.tick()
     const issue = await site.draft({send_at:sendTime(site.now())})
+    // The next letter of the series is due in an hour. A reader who gets it first would miss this issue, and the review says so.
+    expect(issue.advisories.find(item => item.check === 'schedule.series')?.says).toContain('1 person on this list also gets a welcome letter')
     expect((await site.send(commit(issue))).result.structuredContent.recipients).toBe(1)
     await site.tick()
     await expect.poll(async ()=>(await site.report(issue.campaign_id)).results.accepted,{timeout}).toBe(1)

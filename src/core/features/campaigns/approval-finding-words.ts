@@ -12,6 +12,7 @@ export function readableKind(kind:string) {
   if(kind==='company-mail.outside')return 'Mail to people outside your company';
   if(kind==='schedule.pace')return 'Time to reach everybody';
   if(kind==='schedule.overlap')return 'Another letter is near';
+  if(kind==='schedule.series')return 'A series writes to some of these readers';
   if(kind==='company-mail.unchecked')return 'Who confirmed a subscription';
   if(kind.startsWith('company-mail.'))return 'Run Edit Run mail limits';
   if(kind.startsWith('mail.sender'))return 'Email delivery connection';

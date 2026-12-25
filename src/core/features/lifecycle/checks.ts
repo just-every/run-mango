@@ -6,7 +6,7 @@ import { savedEmailSize } from '@/core/features/campaigns/saved-email-size';
 import { formatEmailSize, type EmailSize } from '@/core/features/campaigns/email-size';
 import { companyMailChecks } from '@/core/features/company-mail/approval';
 import { companyMailRelay } from '@/core/features/company-mail/connection';
-import { allowedPerMinute, overlapCheck, ownPaceCheck, type SendWindow } from './send-window';
+import { allowedPerMinute, overlapCheck, ownPaceCheck, seriesNearCheck, type SendWindow } from './send-window';
 import { relaySignedReason } from '@/core/features/sender-verification/types';
 import { contactLink } from '@/core/features/campaigns/contact-links';
 import { blockedLinkHosts } from './link-checks';
@@ -147,8 +147,8 @@ async function sendingTimeChecks(input: CheckInput, windows: ReturnType<typeof e
     });
     checks.push(paces.find(pace => pace.blocking) ?? paces[0]!);
   }
-  return [...checks, ...await overlapCheck(platform, snapshot.campaign.id, emails,
-    {...windows[0]!, opens: Math.min(...windows.map(window => window.opens)), sendBy: Math.max(...windows.map(window => window.sendBy))})];
+  const whole = {...windows[0]!, opens: Math.min(...windows.map(window => window.opens)), sendBy: Math.max(...windows.map(window => window.sendBy))};
+  return [...checks, ...await overlapCheck(platform, snapshot.campaign.id, emails, whole), ...await seriesNearCheck(platform, emails, whole)];
 }
 
 export async function runApprovalChecks(input: {
