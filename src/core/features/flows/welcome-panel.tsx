@@ -30,7 +30,7 @@ function OwnerLimits() {
   return <div className="flow-editor">
     <p>{limits?'Delegated':'Disabled'} · {provider ?? 'No provider selected'}
       {current ? ' · '+current.state+' revision '+current.revision_id.slice(0,8)+' (version '+current.version+')' : ' · No active welcome'}</p>
-    <p>Allow a paired Business manager to activate one welcome series at a time. It stops by itself after the number of days you set, and readers partway through get no more of it.
+    <p>Set how much your agent may send. Nothing goes out yet: the agent then asks to start one welcome series, and unless your company policy already allows that, you see its letters and say yes. A series stops by itself after the number of days you set, and readers partway through get no more of it.
       Changing limits or withdrawing permission permanently stops the current series. Mail already handed off cannot be recalled.</p>
     <form className="flow-editor" key={id} onSubmit={event=>{
       event.preventDefault()
@@ -45,7 +45,7 @@ function OwnerLimits() {
         <label>Days one series runs, waits included<input required type="number" min={1} max={365} name="days" defaultValue={limits?.runDays ?? 30}/></label>
         <label>Attempts per UTC day across all series<input required type="number" min={1} max={40000} name="daily" defaultValue={limits?.dailyAttempts}/></label>
         <label>Maximum USD cents per attempt<input required type="number" min={0} max={10000} name="price" defaultValue={limits?.usdCentsPerAttempt}/></label>
-        <p>Check your provider terms. Enter zero only for a no-charge connection. Mango reserves up to six attempts per email for policy review. Leave delegation off if the cost is unknown.</p>
+        <p>An attempt is one try to send one email. Check your mail provider’s terms for its price, and enter zero only when mail costs nothing there. For the cost shown to you Mango counts up to six tries per email. Leave this off if you do not know the cost.</p>
         <label className="flow-connection"><input type="checkbox" name="clicks" defaultChecked={limits?.allowClicks}/>Allow click tracking when requested</label>
         <div className="flow-toolbar">
           <button type="submit" className="primary-action">{limits?'Save welcome limits':'Delegate welcome sending'}</button>

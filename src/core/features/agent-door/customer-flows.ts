@@ -77,7 +77,7 @@ const ownerStep = (platform: Platform) =>
 // A blocker is a short code in the activation contract. This says what it
 // means, who can clear it and where.
 const words: Record<string, [string, 'owner' | 'agent', string]> = {
-  owner_delegation_required: ['The owner has not delegated welcome sending, or the sending connection is missing or changed.', 'owner', 'Set limits under Flows, Delegate welcome sending, on a deployment with a mail provider.'],
+  owner_delegation_required: ['The owner has not delegated welcome sending, or the sending connection is missing or changed.', 'owner', 'Set limits under Flows, Delegate welcome sending, on a deployment with a mail provider. mango.flows.activate joins the tool list after that: list the tools again and preview once more.'],
   owner_reason_required: ['No owner reason is attached to this flow.', 'owner', 'Record a reason under Flows, Reasons to write to customers. Then save the draft again.'],
   reason_withdrawn: ['The owner withdrew this reason.', 'owner', 'Record a new reason, then save the draft again with its reason_id.'],
   reason_connection_changed: ['No mail provider is connected, or it changed after the owner recorded this reason.', 'owner', 'Connect a mail provider, then confirm the connection beside the reason under Flows.'],
