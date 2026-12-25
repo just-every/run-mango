@@ -157,7 +157,7 @@ Give every file the Kit preset. The Status column decides, not the file's name:
 - **Consent.** Only a file with confirmed people asks for the owner's word, and it always needs the export time. **Created date and time** stays a profile field: it is not a consent time. A local time typed in New Zealand is later than now in UTC.
 - **Countries.** Name every country found in the files, separated by commas. Kit estimates the location, but a person placed outside the named countries still stays non-subscribed.
 - **Greetings.** Kit's `{{ subscriber.first_name }}` becomes `{{first_name | fallback: "there"}}` once the owner has added the [first_name property](#how-the-people-come-in).
-- **Headings.** Kit's help names the columns without publishing their exact headings. Mango reads **Email address** or **Email**, **First name**, **Last name**, **Status** and **Tags**. If a real file uses another heading for one of these, rename it in a copy.
+- **Headings.** Kit's help names the columns without publishing their exact headings. Mango reads **Email address** or **Email**, **First name**, **Last name**, **Status** and **Tags**. If a real file uses another heading for the address, a name or the status, an agent names it under `columns` of that file, such as `{ "status": "Subscriber State" }`. On the page, rename it in a copy, as also for the tags. `status_unread` in the agent's plan names a file in which Mango read nobody's status: who left there is then unknown, so do not apply that plan.
 
 ### Kit: bring the letters
 

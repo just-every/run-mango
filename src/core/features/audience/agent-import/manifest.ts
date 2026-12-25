@@ -13,6 +13,7 @@ export type Review = {
   /** People who get mail now and would not after this import, though they did not opt out. */ stopsMail?: number;
   tags: { total: number; items: Array<{ tag: string; people: number }> };
   columns: Array<{ file: string; columns: string[]; used: Record<string, string> }>;
+  /** Exports in which Mango read no status for anybody: whoever left there would only arrive as not subscribed. */ statusUnread?: string[];
 };
 export type OwnerAnswers = { consent: Record<string, string>; attestations: AttestationInput[]; by: string; at: number };
 /** An import an agent sent through the agent door, in agent_import_plans. Its files wait in

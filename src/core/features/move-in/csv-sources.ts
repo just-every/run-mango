@@ -14,7 +14,7 @@ const restrictiveOnly=new Set(['brevo-blocklisted','mailchimp-unsubscribed','mai
 export function sourceIdentity(preset:string,name:string){return {sourceKey:preset+':'+name,sourceName:sourcePresets[preset]+' — '+name};}
 export const heldConsent=(preset:string)=>Object.hasOwn(sourcePresets,preset)&&!restrictiveOnly.has(preset);
 /** Whether the file can call somebody subscribed, so that it needs the owner's word. Kit states each person's status in the file. */
-export const asksOwner=(file:{preset:string;csv:string})=>heldConsent(file.preset)&&(file.preset!==kitPreset||kitHoldsConfirmed(file.csv));
+export const asksOwner=(file:{preset:string;csv:string;mapping?:Record<string,string>})=>heldConsent(file.preset)&&(file.preset!==kitPreset||kitHoldsConfirmed(file.csv,file.mapping?.status));
 export async function csvAttestations(input:ImportInput,db:D1Database):Promise<PlannedAttestation[]> {
   const files=input.files.filter(asksOwner);
   if(!files.length)return [];

@@ -17,19 +17,20 @@ const statuses: Record<string, string> = {
 };
 /** Kept as the contact's email, status and tags, rather than as profile fields. */
 const heldElsewhere = new Set(['email address', 'email', 'status', 'tags']);
-const stated = (row: Record<string, string>) => {
-  const word = (row.status ?? '').trim().toLowerCase();
+const stated = (written = '') => {
+  const word = written.trim().toLowerCase();
   return { word, status: Object.hasOwn(statuses, word) ? statuses[word] : undefined };
 };
 
-/** Only a file that says somebody is confirmed asks for the owner's word on consent. */
-export function kitHoldsConfirmed(csv: string) {
-  try { return parseCsv(csv).some(row => stated(row).status === 'subscribed'); } catch { return true; }
+/** Only a file that says somebody is confirmed asks for the owner's word on consent. A chosen status column goes before one named Status. */
+export function kitHoldsConfirmed(csv: string, chosen = '') {
+  const column = chosen.trim().toLowerCase();
+  try { return parseCsv(csv).some(row => stated(row[column] || row.status).status === 'subscribed'); } catch { return true; }
 }
 
 /** Every other filled column stays a profile field. The created date is the profile's, never an opt-in time. */
 export function kitContactRow(raw: Record<string, string>, mapped: Record<string, string>) {
-  const { word, status } = stated(raw);
+  const { word, status } = stated(mapped.status || raw.status);
   const fields = Object.fromEntries(Object.entries(raw).filter(([name, value]) => value.trim() && !heldElsewhere.has(name)));
   return {
     status: status ?? 'non-subscribed', unknown: !status, warnings: [], smsStatus: undefined,

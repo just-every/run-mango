@@ -95,6 +95,8 @@ addresses Mango already knows. Without it a preview answers `insufficient_scope`
    Nobody is written. You get counts, the rows Mango leaves out with the reason and row numbers,
    tags, how each column is read, and the owner's open questions. `stops_mail` appears when people who
    get mail now would stop getting it, though they did not opt out. Tell the owner before you apply.
+   `status_unread` names a file in which Mango found nobody's status. Do not apply that plan: send
+   the files again and name the status column under `columns`.
 2. **Ask the owner.** Pass on `owner_questions` word for word with the `answer_at` link. The owner
    answers there, signed in, once for each group. You cannot answer. **No**, **Not sure** and no answer
    all keep those people not subscribed. Where a file holds no sign-up time, one question asks

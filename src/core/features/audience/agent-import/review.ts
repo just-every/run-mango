@@ -91,9 +91,14 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
     return people ? [{ ...named, file: file.name, people, accepted, ...(undated && heldConsent(file.preset) ? { undated } : {}), waiting,
       ...(accepted ? {} : { reason: notAnswered[timeProblem ?? record.reason ?? ''] ?? (wordingMissing ? 'the original consent text or its version is missing; a plain CSV needs both' : 'not confirmed') }) }] : [];
   });
+  // One stated status shows that its column was read. A file that never needs a status is not asked for one.
+  const statusUnread = files.filter(file => heldConsent(file.preset)).map(file => file.name).filter(name => {
+    const read = rows.filter(row => row.file === name && !row.reason);
+    return read.length > 0 && read.every(row => row.values.source_status === 'source-status-missing');
+  });
   const review: Review = {
-    // Written also when it is 0: a newer reading replaces the number of the one before.
-    counts: total, groups, stopsMail: rows.filter(row => row.stopsMail).length,
+    // Written also when it is 0 or empty: a newer reading replaces the one before.
+    counts: total, groups, statusUnread, stopsMail: rows.filter(row => row.stopsMail).length,
     rejected: reasons(rows.flatMap(row => row.reason ? [{ row, reason: row.reason }] : [])),
     notes: reasons(rows.flatMap(row => [...new Set(row.warnings)].map(reason => ({ row, reason })))),
     tags: tagCounts(written.map(row => JSON.parse(row.values.source_tags_json || '[]') as string[])),

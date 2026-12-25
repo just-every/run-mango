@@ -36,7 +36,7 @@ const file = {
     source: { enum: Object.keys(presetStatuses), description: 'What the file is. Mailchimp and Brevo give one file per status. kit, beehiiv, omnisend, customerio and activecampaign read each person’s status in the file. csv-subscribed, csv-unsubscribed, csv-cleaned and csv-non-subscribed are for any other tool; mango is Mango’s own audience export.' },
     text: { type: 'string', minLength: 1, maxLength: maxArgument, description: 'The CSV as it is, UTF-8.' },
     gzip: { type: 'string', minLength: 1, maxLength: maxArgument, description: 'The CSV compressed with gzip, in base64. Send it from a script: a list of thousands is too long to write out.' },
-    columns: { type: 'object', additionalProperties: { type: 'string', maxLength: 300 }, description: 'Only where Mango reads a column wrongly: its field to the file’s own column name, as columns in the plan shows them.' },
+    columns: { type: 'object', additionalProperties: { type: 'string', maxLength: 300 }, description: 'Only where Mango reads a column wrongly or not at all: its field to the file’s own column name, such as { "status": "Subscriber State" }. The plan shows under columns which names it used. Fields are among others email, status, first_name, last_name and country.' },
   },
 }
 
@@ -74,13 +74,14 @@ function ownerQuestions({ manifest }: AgentPlan, origin: string) {
 const people = ({ manifest: { review: { counts } } }: AgentPlan) => counts.created + counts.updated
 
 function planned(plan: AgentPlan, state: Standing['state'], origin: string) {
-  const { manifest } = plan, { counts, stopsMail, rejected, notes, tags, columns } = manifest.review, questions = ownerQuestions(plan, origin)
+  const { manifest } = plan, { counts, stopsMail, statusUnread, rejected, notes, tags, columns } = manifest.review, questions = ownerQuestions(plan, origin)
   const next = state === 'applied' ? 'These files are already applied, and nothing in them is new. There is nothing to apply.'
     : state === 'undone' ? takenBackWords(manifest).join(' ')
     : state !== 'planned' ? 'This import has started. Go on with mango.data.import_apply and this plan_id.'
+      : statusUnread?.length ? `Nobody is written yet, and do not apply this plan. Mango read no status in ${statusUnread.join(', ')}, so it does not know who left there. Look in columns for the column that says who is subscribed. Send every file again with a new idempotency_key and name that column under columns of its file, such as { "status": "Subscriber State" }. If the file has none, export it again with the status.`
       : questions.open ? `Nobody is written yet. Ask the owner the questions in owner_questions, word for word, to answer at ${questions.answer_at}. You cannot answer them. Afterwards call mango.data.import_plan with only this plan_id. Applying before that is allowed: those people arrive not subscribed.`
         : 'Nobody is written yet. Compare the counts with the old tool and tell the owner what is rejected. Then call mango.data.import_apply with this plan_id.'
-  return { plan_id: plan.id, state, already_applied: state === 'applied', files: manifest.files.map(({ name, preset }) => ({ name, source: preset })), counts, ...(stopsMail ? { stops_mail: { people: stopsMail, meaning: 'They get mail now and would not after this import, though they did not opt out. Tell the owner before you apply.' } } : {}), owner_questions: questions, rejected, notes, tags, columns, next }
+  return { plan_id: plan.id, state, already_applied: state === 'applied', files: manifest.files.map(({ name, preset }) => ({ name, source: preset })), counts, ...(stopsMail ? { stops_mail: { people: stopsMail, meaning: 'They get mail now and would not after this import, though they did not opt out. Tell the owner before you apply.' } } : {}), ...(statusUnread?.length ? { status_unread: statusUnread } : {}), owner_questions: questions, rejected, notes, tags, columns, next }
 }
 
 const origins = (platform: Platform, ctx: ToolContext) => platform.config.local ? ctx.origin : platform.config.publicBaseUrl.origin
