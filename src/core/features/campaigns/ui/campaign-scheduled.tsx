@@ -21,6 +21,7 @@ import { LoadState } from '@/core/app/client/ui/layout';
 import { CampaignStatusPill } from './campaign-status-pill';
 import { Modal } from '@/core/app/client/ui/modal';
 import { AudienceSnapshot } from './audience-snapshot';
+import { FlowNotice } from './flow-letter';
 import { StepResults } from './step-results';
 import { overallResult } from './result-copy';
 import { ScheduledEnvelopeArt } from './scheduled-envelope-art';
@@ -44,7 +45,7 @@ export function CampaignScheduledPage() {
     </header>
     <AudienceSnapshot revision={data.revision} audience={data.audience} channelCounts={data.audienceChannelCounts} />
   </div>;
-  const results = data.results;
+  const results = data.results, { flow } = data.revision;
   const cancel = async () => {
     setCancelling(true);
     try {
@@ -63,29 +64,30 @@ export function CampaignScheduledPage() {
       <div className="page-head__text">
         <Link className="back-link" to="/app/campaigns/$id" params={{ id }}>← Back to campaign</Link>
         <p className="eyebrow">Campaign schedule</p><h1>{data.revision.name}</h1>
-        <p className="page-head__meta scheduled-head__state">State: <CampaignStatusPill state={data.campaign.state} results={results} /></p>
-        <p className="overall-result">{overallResult(results,data.steps,formatDate)}</p>
+        <p className="page-head__meta scheduled-head__state">State: <CampaignStatusPill state={data.campaign.state} results={results} flow={flow} /></p>
+        {flow ? null : <p className="overall-result">{overallResult(results,data.steps,formatDate)}</p>}
         <p className="scheduled-head__recall">Messages already with the provider cannot be recalled.</p>
       </div>
       {waiting ? <ScheduledEnvelopeArt /> : null}
     </header>
-    {data.campaign.state === 'scheduled' ? <p className="action-notice" role="status">Campaign approved and scheduled.</p> : null}
+    {flow ? <FlowNotice flow={flow} state={data.campaign.state} /> : data.campaign.state === 'scheduled' ? <p className="action-notice" role="status">Campaign approved and scheduled.</p> : null}
     {notice ? <p className={notice.error ? 'inline-error' : 'action-notice'} role={notice.error ? 'alert' : 'status'}>{notice.message}</p> : null}
     {error ? <p className="inline-error" role="alert">Results could not be refreshed. The last saved results remain below.</p> : null}
     <div className="scheduled-layout">
       <div className="scheduled-layout__main">
         {data.late?.map(letter => <LateCopies key={letter.stepId} letter={letter} reload={reload} />)}
         {data.scheduler ? <SchedulerReadiness scheduler={data.scheduler} expired={data.steps.length>0 && data.steps.every(step=>Date.parse(step.dispatchUntil ?? step.sendByAt)<=Math.max(now,Date.parse(results.asOf)))} /> : null}
-        <CampaignSendControls campaignId={id} state={data.campaign.state}
+        <CampaignSendControls campaignId={id} state={data.campaign.state} inFlow={Boolean(flow)}
           operatorPaused={data.campaign.state === 'paused' && results.steps.some(step => step.pauses?.some(pause => pause.reason === 'operator-pause' && pause.resumedAt === null))}
           reload={reload} />
         {data.revision.state !== 'erasure-invalidated' && data.revision.subjectTest && <SubjectTestSummary test={data.revision.subjectTest} endsAt={data.revision.subjectTestEndsAt}
           result={results.steps.find(step => step.subjectTestResult)?.subjectTestResult}
           showOutcome={can('report.read')}
           closed={['cancelled', 'completed', 'failed', 'erasure-invalidated'].includes(data.campaign.state) || data.steps.every(step => Date.parse(step.dispatchUntil ?? step.sendByAt) <= Date.parse(results.asOf))} />}
-        {role === 'owner' && data.steps.some(step => step.channel === 'email') && <EmailEligibility key={data.revision.id} revision={data.revision} />}
-        <StepResults awaitingFirstTick={data.scheduler?.state==='not-observed'} steps={data.steps} results={results} now={Math.max(now,Date.parse(results.asOf))} />
-        {results.cancellable && can('campaign.send') ? <section className="panel cancellation-panel">
+        {role === 'owner' && !flow && data.steps.some(step => step.channel === 'email') && <EmailEligibility key={data.revision.id} revision={data.revision} />}
+        <StepResults awaitingFirstTick={data.scheduler?.state==='not-observed'} steps={data.steps} results={results} now={Math.max(now,Date.parse(results.asOf))} flow={flow} />
+        {/* Cancelling one letter would end its flow for good without a word. Flows stops the flow itself. */}
+        {flow ? null : results.cancellable && can('campaign.send') ? <section className="panel cancellation-panel">
           <h2>Cancel remaining sends</h2>
           <p>Cancelling stops every message that has not started sending. Messages already with the provider cannot be recalled.</p>
           <button className="danger-action--line" type="button" onClick={() => setConfirmCancel(true)} disabled={cancelling}>Cancel campaign</button>

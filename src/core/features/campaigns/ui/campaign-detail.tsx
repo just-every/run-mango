@@ -15,6 +15,7 @@ import { CampaignStatusPill } from './campaign-status-pill';
 import { ApprovalCheckList } from './approval-check-list';
 import { AudienceSnapshot, savedAudienceExclusions } from './audience-snapshot';
 import { DeliveryPlan } from './delivery-plan';
+import { FlowNotice } from './flow-letter';
 import { RevisionPreviews } from './revision-previews';
 
 export function CampaignDetailPage() {
@@ -42,7 +43,7 @@ export function CampaignDetailPage() {
           <p className="eyebrow">Campaign</p>
           <h1>{data.revision.name}</h1>
           <div className="page-head__meta campaign-head-meta">
-            <CampaignStatusPill state={data.campaign.state} results={data.results} />
+            <CampaignStatusPill state={data.campaign.state} results={data.results} flow={data.revision.flow} />
             <p>
               Saved revision {data.revision.version} · updated {formatDate(data.revision.updatedAt)}
             </p>
@@ -61,6 +62,7 @@ export function CampaignDetailPage() {
           ) : null}
         </div>
       </header>
+      {data.revision.flow ? <FlowNotice flow={data.revision.flow} state={data.campaign.state} /> : null}
       <CampaignAttributionSummary attribution={data.attribution} version={data.revision.version}/>
       {editError?<p role="alert">{editError}</p>:null}
       {data.campaign.state==='erasure-invalidated'?<section className="notice-warning" role="status"><h2>Review required after contact erasure</h2><p>This saved revision was redacted. Its historical approval no longer authorizes sending. Create and review a new draft before scheduling another campaign.</p><Link to="/app/campaigns" className="button button--secondary">Create new draft</Link></section>:null}
@@ -75,7 +77,7 @@ export function CampaignDetailPage() {
       <CampaignRecurrence campaignId={id} revision={data.revision} steps={data.steps} />
       <div className="two-column-detail">
         <AudienceSnapshot revision={data.revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
-        <DeliveryPlan steps={data.steps} />
+        <DeliveryPlan steps={data.steps} flow={data.revision.flow} />
       </div>
       <CatalogCounts summary={data.catalogSummary}/>
       <RevisionPreviews revision={data.revision} links={data.links} mediaOrigin={data.mediaOrigin} />

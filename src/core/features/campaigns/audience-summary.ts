@@ -1,4 +1,5 @@
 import { describeSignupCohort } from '../audience/signup-cohort';
+import type { FlowKind } from '../lifecycle/flow-revisions';
 import { parseStructuredRules, type InclusionGroup, type InclusionRule } from '../lifecycle/rules';
 import { audienceRuleComparisons, audienceRuleFieldLabel, campaignActivityLabels } from './audience-rule-labels';
 
@@ -37,7 +38,8 @@ function describeGroup(group:InclusionGroup):string {
 }
 
 /** Derived only from the structured rules, with no truncation or display-note fallback. */
-export function summarizeAudienceRules(inclusionRuleJson: string, exclusionRulesJson: string): string {
+export function summarizeAudienceRules(inclusionRuleJson: string, exclusionRulesJson: string, flow?: FlowKind | null): string {
+  if (flow) return flowAudience[flow];
   const rules = parseStructuredRules(inclusionRuleJson, exclusionRulesJson);
   if (!rules.ok) return 'Audience rules are invalid. Review the conditions before approval.';
   const inclusion = describeGroup(rules.inclusion);
@@ -45,6 +47,12 @@ export function summarizeAudienceRules(inclusionRuleJson: string, exclusionRules
   return `Contacts matching ${rules.inclusion.operator === 'all' ? 'all' : 'any'} of these conditions: ${inclusion}.`
     + (exclusions ? ` Exclude contacts matching any of these conditions: ${exclusions}.` : ' No additional exclusions.');
 }
+
+/** Who gets a letter of a flow. Its saved rule only says who may, so on its own it reads as the whole list. */
+export const flowAudience: Record<FlowKind, string> = {
+  welcome: 'It goes only to new people, one at a time, after they confirm their sign-up. The readers you already have do not get it.',
+  customer: 'It goes to one customer at a time, when the event or date that starts the flow comes for them. It does not go to your whole list.',
+};
 
 /** Read projection also repairs the visible audience of immutable older revisions. */
 export function withDerivedAudience<T extends { inclusionRuleJson: string; exclusionRulesJson: string }>(revision: T): T & { audienceRule: string } {

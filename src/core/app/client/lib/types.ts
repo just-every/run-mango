@@ -1,6 +1,7 @@
 import type { SubjectTest } from '@/core/features/campaigns/subject-test';
 import type { CampaignResults } from '@/core/features/campaigns/result-model';
 import type { LateLetter } from '@/core/features/lifecycle/late-copies';
+import type { FlowKind } from '@/core/features/lifecycle/flow-revisions';
 export type Channel = 'email' | 'sms';
 
 export type Provider = {
@@ -52,6 +53,8 @@ export type Campaign = {
 };
 
 export type Revision = {
+  /** Set when this is one letter of a flow, not an issue for the list. */
+  flow?: FlowKind | null;
   dormancyPolicyJson?:string;
   utmPolicyJson?:string|null;
   audienceMasked?: boolean;
@@ -226,6 +229,6 @@ export type Insight = {
   source: string;
 };
 
-export type CampaignListEntry = Campaign & { name:string|null; channels:Channel[]; draftedBy?:string|null; audienceSummary:string; nextScheduledAt:string|null; plannedAt:string|null; lastOutcomeAt:string|null; lastOutcome:string|null; lastSkipReason:string|null; /** Handed over without a clear answer from the mail service. */ unclearCopies:number };
+export type CampaignListEntry = Campaign & { name:string|null; channels:Channel[]; draftedBy?:string|null; audienceSummary:string; nextScheduledAt:string|null; plannedAt:string|null; lastOutcomeAt:string|null; lastOutcome:string|null; lastSkipReason:string|null; /** Handed over without a clear answer from the mail service. */ unclearCopies:number; flow:FlowKind|null };
 export type CampaignCollection = { campaigns:CampaignListEntry[]; late?:LateLetter[]; total:number; smsEnabled:boolean; commerceEnabled:boolean; aiEnabled:boolean; marketingConnectionRequired:boolean; timezone:string;
   counts:{allStates:number;allChannels:number;states:Record<string,number>;channels:Record<Channel,number>} };

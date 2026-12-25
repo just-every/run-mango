@@ -1,5 +1,6 @@
 import { exportCampaignsCsv } from './export';
 import type {AdvisorySizeOptions} from '@/core/features/lifecycle/advisory-acknowledgements';
+import { flowKind, type FlowKind } from '@/core/features/lifecycle/flow-revisions';
 import { schedulerObservation } from '@/core/features/lifecycle/scheduler-observation';
 import { createProposalRepository } from '@/core/features/proposals/repository';
 import { newsletterTimeZone } from '@/core/features/settings/newsletter-time-zone';
@@ -104,6 +105,8 @@ export function createCampaignRepository(database: Database,sizeOptions:Advisory
     getCampaign(id: string) {
       return database.query.campaigns.findFirst({ where: eq(campaigns.id, id) });
     },
+
+    flow: (revisionId: string) => database.$client.prepare(`SELECT ${flowKind('?1')} flow`).bind(revisionId).first<FlowKind>('flow'),
 
     async uncertainDeliveries(campaignId: string) {
       const rows = await database.$client.prepare(`SELECT id, destination, provider_message_id AS providerMessageId,

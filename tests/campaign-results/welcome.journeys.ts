@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { error, fresh, newsletter } from './agent-newsletter'
 
-import { advance, control, enable, preview, report, save, start } from './welcome'
+import { advance, control, enable, followLetter, ownerBrowser, preview, report, save, start } from './welcome'
 import { trialAndWinBack } from './customer-flows'
 
 const subscriptionTimes = async (site, email) => (await site.database('DB')).prepare(`SELECT c.email_status status,c.email_status_at at,
@@ -14,8 +14,8 @@ async function importReader(site, preset, email, name = 'Named again') {
   return job
 }
 
-test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a cancelled customer each receive their saved messages once across restart and duplicate events',async () => {
-  await test.step('a trial and a cancelled customer',trialAndWinBack)
+test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a cancelled customer each receive their saved messages once across restart and duplicate events',async ({page}) => {
+  await test.step('a trial and a cancelled customer',() => trialAndWinBack(page))
   await newsletter(['existing@example.test'],async site=>{
     await enable(site)
     const draft = await save(site)
@@ -43,6 +43,13 @@ test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a
       ['agent','welcome.activated'],['agent','flow-draft-saved'],
     ])
     expect(await read()).toMatchObject({state:'live',authority_current:true,steps:[{enrolled:0},{enrolled:0}]})
+    // The owner looks at the desk. Nobody has joined, and the reader already on the list gets nothing.
+    await site.tick()
+    await ownerBrowser(page,site)
+    await followLetter(page,site,'Garden · 1',{kind:'Welcome series',who:'Only to new people as they join',stop:'Delegate welcome sending'})
+    expect(site.marketing()).toHaveLength(0)
+    await page.getByRole('button',{name:'Pause series'}).click()
+    await expect(page.getByRole('region',{name:'Pause and resume sending'})).toContainText('Nobody gets any letter of this series until you resume.')
     await site.subscribe('unconfirmed@example.test')
     expect(site.edge.sends.some(send=>send.to==='unconfirmed@example.test')).toBe(true)
     await site.signup('new@example.test')
@@ -53,6 +60,11 @@ test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a
     expect(replay.status).toBeLessThan(500)
     await replay.body?.cancel()
     await site.waitForHandoff()
+    await site.tick()
+    expect((await read()).steps).toMatchObject([{enrolled:0},{enrolled:0}])
+    await page.getByRole('button',{name:'Resume series'}).click()
+    await expect(page.getByRole('button',{name:'Pause series'})).toBeVisible()
+    await page.goto('about:blank')
     await site.tick()
     await expect.poll(async ()=>(await read()).steps[0],{timeout:20000}).toMatchObject({enrolled:1,accepted:1})
     expect(site.marketing()).toHaveLength(1)

@@ -4,11 +4,12 @@ import { Link } from '@tanstack/react-router';
 import { titleCase } from '@/core/app/client/lib/format';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import { KeepTogether } from '@/core/features/site/BodyText';
+import type { FlowKind } from '@/core/features/lifecycle/flow-revisions';
 import type { Audience, CampaignAudience, AudienceChannelCount, Exclusion } from '@/core/app/client/lib/types';
 
 type AudienceSnapshotProps = {
   audience?: Audience;
-  revision?: {inclusionRuleJson: string; exclusionRulesJson: string;audienceMasked?:boolean};
+  revision?: {inclusionRuleJson: string; exclusionRulesJson: string;audienceMasked?:boolean;flow?:FlowKind|null};
   channelCounts: AudienceChannelCount[];
   exclusions?: Exclusion[];
   exclusionNotice?: string;
@@ -34,7 +35,7 @@ export function AudienceSnapshot({ audience, revision, channelCounts, exclusions
             <h2 id="audience-snapshot-title">No saved audience snapshot</h2>
           </div>
         </div>
-        {revision ? <p aria-label="Saved audience rule">{revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)}</p> : null}
+        {revision ? <p aria-label="Saved audience rule">{revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson, revision.flow)}</p> : null}
         <p className="muted-copy">No audience or message counts were saved for this draft.</p>
       </section>
     );
@@ -51,7 +52,7 @@ export function AudienceSnapshot({ audience, revision, channelCounts, exclusions
           View audience
         </Link>
       </div>
-      {revision ? <p aria-label="Saved audience rule">{revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)}</p> : null}
+      {revision ? <p aria-label="Saved audience rule">{revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson, revision.flow)}</p> : null}
       <dl className="metric-row">
         <div>
           <dt>Candidates</dt>

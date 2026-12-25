@@ -3,10 +3,12 @@ import { timeRemaining } from '@/core/app/client/lib/format';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import type { Step } from '@/core/app/client/lib/types';
 import type { CampaignResults } from '../result-model';
+import type { FlowKind } from '@/core/features/lifecycle/flow-revisions';
+import { flowWords } from './flow-letter';
 import { dispositionLabel, pauseWords } from './result-copy';
 import { stepStateLabel } from '../result-model';
 
-export function StepResults({steps,results,now,awaitingFirstTick=false}:{steps:Step[];results:CampaignResults;now:number;awaitingFirstTick?:boolean}) {
+export function StepResults({steps,results,now,awaitingFirstTick=false,flow}:{steps:Step[];results:CampaignResults;now:number;awaitingFirstTick?:boolean;flow?:FlowKind|null}) {
   const formatDate = useDateFormatter();
   return <section className="panel" aria-labelledby="step-results-title">
     <h2 id="step-results-title">Every scheduled step</h2>
@@ -19,9 +21,10 @@ export function StepResults({steps,results,now,awaitingFirstTick=false}:{steps:S
         return <li key={step.id} data-step-id={step.id}>
           <div className="step-result__head">
             <h3>Step {step.sequence} · {step.channel === 'sms' ? 'SMS' : 'Email'}</h3>
-            <p className={`step-result-state status-pill status-pill--${outcome.state.toLowerCase()}`}>{stepStateLabel(outcome)}</p>
+            {flow && !['Cancelled','Failed','Paused'].includes(outcome.state) ? null
+              : <p className={`step-result-state status-pill status-pill--${outcome.state.toLowerCase()}`}>{stepStateLabel(outcome)}</p>}
           </div>
-          <div className="step-result__timing">
+          {flow ? <p>{flowWords[flow].when}</p> : <div className="step-result__timing">
             <div>
               <p>{step.scheduleMode === 'recipient-local' ? 'First time zone sends at ' : null}<time dateTime={first}>{formatDate(first)}</time></p>
               {step.scheduleMode === 'recipient-local' ? <p>{localDateTime(step.scheduledAt,step.timezone).replace('T',' at ')} in each recipient's time zone.</p> : null}
@@ -30,10 +33,10 @@ export function StepResults({steps,results,now,awaitingFirstTick=false}:{steps:S
             <div>
               <p>{step.scheduleMode === 'recipient-local' ? 'Final send window' : 'Send window'}{closed ? ' closed at ' : ' closes at '}<time dateTime={deadline}>{formatDate(deadline)}</time></p>
             </div>
-          </div>
+          </div>}
           <div className="step-result__notes">
             {outcome.estimatedCompletionAt?<p>Estimated time to finish handing messages to the provider: <time dateTime={outcome.estimatedCompletionAt}>{formatDate(outcome.estimatedCompletionAt)}</time>. Delivery awaits provider confirmation.</p>:null}
-            {outcome.pauses?.map(p=><p key={p.reason} data-pause-reason={p.reason} data-pause-state={p.resumedAt?'recovered':waits?'paused':'ended'}>{p.reason==='operator-pause' ? p.resumedAt ? 'Resumed by an operator.' : 'Paused by an operator. Use Resume campaign to continue remaining sends.' : <>{p.resumedAt?'Recovered':waits?'Paused':'Was paused'}: {pauseWords(p.reason)}. {waits||p.resumedAt?p.detail:'No copy waits for it any more.'}</>} {p.reason!=='operator-pause'&&p.nextProbeAt&&!p.resumedAt?`Next authenticated reachability probe: ${formatDate(p.nextProbeAt)}.`:''} {p.reason==='provider-outage'?'Reachability recovery does not clear source, sender or provider compliance restrictions.':''}</p>)}
+            {outcome.pauses?.map(p=><p key={p.reason} data-pause-reason={p.reason} data-pause-state={p.resumedAt?'recovered':waits?'paused':'ended'}>{p.reason==='operator-pause' ? p.resumedAt ? 'Resumed by an operator.' : `Paused by an operator. Use Resume ${flow ? 'series' : 'campaign'} to continue remaining sends.` : <>{p.resumedAt?'Recovered':waits?'Paused':'Was paused'}: {pauseWords(p.reason)}. {waits||p.resumedAt?p.detail:'No copy waits for it any more.'}</>} {p.reason!=='operator-pause'&&p.nextProbeAt&&!p.resumedAt?`Next authenticated reachability probe: ${formatDate(p.nextProbeAt)}.`:''} {p.reason==='provider-outage'?'Reachability recovery does not clear source, sender or provider compliance restrictions.':''}</p>)}
             {outcome.outageNotices?.map(n=><p key={`${n.state}:${n.code}`}>Operator outage notices: {n.count} {n.state==='handoff-unknown'?'with unconfirmed acceptance; no duplicate notice will be sent':n.state==='pending'?'pending a reachable provider and shared send allowance':n.state==='failed'?'failed':n.state==='outcome-unconfirmed'?'with outcome unconfirmed after the lookup window':n.state}. {n.code?`Provider status: ${n.code}.`:''}</p>)}
             {outcome.expiredQueuedCount > 0 ? <p>Queued records remain unsent: {outcome.expiredQueuedCount}. Their closed windows cannot dispatch them.</p> : null}
             {outcome.inFlightCount > 0 ? <p>{outcome.inFlightCount} queued messages are with the provider and awaiting confirmation. A closed window cannot recall them.</p> : null}

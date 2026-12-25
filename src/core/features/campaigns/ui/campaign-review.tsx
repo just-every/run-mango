@@ -330,7 +330,7 @@ export function CampaignReviewPage() {
           </Link>
           <p className="eyebrow">Review campaign</p>
           <h1>{revision.name}</h1>
-          <p className="page-head__meta review-heading__meta"><span>Revision {revision.version}</span> · <CampaignStatusPill state={data.campaign.state} results={data.results} /></p>
+          <p className="page-head__meta review-heading__meta"><span>Revision {revision.version}</span> · <CampaignStatusPill state={data.campaign.state} results={data.results} flow={revision.flow} /></p>
         </div>
         {<div className="page-head__actions review-heading__actions">
           <DuplicateCampaign campaignId={id} disabled={dirty||Boolean(busy)}/>
@@ -366,7 +366,7 @@ export function CampaignReviewPage() {
       <p className="saved-audience-summary notice-note">
         <strong>Saved audience:</strong>{' '}
         {sourceSegment && <>Copied from <strong><bdi>{sourceSegment.name}</bdi></strong>.<br /></>}
-        {revision.audienceMasked ? 'Audience conditions are restricted by your role.' : summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson)}
+        {revision.audienceMasked ? 'Audience conditions are restricted by your role.' : summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson, revision.flow)}
       </p>
       <SaveCampaignTemplate key={revision.id} revisionId={revision.id} name={revision.name} disabled={dirty||needsCanonicalRead||Boolean(busy)}/>
       <CampaignRecurrence campaignId={id} revision={revision} steps={data.steps} disabled={dirty||needsCanonicalRead||Boolean(busy)} />
@@ -403,7 +403,7 @@ export function CampaignReviewPage() {
           </Disclosure> : null}
           {data.campaign.state==='draft'&&can('campaign.approve')?<DormancyControls campaignId={id} revisionId={revision.id} policyJson={revision.dormancyPolicyJson} disabled={Boolean(busy)||dirty||needsCanonicalRead} onSaved={async()=>{await reload();setActionBlockers(undefined);}}/>:null}
           <AudienceSnapshot revision={revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
-          <DeliveryPlan steps={data.steps} />
+          <DeliveryPlan steps={data.steps} flow={revision.flow} />
         </div>
       </div>
     </div>

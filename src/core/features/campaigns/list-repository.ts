@@ -1,10 +1,11 @@
 import type { Database } from '@/core/platform/db/client';
+import { flowKind, type FlowKind } from '@/core/features/lifecycle/flow-revisions';
 import { campaignStates, type CampaignFilters } from './result-model';
 
 type ListRow = {
   id:string; proposalId:string|null; state:string; activeRevisionId:string|null; cancelledAt:number|null;
   createdAt:number; updatedAt:number; name:string|null; inclusionRuleJson:string|null; exclusionRulesJson:string|null;
-  channels:string; draftedBy:string|null; nextScheduledAt:number|null; plannedAt:number|null; lastOutcomeAt:number|null; lastOutcome:string|null; lastSkipReason:string|null; unclearCopies:number;
+  channels:string; draftedBy:string|null; nextScheduledAt:number|null; plannedAt:number|null; lastOutcomeAt:number|null; lastOutcome:string|null; lastSkipReason:string|null; unclearCopies:number; flow:FlowKind|null;
 };
 export function createCampaignListRepository(database: Database) {
   return async (filters: CampaignFilters = {}, now = new Date()) => {
@@ -33,6 +34,7 @@ export function createCampaignListRepository(database: Database) {
         AND r.transport_disposition='handoff-unknown' AND NOT (r.lease_token IS NOT NULL AND COALESCE(r.lease_expires_at,0) > ?)) unclearCopies
       , (SELECT json_extract(a.detail_json,'$.agent') FROM lifecycle_audit_entries a WHERE a.entity_type='campaign' AND a.entity_id=c.id
         AND a.action='agent.draft-prepared' AND c.state='draft' ORDER BY a.occurred_at, a.id LIMIT 1) draftedBy
+      , ${flowKind('c.active_revision_id')} flow
       FROM campaigns c LEFT JOIN campaign_revisions v ON v.id = c.active_revision_id ORDER BY c.updated_at DESC, c.id`)
       .bind(now.getTime(), now.getTime(), now.getTime(), now.getTime()).all<ListRow>();
     // The collection is deliberately unpaged: facets and combined filters cover every persisted campaign.

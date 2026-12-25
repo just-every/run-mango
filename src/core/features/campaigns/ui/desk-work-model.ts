@@ -1,4 +1,5 @@
 import type { CampaignListEntry } from '@/core/app/client/lib/types';
+import { flowWords } from './flow-letter';
 import { dispositionLabel } from './result-copy';
 
 export type DeskGroupKey = 'waiting' | 'scheduled' | 'unclear' | 'sent';
@@ -19,10 +20,10 @@ const limits: Record<DeskGroupKey, number> = { waiting: 5, scheduled: 4, unclear
 const at = (value: string | null) => (value === null ? Infinity : Date.parse(value));
 const lastSent = (row: CampaignListEntry) => Date.parse(row.lastOutcomeAt ?? row.updatedAt);
 
-/** Stable sorts: ties keep the API order (newest edit first). */
+/** Stable sorts: ties keep the API order (newest edit first). Letters of a flow come last, so they never push an issue out of the short list. */
 const orders: Record<DeskGroupKey, (a: CampaignListEntry, b: CampaignListEntry) => number> = {
   waiting: (a, b) => Number(b.state === 'erasure-invalidated') - Number(a.state === 'erasure-invalidated') || at(a.plannedAt) - at(b.plannedAt),
-  scheduled: (a, b) => Number(b.state === 'paused') - Number(a.state === 'paused') || at(a.nextScheduledAt) - at(b.nextScheduledAt),
+  scheduled: (a, b) => Number(b.state === 'paused') - Number(a.state === 'paused') || Number(Boolean(a.flow)) - Number(Boolean(b.flow)) || at(a.nextScheduledAt) - at(b.nextScheduledAt),
   unclear: (a, b) => lastSent(b) - lastSent(a),
   sent: (a, b) => lastSent(b) - lastSent(a),
 };
@@ -53,6 +54,7 @@ export function metaParts(key: DeskGroupKey, campaign: CampaignListEntry, passed
   if (key === 'unclear') return [{ text: campaign.unclearCopies === 1 ? '1 copy may or may not have arrived' : `${campaign.unclearCopies.toLocaleString('en-US')} copies may or may not have arrived` },
     { time: campaign.lastOutcomeAt ?? campaign.updatedAt }, channels];
   if (key === 'scheduled') {
+    if (campaign.flow) return [{ text: flowWords[campaign.flow].label }, { text: flowWords[campaign.flow].who }, channels];
     if (campaign.state === 'scheduled') return [campaign.nextScheduledAt ? { before: 'Next send ', time: campaign.nextScheduledAt } : { text: 'No upcoming send' }, channels];
     if (outcome) return [{ text: outcome }, { time: campaign.lastOutcomeAt ?? campaign.updatedAt }, channels];
     return [...(campaign.nextScheduledAt ? [{ before: 'Next send ', time: campaign.nextScheduledAt }] : []), channels];

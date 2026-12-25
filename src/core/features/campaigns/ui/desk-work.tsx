@@ -22,7 +22,7 @@ function DeskRow({ group, campaign }: { group: DeskGroupKey; campaign: CampaignL
   // "passed" is never decided before hydration, so the server HTML and the first client render agree.
   const passed = hydrated && campaign.plannedAt !== null && Date.parse(campaign.plannedAt) < Date.now();
   const parts = metaParts(group, campaign, passed);
-  const pill = campaign.state === 'erasure-invalidated' || campaign.state === 'paused' || (campaign.state === 'dispatching' && group !== 'unclear')
+  const pill = campaign.state === 'erasure-invalidated' || campaign.state === 'paused' || (campaign.state === 'dispatching' && group !== 'unclear' && !campaign.flow)
     || (campaign.state === 'completed' && !handedOff(campaign));
   const content = <>
     <span className="desk-row__text">

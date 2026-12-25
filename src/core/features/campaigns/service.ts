@@ -50,7 +50,7 @@ export function createCampaignService(
     }
 
     const rules=parseStructuredRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson);
-    const [late, savedChecks, scheduler, results, uncertainDeliveries, attribution] = await Promise.all([
+    const [late, savedChecks, scheduler, results, uncertainDeliveries, attribution, flow] = await Promise.all([
       ['scheduled','dispatching','paused'].includes(campaign.state) ? options.lateLetters?.() : undefined,
       repository.listChecks(composition.revision.id),
       repository.scheduler(options.now?.() ?? new Date()),
@@ -58,13 +58,14 @@ export function createCampaignService(
         ? repository.results(id, composition.revision.id, campaign.state, options.now?.() ?? new Date()) : undefined,
       repository.uncertainDeliveries(id),
       repository.attribution(id,composition.revision.id),
+      repository.flow(composition.revision.id),
     ]);
     const checks=savedChecks.map(check=>authoringSourceCheck(check.kind==='audience.structured-rule'
-      ? {...check,detail:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson)}
+      ? {...check,detail:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson,flow)}
       : check,rules.ok?rules.sourceTypes:[]));
     return { campaign, ...composition, catalogSummary:composition.revision.emailBody.includes('data-mango-catalog')?await options.catalogSummary?.(id):undefined,
       scheduler,
-      revision: {...composition.revision, stepSettings:composition.revision.stepSettings.map(step => ({...step, timezone:untimedZone(zoneRead.value, step.timezone)})), audienceRule:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson)},
+      revision: {...composition.revision, stepSettings:composition.revision.stepSettings.map(step => ({...step, timezone:untimedZone(zoneRead.value, step.timezone)})), audienceRule:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson,flow), flow},
       results, uncertainDeliveries, checks, attribution, late: late?.filter(letter => letter.campaignId === id) ?? [] };
   }
 
@@ -110,7 +111,7 @@ export function createCampaignService(
       return { ...collection, smsEnabled:options.smsEnabled, commerceEnabled:options.commerceEnabled === true, aiEnabled:options.aiEnabled === true,
         marketingConnectionRequired:options.marketingConnectionRequired === true, timezone:timeZone,
         campaigns:collection.campaigns.map(({inclusionRuleJson, exclusionRulesJson, ...campaign}) => ({...campaign,
-          audienceSummary:inclusionRuleJson === null || exclusionRulesJson === null ? '' : summarizeAudienceRules(inclusionRuleJson,exclusionRulesJson),
+          audienceSummary:inclusionRuleJson === null || exclusionRulesJson === null ? '' : summarizeAudienceRules(inclusionRuleJson,exclusionRulesJson,campaign.flow),
         })),
       };
     },

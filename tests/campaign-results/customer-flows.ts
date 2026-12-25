@@ -3,7 +3,7 @@ import { fresh, newsletter } from './agent-newsletter'
 import { agentInstallation } from './agent-installation.mjs'
 import { providerEdge } from '../go-live/edge'
 import { eventSigner } from '../go-live/sendgrid-events'
-import { enable } from './welcome'
+import { enable, followLetter, ownerBrowser } from './welcome'
 
 const hour = 3600000, day = 24 * hour
 const automatic = { id: 'all', class: '*', do: 'autonomous' }
@@ -64,7 +64,7 @@ const trialReason = { words: 'They opened an account and agreed to our terms, wh
   shown: 'You get this because you had an account with Fernlight.', kind: 'marketing', triggers: ['trial.started', 'subscription.canceled'], limits }
 
 /** A software company writes in the last days of a trial and wins back a cancelled customer once. */
-export async function trialAndWinBack() {
+export async function trialAndWinBack(page) {
   await newsletter([], async site => {
     const at = await company(site)
     // The agent has never seen this tool. It learns what exists and what is missing.
@@ -103,6 +103,9 @@ export async function trialAndWinBack() {
     await expect.poll(() => Date.now()).toBeGreaterThan(began + 11 * day + 4000)
     await at.settle(trial.revision_id)
     expect(at.sent('Three days left')).toEqual(['ada', 'bea'])
+    await ownerBrowser(page, site)
+    await followLetter(page, site, 'Last days of the trial · 1', { kind: 'Customer flow', who: 'Only to customers it starts for', stop: 'Reasons to write to customers' })
+    await page.goto('about:blank')
     // The same event told again, and one reported days late. Neither writes.
     await at.event('trial.started', 'ada', began + 65000)
     await at.customer('hal')

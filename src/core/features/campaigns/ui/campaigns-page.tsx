@@ -11,6 +11,7 @@ import { LoadState } from '@/core/app/client/ui/layout';
 import { CampaignStatusPill } from './campaign-status-pill';
 import { campaignStates, campaignStateLabel } from '../result-model';
 import { useCampaignCollection } from './data';
+import { flowWords } from './flow-letter';
 import { dispositionLabel } from './result-copy';
 import { CampaignCalendarView } from './campaign-calendar';
 import type { CalendarView } from '../calendar';
@@ -60,8 +61,8 @@ export function CampaignsPage() {
               <span>{campaign.channels.map(channel => channel === 'sms' ? 'SMS' : 'Email').join(' · ') || 'No saved steps'}</span>
               <p className="campaign-row__audience">{campaign.audienceSummary}</p>
             </div>
-            <div className="campaign-row__meta"><CampaignStatusPill state={campaign.state} lastOutcome={campaign.lastOutcome} />
-              <small><KeepTogether text={`${campaign.nextScheduledAt ? `Next: ${formatDate(campaign.nextScheduledAt)}` : `${campaign.lastOutcome ? dispositionLabel({disposition:campaign.lastOutcome,reason:campaign.lastSkipReason,count:1}) : campaignStateLabel(campaign.state)}: ${formatDate(campaign.lastOutcomeAt ?? campaign.updatedAt)}`}`} /></small>
+            <div className="campaign-row__meta"><CampaignStatusPill state={campaign.state} lastOutcome={campaign.lastOutcome} flow={campaign.flow} />
+              <small><KeepTogether text={`${campaign.flow && campaign.state !== 'cancelled' ? flowWords[campaign.flow].who : campaign.nextScheduledAt ? `Next: ${formatDate(campaign.nextScheduledAt)}` : `${campaign.lastOutcome ? dispositionLabel({disposition:campaign.lastOutcome,reason:campaign.lastSkipReason,count:1}) : campaignStateLabel(campaign.state)}: ${formatDate(campaign.lastOutcomeAt ?? campaign.updatedAt)}`}`} /></small>
             </div>
           </Link>;
         })}</div>
