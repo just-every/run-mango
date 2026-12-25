@@ -46,12 +46,17 @@ export async function cameBack(page: Page) {
     const lastWord = async () => (await store.agent('mango.subscribers.status', { email: at('dee') }, 'subscribers:read')).value.said_stop;
     const said = await lastWord();
     expect(said).toMatchObject({ said_to: 'Mango, recorded by the company after the person asked' });
+    // This one may answer with an address, so it does not go through the check that no answer holds one.
+    const heard = async () => (await site.otherAgent('mango.stops.read', {}, 'stops:read')).result.structuredContent;
+    const passedOn = (await heard()).stops;
     const second = await importKit(kit('11', { ...everybody, dee: 'Unsubscribed', gus: 'Unsubscribed' }));
     expect(counts(second)).toEqual({ signed_up_again: 1, still_listed: 1, leave_alone: 4 });
     expect(second.left_but_subscribed_there.owner_page).toBe(`${site.origin}/app/audience/import`);
     expect(await named()).toEqual({ bea: 'signed_up_again', ana: 'still_listed', cy: 'leave_alone', eve: 'leave_alone', fay: 'leave_alone', hal: 'leave_alone' });
     // Kit only repeats that Dee left. When and where she said it stays what Mango recorded.
     expect(await lastWord()).toEqual(said);
+    // The company's other tools hear each of these stops as before.
+    expect((await heard()).stops).toEqual(expect.arrayContaining(passedOn));
     // Dee and Gus were unsubscribed in Kit after they left Mango, and then came back there.
     const before = await stops();
     expect(counts(await importKit(kit('12', everybody)))).toEqual({ signed_up_again: 3, still_listed: 1, leave_alone: 4 });
