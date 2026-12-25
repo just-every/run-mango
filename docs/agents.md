@@ -516,7 +516,10 @@ The reader stays the same reader. Topics, pause, history and paid access come
 along, and so does a stop. Mango needs two proofs:
 
 1. The new inbox confirms. Mango mails a link there. This shows the address
-   works and belongs to somebody who wants the letter.
+   works and belongs to somebody who wants the letter. With Run Edit Run as the
+   only mail connection Mango cannot mail that link by itself. The reader first
+   signs up with the new address at `signup_url` and presses the link they get.
+   The owner’s yes then finishes the move, so ask for it only after that.
 2. The old address wrote the request, shown by `written_from`. The link alone
    would let a stranger take over somebody’s paid access.
 

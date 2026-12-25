@@ -223,7 +223,7 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => sa
   name: 'mango.subscribers.move_address',
   title: 'Move a reader to a new address',
   description: 'Use when a reader has a new address. They stay the same reader: topics, pause, history and paid access come along, and a stop always does. '
-    + 'Two things must be shown. The new inbox confirms through a mail Mango sends there. The old address must have written the request: pass written_from. '
+    + 'Two things must be shown. The new inbox confirms: through a mail Mango sends there, or, with Run Edit Run as the only mail connection, by signing up with the new address on the sign-up page first. The old address must have written the request: pass written_from. '
     + 'Without that, or when both addresses are on the list, the owner decides and the answer gives you the page to send them. Issues keep going to the old address until it is done. '
     + 'Repeating the call shows where it stands and never sends a second mail.',
   scope: 'subscribers:write',

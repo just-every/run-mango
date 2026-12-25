@@ -7,6 +7,7 @@ import { openWork } from './issue-open.ts'
 import { lateWork } from './issue-late.ts'
 import { issueBounces } from './issue-bounces.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
+import { flowAudience } from '@/core/features/campaigns/audience-summary'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
 import { companyMailRelay } from '@/core/features/company-mail/connection'
 import { listGrowth, listGrowthBetween } from '@/core/features/insights/list-growth'
@@ -108,7 +109,9 @@ async function issues(work: NewsletterDesk, agentId: string, limit: number, offs
     ]) : []
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
-      planned_at: campaign.plannedAt, next_send_at: campaign.nextScheduledAt, last_outcome_at: campaign.lastOutcomeAt,
+      // A letter of a flow has no send time of its own: each reader has theirs.
+      ...(campaign.flow ? { flow: campaign.flow, goes_to: flowAudience[campaign.flow] } : { planned_at: campaign.plannedAt, next_send_at: campaign.nextScheduledAt }),
+      last_outcome_at: campaign.lastOutcomeAt,
       ...(campaign.state === 'draft' ? { review_url: work.reviewUrl(campaign.id) } : {}),
       ...(still_open ? { still_open } : {}),
       ...(result ? { results: {

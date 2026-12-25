@@ -43,6 +43,14 @@ test('[FLOW-002][FLOW-007][FLOW-008][FLOW-010] a new confirmation, a trial and a
       ['agent','welcome.activated'],['agent','flow-draft-saved'],
     ])
     expect(await read()).toMatchObject({state:'live',authority_current:true,steps:[{enrolled:0},{enrolled:0}]})
+    // The agent's weekly read tells these letters from an issue and gives them no send time.
+    const {issues} = await site.tool('mango.newsletter.report',{limit:20},'reports:read')
+    const letters = issues.filter(issue=>issue.flow)
+    expect(letters).toHaveLength(2)
+    for (const letter of letters) {
+      expect(letter).toMatchObject({flow:'welcome',goes_to:expect.stringContaining('only to new people')})
+      expect(letter).not.toHaveProperty('next_send_at')
+    }
     // The owner looks at the desk. Nobody has joined, and the reader already on the list gets nothing.
     await site.tick()
     await ownerBrowser(page,site)
