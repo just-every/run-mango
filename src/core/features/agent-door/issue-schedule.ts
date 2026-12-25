@@ -32,7 +32,11 @@ async function selection(work: NewsletterDesk, delegated: boolean, args: Record<
   const { audience, candidates } = await evaluateAudience(work.services.lifecycleRuntime, work.repository,
     { ...revision, channels: ['email'] }, new Date())
   const tracking = await openTrackingSettings(work.services.database.$client)
-  if (audience.status !== 'ok' || await issueReviewDigest(snapshot, candidates, tracking) !== args.review_digest) throw changed()
+  if (audience.status !== 'ok') throw changed()
+  // The saved letter is the one that was reviewed, so what moved is who gets it, or the setting for open estimates.
+  if (await issueReviewDigest(snapshot, candidates, tracking) !== args.review_digest) throw new ToolRefusal('approval_evidence_changed',
+    `The letter is unchanged, but who gets it is not: now ${candidates.length} eligible ${candidates.length === 1 ? 'reader' : 'readers'}. Somebody joined, left or got other mail since mango.issues.review, or the setting for open estimates changed. `
+      + 'A yes covers only the readers it was asked for, so this request scheduled and sent nothing. Tell the owner that nothing they did was wrong. Review again and ask shortly before the owner looks.')
   const choice = delegated ? await agentDelegation(work.services.database.$client) : null
   if (choice && choice.id !== args.delegation_id) throw changed()
   return { ...(choice ? { delegation_id: choice.id, delegation_enabled: revision.subjectTest ? choice.subjectTests : choice.retrospective } : {}),
