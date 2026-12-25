@@ -60,7 +60,7 @@ async function run(direction,{root,path,journal,store,signal,operationToken,ackn
       if(later) {
         await applyLaterDecisions(proxy.env.DB,proxy.env.ASSETS_BUCKET,localContactHashSalt(vars),later,text=>store.report(text));
         store.report(`Restored as of ${manifest.exportedAt}. Deleted again: ${later.deleted.length} people. Everyone who had unsubscribed or was blocked by ${later.manifest.exportedAt} is stopped here too.`);
-      } else if(manifest)store.report(`Restored as of ${manifest.exportedAt}. Anyone deleted, unsubscribed or blocked after that moment is back as they were then, and an integration credential revoked after it works again until you revoke it in Settings. If a later backup exists, do not use this copy: restore into a new empty copy with --input and this file, and --journal and the later one.`);
+      } else if(manifest)store.report(`Restored as of ${manifest.exportedAt}. Anyone deleted, unsubscribed or blocked after that moment is back as they were then, and an integration credential revoked after it works again until you revoke it in Settings. If a later backup can still be read, do not use this copy: restore the later one by itself into a new empty copy, with rer import --input LATER --yes.`);
       return result;
     } finally {await admission.settle(restored);}
   } catch(error) {

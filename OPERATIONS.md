@@ -30,13 +30,23 @@ A backup is two things kept together: the archive and the private settings. With
 5. To look at it, run `rer setup --port 8899` (the saved settings name the port of the running copy), then `rer dev`. The first `rer dev` may download a browser. Where that is blocked, set `PLAYWRIGHT_BROWSERS_PATH` to a folder that has one.
 6. Stop it again with `rer dev --stop`. It holds the same waiting letters and the same private data, so never give a test copy a mail key.
 
-**Restore an older backup.** Everyone who was deleted or who unsubscribed after that day is in it as they were then. If any later backup exists, export the present copy first if it still runs, and give the latest one along:
+**Restore.** Use the latest backup, by itself. If the present copy still runs and is sound, back it up first: that is the latest one. Do steps 1 to 3 above with it in a new folder:
+
+```sh
+rer import --input exports/latest.rer --yes
+```
+
+Everybody who was deleted or who unsubscribed before that backup stays so. The import prints the moment it restored. Then run `rer setup` and `rer dev`. Ask the owner who asked to be deleted or to stop since that moment, before anything is sent.
+
+If the import calls the file damaged or incomplete, use another copy of it. If there is none, restore the next latest backup by itself in the same way.
+
+**Go back to an older backup** only when the latest one can be read but what it holds is spoiled, for example letters lost by mistake. By itself the older one brings back everybody deleted since and subscribes again everybody who unsubscribed since. So give the latest one along, in a new empty folder:
 
 ```sh
 rer import --input exports/old.rer --journal exports/latest.rer --yes
 ```
 
-Mango then deletes the same people again, keeps every later unsubscribe, stop and block, also the stops said to another tool of the company, and leaves revoked integration credentials and stopped agents as they are. [What a later backup keeps](docs/backup-and-export.md#what-a-later-backup-keeps) lists each kind. If a permission was taken back since, a reader changed address or a merged reader stopped, it restores nothing and says so: restore the latest backup alone, with `rer import --input exports/latest.rer --yes`. People who joined after the old backup are not added, and the notes of who recorded an unsubscribe stay behind. A letter that waited in the old backup waits again, also when it has gone out since: compare with the later copy and cancel it in the restored one. The old archive still holds the deleted people, so remove it when the owner agrees. Without `--journal` it can do neither, and says so. If no later backup exists, tell the owner, and ask who asked to be deleted or to stop since that day before anything is sent.
+Mango then deletes the same people again, keeps every later unsubscribe, stop and block, also the stops said to another tool of the company, and leaves revoked integration credentials and stopped agents as they are. [What a later backup keeps](docs/backup-and-export.md#what-a-later-backup-keeps) lists each kind. If a permission was taken back since, a reader changed address or a merged reader stopped, it restores nothing and says so: restore the latest backup by itself. It also restores nothing if the later backup is damaged, or lacks people without a record of their deletion: give another later one along. People who joined after the old backup are not added, and the notes of who recorded an unsubscribe stay behind. A letter that waited in the old backup waits again, also when it has gone out since: compare with the later copy and cancel it in the restored one. The old archive still holds the deleted people, so remove it when the owner agrees.
 
 **Not in the archive.** After a restore the owner invites the team again, connects the sending account, Stripe, WooCommerce and reviews again, gives agents access again, allows link hosts again and repeats the sender check. Letters that were waiting when the backup was made wait again.
 
@@ -1178,8 +1188,8 @@ a reference. Check the [lost-response procedure](#a-lost-newsletter-or-welcome-r
 even if the read has no matching history.
 
 For an isolated undo use only the adjacent signed v0.5.39 Worker
-`37149cccc8e576b3987c3b34546200a022b1d40c`. Retain both matched builds,
-the current private backup and erasure journal. Apply the
+`37149cccc8e576b3987c3b34546200a022b1d40c`. Retain both matched builds
+and the current private backup. Apply the
 [0.5.51 recovery checks](#recovery-for-v0551). Isolate every ingress
 and origin, including MCP, native delegation, settings, approvals, retries
 and background activity. Drain workers and reconcile pending activity.
@@ -1281,7 +1291,7 @@ the Worker. Block MCP, approvals, review actions, subscriptions, embedded
 callers and read retries on every origin. Drain old instances, jobs and
 in-flight decisions. Quiesce queues and record late withdrawals and provider
 evidence for reconciliation. Keep the signed source, exact version pair,
-bindings, settings and a tested private backup with the erasure journal.
+bindings, settings and a tested private backup.
 Match outstanding operations against Activity, both decision queues, native
 receipts, frozen recipients and handoff records. A missing response does
 not establish that a write failed. Leave uncertain work closed.
@@ -1611,7 +1621,7 @@ After an upgrade run `rer build`; with dev stopped, `rer export --output exports
 
 Back up matching private settings separately, including contact and signing authority. The archive binds restoration to their fingerprint and cannot recover them. Copy the archive and private settings into a new empty local destination with no writer running, then run `rer import --input exports/mango.jsonl --yes`. The shared CLI locks state, applies migrations and validates/stages data before atomic restoration; wrong schema, integrity, key fingerprint or nonempty destinations are refused. Re-export to a new filename and compare content before ordinary setup and fresh sign-in. Reconfigure provider inputs separately; never rotate authority during restore.
 
-The authenticated transfer API enforces maintenance: product reads/writes and scheduled work stop, queue jobs retry, and only health/auth/transfer remain available. Erasure retires current snapshots and advances a source-wide epoch floor without retaining per-row hashes. Every older archive is refused against a known local floor or supplied current matching authority, even if it contains no erased row. Upgrade 0044 raises all known source floors, removes legacy journals and transfer metadata, and queues dynamic copies and unfinished transfer objects for idempotent retirement before application or native transfer work. Nonempty legacy journals are refused before staging. Native CLI restore enforces locally known floors; supplying current authority on a fresh destination uses the authenticated HTTP restore API. A cold offline destination cannot infer future erasure from an old archive alone. Give it a later archive of the same installation with `--journal`, as [Back up and restore](#back-up-and-restore) describes. Offline backups remain subject to owner retention/privacy policy.
+The authenticated transfer API enforces maintenance: product reads/writes and scheduled work stop, queue jobs retry, and only health/auth/transfer remain available. Erasure retires current snapshots and advances a source-wide epoch floor without retaining per-row hashes. Every older archive is refused against a known local floor or supplied current matching authority, even if it contains no erased row. Upgrade 0044 raises all known source floors, removes legacy journals and transfer metadata, and queues dynamic copies and unfinished transfer objects for idempotent retirement before application or native transfer work. Nonempty legacy journals are refused before staging. Native CLI restore enforces locally known floors; supplying current authority on a fresh destination uses the authenticated HTTP restore API. A cold offline destination cannot infer future erasure from an old archive alone. So restore the latest archive by itself. [Back up and restore](#back-up-and-restore) says when an older one is needed and how `--journal` then keeps the later decisions. Offline backups remain subject to owner retention/privacy policy.
 
 `rer reset --non-interactive` prints the local removal inventory and refuses deletion. Review it, then use `reset --yes` for explicit destruction of local data, owners, settings, outbox and command/installer state. It refuses active operations, preserves source/dependencies, exports and deploy receipts, and permits fresh empty setup. Export first if retaining data.
 
