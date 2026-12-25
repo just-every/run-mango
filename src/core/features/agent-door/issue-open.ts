@@ -11,7 +11,7 @@ const nextLook = (at: number, now: number) => (Math.ceil(Math.max(at, now) / min
 
 type Step = {
   revision: string; channel: string; waiting: number; due: number | null; deadline: number | null; reapproval: number
-  leaving: number; lease: number | null; unknown: number; timed: number; settles: number | null; silent: number; estimate: number | null
+  leaving: number; lease: number | null; unknown: number; timed: number; settles: number | null; silent: number; expired: number; estimate: number | null
 }
 type Pause = { revision: string; channel: string; reason: string; check_at: number }
 
@@ -49,6 +49,7 @@ export async function openWork(platform: Platform, revisionIds: string[]) {
         count(*) FILTER (WHERE ${unknownRow}) unknown,
         count(*) FILTER (WHERE ${timedRow}) timed, max(r.reconcile_until) FILTER (WHERE ${timedRow}) settles,
         count(*) FILTER (WHERE ${unknownRow} AND r.provider='rer' AND r.reconcile_until IS NULL) silent,
+        count(*) FILTER (WHERE r.transport_disposition='skipped' AND r.skip_reason='send-window-expired') expired,
         (SELECT d.estimated_completion_at FROM step_dispatches d WHERE d.step_id=r.step_id AND d.state='dispatching') estimate
       FROM recipient_steps r WHERE r.revision_id IN (SELECT value FROM json_each(?2)) AND NOT ${flowMessage('r.revision_id')}
       GROUP BY r.revision_id, r.step_id, r.channel`).bind(now, ids),
@@ -71,7 +72,7 @@ export async function openWork(platform: Platform, revisionIds: string[]) {
 
 function describe(steps: Step[], pauses: Pause[], unauthorised: boolean, perMinute: number, now: number) {
   const email = steps.filter(row => row.channel === 'email')
-  const sum = (rows: Step[], key: 'waiting' | 'leaving' | 'unknown' | 'timed' | 'silent' | 'reapproval') => rows.reduce((total, row) => total + row[key], 0)
+  const sum = (rows: Step[], key: 'waiting' | 'leaving' | 'unknown' | 'timed' | 'silent' | 'reapproval' | 'expired') => rows.reduce((total, row) => total + row[key], 0)
   const waiting = sum(email, 'waiting'), leaving = sum(email, 'leaving'), unknown = sum(email, 'unknown')
   const texts = steps.filter(row => row.channel !== 'email').reduce((total, row) => total + row.waiting + row.leaving + row.unknown, 0)
   const holds = waiting ? pauses.filter(row => row.channel === 'email' && row.reason !== 'reconciliation-authority') : []
@@ -98,7 +99,8 @@ function describe(steps: Step[], pauses: Pause[], unauthorised: boolean, perMinu
   else if (settles !== null) look = nextLook(settles, now)
 
   const copies = (count: number) => `${count} ${count === 1 ? 'copy' : 'copies'}`
-  const says: string[] = []
+  const says: string[] = [], expired = sum(email, 'expired')
+  if (expired) says.push(`${copies(expired)} ${expired === 1 ? 'was' : 'were'} never sent, because the send-by time came first. ${expired === 1 ? 'That reader' : 'Those readers'} did not get this issue, and Mango does not send it to them later. Tell the owner.`)
   if (waiting) says.push(`${copies(waiting)} still ${waiting === 1 ? 'waits' : 'wait'} to leave.`)
   if (waiting && person) says.push(`Nothing moves until a person acts. Look again once they have, or at look_again_at, when the send window has closed and waiting copies end unsent.`)
   if (leaving) says.push(`${copies(leaving)} ${leaving === 1 ? 'is' : 'are'} being handed to the mail provider now.`)
