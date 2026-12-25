@@ -15,7 +15,23 @@ For email, set **Delivery time basis** to **Each recipient's time zone** to use 
 
 Review names any zones with less than 26 hours' notice. If the fallback count or cutoff warning changes while the confirmation is open, Mango asks you to review the updated checks and confirm again. If the selected local time has passed in any of the eligible zones, choose a later time before approval. A daylight saving conflict in any eligible zone also requires a new time.
 
-A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "send window closed". Mango hands over at most 10 emails a minute by default, so 1,200 readers take about two hours: leave enough time before the deadline. With Run Edit Run's mail, readers who did not confirm a subscription there get at most 200 letters an hour and 1,000 a day between them, so 1,200 take until the next day. Approval then stops when the deadline is too early and names one that is late enough. With your own SendGrid or Resend account it does not check this. The limit is `MANGO_EMAIL_HANDOFFS_PER_MINUTE`, under `vars` in the installation's `deploy.json`. Once Cloudflare activates the schedule, Mango looks for due steps every minute, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.
+A local time that does not exist, or occurs twice, because of a daylight saving change is rejected until you pick another. Messages not handed to your provider by the send-by deadline are skipped and shown as "never sent, the send-by time came first". Mango hands over at most 10 emails a minute by default, so 1,200 readers take about two hours: leave enough time before the deadline. With Run Edit Run's mail, readers who did not confirm a subscription there get at most 200 letters an hour and 1,000 a day between them, so 1,200 take until the next day. The limit is `MANGO_EMAIL_HANDOFFS_PER_MINUTE`, under `vars` in the installation's `deploy.json`. Once Cloudflare activates the schedule, Mango looks for due steps every minute, so do not expect sends to begin to the second. First activation usually takes up to an hour. The schedule and results page shows whether a tick has actually run; approval and a configured schedule are not evidence of a send.
+
+### Reach everybody before the deadline
+
+Approval stops when the deadline is too early for everybody on the list and names one that is late enough. Mango never changes the time itself. This check has limits:
+
+- **It assumes that Mango keeps running.** The time it names has half an hour to an hour and a half to spare. If the minute job stands still for longer, some people can still miss the letter. In a trial with 1,448 invented people it stood still for 90 minutes, and 46 of them missed even the time Mango had named. For a large list choose a later deadline than the one named.
+- **It assumes that nothing else is sent meanwhile.** Mail from your other tools, or mail that already left the same day, is not counted.
+- **With your own SendGrid or Resend account it knows Mango's own pace only.** The account can have limits for an hour or a day. Ask your provider.
+
+**Another letter is near** appears when another scheduled letter waits close to this one. Whoever gets one less than 24 hours after the other is left out of the later one for good, so the check names times that keep the two apart.
+
+Approval fixes the list of readers. Whoever signs up later starts with the next letter. A draft made from a recurring letter has a two-hour window. For a large list set a later deadline on each one.
+
+After the letter, go to **Recipients by outcome** on its schedule and results page and choose **never sent: the send-by time came first**. It names everybody whose copy never left. You can download that list or save it as a segment for another letter.
+
+When no clear answer came back for a copy, the page reads "Finished, 1 unclear". Mango does not send that copy again. "Paused: an agent scheduled this, and its permission to send or the review is missing" means that Mango waits for you: open `/agents` to see what is missing.
 
 ## Change the newsletter time zone
 

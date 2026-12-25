@@ -78,13 +78,23 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
-## Combined read checks on 0.5.50
+## Combined read checks on 0.5.51
 
-Use adjacent released .49 (`293b8104021d8122e9094e7e2fbd0baae239f246`)
-for undo. Follow [recovery for v0.5.50](OPERATIONS.md#recovery-for-v0550).
+Use adjacent released .50 (`3126c0e71278ef04b62c752274dab175375ca6d1`)
+for undo. Follow [recovery for v0.5.51](OPERATIONS.md#recovery-for-v0551).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
 migration ledgers through 0146 unchanged. This version adds none.
+
+With the company's mail relay, import more than 200 people whom the relay does
+not know and draft a letter at once with the usual deadline. Require
+`company-mail.pace` and a named send-by time, and with that time require every
+reader to get it. With an own SendGrid or Resend account and a window shorter
+than Mango's pace require `schedule.pace`. Draft a second letter for the same
+readers on the next day and require `schedule.overlap` with a time that keeps
+the two apart, and no word about it three weeks later. Let a send-by time pass
+while readers wait. Require the report to count them, and its
+`unsent_readers_url` to open the page that names them.
 
 Under a policy that names no `external` rule, give a lasting yes to newsletter
 issues, schedule one with it for tomorrow and take the yes back at `/agents`.
@@ -201,7 +211,7 @@ revoked credential, agent or consent, and a refusal where the policy in force
 forbids the act. For an email issue also require that a late yes sends nothing
 when the issue was edited, its send window closed or a reader left meanwhile.
 The Node test below moves the clock on the built Worker, so nothing waits.
-Released .49 keeps these requests. The
+Released .50 keeps these requests. The
 [return to .43](OPERATIONS.md#waiting-requests-and-isolated-return-to-v0543)
 was the drill for the version that added them.
 
@@ -226,7 +236,7 @@ as the owner, send the events from a billing or booking system and require
 one message to each allowed person. Require none after the goal, a reply, an
 opt-out, Pause, Stop or a withdrawn reason, and none for events that were due
 before the flow was turned on. While a customer flow is saved, require that
-Switch on calls no day near it clear. Released .49 has customer flows. The
+Switch on calls no day near it clear. Released .50 has customer flows. The
 [return to .42](OPERATIONS.md#customer-messages-and-isolated-return-to-v0542)
 was the drill for the version that added them.
 
@@ -388,7 +398,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0550) on the
+[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0551) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie

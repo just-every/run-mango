@@ -22,6 +22,15 @@ Every move takes the same five steps in this order. A section below says only wh
 
 An agent with the `data:import` and `subscribers:read` permissions can [import the CSV files of any tool itself](./agents.md#import-an-audience). Signing in to the old tool, answering for consent, entering keys, DNS records and importing a ZIP are the owner's.
 
+### What needs a person
+
+Mango does not do these by itself. Name somebody for each before the first letter.
+
+- **Start the agent every day.** An agent works only when somebody or something starts it. Until it runs daily, read the reply mailbox yourself: a reader can ask there to stop.
+- **Record a stop that arrives by reply, phone or in person.** Open the person under **Audience** and press **Record email opt-out**. It counts from that moment, also for a letter that is still leaving.
+- **Make backups** as described in [Keep Mango running](https://github.com/just-every/run-mango/blob/main/OPERATIONS.md#keep-mango-running) and keep them away from the installation.
+- **Read the result of every letter.** Compare accepted with approved, and read why anybody was skipped.
+
 ### How the people come in
 
 1. Unzip the download and keep each file separate. Choose the email contacts, not campaign reports or SMS exports.
@@ -64,7 +73,7 @@ These paths are **documented formats, tested on synthetic files, not on a real e
 
 ### Mailchimp: ask the owner once
 
-1. **Audience export.** In Mailchimp open the audience, choose **Export Audience**, then download the ZIP. [Mailchimp's export help](https://mailchimp.com/help/view-export-contacts/) says it holds one CSV per status and stays available for 30 days. Unzip it and use the email files, never the SMS folder.
+1. **Audience export.** In Mailchimp open the audience, choose **Export Audience**, then download the ZIP. [Mailchimp's export help](https://mailchimp.com/help/view-export-contacts/) says it holds one CSV per status and stays available for 30 days. Unzip it and use the email files, never the SMS folder. This export leaves out archived contacts. [Export them separately](https://mailchimp.com/help/archive-unarchive-contacts/), so that the counts add up and nobody archived is taken for a new person.
 2. **Doubtful people.** Ask which people never plainly asked for this email: a prize draw, a bought list, a customer added at the till. Export each such tag or segment on its own.
 3. **Account export** with **Emails** and **Templates** ticked: **Account → Settings → Manage my data**. Mailchimp allows one every 24 hours, so ask early. Leave **Reports** out unless past clicks matter.
 4. **Welcome automation.** Its emails, delays and starting trigger, copied or in screenshots. No export holds them.
@@ -78,6 +87,7 @@ These paths are **documented formats, tested on synthetic files, not on a real e
 | Unsubscribed | Mailchimp unsubscribed file | Unsubscribed |
 | Non-subscribed | Mailchimp non-subscribed file | Non-subscribed |
 | Cleaned | Mailchimp cleaned file | Suppressed |
+| Archived | Mailchimp non-subscribed file | Non-subscribed. Put anybody who had asked to stop into the unsubscribed file |
 | Doubtful people, by tag or segment | Mailchimp non-subscribed file | Non-subscribed, even though they are in the subscribed file too |
 
 Without the doubtful file, the subscribed file alone would make those people subscribed.
@@ -94,8 +104,9 @@ Import the account export ZIP next. Take the `audiences` folder out of the ZIP f
 1. **Link the two while both send.** After the import, the owner opens **Settings → Mailchimp restrictions** and enters the data center, audience ID and API key there, never in a chat. Mango then reads unsubscribes and bounces before approval and each handoff, and writes its own back. Without this link, import a fresh audience export before each send.
 2. **People halfway through the welcome** stay in Mailchimp. Mailchimp exports neither who is waiting nor at which step. Stop new people entering the automation, but do not pause it: let it finish for those inside. Mango's welcome takes only people who confirm after it is activated, so imported people never enter it.
 3. **The scheduled campaign goes out from one product.** Either let Mailchimp send it and start Mango with the next one, or cancel it in Mailchimp, see it back in drafts, and only then schedule it in Mango. Check that Mango's newsletter time zone is the one the old time was in, and compare the exact UTC time on the review. Mango cannot see or cancel a Mailchimp campaign.
-4. **Replace the form everywhere it appears.** Until then the old form keeps collecting. Export the audience again and import it with the same presets, the same consent answers and the doubtful file. New people come in, changed people are updated, and unchanged rows are skipped.
-5. **Start small from the new sender.** Finish sender and DNS checks first. Send the first letters to people who joined or clicked recently, by tag or `member_rating`, and widen while bounces and complaints stay low. Mango sends only as fast as the delivery provider allows, so give a large letter time before its deadline.
+4. **Replace the form everywhere it appears.** Until then the old form keeps collecting. Export the audience again and import it with the same presets, the same consent answers and the doubtful file. New people come in, changed people are updated, and unchanged rows are skipped. **Mango does not notice somebody who left and signs up again on the old form.** Mailchimp tells them that they are on the list, and Mango keeps them off. So take the old form off first, ask every week who came back that way, and send those people Mango's own form.
+5. **Give the first large letter time.** With Run Edit Run's mail, imported people did not confirm there, so at most 200 letters an hour and 1,000 a day reach them: 1,448 people take until noon of the next day. Approval stops when the deadline is too early and names a later one. Read [what that check cannot see](./approval-and-sending.md#reach-everybody-before-the-deadline).
+6. **Start small from the new sender.** Finish sender and DNS checks first. Send the first letters to people who joined or clicked recently, by tag or `member_rating`, and widen while bounces and complaints stay low.
 
 ### Mailchimp: switch it off
 
@@ -106,6 +117,18 @@ It is safe when all of these are true:
 - a last audience export, taken after the old form came down, has been imported;
 - at least 30 days have passed since the last Mailchimp send, because its unsubscribe links must keep working;
 - the owner has saved the exports and ended the link with **End parallel connection**.
+
+### Mailchimp: go back
+
+Keep the Mailchimp account until you are sure. To return:
+
+1. Cancel what is scheduled in Mango and stop its welcome. Wait until no copy is leaving.
+2. Export the contacts from Mango. In Mailchimp bring in the people who left **first**, then the new readers.
+3. In Mailchimp archive the people you kept in Mango without permission, or set them to non-subscribed. Mailchimp still holds them as subscribed. Do not unsubscribe them while the two are linked: Mango takes that as their own stop.
+4. **Compare the counts** of subscribed and unsubscribed people on both sides, and find out who makes up every difference, before Mailchimp sends anything. Somebody who came back through the old form is subscribed in one tool and not in the other.
+5. Put the old form back, take Mango's off, and keep Mango running for 30 days. The unsubscribe links in its letters must keep working. Pass on to Mailchimp whoever still leaves there.
+
+This move was tried with invented people and stand-ins for Mailchimp and the mail services. No real delivery was tested.
 
 ## Move from Kit
 

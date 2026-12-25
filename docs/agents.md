@@ -1129,7 +1129,8 @@ work. No confirmation or newsletter can leave. With the company's mail relay,
 newsletters leave through it too, from `notifications@` the company's own
 domain. Readers who did not confirm a subscription there, such as those just
 imported, get none until the owner turns on mail to customers. Until then
-`mail.newsletters` reads `confirmed_readers_only`. A relay without
+`mail.newsletters` reads `confirmed_readers_only`. It reads `unknown` until
+Mango has asked the relay for the first time. A relay without
 `MAIL_SUBSCRIBE_SITE_KEY` carries sign-in and confirmation mail only, so
 newsletters then need the owner's own SendGrid or Resend account.
 
@@ -1665,16 +1666,20 @@ proposal. Readers may have joined or left since that save.
 Check `ready_to_schedule`, `audience.selection_recorded`, the audience and
 `eligible_recipients`. Verify `scheduled_at` and `send_by` in UTC. Whoever
 still waits at `send_by` gets no letter. Without a `send_by` of your own it is
-the end of the send day. With the company's mail relay, `sending_time` says how
-long this issue takes, how many readers confirmed a subscription, how many did
-not and how many Mango does not know yet, and a `feasible_send_by`. The blocker
-`company-mail.pace` means that the window is too short: tell the owner, and with
-their yes save the draft again with the same `send_at` and that `send_by`. Mango
-never moves the time itself. The count assumes that no other mail leaves
-meanwhile. When another issue still leaves then, the advisory
-`company-mail.overlap` says how many would get both and from which send time the
-two no longer meet. A reader who got one issue less than 24 hours before is left
-out of the next for good. Saving
+the end of the send day. `sending_time` says how long this issue takes and gives
+a `feasible_send_by`. With the company's mail relay it also says how many
+readers confirmed a subscription, how many did not and how many Mango does not
+know yet. The blocker `company-mail.pace`, or `schedule.pace` with the
+company's own SendGrid or Resend account, means that the window is too short:
+tell the owner, and with their yes save the draft again with the same `send_at`
+and that `send_by`. Mango never moves the time itself. The count assumes that
+no other mail leaves meanwhile and that Mango keeps running: it leaves half an
+hour to an hour and a half to spare. With SendGrid or Resend it knows Mango's
+own pace only. The account can have limits for an hour or a day, so ask the
+owner about them. When another issue waits near this one, the advisory
+`schedule.overlap` says how many would get both and which times keep the two
+apart. A reader who got one issue less than 24 hours before is left out of the
+next for good. Saving
 and reviewing leave the draft unsent. For one fixed-time email, copy the
 following values from the review, using `audience.id` for `audience_id`
 and the actual numeric `saved_at` in milliseconds. Choose a fresh key for
@@ -2089,12 +2094,15 @@ still spans campaigns. Its filters never change the issue’s scope.
   original receipt describes the commitment. Only the report gives
   current results. `queued` includes `held` steps awaiting authority,
   paused or with a recorded problem. Follow `authority_hold` at `/agents`
-  when present. `cancellation_skips` is the subset of `skipped` stopped
+  when present. The campaign page then says that an agent scheduled the
+  issue and its permission to send or the review is missing.
+  `cancellation_skips` is the subset of `skipped` stopped
   by cancellation. For example, two cancellations and one opt-out at
   dispatch give three skips and two cancellation skips. `expired_unsent`
   appears when messages passed their send-by time and were never sent,
-  also when the campaign reads `completed`. Tell the owner. `failed`
-  counts failures.
+  also when the campaign reads `completed`. Tell the owner, and give them
+  `unsent_readers_url`, the page that names those readers to signed-in staff.
+  You get no addresses. `failed` counts failures.
 - `failure_reasons` and `skip_reasons` say why, as `code`, `count` and
   `says`. Their counts add up to `failed` and `skipped`. The words are
   Mango's own, never the provider's text. Everything about a reader, such as
