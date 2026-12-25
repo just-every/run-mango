@@ -3,7 +3,8 @@ import { timeRemaining } from '@/core/app/client/lib/format';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import type { Step } from '@/core/app/client/lib/types';
 import type { CampaignResults } from '../result-model';
-import { dispositionLabel } from './result-copy';
+import { dispositionLabel, pauseWords } from './result-copy';
+import { stepStateLabel } from '../result-model';
 
 export function StepResults({steps,results,now,awaitingFirstTick=false}:{steps:Step[];results:CampaignResults;now:number;awaitingFirstTick?:boolean}) {
   const formatDate = useDateFormatter();
@@ -14,11 +15,11 @@ export function StepResults({steps,results,now,awaitingFirstTick=false}:{steps:S
         const step = steps.find(step => step.id === outcome.stepId);
         if (!step) return null;
         const first = step.dispatchAt ?? step.scheduledAt, deadline = step.dispatchUntil ?? step.sendByAt;
-        const closed = Date.parse(deadline) <= now;
+        const closed = Date.parse(deadline) <= now, waits = outcome.counts.some(bucket => bucket.disposition === 'queued');
         return <li key={step.id} data-step-id={step.id}>
           <div className="step-result__head">
             <h3>Step {step.sequence} · {step.channel === 'sms' ? 'SMS' : 'Email'}</h3>
-            <p className={`step-result-state status-pill status-pill--${outcome.state.toLowerCase()}`}>{outcome.state}</p>
+            <p className={`step-result-state status-pill status-pill--${outcome.state.toLowerCase()}`}>{stepStateLabel(outcome)}</p>
           </div>
           <div className="step-result__timing">
             <div>
@@ -32,10 +33,11 @@ export function StepResults({steps,results,now,awaitingFirstTick=false}:{steps:S
           </div>
           <div className="step-result__notes">
             {outcome.estimatedCompletionAt?<p>Estimated time to finish handing messages to the provider: <time dateTime={outcome.estimatedCompletionAt}>{formatDate(outcome.estimatedCompletionAt)}</time>. Delivery awaits provider confirmation.</p>:null}
-            {outcome.pauses?.map(p=><p key={p.reason} data-pause-reason={p.reason} data-pause-state={p.resumedAt?'recovered':'paused'}>{p.reason==='operator-pause' ? p.resumedAt ? 'Resumed by an operator.' : 'Paused by an operator. Use Resume campaign to continue remaining sends.' : <>{p.resumedAt?'Recovered':'Paused'}: {p.reason}. {p.detail}</>} {p.reason!=='operator-pause'&&p.nextProbeAt&&!p.resumedAt?`Next authenticated reachability probe: ${formatDate(p.nextProbeAt)}.`:''} {p.reason==='provider-outage'?'Reachability recovery does not clear source, sender or provider compliance restrictions.':''}</p>)}
+            {outcome.pauses?.map(p=><p key={p.reason} data-pause-reason={p.reason} data-pause-state={p.resumedAt?'recovered':waits?'paused':'ended'}>{p.reason==='operator-pause' ? p.resumedAt ? 'Resumed by an operator.' : 'Paused by an operator. Use Resume campaign to continue remaining sends.' : <>{p.resumedAt?'Recovered':waits?'Paused':'Was paused'}: {pauseWords(p.reason)}. {waits||p.resumedAt?p.detail:'No copy waits for it any more.'}</>} {p.reason!=='operator-pause'&&p.nextProbeAt&&!p.resumedAt?`Next authenticated reachability probe: ${formatDate(p.nextProbeAt)}.`:''} {p.reason==='provider-outage'?'Reachability recovery does not clear source, sender or provider compliance restrictions.':''}</p>)}
             {outcome.outageNotices?.map(n=><p key={`${n.state}:${n.code}`}>Operator outage notices: {n.count} {n.state==='handoff-unknown'?'with unconfirmed acceptance; no duplicate notice will be sent':n.state==='pending'?'pending a reachable provider and shared send allowance':n.state==='failed'?'failed':n.state==='outcome-unconfirmed'?'with outcome unconfirmed after the lookup window':n.state}. {n.code?`Provider status: ${n.code}.`:''}</p>)}
             {outcome.expiredQueuedCount > 0 ? <p>Queued records remain unsent: {outcome.expiredQueuedCount}. Their closed windows cannot dispatch them.</p> : null}
             {outcome.inFlightCount > 0 ? <p>{outcome.inFlightCount} queued messages are with the provider and awaiting confirmation. A closed window cannot recall them.</p> : null}
+            {outcome.unclearCount > 0 ? <p>{outcome.unclearCount === 1 ? '1 copy has' : `${outcome.unclearCount} copies have`} no clear answer from the mail provider. {outcome.unclearCount === 1 ? 'It' : 'Each'} may or may not have arrived. Mango never sends {outcome.unclearCount === 1 ? 'it' : 'them'} again.</p> : null}
             {outcome.state === 'Sent' ? <p>Handed to the provider. Only the Delivered count confirms delivery.</p> : null}
             {outcome.failures.map(failure => <p key={`${failure.code}:${failure.detail}`}>Failure: {failure.detail} ({failure.code}) · {failure.count}</p>)}
             {outcome.state === 'Failed' && !outcome.failures.length ? <p>The campaign failed; no recipient failure cause was recorded.</p> : null}

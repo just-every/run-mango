@@ -23,12 +23,13 @@ export function createCampaignResultRepository(database: Database) {
         client.prepare(`SELECT step_id,
           SUM(CASE WHEN transport_disposition = 'queued' AND handoff_started_at IS NULL AND send_by_at > ? THEN 1 ELSE 0 END) pending,
           SUM(CASE WHEN transport_disposition = 'queued' AND handoff_started_at IS NULL AND send_by_at <= ? THEN 1 ELSE 0 END) expired,
-          SUM(CASE WHEN transport_disposition = 'queued' AND handoff_started_at IS NOT NULL THEN 1 ELSE 0 END) in_flight,
+          SUM(CASE WHEN transport_disposition = 'queued' AND handoff_started_at IS NOT NULL OR transport_disposition = 'handoff-unknown' AND lease_token IS NOT NULL AND COALESCE(lease_expires_at, 0) > ? THEN 1 ELSE 0 END) in_flight,
+          SUM(CASE WHEN transport_disposition = 'handoff-unknown' AND NOT (lease_token IS NOT NULL AND COALESCE(lease_expires_at, 0) > ?) THEN 1 ELSE 0 END) unclear,
           SUM(CASE WHEN transport_disposition = 'queued' AND handoff_started_at IS NULL AND send_by_at > ? THEN 1 ELSE 0 END) stoppable,
           SUM(CASE WHEN complained_at IS NOT NULL THEN 1 ELSE 0 END) complained,
           SUM(CASE WHEN suppressed_at IS NOT NULL THEN 1 ELSE 0 END) suppressed
           FROM recipient_steps WHERE campaign_id = ? AND revision_id = ? GROUP BY step_id`)
-          .bind(now.getTime(), now.getTime(), now.getTime(), campaignId, revisionId).all<{step_id:string;pending:number;expired:number;in_flight:number;stoppable:number;complained:number;suppressed:number}>(),
+          .bind(now.getTime(), now.getTime(), now.getTime(), now.getTime(), now.getTime(), campaignId, revisionId).all<{step_id:string;pending:number;expired:number;in_flight:number;unclear:number;stoppable:number;complained:number;suppressed:number}>(),
         client.prepare(`SELECT step_id, COALESCE(last_error_code, 'unrecorded-cause') code,
           COALESCE(last_error_detail, 'The failure cause was not recorded.') detail, COUNT(*) count
           FROM recipient_steps WHERE campaign_id = ? AND revision_id = ? AND transport_disposition = 'failed'
@@ -59,7 +60,7 @@ export function createCampaignResultRepository(database: Database) {
           startedAt: step.started_at === null ? null : new Date(step.started_at).toISOString(),
           completedAt: step.completed_at === null ? null : new Date(step.completed_at).toISOString(),
           counts, failures: failures.results.filter(row => row.step_id === step.id).map(({code,detail,count}) => ({code,detail,count})),
-          stoppableCount: fact?.stoppable ?? 0, expiredQueuedCount: fact?.expired ?? 0, inFlightCount: fact?.in_flight ?? 0, complainedCount: fact?.complained ?? 0, suppressedCount: fact?.suppressed ?? 0,
+          stoppableCount: fact?.stoppable ?? 0, expiredQueuedCount: fact?.expired ?? 0, inFlightCount: fact?.in_flight ?? 0, unclearCount: fact?.unclear ?? 0, complainedCount: fact?.complained ?? 0, suppressedCount: fact?.suppressed ?? 0,
         };
       });
       return { asOf:now.toISOString(), steps:projected,

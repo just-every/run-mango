@@ -31,7 +31,7 @@ export async function seedOutcomes(binding:D1Database) {
   for(const reason of ['deadline-passed','frequency-window','unsubscribed','suppressed','not-eligible','quiet-hours-deadline','destination-changed','channel-not-subscribed','contact-erased','dormant','recent-product-purchase','unresolved-refund','recipient-timezone-unknown-or-stale','recipient-country-unknown','sender-not-registered','destination-changed-after-preparation','schedule-replaced','source-unavailable']) await recipient(binding,'mixed',1,'skipped',reason);
   await seedCampaign(binding,'missed','scheduled');await recipient(binding,'missed',1,'queued',null,{sendByAt:fixedNow});
   await binding.prepare('UPDATE campaign_steps SET send_by_at=?,scheduled_at=? WHERE revision_id=?').bind(+fixedNow,+fixedNow-3600000,'missed-revision').run();
-  await seedCampaign(binding,'partial','completed');await dispatch(binding,'partial');await recipient(binding,'partial',1,'delivered');await recipient(binding,'partial',1,'skipped','deadline-passed');
+  await seedCampaign(binding,'partial','completed');await dispatch(binding,'partial');await recipient(binding,'partial',1,'delivered');await recipient(binding,'partial',1,'skipped','send-window-expired');
   await seedCampaign(binding,'cancelled','cancelled');await dispatch(binding,'cancelled');await recipient(binding,'cancelled',1,'skipped','campaign-cancelled');await recipient(binding,'cancelled',1,'handoff-unknown');
   await seedCampaign(binding,'failed','failed');await dispatch(binding,'failed');await recipient(binding,'failed',1,'failed',null,{lastErrorCode:'adapter-unavailable',lastErrorDetail:'The email adapter is unavailable.'});
   await seedCampaign(binding,'failed-before','failed',['email','email','email']);

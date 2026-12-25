@@ -94,6 +94,7 @@ async function issues(work: NewsletterDesk, limit: number, offset: number, campa
         ...(bounces?.length ? { bounces_by_domain: bounces } : {}),
         // Addresses stay with the owner. This page names each affected reader to signed-in staff.
         ...(detail && (detail.handoff_unknown || detail.outcome_unconfirmed) ? { uncertain_readers_url: work.issueUrl(campaign.id) } : {}),
+        ...(coverage(result).expired_unsent ? { unsent_readers_url: work.unsentUrl(campaign.id) } : {}),
       } } : {}),
     }
   }))
@@ -166,6 +167,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
         + 'accepted counts recorded acceptances and accepted_recipients counts their distinct readers. A null reader count means unknown, including when an older deletion lost the link between accepted steps. A SendGrid 202 without a message ID counts in both accepted and handoff_unknown (accepted_handoff_unknown). '
         + 'Signed delivery can arrive before processed (delivered_without_recorded_acceptance). Only delivered confirms delivery. Unsubscribes and complaints can overlap it. '
         + 'Zero accepted or no_acceptance means no acceptance recorded. Never infer resend safety. Reconcile uncertain handoffs with the owner. '
+        + 'unsent_readers_url names the readers whose copy was never sent because the send-by time came first. Give it to the owner; no address is returned here. '
         + 'handoff_unknown and outcome_unconfirmed readers may have received the copy. It is never sent again. It counts as received for the mailing limit, then stops holding later issues. uncertain_readers_url names them for the owner. Preview current eligibility separately with mango.audiences.list. '
         + 'Use mango.issues.eligibility with reports:eligibility and both IDs for first checks. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '
         + 'click_rate divides unique clicked steps by recipient steps. With click_coverage erased it leaves out erased_recipients, whose clicks are gone, and covers only the rest. It is null without full evidence for them.'

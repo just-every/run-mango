@@ -28,13 +28,14 @@ export async function proveResendCompletion({site,cookie,page,campaign,expected,
     for(const row of recipients)if(row.transport_disposition==='handoff-unknown')expect(row.terminal_at).toBeNull();
     const counts=[...new Set(expected.map(row=>row.disposition))].sort().map(disposition=>({disposition,reason:null,count:expected.filter(row=>row.disposition===disposition).length}));
     expect(detail.results!.steps).toHaveLength(1);
-    expect(detail.results!.steps[0]).toMatchObject({stepId,state:completed?'Sent':'Sending',
+    expect(detail.results!.steps[0]).toMatchObject({stepId,state:completed?'Sent':'Unclear',
       startedAt:new Date(dispatches[0].started_at).toISOString(),
       completedAt:completed?new Date(dispatches[0].completed_at).toISOString():null,counts});
     expect(submissions()).toBe(2);
     return {stepId,counts};
   };
   const {stepId,counts}=await read();
+  const state=completed?'Sent':`Finished, ${expected.filter(row=>row.disposition==='handoff-unknown').length} unclear`;
   // Leave a live polling page before replacing the session: its poll during the empty
   // cookie jar is answered 401, and that sign-in redirect would abort the page.goto below.
   await page.goto('about:blank');
@@ -48,9 +49,9 @@ export async function proveResendCompletion({site,cookie,page,campaign,expected,
     await expect(page.getByRole('heading',{name:'Resend reconciliation',exact:true})).toBeVisible();
     await expect(page.locator('.step-result__timing time').first()).not.toHaveText('…');
     if(width===1440) {
-      await expect(page.locator('.scheduled-head__state')).toHaveText(`State: ${completed?'Sent':'Sending'}`);
+      await expect(page.locator('.scheduled-head__state')).toHaveText(`State: ${state}`);
       const step=page.locator(`[data-step-id="${stepId}"]`);
-      await expect(step.locator('.step-result-state')).toHaveText(completed?'Sent':'Sending');
+      await expect(step.locator('.step-result-state')).toHaveText(state);
       await expect(step.locator('[data-disposition]')).toHaveCount(counts.length);
       for(const bucket of counts)await expect(step.locator(`[data-disposition="${bucket.disposition}"] dd`)).toHaveText(String(bucket.count));
       if(!completed)await expect(page.locator('.overall-result')).toContainText('0 of 1 steps sent.');

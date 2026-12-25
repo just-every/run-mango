@@ -59,12 +59,18 @@ export const walk1 = async({page,request})=>{
       if(id==='scheduled') await expect(page.locator('.step-results').getByText(/Dispatches in/)).toHaveCount(3);
       if(id==='mixed') {await expect(page.getByText('Handed off',{exact:true})).toBeVisible();await expect(page.getByText('Accepted',{exact:true})).toBeVisible();await expect(page.getByText('Delivered',{exact:true})).toBeVisible();}
       if(id==='missed') {await expect(page.locator('.overall-result')).toContainText('1 message was not sent');await expect(page.locator('.step-results')).toContainText('Send window closed at');await expect(page.locator('.step-results')).toContainText('Queued records remain unsent');}
-      if(id==='failed-before') {await expect(page.locator('.step-result-state')).toHaveText(['Failed','Sent','Sending']);await expect(page.locator('[data-step-id="failed-before-step-1"]')).toContainText('The email adapter is unavailable.');}
+      if(id==='failed-before') {await expect(page.locator('.step-result-state')).toHaveText(['Failed','Sent','Finished, 1 unclear']);await expect(page.locator('[data-step-id="failed-before-step-1"]')).toContainText('The email adapter is unavailable.');}
       if(id==='closed-partial') {await expect(page.locator('.overall-result')).toContainText('5 messages unsent');expect(detail.results.steps[0].expiredQueuedCount).toBe(4);expect(detail.results.steps[0].inFlightCount).toBe(0);}
       if(id==='closed-fence') {await expect(page.locator('.step-results')).toContainText('1 queued messages are with the provider');await expect(page.locator('.step-results')).not.toContainText('Queued records remain unsent');expect(detail.results.steps[0].inFlightCount).toBe(1);expect(detail.results.steps[0].expiredQueuedCount).toBe(0);await expect(page.locator('.overall-result')).not.toContainText('unsent');}
       if(id==='scheduled') {await expect(page.locator('.action-notice[role="status"]')).toHaveText('Campaign approved and scheduled.');await expect(page.locator('#audience-snapshot-title')).toContainText('Saved');}
       await expect(page.getByLabel('Saved audience rule',{exact:true})).toHaveText(detail.revision.audienceRule);
-      if(id==='partial') await expect(page.getByText('Skipped — send window closed',{exact:true})).toBeVisible();
+      if(id==='partial') {
+        await expect(page.locator('.overall-result')).toContainText('1 message unsent');
+        // The report hands the owner this address. It names whoever was never sent the letter, and nobody else.
+        await openPage(page,`${runtime.url}/app/campaigns/partial/scheduled?recipients=unsent`);
+        const unsent=raw.filter((entry:any)=>entry.campaign_id==='partial'&&entry.reason==='send-window-expired').reduce((sum:number,entry:any)=>sum+entry.count,0);
+        await expect(page.getByRole('table',{name:'Recipient outcomes'}).locator('tbody tr')).toHaveCount(unsent);
+      }
       if(id==='cancelled') await expect(page.getByText('Waiting for confirmation',{exact:true})).toBeVisible();
       if(id==='failed') await expect(page.locator('.step-results')).toContainText('The email adapter is unavailable.');
       if(id==='dst') {await expect(page.locator('.step-results')).toContainText('10:00 am');}

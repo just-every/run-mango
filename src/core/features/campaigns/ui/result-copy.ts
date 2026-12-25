@@ -9,13 +9,17 @@ const reasons: Record<string,string> = {
   'recipient-country-unknown':'recipient country unknown', 'sender-not-registered':'SMS sender not registered',
   'destination-changed-after-preparation':'destination changed before handoff', 'schedule-replaced':'schedule replaced',
   'source-unavailable':'audience source unavailable',
-  'deadline-passed':'send window closed', 'frequency-window':'frequency protection',
+  'deadline-passed':'send window closed', 'send-window-expired':'never sent, the send-by time came first', 'frequency-window':'frequency protection',
   'campaign-cancelled':'campaign cancelled', unsubscribed:'unsubscribed', suppressed:'suppressed',
   'not-subscribed':'not subscribed', 'not-eligible':'no longer eligible', 'inclusion-rule':'no longer matches audience',
   'quiet-hours-deadline':'quiet hours extend beyond send window', 'timezone-unknown':'recipient time zone unknown',
   'timezone-stale':'recipient time zone evidence expired', 'country-unknown':'recipient country unknown',
   'sender-unregistered':'SMS sender not registered', 'destination-changed':'reader moved to a new address',
 };
+/** Both mean that the send-by time came before the copy's turn. */
+const lateReasons = ['send-window-expired','deadline-passed'];
+/** The owner's words for a hold whose recorded name is a code. */
+export const pauseWords = (reason: string) => reason === 'agent-authority' ? 'an agent scheduled this, and its permission to send or the review is missing' : reason;
 export function dispositionLabel(bucket: DispositionCount) {
   if (bucket.disposition === 'skipped') return `Skipped — ${bucket.reason ? reasons[bucket.reason] ?? bucket.reason.replaceAll('-', ' ') : 'reason not recorded'}`;
   return ({queued:'Queued','handed-off':'Handed off',accepted:'Accepted',delivered:'Delivered',bounced:'Bounced',failed:'Failed','handoff-unknown':'Waiting for confirmation'} as Record<string,string>)[bucket.disposition] ?? bucket.disposition;
@@ -27,12 +31,12 @@ export function overallResult(results:CampaignResults, steps:Step[], formatDate:
     const step = steps.find(step => step.id === outcome.stepId);
     if (!step) continue;
     if (outcome.state === 'Missed') {
-      const unsent = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && row.reason === 'deadline-passed').reduce((sum,row) => sum+row.count,0);
+      const unsent = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && lateReasons.includes(row.reason ?? '')).reduce((sum,row) => sum+row.count,0);
       parts.push(`Step ${step.sequence} missed its send window (closed ${formatDate(step.dispatchUntil ?? step.sendByAt)}); ${unsent} ${unsent === 1 ? 'message was' : 'messages were'} not sent.`);
     } else {
-      const expired = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && row.reason === 'deadline-passed').reduce((sum,row) => sum + row.count,0);
+      const expired = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && lateReasons.includes(row.reason ?? '')).reduce((sum,row) => sum + row.count,0);
       if (expired) parts.push(`Step ${step.sequence} left ${expired} ${expired === 1 ? 'message' : 'messages'} unsent when its send window closed (${formatDate(step.dispatchUntil ?? step.sendByAt)}).`);
-      if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Completed' ? 'completed without a provider handoff' : `is ${outcome.state.toLowerCase()}`}.`);
+      if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Unclear' ? `has finished sending, with ${outcome.unclearCount} unclear` : outcome.state === 'Completed' ? 'completed without a provider handoff' : `is ${outcome.state.toLowerCase()}`}.`);
     }
   }
   return parts.join(' ');

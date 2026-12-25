@@ -4,7 +4,7 @@ import type { SubjectTestResult } from './subject-test';
 export type DispositionCount = { disposition: string; reason: string | null; count: number };
 export type StepResult = {
   stepId: string;
-  state: 'Scheduled' | 'Sending' | 'Sent' | 'Cancelled' | 'Failed' | 'Missed' | 'Paused' | 'Completed';
+  state: 'Scheduled' | 'Sending' | 'Sent' | 'Cancelled' | 'Failed' | 'Missed' | 'Paused' | 'Completed' | 'Unclear';
   startedAt: string | null;
   completedAt: string | null;
   subjectTestResult?: SubjectTestResult;
@@ -16,10 +16,14 @@ export type StepResult = {
   stoppableCount: number;
   expiredQueuedCount: number;
   inFlightCount: number;
+  /** Copies whose answer was lost. Nothing more is sent to these readers. */
+  unclearCount: number;
   complainedCount: number;
   suppressedCount: number;
 };
 export type CampaignResults = { asOf: string; cancellable: boolean; steps: StepResult[] };
+/** A step that only waits for an answer that may never come has finished sending. */
+export const stepStateLabel = (step: Pick<StepResult, 'state' | 'unclearCount'>) => step.state === 'Unclear' ? `Finished, ${step.unclearCount} unclear` : step.state;
 export type CampaignFilters = { state?: string; channel?: 'email' | 'sms' };
 export const campaignStates = ['draft', 'erasure-invalidated', 'scheduled', 'dispatching', 'paused', 'completed', 'cancelled', 'failed'] as const;
 export function campaignStateLabel(state: string) {
@@ -34,8 +38,9 @@ export function stepResultState(input: {
   const cancelled = input.counts.some(row => row.reason === 'campaign-cancelled');
   if (input.campaignState === 'cancelled' && (cancelled || input.startedAt === null)) return 'Cancelled';
   if (input.campaignState === 'paused' && input.pendingBeforeDeadline) return 'Paused';
-  if (input.inFlightCount || count('handoff-unknown')) return 'Sending';
+  if (input.inFlightCount) return 'Sending';
   if (input.pendingBeforeDeadline) return input.startedAt === null ? 'Scheduled' : 'Sending';
+  if (count('handoff-unknown')) return 'Unclear';
   if (count('handed-off') + count('accepted') + count('delivered') + count('bounced')) return 'Sent';
   if (count('failed')) return 'Failed';
   if (input.startedAt === null && input.sendByAt <= input.now) return 'Missed';
