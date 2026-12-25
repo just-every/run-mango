@@ -278,7 +278,7 @@
       "name": "mango.subscribers.move_address",
       "scope": "subscribers:write",
       "readOnly": false,
-      "classes": ["external"],
+      "classes": ["standard", "external"],
       "clauses": ["CONT-004", "CONT-008", "CONT-013", "FORM-001"]
     },
     {
@@ -583,8 +583,14 @@
     {
       "id": "reader-move",
       "tool": "mango.subscribers.move_address",
-      "args": { "old_email": "old@example.test", "new_email": "new@example.test", "how": "email", "words": "I have a new address." },
+      "args": { "old_email": "old@example.test", "new_email": "new@example.test", "written_from": "old@example.test", "how": "email", "words": "I have a new address." },
       "expect": [{ "class": "external", "facts": { "measure": 1, "counterparty": "known" } }]
+    },
+    {
+      "id": "reader-move-not-written",
+      "tool": "mango.subscribers.move_address",
+      "args": { "old_email": "old@example.test", "new_email": "new@example.test", "how": "phone", "words": "I have a new address." },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
       "id": "reader-preferences",

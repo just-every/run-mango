@@ -248,7 +248,7 @@ delegated path for an eligible issue.
 | `mango.subscribers.left` | `subscribers:read` | Read only, answers with the addresses of people who left | sensitive | CONT-006, CONT-013, CONT-027, SURFACE-007 |
 | `mango.subscribers.stop_all` | `subscribers:write` | Records "never write to me again" for one person | standard | CONT-004, CONT-008, CONT-013, CONT-027 |
 | `mango.subscribers.signup` | `subscribers:write` | Mails a sign-up confirmation, subscribes nobody | external | FORM-001, FORM-004, CONT-008 |
-| `mango.subscribers.move_address` | `subscribers:write` | Moves a reader once the new inbox confirms, or asks the owner | external | CONT-004, CONT-008, CONT-013, FORM-001 |
+| `mango.subscribers.move_address` | `subscribers:write` | Moves a reader once the new inbox confirms, or asks the owner | standard, external | CONT-004, CONT-008, CONT-013, FORM-001 |
 | `mango.subscribers.set_preferences` | `subscribers:write` | Sets one reader’s topics, pace or pause | standard | CONT-004, CONT-016 |
 | `mango.stops.read` | `stops:read` | Read only | standard | CONT-004, CONT-006, CONT-013, CONT-027 |
 | `mango.stops.take` | `stops:write` | Ends all marketing to people who said stop to another tool | standard | CONT-004, CONT-006, CONT-013, CONT-027 |
@@ -378,7 +378,9 @@ exists or pays. Say that the company will answer at the address on the list.
 **When the wish is unclear, ask the reader.** Change nothing meanwhile.
 
 **When the owner decides,** nothing else tells them. Send them `contact_url`
-and what you know.
+and what you know. This is also the way for an address that changed in another
+tool or by telephone: leave out `written_from`, and the reader’s page is the
+one place that asks. After the owner’s yes the new inbox still has to confirm.
 
 ### Never write to me again
 

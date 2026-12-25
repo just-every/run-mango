@@ -79,6 +79,11 @@ export async function answerReaders() {
     expect(page.addressChange).toMatchObject({ from: mover, to: 'stranger@example.test', reason: 'old-address-not-proven' })
     expect(await site.api('/api/contacts/address-changes/' + page.addressChange.id, 'POST', { allow: false })).toMatchObject({ outcome: 'refused_by_owner' })
     expect(await act('move_address', claim)).toMatchObject({ status: 'refused_by_owner' })
+    // A change made in another tool has no message. The reader's page asks the owner, and no approval asks before it.
+    const everything = { id: 'all', class: '*', do: 'autonomous' }
+    await site.policy([everything, { id: 'ask', class: 'external', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }])
+    expect(await act('move_address', { old_email: stays, new_email: 'stays.new@example.test', words })).toMatchObject({ status: 'waiting_for_owner', moved: false })
+    await site.policy([everything, { id: 'customer-sends', class: 'external', do: 'autonomous' }])
     expect(mails()).toBe(before)
 
     // Both addresses are on the list. The owner's yes joins them once.

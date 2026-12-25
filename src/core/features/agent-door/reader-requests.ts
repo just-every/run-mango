@@ -228,17 +228,21 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => sa
     + 'Repeating the call shows where it stands and never sends a second mail.',
   scope: 'subscribers:write',
   readOnly: false,
-  classes: ['external'],
+  classes: ['standard', 'external'],
   clauses: ['CONT-004', 'CONT-008', 'CONT-013', 'FORM-001'],
   inputSchema: { type: 'object', properties: {
     old_email: { ...readerEmail, description: 'The address the newsletter goes to now.' }, new_email: { ...newEmail,description: 'The address it should go to.' },
     written_from: writtenFrom, how, words,
   }, required: ['old_email', 'new_email', 'how', 'words'], additionalProperties: false },
   outputSchema: { type: 'object' },
-  classify: () => [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],
-  standing: { words: { 'mango.address-confirmation': 'Agents may mail a confirmation to the new address of a reader who asked to move. The move waits for its link.' }, kind: () => 'mango.address-confirmation' },
+  // Without a message from an address nothing is mailed or moved: the owner decides on the reader's page. A yes before that would be asked twice.
+  classify: args => args.written_from === undefined ? standard() : [{ class: 'external', facts: { measure: 1, counterparty: 'known' } }],
+  standing: { words: { 'mango.address-confirmation': 'Agents may mail a confirmation to the new address of a reader who asked to move. The move waits for its link.' },
+    kind: args => args.written_from === undefined ? null : 'mango.address-confirmation' },
   summary: async (args, ctx) => ({ target: { name: 'Move a reader away from', email: args.old_email as string }, recipients: [args.new_email as string],
     items: [`To ${args.new_email}`, asked[args.how as Asked], 'The new address is used only after its inbox confirms',
+      ...(args.written_from && String(args.written_from).trim().toLowerCase() !== String(args.old_email).trim().toLowerCase()
+        ? ['The old address did not write this. After your yes the reader’s page asks you to decide, unless the new inbox has confirmed already'] : []),
       ...await writtenLine(ctx, args, args.old_email, 'the address they move away from. Check that the message is real: after your yes, only the new inbox still has to confirm')] }),
   async run(args, ctx) {
     const from = await address(ctx.db, args.old_email, 'old_email'), to = await address(ctx.db, args.new_email, 'new_email')
