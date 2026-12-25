@@ -40,7 +40,7 @@ export async function companyStops() {
     expect(listed.stops).toContainEqual({ ...said, email: 'stranger@example.test', at: '2026-01-05T23:59:59.999Z' })
     // A refusal says where and when, also for somebody who never was a reader.
     expect((await status('stranger@example.test')).said_stop).toMatchObject({ said_to: said.said_to, since: '2026-01-05T23:59:59.999Z',
-      says: expect.stringContaining('on 2026-01-05: Another tool, a reply to a letter') })
+      says: expect.stringContaining('on 2026-01-05 (UTC): Another tool, a reply to a letter') })
     expect(await site.tool('mango.subscribers.signup', { email: 'stranger@example.test', how: 'email', words: 'Again.', came_from: 'inbox', ...fresh() }, 'subscribers:read subscribers:write')).toMatchObject({ status: 'said_stop' })
 
     // Mango's own readers leave. One topic less and a pause stay here. Both ways out of all mail are handed on.

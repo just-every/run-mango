@@ -24,4 +24,4 @@ export async function whereSaid(db: D1Database, hash: string) {
     WHERE o.destination_hash=? AND o.channel='email' AND ${ownStopSql('o')} ORDER BY o.occurred_at DESC,o.reason='provider-unsubscribe' LIMIT 1`)
     .bind(hash).first<{ said_to: string; at: number }>();
 }
-export const saidOn = (at: number) => new Date(at).toISOString().slice(0, 10);
+export const saidOn = (at: number) => new Date(at).toISOString().slice(0, 10) + ' (UTC)';

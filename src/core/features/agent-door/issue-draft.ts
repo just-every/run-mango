@@ -111,7 +111,7 @@ export function issueDraft(desk: () => NewsletterDesk, timeZone: string) {
       properties: {
         subject: { type: 'string', minLength: 1, maxLength: 250, description: 'The email subject line, required along with body_html when writing content.' },
         subject_test: subjectTestInput,
-        tracking_enabled: { type: 'boolean', description: 'Propose tracking link clicks with the issue content. Off for new drafts, and then nobody can say later how many readers clicked. Ask the owner once whether to count. Omit on edits to preserve the saved choice.' },
+        tracking_enabled: { type: 'boolean', description: 'Propose tracking link clicks with the issue content. Off for new drafts, and then nobody can say later how many readers clicked. Ask the owner once whether to count. The letter looks the same to readers, but its links lead through this Mango’s web address before the page opens. Omit on edits to preserve the saved choice.' },
         body_html: { type: 'string', minLength: 1, maxLength: 200000, description: 'The email body as HTML, required along with subject when writing content. Mango adds the postal address and unsubscribe footer and writes the plain-text part from it. {{displayName | fallback: there}} greets a subscriber by name.' },
         name: { type: 'string', maxLength: 160, description: 'The name on the owner\'s desk; the subject when left out.' },
         preheader: { type: 'string', maxLength: 250, description: 'The preview line inboxes show after the subject.' },

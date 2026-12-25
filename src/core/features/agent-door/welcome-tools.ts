@@ -31,7 +31,8 @@ export async function target(args: Record<string,unknown>, ctx: ToolContext) {
         AND save.actor_id=d.agent AND d.agent=? AND json_extract(d.row,'$.sponsor.id')=?
         AND json_extract(d.row,'$.tool')='mango.flows.draft'))`)
     .bind(args.revision_id,ctx.agent.id,ctx.person.id).first<{id:string}>()
-  if (!row) throw changed()
+  if (!row) throw new ToolRefusal('approval_evidence_changed',
+    'No saved flow that you may read has this revision_id. mango.flows.options names the welcome series that is live under welcome_series.')
   return {kind:'flow-revision',id:row.id}
 }
 export async function planFor(work: NewsletterDesk, args: Record<string,unknown>) {

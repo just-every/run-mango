@@ -419,6 +419,10 @@ lifts a stop: the person signs up again themselves. That new yes counts for
 Mango alone. Never carry it to another tool. `read` keeps listing their stop,
 which holds in the other tools.
 
+A stop recorded by mistake cannot be taken back, by you or the owner. So take
+it only from what the person wrote or from a state you have just read in the
+other tool, never from a list saved earlier.
+
 Mango hands on everybody who ended all its mail: the unsubscribe link, a letter
 marked as spam, all mail turned off on the preferences page, a stop you or the
 team recorded, and an unsubscribe carried in from an earlier tool. It keeps to
