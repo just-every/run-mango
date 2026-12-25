@@ -12,7 +12,7 @@ const words = {
   replaced: 'A newer schedule of the issue took its place.',
   send_window_closed: 'The copy was still waiting when the send window closed.',
   products_unavailable: 'The products in the email could not be shown when its turn came.',
-  reader_left_out: 'The reader could no longer get it when its turn came: for example they stopped or paused mail, were erased, had another issue too recently or no longer fit the audience. This report does not say which.',
+  reader_left_out: 'The reader could no longer get it when its turn came: for example they stopped or paused mail, were erased, had another issue too recently or no longer fit the audience. This report does not say which. mango.issues.eligibility tells them apart, in counts, with reports:eligibility.',
   other: 'Mango recorded a cause this report does not name. Staff see it on the issue page.',
   not_recorded: 'Mango did not record why.',
 } as const
@@ -42,7 +42,6 @@ function skipped({ code }: CopyRow): Reason {
   if (code === 'send-window-expired' || code === 'deadline-passed') return 'send_window_closed'
   if (code === 'email-too-large') return 'email_too_large'
   if (code.startsWith('catalog-')) return 'products_unavailable'
-  // mango.issues.eligibility tells these apart, in counts, for a reader of reports:eligibility.
   return 'reader_left_out'
 }
 
