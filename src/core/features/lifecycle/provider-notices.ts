@@ -1,8 +1,29 @@
 import { productConfig } from '@/ext/config';
+import {escapeHtml} from '@/core/features/campaigns/email-html-policy';
+import {createBaseMailSender} from '@/core/platform/adapters/base-mail';
 import {sha256} from '@/core/shared/ids';
 import type {Platform,DeliveryRequest} from '@/core/shared/platform';
 import {ProviderTransportError} from '@/core/shared/platform';
 import {ProviderDeferredError} from '@/core/shared/provider-deferred-error';
+
+/** The company's relay takes no such notice on its newsletter routes. It goes the way sign-in mail goes instead. */
+async function sendThroughRelay({config,database}:Platform,request:DeliveryRequest) {
+  const message={deliveryId:request.idempotencyKey,messageKey:request.idempotencyKey,from:config.mailAuthFrom,
+    to:[request.to],headers:{},subject:request.content.subject!,text:request.content.text,html:`<p>${escapeHtml(request.content.text)}</p>`};
+  const receipt=await createBaseMailSender(config,database).send(message);
+  if(receipt.status==='rate_limited')throw new ProviderDeferredError(new Date(Date.now()+60000),'provider-rate-limit');
+  if(receipt.status==='rejected')throw new ProviderTransportError({outcome:'known-not-accepted',permanent:true,code:receipt.code??'notice_refused',detail:'The mail service refused the notice.'});
+  return {disposition:receipt.status==='accepted'?'accepted':'handoff-unknown',providerMessageId:receipt.providerMessageId};
+}
+
+/** What happened to the letters, in the owner's words. The answers often get lost before the service is seen to be down. */
+async function outageWords(platform:Platform,outage:{channel:string;first_failure_at:number}) {
+  const unclear=(await platform.database.$client.prepare("SELECT count(*) n FROM recipient_steps WHERE channel=? AND transport_disposition='handoff-unknown' AND handoff_started_at>=?")
+    .bind(outage.channel,outage.first_failure_at-86400000).first<{n:number}>())!.n;
+  return `Your ${outage.channel==='sms'?'SMS':'mail'} service did not answer, so ${productConfig.productName} stopped sending for a while. What had not left waits and goes on by itself while its send-by time lasts. `
+    +(unclear?`From the day before until now ${unclear} ${unclear===1?'copy has':'copies have'} no clear answer. ${unclear===1?'It':'Each'} may have arrived and is never sent again. `:'')
+    +`Look at the letters that go out now: ${new URL('/app/campaigns',platform.config.publicBaseUrl).href}`;
+}
 
 /** Durable one-shot notice fence, bounded definite-refusal retries, no blind resend.
  * Reachability is read from the scheduled probe; notifications never run extra probes. */
@@ -31,14 +52,14 @@ export async function notifyProviderOutages(platform:Platform) {
         .bind(accepted?'accepted':'handoff-unknown',accepted?.providerMessageId??null,result.exhausted?null:result.cursor??null,now,row.outage_id,row.operator_id).run();
     }catch{/* No assertion of nonacceptance; the durable fence remains. */}
   }
-  const rows=await db.prepare(`SELECT o.id,o.channel,o.last_error,u.id operator_id,u.email
+  const rows=await db.prepare(`SELECT o.id,o.channel,o.first_failure_at,u.id operator_id,u.email
     FROM provider_outage_notifications n JOIN provider_outages o ON o.id=n.outage_id JOIN oa_operators u ON u.id=n.operator_id
     WHERE u.status='active' AND n.state='pending' AND (n.next_attempt_at IS NULL OR n.next_attempt_at<=?) LIMIT 20`)
-    .bind(now).all<{id:string;channel:string;last_error:string;operator_id:string;email:string}>();
+    .bind(now).all<{id:string;channel:string;first_failure_at:number;operator_id:string;email:string}>();
   for(const row of rows.results) {
     const key=`outage:${row.id}:${row.operator_id}`;
     const request:DeliveryRequest={recipientStepId:key,idempotencyKey:key,handoffStartedAt:new Date(now),to:row.email,sender:platform.config.mailAuthFrom,
-      content:{subject:`${productConfig.productName} provider outage`,text:`${row.channel} dispatch was paused. ${row.last_error} Open ${productConfig.productName} to review recovery and independent source, sender and provider restrictions.`},callbackUrl:platform.config.publicBaseUrl.toString()};
+      content:{subject:`${productConfig.productName} provider outage`,text:await outageWords(platform,row)},callbackUrl:platform.config.publicBaseUrl.toString()};
     await db.prepare("UPDATE provider_outage_notifications SET request_json=? WHERE outage_id=? AND operator_id=? AND request_json='null'")
       .bind(JSON.stringify(request),row.id,row.operator_id).run();
     const claim=await db.prepare(`UPDATE provider_outage_notifications SET state='handoff-unknown',provider=?,provider_credential_digest=?,attempt_count=attempt_count+1,
@@ -48,7 +69,7 @@ export async function notifyProviderOutages(platform:Platform) {
     if(!claim)continue;
     try {
       const saved=JSON.parse(String(claim.request_json));saved.handoffStartedAt=new Date(saved.handoffStartedAt);
-      const handoff=await platform.mailer.send(saved);
+      const handoff=provider==='rer'?await sendThroughRelay(platform,saved):await platform.mailer.send(saved);
       await db.prepare('UPDATE provider_outage_notifications SET state=?,provider_message_id=?,updated_at=? WHERE outage_id=? AND operator_id=?')
         .bind(handoff.disposition,handoff.providerMessageId||null,Date.now(),row.id,row.operator_id).run();
     } catch(error) {

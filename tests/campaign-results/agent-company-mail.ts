@@ -128,9 +128,9 @@ export async function standstillIsHeard() {
     const page = campaign_id => site.api('/api/campaigns/' + campaign_id)
     const allow = (args, late, key = crypto.randomUUID()) => site.api(`/api/campaigns/${args.campaign_id}/reapprove`, 'POST',
       { revisionId: args.revision_id, idempotencyKey: key, laterSendBy: { stepId: late.stepId, at: late.later.at } })
-    const letter = async (subject: string) => {
+    const letter = async (subject: string, minutes = 40) => {
       const draft = await site.tool('mango.issues.draft', { subject, preheader: 'At the market', body_html: '<p>Quinces this week.</p>',
-        audience_id: 'newsletter', send_at: sendTime(site.now()), send_by: sendTime(site.now() + 40 * minute), ...fresh() }, 'campaigns:write')
+        audience_id: 'newsletter', send_at: sendTime(site.now()), send_by: sendTime(site.now() + minutes * minute), ...fresh() }, 'campaigns:write')
       const args = commit(await site.tool('mango.issues.review', { campaign_id: draft.campaign_id }, 'campaigns:read'))
       const answer = await site.call(schedule, args, sendScope)
       if (answer.result.resultType === 'input_required') {
@@ -242,13 +242,22 @@ export async function standstillIsHeard() {
     // The mail service takes letters and its answers get lost. After the second in a row the others wait, so they still get theirs.
     await site.advance(2 * 86400000)
     for (const name of readers) relay.lose.set(`${name}@example.test`, 1)
-    const third = await letter('Figs')
+    const third = await letter('Figs', 90)
     await sendUntil('Figs', 2)
     for (let round = 0; round < 3; round++) { await site.advance(61000); await tick() }
     expect(await report(third.campaign_id)).toMatchObject({ still_open: { copies_waiting: 4 }, results: { handoff_unknown: 2 } })
+    // Then it does not answer at all. Mango stops until it does again, and tells the owner once.
+    const answers = relay.handle
     relay.lose.clear()
-    await site.advance(5 * minute)
+    relay.handle = async (_path, _body, _request, response) => { response.destroy() }
+    await site.advance(16 * minute)
+    await tick()
+    relay.handle = answers
+    await site.advance(16 * minute)
+    await tick()
     await sendUntil('Figs', 6)
+    await tick()
+    expect(relay.mail.filter(mail => mail.body.subject === 'Mango provider outage').map(mail => mail.body.text)).toEqual([expect.stringContaining('2 copies have no clear answer. Each may have arrived and is never sent again.')])
     expect(got('Figs')).toEqual(readers.filter(name => name !== gone))
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }
