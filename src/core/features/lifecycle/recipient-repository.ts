@@ -421,16 +421,18 @@ export function createRecipientLifecycleRepository(database: Database) {
     async deferPacedRecipient(id:string,leaseToken:string,retryAt:Date,now:Date,code='provider-pacing') {
       const due=Number.isFinite(retryAt.getTime())?retryAt.getTime():Number.MAX_SAFE_INTEGER;
       const deadlineReason=['sms-quiet-window','quiet-hours-deadline'].includes(code)?'quiet-hours-deadline':code==='sms-frequency-window'?'frequency-window-deadline':'send-window-expired';
+      // A copy whose wait passes its send-by time stays queued until then: the owner can still give more time.
+      const closesAt=deadlineReason==='send-window-expired'?now.getTime():due;
       await settleRetry(id, now, client.prepare(`UPDATE recipient_steps SET
         transport_disposition=CASE WHEN MAX(?,?)>=send_by_at THEN 'skipped' ELSE 'queued' END,
-        next_attempt_at=CASE WHEN MAX(?,?)>=send_by_at THEN NULL ELSE ? END,
+        next_attempt_at=CASE WHEN MAX(?,?)>=send_by_at THEN NULL ELSE MIN(?,send_by_at) END,
         skip_reason=CASE WHEN MAX(?,?)>=send_by_at THEN ? ELSE NULL END,
         terminal_at=CASE WHEN MAX(?,?)>=send_by_at THEN ? ELSE NULL END,
         attempt_count=MAX(0,attempt_count-1),first_attempt_at=CASE WHEN attempt_count=1 THEN NULL ELSE first_attempt_at END,
         handoff_started_at=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=?,updated_at=?
         WHERE id=? AND lease_token=? AND transport_disposition='handoff-unknown'
           AND ${noReceipt}`)
-        .bind(due,now.getTime(),due,now.getTime(),due,due,now.getTime(),deadlineReason,due,now.getTime(),now.getTime(),code,now.getTime(),id,leaseToken));
+        .bind(closesAt,now.getTime(),closesAt,now.getTime(),due,closesAt,now.getTime(),deadlineReason,closesAt,now.getTime(),now.getTime(),code,now.getTime(),id,leaseToken));
     },
 
     async recordHandoff(input: {

@@ -261,6 +261,25 @@ export async function standstillIsHeard() {
     await tick()
     expect(outages()).toHaveLength(1)
     expect(got('Figs')).toEqual(readers.filter(name => name !== gone))
+
+    // This time that wait outlasts the letter. Whoever waits is not given up before the time has come, so the owner can still give more.
+    await site.advance(2 * 86400000)
+    for (const name of readers) relay.lose.set(`${name}@example.test`, 1)
+    const fourth = await letter('Plums')
+    await sendUntil('Plums', 1)
+    await standStill(fourth.campaign_id, 4.5 * minute)
+    site.queues.release()
+    await sendUntil('Plums', 2)
+    relay.lose.clear()
+    for (let round = 0; round < 3; round++) { await site.advance(61000); await tick(); await wait(1000) }
+    const { late: [held4] } = await page(fourth.campaign_id)
+    expect(held4).toMatchObject({ waiting: 4, wouldMiss: 4 })
+    expect((await allow(fourth, held4)).status).toBe('later-send-by-allowed')
+    await site.advance(6 * minute)
+    await sendUntil('Plums', 6)
+    await tick()
+    expect(got('Plums')).toEqual(readers.filter(name => name !== gone))
+    expect((await report(fourth.campaign_id)).results.expired_unsent).toBeFalsy()
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }
 }
