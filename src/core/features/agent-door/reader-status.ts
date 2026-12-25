@@ -126,7 +126,7 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
   ])
   const stop = restrictions.find(row => row.kind === 'stop'), everything = restrictions.find(row => row.reason === 'reader-stop')
   const stopped = found && found.contact_status === 'unsubscribed' && !stop ? { at: found.contact_at ?? found.at, reason: 'unsubscribed' } : stop
-  const said = stopped ? await readerHash(platform, email).then(hash => whereSaid(db, hash)) : null
+  const said = stopped ? await readerHash(platform, email).then(hash => whereSaid(db, hash, email)) : null
   const said_stop = stopped ? { how_far: everything ? 'everything' : 'marketing_email', since: iso((everything ?? stopped).at), said_to: said?.said_to ?? null,
     says: everything ? 'The reader asked the company never to write again.'
       : stopped.reason === 'company-stop' && said ? `The person told the company not to write to them on ${saidOn(said.at)}: ${said.said_to}. Mango writes to them no more.`

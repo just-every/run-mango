@@ -22,7 +22,7 @@ export async function testDestinationBlock(runtime: LifecycleRuntime, channel: C
       AND e.confirmed_at IS NOT NULL AND e.occurred_at>o.occurred_at)
     UNION ALL SELECT cause FROM contact_suppressions WHERE destination_hash=? AND channel=? LIMIT 1`).bind(hash,channel,to,hash,channel).first<{reason:string}>();
   if (restriction) {
-    const said = channel === 'email' ? await whereSaid(db, hash) : null;
+    const said = channel === 'email' ? await whereSaid(db, hash, to) : null;
     return `${to}: unsubscribed or suppressed (${restriction.reason}).${said ? ` This person said stop on ${saidOn(said.at)}: ${said.said_to}.` : ''}`;
   }
   const identity = channel === 'email'

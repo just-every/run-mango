@@ -73,7 +73,7 @@ function ownerQuestions({ manifest }: AgentPlan, origin: string) {
 
 const heard = {
   signed_up_again: 'The files show that they left and were subscribed in the old tool again later. It told them they are on the list. Mango keeps them off until they confirm in Mango. Tell the owner, who can send them the sign-up page.',
-  still_listed: 'They left, and the old tool still calls them subscribed. The files do not show that they signed up there again after they left, and cannot rule it out. Ask the owner to unsubscribe them there.',
+  still_listed: 'They left, and the old tool still calls them subscribed. The files do not show that they signed up there again after they left, and cannot rule it out. Ask the owner to unsubscribe them there. If you or the owner recorded their stop in Mango by mistake, leave them there and tell the owner: only they can join Mango again, on the sign-up page.',
   leave_alone: 'They complained, asked never to be written to again, were blocked, or mail to them failed. Do not ask them back. Ask the owner to take them off in the old tool too.',
 }
 /** People who left and are subscribed in these files. Who they are is for the owner’s signed-in page only. */
@@ -91,7 +91,7 @@ function planned(plan: AgentPlan, state: Standing['state'], origin: string) {
     : state === 'undone' ? takenBackWords(manifest).join(' ')
     : state !== 'planned' ? 'This import has started. Go on with mango.data.import_apply and this plan_id.'
       : statusUnread?.length ? `Nobody is written yet, and do not apply this plan. Mango read no status in ${statusUnread.join(', ')}, so it does not know who left there. Look in columns for the column that says who is subscribed. Send every file again with a new idempotency_key and name that column under columns of its file, such as { "status": "Subscriber State" }. If the file has none, export it again with the status.`
-      : questions.open ? `Nobody is written yet. Ask the owner the questions in owner_questions, word for word, to answer at ${questions.answer_at}. You cannot answer them. Afterwards call mango.data.import_plan with only this plan_id. Applying before that is allowed: those people arrive not subscribed.`
+      : questions.people_waiting ? `Nobody is written yet. Ask the owner the questions in owner_questions, word for word, to answer at ${questions.answer_at}. You cannot answer them. Afterwards call mango.data.import_plan with only this plan_id. Applying before that is allowed: those people arrive not subscribed.`
         : 'Nobody is written yet. Compare the counts with the old tool and tell the owner what is rejected. Then call mango.data.import_apply with this plan_id.'
   return { plan_id: plan.id, state, already_applied: state === 'applied', files: manifest.files.map(({ name, preset }) => ({ name, source: preset })), counts, ...(stopsMail ? { stops_mail: { people: stopsMail, meaning: 'They get mail now and would not after this import, though they did not opt out. Tell the owner before you apply.' } } : {}), ...(statusUnread?.length ? { status_unread: statusUnread } : {}), ...leftButListed(plan, state, origin),
     owner_questions: questions, rejected, notes, tags, columns, next }
@@ -195,7 +195,7 @@ export const importStatus = (platform: Platform) => defineTool({
     }
     const plan = await named(platform, ctx, args), { state, done, total } = await standing(by, plan), review = planned(plan, state, origin)
     return { result: { ...review, records: { done, total }, holds_now: state === 'planned' ? null : await importedNow(platform.database, ctx.person.id, plan.id),
-      next: state === 'applied' ? review.owner_questions.open ? `Applied. ${review.owner_questions.people_waiting} people are not subscribed because the owner has not confirmed their consent. Once the owner answers at ${review.owner_questions.answer_at}, send the same files to mango.data.import_plan again.` : 'Applied. Compare holds_now with the old tool.'
+      next: state === 'applied' ? review.owner_questions.people_waiting ? `Applied. ${review.owner_questions.people_waiting} people are not subscribed because the owner has not confirmed their consent. Once the owner answers at ${review.owner_questions.answer_at}, send the same files to mango.data.import_plan again.` : 'Applied. Compare holds_now with the old tool.'
         : state === 'undoing' ? 'Go on with mango.data.import_apply and undo true until done is true.' : review.next } }
   },
 })

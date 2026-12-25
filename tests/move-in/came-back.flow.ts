@@ -43,10 +43,15 @@ export async function cameBack(page: Page) {
 
     // Bea left in Kit and is confirmed there now: she signed up again. Ana left only in Mango, so Kit never knew.
     const everybody = Object.fromEntries(Object.keys(first).map(name => [name, 'Confirmed'])) as Record<keyof typeof first, Status>;
+    const lastWord = async () => (await store.agent('mango.subscribers.status', { email: at('dee') }, 'subscribers:read')).value.said_stop;
+    const said = await lastWord();
+    expect(said).toMatchObject({ said_to: 'Mango, recorded by the company after the person asked' });
     const second = await importKit(kit('11', { ...everybody, dee: 'Unsubscribed', gus: 'Unsubscribed' }));
     expect(counts(second)).toEqual({ signed_up_again: 1, still_listed: 1, leave_alone: 4 });
     expect(second.left_but_subscribed_there.owner_page).toBe(`${site.origin}/app/audience/import`);
     expect(await named()).toEqual({ bea: 'signed_up_again', ana: 'still_listed', cy: 'leave_alone', eve: 'leave_alone', fay: 'leave_alone', hal: 'leave_alone' });
+    // Kit only repeats that Dee left. When and where she said it stays what Mango recorded.
+    expect(await lastWord()).toEqual(said);
     // Dee and Gus were unsubscribed in Kit after they left Mango, and then came back there.
     const before = await stops();
     expect(counts(await importKit(kit('12', everybody)))).toEqual({ signed_up_again: 3, still_listed: 1, leave_alone: 4 });

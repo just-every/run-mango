@@ -3,7 +3,7 @@ import { ownStopSql } from '../audience/public-resubscribe-policy';
 import { stopSpellings } from '../audience/reader-standing';
 import { createCompanyMailStore } from '../company-mail/store';
 import { stopAddress, STOPS_AT_ONCE, type Stop } from './company-stops';
-import { saidElsewhereJoin, saidToSql } from './said';
+import { repeatedStopSql, saidElsewhereJoin, saidToSql } from './said';
 
 type Listed = { email: string; at: number; said_to: string; learned: number; id: string };
 
@@ -12,7 +12,7 @@ type Listed = { email: string; at: number; said_to: string; learned: number; id:
 const listed = `SELECT * FROM (SELECT a.email,o.id,o.occurred_at at,o.updated_at learned,${saidToSql} said_to,
     row_number() OVER (PARTITION BY o.destination_hash ORDER BY o.occurred_at DESC,o.reason='provider-unsubscribe',o.id) latest
   FROM company_mail_addresses m JOIN contact_email_addresses a ON a.id=m.address_id
-  JOIN surviving_opt_outs o ON o.destination_hash=m.destination_hash ${saidElsewhereJoin} WHERE o.channel='email' AND ${ownStopSql('o')}) WHERE latest=1`;
+  JOIN surviving_opt_outs o ON o.destination_hash=m.destination_hash ${saidElsewhereJoin} WHERE o.channel='email' AND ${ownStopSql('o')} AND NOT ${repeatedStopSql('a.email')}) WHERE latest=1`;
 /** Stops kept only as a hash: the address is gone, or was never a contact here. ?1 lists the other spellings of known addresses. */
 const unknown = `SELECT count(*) n FROM (SELECT o.destination_hash hash FROM surviving_opt_outs o WHERE o.channel='email' AND ${ownStopSql('o')}
     UNION SELECT destination_hash FROM reader_stops)

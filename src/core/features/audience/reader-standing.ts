@@ -37,5 +37,8 @@ export async function emailRestrictions(db: D1Database, hash: (email: string) =>
     ) WHERE kind<>'stop' OR NOT EXISTS(SELECT 1 FROM json_each(?2) j WHERE ${rejoinedSql('j.value', 'at')}) ORDER BY at DESC`)
     .bind(JSON.stringify(hashes), JSON.stringify(emails)).all<{ kind: string; at: number; reason: string }>();
   // A suppression the reader caused is their own stop, and it holds until Mango lifts it.
-  return results.map(row => ({ ...row, kind: row.kind === 'complaint' ? 'stop' : row.kind as Restriction['kind'] }));
+  const rows = results.map(row => ({ ...row, kind: row.kind === 'complaint' ? 'stop' as const : row.kind as Restriction['kind'] }));
+  // An earlier tool's list that names somebody who had stopped here only repeats that stop: it says nothing newer about them.
+  const carried = (row: Restriction) => row.kind === 'stop' && row.reason.startsWith('import-unsubscribed');
+  return rows.some(row => row.kind === 'stop' && !carried(row)) ? rows.filter(row => !carried(row)) : rows;
 }
