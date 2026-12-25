@@ -455,8 +455,11 @@ this with the owner:
 2. **A request that waits at `/agents`** is checked again when the owner says
    yes. If its window is too short nothing is scheduled. The agent saves the
    draft with the named send-by time and asks once more.
-3. **Drafts of a recurring letter** have a two-hour window. For a large list
-   each of them now needs a later send-by time before it can be approved.
+3. **Drafts of a recurring letter** that Mango prepared before the update keep
+   their two-hour window. For a large list set a later send-by time before you
+   approve one. New drafts get as long as the source letter has, so
+   [choose a send-by time there](docs/approval-and-sending.md#prepare-recurring-drafts)
+   that is long enough.
 4. **Letters already sent.** Open **Recipients by outcome** on their pages and
    choose **never sent: the send-by time came first**. Readers whom an earlier
    version missed without a word are listed there.

@@ -88,7 +88,7 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     expect(first.revision).toMatchObject({ state: 'draft', emailSubject: original.revision.emailSubject,
       inclusionRuleJson: original.revision.inclusionRuleJson, emailBody: original.revision.emailBody });
     expect(JSON.parse(first.revision.dormancyPolicyJson)).toEqual(policy);
-    expect(first.steps).toEqual([expect.objectContaining({ timezone: zone, scheduledAt: iso(firstSend) })]);
+    expect(first.steps).toEqual([expect.objectContaining({ timezone: zone, scheduledAt: iso(firstSend), sendByAt: iso(firstSend + 2 * 3_600_000) })]);
     await site.control('/_golive/cron', { scheduledTime: firstSend - day });
     expect((await status()).latestDraft.campaignId).toBe(firstId);
     expect(await site.count('campaigns')).toBe(2);
@@ -97,14 +97,18 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     await expect(page.getByRole('link', { name: 'Review latest recurring draft' })).toHaveAttribute('href', `/app/campaigns/${firstId}/review`);
 
     const subject = 'A fresh saved edition';
-    await json(await site.call(`/api/campaign-revisions/${source.revisionId}`, { method: 'PATCH', cookie, body: { emailSubject: subject } }), 200);
+    // The list has grown, so the owner gives the letter 26 hours to send. Later drafts get them too, and the page says so at once.
+    await page.getByLabel('Email subject', { exact: true }).fill(subject);
+    await page.getByLabel('Local send-by date and time', { exact: true }).fill(local(firstSend + 36 * 3_600_000)); // 26 hours, in Brisbane
+    await page.getByRole('button', { name: 'Save changes' }).first().click();
+    await expect(page.getByText(/^Next planned send Mar \d+, \d+, 9:00 AM \(America\/New_York\)\. Its draft gets the send-by time Mar \d+, \d+, 11:00 AM\./)).toBeVisible();
     await moveClock(site, secondSend - day);
     await Promise.all([0, 1].map(() => sourceSite.control('/_golive/cron', { scheduledTime: secondSend - day })));
     const secondId = (await status()).latestDraft.campaignId;
     const second = await detail(secondId);
     expect(secondId).not.toBe(firstId);
     expect(second.revision).toMatchObject({ emailSubject: subject, state: 'draft' });
-    expect(second.steps).toEqual([expect.objectContaining({ timezone: zone, scheduledAt: iso(secondSend) })]);
+    expect(second.steps).toEqual([expect.objectContaining({ timezone: zone, scheduledAt: iso(secondSend), sendByAt: iso(secondSend + 26 * 3_600_000) })]);
     expect(await site.count('campaigns')).toBe(3);
 
     // The inbox diagnostic used for consent will have expired by the first send.
@@ -156,13 +160,17 @@ test('[CAMP-017] recurring newsletters keep their local send time and require a 
     const novemberFirst = Date.UTC(year + 1, 10, 1);
     const fallSunday = novemberFirst + (7 - new Date(novemberFirst).getUTCDay()) % 7 * day;
     const fallSend = fallSunday + 5.5 * 3_600_000; // the first 01:30, on EDT
+    // A letter without a send time gives its drafts the usual end of the day, or the next day's when the send time is late.
+    await json(await site.call(`/api/campaign-revisions/${source.revisionId}`, { method: 'PATCH', cookie, body: { steps: [] } }), 200);
+    const late = await configure('daily', local(fallSunday - 2 * day + 22.5 * 3_600_000));
+    expect(late.schedule.nextSendByAt).toBe(iso(fallSunday + 4 * 3_600_000 - 60_000)); // 23:59 EDT on Saturday
     const fallSchedule = await configure('daily', local(fallSunday - day + 1.5 * 3_600_000));
     await tick(site, Date.parse(fallSchedule.schedule.prepareAt));
     await tick(site, fallSend - day);
     cookie = await site.open();
     const fallId = (await status()).latestDraft.campaignId;
     const fall = await detail(fallId);
-    expect(fall.steps).toEqual([expect.objectContaining({ timezone: zone, scheduledAt: iso(fallSend) })]);
+    expect(fall.steps).toEqual([expect.objectContaining({ timezone: zone, scheduledAt: iso(fallSend), sendByAt: iso(fallSunday + 29 * 3_600_000 - 60_000) })]); // 23:59 EST
     const [fallCookieName, fallCookieValue] = cookie.split('=');
     await page.context().addCookies([{ name: fallCookieName, value: fallCookieValue, url: site.runtime.url }]);
     await openPage(page, `${site.runtime.url}/app/campaigns/${fallId}/review`);

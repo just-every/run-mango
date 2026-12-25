@@ -4,13 +4,12 @@ import { resolveLocalInstant } from '@/core/features/lifecycle/schedule';
 import { createDraft } from './create-draft';
 import type { DraftComposition } from './draft-composition';
 import { EmailTooLargeError, type EmailSizeOptions } from './email-size';
-import { nextOccurrence, occurrence, type Cadence } from './recurrence-time';
+import { nextOccurrence, occurrence, recurringSendBy, type Cadence } from './recurrence-time';
 import { campaignRecurrenceDrafts as drafts, campaignRecurrences as schedules } from './reuse-schema';
 
 type Schedule = typeof schedules.$inferSelect;
 type Source = { composition: DraftComposition; updatedAt: Date; dormancyPolicyJson: string; stepSettings: { channel: string }[] };
 type RecurrenceInput = { cadence: Cadence; timezone: string; firstLocalSend: string };
-const sendWindowMs = 2 * 3_600_000;
 
 export function createRecurrenceService(database: Database, snapshot: (revisionId: string) => Promise<Source | undefined>, sizeOptions: EmailSizeOptions) {
   const db = database.$client;
@@ -22,19 +21,24 @@ export function createRecurrenceService(database: Database, snapshot: (revisionI
     const saved = revisionId && await snapshot(revisionId);
     if (!saved || saved.composition.messageCategory !== 'newsletter' || saved.stepSettings.length > 1
       || saved.stepSettings.some(step => step.channel !== 'email')) return;
-    return { ...saved, revisionId };
+    // Read after the revision, so that a save in between is caught by the guard on its updated_at.
+    const step = await db.prepare('SELECT timezone, scheduled_at scheduledAt, send_by_at sendByAt FROM campaign_steps WHERE revision_id=?')
+      .bind(revisionId).first<{ timezone: string; scheduledAt: number; sendByAt: number }>();
+    return { ...saved, revisionId, step };
   }
 
   async function read(id: string) {
-    const [schedule, latest] = await Promise.all([
-      current(id),
+    const [schedule, letter, latest] = await Promise.all([
+      current(id), source(id),
       database.select({ campaignId: drafts.campaignId, sendAt: drafts.sendAt }).from(drafts)
         .where(eq(drafts.sourceCampaignId, id)).orderBy(desc(drafts.sendAt)).get(),
     ]);
     return {
       schedule: schedule ? {
         cadence: schedule.cadence, timezone: schedule.timezone, enabled: schedule.enabled, pausedReason: schedule.pausedReason,
-        nextSendAt: new Date(schedule.nextSendAt).toISOString(), prepareAt: new Date(schedule.prepareAt).toISOString(),
+        nextSendAt: new Date(schedule.nextSendAt).toISOString(),
+        nextSendByAt: letter ? new Date(recurringSendBy(schedule.nextSendAt, schedule.timezone, letter.step)).toISOString() : null,
+        prepareAt: new Date(schedule.prepareAt).toISOString(),
       } : null,
       latestDraft: latest ? { campaignId: latest.campaignId, sendAt: new Date(latest.sendAt).toISOString() } : null,
     };
@@ -68,7 +72,7 @@ export function createRecurrenceService(database: Database, snapshot: (revisionI
     }
     const next = nextOccurrence(schedule);
     const steps = [{ channel: 'email' as const, scheduleMode: 'fixed' as const, timezone: schedule.timezone,
-      scheduledAt: new Date(schedule.nextSendAt).toISOString(), sendByAt: new Date(schedule.nextSendAt + sendWindowMs).toISOString(),
+      scheduledAt: new Date(schedule.nextSendAt).toISOString(), sendByAt: new Date(recurringSendBy(schedule.nextSendAt, schedule.timezone, saved.step)).toISOString(),
       whyThisTime: 'Newsletter recurrence.' }];
     const title = (saved.composition.name || 'Newsletter').slice(0, 147);
     const name = `${title} · ${schedule.nextLocalSend.slice(0, 10)}`;

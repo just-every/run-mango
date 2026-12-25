@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { requestJson } from '@/core/app/client/lib/api';
 import { useZoneChoices } from '@/core/app/client/lib/time-zone';
 import { useResource } from '@/core/app/client/lib/use-resource';
@@ -53,7 +53,7 @@ function RecurrenceForm({ path, value, stepZone, disabled, replace }: {
   }
 
   return <>
-    {schedule?.enabled && !schedule.pausedReason ? <p>Next planned send {formatSend(schedule.nextSendAt, schedule.timezone)} ({schedule.timezone}).</p> : null}
+    {schedule?.enabled && !schedule.pausedReason ? <p>Next planned send {formatSend(schedule.nextSendAt, schedule.timezone)} ({schedule.timezone}).{schedule.nextSendByAt ? ` Its draft gets the send-by time ${formatSend(schedule.nextSendByAt, schedule.timezone)}.` : ''}</p> : null}
     {schedule?.enabled && schedule.timezone !== newsletterZone.timeZone ? <p>This schedule keeps its own time zone, {schedule.timezone}. The newsletter time zone is {newsletterZone.timeZone}. To move it, choose that zone and a first planned send, then update the recurrence.</p> : null}
     {schedule?.pausedReason ? <p role="status">{schedule.pausedReason === 'email-too-large'
       ? 'Draft preparation paused. Reduce the size of the saved newsletter and update the recurrence.'
@@ -74,14 +74,22 @@ function RecurrenceForm({ path, value, stepZone, disabled, replace }: {
   </>;
 }
 
-function RecurrencePanel({ campaignId, stepZone, disabled, eligible }: {
-  campaignId: string; stepZone?: string;disabled: boolean; eligible: boolean;
+function RecurrencePanel({ campaignId, savedAt, stepZone, disabled, eligible }: {
+  campaignId: string; savedAt: Revision['updatedAt']; stepZone?: string;disabled: boolean; eligible: boolean;
 }) {
   const path = `/api/campaigns/${campaignId}/recurrence`;
-  const { data, error, replace } = useResource<Recurrence>(path);
+  const { data, error, replace, reload } = useResource<Recurrence>(path);
+  // Saving the letter can change the send-by time shown for its next draft.
+  const shown = useRef(savedAt);
+  useEffect(() => {
+    if (shown.current === savedAt) return;
+    shown.current = savedAt;
+    void reload();
+  }, [savedAt, reload]);
   if (!eligible && !data?.schedule) return null;
   return <Disclosure className="panel" title="Recurring drafts">
     <p>Mango copies the campaign’s saved content and audience 24 hours before each planned send. Review and approve every draft.</p>
+    <p>Whoever still waits at a draft’s send-by time gets no letter. A send-by time you choose for this letter gives each draft the same length of time to send. Otherwise a draft uses the usual send-by time, normally the end of its send day.</p>
     {!eligible ? <p>Recurring drafts require a saved newsletter with one email step or no delivery steps.</p>
       : disabled ? <p>Save your campaign changes before setting a cadence.</p> : null}
     {error ? <p role="alert">Recurrence settings could not be loaded.</p> : null}
@@ -95,6 +103,6 @@ export function CampaignRecurrence({ campaignId, revision, steps, disabled = fal
   const settings = steps.length ? steps : revision.stepSettings ?? [];
   const eligible = revision.state !== 'erasure-invalidated' && revision.messageCategory === 'newsletter'
     && settings.length <= 1 && settings.every(step => step.channel === 'email');
-  return <Can permission="draft.write"><RecurrencePanel campaignId={campaignId} disabled={disabled} eligible={eligible}
+  return <Can permission="draft.write"><RecurrencePanel campaignId={campaignId} savedAt={revision.updatedAt} disabled={disabled} eligible={eligible}
     stepZone={settings[0]?.timezone} /></Can>;
 }

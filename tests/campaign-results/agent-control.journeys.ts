@@ -110,6 +110,14 @@ test('[SEND-001][SURFACE-005] recipient authority covers the whole list across r
     const at = tomorrow(), later = (days: number) => sendTime(Date.parse(at + 'Z') - 10 * 3600000 + days * 86400000)
     const short = await site.draft({ send_at: at, send_by: at.replace(/..$/, minute => String(Number(minute) + 1).padStart(2, '0')) })
     expect(short).toMatchObject({ ready_to_schedule: false, blockers: [{ check: 'schedule.pace', next_step: expect.stringContaining(short.sending_time.feasible_send_by) }] })
+    // A draft prepared from it as a recurring letter keeps that minute, and the agent hears the same about it.
+    const recurrence = `/api/campaigns/${short.campaign_id}/recurrence`, next = Date.now() + 3 * 3600000
+    await site.api(recurrence, 'PUT', { cadence: 'weekly', timezone: 'Australia/Brisbane', firstLocalSend: sendTime(next) })
+    await site.tick()
+    const prepared = await site.review((await site.api(recurrence)).latestDraft.campaignId)
+    expect(prepared).toMatchObject({ ready_to_schedule: false, local_schedule: { send_at: sendTime(next), send_by: sendTime(next + 60000) },
+      blockers: [{ check: 'schedule.pace', next_step: expect.stringContaining(prepared.sending_time.feasible_send_by) }] })
+    await site.api(recurrence, 'DELETE')
     const draft = await site.draft({ campaign_id: short.campaign_id, send_at: at, send_by: short.sending_time.feasible_send_by })
     expect(draft).toMatchObject({ ready_to_schedule: true, eligible_recipients: count })
     const limit = max => site.policy([{ id: 'otherwise', class: '*', do: 'blocked' },

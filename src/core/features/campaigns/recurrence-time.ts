@@ -1,8 +1,23 @@
-import { resolveRecurringLocalInstant } from '@/core/features/lifecycle/schedule';
+import { defaultSendByLocalTime, localDateAtTime, localScheduleTime, resolveRecurringLocalInstant } from '@/core/features/lifecycle/schedule';
+import { productConfig } from '@/ext/config';
 
 export const cadences = ['daily', 'weekly', 'monthly'] as const;
 export type Cadence = typeof cadences[number];
 const dayMs = 86_400_000;
+const shortestUsualWindowMs = 2 * 3_600_000;
+
+/** A draft keeps the time that somebody chose between the letter's send and send-by times. The usual send-by time moves with the day. */
+export function recurringSendBy(sendAt: number, timezone: string, letter?: { scheduledAt: number; sendByAt: number; timezone: string } | null) {
+  const usual = productConfig.defaultSendByLocalTime ?? defaultSendByLocalTime;
+  if (letter && localScheduleTime(new Date(letter.sendByAt), letter.timezone) !== localDateAtTime(new Date(letter.scheduledAt), letter.timezone, usual)) {
+    return sendAt + letter.sendByAt - letter.scheduledAt;
+  }
+  // Nobody is there to correct a send-by time that comes before the send time or right after it, so the next day's is used.
+  for (let day = sendAt; ; day += dayMs) {
+    const sendBy = resolveRecurringLocalInstant(localDateAtTime(new Date(day), timezone, usual), timezone);
+    if (sendBy !== undefined && sendBy - sendAt >= shortestUsualWindowMs) return sendBy;
+  }
+}
 
 export function occurrence(localSend: string, nextSendAt: number) {
   return { nextLocalSend: localSend, nextSendAt, prepareAt: nextSendAt - dayMs };

@@ -27,7 +27,7 @@ Approval stops when the deadline is too early for everybody on the list and name
 
 **Another letter is near** appears when another scheduled letter waits close to this one. Whoever gets one less than 24 hours after the other is left out of the later one for good, so the check names times that keep the two apart.
 
-Approval fixes the list of readers. Whoever signs up later starts with the next letter. A draft made from a recurring letter has a two-hour window. For a large list set a later deadline on each one.
+Approval fixes the list of readers. Whoever signs up later starts with the next letter. A draft made from a recurring letter gets a send-by time too, and approval checks it like any other. [Prepare recurring drafts](#prepare-recurring-drafts) says which time it gets and how to give every later draft more.
 
 After the letter, go to **Recipients by outcome** on its schedule and results page and choose **never sent: the send-by time came first**. It names everybody whose copy never left. You can download that list or save it as a segment for another letter.
 
@@ -51,7 +51,13 @@ Drafts without a time, and everything timed afterwards, use the new zone. The ca
 
 Open **Recurring drafts** on a saved newsletter with one email step or no delivery steps. Choose a daily, weekly or monthly cadence, a time zone (it starts as the newsletter's) and the first planned send.
 
-Mango prepares a separate draft 24 hours before each send, or on the next scheduler tick if the preparation time has already passed. If the planned send time has passed, Mango advances to the next future occurrence. It copies the source campaign’s active saved revision, including its audience and inactivity rule, and gives the draft a two-hour send window. Open **Review latest recurring draft** from the source campaign, or find the draft in Campaigns. Each draft needs its own approval.
+Mango prepares a separate draft 24 hours before each send, or on the next scheduler tick if the preparation time has already passed. If the planned send time has passed, Mango advances to the next future occurrence. It copies the source campaign’s active saved revision, including its audience and inactivity rule. Open **Review latest recurring draft** from the source campaign, or find the draft in Campaigns. Each draft needs its own approval.
+
+**The send-by time follows the source letter.** If somebody chose a send-by time there, each draft gets the same length of time to send: a letter from 09:00 until 15:00 the next day gives every draft 30 hours. If the letter has no send time, or has the usual send-by time (23:59 on its day, or the installation's `defaultSendByLocalTime`), the draft gets the usual one on its own day. When that leaves less than two hours, it gets the next day's. **Recurring drafts** shows the next draft's send-by time.
+
+Mango does not measure the list when it prepares a draft. If the time is too short for the list, approval stops and names one that is long enough. Set it on the draft, and choose a later send-by time on the source letter too, so that later drafts get the longer time. A source letter that was already sent keeps its times: duplicate it, choose the times on the copy, start recurring drafts there and stop them on the old letter. With a daily cadence, more than a day to send means that two letters can be on their way at once. **Another letter is near** then warns you at approval.
+
+Drafts prepared before an update keep the send-by time they have.
 
 The cadence follows the local clock. Choose an unambiguous local time for the first send. A monthly cadence uses the last day of a shorter month, then returns to the original day when possible. If the clock skips a later occurrence’s chosen time, Mango moves it forward by the length of the gap. If the time occurs twice, Mango uses the earlier instant. **Stop recurring drafts** ends future preparation. Review or cancel any already-approved sends from their own campaign pages.
 
