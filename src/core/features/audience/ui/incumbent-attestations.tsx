@@ -13,10 +13,11 @@ const said={...Object.fromEntries(choices),'':'No answer'} as Record<Attestation
 const unanswered:AttestationInput['answers']={brand:'',category:'',frequency:'',jurisdiction:'',wording:'',notPurchased:''};
 type Props={sources:Source[];scope:AttestationScope;values:AttestationInput[];onChange:(value:AttestationInput)=>void;disabled:boolean;title?:string;
   /** Takes over the details the last answers were about, before the answers themselves. */ onScope?:(scope:AttestationScope)=>void;
+  /** What the owner does once the last answers are taken over. */ then?:string;
   /** What happens to a changed answer. */ after?:string;
   /** Where a page shows more than one of these. */ id?:string};
 /** Every statement starts unanswered; source consent is never inferred from a file. */
-export function IncumbentAttestations({sources,scope,values,onChange,onScope,disabled,title='Mailchimp-held consent',after='Preview again after changing answers.',id='incumbent-title'}:Props) {
+export function IncumbentAttestations({sources,scope,values,onChange,onScope,disabled,title='Mailchimp-held consent',then='preview again',after='Preview again after changing answers.',id='incumbent-title'}:Props) {
   return <section className="panel audience-import-panel" aria-labelledby={id}>
     <h2 id={id}>{title}</h2>
     <p>Review each moved audience separately. A “no”, a “not sure” or an unanswered statement keeps its rows non-subscribed. Restrictions always win. This records your attestation and sends no confirmation message.</p>
@@ -25,7 +26,7 @@ export function IncumbentAttestations({sources,scope,values,onChange,onScope,dis
       const value=values.find(row=>row.sourceKey===source.sourceKey),last=source.last;
       const update=(change:Partial<AttestationInput>)=>onChange({...value??{nonce:crypto.randomUUID(),sourceKey:source.sourceKey,typedSource:'',answers:unanswered},...change});
       return <fieldset className="audience-import-mapping-file" key={source.sourceKey} disabled={disabled}><legend>{source.sourceName}</legend>
-        {last&&onScope?<LastTime last={last} scope={scope} answers={value?.answers} onUse={()=>{onScope(last.scope);update({nonce:crypto.randomUUID(),answers:last.answers});}}/>:null}
+        {last&&onScope?<LastTime last={last} scope={scope} answers={value?.answers} then={then} onUse={()=>{onScope(last.scope);update({nonce:crypto.randomUUID(),answers:last.answers});}}/>:null}
         {attestationKeys.map(key=><fieldset key={key}><legend>{wording[key]}</legend>
           {choices.map(([answer,label])=><label key={answer}><input type="radio" name={`attest-${id}-${index}-${key}`} checked={value?.answers[key]===answer} onChange={()=>update({answers:{...unanswered,...value?.answers,[key]:answer}})}/> {label}{' '}</label>)}
         </fieldset>)}
@@ -42,7 +43,7 @@ export function IncumbentAttestations({sources,scope,values,onChange,onScope,dis
 }
 
 /** Last time's answers, shown beside the questions. They fill in nothing until the owner takes them over. */
-function LastTime({last,scope,answers,onUse}:{last:LastAnswers;scope:AttestationScope;answers?:AttestationInput['answers'];onUse:()=>void}) {
+function LastTime({last,scope,answers,then,onUse}:{last:LastAnswers;scope:AttestationScope;answers?:AttestationInput['answers'];then:string;onUse:()=>void}) {
   const title=useId(),formatDate=useDateFormatter();
   // An answer is about the statement as it read. Details that say something else now make it another statement.
   const same=Object.entries(last.scope).every(([field,value])=>{const now=scope[field as keyof AttestationScope].trim();return !now||now===value;});
@@ -50,7 +51,7 @@ function LastTime({last,scope,answers,onUse}:{last:LastAnswers;scope:Attestation
   return <div className="notice-note audience-import-last-answers" role="group" aria-labelledby={title}>
     <p id={title}><strong>Your last answers</strong>, given <time dateTime={new Date(last.at).toISOString()}>{formatDate(last.at)}</time> for {last.sourceName}</p>
     <ul>{attestationKeys.map(key=><li key={key}>{last.statements[key]} <strong>{said[last.answers[key]]}</strong></li>)}</ul>
-    {same?<><p>They do not count for this file yet. If they are still true, use them. This also fills in the consent details above that are empty. You then type the source name and preview again.</p>
+    {same?<><p>They do not count for this file yet. If they are still true, use them. This also fills in the consent details above that are empty. You then type the source name and {then}.</p>
       <button className="secondary-action" type="button" onClick={onUse}>Use these answers</button></>
       :<p>The consent details above are not the ones you answered for, so these answers do not fit. Answer the statements below.</p>}
     <p role="status">{same&&taken?'The answers below are the same as these.':''}</p>

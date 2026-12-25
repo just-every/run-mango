@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { mailchimpEdge, mailchimpMember } from '../go-live/mailchimp-edge';
-import { answer, answerOnPage, apply, permission, plan, planAgain, sent, status, withdrawOnPage } from './mailchimp/agent-import';
+import { answer, answerOnPage, apply, lastAnswersOnPage, permission, plan, planAgain, sent, status, withdrawOnPage } from './mailchimp/agent-import';
 import { csv } from './mailchimp/company';
 import { open, type Store } from './mailchimp/store';
 
@@ -163,6 +163,20 @@ export async function agentImport(page: Page) {
     expect((await apply(store, undated.plan_id)).value.state).toBe('applied');
     // That export says nothing of what they read, so nobody counts as inactive for lacking it.
     expect((await store.agent('mango.subscribers.status', { email: reader(700) }, 'subscribers:read')).value).toMatchObject({ subscription: { state: 'subscribed' }, next_issue: { would_be_sent: true } });
+
+    // The next export of that list asks again, beside the answers of last time.
+    const nextExport = (await plan(store, [{ name: 'beehiiv-2026-02-07.csv', preset: 'beehiiv', csv: `email,status\n${reader(703)},active\n` }])).value;
+    expect(nextExport).toMatchObject({ owner_questions: { open: 1, people_waiting: 1 } });
+    await lastAnswersOnPage(page, store, nextExport, '2026-02-07T09:00');
+    expect((await planAgain(store, nextExport.plan_id)).value).toMatchObject({ counts: { subscribed: 1 }, owner_questions: { open: 0 } });
+
+    // A status column under another heading: the plan says that nobody's status was read, until the agent names the column.
+    const kit = { name: 'kit.csv', preset: 'kit', csv: `Email Address,Subscriber State\n${reader(710)},Confirmed\n${reader(711)},Unsubscribed\n` };
+    const unread = (await plan(store, [kit])).value;
+    expect(unread).toMatchObject({ status_unread: ['kit.csv'], counts: { unsubscribed: 0 }, next: expect.stringContaining('do not apply this plan') });
+    const named = (await plan(store, [{ ...kit, mapping: { status: 'Subscriber State' } }])).value;
+    expect(named).toMatchObject({ counts: { unsubscribed: 1 }, owner_questions: { open: 1, people_waiting: 1 } });
+    expect(named.status_unread).toBeUndefined();
 
     // An older release reads every row here when it deletes somebody, and knows only the owner's own plans.
     expect(await store.rows('SELECT count(*) n FROM audience_import_plans')).toEqual([{ n: 0 }]);

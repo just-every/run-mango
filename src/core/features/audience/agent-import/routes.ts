@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import type { Platform } from '@/core/shared/platform';
 import type { AuthVariables } from '../../auth/routes';
 import { effectiveRole } from '../../auth/product-roles';
+import { wordingVersion } from '../../move-in/incumbent-policy';
+import { withLastAnswers } from '../../move-in/last-answers';
 import { SenderAuthorityChanged, senderWriteAuthority, senderWriteGuard } from '../../settings/sender-authority';
 import { audienceImportContext } from '../import-service';
 import { AnswersRefused, answersSchema, saveAnswers } from './answers';
@@ -16,7 +18,8 @@ export function agentImportRoutes(platform: Platform) {
     const { manifest, id } = plan, { counts, groups, stopsMail } = manifest.review;
     const { state, done, total } = await standing({ platform, principalId, context: await audienceImportContext(platform, principalId, request) }, plan);
     const waiting = !manifest.settled && !manifest.undoAt && !await agentStream(db, principalId, id);
-    return { id, agent: manifest.agent.name, plannedAt: manifest.plannedAt, state, done, total, canWithdraw: waiting, withdrawnBy: manifest.settled?.withdrawnBy ?? null, files: manifest.files.map(file => file.name), counts, groups, stopsMail,
+    return { id, agent: manifest.agent.name, plannedAt: manifest.plannedAt, state, done, total, canWithdraw: waiting, withdrawnBy: manifest.settled?.withdrawnBy ?? null, files: manifest.files.map(file => file.name), counts, stopsMail,
+      groups: manifest.answers ? groups : await withLastAnswers(db, groups, principalId, key => wordingVersion(key.slice(0, key.indexOf(':')))),
       answers: manifest.answers ?? null, readAgain: Boolean(manifest.answers && manifest.answers.at > (manifest.startedAt ?? manifest.plannedAt)) };
   };
   /** Aborts a write unless the owner's session still stands and is still the owner's. */

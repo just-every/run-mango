@@ -4,13 +4,13 @@ import { expectNoSeriousAxeViolations } from '../../newsletter-ui/browser-checks
 import { openPage } from '../../support/navigation';
 import { attest, scope, type Store } from './store';
 
-type File = { name: string; csv: string; preset: string };
+type File = { name: string; csv: string; preset: string; mapping?: Record<string, string> };
 export const permission = 'data:import subscribers:read';
 /** What an agent's own script sends: the export's files, compressed. */
-export const sent = (files: File[]) => files.map(({ name, csv, preset }) => ({ name, source: preset, gzip: gzipSync(csv).toString('base64') }));
+export const sent = (files: File[]) => files.map(({ name, csv, preset, mapping }) => ({ name, source: preset, gzip: gzipSync(csv).toString('base64'), ...(mapping ? { columns: mapping } : {}) }));
 const again = () => ({ idempotency_key: crypto.randomUUID() });
 
-const outline = (value: any) => ({ state: value.state, counts: value.counts, open: value.owner_questions.open, waiting: value.owner_questions.people_waiting, rejected: value.rejected.total, next: value.next });
+const outline = (value: any) => ({ state: value.state, counts: value.counts, unread: value.status_unread, notes: value.notes.items.map((item: any) => item.reason), open: value.owner_questions.open, waiting: value.owner_questions.people_waiting, rejected: value.rejected.total, next: value.next });
 export const plan = (store: Store, files: File[]) => store.agent('mango.data.import_plan', { files: sent(files), ...again() }, permission, outline);
 export const planAgain = (store: Store, planId: string) => store.agent('mango.data.import_plan', { plan_id: planId, ...again() }, permission, outline);
 export const status = (store: Store, planId: string) => store.agent('mango.data.import_status', { plan_id: planId }, permission, value => ({ state: value.state, records: value.records, holds_now: value.holds_now }));
@@ -80,6 +80,21 @@ export async function answerOnPage(page: Page, store: Store, planned: any) {
   store.note('owner', 'answers on the Import page, by hand', true, status);
   await leave(page);
   return status;
+}
+
+/** The next export of a list the owner answered for: the page offers last time's answers and fills in nothing by itself. */
+export async function lastAnswersOnPage(page: Page, store: Store, planned: any, exportCreatedAt: string) {
+  const prepared = await importPage(page, store, planned), brand = prepared.getByLabel('Brand or legal sender', { exact: true });
+  await expect(prepared).toContainText('Your last answers');
+  await expect(brand).toHaveValue('');
+  await prepared.getByRole('button', { name: 'Use these answers' }).click();
+  await expect(brand).toHaveValue(scope.brandOrLegalSender);
+  for (const group of planned.owner_questions.groups) await prepared.getByLabel(`Type the source name to confirm: ${group.group}`, { exact: true }).fill(group.group);
+  await prepared.getByLabel(/^Export creation time/).fill(exportCreatedAt);
+  await prepared.getByRole('button', { name: 'Save answers for your agent' }).click();
+  await expect(prepared.getByRole('status').first()).toHaveText(/^Your answers are saved\. Ask your agent to go on/);
+  await expect(prepared).not.toContainText('Your last answers');
+  await leave(page);
 }
 
 /** Repeats the call until the import, or its undo, is done. */

@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
-import type { AttestationInput } from '../../move-in/incumbent-policy';
+import type { AttestationInput, LastAnswers } from '../../move-in/incumbent-policy';
 import type { ImportConsent } from './audience-import-types';
 import { ImportConsentFields } from './import-consent-fields';
 import { IncumbentAttestations, StopsMail } from './incumbent-attestations';
@@ -10,7 +10,7 @@ import { IncumbentAttestations, StopsMail } from './incumbent-attestations';
 type Plan = {
   id: string; agent: string; state: 'planned' | 'applying' | 'applied' | 'undoing' | 'undone' | 'cancelled'; done: number; total: number;
   files: string[]; counts: Record<string, number>; readAgain: boolean; canWithdraw: boolean; withdrawnBy: 'owner' | 'agent' | null;
-  groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string; undated?: number; waiting?: number }>; stopsMail?: number;
+  groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string; undated?: number; waiting?: number; last?: LastAnswers }>; stopsMail?: number;
   answers: { consent: ImportConsent; attestations: AttestationInput[] } | null;
 };
 
@@ -86,7 +86,7 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       {asks ? <>
         <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers they come in as not subscribed. Nobody is mailed by an import.</p>
         <ImportConsentFields held={!plan.groups.some(plain)} consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
-        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, waiting: undefined, accepted: false, reason: untimed(plan).includes(group) ? timeFault(savedFor(plan, group)) : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} after={plan.readAgain && !untimed(plan).length ? 'Ask your agent to go on.' : 'Save your answers, then ask your agent to go on.'}
+        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, waiting: undefined, accepted: false, reason: untimed(plan).includes(group) ? timeFault(savedFor(plan, group)) : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} onScope={setConsent} then="save your answers" after={plan.readAgain && !untimed(plan).length ? 'Ask your agent to go on.' : 'Save your answers, then ask your agent to go on.'}
           onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
       </> : null}
       {error ? <p className="inline-error" role="alert">{error}</p> : null}
