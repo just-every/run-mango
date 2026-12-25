@@ -402,7 +402,7 @@ export function CampaignReviewPage() {
             <TestSendHistory tests={testAccess.data?.tests??[]} />
           </Disclosure> : null}
           {data.campaign.state==='draft'&&can('campaign.approve')?<DormancyControls campaignId={id} revisionId={revision.id} policyJson={revision.dormancyPolicyJson} disabled={Boolean(busy)||dirty||needsCanonicalRead} onSaved={async()=>{await reload();setActionBlockers(undefined);}}/>:null}
-          <AudienceSnapshot revision={revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
+          <AudienceSnapshot draft={editable} revision={revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
           <DeliveryPlan steps={data.steps} flow={revision.flow} />
         </div>
       </div>

@@ -9,6 +9,8 @@ import type { Audience, CampaignAudience, AudienceChannelCount, Exclusion } from
 
 type AudienceSnapshotProps = {
   audience?: Audience;
+  /** The draft can still change. Its approval checks count again, so these counts can be older than those. */
+  draft?: boolean;
   revision?: {inclusionRuleJson: string; exclusionRulesJson: string;audienceMasked?:boolean;flow?:FlowKind|null};
   channelCounts: AudienceChannelCount[];
   exclusions?: Exclusion[];
@@ -24,7 +26,7 @@ export function savedAudienceExclusions(audience: CampaignAudience | undefined):
   return {exclusions:rows.map(row => ({...row,id:row.reason}))};
 }
 
-export function AudienceSnapshot({ audience, revision, channelCounts, exclusions = [], exclusionNotice }: AudienceSnapshotProps) {
+export function AudienceSnapshot({ audience, draft, revision, channelCounts, exclusions = [], exclusionNotice }: AudienceSnapshotProps) {
   const formatDate = useDateFormatter();
   if (!audience) {
     return (
@@ -53,6 +55,7 @@ export function AudienceSnapshot({ audience, revision, channelCounts, exclusions
         </Link>
       </div>
       {revision ? <p aria-label="Saved audience rule">{revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson, revision.flow)}</p> : null}
+      {draft ? <p>These numbers are from the last save. Since then people may have joined or left. Approval checks count again, and that newer number is the one that goes out.</p> : null}
       <dl className="metric-row">
         <div>
           <dt>Candidates</dt>
