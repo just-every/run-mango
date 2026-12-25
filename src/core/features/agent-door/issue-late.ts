@@ -2,9 +2,9 @@ import type { Platform } from '@/core/shared/platform'
 import { lateLetters } from '../lifecycle/late-copies'
 import type { SchedulerObservation } from '../lifecycle/scheduler-observation'
 
-/** What to say of waiting copies while the minute job does not run, or nothing. Copies already handed to the queue still leave. */
+/** What to say of waiting copies while the minute job does not run, or nothing. A letter that has begun can go on through the queue. */
 export const standsStill = ({ state, lastTickAt }: Pick<SchedulerObservation, 'state' | 'lastTickAt'>) => state === 'observed' ? ''
-  : `Mango’s minute job ${lastTickAt ? `last ran at ${lastTickAt} and should run every minute` : 'has not run yet'}. A few copies may still leave, and the rest wait until it runs again. Tell the owner now, and whoever put Mango online.`
+  : `Mango’s minute job ${lastTickAt ? `last ran at ${lastTickAt} and should run every minute` : 'has not run yet'}. A letter that has begun can go on by itself for a while. Other letters and series may not start until it runs again. Tell the owner now, and whoever put Mango online.`
 
 /** Letters whose waiting copies cannot all leave in time: the numbers, and how this agent or the owner allows more time. */
 export async function lateWork(platform: Platform, agentId: string, pageUrl: (campaignId: string) => string) {

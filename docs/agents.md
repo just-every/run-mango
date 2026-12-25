@@ -2190,11 +2190,13 @@ still spans campaigns. Its filters never change the issue’s scope.
     `would_miss`, `send_by` and `feasible_send_by` in UTC. Act on it at once,
     see [Ask for more time](#ask-for-more-time). Without a new yes nothing
     leaves after `send_by`. With `would_miss` 0 everybody could still be
-    reached, but the minute job has stopped and nobody knows for how long. It
-    then offers two days more, so ask the owner while there is time.
+    reached, but the minute job has stopped, nothing of this letter has left
+    for 15 minutes, and nobody knows for how long. It then offers two days
+    more, so ask the owner while there is time.
   - `minute_job_last_ran` appears when copies wait and Mango’s minute job
-    stands still, also while there is still time for everybody. Tell the owner
-    then, and whoever put Mango online.
+    stands still, also while there is still time for everybody. An issue that
+    has begun can go on by itself for a while. Others may not start. Tell the
+    owner then, and whoever put Mango online.
   - An issue can stay `dispatching` because the answer for one copy was lost.
     Then `rest_finished` is true and `says` states that the issue is otherwise
     finished. Mango never sends that copy again.

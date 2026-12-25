@@ -40,12 +40,12 @@ function LateLine({ letter }: { letter: LateLetter }) {
   </section>;
 }
 
-/** Letters wait, and the minute job that sends them has stopped. */
+/** Letters wait, and the minute job that starts them has stopped. */
 function StandstillLine({ scheduler, campaigns }: { scheduler: SchedulerObservation; campaigns: CampaignListEntry[] }) {
   const formatDate = useDateFormatter();
   if (scheduler.state !== 'overdue' || !scheduler.lastTickAt || !campaigns.some(campaign => campaign.nextScheduledAt !== null)) return null;
   return <section className="notice-warning desk-attention__line" aria-label="Sending stands still">
-    <span>Mango has stopped looking for letters to send. It last did so on <time dateTime={scheduler.lastTickAt}>{formatDate(scheduler.lastTickAt)}</time>. A few copies may still leave, and the rest wait. Tell whoever put Mango online.</span>
+    <span>Mango has stopped looking for letters to send. It last did so on <time dateTime={scheduler.lastTickAt}>{formatDate(scheduler.lastTickAt)}</time>. A letter that has begun can go on for a while, but others may not start. Tell whoever put Mango online.</span>
   </section>;
 }
 

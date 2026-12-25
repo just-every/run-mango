@@ -174,7 +174,7 @@ export async function standstillIsHeard() {
     await standStill(first.campaign_id, 3.5 * minute)
     const { still_open } = await report(first.campaign_id)
     expect(still_open.send_by_too_early).toMatchObject({ copies_waiting: 6, would_miss: 2, ask_for_more_time: { campaign_id: first.campaign_id, revision_id: first.revision_id } })
-    expect(still_open.says).toMatch(/^2 of 6 waiting copies cannot leave before the send-by time .*the rest wait until it runs again\. Tell the owner now/)
+    expect(still_open.says).toMatch(/^2 of 6 waiting copies cannot leave before the send-by time .*may not start until it runs again\. Tell the owner now/)
     expect(Date.parse(still_open.minute_job_last_ran)).toBeLessThan(site.now() - 3 * minute)
     const { late: [missed] } = await page(first.campaign_id)
     expect(missed).toMatchObject({ waiting: 6, wouldMiss: 2, later: { at: still_open.send_by_too_early.feasible_send_by } })
