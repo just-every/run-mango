@@ -15,6 +15,7 @@ import { SiteHeader } from '@/core/features/site/SiteHeader';
 import { fontLinks } from '@/core/features/site/font-head';
 import { identity } from '@/identity';
 import { run } from './run';
+import { sitemap } from './sitemap';
 
 // The public files these pages use, copied from public/ to the run site.
 const icons = ['favicon.svg', 'favicon-32.png', 'favicon.ico', 'apple-touch-icon.png'];
@@ -29,7 +30,7 @@ export async function sitePages({ styles, contract, hosting }: SiteContext): Pro
     html: renderToStaticMarkup(<RunSite.Provider value={true}><div className="mango-site" style={{ minHeight: 0 }}><SiteHeader current={current} /></div></RunSite.Provider>),
     styles,
   });
-  const document = (title: string, description: string, body: ReactElement) => '<!doctype html>' + renderToStaticMarkup(
+  const document = (title: string, description: string, body: ReactElement, canonical?: string) => '<!doctype html>' + renderToStaticMarkup(
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
@@ -38,6 +39,7 @@ export async function sitePages({ styles, contract, hosting }: SiteContext): Pro
         {styles.map(href => <link key={href} rel="stylesheet" href={href} />)}
         <title>{title}</title>
         <meta name="description" content={description} />
+        {canonical ? <link rel="canonical" href={canonical} /> : null}
         <meta name="theme-color" content="#fbf7ee" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
@@ -54,15 +56,16 @@ export async function sitePages({ styles, contract, hosting }: SiteContext): Pro
     const title = meta.find(row => 'title' in row)?.title ?? 'Mango docs';
     return { path: slug ? `/docs/${slug}` : '/docs', html: document(title, view.page.description, <PublicPage current="docs"><DocsPage {...view} /></PublicPage>) };
   }));
+  const published = [
+    { path: '/', html: document(copy.meta.title, copy.meta.description, <Landing />, `${identity.runSite}/`) },
+    { path: '/run', html: runPageHtml(identity, run, contract, homepageHeader('other')) },
+    ...(hosting !== undefined ? [{ path: '/docs/hosting', html: hostingPageHtml(identity, run, hosting, contract, homepageHeader('docs')) }] : []),
+    ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract, homepageHeader('other')) }] : []),
+    ...docs,
+    { path: '/404', html: siteNotFoundHtml(identity, run, contract, homepageHeader('other')) },
+  ];
   return {
-    pages: [
-      { path: '/', html: document(copy.meta.title, copy.meta.description, <Landing />) },
-      { path: '/run', html: runPageHtml(identity, run, contract, homepageHeader('other')) },
-      ...(hosting !== undefined ? [{ path: '/docs/hosting', html: hostingPageHtml(identity, run, hosting, contract, homepageHeader('docs')) }] : []),
-      ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract, homepageHeader('other')) }] : []),
-      ...docs,
-      { path: '/404', html: siteNotFoundHtml(identity, run, contract, homepageHeader('other')) },
-    ],
+    pages: [...published, { path: '/sitemap.xml', html: sitemap(identity.runSite, published) }],
     assets: ['rer-theme.css', 'fonts', 'brand', ...icons],
   };
 }

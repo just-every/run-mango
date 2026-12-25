@@ -7096,7 +7096,7 @@
       "executable": false
     },
     "src/core/features/site/links.ts": {
-      "sha256": "b57dabbfb1b6519b2c0bee4b632c270ac21c303c72efe7a666d98b13ed8ccede",
+      "sha256": "71154d93968dcf7efb1c3a0bf2d1499f643fd3422065a62ee4d3fcd6f5dac3dd",
       "executable": false
     },
     "src/core/features/site/message-forms.ts": {
@@ -7824,11 +7824,15 @@
       "executable": false
     },
     "src/site/pages.tsx": {
-      "sha256": "bf51150500cc5a43843866bebf36801f13b763d910e8268f06f14861741d9ca9",
+      "sha256": "c3f96ac0d5651cac6e3bb6b649795fb7e27afb7788b4f9ccb2beaabb4177eb44",
       "executable": false
     },
     "src/site/run.ts": {
       "sha256": "0ebb427239bcc9aecd442e077e68920631aee4e5f9ad223cf8aaaa2f0ef719e7",
+      "executable": false
+    },
+    "src/site/sitemap.ts": {
+      "sha256": "cbe4d0f61d914fc441b04830e1cc867158792235e1154006fb650ea25451d462",
       "executable": false
     },
     "src/vendor/base/agent-access-revocation/index.ts": {

@@ -15,6 +15,6 @@ export const sitePaths = {
   install: { to: '/docs/$slug', slug: 'install' },
 } as const satisfies Record<string, SiteTarget>;
 
-export const creditUrl = 'https://runeditrun.com';
+export const creditUrl = 'https://runeditrun.com/projects/mango';
 export const partOfUrl = 'https://justevery.com/mango/';
 export const sourceUrl = 'https://github.com/just-every/run-mango';
