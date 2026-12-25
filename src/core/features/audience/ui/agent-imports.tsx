@@ -80,7 +80,7 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       <p className="eyebrow">Prepared by your agent</p>
       <h2>{plan.agent} read {plan.files.length === 1 ? 'one file' : `${plan.files.length} files`}</h2>
       <p className="muted-copy">{plan.files.join(', ')}</p>
-      <p>{number(plan.counts.created)} new people, {number(plan.counts.updated)} changed, {number(plan.counts.unchanged)} unchanged, {number(plan.counts.rejected)} rows left out. {number(plan.counts.unsubscribed)} unsubscribed and {number(plan.counts.suppressed)} suppressed addresses stay that way.</p>
+      <p>{number(plan.counts.created)} new people, {number(plan.counts.updated)} already in Mango and updated, {number(plan.counts.unchanged)} unchanged, {number(plan.counts.rejected)} rows left out. {number(plan.counts.unsubscribed)} unsubscribed and {number(plan.counts.suppressed)} suppressed addresses stay that way.</p>
       {plan.state === 'planned' && !plan.readAgain ? <StopsMail people={plan.stopsMail} /> : null}
       <p role="status">{standing(plan)}</p>
       {asks ? <>
