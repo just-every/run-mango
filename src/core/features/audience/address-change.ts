@@ -315,6 +315,11 @@ export function createAddressChanges(db: D1Database, repository: Repository, too
       await db.prepare(`UPDATE reader_address_changes SET state='ended',updated_at=?1 WHERE state='confirm' AND EXISTS(
         SELECT 1 FROM consent_confirmations p WHERE p.consent_evidence_id=reader_address_changes.evidence_id AND p.confirmed_at IS NULL AND p.expires_at<=?1)`).bind(Date.now()).run();
     },
+    /** Whether somebody confirmed this address already, so a move needs no further mail to it. */
+    async confirmed(email: string) {
+      const contact = await repository.findContactByEmail(email);
+      return Boolean(contact && await confirmedAt(contact.id, email));
+    },
     /** The latest request about this person, for the owner's page and the agent's answer. */
     async latest(contactId: string) {
       const change = await db.prepare('SELECT * FROM reader_address_changes WHERE contact_id=? ORDER BY requested_at DESC,id DESC LIMIT 1').bind(contactId).first<AddressChange>();

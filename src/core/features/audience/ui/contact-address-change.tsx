@@ -3,7 +3,7 @@ import { requestJson } from '@/core/app/client/lib/api';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import { Can } from '@/core/features/auth/ui/permissions';
 
-export type AddressChangeRequest = { id: string; from: string; to: string; reason: string; requestedAt: number };
+export type AddressChangeRequest = { id: string; from: string; to: string; reason: string; requestedAt: number; /** Where the reader confirms the new address, when Mango cannot mail them. */ signUpFirst?: string };
 const answers: Record<string, string> = {
   moved: 'Done. Issues go to the new address from now on.',
   stop_kept: 'One of these addresses said stop, so mail to both stays off.',
@@ -37,7 +37,9 @@ export function ContactAddressChange({ change, reload }: { change?: AddressChang
       <p>{change.reason === 'both-on-list'
         ? 'Both addresses are on the list. Allowing this joins the two readers for good. If either said stop, mail to both stays off.'
         : 'Nothing shows that the message came from the old address. Allow this only if you know it is the same person. Topics, history and paid access move along.'}</p>
-      <p className="muted-copy">An address that never confirmed gets a confirmation first.</p>
+      {change.signUpFirst
+        ? <p>Not yet: Mango cannot mail a confirmation to {change.to} by itself. First ask the reader to sign up with that address at {change.signUpFirst} and to press the link they get. Then allow the move here. From that sign-up until you allow it, letters go to both addresses.</p>
+        : <p className="muted-copy">An address that never confirmed gets a confirmation first.</p>}
       <button type="button" className="primary-action" disabled={busy} onClick={() => void decide(true)}>Allow the move</button>{' '}
       <button type="button" className="secondary-action" disabled={busy} onClick={() => void decide(false)}>Refuse</button>
     </> : null}

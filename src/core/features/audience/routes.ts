@@ -123,7 +123,8 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     const timeline=await readContactTimeline(database,parsed.data.id,detail);
     const profile=await (await import('./contact-profile')).readContactProfile(platform,parsed.data.id);
     const change=await service.addressChanges.latest(parsed.data.id);
-    const addressChange=change?.state==='owner'?{id:change.id,from:change.from_email,to:change.to_email,reason:change.reason,requestedAt:change.requested_at}:null;
+    const addressChange=change?.state==='owner'?{id:change.id,from:change.from_email,to:change.to_email,reason:change.reason,requestedAt:change.requested_at,
+      ...(await service.addressChanges.confirmed(change.to_email)?{}:await confirmationMail(platform).then(mail=>mail.byForm||mail.ask_owner)?{signUpFirst:`${platform.config.publicBaseUrl.origin}/subscribe`}:{})}:null;
     return context.json({...detail,profile,addressChange,timeline,campaignHistory,importObservations,smsServices,consent:detail.consent.map(evidence=>({...evidence,captureIp:metadata.find(row=>row.id===evidence.id)?.capture_ip ?? null,confirmationIp:metadata.find(row=>row.id===evidence.id)?.confirmation_ip ?? null}))});
   });
   routes.get('/audience/sms-services',async context=>context.json({messages:(await database.prepare('SELECT id,contact_id,purpose,state,reason,provider_message_id,expires_at,next_at,created_at,updated_at FROM sms_service_messages ORDER BY created_at DESC LIMIT 100').all()).results}));

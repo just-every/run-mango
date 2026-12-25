@@ -254,11 +254,13 @@ export const readerMove = (desk: () => NewsletterDesk, platform: Platform) => sa
       offer: { sender, frequencyDisclosure: description.frequencyDisclosure }, canMail: !mail.byForm && !mail.ask_owner })
     await keepWords(ctx, from, 'Address change.', args)
     const noMail = outcome === 'confirm_on_form' && !mail.byForm
+    const formFirst = outcome === 'waiting_for_owner' && reason !== 'both-on-list' && mail.byForm
     return { result: { status: noMail ? 'mail_not_ready' : outcome, moved: ['moved', 'already_moved'].includes(outcome), as_of: iso(ctx.now()),
       ...(noMail ? { ask_owner: mail.ask_owner } : {}), ...(reason && why[reason] ? { why: why[reason] } : {}),
       ...(contactId ? { contact_url: contactUrl(platform, contactId) } : {}),
-      ...(['new_address_said_stop', 'confirmation_unclear', 'confirm_on_form', 'stop_kept'].includes(outcome) && !noMail ? await signupPage(platform) : {}),
-      note: noMail ? 'Mango cannot mail a confirmation yet, so nothing was moved. Tell the reader it is not done.' : moves[outcome],
+      ...(formFirst || ['new_address_said_stop', 'confirmation_unclear', 'confirm_on_form', 'stop_kept'].includes(outcome) && !noMail ? await signupPage(platform) : {}),
+      note: noMail ? 'Mango cannot mail a confirmation yet, so nothing was moved. Tell the reader it is not done.'
+        : moves[outcome] + (formFirst ? ' This installation cannot mail the confirmation itself. Unless the new address signed up already, first ask the reader to sign up with it at signup_url. The owner’s yes then finishes the move.' : ''),
       ...(outcome === 'moved' || outcome === 'confirmation_accepted' ? { payment_note: 'A payment provider keeps its own address for receipts. Change it there if the reader wants that.' } : {}) } }
   },
 }), async () => {
