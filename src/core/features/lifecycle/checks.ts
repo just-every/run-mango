@@ -190,7 +190,7 @@ export async function runApprovalChecks(input: {
       const opens = Math.max(now.getTime(), step.scheduledAt.getTime()), longest = input.recipientLocalSchedule.get(step.id)?.longestWindowMs;
       return {opens, sendBy: longest ? step.scheduledAt.getTime() + longest : step.sendByAt.getTime(), timeZone: step.timezone, testMs: (snapshot.revision.subjectTest?.durationMinutes ?? 0) * 60_000};
     }).sort((left, right) => left.sendBy - left.opens - right.sendBy + right.opens);
-    checks.push(...await companyMailChecks(platform, {subjects:snapshot.revision.subjectTest?.subjects??[snapshot.revision.emailSubject], size:measured,
+    checks.push(...await companyMailChecks(platform, {revisionId:snapshot.revision.id, subjects:snapshot.revision.subjectTest?.subjects??[snapshot.revision.emailSubject], size:measured,
       emails:input.candidates.flatMap(candidate=>candidate.channels.email?.destination??[]), window:windows[0]}));
     if(mailCapabilities.deliveryEventsVerified!==undefined)checks.push(check('delivery-events-missing',mailCapabilities.deliveryEventsVerified,'A signed delivered event for the Owner sender check is required.'));
     const holds=await activeProviderHolds(platform.database,mailCapabilities.provider??platform.config.mailProvider??'resend','email',snapshot.revision.fromEmail);

@@ -4,6 +4,7 @@ import type { ApprovalCheck } from '@/core/features/lifecycle/repository';
 import type { EmailSize } from '@/core/features/campaigns/email-size';
 import { companyMailRelay } from './connection';
 import { createRelayState, subscriberCallsPerTick } from './relay-state';
+import { marketingFrequencyWindowMs } from '@/core/features/lifecycle/policies';
 import { localScheduleTime } from '@/core/features/lifecycle/schedule';
 import { outsideOffWords } from './words';
 
@@ -48,11 +49,22 @@ function paceCheck(routes: { outside: number; subscribers: number; unknown: numb
     sendingTime: { confirmed_subscribers: subscribers, outside_people: outside, not_known_yet: unknown, takes_about: about(longest),
       feasible_send_by: localScheduleTime(feasible, window.timeZone), time_zone: window.timeZone } };
 }
+/** Another issue still leaves near this one. They share the relay's room, and nobody gets two issues within the frequency window. */
+function overlapCheck(emails: string[], other: { emails: string[]; until: number }, window: SendWindow): ApprovalCheck[] {
+  const readers = new Set(emails), both = other.emails.filter(email => readers.has(email)).length, gap = both ? marketingFrequencyWindowMs('email') : 0;
+  if (!other.emails.length || window.opens >= other.until + gap) return [];
+  const time = (at: number) => `${localScheduleTime(new Date(at), window.timeZone).replace('T', ' ')} (${window.timeZone})`;
+  return [{ kind: 'company-mail.overlap', status: 'advisory', blocking: false,
+    detail: `${other.emails.length} ${other.emails.length === 1 ? 'copy' : 'copies'} of other mail from this Mango still wait and can leave until ${time(other.until)}. `
+      + 'Both draw on the same hourly and daily room at Run Edit Run, so readers of either can miss it at its send-by time. '
+      + (both ? `${people(both)} would get both. Whoever got the other less than ${gap / hour} hours before is left out of this one for good. ` : '')
+      + `To keep them apart, set this send time to ${time(Math.ceil((other.until + gap) / hour) * hour)} or later.` }];
+}
 type SendWindow = { opens: number; sendBy: number; timeZone: string; testMs?: number };
 
 /** What only the relay can say about sending this campaign: whether its people may be written to, its size and its pace. */
 export async function companyMailChecks(platform: Pick<Platform, 'config' | 'database'>, input: {
-  emails: string[]; subjects: string[]; size?: EmailSize; window?: SendWindow;
+  revisionId: string; emails: string[]; subjects: string[]; size?: EmailSize; window?: SendWindow;
 }): Promise<ApprovalCheck[]> {
   const connection = companyMailRelay(platform.config);
   if (!connection) return [];
@@ -77,6 +89,7 @@ export async function companyMailChecks(platform: Pick<Platform, 'config' | 'dat
     : routes.outside ? finding(outsideOffCheck, false, `${people(routes.outside)} of ${input.emails.length} here did not confirm a subscription through Run Edit Run. ${outsideOffWords}`)
     : unread ? finding(uncheckedCheck, false, `Mango is still asking Run Edit Run whether ${people(unread)} confirmed a subscription. Check again in ${unread > subscriberCallsPerTick ? `${Math.ceil(unread / subscriberCallsPerTick)} minutes` : 'a minute'}.`)
     : finding(outsideOffCheck, true, 'Everyone here confirmed a subscription through Run Edit Run or was moved in with your list.'));
-  if (input.window) checks.push(paceCheck({ outside: routes.outside, subscribers: input.emails.length - routes.outside - unread, unknown: unread }, platform.config.emailHandoffsPerMinute, input.window));
+  if (input.window) checks.push(paceCheck({ outside: routes.outside, subscribers: input.emails.length - routes.outside - unread, unknown: unread }, platform.config.emailHandoffsPerMinute, input.window),
+    ...overlapCheck(input.emails, await state.store.waitingCopies(input.revisionId, input.window.sendBy), input.window));
   return checks;
 }

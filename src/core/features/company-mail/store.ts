@@ -139,6 +139,12 @@ export function createCompanyMailStore(database: Pick<Database, '$client'>) {
         .all<{ email: string; subscriber: number }>()).results.map(row => [row.email, row.subscriber === 1]));
       return { outside: emails.filter(email => known.get(email) === false).length, unknown: emails.filter(email => !known.has(email)) };
     },
+    /** Copies of other issues that are due before a moment and still wait, and the last send-by time among them. */
+    async waitingCopies(revisionId: string, before: number) {
+      const rows = (await db.prepare(`SELECT destination email,send_by_at until FROM recipient_steps
+        WHERE transport_disposition='queued' AND channel='email' AND revision_id<>? AND COALESCE(scheduled_at,0)<?`).bind(revisionId, before).all<{ email: string; until: number }>()).results;
+      return { emails: rows.map(row => row.email), until: rows.reduce((last, row) => Math.max(last, row.until), 0) };
+    },
 
     /** One key per campaign reaches each person once. A second email step of the same campaign is its own message. */
     async messageKey(recipientStepId: string) {

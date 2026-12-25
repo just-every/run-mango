@@ -1671,7 +1671,10 @@ not and how many Mango does not know yet, and a `feasible_send_by`. The blocker
 `company-mail.pace` means that the window is too short: tell the owner, and with
 their yes save the draft again with the same `send_at` and that `send_by`. Mango
 never moves the time itself. The count assumes that no other mail leaves
-meanwhile. Saving
+meanwhile. When another issue still leaves then, the advisory
+`company-mail.overlap` says how many would get both and from which send time the
+two no longer meet. A reader who got one issue less than 24 hours before is left
+out of the next for good. Saving
 and reviewing leave the draft unsent. For one fixed-time email, copy the
 following values from the review, using `audience.id` for `audience_id`
 and the actual numeric `saved_at` in milliseconds. Choose a fresh key for
