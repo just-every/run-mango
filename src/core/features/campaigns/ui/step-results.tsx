@@ -6,7 +6,7 @@ import type { CampaignResults } from '../result-model';
 import type { FlowKind } from '@/core/features/lifecycle/flow-revisions';
 import { flowWords } from './flow-letter';
 import { dispositionLabel, pauseWords } from './result-copy';
-import { stepStateLabel } from '../result-model';
+import { goesOnByItself, stepStateLabel } from '../result-model';
 
 export function StepResults({steps,results,now,awaitingFirstTick=false,flow}:{steps:Step[];results:CampaignResults;now:number;awaitingFirstTick?:boolean;flow?:FlowKind|null}) {
   const formatDate = useDateFormatter();
@@ -44,7 +44,7 @@ export function StepResults({steps,results,now,awaitingFirstTick=false,flow}:{st
             {outcome.state === 'Sent' ? <p>Handed to the provider. Only the Delivered count confirms delivery.</p> : null}
             {outcome.failures.map(failure => <p key={`${failure.code}:${failure.detail}`}>Failure: {failure.detail} ({failure.code}) · {failure.count}</p>)}
             {outcome.state === 'Failed' && !outcome.failures.length ? <p>The campaign failed; no recipient failure cause was recorded.</p> : null}
-            {outcome.state === 'Paused' ? <p>Dispatch is paused. Resume an operator hold above, or resolve the provider or source hold before remaining sends continue.</p> : null}
+            {outcome.state === 'Paused' && !goesOnByItself(outcome) ? <p>Dispatch is paused. Resume an operator hold above, or resolve the provider or source hold before remaining sends continue.</p> : null}
           </div>
           <dl className="disposition-counts" aria-label={`Step ${step.sequence} recipient outcomes`}>
             {outcome.counts.filter(bucket => bucket.count > 0).map(bucket => <div key={`${bucket.disposition}:${bucket.reason}`} data-disposition={bucket.disposition} data-skip-reason={bucket.reason ?? undefined}>

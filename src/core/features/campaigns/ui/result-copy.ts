@@ -1,5 +1,5 @@
 import type { Step } from '@/core/app/client/lib/types';
-import type { CampaignResults, DispositionCount } from '../result-model';
+import { goesOnByItself, type CampaignResults, type DispositionCount } from '../result-model';
 
 const reasons: Record<string,string> = {
   'channel-not-subscribed':'unsubscribed, suppressed or without confirmed consent',
@@ -19,10 +19,10 @@ const reasons: Record<string,string> = {
 /** Both mean that the send-by time came before the copy's turn. */
 const lateReasons = ['send-window-expired','deadline-passed'];
 /** The owner's words for a hold whose recorded name is a code. */
-export const pauseWords = (reason: string) => reason === 'agent-authority' ? 'an agent scheduled this, and its permission to send or the review is missing' : reason;
+export const pauseWords = (reason: string) => reason === 'agent-authority' ? 'an agent scheduled this, and its permission to send or the review is missing' : reason === 'company-mail-limit' ? 'the sending limit' : reason;
 export function dispositionLabel(bucket: DispositionCount) {
   if (bucket.disposition === 'skipped') return `Skipped — ${bucket.reason ? reasons[bucket.reason] ?? bucket.reason.replaceAll('-', ' ') : 'reason not recorded'}`;
-  return ({queued:'Queued','handed-off':'Handed off',accepted:'Accepted',delivered:'Delivered',bounced:'Bounced',failed:'Failed','handoff-unknown':'Waiting for confirmation'} as Record<string,string>)[bucket.disposition] ?? bucket.disposition;
+  return ({queued:'Queued','handed-off':'Handed off',accepted:'Accepted',delivered:'Delivered',bounced:'Bounced',failed:'Failed','handoff-unknown':'No clear answer from the mail service'} as Record<string,string>)[bucket.disposition] ?? bucket.disposition;
 }
 export function overallResult(results:CampaignResults, steps:Step[], formatDate:(value:string)=>string) {
   const sent = results.steps.filter(step => step.state === 'Sent').length;
@@ -36,7 +36,7 @@ export function overallResult(results:CampaignResults, steps:Step[], formatDate:
     } else {
       const expired = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && lateReasons.includes(row.reason ?? '')).reduce((sum,row) => sum + row.count,0);
       if (expired) parts.push(`Step ${step.sequence} left ${expired} ${expired === 1 ? 'message' : 'messages'} unsent when its send window closed (${formatDate(step.dispatchUntil ?? step.sendByAt)}).`);
-      if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Unclear' ? `has finished sending, with ${outcome.unclearCount} unclear` : outcome.state === 'Completed' ? 'completed without a provider handoff' : `is ${outcome.state.toLowerCase()}`}.`);
+      if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Unclear' ? `has finished sending, with ${outcome.unclearCount} unclear` : outcome.state === 'Completed' ? 'completed without a provider handoff' : goesOnByItself(outcome) ? 'waits for the sending limit and goes on by itself. You need not do anything' : `is ${outcome.state.toLowerCase()}`}.`);
     }
   }
   return parts.join(' ');

@@ -23,7 +23,13 @@ export type StepResult = {
 };
 export type CampaignResults = { asOf: string; cancellable: boolean; steps: StepResult[] };
 /** A step that only waits for an answer that may never come has finished sending. */
-export const stepStateLabel = (step: Pick<StepResult, 'state' | 'unclearCount'>) => step.state === 'Unclear' ? `Finished, ${step.unclearCount} unclear` : step.state;
+/** Held only by a limit that opens by itself, so nobody has to do anything. */
+export const goesOnByItself = (step: Pick<StepResult, 'state' | 'pauses'>) => {
+  const open = step.pauses?.filter(pause => !pause.resumedAt) ?? [];
+  return step.state === 'Paused' && open.length > 0 && open.every(pause => pause.reason === 'company-mail-limit');
+};
+export const stepStateLabel = (step: Pick<StepResult, 'state' | 'unclearCount' | 'pauses'>) => step.state === 'Unclear' ? `Finished, ${step.unclearCount} unclear`
+  : goesOnByItself(step) ? 'Waiting for the sending limit' : step.state;
 export type CampaignFilters = { state?: string; channel?: 'email' | 'sms' };
 export const campaignStates = ['draft', 'erasure-invalidated', 'scheduled', 'dispatching', 'paused', 'completed', 'cancelled', 'failed'] as const;
 export function campaignStateLabel(state: string) {

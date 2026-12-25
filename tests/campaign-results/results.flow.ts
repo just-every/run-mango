@@ -71,7 +71,7 @@ export const walk1 = async({page,request})=>{
         const unsent=raw.filter((entry:any)=>entry.campaign_id==='partial'&&entry.reason==='send-window-expired').reduce((sum:number,entry:any)=>sum+entry.count,0);
         await expect(page.getByRole('table',{name:'Recipient outcomes'}).locator('tbody tr')).toHaveCount(unsent);
       }
-      if(id==='cancelled') await expect(page.getByText('Waiting for confirmation',{exact:true})).toBeVisible();
+      if(id==='cancelled') await expect(page.getByText('No clear answer from the mail service',{exact:true})).toBeVisible();
       if(id==='failed') await expect(page.locator('.step-results')).toContainText('The email adapter is unavailable.');
       if(id==='dst') {await expect(page.locator('.step-results')).toContainText('10:00 am');}
       await accessible(page,width);
