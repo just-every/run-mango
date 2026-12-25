@@ -9,7 +9,7 @@ const reasons: Record<string,string> = {
   'recipient-country-unknown':'recipient country unknown', 'sender-not-registered':'SMS sender not registered',
   'destination-changed-after-preparation':'destination changed before handoff', 'schedule-replaced':'schedule replaced',
   'source-unavailable':'audience source unavailable',
-  'deadline-passed':'send window closed', 'send-window-expired':'never sent, the send-by time came first', 'frequency-window':'frequency protection',
+  'deadline-passed':'send window closed', 'send-window-expired':'never sent, the send-by time came first', 'frequency-window':'had another message too recently',
   'campaign-cancelled':'campaign cancelled', unsubscribed:'unsubscribed', suppressed:'suppressed',
   'not-subscribed':'not subscribed', 'not-eligible':'no longer eligible', 'inclusion-rule':'no longer matches audience',
   'quiet-hours-deadline':'quiet hours extend beyond send window', 'timezone-unknown':'recipient time zone unknown',
