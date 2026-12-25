@@ -10,7 +10,7 @@ const iso = (at: number | null) => at === null ? null : new Date(at).toISOString
 const nextLook = (at: number, now: number) => (Math.ceil(Math.max(at, now) / minute) + 1) * minute
 
 type Step = {
-  revision: string; channel: string; waiting: number; due: number | null; deadline: number | null; reapproval: number
+  revision: string; channel: string; waiting: number; due: number | null; deadline: number | null; reapproval: number; unverified: number
   leaving: number; lease: number | null; unknown: number; timed: number; settles: number | null; silent: number; expired: number; estimate: number | null
 }
 type Pause = { revision: string; channel: string; reason: string; check_at: number }
@@ -21,6 +21,7 @@ const people: Record<string, string> = {
   'operator-pause': 'Staff paused this issue. They resume it on the issue page.',
   'provider-configuration': 'The mail connection cannot send newsletters yet. The owner checks it in Settings.',
   'sender-approval-required': 'The sender details changed after approval. Staff approve the issue again.',
+  'sender-check-ended': 'No sender check was in force when Mango last tried. An owner sends a new check in Settings, under Sender identity, and confirms it. Mango then tries again by itself.',
 }
 const timed: Record<string, string> = {
   'provider-outage': 'The mail provider is not answering. Mango checks it again.',
@@ -45,6 +46,7 @@ export async function openWork(platform: Platform, revisionIds: string[]) {
         max(MAX(COALESCE(r.next_attempt_at,0),COALESCE(r.scheduled_at,0))) FILTER (WHERE r.transport_disposition='queued') due,
         max(r.send_by_at) FILTER (WHERE r.transport_disposition='queued') deadline,
         count(*) FILTER (WHERE r.transport_disposition='queued' AND r.last_error_code='sender-approval-required') reapproval,
+        count(*) FILTER (WHERE r.transport_disposition='queued' AND r.last_error_code IN ('sender-verification:observation-stale','sender-verification:observation-missing','sender-verification:observation-revoked')) unverified,
         count(*) FILTER (WHERE ${leavingRow}) leaving, max(r.lease_expires_at) FILTER (WHERE ${leavingRow}) lease,
         count(*) FILTER (WHERE ${unknownRow}) unknown,
         count(*) FILTER (WHERE ${timedRow}) timed, max(r.reconcile_until) FILTER (WHERE ${timedRow}) settles,
@@ -72,13 +74,14 @@ export async function openWork(platform: Platform, revisionIds: string[]) {
 
 function describe(steps: Step[], pauses: Pause[], unauthorised: boolean, perMinute: number, now: number) {
   const email = steps.filter(row => row.channel === 'email')
-  const sum = (rows: Step[], key: 'waiting' | 'leaving' | 'unknown' | 'timed' | 'silent' | 'reapproval' | 'expired') => rows.reduce((total, row) => total + row[key], 0)
+  const sum = (rows: Step[], key: 'waiting' | 'leaving' | 'unknown' | 'timed' | 'silent' | 'reapproval' | 'unverified' | 'expired') => rows.reduce((total, row) => total + row[key], 0)
   const waiting = sum(email, 'waiting'), leaving = sum(email, 'leaving'), unknown = sum(email, 'unknown')
   const texts = steps.filter(row => row.channel !== 'email').reduce((total, row) => total + row.waiting + row.leaving + row.unknown, 0)
   const holds = waiting ? pauses.filter(row => row.channel === 'email' && row.reason !== 'reconciliation-authority') : []
   const reasons = new Set(holds.map(row => row.reason))
   if (unauthorised) reasons.add('agent-authority')
   if (sum(email, 'reapproval')) reasons.add('sender-approval-required')
+  if (sum(email, 'unverified')) reasons.add('sender-check-ended')
   const lost = unknown > 0 && pauses.some(row => row.channel === 'email' && row.reason === 'reconciliation-authority')
   const restFinished = !waiting && !leaving && !texts
 
