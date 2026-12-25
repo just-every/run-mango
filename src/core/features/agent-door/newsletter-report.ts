@@ -63,12 +63,19 @@ async function listStanding(work: NewsletterDesk, args: Record<string, unknown>)
 }
 
 /** Which zeros mean "not measured", so nobody tells the owner that nothing bounced or nobody clicked. */
-const cannotSay = (work: NewsletterDesk, clicks: string) => [
-  ...(companyMailRelay(work.services.lifecycleRuntime.platform.config)
-    ? ['Run Edit Run’s mail does not report what reached an inbox. delivered and bounced stay 0 whatever happens. accepted says that the mail service took the copy.'] : []),
+const cannotSay = (relay: boolean, clicks: string) => [
+  ...(relay
+    ? ['Run Edit Run’s mail does not report what reached an inbox. The copies it took never count in delivered or bounced, whatever happens. accepted says that the mail service took the copy.'] : []),
   ...(clicks === 'tracking_off'
     ? ['Clicks were not counted in this letter, so 0 does not mean that nobody clicked. A sent letter cannot be changed. For the next one ask the owner, then save the draft with tracking_enabled true.'] : []),
 ]
+
+/** Whether Run Edit Run's mail carried this letter. A letter keeps the service that took it, also after the company changes. */
+async function carriedByRelay(work: NewsletterDesk, revisionId: string) {
+  const { taken, relay } = (await work.services.database.$client.prepare(`SELECT count(*) taken, count(*) FILTER (WHERE provider='rer') relay
+    FROM recipient_steps WHERE revision_id=? AND channel='email' AND provider_accepted_at IS NOT NULL`).bind(revisionId).first<{ taken: number; relay: number }>())!
+  return taken ? relay > 0 : Boolean(companyMailRelay(work.services.lifecycleRuntime.platform.config))
+}
 
 /** The newest issues with their state and, once sent, the provider's counts. */
 async function issues(work: NewsletterDesk, agentId: string, limit: number, offset: number, campaignId?: string) {
@@ -91,9 +98,10 @@ async function issues(work: NewsletterDesk, agentId: string, limit: number, offs
     const late = waits && lateness.get(campaign.activeRevisionId!)
     const still_open = late ? { ...waits, send_by_too_early: late, says: `${late.says} ${waits.says}` } : waits
     // Read the detailed transport totals and their overlaps in one statement.
-    const [detail, bounces] = campaignId && result ? await Promise.all([
+    const [detail, bounces, relay] = campaignId && result ? await Promise.all([
       issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy),
       issueBounces(work.services.database.$client, result.campaignId, result.revisionId),
+      carriedByRelay(work, result.revisionId),
     ]) : []
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
@@ -104,7 +112,7 @@ async function issues(work: NewsletterDesk, agentId: string, limit: number, offs
         ...coverage(result), recipients: result.recipients, delivered: result.delivered, unique_clicks: result.uniqueClicks,
         unsubscribes: result.unsubscribes, complaints: result.complaints, ...(result.openRateEstimate === undefined ? {} : { open_rate_estimate: result.openRateEstimate }),
         ...detail,
-        ...(campaignId ? { cannot_say: cannotSay(work, coverage(result).click_coverage) } : {}),
+        ...(campaignId ? { cannot_say: cannotSay(relay!, coverage(result).click_coverage) } : {}),
         ...(bounces?.length ? { bounces_by_domain: bounces } : {}),
         // Addresses stay with the owner. This page names each affected reader to signed-in staff.
         ...(detail && (detail.handoff_unknown || detail.outcome_unconfirmed) ? { uncertain_readers_url: work.issueUrl(campaign.id) } : {}),
