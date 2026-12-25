@@ -9,5 +9,7 @@ export async function newsletterLinks(platform: Platform, allowedSites: string[]
   const hosts = await loadLinkHosts(platform)
   const missing = [...new Set(allowedSites.map(site => new URL(site).hostname))].filter(host => !allowedLinkHost(host, hosts))
   return { own_website_missing: missing,
-    next: missing.length ? `Before you link to ${missing.join(' or ')}, ask the owner to allow it. ${unlisted}` : unlisted }
+    next: missing.length ? `Before you link to ${missing.join(' or ')}, ask the owner to allow it. ${unlisted}`
+      // An empty list means that Mango knows no website, not that the company's own may be linked to.
+      : allowedSites.length ? unlisted : `Mango does not know the company’s website yet. Ask the owner which one the letters link to, and to allow it before you write the first issue. ${unlisted}` }
 }
