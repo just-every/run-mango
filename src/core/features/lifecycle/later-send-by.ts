@@ -29,7 +29,7 @@ export async function allowLaterSendBy(platform: Platform, input: LaterSendBy) {
   if (!step) return { kind: 'not_found' as const };
   const restriction = (await campaignApprovalPolicy(db)).enabled && campaignApprovalRestriction(step.editor, input.operatorId);
   if (restriction) return { kind: 'conflict' as const, detail: restriction };
-  const copies = `FROM recipient_steps r WHERE r.step_id=? AND ${extendableCopy} AND r.send_by_at>? AND r.send_by_at<?`;
+  const copies = `FROM recipient_steps r WHERE r.step_id=? AND ${extendableCopy}`;
   const chosen = [input.stepId, now, input.sendBy], recorded = 'EXISTS(SELECT 1 FROM lifecycle_audit_entries WHERE id=?)';
   const statements = [
     db.prepare(`INSERT INTO lifecycle_audit_entries (id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at)

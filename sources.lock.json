@@ -1076,11 +1076,11 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "0ce232d667498eea95940cb605a842e17f0411a0031018f89559c31f2a9018f4",
+      "sha256": "701823af0a32d5a2d99aca1882ce9fbe220835d1d8ab9643f3a8ea12185f1013",
       "executable": false
     },
     "docs/approval-and-sending.md": {
-      "sha256": "865266f6d0eff11b456a82cc20c6c96130482d7b9d88ced5d807579921512b11",
+      "sha256": "299cab9bfc25848d6a79606256536a134cbcf0ff1636c3af3e439c3ab7038e1b",
       "executable": false
     },
     "docs/backup-and-export.md": {
@@ -3556,11 +3556,11 @@
       "executable": false
     },
     "src/core/features/agent-door/issue-more-time.ts": {
-      "sha256": "588e085f69aaef7d0f51752b834d9e111b9f22056df3b3425beba9239ebc9da8",
+      "sha256": "9ea2ada77ec37c0fd1d3c6ca1e025c88644e825047ecf0bfb6c4846414fea0f2",
       "executable": false
     },
     "src/core/features/agent-door/issue-open.ts": {
-      "sha256": "c8248828361ed60501984b42cd03c5df7879ae4b8e7a32e62e49453007fe9b50",
+      "sha256": "5af8d1f00cf350d5f655208b808179dbf0f747c2477404e194f411164c99bb25",
       "executable": false
     },
     "src/core/features/agent-door/issue-results.ts": {
@@ -6516,7 +6516,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/late-copies.ts": {
-      "sha256": "4416bb4c56b0ea60bbc49aeea732087232b575efa5bba566e183f30242f4402e",
+      "sha256": "17f384a0e421fab8cc93d5feaa83a876ff392265ccefce77c72fb5ef045641b0",
       "executable": false
     },
     "src/core/features/lifecycle/late-notices.ts": {
@@ -6524,7 +6524,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/later-send-by.ts": {
-      "sha256": "a439d6ecf49fab00edc166cbea7904794232ac03072fae0d4d6da52b92024148",
+      "sha256": "521eab99c08744b54df3da34abbbbab59f5cf5b41f0a8b98a6fbedf25befbc6e",
       "executable": false
     },
     "src/core/features/lifecycle/link-checks.ts": {
@@ -6576,7 +6576,7 @@
       "executable": false
     },
     "src/core/features/lifecycle/recipient-repository.ts": {
-      "sha256": "7e2c58be037f225832e788f7ef7afb444d7a32c36220b1eaec39c7980851b8b5",
+      "sha256": "ee5364ebbf9e730f7f76e3c737e7b3c58f161033a1ee38d6329c715b7b3c9900",
       "executable": false
     },
     "src/core/features/lifecycle/repository.ts": {
@@ -11140,7 +11140,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-company-mail.ts": {
-      "sha256": "7cbd04a4a4b2a834e9de0214d3334eb9caa82b7869fc38e92f7ed9dcc6ce0bf0",
+      "sha256": "845f53a95716bbdd930bb0dc6100261f7b49a60c0394d8f5e065acb304339c30",
       "executable": false
     },
     "tests/campaign-results/agent-comparison.journeys.ts": {

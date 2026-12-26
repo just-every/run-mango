@@ -104,7 +104,7 @@ function describe(steps: Step[], pauses: Pause[], unauthorised: boolean, perMinu
   const copies = (count: number) => `${count} ${count === 1 ? 'copy' : 'copies'}`
   const says: string[] = [], expired = sum(email, 'expired')
   if (expired) says.push(`${copies(expired)} ${expired === 1 ? 'was' : 'were'} never sent, because the send-by time came first. ${expired === 1 ? 'That reader' : 'Those readers'} did not get this issue, and Mango does not send it to them later. Tell the owner.`)
-  if (waiting) says.push(`${copies(waiting)} still ${waiting === 1 ? 'waits' : 'wait'} to leave.`)
+  if (waiting) says.push(`${copies(waiting)} ${waiting === 1 ? 'is' : 'are'} still queued. Mango checks permission again before sending.`)
   if (waiting && person) says.push(`Nothing moves until a person acts. Look again once they have, or at look_again_at, when the send window has closed and waiting copies end unsent.`)
   if (leaving) says.push(`${copies(leaving)} ${leaving === 1 ? 'is' : 'are'} being handed to the mail provider now.`)
   if (texts) says.push(`${texts} text ${texts === 1 ? 'message is' : 'messages are'} still open. This report counts email.`)

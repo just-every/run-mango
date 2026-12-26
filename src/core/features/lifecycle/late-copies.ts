@@ -10,9 +10,13 @@ const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 /** The minute job can miss a few runs and catch up. After this long it counts as stopped. */
 const stoppedAfter = 15 * minute;
 
-/** A waiting copy that a later send-by time can still reach. A subject test's sample keeps the end of its test. */
-export const extendableCopy = `r.channel='email' AND r.transport_disposition='queued' AND r.handoff_started_at IS NULL
-  AND r.provider_message_id IS NULL AND r.subject_test_variant IS NULL`;
+/** A reader can leave while their copy is still queued. Use the same subscription check for the warning, decision and write. */
+const waitingCopy = `r.channel='email' AND r.transport_disposition='queued' AND r.handoff_started_at IS NULL
+  AND r.provider_message_id IS NULL AND r.subject_test_variant IS NULL
+  AND EXISTS (SELECT 1 FROM contacts ct WHERE ct.id=r.contact_id AND ct.email_status='subscribed')`;
+
+/** The warning also counts missed copies. Only a deadline strictly between now and the proposed time can move. */
+export const extendableCopy = `${waitingCopy} AND r.send_by_at>? AND r.send_by_at<?`;
 
 /** One letter with waiting copies that cannot all leave before their send-by time, or may not because the minute job has stopped: then wouldMiss is 0. */
 export type LateLetter = {
@@ -55,13 +59,13 @@ function leave(groups: Group[], room: Room, now: number, inTime: boolean) {
 }
 
 /** What more time costs: nobody gets two letters within the frequency window, so a reader who gets this one late can lose the next. */
-export async function nextLetter(db: D1Database, step: string, sendBy: number) {
+export async function nextLetter(db: D1Database, step: string, now: number, sendBy: number) {
   const gap = marketingFrequencyWindowMs('email');
   const row = await db.prepare(`SELECT count(DISTINCT r.id) readers FROM recipient_steps r
     JOIN recipient_steps o ON o.contact_id=r.contact_id AND o.campaign_id<>r.campaign_id AND o.channel='email' AND o.transport_disposition='queued'
     JOIN campaign_steps s ON s.id=o.step_id
     WHERE r.step_id=? AND ${extendableCopy} AND COALESCE(o.scheduled_at,s.scheduled_at)<? AND o.send_by_at>r.send_by_at AND NOT ${flowMessage('o.revision_id')}`)
-    .bind(step, sendBy + gap).first<{ readers: number }>();
+    .bind(step, now, sendBy, sendBy + gap).first<{ readers: number }>();
   return row?.readers ? `${row.readers} of them also ${row.readers === 1 ? 'waits' : 'wait'} for another letter that can leave less than ${gap / hour} hours after that time. `
     + 'Whoever gets this letter that late is left out of the other one for good.' : null;
 }
@@ -75,9 +79,8 @@ export async function lateLetters(platform: Pick<Platform, 'config' | 'database'
       COALESCE(s.dispatch_until,s.send_by_at) deadline,r.send_by_at until,MAX(COALESCE(r.next_attempt_at,0),COALESCE(r.scheduled_at,s.scheduled_at))/${minute}*${minute} due,COALESCE(m.subscriber,0) subscriber,count(*) copies
     FROM recipient_steps r JOIN campaigns c ON c.id=r.campaign_id AND c.active_revision_id=r.revision_id AND c.state IN ('scheduled','dispatching','paused')
     JOIN campaign_revisions v ON v.id=r.revision_id JOIN campaign_steps s ON s.id=r.step_id
-    JOIN contacts ct ON ct.id=r.contact_id AND ct.email_status='subscribed'
     LEFT JOIN contact_email_addresses a ON a.email=r.destination LEFT JOIN company_mail_addresses m ON m.address_id=a.id
-    WHERE ${extendableCopy} AND NOT ${flowMessage('r.revision_id')}
+    WHERE ${waitingCopy} AND NOT ${flowMessage('r.revision_id')}
     GROUP BY 3,7,8,9 ORDER BY due,until`).all<Group>();
   if (!results.length) return [];
   const room: Room = { interval: minute / handoffsPerMinute(await allowedPerMinute(platform)), opens: { outside: 0, list: 0 } };
@@ -110,7 +113,7 @@ export async function lateLetters(platform: Pick<Platform, 'config' | 'database'
     const sendBy = Math.min(...copies.filter(group => (group.until > now) === helps).map(group => group.until));
     const enough = helps ? enoughUntil(Math.max(everybody.get(step)!.last, sendBy) + spare).getTime() : null;
     const later = enough === null ? null : { at: new Date(enough).toISOString(), words: localWords(enough, zone) };
-    const next = enough === null ? null : await nextLetter(db, step, enough);
+    const next = enough === null ? null : await nextLetter(db, step, now, enough);
     return { campaignId: campaign, revisionId: revision, stepId: step, name, timeZone: zone, waiting, wouldMiss, deadline,
       sendBy: new Date(sendBy).toISOString(), later,
       says: later === null ? `The send-by time ${localWords(sendBy, zone)} passed while ${wouldMiss} of ${waiting} waiting ${waiting === 1 ? 'copy' : 'copies'} had not left. Mango does not send ${wouldMiss === 1 ? 'it' : 'them'} any more.`

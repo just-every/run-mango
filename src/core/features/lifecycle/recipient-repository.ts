@@ -1,6 +1,6 @@
 import {recipientHandoffGuard} from './recipient-handoff-guard';
 import {installationValues} from './schedule-authority';
-import {flowRunning,welcomeWindowMs} from './flow-revisions';
+import {flowMessage,flowRunning,welcomeWindowMs} from './flow-revisions';
 import {samePersonGotCopy} from './marketing-history';
 import type {Platform} from '@/core/shared/platform';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
@@ -167,7 +167,11 @@ export function createRecipientLifecycleRepository(database: Database) {
       await client.batch([
         // Repair retries stranded by older Workers before deadline expiry.
         client.prepare(settleCancelledRecipients).bind(now.getTime(), now.getTime()),
-        client.prepare(`UPDATE recipient_steps SET transport_disposition='skipped',skip_reason='send-window-expired',
+        // A reader who left before the original deadline missed no letter for lack of time.
+        client.prepare(`UPDATE recipient_steps SET transport_disposition='skipped',
+          skip_reason=CASE WHEN channel='email' AND EXISTS (SELECT 1 FROM contacts c WHERE c.id=recipient_steps.contact_id
+            AND c.email_status<>'subscribed' AND c.email_status_at<=recipient_steps.send_by_at)
+            AND NOT ${flowMessage('recipient_steps.revision_id')} THEN 'channel-not-subscribed' ELSE 'send-window-expired' END,
           terminal_at=?,next_attempt_at=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=?
           WHERE transport_disposition='queued' AND send_by_at<=?`).bind(now.getTime(),now.getTime(),now.getTime()),
         client.prepare(`UPDATE step_dispatches SET state='completed',completed_at=?,estimated_completion_at=NULL,updated_at=?

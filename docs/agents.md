@@ -1796,11 +1796,23 @@ scheduling does not cover it: more time has a first yes of its own. When
 `says` names readers who also wait for another letter, tell the owner that
 they can lose that one. `external` counts the whole approved list again,
 also toward a daily limit.
-`more_time: true` with `copies` means that the waiting copies may now leave
-until `send_by`. The approved text and readers stay, nobody gets a second
-copy, and whoever left the list meanwhile gets none. While the request waits
-for a person, the old time still holds. A yes after that time is refused, and
-nobody who missed the issue gets it later.
+
+`still_open.copies_waiting` counts queued copies, even for readers who left
+while the letter waited. The warning’s `send_by_too_early.copies_waiting`
+counts only readers still subscribed and can include copies already too late
+to save. The approval card counts just those whose own deadline is still
+open and would move when you ask. The old time holds until approval.
+Mango checks again when the decision runs. If someone left meanwhile,
+only the remaining copies get more time. If none remain, the request fails.
+
+With `more_time: true`, `copies` counts deadlines moved to `send_by` at that
+decision. Older receipts can include copies for readers who had already
+left. Mango checks permission again at dispatch. No second copy goes out.
+After a lost reply, [collect the original receipt](#collect-an-approved-result)
+as the same agent with the same arguments and key. If you cannot, ask the
+owner to check Activity and the letter’s schedule. A missing warning alone
+cannot confirm a change. Use the report for current outcomes. Never retry
+an unclear handoff or revive a copy past its deadline.
 
 - Without `ask_for_more_time`, give the owner `page_url`, where they allow the
   time with one button. That is the way for issues that the owner, another

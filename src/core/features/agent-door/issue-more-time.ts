@@ -18,7 +18,7 @@ export async function moreTime(work: NewsletterDesk, args: Record<string, unknow
       EXISTS(SELECT 1 FROM campaign_approval_requests ar JOIN agent_door_audit d ON ar.idempotency_key='agent-schedule:'||d.id
         WHERE ar.revision_id=v.id AND d.agent=? AND json_extract(d.row,'$.tool')='mango.issues.schedule') own,
       (SELECT count(*) FROM recipient_steps r WHERE r.step_id=s.id) readers,
-      (SELECT count(*) FROM recipient_steps r WHERE r.step_id=s.id AND ${extendableCopy} AND r.send_by_at>? AND r.send_by_at<?) waiting
+      (SELECT count(*) FROM recipient_steps r WHERE r.step_id=s.id AND ${extendableCopy}) waiting
     FROM campaigns c JOIN campaign_revisions v ON v.id=c.active_revision_id JOIN campaign_steps s ON s.revision_id=v.id AND s.channel='email'
     WHERE c.id=? AND v.id=? AND v.state='approved' AND c.state IN ('scheduled','dispatching','paused')`)
     .bind(ctx.agent.id, ctx.now(), sendBy, campaignId, revisionId).first<Waiting>()
@@ -41,7 +41,7 @@ export async function moreTime(work: NewsletterDesk, args: Record<string, unknow
         items: [page, ...await cardLines(ctx, 'Subject: ', revision.emailSubject),
           ...await cardLines(ctx, 'Still waiting: ', `${letter.waiting} of ${letter.readers} copies, when this was asked`),
           ...await cardLines(ctx, 'Send until ', `${until} instead of ${localWords(letter.ends, letter.zone)}`),
-          ...await cardLines(ctx, 'Next letter: ', await nextLetter(ctx.db, letter.step, sendBy)),
+          ...await cardLines(ctx, 'Next letter: ', await nextLetter(ctx.db, letter.step, ctx.now(), sendBy)),
           'Only the send-by time changes. The text and the readers stay as approved, and nobody gets a second copy.', `Review ${args.review_digest}`],
       })
     },
@@ -57,7 +57,7 @@ export async function moreTime(work: NewsletterDesk, args: Record<string, unknow
         agent: { batch: nativeBatch(ctx), id: ctx.agent.id, name: ctx.agent.name, executionId: id, approvedBy: ctx.approvers.map(person => person.id) } })
       if (result.kind !== 'allowed') throw new ToolRefusal('approval_evidence_changed', 'The letter or its authority changed meanwhile. Nothing was changed. Read mango.newsletter.report again.')
       return { result: { ...facts, more_time: true, state: 'scheduled', copies: result.copies, operation_id: ctx.operationId, decision,
-        next: 'Check mango.newsletter.report with campaign_id until every copy has left.' } }
+        next: 'Only the send-by time changed. Check mango.newsletter.report with campaign_id for outcomes and follow still_open.look_again_at.' } }
     },
   }
 }

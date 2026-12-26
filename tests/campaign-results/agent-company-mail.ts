@@ -199,19 +199,27 @@ export async function standstillIsHeard() {
     const second = await letter('Pears')
     await sendUntil('Pears', 1)
     await standStill(second.campaign_id, 3.5 * minute)
+    const optOut = async (name: string) => {
+      const { contacts: [contact] } = await site.api(`/api/contacts/search?address=${name}@example.test`)
+      await site.api(`/api/contacts/${contact.id}/opt-out`, 'POST', { channel: 'email' })
+    }
     const gone = readers.find(name => !got('Pears').includes(name))!
-    const { contacts: [contact] } = await site.api(`/api/contacts/search?address=${gone}@example.test`)
-    await site.api(`/api/contacts/${contact.id}/opt-out`, 'POST', { channel: 'email' })
-    const { send_by_too_early: short } = (await report(second.campaign_id)).still_open
+    await optOut(gone)
+    const { copies_waiting, send_by_too_early: short } = (await report(second.campaign_id)).still_open
+    expect(copies_waiting).toBe(6)
     expect(short).toMatchObject({ copies_waiting: 5, would_miss: 1 })
     // The agent asks for more time, and policy decides as it did for the letter. Until the yes, the approved time holds.
     const agreed = async () => (await page(second.campaign_id)).steps[0].dispatchUntil
     const before = await agreed()
     const asked = { ...short.ask_for_more_time, ...fresh() }, held = await site.call(schedule, asked, sendScope)
     expect(held.result.resultType).toBe('input_required')
+    const id = held.result._meta['com.runeditrun/approval'].id
+    const { approval } = await site.person('/agents/api/approvals/' + id)
+    expect(approval.summary.items).toContainEqual(expect.stringContaining('5 of 7 copies'))
+    expect(approval.classes.find(item => item.class === 'external').facts.measure).toBe(7)
     expect(await agreed()).toBe(before)
     expect((await site.decide(held)).body.approval.state).toBe('executed')
-    expect(await site.tool(schedule, asked, sendScope)).toMatchObject({ more_time: true, send_by: short.feasible_send_by, decision: 'approval' })
+    expect(await site.tool(schedule, asked, sendScope)).toMatchObject({ more_time: true, copies: 5, send_by: short.feasible_send_by, decision: 'approval' })
     expect(await agreed()).toBe(short.feasible_send_by)
     expect((await report(second.campaign_id)).still_open.send_by_too_early).toBeUndefined()
     // The approved time passes and copies go on leaving. Then the job stands still again, and this time the owner allows more.
@@ -224,7 +232,7 @@ export async function standstillIsHeard() {
     const { late: [again] } = await page(second.campaign_id), key = crypto.randomUUID()
     expect(again).toMatchObject({ waiting: 3, wouldMiss: 2 })
     const allowed = await allow(second, again, key)
-    expect(allowed.status).toBe('later-send-by-allowed')
+    expect(allowed).toEqual({ status: 'later-send-by-allowed', copies: 3 })
     // A lost answer is asked for again and changes nothing.
     expect(await allow(second, again, key)).toEqual(allowed)
     site.queues.release()
@@ -236,8 +244,13 @@ export async function standstillIsHeard() {
     const done = await report(second.campaign_id)
     expect(done).toMatchObject({ still_open: { copies_waiting: 0 }, results: { accepted: 6 } })
     expect(done.results.expired_unsent).toBeFalsy()
+    // A returning agent can recover the first decision even after a later one and an empty queue.
+    await site.reopen()
+    const recovered = await site.call(schedule, asked, sendScope)
+    expect(recovered.result._meta['com.runeditrun/receipt']).toMatchObject({ approval_id: id, decision_id: held.decision.id })
+    expect(recovered.result.structuredContent).toMatchObject({ copies: 5, send_by: short.feasible_send_by })
     const { entries } = await site.api('/api/activity?action=later-send-by-allowed')
-    expect(entries.map(entry => entry.actorType)).toEqual(['operator', 'agent'])
+    expect(entries.map(entry => [entry.actorType, entry.detail.copies])).toEqual([['operator', 3], ['agent', 5]])
 
     // The mail service takes letters and its answers get lost. After the second in a row the others wait, so they still get theirs.
     await site.advance(2 * 86400000)
@@ -263,15 +276,19 @@ export async function standstillIsHeard() {
     expect(got('Figs')).toEqual(readers.filter(name => name !== gone))
 
     // This time that wait outlasts the letter. Whoever waits is not given up before the time has come, so the owner can still give more.
-    await site.advance(2 * 86400000)
-    for (const name of readers) relay.lose.set(`${name}@example.test`, 1)
-    const fourth = await letter('Plums')
-    await sendUntil('Plums', 1)
-    await standStill(fourth.campaign_id, 4.5 * minute)
-    site.queues.release()
-    await sendUntil('Plums', 2)
-    relay.lose.clear()
-    for (let round = 0; round < 3; round++) { await site.advance(61000); await tick(); await wait(1000) }
+    const heldByRelay = async (subject: string) => {
+      await site.advance(2 * 86400000)
+      for (const name of readers) relay.lose.set(`${name}@example.test`, 1)
+      const issue = await letter(subject)
+      await sendUntil(subject, 1)
+      await standStill(issue.campaign_id, 4.5 * minute)
+      site.queues.release()
+      await sendUntil(subject, 2)
+      relay.lose.clear()
+      for (let round = 0; round < 3; round++) { await site.advance(61000); await tick(); await wait(1000) }
+      return issue
+    }
+    const fourth = await heldByRelay('Plums')
     const { late: [held4] } = await page(fourth.campaign_id)
     expect(held4).toMatchObject({ waiting: 4, wouldMiss: 4 })
     expect((await allow(fourth, held4)).status).toBe('later-send-by-allowed')
@@ -280,6 +297,38 @@ export async function standstillIsHeard() {
     await tick()
     expect(got('Plums')).toEqual(readers.filter(name => name !== gone))
     expect((await report(fourth.campaign_id)).results.expired_unsent).toBeFalsy()
+
+    // Two unclear copies, one erasure and one withdrawal while the owner considers the request.
+    const [outside, ...list] = readers.filter(name => name !== gone)
+    await optOut(outside!)
+    const fifth = await heldByRelay('Grapes'), { campaign_id } = fifth
+    const [erased, leaving, last] = list.filter(name => !got('Grapes').includes(name))
+    const { contacts: [contact] } = await site.api(`/api/contacts/search?address=${erased}@example.test`)
+    let { receipt } = await site.api('/api/contacts/' + contact.id, 'DELETE')
+    while (receipt.state === 'pending') receipt = (await site.api('/api/audience/erasures/' + receipt.reference + '/resume', 'POST')).receipt
+    expect(receipt.state).toBe('complete')
+    const request = { ...(await report(campaign_id)).still_open.send_by_too_early.ask_for_more_time, ...fresh() }
+    const pending = await site.call(schedule, request, sendScope)
+    expect(pending.result.resultType).toBe('input_required')
+    await optOut(leaving!)
+    expect((await page(campaign_id)).late).toMatchObject([{ waiting: 1, wouldMiss: 1 }])
+    expect(await report(campaign_id)).toMatchObject({ still_open: { copies_waiting: 2, send_by_too_early: { copies_waiting: 1 } },
+      results: { skipped: 1, handoff_unknown: 2, accepted: 0, delivered: 0 } })
+    expect((await site.decide(pending)).body.approval.state).toBe('executed')
+    expect(await site.tool(schedule, request, sendScope)).toMatchObject({ more_time: true, copies: 1 })
+
+    // When the last reader leaves, even a previously offered time helps nobody.
+    await standStill(campaign_id, minute)
+    const { late: [offer] } = await page(campaign_id)
+    const proposed = (await report(campaign_id)).still_open.send_by_too_early.ask_for_more_time
+    await optOut(last!)
+    expect((await page(campaign_id)).late).toEqual([])
+    await expect(allow(fifth, offer)).rejects.toThrow('HTTP 409')
+    expect(error(await site.call(schedule, { ...proposed, ...fresh() }, sendScope))).toBe('invalid_arguments')
+    expect((await page(campaign_id)).steps[0].dispatchUntil).toBe(request.send_by)
+    site.queues.release()
+    await site.advance(2 * minute); await tick()
+    expect(got('Grapes')).toHaveLength(2)
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }
 }
