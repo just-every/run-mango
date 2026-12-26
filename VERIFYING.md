@@ -82,8 +82,8 @@ provider acceptance, hosted restore, deployment or release-tag completion.
 ## Delayed newsletters on 0.5.53
 
 Use invented readers in isolation, a controlled clock and mail captured at
-the network edge. These are release checks to run. Historical runs below
-establish nothing about this pair or hosted delivery.
+the network edge. The [local restart drill](#pending-extensions-across-the-52-to-53-restart)
+below covers part of check 5. Keep hosted delivery and restore separate.
 
 ```sh
 pnpm run source:check
@@ -152,6 +152,134 @@ pnpm exec playwright test --config tests/go-live/playwright.config.js delivery.j
    Compare the immediate same-version re-export before setup and verify
    removals, opt-outs, stops, schedules and handoffs independently. A
    missing or uncertain latest backup means stay isolated and get help.
+
+### Pending extensions across the .52 to .53 restart
+
+**Local result, 2026-12-26.** A fresh client for the scheduling agent
+collected the original three-copy receipt. Of three pending requests,
+only Berry could still gain time. Two of its seven copies went out after
+the original deadline. The edge recorded no handoff to a returning
+reader and only one for the copy whose reply was lost.
+
+Wall times are UTC from `date -u` on 2026-12-26, 13:27:05–13:27:50.
+Both frozen installs used Node 22.20.0, pnpm 10.12.4 and rer 0.2.282.
+Separate worktrees supplied the `pnpm run build` outputs.
+
+- Released v0.5.52, tag object `33eccc9fbd3be0333cc607e8863a4e17de04dee1`,
+  commit `75878078fcf17909283ba15d7c57ddfd853d3ffe`.
+- Candidate 0.5.53, commit `51fd971adab75769124122c6f12adb95a28ac43b`.
+
+A disposable rer conformance host ran the built Workers in Miniflare
+with synthetic records, signed Business access and a loopback mail edge.
+The Worker and client clocks advanced together. SQLite kept real time.
+The host reaped each workerd before starting the next. D1 files and the
+R2 directory retained their device and inode numbers. Stopped-store backups
+stayed in memory. All newsletter changes used product APIs. No restore,
+rescheduling or replacement approvals occurred.
+
+#### What the owner, agent and local mail edge saw
+
+On .52 the owner confirmed the sender. After one unrelated erasure,
+three readers confirmed, then four more after the first two schedules.
+The agent drafted, reviewed and scheduled each issue over 12 hours ahead.
+With the minute job overdue, it passed `ask_for_more_time` from
+`mango.newsletter.report` (`reports:read`) to `mango.issues.schedule`
+(`campaigns:send`). Policy revision 2 required sponsor approval within
+one hour. All four requests showed `commitment` 0, `live` 1 and
+`external` equal to the full approved audience.
+
+The table uses **Worker times in UTC**, December 2026. The warning and
+owner card counts are from .52 at request time. Each warning had
+`would_miss` zero. The owner submitted each original approval through the native API.
+
+| Issue | Approved start–end | Warning / card | Proposed end | Owner action and observed outcome |
+| --- | --- | --- | --- | --- |
+| Apricot | 27 Dec 03:00–03:50 | 2 / 3 of 3 | 29 Dec 05:00 | .52 at 03:20 moved all 3 deadlines, including one withdrawal. One skip, one acceptance and one unclear reply. |
+| Grape | 27 Dec 04:00–05:50 | 2 / 3 of 3 | 29 Dec 07:00 | .53 at 04:20 refused while still in time. All three had left. Three skips. |
+| Berry | 27 Dec 04:00–05:15 | 3 / 7 of 7 | 29 Dec 06:00 | .53 at 04:40 moved 2 deadlines. Five stayed at 05:15. At 05:20 only the two extended copies went out. |
+| Cherry | 27 Dec 04:00–04:35 | 3 / 7 of 7 | 29 Dec 06:00 | .53 at 04:40 refused. Two missed their deadline and five lost permission. |
+| Damson | 28 Dec 04:00–05:00 | — | — | Paused across the switch with 7 held. The owner cancelled all 7 on .53. |
+| Fig | 29 Dec 04:00–05:00 | — | — | Still scheduled across the switch. At 04:02 the edge recorded copies for the same two readers as Berry. Five skips. |
+
+At 13:27:24 the host dropped Apricot's successful collection reply
+before it reached the agent. Separately the mail edge recorded one copy
+and closed the connection without replying. Both readers with Apricot
+handoffs left after Grape's request. At 13:27:28 .52 stopped. At 13:27:29
+.53 started with `/health` showing the minute job overdue.
+
+On .53 one reader confirmed a signup begun after leaving on .52. A
+second reader, the first to leave Grape, requested and confirmed a new
+signup on .53. A newcomer joined. All three showed as subscribed and
+none got an old letter. One more reader left during review.
+Berry's warning fell from 3 to 2. Cherry still warned of 2 but neither
+deadline could move. Both refusals returned `invalid_arguments` without
+receipts.
+
+A fresh MCP client rediscovered both tools with new scoped access under
+the original agent, client ID, sponsor and consent. All three pending
+owner cards retained their decision IDs and summary digests. Repeating
+Berry and Cherry returned `input_required` with unchanged approval IDs.
+On Berry and Apricot, `campaigns:write` alone gave HTTP 403 and another
+agent got `invalid_arguments` without a receipt. Changing Apricot's
+deadline under the same key gave `idempotency_conflict`.
+
+At 13:27:32 the original arguments and key returned Apricot's exact lost
+result and receipt, including the original approval and decision IDs.
+The retry had its own decision ID. At 13:27:37 the Apricot and Berry
+receipts still counted 3 and 2. The unclear copy stayed unknown through
+repeated ticks until a signed local `processed` event for that handoff
+returned HTTP 204.
+It then counted as accepted. The edge saw it once. Deliveries stayed zero.
+
+#### Store inspection and isolated return
+
+These counts combine read-only D1 inspection with cumulative newsletter
+requests recorded at the edge. Approvals include the six initial schedules.
+Receipts count distinct executed approvals, each matched to its stored call.
+Rows charging `external` usage stayed at 7 through collection and rose
+to 8 only when Berry gained time. The edge recorded 19 mail requests in
+total, six for newsletters.
+
+| UTC checkpoint | Executed / pending / refused | Receipts | Queued | Handoffs | Accepted / unknown / skipped |
+| --- | --- | ---: | ---: | ---: | --- |
+| 13:27:28 .52 before stop | 7 / 3 / 0 | 7 | 31 | 2 | 1 / 1 / 1 |
+| 13:27:30 .53 entry | 7 / 3 / 0 | 7 | 31 | 2 | 1 / 1 / 1 |
+| 13:27:32 after collection | 7 / 3 / 0 | 7 | 31 | 2 | 1 / 1 / 1 |
+| 13:27:34 after decisions | 8 / 0 / 2 | 8 | 31 | 2 | 1 / 1 / 1 |
+| 13:27:37 before signed event | 8 / 0 / 2 | 8 | 14 | 4 | 3 / 1 / 16 |
+| 13:27:42 .53 settled | 8 / 0 / 2 | 8 | 0 | 6 | 6 / 0 / 28 |
+| 13:27:43 .52 inspection | 8 / 0 / 2 | 8 | 0 | 6 | 6 / 0 / 28 |
+| 13:27:44 .53 return | 8 / 0 / 2 | 8 | 0 | 6 | 6 / 0 / 28 |
+
+Before undo the owner cleared the welcome selection and Business
+withdrew consent. Collection then gave HTTP 401. Five issues were
+complete and one cancelled. There were zero reviews, open decisions,
+recipient leases, welcome readers or runs. All 107 observed queue
+messages had finished. The host blocked egress for undo and return.
+On .52 only private native reads ran, with Cron and consumers off.
+
+Across each stop, 34 inspected D1 tables matched their immediately preceding
+state, including approvals, usage, audit, restrictions, attempts and
+deadlines. All 34 recipient rows kept their IDs, contacts, revisions and
+step assignments. Activity showed exactly two extensions. Five surviving opt-outs
+and one completed erasure persisted through return. Foreign key checks
+found zero violations. The .52 recipient API showed no individual deadlines.
+D1 held them throughout and .53 exposed all 34 again. Only the two
+Berry deadlines changed after the forward switch.
+
+At 13:27:47 a controlled .53 tick and health check reported
+`observed` and `completed`. Seven more queue messages finished,
+including a health probe. The host blocked two DNS and seven mail API GETs.
+There were zero send attempts.
+The same 34 tables still matched at 13:27:50.
+
+**Limits.** The only migration ledger present was
+`_rer_deploy_migrations`. All 158
+applied names, hashes and positions through 0146 matched both source
+trees at each switch. A second live migration ledger was unavailable.
+This isolated drill ended without reopening, advancing the trace epoch
+or testing hosted transport, restore or live delivery. Follow
+[Undo and return](OPERATIONS.md#undo-and-return) before any reopening.
 
 ## Combined read checks on 0.5.52
 
