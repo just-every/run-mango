@@ -2,6 +2,7 @@ import { outsidePace, reopening, subscriberPace } from '@/core/features/company-
 import { companyMailRelay } from '@/core/features/company-mail/connection';
 import type { Platform } from '@/core/shared/platform';
 import { flowMessage } from './flow-revisions';
+import { openCopy, waitingAddress, waitingCopy } from './newsletter-copy';
 import { marketingFrequencyWindowMs } from './policies';
 import { schedulerObservation } from './scheduler-observation';
 import { allowedPerMinute, enoughUntil, handoffsPerMinute, localWords, missedWords } from './send-window';
@@ -10,13 +11,8 @@ const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 /** The minute job can miss a few runs and catch up. After this long it counts as stopped. */
 const stoppedAfter = 15 * minute;
 
-/** A reader can leave while their copy is still queued. Use the same subscription check for the warning, decision and write. */
-const waitingCopy = `r.channel='email' AND r.transport_disposition='queued' AND r.handoff_started_at IS NULL
-  AND r.provider_message_id IS NULL AND r.subject_test_variant IS NULL
-  AND EXISTS (SELECT 1 FROM contacts ct WHERE ct.id=r.contact_id AND ct.email_status='subscribed')`;
-
 /** The warning also counts missed copies. Only a deadline strictly between now and the proposed time can move. */
-export const extendableCopy = `${waitingCopy} AND r.send_by_at>? AND r.send_by_at<?`;
+export const extendableCopy = `${openCopy} AND r.send_by_at<?`;
 
 /** One letter with waiting copies that cannot all leave before their send-by time, or may not because the minute job has stopped: then wouldMiss is 0. */
 export type LateLetter = {
@@ -79,8 +75,8 @@ export async function lateLetters(platform: Pick<Platform, 'config' | 'database'
       COALESCE(s.dispatch_until,s.send_by_at) deadline,r.send_by_at until,MAX(COALESCE(r.next_attempt_at,0),COALESCE(r.scheduled_at,s.scheduled_at))/${minute}*${minute} due,COALESCE(m.subscriber,0) subscriber,count(*) copies
     FROM recipient_steps r JOIN campaigns c ON c.id=r.campaign_id AND c.active_revision_id=r.revision_id AND c.state IN ('scheduled','dispatching','paused')
     JOIN campaign_revisions v ON v.id=r.revision_id JOIN campaign_steps s ON s.id=r.step_id
-    LEFT JOIN contact_email_addresses a ON a.email=r.destination LEFT JOIN company_mail_addresses m ON m.address_id=a.id
-    WHERE ${waitingCopy} AND NOT ${flowMessage('r.revision_id')}
+    JOIN contact_email_addresses a ON a.id=${waitingAddress} LEFT JOIN company_mail_addresses m ON m.address_id=a.id
+    WHERE ${waitingCopy}
     GROUP BY 3,7,8,9 ORDER BY due,until`).all<Group>();
   if (!results.length) return [];
   const room: Room = { interval: minute / handoffsPerMinute(await allowedPerMinute(platform)), opens: { outside: 0, list: 0 } };

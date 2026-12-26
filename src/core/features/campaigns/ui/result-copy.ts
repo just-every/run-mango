@@ -3,7 +3,7 @@ import { goesOnByItself, type CampaignResults, type DispositionCount } from '../
 
 const reasons: Record<string,string> = {
   'channel-not-subscribed':'unsubscribed, suppressed or without confirmed consent',
-  'contact-erased':'contact removed', dormant:'no recent activity',
+  'contact-erased':'contact removed', 'contact-merged':'duplicate contact merged', dormant:'no recent activity',
   'recent-product-purchase':'recent product purchase', 'unresolved-refund':'unresolved refund', 'unresolved-return':'unresolved return',
   'recipient-timezone-unknown-or-stale':'recipient time zone unknown or evidence expired',
   'recipient-country-unknown':'recipient country unknown', 'sender-not-registered':'SMS sender not registered',

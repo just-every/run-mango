@@ -1799,11 +1799,17 @@ also toward a daily limit.
 
 `still_open.copies_waiting` counts queued copies, even for readers who left
 while the letter waited. The warning’s `send_by_too_early.copies_waiting`
-counts only readers still subscribed and can include copies already too late
-to save. The approval card counts just those whose own deadline is still
-open and would move when you ask. The old time holds until approval.
-Mango checks again when the decision runs. If someone left meanwhile,
-only the remaining copies get more time. If none remain, the request fails.
+leaves out readers who withdrew after approval, even if they signed up
+again. Their new yes applies to future approvals in Mango.
+A [confirmed move](#i-have-a-new-address) can still count for the same reader. A pending
+move leaves the old address in force. An earlier attempt, a stop or a bounce
+can prevent a copy from following a move.
+
+The warning can include copies already too late to save. The approval card
+counts just those whose own deadline is still open and would move when you
+ask. The old time holds until approval. Mango checks again when the decision
+runs. Only the remaining copies get more time. If none remain, the request
+fails. The owner can check each deadline in **Recipients by outcome**.
 
 With `more_time: true`, `copies` counts deadlines moved to `send_by` at that
 decision. Older receipts can include copies for readers who had already

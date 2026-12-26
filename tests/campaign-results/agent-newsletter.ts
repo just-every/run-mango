@@ -65,7 +65,7 @@ export async function newsletter(readers: string[], journey, { shop, ...installa
       expect(typeof send.body.custom_args.mango_handoff_key).toBe('string')
       const body = Buffer.from(JSON.stringify(kinds.map(kind => event(kind, send.to, send.at,
         send.messageId, send.body.custom_args, extra))))
-      const response = await request(site.origin + '/webhooks/mail/sendgrid', { method: 'POST', body, headers: signer.headers(body) })
+      const response = await request(site.origin + '/webhooks/mail/sendgrid', { method: 'POST', body, headers: signer.headers(body, String(Math.floor(site.now() / 1000))) })
       expect(response.status).toBe(204)
     }
     const review = campaign_id => tool('mango.issues.review', { campaign_id }, 'campaigns:read')

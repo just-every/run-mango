@@ -8,6 +8,8 @@ import {customerEligibility} from '../flows/customer-scheduler';
 export async function recheckDeliveryEligibility(runtime:LifecycleRuntime,repository:LifecycleRepository,envelope:NonNullable<Awaited<ReturnType<LifecycleRepository['getDeliveryEnvelope']>>>,now:Date) {
   // Every handoff check starts from the restrictions the previous provider holds now, read as changes since the last clean read.
   await runtime.synchronizeIncumbent?.(true);
+  if (envelope.subscriptionEnded) return { eligible: false as const, exclusion: 'permission' as const, retryAt: undefined,
+    reason: 'channel-not-subscribed', detail: 'The reader left after approval. A new signup starts with the next newsletter.' };
   // A customer flow has the owner's reason instead of a newsletter audience.
   const customer=await customerEligibility(runtime.platform,repository,envelope,now);
   if(customer)return customer;

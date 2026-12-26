@@ -44,6 +44,6 @@ export const emailFrequencyConflict = `history.channel='email' AND ${frequencyTi
 
 /** This very copy already left, or may have, for the same person or address. A join of two records moves
  * their sent rows to the one that stays. The frequency rule alone would forget it after its window. */
-export const samePersonGotCopy = `EXISTS (SELECT 1 FROM recipient_steps history
-  WHERE history.step_id=recipient_steps.step_id AND history.id<>recipient_steps.id AND ${frequencyTimeSql} IS NOT NULL
-    AND (history.contact_id=recipient_steps.contact_id OR history.destination=?))`;
+export const samePersonGotCopy = (row: string, destination: string) => `EXISTS (SELECT 1 FROM recipient_steps history
+  WHERE history.step_id=${row}.step_id AND history.id<>${row}.id AND ${frequencyTimeSql} IS NOT NULL
+    AND (history.contact_id=${row}.contact_id OR history.destination=${destination}))`;

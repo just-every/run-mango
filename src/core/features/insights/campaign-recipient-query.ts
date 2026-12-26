@@ -1,4 +1,5 @@
 import type { Database } from '@/core/platform/db/client';
+import { openCopy } from '../lifecycle/newsletter-copy';
 import { pendingErasure } from '@/core/features/audience/erasure/maintenance';
 
 export async function assertCampaignReportReadable(database: Database) {
@@ -40,6 +41,7 @@ export function recipientFilter(filter: CampaignRecipientFilter) {
 
 type RecipientRow = {
   id: string; step_id: string; visible_contact_id: string | null; display_name: string | null; destination: string;
+  send_by_at: number; open_copy: number | null;
   channel: string; transport_disposition: string; skip_reason: string | null; last_error_code: string | null;
   provider_reason: string | number | null; bounce_type:string|null; complained_at: number | null; suppressed_at: number | null; unsubscribed_at: number | null; unsubscribe_method: 1 | 2 | 3 | null;
 };
@@ -52,13 +54,18 @@ export async function campaignRecipientRows(database: Database, campaignId: stri
   const filter = recipientFilter(options);
   const result = await database.$client.prepare(`${recipientOutcomeCte}
     SELECT id,step_id,visible_contact_id,display_name,destination,channel,transport_disposition,skip_reason,last_error_code,
-      provider_reason,bounce_type,complained_at,suppressed_at,unsubscribed_at,unsubscribe_method
-    FROM outcomes ${filter.sql} ORDER BY step_id,id LIMIT ? OFFSET ?`)
-    .bind(campaignId, revisionId, ...filter.bindings, limit, offset).all<RecipientRow>();
+      provider_reason,bounce_type,complained_at,suppressed_at,unsubscribed_at,unsubscribe_method,send_by_at,
+      CASE WHEN r.channel='email' AND r.transport_disposition='queued' AND r.visible_contact_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM campaigns c WHERE c.id=r.campaign_id AND c.active_revision_id=r.revision_id
+          AND c.state IN ('scheduled','dispatching','paused')) THEN ${openCopy} END open_copy
+    FROM outcomes r ${filter.sql} ORDER BY step_id,id LIMIT ? OFFSET ?`)
+    .bind(campaignId, revisionId, Date.now(), ...filter.bindings, limit, offset).all<RecipientRow>();
   return result.results.map(row => ({ recipientStepId: row.id, stepId: row.step_id, contactId: row.visible_contact_id,
     displayName: row.visible_contact_id === null ? null : row.display_name,
     destination: row.visible_contact_id === null ? null : row.destination,
     identityAvailable: row.visible_contact_id !== null, channel: row.channel, disposition: row.transport_disposition,
+    sendByAt: row.visible_contact_id === null ? null : iso(row.send_by_at),
+    eligibleForMoreTime: row.open_copy === null ? null : Boolean(row.open_copy),
     skipReason: row.skip_reason, bounceType:row.bounce_type,
     reason: row.skip_reason ?? (['failed','bounced'].includes(row.transport_disposition) ? String(row.provider_reason ?? row.last_error_code ?? 'unrecorded-cause') : null),
     complainedAt: iso(row.complained_at), suppressedAt: iso(row.suppressed_at), unsubscribedAt: iso(row.unsubscribed_at), unsubscribeMethod: row.unsubscribe_method === null ? null : ({1:'link',2:'one-click',3:'reply'} as const)[row.unsubscribe_method] }));

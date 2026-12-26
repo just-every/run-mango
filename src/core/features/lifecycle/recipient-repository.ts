@@ -1,7 +1,7 @@
 import {recipientHandoffGuard} from './recipient-handoff-guard';
 import {installationValues} from './schedule-authority';
 import {flowMessage,flowRunning,welcomeWindowMs} from './flow-revisions';
-import {samePersonGotCopy} from './marketing-history';
+import {canFollowReader, noHandoff, noReceipt, rejoined, subscriptionEnded} from './newsletter-copy';
 import type {Platform} from '@/core/shared/platform';
 import { leaseGuard, leaseValues, associationStatement } from '@/core/features/sender-verification/repository';
 import type { SenderLease } from '@/core/features/sender-verification/types';
@@ -94,16 +94,10 @@ const subjectTestReady = `(
   )
 )`;
 
-// A definite refusal clears the attempt fence. A remaining fence or receipt
-// on a legacy queued row needs reconciliation, never cancellation credit.
-const noReceipt = `provider_message_id IS NULL AND provider_accepted_at IS NULL AND handed_off_at IS NULL
-  AND sending_accepted_at IS NULL AND delivered_at IS NULL AND bounced_at IS NULL`;
-const noHandoff = `handoff_started_at IS NULL AND ${noReceipt}`;
-
 export const settleCancelledRecipients = `UPDATE recipient_steps SET
-  transport_disposition=CASE WHEN ${noHandoff} THEN 'skipped' ELSE 'handoff-unknown' END,
-  skip_reason=CASE WHEN ${noHandoff} THEN 'campaign-cancelled' END,
-  terminal_at=CASE WHEN ${noHandoff} THEN ? END,
+  transport_disposition=CASE WHEN ${noHandoff('recipient_steps')} THEN 'skipped' ELSE 'handoff-unknown' END,
+  skip_reason=CASE WHEN ${noHandoff('recipient_steps')} THEN 'campaign-cancelled' END,
+  terminal_at=CASE WHEN ${noHandoff('recipient_steps')} THEN ? END,
   next_attempt_at=NULL, lease_token=NULL, lease_expires_at=NULL, updated_at=?
   WHERE transport_disposition='queued' AND EXISTS (
     SELECT 1 FROM campaigns c WHERE c.id=recipient_steps.campaign_id
@@ -167,11 +161,19 @@ export function createRecipientLifecycleRepository(database: Database) {
       await client.batch([
         // Repair retries stranded by older Workers before deadline expiry.
         client.prepare(settleCancelledRecipients).bind(now.getTime(), now.getTime()),
-        // A reader who left before the original deadline missed no letter for lack of time.
-        client.prepare(`UPDATE recipient_steps SET transport_disposition='skipped',
-          skip_reason=CASE WHEN channel='email' AND EXISTS (SELECT 1 FROM contacts c WHERE c.id=recipient_steps.contact_id
-            AND c.email_status<>'subscribed' AND c.email_status_at<=recipient_steps.send_by_at)
-            AND NOT ${flowMessage('recipient_steps.revision_id')} THEN 'channel-not-subscribed' ELSE 'send-window-expired' END,
+        // Use this copy's deadline. A later signup must not turn a withdrawal into a missed send.
+        client.prepare(`UPDATE recipient_steps AS r SET transport_disposition='skipped',
+          skip_reason=CASE
+            WHEN channel<>'email' OR ${flowMessage('r.revision_id')} THEN 'send-window-expired'
+            WHEN EXISTS (SELECT 1 FROM contact_merges m WHERE m.merged_contact_id=r.contact_id
+              AND m.occurred_at<=r.send_by_at) THEN 'contact-merged'
+            WHEN ${rejoined('r')} OR EXISTS (SELECT 1 FROM contacts c WHERE c.id=r.contact_id
+              AND c.email_status<>'subscribed' AND c.email_status_at<=r.send_by_at) THEN 'channel-not-subscribed'
+            WHEN EXISTS (SELECT 1 FROM contact_email_addresses old JOIN contacts ct ON ct.id=old.contact_id
+              WHERE old.contact_id=r.contact_id AND old.email=r.destination AND old.channel_status_at<=r.send_by_at
+                AND ct.email_status='subscribed' AND ct.email<>r.destination AND (old.channel_status IN ('unsubscribed','suppressed')
+                  OR NOT ${canFollowReader('r', 'ct.email')})) THEN 'destination-changed'
+            ELSE 'send-window-expired' END,
           terminal_at=?,next_attempt_at=NULL,lease_token=NULL,lease_expires_at=NULL,updated_at=?
           WHERE transport_disposition='queued' AND send_by_at<=?`).bind(now.getTime(),now.getTime(),now.getTime()),
         client.prepare(`UPDATE step_dispatches SET state='completed',completed_at=?,estimated_completion_at=NULL,updated_at=?
@@ -236,7 +238,7 @@ export function createRecipientLifecycleRepository(database: Database) {
     async getDeliveryEnvelope(recipientStepId: string) {
       const [row, links] = await Promise.all([
         client.prepare(
-          `SELECT r.*, v.name,
+          `SELECT r.*, v.name, ${subscriptionEnded('r')} subscription_ended,
              CASE WHEN v.subject_test_json IS NULL AND v.subject_test_ends_at IS NULL AND r.subject_test_variant IS NULL
                THEN v.email_subject ELSE json_extract(v.subject_test_json, '$.subjects[' ||
                  COALESCE(r.subject_test_variant, json_extract(d.subject_test_result_json, '$.variant')) || ']')
@@ -260,6 +262,7 @@ export function createRecipientLifecycleRepository(database: Database) {
       if (typeof row.email_subject !== 'string') throw new Error('The approved subject line is unavailable for this recipient.');
       return {
         recipient: recipientFromRow(row),
+        subscriptionEnded: bool(row.subscription_ended),
         timezone: String(row.timezone),
         sponsorshipId: row.sponsorship_id == null ? undefined : String(row.sponsorship_id),
         sourceTypes: JSON.parse(String(row.source_types_json || '[]')) as string[],
@@ -382,16 +385,9 @@ export function createRecipientLifecycleRepository(database: Database) {
       const result = await client.prepare(`UPDATE recipient_steps SET destination=?, outbound_request_json=NULL, next_attempt_at=NULL,
           last_error_code=NULL, last_error_detail=NULL, lease_token=NULL, lease_expires_at=NULL, updated_at=?
         WHERE id=? AND lease_token=? AND lease_expires_at>? AND destination=? AND channel='email'
-          AND transport_disposition='queued' AND attempt_count=0 AND first_attempt_at IS NULL AND provider IS NULL AND ${noHandoff}
-          AND NOT EXISTS (SELECT 1 FROM welcome_nodes WHERE revision_id=recipient_steps.revision_id)
-          AND NOT EXISTS (SELECT 1 FROM customer_flow_nodes WHERE revision_id=recipient_steps.revision_id)
-          AND EXISTS (SELECT 1 FROM reader_address_changes moved
-            JOIN contacts c ON c.id=moved.contact_id AND c.email=moved.to_email AND c.email_status='subscribed' AND c.merge_lock IS NULL
-            JOIN contact_email_addresses a ON a.contact_id=c.id AND a.email=moved.to_email AND a.channel_status='subscribed'
-            WHERE moved.contact_id=recipient_steps.contact_id AND moved.state='done' AND moved.from_email=recipient_steps.destination AND moved.to_email=?
-              AND EXISTS (SELECT 1 FROM consent_evidence e WHERE e.contact_id=c.id AND e.channel='email' AND e.destination=a.email AND e.confirmed_at IS NOT NULL))
-          AND NOT ${samePersonGotCopy}`)
-        .bind(to, now, id, leaseToken, now, from, to, to).run();
+          AND transport_disposition='queued' AND ${noHandoff('recipient_steps')} AND NOT ${flowMessage('recipient_steps.revision_id')}
+          AND ${canFollowReader('recipient_steps', '?')}`)
+        .bind(to, now, id, leaseToken, now, from, to).run();
       return result.meta.changes === 1;
     },
 
@@ -435,7 +431,7 @@ export function createRecipientLifecycleRepository(database: Database) {
         attempt_count=MAX(0,attempt_count-1),first_attempt_at=CASE WHEN attempt_count=1 THEN NULL ELSE first_attempt_at END,
         handoff_started_at=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=?,updated_at=?
         WHERE id=? AND lease_token=? AND transport_disposition='handoff-unknown'
-          AND ${noReceipt}`)
+          AND ${noReceipt('recipient_steps')}`)
         .bind(closesAt,now.getTime(),closesAt,now.getTime(),due,closesAt,now.getTime(),deadlineReason,closesAt,now.getTime(),now.getTime(),code,now.getTime(),id,leaseToken));
     },
 
@@ -477,7 +473,7 @@ export function createRecipientLifecycleRepository(database: Database) {
            terminal_at = CASE WHEN ? THEN ? ELSE NULL END, handoff_started_at=NULL, next_attempt_at = ?, last_error_code = ?,
            last_error_detail = ?, lease_token = NULL, lease_expires_at = NULL, updated_at = ?
          WHERE id = ? AND lease_token = ? AND transport_disposition IN ('queued', 'handoff-unknown')
-           AND ${noReceipt}`,
+           AND ${noReceipt('recipient_steps')}`,
       ).bind(
         input.permanent ? 1 : 0, input.permanent ? 1 : 0, input.now.getTime(), input.retryAt?.getTime() ?? null,
         input.code, input.detail, input.now.getTime(), input.id, input.leaseToken,

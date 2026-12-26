@@ -1,3 +1,4 @@
+import { subscriptionEnded } from './newsletter-copy';
 import { emailFrequencyConflict } from './marketing-history';
 import {welcomeHandoff} from '../flows/welcome-authority';
 import {customerHandoff} from '../flows/customer-authority';
@@ -20,6 +21,7 @@ function all(predicates: string[]): string {
 export function recipientHandoffGuard(senderGuard: string, provider: string, reputationSince: number) {
   const emailAuthority = all([
     'outbound_request_json = ?',
+    `NOT ${subscriptionEnded('recipient_steps')}`,
     senderGuard,
     approvalAuthorityGuard('recipient_steps.campaign_id', 'recipient_steps.revision_id'),
     "json_extract(outbound_request_json, '$.recipientStepId') = id",

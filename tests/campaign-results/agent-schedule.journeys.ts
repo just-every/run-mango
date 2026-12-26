@@ -10,6 +10,8 @@ import { letterProducts } from './letter-products'
 import { followDepartures } from './reader-departures'
 import { sameForEveryAddress } from './same-for-every-address'
 import { followMovedReaders } from './waiting-moves'
+import { delayedMoves } from './delayed-moves'
+import { delayedJoin } from './agent-company-mail'
 
 const scheduledInActivity = async (site: any) => {
   const { entries: [entry] } = await site.api('/api/activity?action=approved')
@@ -503,5 +505,7 @@ test('[SEND-001][SURFACE-006][CONT-004][CONT-008][CONT-013][CONT-016][CONT-027][
   ]), ['an agent finishes readers’ letters', answerReaders], ['no answer tells whether an address is on the list', sameForEveryAddress],
   ['an agent lists who has left, and how', followDepartures], ['a waiting copy follows a reader who moves', followMovedReaders],
   ['an owner reads a letter with its products from the shop where the request waits, and that form leaves', () => letterProducts(info)],
-  ['a stop said to any tool of the company ends Mango’s letters, and Mango hands its own on', companyStops]])
+  ['a stop said to any tool of the company ends Mango’s letters, and Mango hands its own on', companyStops],
+  ['more time follows a confirmed move but never revives a withdrawn copy', delayedMoves],
+  ['only one copy follows an owner-approved join during review', delayedJoin]])
 })

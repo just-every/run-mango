@@ -332,3 +332,60 @@ export async function standstillIsHeard() {
     expect(edge.unexpected).toHaveLength(0)
   } finally { try { await site?.close() } finally { await edge.close() } }
 }
+
+/** The owner joins two confirmed records during review. Keep both positions in the
+ * approval, but only the surviving reader can get a later deadline and one handoff. */
+export async function delayedJoin() {
+  const edge = await providerEdge({ companyMail: true }), relay = edge.company!, minute = 60000
+  const at = (name: string) => name + '@example.test'
+  let site
+  try {
+    site = await agentInstallation(edge, eventSigner(), { provider: 'rer', movableClock: true })
+    await site.api('/api/settings/sender', 'PUT', sender)
+    const tick = () => site.scheduled({ cron: '* * * * *' })
+    for (const name of ['old', 'new', 'stay', 'unknown', 'left']) {
+      const { disclosure } = await site.api('/subscribe/info')
+      const { receipt } = await site.api('/subscribe/info', 'POST', { embedded: false, medium: 'social' })
+      await site.api('/subscribe', 'POST', { email: at(name), consent: true, disclosure, formReceipt: receipt, 'cf-turnstile-response': 'good-' + name })
+      expect(edge.relaySubscribers.mailed.includes(at(name))).toBe(true)
+      edge.relaySubscribers.states.set('newsletter:' + at(name), 'confirmed')
+    }
+    await tick()
+    await site.policy([{ id: 'all', class: '*', do: 'autonomous' }, { id: 'sign', class: 'commitment', do: 'approval', approver: ['sponsor'], wait: 'PT1H' }])
+    site.queues.hold()
+    const { campaign_id, revision_id } = await site.tool('mango.issues.draft', { subject: 'Grapefruit', preheader: 'At the market', body_html: '<p>Pink and red.</p>',
+      audience_id: 'newsletter', send_at: sendTime(site.now() + minute * 2), send_by: sendTime(site.now() + 40 * minute), ...fresh() }, 'campaigns:write')
+    const args = commit(await site.tool('mango.issues.review', { campaign_id }, 'campaigns:read'))
+    expect((await site.decide(await site.call(schedule, args, sendScope))).body.approval.state).toBe('executed')
+    const report = async () => (await site.tool('mango.newsletter.report', { campaign_id }, 'reports:read')).issues[0]
+    await site.advance(25 * minute)
+    const request = { ...(await report()).still_open.send_by_too_early.ask_for_more_time, ...fresh() }
+    const pending = await site.call(schedule, request, sendScope)
+    expect(pending.result.resultType).toBe('input_required')
+    const move = await site.tool('mango.subscribers.move_address', { old_email: at('old'), new_email: at('new'), written_from: at('old'),
+      how: 'email', words: 'I have a new address.', ...fresh() }, 'subscribers:read subscribers:write')
+    expect(move.status).toBe('waiting_for_owner')
+    const { addressChange } = await site.api('/api/contacts/' + move.contact_url.split('/').at(-1))
+    expect((await site.api('/api/contacts/address-changes/' + addressChange.id, 'POST', { allow: true })).outcome).toBe('moved')
+    await site.tool('mango.subscribers.unsubscribe', { email: at('left'), reason: 'email', ...fresh() }, 'preferences:write')
+    expect((await report()).still_open).toMatchObject({ copies_waiting: 5, send_by_too_early: { copies_waiting: 3 } })
+    expect((await site.decide(pending)).body.approval.state).toBe('executed')
+    const receipt = await site.tool(schedule, request, sendScope)
+    expect(receipt.copies).toBe(3)
+    await site.advance(17 * minute)
+    relay.lose.set(at('unknown'), 1)
+    await site.reopen()
+    site.queues.release()
+    await expect.poll(async () => { await tick(); return (await report()).still_open.rest_finished }, { timeout: 45000 }).toBe(true)
+    await site.reopen()
+    await tick()
+    const { results } = await report()
+    expect(results).toMatchObject({ accepted: 2, skipped: 2, handoff_unknown: 1, skip_reasons: [{ code: 'reader_left_out', count: 2 }] })
+    expect(results.expired_unsent).toBeFalsy()
+    const { rows } = await site.api(`/api/campaigns/${campaign_id}/recipients?revisionId=${revision_id}`)
+    expect(rows.filter(row => row.reason === 'contact-merged')).toMatchObject([{ destination: null, sendByAt: null }])
+    expect(relay.mail.filter(mail => mail.body.subject === 'Grapefruit').map(mail => mail.to).sort()).toEqual(['new', 'stay', 'unknown'].map(at))
+    expect(await site.tool(schedule, request, sendScope)).toEqual(receipt)
+    expect(edge.unexpected).toHaveLength(0)
+  } finally { try { await site?.close() } finally { await edge.close() } }
+}
