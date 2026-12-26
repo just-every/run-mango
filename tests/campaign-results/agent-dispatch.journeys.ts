@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { resendBindings } from '../go-live/resend-bindings'
 import { openPage } from '../support/navigation'
 import { ownerBrowser } from './welcome'
 import { commit, error, fresh, newsletter, schedule, sendTime, independentSteps } from './agent-newsletter'
@@ -256,23 +257,70 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
     expect(site.edge.behavior.attempts.length - before).toBe(1)
   })
 
-  // A lost reply with a lookup window has a next read until the original account goes away.
-  await newsletter(['lookup@example.test'], async site => {
+  const minute = 60000
+  const lookupReader = 'lookup@example.test'
+  const lostLookup = async site => {
     const draft = await site.draft()
     const { resend } = site.edge
-    resend.loseResponseFor('lookup@example.test')
+    resend.loseResponseFor(lookupReader)
     const before = resend.attempts.length
-    const start = Date.now()
     expect((await site.send(commit(draft))).result.structuredContent.scheduled).toBe(true)
     await site.tick()
     const open = async () => (await site.report(draft.campaign_id)).still_open
     await expect.poll(open, { timeout: 30000 }).toMatchObject({ ...oneUnknown, unknown_can_change: 'until_unknown_settles_by' })
-    const timed = await open()
+    const { issues, revision_history } = await site.tool('mango.newsletter.report', { campaign_id: draft.campaign_id }, 'reports:read')
+    const timed = issues[0].still_open
+    const { lookupWindowMs } = JSON.parse(resendBindings().MANGO_DELIVERY_POLICY_JSON!).resend
     const until = Date.parse(timed.unknown_settles_by)
-    expect(until).toBeGreaterThanOrEqual(start + 30 * 86400000)
-    expect(until).toBeLessThanOrEqual(Date.now() + 30 * 86400000)
-    expect(timed.look_again_at).toBe(new Date((Math.ceil(until / 60000) + 1) * 60000).toISOString())
-    await expect.poll(() => resend.reads.some(row => row.path === '/emails' && row.after !== null), { timeout: 30000 }).toBe(true)
+    expect(until).toBe(Date.parse(revision_history.rows[0].last_handoff_started_at) + lookupWindowMs)
+    expect(Date.parse(timed.look_again_at)).toBe((Math.ceil(until / minute) + 1) * minute)
+    const paged = (from: number) => resend.reads.slice(from).some(row => row.path === '/emails' && row.after !== null)
+    await expect.poll(() => paged(0), { timeout: 30000 }).toBe(true)
+    return { draft, resend, before, open, timed, until, paged }
+  }
+
+  await newsletter([lookupReader], async site => {
+    const { draft, resend, before, timed, until, paged } = await lostLookup(site)
+    await site.api('/api/campaigns/' + draft.campaign_id + '/cancel', 'POST', {})
+    await site.reopen()
+
+    // The last tick inside the window still searches the original account.
+    const tickAt = async (at: number) => {
+      await site.advance(at - site.now())
+      resend.setClock(site.now())
+      await site.tick()
+    }
+    const reads = resend.reads.length
+    await tickAt(until - minute)
+    await expect.poll(() => paged(reads), { timeout: 30000 }).toBe(true)
+    expect(await site.report(draft.campaign_id)).toMatchObject({
+      state: 'cancelled',
+      still_open: { ...oneUnknown, unknown_can_change: 'until_unknown_settles_by',
+        unknown_settles_by: timed.unknown_settles_by, look_again_at: timed.look_again_at },
+      results: { handoff_unknown: 1, outcome_unconfirmed: 0, failed: 0, accepted: 0, delivered: 0 },
+    })
+
+    // Expiry closes the lookup without evidence of acceptance or delivery.
+    const searched = resend.reads.length
+    await tickAt(until)
+    const settled = {
+      state: 'cancelled',
+      still_open: { ...oneUnknown, copies_unknown: 0, unknown_can_change: null, unknown_settles_by: null, look_again_at: null },
+      results: { handoff_unknown: 0, outcome_unconfirmed: 1, failed: 1, accepted: 0, delivered: 0, skipped: 0 },
+    }
+    await expect.poll(() => site.report(draft.campaign_id), { timeout: 30000 }).toMatchObject(settled)
+    await tickAt(Date.parse(timed.look_again_at))
+    const report = await successorReport(site, draft.campaign_id)
+    expect(await report()).toMatchObject(settled)
+    expect(resend.reads.slice(searched).some(row => /^\/(emails|webhooks)/.test(row.path))).toBe(false)
+    // The clock jump can also trigger sender renewal mail to the owner.
+    const copies = resend.attempts.slice(before).filter(({ body }) => body.headers?.['List-Unsubscribe'] || body.to.includes(lookupReader))
+    expect(copies.length).toBe(1)
+  }, { provider: 'resend', movableClock: true })
+
+  // Losing the original account interrupts a separate, still-open lookup.
+  await newsletter([lookupReader], async site => {
+    const { draft, resend, before, open, timed } = await lostLookup(site)
     await site.reopen({ disconnectMail: true })
     const reads = resend.reads.length
     await site.tick()
