@@ -1076,7 +1076,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "0092e5dc3ecdad79965aa3fe02b62068485257969c1219d98522cfdc937cc191",
+      "sha256": "fae48858220cd9f9bbf8fa535eb34ad1479cb5f73b20ea8d0be7589e8be4dd00",
       "executable": false
     },
     "docs/approval-and-sending.md": {
@@ -3560,7 +3560,7 @@
       "executable": false
     },
     "src/core/features/agent-door/issue-open.ts": {
-      "sha256": "8eb51724b7c6e2912c8fbcd1c0c616d227d4880377c9edb8cf009bb71f0fd187",
+      "sha256": "4953ac229d7f0bc9bedf2ea906d6ed755a462b9a0e1e6647478ba47332c75a23",
       "executable": false
     },
     "src/core/features/agent-door/issue-results.ts": {
@@ -3604,7 +3604,7 @@
       "executable": false
     },
     "src/core/features/agent-door/newsletter-report.ts": {
-      "sha256": "5ce009557ca763dcb319973361f52df5ac7623bb5ebf8759c89f3ac6ed7972d2",
+      "sha256": "d05e202ffe620f6408f631bc94bdc1090e5dfd891bac513857ee343a2ea8e51e",
       "executable": false
     },
     "src/core/features/agent-door/outside-events.ts": {
@@ -11168,7 +11168,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-dispatch.journeys.ts": {
-      "sha256": "b2d2864455e0adbe2ce47df33213f5d9da57822b5cc816cd3d0a5ec7f4cb2422",
+      "sha256": "0fed7d9c7db62f296d4e197249c2506995b2f8da1e6849b5ac3d41d065c36ebb",
       "executable": false
     },
     "tests/campaign-results/agent-downgrade.rehearsal.ts": {
@@ -11184,11 +11184,11 @@
       "executable": false
     },
     "tests/campaign-results/agent-installation.mjs": {
-      "sha256": "cda57bd966a663cb2dd7b2fb7330a8b6fd4425bc427076acde918b3190d750bf",
+      "sha256": "b0a118e09dbd010af6f19bd338e32aa5c7a2084837a64d906d9b6514a927a1b1",
       "executable": false
     },
     "tests/campaign-results/agent-newsletter.ts": {
-      "sha256": "40dedbad453523c019780979a0a18cf5a589463fe10d7c7609e503e9d22536e0",
+      "sha256": "720f694c3af02164c55a9151caf615f475915fdc979b7a657ccef0675120a8a9",
       "executable": false
     },
     "tests/campaign-results/agent-readers.ts": {

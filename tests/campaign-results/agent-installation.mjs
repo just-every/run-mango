@@ -1,3 +1,4 @@
+import { resendBindings, resendKey } from '../go-live/resend-bindings.ts'
 import challengeEdge from '../agent-challenge.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -37,6 +38,8 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       // 'rer': the settings a Business tool gets from mail.sender.
       ...(provider === 'rer' ? { MAIL_FROM: 'mango@relay.example.test', MAIL_RELAY_URL: 'https://relay.example.test/mail',
         MAIL_API_KEY: 'managed-relay-test-key', MAIL_SUBSCRIBE_SITE_KEY: 'go-live-subscribe-site-key' }
+        // Removing the original Resend binding leaves a different account configured through the legacy field.
+        : provider === 'resend' ? { ...resendBindings(), MAIL_AUTH_FROM: 'news@example.test', MAIL_API_KEY: resendKey, MAIL_PROVIDER_API_KEY: randomUUID() }
         : { ...(provider === 'none' ? {} : { MAIL_AUTH_FROM: 'news@example.test', MAIL_PROVIDER_API_KEY: randomUUID() }),
           MAIL_WEBHOOK_SECRET: webhook.publicKey, MAIL_WEBHOOK_ID: 'go-live-webhook' }),
       MANGO_EMAIL_HANDOFFS_PER_MINUTE: String(handoffsPerMinute), MANGO_ALLOWED_LINK_HOSTS: shop ? 'myshop.com,cdn.shopify.com' : 'shop.example.test',
@@ -81,7 +84,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
     const owner = {
       async close() { try { await hosted.close() } finally { await moved?.remove() } }, request, origin,
       scheduled, queues,
-      async reopen() { await hosted.rebind([]); await moveClock() },
+      async reopen({ disconnectMail = false } = {}) { await hosted.rebind(disconnectMail ? ['MAIL_API_KEY'] : []); await moveClock() },
       database: async binding => (await hosted.preparation()).database(binding),
       read: path => request(origin + path, { headers: { Cookie: cookie } }),
       async ownerForm(path, body) {
@@ -143,7 +146,7 @@ export async function agentInstallation(edge, webhook, { ownerOnly = false, wran
       today: ({ actor, id, decision }) => businessRead('/api/rer/native-approval-read', 'rer-native-approval-read+jwt', { manager: actor, approval: id, decision }),
       lastingYeses: async () => (await businessRead('/api/rer/standing-approvals-read', 'rer-standing-approvals-read+jwt', {})).standing,
       ...owner,
-      async reopen() { await owner.reopen(); await openFromBusiness() },
+      async reopen(options) { await owner.reopen(options); await openFromBusiness() },
       // The Worker's time, also after advance().
       now,
       // Move everyone forward together and sign the person in again. Nothing waits.

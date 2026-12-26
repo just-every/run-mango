@@ -120,15 +120,20 @@ function describe(steps: Step[], pauses: Pause[], evidence: HandoffCoverage[], u
     says.push(`The answer for ${copies(unknown)} was lost or unclear. ${unknown === 1 ? 'It' : 'Each'} may have arrived, and Mango never sends ${unknown === 1 ? 'it' : 'them'} again.`)
     says.push(change === 'until_unknown_settles_by' ? `A provider report can still settle this until ${iso(settles)}. After that Mango records it as unconfirmed.`
       : change === 'no' ? 'No later answer can come, so this stays unknown.'
-      : change === 'when_mail_account_is_restored' ? 'Mango can only ask the mail account that took it, and that account is no longer connected.'
-      : 'Only a late report from the mail provider can still settle this, and it has no date.')
-    if (restFinished && look === null && outcomes_complete) says.push('No further reading is needed.')
+      : change === 'when_mail_account_is_restored' ? 'The original mail account is disconnected. Mango cannot check through another account. Leave the connection to the owner.'
+      : 'A matching signed report from the mail provider can still settle this. There is no deadline.')
+    if (restFinished && look === null && change !== 'no') {
+      says.push('Stop polling. Tell the owner the outcome is unknown. Do not count it as delivery or refusal, and do not resend.')
+      says.push(change === 'when_mail_account_is_restored'
+        ? 'Read this issue again if the owner confirms the original account is back or new provider evidence arrives.'
+        : 'Read this issue again if new provider evidence arrives.')
+    } else if (restFinished && change === 'no' && outcomes_complete) says.push('No further reading is needed.')
   }
   if (!outcomes_complete) {
     if (restFinished && !unknown) says.push('Nothing more is queued.')
     says.push(outcome_gaps ? `Provider handoff records are incomplete for ${copies(outcome_gaps)}.` : 'The full set of handoff records cannot be verified.')
     if (leaving) says.push('Check again after the current handoffs finish.')
-    says.push('A copy may have arrived. Reconcile any gaps with the owner and the original mail provider. Do not resend.')
+    says.push('A copy may have arrived. Check gaps with the owner and the original mail provider. Leave missing outcomes unknown and keep erased readers anonymous. Do not resend.')
   } else if (restFinished && !unknown) {
     says.push('Nothing more to wait for.')
     if (evidence.length) says.push(evidence.some(row => row.attempts)

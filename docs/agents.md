@@ -2202,7 +2202,8 @@ still spans campaigns. Its filters never change the issue’s scope.
   copies. `rest_finished` is true when nothing waits or leaves any more.
   `waiting_on` names what holds the waiting copies. Read again at
   `look_again_at`. It follows the send time, the sending pace, the next try
-  and the send window. When it is null, nothing more is due. `says` also names
+  and the send window. When it is null, stop polling. A lost reply can
+  still leave the outcome open even with complete records. `says` also names
   the copies that were never sent because the send-by time came first.
   - Check `still_open.outcomes_complete` even when nothing is due and
     `copies_unknown` is zero. `outcome_gaps` counts email copies whose
@@ -2226,14 +2227,21 @@ still spans campaigns. Its filters never change the issue’s scope.
     has begun can go on by itself for a while. Others may not start. Tell the
     owner then, and whoever put Mango online.
   - An issue can stay `dispatching` because the answer for one copy was lost.
-    Then `rest_finished` is true and `says` states that the issue is otherwise
-    finished. Mango never sends that copy again.
-  - `unknown_can_change` says whether that can still settle:
-    `until_unknown_settles_by` (Mango looks the copy up until
-    `unknown_settles_by`, then records it as unconfirmed),
-    `only_on_provider_report` (a late signed report settles it, with no date),
-    `when_mail_account_is_restored` or `no`. Mail through Run Edit Run
-    gives `no`. An unknown outcome is never a failure or a delivery.
+    If that is all that remains, `rest_finished` is true. Mango never sends
+    that copy again.
+  - For `copies_unknown`, tell the owner how many outcomes remain unknown.
+    Never count them as deliveries or refusals. Do not resend.
+    `unknown_can_change` tells you when to revisit the same issue.
+    - `until_unknown_settles_by` means Mango looks for evidence until
+      `unknown_settles_by`, then records any unresolved outcome as
+      unconfirmed. Follow `look_again_at` for the next read.
+    - `only_on_provider_report` has no deadline. Read again if matching
+      provider evidence arrives, such as a late signed delivery event.
+    - `when_mail_account_is_restored` means Mango cannot check through
+      another account. Leave the connection to the owner. Read again if
+      the owner confirms the original account is back or new evidence arrives.
+    - `no` means no later answer is expected for that copy. A lost reply
+      through Run Edit Run stays unknown.
 - `recipients` counts scheduled email recipient steps, including skips.
   `accepted` counts steps with recorded provider acceptance timestamps.
   `accepted_recipients` counts their distinct frozen recipients across steps.

@@ -33,7 +33,8 @@ export async function newsletter(readers: string[], journey, { shop, ...installa
     site = await agentInstallation(edge, signer, { shop: !!shop, ...installation })
     const { api, tool, request } = site
     const confirm = async (pattern: RegExp) => {
-      const text = edge.sends.at(-1)!.body.content.find(part => part.type === 'text/plain').value
+      const text = installation.provider === 'resend' ? edge.resend.sends.at(-1)!.body.text
+        : edge.sends.at(-1)!.body.content.find(part => part.type === 'text/plain').value
       const response = await request(text.match(pattern)[0], { method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'confirm=true' })
       expect(response.status).toBe(200)

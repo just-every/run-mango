@@ -202,6 +202,18 @@ test('[CAMP-005][OPER-005] pausing agents holds their schedule without changing 
 })
 
 test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and restart until signed provider facts arrive', async ({ page }) => {
+  const oneUnknown = { outcome_gaps: 0, outcomes_complete: true, copies_waiting: 0, copies_leaving: 0, copies_unknown: 1, rest_finished: true, waiting_on: [] }
+  const successorReport = async (site, campaign_id) => {
+    const successor = await site.delegate('reports:read', { separateAgent: true })
+    const read = async args => (await successor('mango.newsletter.report', args)).result.structuredContent.issues
+    return async () => {
+      const [issue] = await read({ campaign_id })
+      expect(issue.still_open.says).toBeTruthy()
+      expect((await read({})).find(row => row.campaign_id === campaign_id).still_open).toEqual(issue.still_open)
+      return issue
+    }
+  }
+
   await newsletter(['lost@example.test'], async site => {
     const draft = await site.draft()
     const args = commit(draft)
@@ -209,49 +221,70 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
     const before = site.edge.behavior.attempts.length
     const receipt = (await site.send(args)).result.structuredContent
     await site.tick()
-    const db = await site.database('DB')
-    await expect.poll(async () => (await db.prepare(`SELECT count(*) n FROM recipient_steps WHERE revision_id=?
-      AND transport_disposition='handoff-unknown' AND lease_token IS NULL`).bind(draft.revision_id).first()).n,
-      { timeout: 30000 }).toBe(1)
+    await expect.poll(async () => (await site.report(draft.campaign_id)).still_open, { timeout: 30000 }).toMatchObject(oneUnknown)
     await site.api('/api/campaigns/' + draft.campaign_id + '/cancel', 'POST', {})
     await site.reopen()
     await site.tick()
     expect((await site.send(args)).result.structuredContent).toEqual(receipt)
     expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 1, atDispatch: 1, recordedAcceptances: 0 })
-    expect((await site.report(draft.campaign_id)).results).toMatchObject({
+    const report = await successorReport(site, draft.campaign_id)
+    const issue = await report()
+    expect(issue.results).toMatchObject({
       handoff_unknown: 1, outcome_unconfirmed: 0, skipped: 0, failed: 0, accepted: 0, delivered: 0,
       uncertain_readers_url: expect.stringMatching(new RegExp('/app/campaigns/' + draft.campaign_id + '$')),
     })
-    // One lost answer is all that is left, so the agent stops reading.
-    const open = async () => (await site.report(draft.campaign_id)).still_open
-    const lost = { outcome_gaps: 0, outcomes_complete: true, copies_waiting: 0, copies_leaving: 0, copies_unknown: 1, rest_finished: true, waiting_on: [] }
-    expect(await open()).toMatchObject({ ...lost, unknown_can_change: 'only_on_provider_report', unknown_settles_by: null, look_again_at: null,
-      says: expect.stringMatching(/otherwise finished\..*never sends it again\..*No further reading is needed\.$/) })
-    // A provider that can be asked again gives the wait an end.
-    const until = Math.ceil(Date.now() / 60000) * 60000 + 3600000
-    const reopened = await site.database('DB')
-    const lookup = (provider: string, at: number | null) => reopened.prepare('UPDATE recipient_steps SET provider=?,reconcile_until=? WHERE revision_id=?')
-      .bind(provider, at, draft.revision_id).run()
-    await lookup('resend', until)
-    expect(await open()).toMatchObject({ ...lost, unknown_can_change: 'until_unknown_settles_by',
-      unknown_settles_by: new Date(until).toISOString(), look_again_at: new Date(until + 60000).toISOString() })
-    await lookup('sendgrid', null)
+    expect(issue.still_open).toMatchObject({ ...oneUnknown, unknown_can_change: 'only_on_provider_report', unknown_settles_by: null, look_again_at: null })
+    expect(site.edge.behavior.attempts.length - before).toBe(1)
+    const revisions = [{ campaign_id: draft.campaign_id, revision_id: draft.revision_id }]
+    const comparison = await site.tool('mango.issues.compare', { revisions }, 'reports:comparison')
+    expect(comparison.revisions[0].total).toMatchObject({ attempts: 1, recorded_outcomes: 1, unknown_outcomes: 1,
+      refusals: 0, accepted_recipients: 0, delivered: 0 })
     const [attempt] = site.marketing()
     await site.notify(attempt, ['processed'])
-    const known = (await site.report(draft.campaign_id)).results
-    expect(known).toMatchObject({ handoff_unknown: 0, accepted: 1, delivered: 0 })
-    expect(known).not.toHaveProperty('uncertain_readers_url')
-    expect(await open()).toMatchObject({ copies_unknown: 0, rest_finished: true, unknown_can_change: null, look_again_at: null,
-      says: expect.stringMatching(/^Nothing more to wait for\./) })
+    const known = await report()
+    expect(known.results).toMatchObject({ handoff_unknown: 0, accepted: 1, delivered: 0 })
+    expect(known.results).not.toHaveProperty('uncertain_readers_url')
+    expect(known.still_open.says).not.toBe(issue.still_open.says)
+    expect(known.still_open).toMatchObject({ ...oneUnknown, copies_unknown: 0, unknown_can_change: null, unknown_settles_by: null, look_again_at: null })
     await site.notify(attempt, ['processed', 'delivered'])
     await site.notify(attempt, ['delivered'])
     await site.tick()
     expect((await site.evidence(draft)).steps[0]).toMatchObject({ pending: 0, atDispatch: 1, recordedAcceptances: 1 })
-    expect(await site.report(draft.campaign_id)).toMatchObject({ state: 'cancelled', results: {
+    expect(await report()).toMatchObject({ state: 'cancelled', results: {
       handoff_unknown: 0, skipped: 0, failed: 0, accepted: 1, delivered: 1,
     } })
     expect(site.edge.behavior.attempts.length - before).toBe(1)
   })
+
+  // A lost reply with a lookup window has a next read until the original account goes away.
+  await newsletter(['lookup@example.test'], async site => {
+    const draft = await site.draft()
+    const { resend } = site.edge
+    resend.loseResponseFor('lookup@example.test')
+    const before = resend.attempts.length
+    const start = Date.now()
+    expect((await site.send(commit(draft))).result.structuredContent.scheduled).toBe(true)
+    await site.tick()
+    const open = async () => (await site.report(draft.campaign_id)).still_open
+    await expect.poll(open, { timeout: 30000 }).toMatchObject({ ...oneUnknown, unknown_can_change: 'until_unknown_settles_by' })
+    const timed = await open()
+    const until = Date.parse(timed.unknown_settles_by)
+    expect(until).toBeGreaterThanOrEqual(start + 30 * 86400000)
+    expect(until).toBeLessThanOrEqual(Date.now() + 30 * 86400000)
+    expect(timed.look_again_at).toBe(new Date((Math.ceil(until / 60000) + 1) * 60000).toISOString())
+    await expect.poll(() => resend.reads.some(row => row.path === '/emails' && row.after !== null), { timeout: 30000 }).toBe(true)
+    await site.reopen({ disconnectMail: true })
+    const reads = resend.reads.length
+    await site.tick()
+    await expect.poll(open, { timeout: 30000 }).toMatchObject({ unknown_can_change: 'when_mail_account_is_restored' })
+    const report = await successorReport(site, draft.campaign_id)
+    const issue = await report()
+    expect(issue.still_open).toMatchObject({ ...oneUnknown, unknown_can_change: 'when_mail_account_is_restored', unknown_settles_by: null, look_again_at: null })
+    expect(issue.results).toMatchObject({ handoff_unknown: 1, accepted: 0, failed: 0, delivered: 0, outcome_unconfirmed: 0 })
+    expect(issue.still_open.says).not.toBe(timed.says)
+    expect(resend.reads.slice(reads).some(row => /^\/(emails|webhooks)/.test(row.path))).toBe(false)
+    expect(resend.attempts.length - before).toBe(1)
+  }, { provider: 'resend' })
 
   // Erasure ends both waits. Only one of the two copies reached the edge.
   const email = 'removed@example.test'
@@ -270,6 +303,8 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
     let { receipt } = await site.api('/api/contacts/' + contacts[0].id, 'DELETE')
     while (receipt.state === 'pending') receipt = (await site.api('/api/audience/erasures/' + receipt.reference + '/resume', 'POST')).receipt
     expect(receipt.state).toBe('complete')
+    expect((await site.report(lost.campaign_id)).still_open).toMatchObject({ outcome_gaps: 1, outcomes_complete: false,
+      copies_unknown: 0, rest_finished: true, look_again_at: null, unknown_can_change: null })
     await site.reopen()
     await site.tick()
 
