@@ -51,8 +51,8 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
 
 ### Update
 
-1. **Read** `RELEASE.json` of the new version: `agentUpdateInstructions` names what the owner must decide first.
-2. **Settle** what waits for the owner at `/agents`. If the owner cannot be asked, leave it unanswered. You may have to ask again after the update. Letters that are scheduled can stay scheduled.
+1. **Read** `agentUpdateInstructions` in `RELEASE.json` and [Recovery for v0.5.53](#recovery-for-v0553). Before a hosted upgrade follow [Hosted Worker recovery](#hosted-worker-recovery).
+2. **Settle** what waits for the owner at `/agents`. If the owner cannot be asked, leave it unanswered. You may have to ask again after the update. For the forward update, scheduled letters can stay scheduled. With the owner record the revision, audience size, scheduled times, send-by times, extensions, pauses and handoffs. Identify requests for more time separately from new schedules. Never run old and new schedulers or consumers together.
 3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). Keep that copy offline.
 4. **Merge** the release into your checkout and install its tools:
 
@@ -66,13 +66,13 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
    Use the merge, not `git pull --ff-only`: setup saved the company's answers as a commit of your own, so the pull refuses.
 
 5. **Switch.** Local: `rer setup`, then `rer dev`. Hosted: `rer deploy --environment production`. Both apply the new migrations, each once. Never apply or skip one by hand.
-6. **Check** three things. `/health` answers `ok` with the new `version` (a local copy says `null`: read `package.json`). After some minutes its `schedule` says `observed` and `completed` (on a new Worker Cloudflare can take up to two hours to start it). The scheduled letters are still there with the same times.
+6. **Check** three things. `/health` answers `ok` with the new `version` (a local copy says `null`: read `package.json`). After some minutes its `schedule` says `observed` and `completed` (on a new Worker Cloudflare can take up to two hours to start it). Compare the schedules with your notes, including any approved extensions. Recheck each pending request against the current rows before deciding. [Check delayed copies](#check-delayed-copies) and make a fresh private backup after any erasures finish.
 
-A deploy that stopped half way is finished by running the same command again from the same commit.
+Before a hosted retry, repeat [Hosted Worker recovery](#hosted-worker-recovery) checks. Only retry the same command from the same commit when those checks pass.
 
-**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. For a local return, stop the app and follow [Return to v0.5.51](#return-to-v0551) with the current data and settings. If you cannot preserve them, stay isolated and get help.
+**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. Before any switch back, follow [Return to v0.5.52](#return-to-v0552) with the current data and settings. If you cannot preserve them, stay isolated and get help.
 
-Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.52](#recovery-for-v0552) first. Never deploy an old checkout.
+Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.53](#recovery-for-v0553) first. Never deploy an old checkout.
 
 ### It stopped working
 
@@ -98,15 +98,15 @@ printf '%s' "$CONTACT_HASH_SALT:reader@example.com" | openssl dgst -sha256 -r
 npx wrangler d1 execute mango-production-db --remote --command "SELECT count(*) FROM surviving_opt_outs WHERE destination_hash='HASH'"
 ```
 
-**See which letters wait.** This only reads, and works while the agent door is down:
+**See which letters wait.** This reads the queue even while the agent door is down. Group by step and each copy’s actual times. Queued counts can include copies that no longer qualify.
 
 ```sh
-npx wrangler d1 execute mango-production-db --remote --command "SELECT r.email_subject, datetime(s.scheduled_at/1000,'unixepoch') due_utc, datetime(s.send_by_at/1000,'unixepoch') send_by_utc, count(*) readers FROM recipient_steps p JOIN campaign_steps s ON s.id=p.step_id JOIN campaign_revisions r ON r.id=p.revision_id WHERE p.transport_disposition='queued' GROUP BY 1,2,3 ORDER BY 2"
+npx wrangler d1 execute mango-production-db --remote --command "SELECT s.revision_id, s.id step_id, datetime(COALESCE(p.scheduled_at,s.scheduled_at)/1000,'unixepoch') due_utc, datetime(p.send_by_at/1000,'unixepoch') send_by_utc, count(*) copies FROM recipient_steps p JOIN campaign_steps s ON s.id=p.step_id WHERE p.channel='email' AND p.transport_disposition='queued' GROUP BY s.revision_id,s.id,COALESCE(p.scheduled_at,s.scheduled_at),p.send_by_at ORDER BY 3,4"
 ```
 
 **After the mend.** `/health` keeps the outcome of the last run until the next minute. Then compare `mango.newsletter.report` for each letter with the list above.
 
-**Letters while it was broken.** A letter that was due waits and goes out once when Mango works again, unless its send-by time has passed. Then it is never sent: once the minute job runs again the campaign reads `completed` and `mango.newsletter.report` counts them as `expired_unsent`. Tell the owner which letters nobody received. So before you mend something that stood still for hours or days, look which letters are due, and ask the owner whether each should still go. If you cannot reach the owner, mend it: a letter goes out only within the time that was approved with it. An owner can cancel one, or make a new one with a later time. Never send one again by hand. An email with an unclear outcome stays unclear and is not repeated.
+**Letters while it was broken.** Check due letters with the owner before restarting work. If you cannot reach the owner, repair the installation within the existing approvals. A queued step can run even while Cron is down. Cancel unwanted mail. On recovery Mango rechecks permission and each deadline. Check `expired_unsent` for missed windows and the other skip reasons for withdrawals, merges and address problems. A step can have both expired and open copies. Never replay mail by hand. Follow [A lost newsletter or welcome response](#a-lost-newsletter-or-welcome-response) for uncertain outcomes.
 
 **Readers while it was broken.** An unsubscribe click or a sign-up that met an error was not recorded. Mail providers and readers may not try again. Tell the owner from when until when that was.
 
@@ -423,9 +423,95 @@ through 0146, including 0093’s unsubscribe field, original receipts and all
 authority and erasure history. Keep signup evidence private and withdraw
 confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements and complete the [withdrawal and epoch
-checks](#recovery-for-v0552) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+checks](#recovery-for-v0553) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+
+### Recovery for v0.5.53
+
+The only return target from .53 is v0.5.52, commit
+`75878078fcf17909283ba15d7c57ddfd853d3ffe`, annotated tag object
+`33eccc9fbd3be0333cc607e8863a4e17de04dee1`. Verify both identities before use.
+Both releases pin rer 0.2.282. Keep the matching Base, restore bridge,
+manifest, deployment spec, guide and source lock with each version.
+No new migration or configuration change. Keep both migration ledgers
+unchanged through 0146, including 0093 before 0127. Keep 0128 and 0129 reserved.
+Leave gaps at 0135 and 0137 through 0139.
+Read [Hosted Worker recovery](#hosted-worker-recovery) before upgrading
+and before every hosted change, retry or restore. Check the qualified
+released launcher first on the job PATH even when the checkout pin matches.
+
+From .51 or earlier also read the .52 release notes. From .50 or earlier check
+[waiting letters](#check-the-time-of-waiting-letters-after-the-update),
+from .49 or earlier [lasting yeses](#lasting-yeses-and-return-to-v0549)
+and from .48 or earlier [the update to .49](#own-keys-shared-stops-and-isolated-return-to-v0548).
+Older return pairs below apply only to their own releases.
+
+#### Check delayed copies
+
+Reload the schedule and results page for each open newsletter, including
+paused and partially sent issues. Check the saved revision, list, start and
+approved end. An extension can leave a later dispatch limit on the step
+and different deadlines on individual copies. Under **Recipients by outcome**
+check **Send by** for each visible reader. If refresh failed, reload before
+acting. A hidden identity has no visible deadline or eligibility.
+A copy marked eligible still has to pass all sending checks.
+
+Wait for any pending erasure to finish before reading the recipient report.
+An erased reader’s queued or uncertain row can become a skip. That cannot
+recall mail or prove it never left. Never reconstruct an erased identity
+or use a changed count as a reason to resend.
+
+- A queued copy can still lose permission. A confirmed move can qualify
+  while the original address still shows. Only an untried copy can follow,
+  after checks at both addresses. A pending move leaves the original in force.
+  A fresh signup after withdrawal never revives the old approval.
+- A warning can include expired copies. The approval card shows what could
+  change when asked. A second approver may be required. The old deadlines
+  hold until approval runs. Only eligible copies still inside their own
+  windows get the later time. If none remain, nothing changes. Check Activity
+  against the individual deadlines. An old receipt keeps its old count.
+- Compare skips and [uncertain handoffs](#a-lost-newsletter-or-welcome-response)
+  separately. Even after a relay hold lifts or the rest finishes, a lost
+  reply may mean the copy arrived. Never resend it. Check the next issue
+  too, since a late handoff can exclude a reader under the frequency limit.
+
+### Return to v0.5.52
+
+**Do not let .52 resume a waiting newsletter.** It can read the same stores
+and knows about extensions, but can count and extend withdrawn copies.
+After a fresh signup it can send an old approval that .53 would skip.
+It can also use the old address for the warning’s pacing estimate and
+count a withdrawal or merge as a missed deadline. A matching step time,
+a quiet queue or a pause alone cannot establish that a return is safe.
+
+1. While still on .53, stop new schedules and extension requests. Settle
+   outstanding decisions with the owner. Check every step, even for future,
+   paused, held, recurring and partially sent work. Let wanted issues finish
+   under .53 or have the owner [cancel remaining sends](docs/approval-and-sending.md#cancel-queued-sends).
+   Verify no pending approvals, open schedules or queued copies remain.
+   Reconcile attempts with the original provider. Cancellation cannot
+   recall a handoff. With gaps or uncertainty, keep .53 isolated and get help.
+2. Follow [Undo and return](#undo-and-return), including external isolation,
+   drains, withdrawals and a private backup. Change **code only on the same
+   current stores**. Locally stop Mango and switch to the matching prior
+   source with company changes and current settings intact. Keep jobs and
+   sending off. Hosted, use only the verified adjacent Worker via
+   [Hosted Worker recovery](#hosted-worker-recovery) and the put-back command
+   in [Update](#update). Never redeploy an old checkout or run both versions.
+3. Limit .52 to isolated inspection. Do not approve, extend, resume or
+   replay mail there. Compare schedules, cancellations, deadlines, stops,
+   erasures, attempts, receipts and both ledgers before returning to .53.
+   Repeat the drains and complete the checks below on the matched .53
+   installation before any reopening. Keep cancelled work cancelled.
+
+A restore is a separate operation. Public rer 0.2.282 can bring erased
+readers back with an old archive and `--journal`. Use [the latest backup
+alone](#back-up-and-restore) with matching private settings after all
+erasures, never a journal. If it is missing, damaged or uncertain, stay
+isolated with sending off and ask the maintainer for help.
 
 ### Recovery for v0.5.52
+
+The following notes concern the historical .52 to .51 pair only.
 
 Follow [hosted recovery](#hosted-worker-recovery) for every change. The
 only undo target is adjacent released .51
@@ -466,7 +552,10 @@ itself. Coming from .50 or older do this with the owner:
    choose **never sent: the send-by time came first**. Readers whom an earlier
    version missed without a word are listed there.
 
-#### Undo and return
+### Undo and return
+
+For .53 use these steps with [Return to v0.5.52](#return-to-v0552).
+For the historical .52 update the return target was .51.
 
 1. Back up privately and verify external denial at every ingress and
    direct origin before each switch. Include authenticated and private
@@ -488,8 +577,8 @@ itself. Coming from .50 or older do this with the owner:
    nonretired runs and zero queued or handoff-unknown welcome recipients.
    Withdraw every [segment handover](#segment-handover-and-isolated-return-to-v0540)
    in Settings and settle held Switch on records and loads. Let mail that
-   goes through Run Edit Run finish, or cancel its campaign. Released .51
-   has every table and every agent tool of this version.
+   goes through Run Edit Run finish, or cancel its campaign. For .53 this
+   applies to every newsletter regardless of provider.
    Allow only reviewed private native inspection.
    Never split a selection into batches on undo.
 4. Preserve D1, R2, settings, Stop, Pause, restrictions, erasures, original
@@ -500,7 +589,7 @@ itself. Coming from .50 or older do this with the owner:
    UTC approval, application and observation times. See the
    [operator comparison](docs/moving-in.md#check-outside-email-copies-against-a-frozen-newsletter).
    Never mix schedulers, replay, rewind or backfill.
-5. Drain again before returning the matched .52 set. Restore only into a
+5. Drain again before returning the matched newer set. Restore only into a
    fresh isolated matching target. Compare immediate re-export before
    setup and check authority, erasure and restriction floors independently.
    After **every restore and every return**, even if isolated, repeat and
@@ -513,7 +602,7 @@ itself. Coming from .50 or older do this with the owner:
 
 ### Return to v0.5.51
 
-No stored format changed, so both versions read the same store. This pair was
+This describes only the .52 to .51 return. No stored format changed, so both versions read the same store. This pair was
 run in turn on one store of the built Workers, forward, back and forward
 again. A letter begun on one went on from the other, once to each reader, and
 more time given to a letter on .52 held on .51. A hosted return was not tried.
@@ -604,8 +693,8 @@ so it changes none. Do this with the owner:
 
 The [comparison read](docs/agents.md#compare-competing-newsletters) adds
 one optional reporting scope and no migration. From v0.5.41 one call
-takes up to five pairs. For an undo use the adjacent .51 build in
-[recovery](#recovery-for-v0552). It has the same limit. Rediscover it
+takes up to five pairs. For an undo use the adjacent .52 build in
+[recovery](#recovery-for-v0553). It has the same limit. Rediscover it
 after every switch.
 Keep the rer version pinned in `package.json`, the corresponding restore bridge, Base copies and audit
 implementation together. Preserve 0093 before 0127. Follow
@@ -625,7 +714,7 @@ implementation together. Preserve 0093 before 0127. Follow
    Stop, consent, suppressions, erasures, withdrawals and provider facts.
    Never replay an operation or rewind data to undo a read.
 3. Drain that Worker before returning the complete comparison build.
-   Complete [withdrawal and epoch advance](#recovery-for-v0552).
+   Complete [withdrawal and epoch advance](#recovery-for-v0553).
    Verify one serving version, the signed settings and policy heads in
    that order, current native authority, holds, retirements, ledger and
    queue state. Compare the original revision and first attempts with
@@ -658,7 +747,7 @@ lists. `0146_shopify_log_retention.sql` adds one empty column to
 `commerce_channels` and replaces the trigger that watches the Shopify browsing
 log. They change no existing row.
 
-Follow [Recovery for v0.5.52](#recovery-for-v0552) first. Never drop them to
+Follow [Recovery for v0.5.53](#recovery-for-v0553) first. Never drop them to
 undo. Released .48 (`befe8356fc9faed6ce14ff53c10dda2c7f12acfc`) ignores the new
 table, column and indexes. It has every agent tool except `mango.outside.list`,
 `mango.stops.read` and `mango.stops.take`, and refuses every own key.
@@ -731,7 +820,7 @@ Released in v0.5.46 with three migrations. `0140_reader_requests.sql` adds
 customer send. `0142_agent_import_plans.sql` adds the tables of imports an
 agent prepared. They only add and change no existing row.
 
-Follow [Recovery for v0.5.52](#recovery-for-v0552) first. Never drop the
+Follow [Recovery for v0.5.53](#recovery-for-v0553) first. Never drop the
 tables to undo. **Before the switch** do this:
 
 1. Let every running erasure finish on .46. Erase people there, not on .45:
@@ -820,7 +909,7 @@ the same when a restore completes, and can run again without effect. A
 v0.5.43 backup with paid readers was restored into .45 with `rer import`. Its
 paid plans came back to the contacts that exist now.
 
-Follow [Recovery for v0.5.52](#recovery-for-v0552) first. Never drop the
+Follow [Recovery for v0.5.53](#recovery-for-v0553) first. Never drop the
 tables to undo. **Before the switch let every campaign that goes through
 Run Edit Run finish, or cancel it.** Never connect SendGrid or Resend on .44
 while one still waits: .44 does not know who left through Run Edit Run and
@@ -896,7 +985,7 @@ From v0.5.44 a request held for a person waits as long as the company policy
 says, not only as long as the credential that asked. No migration, setting or
 binding changes, and the three approval triggers stay.
 
-Follow [Recovery for v0.5.52](#recovery-for-v0552) first. In local runs of
+Follow [Recovery for v0.5.53](#recovery-for-v0553) first. In local runs of
 both built Workers on one synthetic store this was observed.
 
 - At the update a request already waiting kept its short deadline. Within it
@@ -922,7 +1011,7 @@ existing row. Queued customer messages are ordinary rows in
 `{"action":"confirm-connection"}`. Withdrawing a reason ends its flows for
 good, so it is no part of a return to an earlier Worker.
 
-Follow [Recovery for v0.5.52](#recovery-for-v0552) first. Never drop the
+Follow [Recovery for v0.5.53](#recovery-for-v0553) first. Never drop the
 tables or triggers to undo. Before the switch let due customer messages
 finish, then pause each flow with `mango.flows.pause`. A pause alone does
 not keep a waiting message, because .42 does not read it.
@@ -957,7 +1046,7 @@ the `switchon_*` tables and `switchon_copy_erased`, a trigger that unlinks
 an address when it is deleted. It alters no existing table. Nothing in them is read by approval, scheduling,
 enrolment, consent or dispatch.
 
-Follow [Recovery for v0.5.52](#recovery-for-v0552) first. Never drop the
+Follow [Recovery for v0.5.53](#recovery-for-v0553) first. Never drop the
 tables or the trigger to undo. Signed .41 runs on a store that has them.
 In a local run on one synthetic store it read the audience, segments and
 a draft made on .42, sent that draft once, took a signup and erased a
@@ -980,7 +1069,7 @@ Owner decisions use existing lifecycle audit entries separate from segment
 versions. Review the [manager guide](docs/newsletter-segments.md#hand-one-segment-to-another-agent)
 for withdrawal and reversal of one edit.
 
-Follow [Recovery for v0.5.52](#recovery-for-v0552) first. Pause agents,
+Follow [Recovery for v0.5.53](#recovery-for-v0553) first. Pause agents,
 drain requests and reconcile approvals, reviews, private drafts and receipts.
 Withdraw each handover in Settings and withdraw the delegated Business access.
 Record segment IDs, current revisions and outstanding campaign commitments.
@@ -1106,7 +1195,7 @@ only NULL epochs on its old views. Keep ingress closed if either check fails.
 
 Withdraw affected access again, verify withdrawal and discard selectors.
 Advance the trace epoch on every return to this Worker and after any
-restore, even if isolation held. Do it once, after only the matched .52 Worker
+restore, even if isolation held. Do it once, after only the matched current Worker (for this release, .53)
 serves and before reopening any ingress, signup or held collection.
 Never advance on a fresh target before import.
 
@@ -1206,7 +1295,7 @@ even if the read has no matching history.
 For an isolated undo use only the adjacent signed v0.5.39 Worker
 `37149cccc8e576b3987c3b34546200a022b1d40c`. Retain both matched builds
 and the current private backup. Apply the
-[0.5.52 recovery checks](#recovery-for-v0552). Isolate every ingress
+[0.5.53 recovery checks](#recovery-for-v0553). Isolate every ingress
 and origin, including MCP, native delegation, settings, approvals, retries
 and background activity. Drain workers and reconcile pending activity.
 Withdraw selections and affected Business consents, retire access and
@@ -1219,7 +1308,7 @@ every hosted action.
 
 Drain .39 before returning the matched candidate, manifest, deployment
 spec, documentation and source lock together. After every restore or
-return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0552)
+return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0553)
 before admitting traffic or held collections. Keep current data, erasures,
 restrictions, retirements, receipts, queues, schedules, limits, audit and
 Stop. Never rewind or replay. Verify a single serving version, foreign

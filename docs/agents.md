@@ -1770,10 +1770,12 @@ approval requirement on the Decision Desk.
 
 ## Ask for more time
 
-`still_open.send_by_too_early` in `mango.newsletter.report` means that some
-readers will miss a scheduled issue. Tell the owner in any case. When you
-scheduled that issue yourself with `mango.issues.schedule`, the report also
-gives `ask_for_more_time`. Call `mango.issues.schedule` with
+Read `mango.newsletter.report` with `campaign_id`. If
+`still_open.send_by_too_early` appears, tell the owner `would_miss`.
+Zero means the minute job has stopped while there may still be time.
+If `feasible_send_by` is null, no extension is offered. Give the owner
+`page_url` to check the outcomes. Only when you scheduled that issue
+yourself and the report gives `ask_for_more_time`, call `mango.issues.schedule` with
 `campaigns:send`, exactly those arguments and a fresh `idempotency_key`:
 
 ```json
@@ -1820,8 +1822,8 @@ owner to check Activity and the letter’s schedule. A missing warning alone
 cannot confirm a change. Use the report for current outcomes. Never retry
 an unclear handoff or revive a copy past its deadline.
 
-- Without `ask_for_more_time`, give the owner `page_url`, where they allow the
-  time with one button. That is the way for issues that the owner, another
+- With a proposed time but no `ask_for_more_time`, give the owner `page_url`
+  to decide. That is the way for issues that the owner, another
   agent or `mango.issues.delegate` scheduled.
 - `more_time: false` with `needs_owner_yes` means that company policy wants a
   review for this call. Give the owner `page_url`.
@@ -1837,7 +1839,7 @@ access for the same agent, the exact same tool, arguments and key find the same
 request while it waits, then its one receipt. The yes is decided again under
 the policy in force at that moment, so a policy that now forbids the act stops
 it. Nothing runs after a no, Pause, Business Stop, unpairing, or revocation of
-the asking credential, agent or consent. An issue's yes covers the saved
+the asking credential, agent or consent. An initial scheduling approval covers the saved
 revision and the exact eligible readers shown. If they change while it waits,
 the yes answers `approval_evidence_changed` and you ask again. When the letter
 holds products from the shop, the person sees them at `/agents` as readers would

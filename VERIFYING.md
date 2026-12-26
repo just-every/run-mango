@@ -79,9 +79,83 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Delayed newsletters on 0.5.53
+
+Use invented readers in isolation, a controlled clock and mail captured at
+the network edge. These are release checks to run. Historical runs below
+establish nothing about this pair or hosted delivery.
+
+```sh
+pnpm run source:check
+pnpm run typecheck
+pnpm run build
+pnpm run test:campaign-results agent-schedule.journeys.ts welcome-limits.journeys.ts
+pnpm exec playwright test --config tests/go-live/playwright.config.js delivery.journeys.ts multistep.journeys.ts
+```
+
+1. **Ask and decide.** Hold dispatch on two scheduled issues for the same
+   eight readers. Let two leave and request fresh signups. Check the
+   [agent report](docs/agents.md#ask-for-more-time) and owner page. With
+   the minute job overdue, require eight queued, six in the warning and
+   six of eight on the request. Policy still counts eight for `external`.
+   A different agent cannot ask. While the request waits, confirm a move,
+   leave another pending and bounce the old address of a third mover.
+   Confirm one signup before approval. Approve while the window is open.
+   Require five deadlines moved, one Activity entry and the original
+   approved step time, revision and audience unchanged.
+2. **Check the page at 1440 and 390 pixels.** In **Recipients by outcome**
+   compare each visible deadline and eligibility with the recipient rows
+   (`sendByAt`, `eligibleForMoreTime` in the recipient JSON, absent from CSV)
+   before and after approval. Keep the selected step, outcome and page on
+   refresh. Check the stale results warning on a failed refresh. A queued
+   copy can show its old address until dispatch. Withdraw one more reader
+   before the original deadline. Confirm the second signup after it.
+   Release the queue and lose one provider reply. Require three accepted
+   (confirmed move at the new address, pending at the old, one unchanged),
+   one unknown, four skips and no delivery claim. Restart and collect with
+   the original agent, arguments and key. Require the same five-copy
+   receipt and no repeat send. Opt the uncertain reader out before the
+   next issue. Require only the three remaining readers to get it.
+3. **Decide late.** In a separate issue give readers different deadlines.
+   Let one pass during review. Require only still eligible copies with
+   `now < send_by_at < proposed time` to move. Check the next-letter warning
+   for that group. Exclude the subject test sample and flow mail. Let all
+   remaining deadlines pass or all readers leave. Require a stale owner
+   action and an agent request to fail without a new extension. Distinguish
+   a missed window from a withdrawal even when signup follows expiry.
+   For a separate late approval of an initial schedule, change the
+   eligible audience during review and require a fresh review.
+4. **Check the relay and erasure.** Lose two consecutive company relay
+   replies on a five-reader issue. While the other three wait, erase one,
+   ask for more time and let another leave during review. Require two
+   queued, one in the warning, two unknowns, one deadline moved and no
+   resubmission. Check that recipient reports are blocked during pending
+   erasure and the anonymous row exposes no address, deadline or eligibility
+   afterwards. Separately join two approved contacts during review. Require
+   one handoff at most for the survivor and a merged skip for the duplicate.
+   Compare provider requests with recorded facts even if the rest finished.
+5. **Rehearse the adjacent versions.** Start at released .52
+   (`75878078fcf17909283ba15d7c57ddfd853d3ffe`). Upgrade one populated
+   synthetic installation to .53. Compare future and paused schedules,
+   extension history, old receipts and both migration ledgers through 0146.
+   Verify a withdrawn reader’s new signup cannot release an old approval
+   on .53. Require a stop before undo if a request, schedule, queued copy or
+   uncertain attempt remains. Use a settled case for the [isolated return
+   to .52](OPERATIONS.md#return-to-v0552) and back to .53 on the same
+   current stores, one version at a time. Keep sending off. Compare attempts,
+   restrictions, cancellations, erasures and receipts across each switch.
+   Complete [withdrawal and epoch checks](OPERATIONS.md#undo-and-return)
+   before reopening. Check the minute job and absence of replay on .53.
+6. **Test restore separately.** After erasure completes, take a fresh
+   backup. With public rer 0.2.282 use [only that latest backup](OPERATIONS.md#back-up-and-restore)
+   and matching settings in a fresh isolated target. Never add `--journal`.
+   Compare the immediate same-version re-export before setup and verify
+   removals, opt-outs, stops, schedules and handoffs independently. A
+   missing or uncertain latest backup means stay isolated and get help.
+
 ## Combined read checks on 0.5.52
 
-Use adjacent released .51 (`173999ee6c324cf11493ab1fd47dcf62f533b502`)
+For the historical .52 update only, use adjacent released .51 (`173999ee6c324cf11493ab1fd47dcf62f533b502`)
 for undo. Follow [recovery for v0.5.52](OPERATIONS.md#recovery-for-v0552).
 Historical drills below use other predecessors and some deliberately
 omit invalidation. Keep them separate from this upgrade. Compare both
@@ -401,7 +475,7 @@ and [welcome](OPERATIONS.md#undo-and-return-for-private-welcome-timing)
 isolation procedures together. Block both reads and issuance, drain
 writers and queues, reconcile outstanding transport, withdraw selections,
 discard private selectors and preserve storage. Complete the
-[withdrawal and epoch checks](OPERATIONS.md#recovery-for-v0552) on the
+[withdrawal and epoch checks](OPERATIONS.md#undo-and-return) on the
 matched return build and verify live authority. Never replay work to discover what happened.
 
 The built go-live journey passed newest-first ordering, the metric tie

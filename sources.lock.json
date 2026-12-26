@@ -1032,7 +1032,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "22cc0fdde20870be1754204e41b40777da3792dbcd1cb1fd7a45d29fef5bb5f8",
+      "sha256": "414acae17a280d142e53ad08f04be2059252c491b9388c8de6931397f33b9d51",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1076,11 +1076,11 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "e719db2ea9fe8f10b7c3d7c3511b7f84182ee244cce2b1879d5082eddb6f20ac",
+      "sha256": "7fd2fbc8da90bc07913ebf1001b205ecde6dc9ecbd5f0004b5265976dc15284b",
       "executable": false
     },
     "docs/approval-and-sending.md": {
-      "sha256": "4bd0e93e86e24c99f5ebe417bbee27eb11bbe9f3cbabe0e1513af95252d47d3e",
+      "sha256": "9a6557c58b6fa6d45bbd57f841c38a04df51ac51185d71cd95b85f691cc9d712",
       "executable": false
     },
     "docs/backup-and-export.md": {
@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "8279162070113a0a7a5c1eabd8bd005a143e979234b2345b103abf0c7e7bfbbd",
+      "sha256": "0b618c658494760e86de077b616457b893224186890b19536fe3861903684e49",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -2016,7 +2016,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ea8d5b5858c26f3bdaf2b0f4f2edde333dc5cd957ff4800ad8ae872ffbd89d15",
+      "sha256": "d66fa1086f4bfa7ba4f4f1cef8de0f0df416b3d1d851490255f2b298e99537fa",
       "executable": false
     },
     "playwright.config.js": {
@@ -2108,7 +2108,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "1d447237eaf856beff6a64ce70c0d0db5b469a750be6cc7e40ff3b8441318991",
+      "sha256": "72f7197b2ebbee7470ebf0c1aa78ed385b7cdc3838c4ba2a043445551b9c2771",
       "executable": false
     },
     "RENDERING.md": {
@@ -3056,7 +3056,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "657564f9c3ed097dfc76b7d139b8b716076e9deb1e1670edd8a030573eff112d",
+      "sha256": "f00d71994ab8142e7ba53008f393ca2d26a71f3077a89752d2a6edb462126afe",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -12744,7 +12744,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "0f3afa38642733913b337baa39dba5e2b3343834357d7a633543a1b043c87476",
+      "sha256": "3a236de277ff61733b7a8c1fa6e50bcc439cfe97b469976137657daeecca023a",
       "executable": false
     },
     "vite.config.ts": {
