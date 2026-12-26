@@ -145,7 +145,7 @@ export async function cancellationJourney(page:Page,info:TestInfo) {
       expect(comparison.steps[2]).toMatchObject({complete:false, checked:0, unknown:3, atDispatch:null, recordedAcceptances:0});
       expect(afterDetail.revision).toEqual(approved.revision);
       const expected=beforeReport.rows.map((row:any)=>unsent.some(unsent=>unsent.id===row.recipientStepId)
-        ?{...row,disposition:'skipped',skipReason:'campaign-cancelled',reason:'campaign-cancelled'}:row);
+        ?{...row,disposition:'skipped',skipReason:'campaign-cancelled',reason:'campaign-cancelled',eligibleForMoreTime:null}:row);
       expect(afterReport.rows).toEqual(expected);
       const after=await recipients(site,campaign);
       for(const row of unsent)expect(after.find(item=>item.id===row.id)).toEqual({...row,

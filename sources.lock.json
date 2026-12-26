@@ -11660,7 +11660,7 @@
       "executable": false
     },
     "tests/go-live/cancellation-journey.ts": {
-      "sha256": "05063b445431024bc0ed8dd7211f38b04bc6b69c8d2cb8712995d1b4121b7fdc",
+      "sha256": "e9057e7ac8e87fee45624f3e0159c3fdd231aad2bffc7fef7f60cfcfd8be69e5",
       "executable": false
     },
     "tests/go-live/chosen-catalog-edge.ts": {
