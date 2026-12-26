@@ -1,3 +1,4 @@
+import { emailHandoffOutcome } from './handoff-coverage'
 import { flowMessage } from '../lifecycle/flow-revisions'
 import type { Database } from '@/core/platform/db/client'
 import { assertCampaignReportReadable } from './campaign-recipient-query'
@@ -12,8 +13,7 @@ const query = `
       count(*) FILTER (WHERE outcome='rejected') refused,
       count(*) FILTER (WHERE outcome='unknown') uncertain
     FROM external_cost_facts
-    WHERE campaign_id=?1 AND operation='provider-handoff' AND model_or_channel='email'
-      AND outcome IN ('accepted','rejected','unknown','failed')
+    WHERE campaign_id=?1 AND ${emailHandoffOutcome}
     GROUP BY recipient_step_id
   )
   SELECT v.version, v.approved_at, v.id=c.active_revision_id active, v.subject_test_ends_at IS NOT NULL testing,

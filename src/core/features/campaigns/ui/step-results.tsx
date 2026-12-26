@@ -40,6 +40,9 @@ export function StepResults({steps,results,now,awaitingFirstTick=false,flow}:{st
             {outcome.outageNotices?.map(n=><p key={`${n.state}:${n.code}`}>Operator outage notices: {n.count} {n.state==='handoff-unknown'?'with unconfirmed acceptance; no duplicate notice will be sent':n.state==='pending'?'pending a reachable provider and shared send allowance':n.state==='failed'?'failed':n.state==='outcome-unconfirmed'?'with outcome unconfirmed after the lookup window':n.state}. {n.code?`Provider status: ${n.code}.`:''}</p>)}
             {outcome.expiredQueuedCount > 0 ? <p>Queued records remain unsent: {outcome.expiredQueuedCount}. Their closed windows cannot dispatch them.</p> : null}
             {outcome.inFlightCount > 0 ? <p>{outcome.inFlightCount} queued messages are with the provider and awaiting confirmation. A closed window cannot recall them.</p> : null}
+            {outcome.outcomesComplete === false ? <p role="status">{outcome.outcomeGaps
+              ? <>Incomplete provider handoff records for <strong>{outcome.outcomeGaps}</strong> {outcome.outcomeGaps === 1 ? 'copy' : 'copies'}.</>
+              : 'Mango cannot verify handoff records for the full approved audience.'}</p> : null}
             {outcome.unclearCount > 0 ? <p>{outcome.unclearCount === 1 ? '1 copy has' : `${outcome.unclearCount} copies have`} no clear answer from the mail provider. {outcome.unclearCount === 1 ? 'It' : 'Each'} may or may not have arrived. Mango never sends {outcome.unclearCount === 1 ? 'it' : 'them'} again.</p> : null}
             {outcome.state === 'Sent' ? <p>Handed to the provider. Only the Delivered count confirms delivery.</p> : null}
             {outcome.failures.map(failure => <p key={`${failure.code}:${failure.detail}`}>Failure: {failure.detail} ({failure.code}) · {failure.count}</p>)}

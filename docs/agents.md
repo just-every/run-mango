@@ -2204,6 +2204,14 @@ still spans campaigns. Its filters never change the issue’s scope.
   `look_again_at`. It follows the send time, the sending pace, the next try
   and the send window. When it is null, nothing more is due. `says` also names
   the copies that were never sent because the send-by time came first.
+  - Check `still_open.outcomes_complete` even when nothing is due and
+    `copies_unknown` is zero. `outcome_gaps` counts email copies whose
+    attempt count differs from the number of retained provider results.
+    A recorded unknown counts as a result. Complete coverage also requires
+    every approved copy. Erasure can leave an attempt with no result.
+    If coverage is incomplete, tell the owner a copy may have arrived.
+    Check the original provider's records together. Leave missing facts
+    unknown, keep erased readers anonymous and never resend to find out.
   - `send_by_too_early` appears when the waiting copies cannot all leave before
     their send-by time, counted from now. Mango can have stood still, or the
     mail service takes fewer letters than expected. It gives `copies_waiting`,

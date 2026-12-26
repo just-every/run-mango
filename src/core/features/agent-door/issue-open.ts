@@ -1,4 +1,5 @@
 import type { Platform } from '@/core/shared/platform'
+import { handoffCoverage, type HandoffCoverage } from '../insights/handoff-coverage'
 import { companyMailWait } from '../company-mail/words'
 import { flowMessage } from '../lifecycle/flow-revisions'
 import { scheduledAgent } from '../lifecycle/schedule-authority'
@@ -40,7 +41,7 @@ const timedRow = `${unknownRow} AND r.reconcile_until IS NOT NULL AND COALESCE(r
 /** What each issue still waits for and when to look again, in counts. Welcomes and customer flows never finish, so they are left out. */
 export async function openWork(platform: Platform, revisionIds: string[]) {
   const now = Date.now(), db = platform.database.$client, ids = JSON.stringify(revisionIds)
-  const [steps, pauses] = await db.batch([
+  const [steps, pauses, coverage] = await db.batch([
     db.prepare(`SELECT r.revision_id revision, r.channel,
         count(*) FILTER (WHERE r.transport_disposition='queued') waiting,
         max(MAX(COALESCE(r.next_attempt_at,0),COALESCE(r.scheduled_at,0))) FILTER (WHERE r.transport_disposition='queued') due,
@@ -58,21 +59,25 @@ export async function openWork(platform: Platform, revisionIds: string[]) {
     db.prepare(`SELECT p.revision_id revision, p.channel, p.reason, MAX(p.resume_check_at, COALESCE((SELECT max(o.next_probe_at)
         FROM provider_outages o WHERE p.reason='provider-outage' AND o.channel=p.channel AND o.state='paused'),0)) check_at
       FROM campaign_channel_pauses p WHERE p.resumed_at IS NULL AND p.revision_id IN (SELECT value FROM json_each(?))`).bind(ids),
+    handoffCoverage(db, revisionIds),
   ])
   const { config } = platform
   const policy = await boundPolicy(config.deliveryPolicies?.[config.mailProvider ?? 'resend'], config.mailProviderApiKey)
   const perMinute = Math.min(config.emailHandoffsPerMinute, policy?.providerPerMinute ?? Infinity, policy?.carrierPerMinute ?? Infinity)
   const open = new Map<string, ReturnType<typeof describe>>()
-  for (const id of new Set((steps.results as Step[]).map(row => row.revision))) {
+  const evidence = coverage.results as HandoffCoverage[]
+  const revisions = new Set((steps.results as Step[]).map(row => row.revision))
+  for (const row of evidence) revisions.add(row.revision_id)
+  for (const id of revisions) {
     const rows = (steps.results as Step[]).filter(row => row.revision === id)
     const holds = (pauses.results as Pause[]).filter(row => row.revision === id)
     const agent = rows.some(row => row.channel === 'email' && row.waiting) ? await scheduledAgent(platform, id) : null
-    open.set(id, describe(rows, holds, Boolean(agent && !agent.allowed), perMinute, now))
+    open.set(id, describe(rows, holds, evidence.filter(row => row.revision_id === id), Boolean(agent && !agent.allowed), perMinute, now))
   }
   return open
 }
 
-function describe(steps: Step[], pauses: Pause[], unauthorised: boolean, perMinute: number, now: number) {
+function describe(steps: Step[], pauses: Pause[], evidence: HandoffCoverage[], unauthorised: boolean, perMinute: number, now: number) {
   const email = steps.filter(row => row.channel === 'email')
   const sum = (rows: Step[], key: 'waiting' | 'leaving' | 'unknown' | 'timed' | 'silent' | 'reapproval' | 'unverified' | 'expired') => rows.reduce((total, row) => total + row[key], 0)
   const waiting = sum(email, 'waiting'), leaving = sum(email, 'leaving'), unknown = sum(email, 'unknown')
@@ -108,6 +113,8 @@ function describe(steps: Step[], pauses: Pause[], unauthorised: boolean, perMinu
   if (waiting && person) says.push(`Nothing moves until a person acts. Look again once they have, or at look_again_at, when the send window has closed and waiting copies end unsent.`)
   if (leaving) says.push(`${copies(leaving)} ${leaving === 1 ? 'is' : 'are'} being handed to the mail provider now.`)
   if (texts) says.push(`${texts} text ${texts === 1 ? 'message is' : 'messages are'} still open. This report counts email.`)
+  const outcome_gaps = evidence.reduce((total, row) => total + row.outcome_gaps, 0)
+  const outcomes_complete = !outcome_gaps && evidence.every(row => row.intact)
   if (unknown) {
     if (restFinished) says.push('The issue is otherwise finished.')
     says.push(`The answer for ${copies(unknown)} was lost or unclear. ${unknown === 1 ? 'It' : 'Each'} may have arrived, and Mango never sends ${unknown === 1 ? 'it' : 'them'} again.`)
@@ -115,11 +122,21 @@ function describe(steps: Step[], pauses: Pause[], unauthorised: boolean, perMinu
       : change === 'no' ? 'No later answer can come, so this stays unknown.'
       : change === 'when_mail_account_is_restored' ? 'Mango can only ask the mail account that took it, and that account is no longer connected.'
       : 'Only a late report from the mail provider can still settle this, and it has no date.')
-    if (restFinished && look === null) says.push('No further reading is needed.')
+    if (restFinished && look === null && outcomes_complete) says.push('No further reading is needed.')
   }
-  if (restFinished && !unknown) says.push('Nothing more to wait for. Every copy has a recorded outcome.')
+  if (!outcomes_complete) {
+    if (restFinished && !unknown) says.push('Nothing more is queued.')
+    says.push(outcome_gaps ? `Provider handoff records are incomplete for ${copies(outcome_gaps)}.` : 'The full set of handoff records cannot be verified.')
+    if (leaving) says.push('Check again after the current handoffs finish.')
+    says.push('A copy may have arrived. Reconcile any gaps with the owner and the original mail provider. Do not resend.')
+  } else if (restFinished && !unknown) {
+    says.push('Nothing more to wait for.')
+    if (evidence.length) says.push(evidence.some(row => row.attempts)
+      ? 'Every counted email attempt has a recorded outcome.' : 'No email handoff attempt was recorded.')
+  }
   return {
     copies_waiting: waiting, copies_leaving: leaving, copies_unknown: unknown, ...(texts ? { text_messages_open: texts } : {}),
+    ...(evidence.length ? { outcome_gaps, outcomes_complete } : {}),
     rest_finished: restFinished, unknown_can_change: change, unknown_settles_by: iso(settles),
     waiting_on: [...reasons].map(code => ({ code, says: waitWords(code) })),
     look_again_at: iso(look), says: says.join(' '),

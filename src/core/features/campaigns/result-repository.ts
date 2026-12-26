@@ -1,4 +1,5 @@
 import type { Database } from '@/core/platform/db/client';
+import { handoffCoverage, type HandoffCoverage } from '../insights/handoff-coverage';
 import { stepResultState, type CampaignResults, type DispositionCount } from './result-model';
 
 import type { SubjectTestResult } from './subject-test';
@@ -11,7 +12,7 @@ export function createCampaignResultRepository(database: Database) {
   return {
     async results(campaignId: string, revisionId: string, campaignState: string, now = new Date()): Promise<CampaignResults> {
       // Every query is fenced by campaign AND active revision; older approvals never contribute.
-      const [steps, buckets, facts, failures,pauses,notices] = await Promise.all([
+      const [steps, buckets, facts, failures,pauses,notices,coverage] = await Promise.all([
         client.prepare(`SELECT s.id, s.channel,COALESCE(s.dispatch_until,s.send_by_at) AS send_by_at, d.started_at, d.completed_at,d.estimated_completion_at,d.subject_test_result_json
           FROM campaign_steps s JOIN campaigns c ON c.active_revision_id = s.revision_id
           LEFT JOIN step_dispatches d ON d.step_id = s.id AND d.revision_id = s.revision_id
@@ -46,12 +47,15 @@ export function createCampaignResultRepository(database: Database) {
             AND (o.recovered_at IS NULL OR p.paused_at<=o.recovered_at))
           GROUP BY o.channel,n.state,n.last_error`).bind(campaignId,revisionId)
           .all<{channel:string;state:string;code:string|null;count:number}>(),
+        handoffCoverage(client, [revisionId]).all<HandoffCoverage>(),
       ]);
       const projected = steps.results.map(step => {
         const counts = buckets.results.filter(row => row.step_id === step.id).map(({disposition, reason, count}) => ({disposition, reason, count}));
         const fact = facts.results.find(row => row.step_id === step.id);
+        const evidence = coverage.results.find(row => row.step_id === step.id);
         const channelPauses=pauses.results.filter(p=>p.channel===step.channel);
         return { stepId: step.id,
+          ...(evidence ? { outcomeGaps: evidence.outcome_gaps, outcomesComplete: Boolean(evidence.intact) && !evidence.outcome_gaps } : {}),
           ...(step.subject_test_result_json ? {subjectTestResult: JSON.parse(step.subject_test_result_json) as SubjectTestResult} : {}),
           outageNotices:notices.results.filter(n=>n.channel===step.channel).map(({state,code,count})=>({state,code,count})),
           estimatedCompletionAt:!fact?.pending||channelPauses.some(p=>p.resumed_at===null)||step.estimated_completion_at==null?null:new Date(step.estimated_completion_at).toISOString(),

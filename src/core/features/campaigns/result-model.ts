@@ -18,6 +18,9 @@ export type StepResult = {
   inFlightCount: number;
   /** Copies whose answer was lost. Nothing more is sent to these readers. */
   unclearCount: number;
+  /** Email handoff records can be incomplete even after every copy leaves the queue. */
+  outcomeGaps?: number;
+  outcomesComplete?: boolean;
   complainedCount: number;
   suppressedCount: number;
 };
@@ -51,6 +54,7 @@ export function stepResultState(input: {
   if (count('failed')) return 'Failed';
   if (input.startedAt === null && input.sendByAt <= input.now) return 'Missed';
   if (cancelled) return 'Cancelled';
-  if (input.startedAt !== null) return 'Completed';
+  // Erasure can close every copy before dispatch starts.
+  if (input.startedAt !== null || (input.counts.length && input.counts.every(row => row.disposition === 'skipped'))) return 'Completed';
   return 'Scheduled';
 }

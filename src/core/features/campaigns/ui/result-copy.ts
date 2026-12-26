@@ -29,7 +29,17 @@ export function overallResult(results:CampaignResults, steps:Step[], late:Set<st
   const sent = results.steps.filter(step => step.state === 'Sent').length;
   // A step with unclear copies has nothing left to send, so it is not counted among those still to come.
   const finished = sent + results.steps.filter(step => step.state === 'Unclear').length;
-  const parts = [finished > sent ? `${finished} of ${results.steps.length} steps finished sending.` : `${sent} of ${results.steps.length} steps sent.`];
+  // Cancellation stops remaining work. It can coexist with confirmed deliveries.
+  const incomplete = results.steps.some(step => step.outcomesComplete === false);
+  const cancelledWithHandoffs = results.steps.some(step => step.state === 'Cancelled' &&
+    step.counts.some(row => ['handed-off', 'accepted', 'delivered', 'bounced', 'handoff-unknown'].includes(row.disposition)));
+  const parts: string[] = [];
+  if (incomplete || cancelledWithHandoffs) {
+    const delivered = results.steps.flatMap(step => step.counts).filter(row => row.disposition === 'delivered')
+      .reduce((total, row) => total + row.count, 0);
+    if (delivered) parts.push(`${delivered} confirmed ${delivered === 1 ? 'delivery' : 'deliveries'}.`);
+    if (incomplete) parts.push('Provider handoff records are incomplete. Messages may have arrived. Check the original provider’s records before any correction. Do not resend.');
+  } else parts.push(finished > sent ? `${finished} of ${results.steps.length} steps finished sending.` : `${sent} of ${results.steps.length} steps sent.`);
   for (const outcome of results.steps) {
     const step = steps.find(step => step.id === outcome.stepId);
     if (!step) continue;
@@ -39,7 +49,9 @@ export function overallResult(results:CampaignResults, steps:Step[], late:Set<st
     } else {
       const expired = outcome.expiredQueuedCount + outcome.counts.filter(row => row.disposition === 'skipped' && lateReasons.includes(row.reason ?? '')).reduce((sum,row) => sum + row.count,0);
       if (expired) parts.push(`Step ${step.sequence} left ${expired} ${expired === 1 ? 'message' : 'messages'} unsent when its send window closed (${formatDate(step.dispatchUntil ?? step.sendByAt)}).`);
-      if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Unclear' ? `has finished sending, with ${outcome.unclearCount} unclear` : outcome.state === 'Completed' ? 'completed without a provider handoff' : goesOnByItself(outcome) ? stopped ? 'waits. Mango has stopped looking for letters to send, so it may not go on by itself' : `waits for the sending limit and goes on by itself${late.has(step.id) ? ', but not everybody can get it in time' : '. You need not do anything'}` : `is ${outcome.state.toLowerCase()}`}.`);
+      if (outcome.state === 'Completed') {
+        parts.push(`Step ${step.sequence} ${outcome.outcomesComplete === false ? 'has finished' : 'completed without a recorded provider handoff'}.`);
+      } else if (outcome.state !== 'Sent') parts.push(`Step ${step.sequence} ${outcome.state === 'Scheduled' ? 'is scheduled' : outcome.state === 'Sending' ? 'is sending or awaiting confirmation' : outcome.state === 'Unclear' ? `has finished sending, with ${outcome.unclearCount} unclear` : goesOnByItself(outcome) ? stopped ? 'waits. Mango has stopped looking for letters to send, so it may not go on by itself' : `waits for the sending limit and goes on by itself${late.has(step.id) ? ', but not everybody can get it in time' : '. You need not do anything'}` : `is ${outcome.state.toLowerCase()}`}.`);
     }
   }
   return parts.join(' ');

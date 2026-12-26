@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test'
+import { openPage } from '../support/navigation'
+import { ownerBrowser } from './welcome'
 import { commit, error, fresh, newsletter, schedule, sendTime, independentSteps } from './agent-newsletter'
 
 test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, eligibility, acceptance and erasure', async () => {
@@ -80,7 +82,7 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
     // Counts say why. What concerns a reader shares one reason, and no address appears.
     const why = await report(campaign_id)
     expect(why.results).toMatchObject({ failure_reasons: [{ code: 'provider_refused', count: 1 }], skip_reasons: [{ code: 'reader_left_out', count: 2 }] })
-    expect(why.still_open).toMatchObject({ copies_waiting: 0, copies_unknown: 0, rest_finished: true, look_again_at: null })
+    expect(why.still_open).toMatchObject({ outcome_gaps: 0, outcomes_complete: true, copies_waiting: 0, copies_unknown: 0, rest_finished: true, look_again_at: null })
     expect(JSON.stringify(why)).not.toContain('@example.test')
     const counts = await evidence(current)
     expect(counts).toMatchObject({ campaignId: campaign_id, revisionId: revision_id, atApproval: 4,
@@ -104,7 +106,7 @@ test('[SURFACE-005][AUD-007][SEND-006] follow the same proposal through policy, 
     expect(await evidence(current)).toEqual(counts)
     expect(await comparison()).toEqual(counts)
     expect(await frozen()).toMatchObject({ ...observed, outcome_gaps: 1 })
-    expect((await report(campaign_id)).results).toMatchObject(totals)
+    expect(await report(campaign_id)).toMatchObject({ results: totals, still_open: { outcome_gaps: 1, outcomes_complete: false } })
     expect((await send(args)).result.structuredContent).toEqual(receipt)
     expect(site.edge.behavior.attempts.slice(attempts).map(row => row.to).sort()).toEqual(readers.slice(3))
     expect(site.marketing().map(row => row.to)).toEqual([readers[3]])
@@ -199,7 +201,7 @@ test('[CAMP-005][OPER-005] pausing agents holds their schedule without changing 
   })
 })
 
-test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and restart until signed provider facts arrive', async () => {
+test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and restart until signed provider facts arrive', async ({ page }) => {
   await newsletter(['lost@example.test'], async site => {
     const draft = await site.draft()
     const args = commit(draft)
@@ -222,7 +224,7 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
     })
     // One lost answer is all that is left, so the agent stops reading.
     const open = async () => (await site.report(draft.campaign_id)).still_open
-    const lost = { copies_waiting: 0, copies_leaving: 0, copies_unknown: 1, rest_finished: true, waiting_on: [] }
+    const lost = { outcome_gaps: 0, outcomes_complete: true, copies_waiting: 0, copies_leaving: 0, copies_unknown: 1, rest_finished: true, waiting_on: [] }
     expect(await open()).toMatchObject({ ...lost, unknown_can_change: 'only_on_provider_report', unknown_settles_by: null, look_again_at: null,
       says: expect.stringMatching(/otherwise finished\..*never sends it again\..*No further reading is needed\.$/) })
     // A provider that can be asked again gives the wait an end.
@@ -249,6 +251,72 @@ test('[SEND-008][RESULT-001] an uncertain handoff survives cancellation and rest
       handoff_unknown: 0, skipped: 0, failed: 0, accepted: 1, delivered: 1,
     } })
     expect(site.edge.behavior.attempts.length - before).toBe(1)
+  })
+
+  // Erasure ends both waits. Only one of the two copies reached the edge.
+  const email = 'removed@example.test'
+  await newsletter([email], async site => {
+    const { contacts } = await site.api('/api/contacts/search?address=' + encodeURIComponent(email))
+    const future = await site.draft({ send_at: sendTime(Date.now() + 86400000).slice(0, 10) + 'T10:00' })
+    const before = site.edge.behavior.attempts.length
+    expect((await site.send(commit(future))).result.structuredContent.scheduled).toBe(true)
+    const lost = await site.draft()
+    site.edge.loseResponseFor(email)
+    expect((await site.send(commit(lost))).result.structuredContent.scheduled).toBe(true)
+    await site.tick()
+    await expect.poll(async () => (await site.report(lost.campaign_id)).still_open, { timeout: 30000 })
+      .toMatchObject({ copies_unknown: 1, copies_leaving: 0 })
+    await site.api('/api/campaigns/' + lost.campaign_id + '/cancel', 'POST', {})
+    let { receipt } = await site.api('/api/contacts/' + contacts[0].id, 'DELETE')
+    while (receipt.state === 'pending') receipt = (await site.api('/api/audience/erasures/' + receipt.reference + '/resume', 'POST')).receipt
+    expect(receipt.state).toBe('complete')
+    await site.reopen()
+    await site.tick()
+
+    const revisions = [future, lost].map(({ campaign_id, revision_id }) => ({ campaign_id, revision_id }))
+    const successor = await site.delegate('reports:read', { separateAgent: true })
+    expect((await successor('mango.issues.compare', { revisions })).status).toBe(403)
+    const read = async args => (await successor('mango.newsletter.report', args)).result.structuredContent
+    const recent = await read({})
+    const comparison = await site.tool('mango.issues.compare', { revisions }, 'reports:comparison')
+    await ownerBrowser(page, site)
+    for (const [index, { campaign_id, revision_id }] of revisions.entries()) {
+      const attempts = campaign_id === lost.campaign_id ? 1 : 0
+      const detail = await read({ campaign_id })
+      const issue = detail.issues[0]
+      const listed = recent.issues.find(row => row.campaign_id === campaign_id)
+      const owner = await site.owner(campaign_id)
+      const recipients = await site.api('/api/campaigns/' + campaign_id + '/recipients?revisionId=' + revision_id)
+      expect(recipients.rows).toMatchObject([{ identityAvailable: false, contactId: null, destination: null, displayName: null }])
+      await openPage(page, site.origin + '/app/campaigns/' + campaign_id + '/scheduled')
+      await page.waitForLoadState('networkidle')
+      const summary = page.locator('.overall-result')
+      await expect(summary).toBeVisible()
+      expect(detail.revision_history.rows).toMatchObject([{ revision_id, attempts, attempted: attempts }])
+      expect(issue.results).toMatchObject({ revision_id, handoff_unknown: 0, accepted: 0, delivered: 0, skipped: 1 })
+      expect(issue.results).not.toHaveProperty('uncertain_readers_url')
+      expect(issue.results).not.toHaveProperty('unsent_readers_url')
+      const coverage = { outcome_gaps: attempts, outcomes_complete: !attempts }
+      expect(comparison.revisions[index].total).toMatchObject({ ...coverage, attempts, recorded_outcomes: 0 })
+      for (const row of [issue, listed]) expect(row.still_open).toMatchObject({ ...coverage,
+        copies_waiting: 0, copies_leaving: 0, copies_unknown: 0, rest_finished: true, look_again_at: null, unknown_can_change: null })
+      expect(owner.results.steps[0]).toMatchObject({ outcomeGaps: attempts, outcomesComplete: !attempts, unclearCount: 0 })
+      const warning = page.locator('.step-result__notes').getByRole('status')
+      if (attempts) {
+        await expect(warning).toBeVisible()
+        await expect(warning.locator('strong')).toHaveText(String(attempts))
+        await expect(summary).not.toContainText(/\b0\b.*\bsent\b/i)
+      } else {
+        await expect(warning).toHaveCount(0)
+        expect(owner.results.steps[0].state).toBe('Completed')
+      }
+      const shown = await page.locator('main').innerText()
+      const data = JSON.stringify([recent, detail, recipients, shown])
+      expect([email, contacts[0].id, receipt.reference, site.marketing()[0].messageId].some(value => data.includes(value))).toBe(false)
+    }
+    await page.close()
+    expect(site.edge.behavior.attempts.length - before).toBe(1)
+    expect(site.marketing()).toHaveLength(1)
   })
 })
 
@@ -290,7 +358,7 @@ test('[CAMP-009][SEND-008] a rate rejection after cancellation settles without a
   })
 })
 
-test('[CAMP-009][SEND-006] cancellation after refusal separates opt-out, uncertain acceptance and late events', async () => {
+test('[CAMP-009][SEND-006] cancellation after refusal separates opt-out, uncertain acceptance and late events', async ({ page }) => {
   const readers = ['left', 'paced', 'limited', 'accepted', 'missing', 'lost'].map(name => name + '@example.test')
   await newsletter(readers, async site => {
     const { edge, queues } = site
@@ -337,6 +405,21 @@ test('[CAMP-009][SEND-006] cancellation after refusal separates opt-out, uncerta
     expect(await results()).toMatchObject({ ...stopped, handoff_unknown: 0, accepted: 3, accepted_recipients: 3,
       accepted_handoff_unknown: 0, unresolved: 2, delivered: 1, delivered_without_recorded_acceptance: 0 })
     expect(await step()).toMatchObject({ ...checks, pending: 0, recordedAcceptances: 3 })
+    await site.reopen()
+    const successor = await site.delegate('reports:read', { separateAgent: true })
+    const report = (await successor('mango.newsletter.report', { campaign_id })).result.structuredContent
+    expect(report.issues[0]).toMatchObject({ state: 'cancelled', results: { ...stopped, delivered: 1 } })
+    await ownerBrowser(page, site)
+    await openPage(page, site.origin + '/app/campaigns/' + campaign_id + '/scheduled')
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('[data-disposition="delivered"] dd')).toHaveText('1')
+    const summary = page.locator('.overall-result')
+    await expect(summary).toContainText(/\b1\b.*deliver/i)
+    await expect(summary).not.toContainText(/\b0\b.*\bsent\b/i)
+    await expect(page.locator('.step-result__notes').getByRole('status')).toHaveCount(0)
+    await page.close()
+    expect(site.marketing()).toHaveLength(3)
+    expect(report.issues[0].still_open).toMatchObject({ outcome_gaps: 0, outcomes_complete: true, copies_unknown: 0 })
     expect(edge.behavior.attempts.slice(before).map(a => a.to).sort()).toEqual(readers.slice(1).sort())
   })
 })
