@@ -36,8 +36,9 @@ export const walk0 = async ({page}, info) => {
     const firstAt = new Date(clock.now + 3600000), secondAt = new Date(firstAt.getTime() + 25 * 3600000);
     const thirdAt = new Date(secondAt.getTime() + 25 * 3600000);
     commerce.seed([...emails, newcomer], new Date(clock.now - 30 * 86400000).toISOString());
+    const sources = ['product', 'order', 'refund'];
     const refresh = async () => {
-      for (const source of ['product', 'order', 'refund']) await syncSource(site, cookie, source);
+      for (const source of sources) await syncSource(site, cookie, source);
     };
     await refresh();
     const campaign = await draftCampaign(site, cookie, 'Three garden updates', emails, firstAt);
@@ -62,12 +63,22 @@ export const walk0 = async ({page}, info) => {
     expect(await site.rows(`SELECT destination,COUNT(*) n FROM recipient_steps WHERE revision_id='${campaign.revisionId}' GROUP BY destination ORDER BY destination`))
       .toEqual([...emails].sort().map(destination => ({destination, n: 3})));
     const settle = async (stepId: string) => {
+      const start = (await site.control('/_golive/emissions')).length;
       await expect.poll(async () => {
         await site.control('/_golive/cron');
         const [pending] = await site.rows(`SELECT COUNT(*) n FROM recipient_steps WHERE step_id='${stepId}' AND transport_disposition IN ('queued','handoff-unknown')`);
         if (pending.n) await site.control('/_golive/clock', {advanceMs: 60000});
         return pending.n;
       }, {timeout: 60000}).toBe(0);
+      // Cron queues source syncs after dispatch. Wait for those exact runs before
+      // advancing the clock, even if a consumer hasn't created its run yet.
+      const emissions = (await site.control('/_golive/emissions')).slice(start);
+      const scheduled = emissions.filter(({command}) => command.kind === 'source.sync' && sources.includes(command.payload.sourceType))
+        .map(({command}) => command.payload.runId ?? command.idempotencyKey);
+      await expect.poll(async () => {
+        const {syncRuns} = await json(await site.call('/api/store', {cookie}), 200);
+        return scheduled.filter(id => !syncRuns.some(run => run.id === id && run.state === 'completed'));
+      }, {timeout: 60000}).toEqual([]);
     };
     await site.control('/_golive/clock', {advanceMs: firstAt.getTime() - clock.now + 1});
     await refresh();
