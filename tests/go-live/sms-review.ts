@@ -1,6 +1,6 @@
 import {confirmSmsReply} from './sms-confirm-reply';
 import { expect, type Page, type TestInfo } from '@playwright/test';
-import { json, rule, availableTransport, consent, type Installation } from './harness';
+import { json, rule, consent, type Installation } from './harness';
 import { smsDisclosure, smsProgramme, smsSender } from './sms-bindings';
 import { openPage } from '../support/navigation';
 import type { providerEdge } from './edge';
@@ -8,9 +8,12 @@ import type { providerEdge } from './edge';
 /** MSG-005: review renders each SMS example with the programme identity, STOP text, frequency and exact segment count. */
 export async function smsReviewJourney(site: Installation, edge: Awaited<ReturnType<typeof providerEdge>>, owner: string, page: Page, info: TestInfo, now: number) {
   const policy = smsProgramme(), disclosure = JSON.parse(smsDisclosure());
-  await availableTransport(site);
-  // Marketing texts follow the programme's quiet hours; review runs at Brisbane noon whatever the real hour.
+  // Record the earlier holder before jumping to noon. Cron can then send a due campaign,
+  // which would share this confirmation's email slot while the clock is held.
   const before = await site.control('/_golive/clock');
+  await json(await site.call('/api/contacts/consent', {method:'POST', cookie:owner, body:{...consent,
+    contact:{email:'earlier-holder@example.test', phone:'+61433333333', displayName:'Earlier holder'}, occurredAt:new Date(before.now).toISOString()}}), 201);
+  // Marketing texts follow the programme's quiet hours; review runs at Brisbane noon whatever the real hour.
   const clock = await site.control('/_golive/clock', {advanceMs:(43_200_000 - ((before.now + 36_000_000) % 86_400_000) + 86_400_000) % 86_400_000, hold:true});
   now = clock.now;
   await json(await site.call('/api/contacts/consent', {method:'POST', cookie:owner, body:{
@@ -58,10 +61,7 @@ export async function smsReviewJourney(site: Installation, edge: Awaited<ReturnT
   const captured = () => site.rows("SELECT e.destination,r.status FROM consent_evidence e JOIN audience_signup_requests r ON r.id=e.id WHERE e.capture_method='hosted-sms-signup'");
   await expect.poll(captured, {timeout:20000}).toEqual([{destination:'+61422222222', status:'sent'}]);
   expect(await site.rows("SELECT key FROM oa_limits WHERE key GLOB 'signup-answered:*'")).toEqual([]);
-  // The store knew this number under a name. Whoever joins by text from it never gave one.
-  await json(await site.call('/api/contacts/consent', {method:'POST', cookie:owner, body:{...consent,
-    contact:{email:'earlier-holder@example.test', phone:'+61433333333', displayName:'Earlier holder'}, occurredAt:new Date(clock.now).toISOString()}}), 201);
-  // They join a minute later. The held clock would also keep the carrier's pause between two texts from passing.
+  // A minute later the new holder joins without giving a name. The carrier's pause has elapsed too.
   await site.control('/_golive/clock', {advanceMs:60_000, hold:true});
   const texts = edge.sms.sends.length, form = await json(await site.call('/subscribe/info'), 200);
   expect((await site.call('/subscribe/sms', {method:'POST', headers:{'CF-Connecting-IP':'192.0.2.61'}, body:{phone:'+61433333333', consent:true,
