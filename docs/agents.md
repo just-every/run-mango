@@ -224,7 +224,7 @@ delegated path for an eligible issue.
 | `mango.setup.status` | `setup:read` | Read only | standard | MGMT-001 |
 | `mango.settings.time_zone` | `settings:write` | Changes the newsletter time zone, moves no letter | standard | MGMT-001, CAMP-006, SURFACE-002 |
 | `mango.settings.signup_form` | `settings:write` | Allows a website to show the sign-up form and sets how often it says you write | live | FORM-001, SURFACE-002, SURFACE-006 |
-| `mango.newsletter.report` | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
+| [`mango.newsletter.report`](#check-a-scheduled-issue) | `reports:read` | Read only | standard | CONT-002, RESULT-001, REPORT-002, SURFACE-007 |
 | `mango.audiences.list` | `campaigns:read` | Read only | standard | CAMP-002, SEG-001 |
 | `mango.segments.preview` | `segments:read` | Inspect a managed segment or count a proposal | standard | SEG-001, SEG-002, AUD-002 |
 | `mango.segments.manage` | `segments:write` | Create, edit, retire or reverse a managed segment | standard | SEG-001, SEG-002, SURFACE-002 |
@@ -2171,9 +2171,62 @@ reader total for such revisions. Never reconstruct the missing link.
 
 ## Check a scheduled issue
 
-Call `mango.newsletter.report` with `{"campaign_id":"<saved campaign ID>"}`
-using `reports:read`. Match `issues[0].results.revision_id` to the approved
-revision. Its `signup_cohort` gives the saved source, list, confirmation
+Use `mango.newsletter.report` with existing `reports:read` access. This is
+a read. Never repeat a schedule to find out what happened.
+
+1. **Find the campaign.** If you lack its ID, start with `{}`. Follow
+   `next_offset` as `offset` until null. The list can move and names can
+   repeat. The newest row may be a draft. On the owner's
+   [campaign page](./delivery-reports.md#pick-up-an-interrupted-issue),
+   the address ends in `/app/campaigns/<campaign ID>`. **Saved revision**
+   is the version number within that campaign.
+2. **Match the revision.** Call `{"campaign_id":"<saved campaign ID>"}`.
+   Match `issues[0].campaign_id` and `issues[0].results.revision_id` to the approval.
+   In `revision_history.rows`, `version` connects the number to its `revision_id`.
+   If the active revision changed or results are missing, [find the original
+   in revision history](#check-an-older-send-without-contacting-anyone).
+   Keep the active issue's state and `still_open` with that revision alone.
+   If you cannot match both IDs, leave the outcome unknown and ask the owner.
+3. **Check the read.** List, queue, results and history can observe different
+   moments. If the same counts disagree, read that campaign again now and
+   match the revision again. Never combine the readings. Take a persistent
+   discrepancy to the owner.
+
+### Leave a handover
+
+Save both IDs, when you read them, the current `state`, the confirmed
+`delivered` count, any uncertainty and the next check. **Keep a
+`dispatching` issue open**, even with an empty queue. `rest_finished`
+only says no copies are waiting or leaving and no text messages remain
+open. A completed or cancelled issue can still need an evidence check.
+
+Read `still_open.look_again_at`. If it gives a time, revisit this revision
+then. **Null ends timed polling only.** Later evidence can change the
+report. Check `unknown_can_change` for the copies in `copies_unknown`.
+
+| Value | Next observation |
+| --- | --- |
+| `until_unknown_settles_by` | Mango looks for evidence until `unknown_settles_by`. Use `look_again_at` for your next read. Check for an unconfirmed failure after expiry. |
+| `only_on_provider_report` | There is no deadline. Read again on matching provider evidence, such as a late signed delivery event. |
+| `when_mail_account_is_restored` | Leave the connection to the owner. Read again if they confirm the original account is back or new evidence arrives. |
+| `no` | Expect no later answer to that lost relay reply. Stop checking for that reply and report it as unknown. |
+| `null` | No open unknown copy is counted. Still check delivery, failure reasons and handoff coverage below. |
+
+At the next visit, match both IDs again and replace the earlier reading
+with the new one. Close a completed issue's review once the results agree
+and any uncertainty or gaps have been reviewed with the owner. Record
+anything still unknown. Never mark an active issue complete yourself.
+
+For example, a report can show three copies, two confirmed deliveries
+and one unclear handoff. A later read of the same revision can show three
+deliveries and only two recorded acceptances. Report three deliveries.
+The third delivery can precede its acceptance record. If the issue now
+says `completed` and the evidence is complete, close this check. A
+changed count alone never calls for another send.
+
+### Read the counts
+
+The revision's `signup_cohort` gives the saved source, list, confirmation
 method and half-open UTC window. A null value means Mango could not verify
 a saved cohort selection. The report’s separate `signup_cohorts` section
 still spans campaigns. Its filters never change the issue’s scope.
@@ -2190,29 +2243,38 @@ still spans campaigns. Its filters never change the issue’s scope.
   appears when messages passed their send-by time and were never sent,
   also when the campaign reads `completed`. Tell the owner, and give them
   `unsent_readers_url`, the page that names those readers to signed-in staff.
-  You get no addresses. `failed` counts failures.
+  You get no addresses.
 - `failure_reasons` and `skip_reasons` say why, as `code`, `count` and
   `says`. Their counts add up to `failed` and `skipped`. The words are
   Mango's own, never the provider's text. Everything about a reader, such as
   a stop, a pause or a recent other issue, counts as `reader_left_out`.
   `mango.issues.eligibility` tells some of these apart, in counts, with its
   own scope. `other` and `not_recorded` stay unknown.
-- `still_open` on each scheduled or sent issue says what is left, so you need not poll.
-  `copies_waiting`, `copies_leaving` and `copies_unknown` count open
-  copies. `rest_finished` is true when nothing waits or leaves any more.
-  `waiting_on` names what holds the waiting copies. Read again at
-  `look_again_at`. It follows the send time, the sending pace, the next try
-  and the send window. When it is null, stop polling. A lost reply can
-  still leave the outcome open even with complete records. `says` also names
-  the copies that were never sent because the send-by time came first.
+  - Two failures might include one `provider_refused` and one
+    `outcome_unconfirmed`. The latter also appears in
+    `results.outcome_unconfirmed`. That is still two failures, with one
+    recorded refusal. Expiry ended the lookup. The other copy may have
+    arrived, even with zero `copies_unknown`. Tell the owner, give them
+    `uncertain_readers_url` when present and revisit on matching evidence.
+    Do not resend.
+- `still_open.copies_waiting` counts queued email copies.
+  `copies_leaving` and `copies_unknown` split `handoff_unknown` into
+  handoffs in progress and unclear replies. `waiting_on` names any holds.
+  `look_again_at` can reflect pace, a hold, an active handoff, a lookup or
+  the send window. `says` also names copies that missed their deadline.
   - Check `still_open.outcomes_complete` even when nothing is due and
     `copies_unknown` is zero. `outcome_gaps` counts email copies whose
     attempt count differs from the number of retained provider results.
     A recorded unknown counts as a result. Complete coverage also requires
-    every approved copy. Erasure can leave an attempt with no result.
-    If coverage is incomplete, tell the owner a copy may have arrived.
-    Check the original provider's records together. Leave missing facts
-    unknown, keep erased readers anonymous and never resend to find out.
+    every approved copy. Older approvals can lack that evidence even with
+    zero gaps. If the field is absent, leave coverage unknown.
+    Erasure can leave an attempt with no result. Keep confirmed
+    deliveries even when handoff evidence is missing. A gap adds no
+    recipients or failures.
+    If coverage is incomplete, check the original provider's records
+    with the owner. Where delivery is uncertain, the copy may have arrived.
+    Leave missing facts unknown, keep erased readers anonymous and never
+    resend to find out.
   - `send_by_too_early` appears when the waiting copies cannot all leave before
     their send-by time, counted from now. Mango can have stood still, or the
     mail service takes fewer letters than expected. It gives `copies_waiting`,
@@ -2226,22 +2288,9 @@ still spans campaigns. Its filters never change the issue’s scope.
     stands still, also while there is still time for everybody. An issue that
     has begun can go on by itself for a while. Others may not start. Tell the
     owner then, and whoever put Mango online.
-  - An issue can stay `dispatching` because the answer for one copy was lost.
-    If that is all that remains, `rest_finished` is true. Mango never sends
-    that copy again.
   - For `copies_unknown`, tell the owner how many outcomes remain unknown.
-    Never count them as deliveries or refusals. Do not resend.
-    `unknown_can_change` tells you when to revisit the same issue.
-    - `until_unknown_settles_by` means Mango looks for evidence until
-      `unknown_settles_by`, then records any unresolved outcome as
-      unconfirmed. Follow `look_again_at` for the next read.
-    - `only_on_provider_report` has no deadline. Read again if matching
-      provider evidence arrives, such as a late signed delivery event.
-    - `when_mail_account_is_restored` means Mango cannot check through
-      another account. Leave the connection to the owner. Read again if
-      the owner confirms the original account is back or new evidence arrives.
-    - `no` means no later answer is expected for that copy. A lost reply
-      through Run Edit Run stays unknown.
+    A copy may have arrived. Never count it as a delivery or refusal.
+    Do not resend.
 - `recipients` counts scheduled email recipient steps, including skips.
   `accepted` counts steps with recorded provider acceptance timestamps.
   `accepted_recipients` counts their distinct frozen recipients across steps.
@@ -2249,6 +2298,10 @@ still spans campaigns. Its filters never change the issue’s scope.
   can arrive before `processed`. Until acceptance is recorded, that step
   counts in `delivered_without_recorded_acceptance`. A later `processed`
   adds acceptance without undoing delivery. Repeated events count once.
+- `unresolved` counts accepted steps whose current outcome is neither
+  delivery, bounce nor failure. It can stay positive even when
+  `copies_unknown` is zero. Check the same revision if matching evidence
+  arrives. A recorded acceptance alone gives no delivery credit.
 - `handoff_unknown` needs reconciliation. A lost response can leave no
   acceptance record. A SendGrid 202 records acceptance.
   Without a message ID Mango cannot confirm which provider message to
@@ -2660,6 +2713,8 @@ evidence. Never reapprove, replay or recreate that send.
    recipients, deliveries, clicks, unsubscribes and complaints. Open rates
    appear only as an estimate, and only when the owner turned open tracking
    on. Results are counts: this report holds no subscriber address or name.
+   After an interruption, [check the scheduled issue](#check-a-scheduled-issue)
+   before drawing conclusions from the list.
    - To report on one week, pass its `from` and `to`. `list.window` then gives
      the subscribers at each end, the net change and the joins and leaves in
      `[from,to)`. A company week can start mid-day in UTC: Monday in Brisbane

@@ -79,7 +79,33 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Interrupted newsletters on 0.5.54
+
+Use invented readers in isolation and mail captured at the network edge.
+These are release checks to run. They establish nothing about hosted
+delivery.
+
+```sh
+pnpm run source:check
+pnpm run typecheck
+pnpm run build
+pnpm exec playwright test --config tests/campaign-results/issue-reading.config.js
+pnpm run test:campaign-results agent-dispatch.journeys.ts
+```
+
+The first Playwright command reads reports over a local database. It covers
+a lost reply, a timed lookup, an expired lookup next to a refusal, a confirmed
+delivery with missing records and an update between two parts of one report.
+The second drives the built Worker through its agent door and campaign page.
+
+For the [return to .53](OPERATIONS.md#return-to-v0553) use a settled synthetic
+installation on the same current stores, one version at a time, with sending
+off. Compare counts, attempts, receipts and both migration ledgers across each
+switch. Require a stop before undo while an attempt or gap is unresolved.
+
 ## Delayed newsletters on 0.5.53
+
+For the historical .53 update only. The return target below was .52.
 
 Use invented readers in isolation, a controlled clock and mail captured at
 the network edge. These are release checks to run. Historical runs below

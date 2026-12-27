@@ -13,6 +13,7 @@ const nextLook = (at: number, now: number) => (Math.ceil(Math.max(at, now) / min
 type Step = {
   revision: string; channel: string; waiting: number; due: number | null; deadline: number | null; reapproval: number; unverified: number
   leaving: number; lease: number | null; unknown: number; timed: number; settles: number | null; silent: number; expired: number; estimate: number | null
+  lookup_ended: number; other_failure: number; awaiting_report: number
 }
 type Pause = { revision: string; channel: string; reason: string; check_at: number }
 
@@ -53,6 +54,9 @@ export async function openWork(platform: Platform, revisionIds: string[]) {
         count(*) FILTER (WHERE ${timedRow}) timed, max(r.reconcile_until) FILTER (WHERE ${timedRow}) settles,
         count(*) FILTER (WHERE ${unknownRow} AND r.provider='rer' AND r.reconcile_until IS NULL) silent,
         count(*) FILTER (WHERE r.transport_disposition='skipped' AND r.skip_reason='send-window-expired') expired,
+        max(r.transport_disposition='failed' AND r.last_error_code IS 'outcome-unconfirmed') lookup_ended,
+        max(r.transport_disposition='failed' AND r.last_error_code IS NOT 'outcome-unconfirmed') other_failure,
+        max(r.transport_disposition IN ('accepted','handed-off') AND r.provider IS NOT 'rer') awaiting_report,
         (SELECT d.estimated_completion_at FROM step_dispatches d WHERE d.step_id=r.step_id AND d.state='dispatching') estimate
       FROM recipient_steps r WHERE r.revision_id IN (SELECT value FROM json_each(?2)) AND NOT ${flowMessage('r.revision_id')}
       GROUP BY r.revision_id, r.step_id, r.channel`).bind(now, ids),
@@ -108,6 +112,7 @@ function describe(steps: Step[], pauses: Pause[], evidence: HandoffCoverage[], u
 
   const copies = (count: number) => `${count} ${count === 1 ? 'copy' : 'copies'}`
   const says: string[] = [], expired = sum(email, 'expired')
+  if (restFinished) says.push('No copies are queued or leaving.')
   if (expired) says.push(`${copies(expired)} ${expired === 1 ? 'was' : 'were'} never sent, because the send-by time came first. ${expired === 1 ? 'That reader' : 'Those readers'} did not get this issue, and Mango does not send it to them later. Tell the owner.`)
   if (waiting) says.push(`${copies(waiting)} ${waiting === 1 ? 'is' : 'are'} still queued. Mango checks permission again before sending.`)
   if (waiting && person) says.push(`Nothing moves until a person acts. Look again once they have, or at look_again_at, when the send window has closed and waiting copies end unsent.`)
@@ -115,29 +120,42 @@ function describe(steps: Step[], pauses: Pause[], evidence: HandoffCoverage[], u
   if (texts) says.push(`${texts} text ${texts === 1 ? 'message is' : 'messages are'} still open. This report counts email.`)
   const outcome_gaps = evidence.reduce((total, row) => total + row.outcome_gaps, 0)
   const outcomes_complete = !outcome_gaps && evidence.every(row => row.intact)
+  // Expiry moves a copy from handoff-unknown to failed. Preserve the uncertainty in both views.
+  const lookupEnded = email.some(row => row.lookup_ended)
+  const awaitingReport = email.some(row => row.awaiting_report)
+  if (awaitingReport) says.push('At least one recorded handoff still lacks a delivery result. Acceptance alone cannot confirm delivery.')
   if (unknown) {
-    if (restFinished) says.push('The issue is otherwise finished.')
-    says.push(`The answer for ${copies(unknown)} was lost or unclear. ${unknown === 1 ? 'It' : 'Each'} may have arrived, and Mango never sends ${unknown === 1 ? 'it' : 'them'} again.`)
-    says.push(change === 'until_unknown_settles_by' ? `A provider report can still settle this until ${iso(settles)}. After that Mango records it as unconfirmed.`
-      : change === 'no' ? 'No later answer can come, so this stays unknown.'
-      : change === 'when_mail_account_is_restored' ? 'The original mail account is disconnected. Mango cannot check through another account. Leave the connection to the owner.'
-      : 'A matching signed report from the mail provider can still settle this. There is no deadline.')
-    if (restFinished && look === null && change !== 'no') {
-      says.push('Stop polling. Tell the owner the outcome is unknown. Do not count it as delivery or refusal, and do not resend.')
-      says.push(change === 'when_mail_account_is_restored'
-        ? 'Read this issue again if the owner confirms the original account is back or new provider evidence arrives.'
-        : 'Read this issue again if new provider evidence arrives.')
-    } else if (restFinished && change === 'no' && outcomes_complete) says.push('No further reading is needed.')
+    says.push(`${copies(unknown)} ${unknown === 1 ? 'has' : 'have'} an unclear handoff. ${unknown === 1 ? 'It' : 'Each'} may have arrived, and Mango never sends ${unknown === 1 ? 'it' : 'them'} again.`)
+    says.push(change === 'until_unknown_settles_by' ? `Mango looks for evidence until ${iso(settles)}. Unresolved copies then count as failed with outcome_unconfirmed.`
+      : change === 'no' ? 'The relay gives no later answer. Stop checking for that reply. Its outcome stays unknown.'
+      : change === 'when_mail_account_is_restored' ? 'The original account is disconnected. Mango cannot check through another account.'
+      : 'A matching signed provider report can still settle a handoff. There is no fixed deadline.')
+  }
+  if (lookupEnded) {
+    says.push('Each copy with an expired lookup counts once in failed as outcome_unconfirmed. It may have arrived.')
+  }
+  if (email.some(row => row.other_failure)) {
+    says.push('Check failure_reasons with campaign_id. Report a refused copy only for provider_refused. Leave missing reasons unknown.')
   }
   if (!outcomes_complete) {
-    if (restFinished && !unknown) says.push('Nothing more is queued.')
-    says.push(outcome_gaps ? `Provider handoff records are incomplete for ${copies(outcome_gaps)}.` : 'The full set of handoff records cannot be verified.')
+    says.push(outcome_gaps ? `Provider handoff records are incomplete for ${copies(outcome_gaps)}.` : 'Mango cannot verify handoff coverage for the full approved audience.')
     if (leaving) says.push('Check again after the current handoffs finish.')
-    says.push('A copy may have arrived. Check gaps with the owner and the original mail provider. Leave missing outcomes unknown and keep erased readers anonymous. Do not resend.')
-  } else if (restFinished && !unknown) {
-    says.push('Nothing more to wait for.')
-    if (evidence.length) says.push(evidence.some(row => row.attempts)
-      ? 'Every counted email attempt has a recorded outcome.' : 'No email handoff attempt was recorded.')
+    says.push('Keep confirmed deliveries. A gap adds no copies or failures. Check the original provider’s records with the owner. Keep erased readers anonymous.')
+    if (!unknown && !lookupEnded) says.push('If delivery is uncertain, the copy may have arrived.')
+  } else if (restFinished && evidence.length && !evidence.some(row => row.attempts)) {
+    says.push('No email handoff attempt was recorded.')
+  }
+  if (unknown || lookupEnded || !outcomes_complete) {
+    if (outcomes_complete) says.push('Tell the owner what remains unknown.')
+    says.push('Do not count uncertainty as delivery or refusal. Do not resend.')
+  }
+  if (look !== null && unknown) says.push(`Read this revision again at ${iso(look)}.`)
+  if (restFinished && look === null) {
+    if (change !== 'no') says.push('No timed check is due.')
+    if (lost) says.push('Read this revision again if the owner confirms the original account is back or matching provider evidence arrives.')
+    else if (change === 'only_on_provider_report' || lookupEnded || !outcomes_complete || awaitingReport) {
+      says.push('Read this revision again if matching provider evidence arrives.')
+    }
   }
   return {
     copies_waiting: waiting, copies_leaving: leaving, copies_unknown: unknown, ...(texts ? { text_messages_open: texts } : {}),

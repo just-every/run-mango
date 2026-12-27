@@ -34,7 +34,7 @@ function expectedLocalClock(value:string,timeZone:string) {
 export const walk1 = async({page,request})=>{
     await seed(request,'outcomes');await login(page,request);await page.setViewportSize({width,height:900});
     const raw=await seed(request,'counts');
-    for(const [id,state] of [['scheduled','Scheduled'],['sending','Sending'],['mixed','Sent'],['missed','Missed'],['partial','Sent'],['cancelled','Cancelled'],['failed','Failed'],['failed-before','Failed'],['closed-partial','Sent'],['closed-fence','Sending'],['dst','Scheduled']]) {
+    for(const [id,state] of [['scheduled','Scheduled'],['sending','Sending'],['mixed','Mixed outcomes'],['missed','Missed'],['partial','Sent'],['cancelled','Cancelled'],['failed','Failed'],['failed-before','Failed'],['closed-partial','Sent'],['closed-fence','Sending'],['dst','Scheduled']]) {
       await openPage(page,`${runtime.url}/app/campaigns/${id}/scheduled`);
       await expect(page.getByRole('heading',{name:`Campaign ${id}`,exact:true})).toBeVisible();
       const response=await page.request.get(`${runtime.url}/api/campaigns/${id}`);expect(response.ok()).toBe(true);const detail=await response.json();
@@ -59,7 +59,7 @@ export const walk1 = async({page,request})=>{
       if(id==='scheduled') await expect(page.locator('.step-results').getByText(/Dispatches in/)).toHaveCount(3);
       if(id==='mixed') {await expect(page.getByText('Handed off',{exact:true})).toBeVisible();await expect(page.getByText('Accepted',{exact:true})).toBeVisible();await expect(page.getByText('Delivered',{exact:true})).toBeVisible();}
       if(id==='missed') {await expect(page.locator('.overall-result')).toContainText('1 message was not sent');await expect(page.locator('.step-results')).toContainText('Send window closed at');await expect(page.locator('.step-results')).toContainText('Queued records remain unsent');}
-      if(id==='failed-before') {await expect(page.locator('.step-result-state')).toHaveText(['Failed','Sent','Finished, 1 unclear']);await expect(page.locator('[data-step-id="failed-before-step-1"]')).toContainText('The email adapter is unavailable.');}
+      if(id==='failed-before') {await expect(page.locator('.step-result-state')).toHaveText(['Failed','Sent','1 handoff unclear']);await expect(page.locator('[data-step-id="failed-before-step-1"]')).toContainText('The email adapter is unavailable.');}
       if(id==='closed-partial') {await expect(page.locator('.overall-result')).toContainText('5 messages unsent');expect(detail.results.steps[0].expiredQueuedCount).toBe(4);expect(detail.results.steps[0].inFlightCount).toBe(0);}
       if(id==='closed-fence') {await expect(page.locator('.step-results')).toContainText('1 queued messages are with the provider');await expect(page.locator('.step-results')).not.toContainText('Queued records remain unsent');expect(detail.results.steps[0].inFlightCount).toBe(1);expect(detail.results.steps[0].expiredQueuedCount).toBe(0);await expect(page.locator('.overall-result')).not.toContainText('unsent');}
       if(id==='scheduled') {await expect(page.locator('.action-notice[role="status"]')).toHaveText('Campaign approved and scheduled.');await expect(page.locator('#audience-snapshot-title')).toContainText('Saved');}

@@ -63,7 +63,7 @@ export function CampaignScheduledPage() {
     <header className="page-head scheduled-head">
       <div className="page-head__text">
         <Link className="back-link" to="/app/campaigns/$id" params={{ id }}>← Back to campaign</Link>
-        <p className="eyebrow">Campaign schedule</p><h1>{data.revision.name}</h1>
+        <p className="eyebrow">Campaign schedule · Saved revision {data.revision.version}</p><h1>{data.revision.name}</h1>
         <p className="page-head__meta scheduled-head__state">State: <CampaignStatusPill state={data.campaign.state} results={results} flow={flow} /></p>
         {flow ? null : <p className="overall-result">{overallResult(results,data.steps,new Set(data.late?.map(letter => letter.stepId)),data.scheduler?.state === 'overdue',formatDate)}</p>}
         <p className="scheduled-head__recall">Messages already with the provider cannot be recalled.</p>
@@ -72,7 +72,7 @@ export function CampaignScheduledPage() {
     </header>
     {flow ? <FlowNotice flow={flow} state={data.campaign.state} /> : data.campaign.state === 'scheduled' ? <p className="action-notice" role="status">Campaign approved and scheduled.</p> : null}
     {notice ? <p className={notice.error ? 'inline-error' : 'action-notice'} role={notice.error ? 'alert' : 'status'}>{notice.message}</p> : null}
-    {error ? <p className="inline-error" role="alert">Results could not be refreshed. The last saved results remain below.</p> : null}
+    {error ? <p className="inline-error" role="alert">Results could not be refreshed. These counts are from the last successful check. Reload and match the saved revision before reporting totals.</p> : null}
     <div className="scheduled-layout">
       <div className="scheduled-layout__main">
         {data.late?.map(letter => <LateCopies key={letter.stepId} letter={letter} reload={reload} />)}

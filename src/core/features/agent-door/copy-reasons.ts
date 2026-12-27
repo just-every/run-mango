@@ -7,7 +7,7 @@ const words = {
   provider_reported_failure: 'The mail provider reported afterwards that the copy did not go out.',
   mail_connection: 'The mail connection was missing or not working. The owner checks it in Settings.',
   email_too_large: 'The email was too large to send.',
-  outcome_unconfirmed: 'No answer arrived before the lookup period ended. The copy may have arrived. It is never sent again.',
+  outcome_unconfirmed: 'The lookup ended without a confirmed outcome. The copy may have arrived. It is never sent again.',
   cancelled: 'The issue was cancelled before the copy left.',
   replaced: 'A newer schedule of the issue took its place.',
   send_window_closed: 'The copy was still waiting when the send window closed.',

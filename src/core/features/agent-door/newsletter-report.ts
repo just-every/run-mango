@@ -9,6 +9,7 @@ import { schedulerObservation } from '../lifecycle/scheduler-observation'
 import { issueBounces } from './issue-bounces.ts'
 import { defineTool, ToolRefusal } from '../../../vendor/base/agent-door/index.ts'
 import { flowAudience } from '@/core/features/campaigns/audience-summary'
+import { deliverySummary } from '@/core/features/campaigns/result-model'
 import { campaignPerformance } from '@/core/features/insights/campaign-performance-query'
 import { companyMailRelay } from '@/core/features/company-mail/connection'
 import { listGrowth, listGrowthBetween } from '@/core/features/insights/list-growth'
@@ -82,8 +83,16 @@ async function evidenceFor(work: NewsletterDesk, revisionId: string) {
   return { relay: taken ? relay > 0 : Boolean(companyMailRelay(work.services.lifecycleRuntime.platform.config)), sales: Boolean(sales) }
 }
 
+// History and detail both use transportTotals. Compare like with like only
+// when this history page includes the same revision.
+function differentOutcomes(history: Record<string, unknown>, detail: Record<string, unknown>) {
+  return ['queued', 'skipped', 'cancellation_skips', 'handoff_unknown', 'accepted', 'accepted_handoff_unknown', 'unresolved',
+    'delivered', 'delivered_without_recorded_acceptance', 'bounced', 'failed', 'outcome_unconfirmed']
+    .some(key => history[key] !== detail[key])
+}
+
 /** The newest issues with their state and, once sent, the provider's counts. */
-async function issues(work: NewsletterDesk, agentId: string, limit: number, offset: number, campaignId?: string) {
+async function issues(work: NewsletterDesk, agentId: string, limit: number, offset: number, campaignId?: string, history?: ReturnType<typeof revisionHistory>) {
   const [collection, performance] = await Promise.all([
     work.services.campaignService.listCampaigns(),
     campaignPerformance(work.services.database, { channel: 'email' }),
@@ -103,14 +112,26 @@ async function issues(work: NewsletterDesk, agentId: string, limit: number, offs
     const late = waits && lateness.get(campaign.activeRevisionId!)
     // While the minute job stands still, no other sentence here tells the real reason why copies wait.
     const stands = waits?.copies_waiting ? standsStill(job) : ''
-    const still_open = waits && { ...waits, ...(late ? { send_by_too_early: late } : {}), ...(stands ? { minute_job_last_ran: job.lastTickAt } : {}),
-      says: [late?.says, stands, waits.says].filter(Boolean).join(' ') }
     // Read the detailed transport totals and their overlaps in one statement.
-    const [detail, bounces, evidence] = campaignId && result ? await Promise.all([
+    const [detail, bounces, evidence, historyPage] = campaignId && result ? await Promise.all([
       issueResults(work.services.lifecycleRuntime.platform, result, performance.attributionPolicy),
       issueBounces(work.services.database.$client, result.campaignId, result.revisionId),
       evidenceFor(work, result.revisionId),
+      history,
     ]) : []
+    // The list, queue and detail are separate reads. An active lease is part of
+    // handoff_unknown, but openWork separates it from the copies with lost replies.
+    const saved = historyPage?.rows.find(row => row.revision_id === result?.revisionId)
+    const changed = (result && campaign.activeRevisionId !== result.revisionId)
+      || (detail && saved && (!saved.active || differentOutcomes(saved, detail)))
+      || (detail && waits && (detail.queued !== waits.copies_waiting
+        || detail.handoff_unknown !== waits.copies_leaving + waits.copies_unknown || detail.delivered !== result?.delivered))
+    const active = waits?.rest_finished && campaign.state === 'dispatching'
+    const confirmed = result && (result.delivered || waits?.rest_finished) && deliverySummary(result.delivered)
+    const still_open = waits && { ...waits, ...(late ? { send_by_too_early: late } : {}), ...(stands ? { minute_job_last_ran: job.lastTickAt } : {}),
+      says: changed
+        ? 'The report sections disagree. Keep the review open. Reread this campaign now and match the same revision. If counts still disagree, tell the owner. A copy may have arrived. Do not resend.'
+        : [late?.says, stands, active && 'This issue is still dispatching. Keep it open.', confirmed, waits.says].filter(Boolean).join(' ') }
     return {
       campaign_id: campaign.id, name: campaign.name, state: campaign.state, updated_at: campaign.updatedAt,
       // A letter of a flow has no send time of its own: each reader has theirs.
@@ -141,7 +162,7 @@ export function newsletterReport(desk: () => NewsletterDesk) {
     title: 'Read the list and past issues',
     description: 'Read how the newsletter stands: email contacts by status (subscribed, unsubscribed, suppressed and the rest), the last 30 days\' subscribers in and out by source, and with from or to the same counts for exactly that window in list.window, '
       + 'and the newest issues. Pass campaign_id after mango.issues.schedule or mango.issues.delegate for the active revision and counts queued, held, skipped (including cancellation_skips), uncertain, accepted, failed and delivered. '
-      + 'failure_reasons and skip_reasons count why. Each issue’s still_open says what is left and when to look again (look_again_at). A null time ends polling. For copies_unknown, follow unknown_can_change and leave unresolved outcomes with the owner. If still_open.outcomes_complete is false, reconcile missing handoff evidence with the owner and do not resend. still_open.send_by_too_early says that waiting copies cannot all leave in time, how many would miss it, and how to ask for more time. bounces_by_domain says at which mail domains copies bounced and why. '
+      + 'Match results.revision_id to the approval. still_open.rest_finished describes the queue. A dispatching issue remains open. A null look_again_at ends timed polling only. Follow unknown_can_change and revisit the same revision on new evidence. Check failure_reasons, skip_reasons and still_open.outcomes_complete. Reconcile uncertainty with the owner and never resend. still_open.send_by_too_early says that waiting copies cannot all leave in time, how many would miss it, and how to ask for more time. bounces_by_domain says at which mail domains copies bounced and why. '
       + 'revision_history shows retained email revisions including older attempts and outcomes. Pass history_only with campaign_id for just these counts. Page with before_version from next_before_version until null. '
       + 'Check review_mode and review_state at /agents. subject_test separates zero-based sample variants from the remainder, with waiting_for_winner and the frozen decision and counts at cutoff. '
       + 'With campaign_id, results.cannot_say names each 0 that was never measured. Say those to the owner as unknown. '
@@ -192,15 +213,16 @@ export function newsletterReport(desk: () => NewsletterDesk) {
       if (args.history_only) return { result: { revision_history: await history } }
       const [list, recent, cohorts, revisions] = await Promise.all([
         listStanding(work, args),
-        issues(work, ctx.agent.id, typeof args.limit === 'number' ? args.limit : 10, typeof args.offset === 'number' ? args.offset : 0, campaignId),
+        issues(work, ctx.agent.id, typeof args.limit === 'number' ? args.limit : 10, typeof args.offset === 'number' ? args.offset : 0, campaignId, history),
         signupCohorts(work.services.database.$client, args, Date.now()),
         history,
       ])
-      const note = 'This report covers issues and confirmed readers. Signups whose confirmation email failed or whose outcome is unknown are counted in mango.forms.report. recipients counts email steps.held counts queued steps awaiting authority, paused or with a recorded problem. cancellation_skips is the subset of skipped stopped by cancellation. '
+      const note = 'Match campaign_id and results.revision_id to the approval. If counts disagree, reread that revision before reporting totals. rest_finished describes the queue. Check state separately. A null look_again_at ends timed polling only. Follow unknown_can_change. '
+        + 'Signups whose confirmation email failed or whose outcome is unknown are counted in mango.forms.report. recipients counts email steps. held counts queued steps awaiting authority, paused or with a recorded problem. cancellation_skips is the subset of skipped stopped by cancellation. '
         + 'accepted counts recorded acceptances and accepted_recipients counts their distinct readers. A null reader count means unknown, including when an older deletion lost the link between accepted steps. A SendGrid 202 without a message ID counts in both accepted and handoff_unknown (accepted_handoff_unknown). '
         + 'Signed delivery can arrive before processed (delivered_without_recorded_acceptance). Only delivered confirms delivery. Unsubscribes and complaints can overlap it. '
         + 'still_open.outcome_gaps counts email copies whose recorded provider outcomes disagree with their attempt counts. An explicit unknown counts as a record but proves neither delivery nor refusal. outcomes_complete also requires the full approved audience for each email step. Queue completion does not establish delivery. '
-        + 'Zero accepted or no_acceptance means no acceptance recorded. Never infer resend safety. Reconcile uncertain handoffs with the owner. '
+        + 'failure_reasons breaks down failed. outcome_unconfirmed is already included in failed and its reasons. An expired lookup proves neither delivery nor refusal. Zero accepted or no_acceptance means no acceptance recorded. Never infer resend safety. Reconcile uncertain handoffs with the owner. '
         + 'unsent_readers_url names the readers whose copy was never sent because the send-by time came first. Give it to the owner; no address is returned here. '
         + 'handoff_unknown and outcome_unconfirmed readers may have received the copy. It is never sent again. It counts as received for the mailing limit, then stops holding later issues. uncertain_readers_url names them for the owner. Preview current eligibility separately with mango.audiences.list. '
         + 'Use mango.issues.eligibility with reports:eligibility and both IDs for first checks. Pass campaign_id for tracked clicks and goal attribution by link position. Shared destinations combine positions. '

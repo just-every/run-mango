@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.54 — 2026-12-27
+
+When the mail service gives no clear answer for a newsletter copy, Mango now keeps that issue visibly open. The campaign page used to say “Finished, 1 unclear”. It now says “Open · 1 unclear”, shows the saved revision, and gives confirmed deliveries on their own. Your agent’s report says the same: an empty queue, or no next check time, does not close an issue. If new evidence arrives later, the same report shows it. Mango never sends an unclear copy again to find out. The report also keeps two kinds of failure apart. A refusal means the mail service said no. An expired lookup means Mango ran out of time to find out, so that copy may have arrived. A confirmed delivery still counts when some of its supporting records are missing. The way Mango counts and sends has not changed. There is no settings change or database migration.
+
+- **What to do with an open issue.** Follow [Check a scheduled issue](docs/agents.md#check-a-scheduled-issue) or, on the campaign page, [Pick up an interrupted issue](docs/delivery-reports.md#pick-up-an-interrupted-issue). Write down the revision, the confirmed deliveries, what is unclear and when to look again. If two parts of a report disagree, read the same revision again before you decide.
+- **Limits.** Some answers never come. Mango then leaves them unknown. It cannot prove that an unclear copy arrived or did not, and it never sends that copy again. Older approvals and erased readers can leave gaps in the records for good. This was tried with invented readers and local stand-ins for the mail services, not with real deliveries or a hosted Mango.
+- **Before going back.** [Update](OPERATIONS.md#update) keeps scheduled work in place. [Return to v0.5.53](OPERATIONS.md#return-to-v0553) uses the same current data and requires every newsletter and unclear handoff to be settled first. If anything is unresolved, stay on 0.5.54 with sending off and repair forward. For separate disaster recovery use [only the latest backup](OPERATIONS.md#back-up-and-restore) after all erasures, never `--journal`.
+
+See `agentUpdateInstructions` in RELEASE.json and the [verification steps](VERIFYING.md#interrupted-newsletters-on-0554).
+
 ## 0.5.53 — 2026-12-26
 
 When a newsletter is running late, open Recipients by outcome on its schedule and results page. You can now see each copy’s deadline and which copies can still get more time. If six copies qualify when your agent asks and one reader leaves before you decide, only the five that still qualify get the later deadline. A reader who leaves and signs up again won’t get a letter approved before they left. A confirmed change of address can take an untried copy to the same reader’s new inbox. Mango checks again before sending. A copy with no clear answer from the mail service may already have arrived, so Mango never sends it again. Your schedules keep their times. There is no settings change or database migration.
