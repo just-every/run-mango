@@ -2,6 +2,18 @@
 
 A newsletter leaves Mango only after a specific saved revision is approved, by an operator or by a connected agent the owner has allowed to schedule. This page covers scheduling, the approval checks, approval itself, what locks afterward, and cancellation.
 
+## Find draft dates in Campaigns
+
+In **Campaigns → List**, choose **All states** and **All channels** to see all draft plans. Then choose **Week** or **Month**. The list filters carry over to the drafts you see on the calendar.
+
+Draft dates in all three views use the newsletter time zone shown on the calendar, even if **Times shown in** is set to another zone. A draft at 11:57 pm on 31 October and another six minutes later fall on different days. If a clock change repeats an hour, check the offset beside the time. For example, 1:30 am GMT-7 comes an hour before 1:30 am GMT-8 on the same day.
+
+Each dated draft appears once and still needs approval. If the saved draft has several steps, the earliest proposed time determines its day. **Date passed** marks a day before today in the newsletter time zone. Recheck that date before relying on it. **Drafts without a date** stay below the calendar whichever week or month you choose.
+
+**Month** includes whole weeks. Check the range beside the count to avoid counting a day twice across adjacent months. On a phone, empty days in **Month** are hidden.
+
+Drafts on the calendar are read-only. For a handover, match the name and **Revision ID** in **List**. Open that draft to check any later steps and [confirm the saved revision and save time](./first-newsletter.md#preview-and-save). Several saves can keep the same ID. To tell whether a proposed date changed, compare it with your earlier notes.
+
 ## Schedule the send
 
 In the draft editor, **Selected channel steps** holds the schedule. Choose **Add email step**. Each step has:
@@ -55,7 +67,7 @@ A change moves nothing that already has a time:
 - Drafts with a proposed time keep that moment and their time zone. To retime one, choose the new time zone on its review page. The clock time stays and the moment changes.
 - Recurring schedules keep their own time zone, including for drafts not made yet. To move one, choose the new time zone and a first planned send, then **Update recurrence**.
 
-Drafts without a time, and everything timed afterwards, use the new zone. The calendar shows every letter in the new zone, and dragging one to another day keeps the clock time shown there.
+Drafts without a time, and everything timed afterwards, use the new zone. The calendar and the proposed times in **List** use the new zone. Dragging a scheduled step to another day keeps the clock time shown there.
 
 **Times shown in** at the foot of each page is a different setting. It changes how times look to you in this browser and never when a letter goes out.
 

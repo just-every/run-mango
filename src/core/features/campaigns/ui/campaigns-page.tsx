@@ -13,7 +13,7 @@ import { campaignStates, campaignStateLabel } from '../result-model';
 import { useCampaignCollection } from './data';
 import { flowWords } from './flow-letter';
 import { dispositionLabel } from './result-copy';
-import { CampaignCalendarView } from './campaign-calendar';
+import { CampaignCalendarView, DraftRevision, draftTimeFormat, hasPlannedTime, isIssueDraft } from './campaign-calendar';
 import type { CalendarView } from '../calendar';
 import { SponsorshipSlots } from './sponsorship-slots';
 
@@ -26,6 +26,7 @@ export function CampaignsPage() {
   const formatDate = useDateFormatter();
   if (loading) return <LoadState />;
   if (!data) return <LoadState error={error} />;
+  const plannedTime = draftTimeFormat(data.timezone, true);
   const change = (key:'state'|'channel',value:string) => void navigate({search:previous => ({...previous,[key]:value || undefined})});
   const show = (view?: CalendarView) => void navigate({search:previous => ({...previous,view})});
   return <div className="page-flow campaigns-page">
@@ -41,7 +42,7 @@ export function CampaignsPage() {
       <button type="button" className="secondary-action" aria-pressed={view === 'week'} onClick={() => show('week')}>Week</button>
       <button type="button" className="secondary-action" aria-pressed={view === 'month'} onClick={() => show('month')}>Month</button>
     </div>
-    {view ? <CampaignCalendarView view={view} date={date} /> : <section className="campaigns-history" aria-label="Campaign history">
+    {view ? <CampaignCalendarView view={view} date={date} campaigns={data.campaigns} filters={filters} /> : <section className="campaigns-history" aria-label="Campaign history">
       {!data.total ? <EmptyState id="campaigns-empty-title" title="Nothing drafted yet" art={<CampaignsEmptyArt />}><p>No campaigns yet. Start with New campaign.</p></EmptyState> : <div className="panel campaign-list">
         <div className="campaign-filters">
           <div className="campaign-filter"><label htmlFor="campaign-state-filter">State</label><select id="campaign-state-filter" value={filters.state ?? ''} onChange={event => change('state',event.target.value)}>
@@ -62,7 +63,12 @@ export function CampaignsPage() {
               <p className="campaign-row__audience">{campaign.audienceSummary}</p>
             </div>
             <div className="campaign-row__meta"><CampaignStatusPill state={campaign.state} lastOutcome={campaign.lastOutcome} flow={campaign.flow} />
-              <small><KeepTogether text={`${campaign.flow && campaign.state !== 'cancelled' ? flowWords[campaign.flow].who : campaign.nextScheduledAt ? `Next: ${formatDate(campaign.nextScheduledAt)}` : `${campaign.lastOutcome ? dispositionLabel({disposition:campaign.lastOutcome,reason:campaign.lastSkipReason,count:1}) : campaignStateLabel(campaign.state)}: ${formatDate(campaign.lastOutcomeAt ?? campaign.updatedAt)}`}`} /></small>
+              {isIssueDraft(campaign) ? <>
+                <small>{hasPlannedTime(campaign)
+                  ? <>Planned for <time dateTime={campaign.plannedAt}>{plannedTime.format(new Date(campaign.plannedAt))}</time> ({data.timezone})</>
+                  : 'No date yet'}</small>
+                <DraftRevision campaign={campaign} />
+              </> : <small><KeepTogether text={`${campaign.flow && campaign.state !== 'cancelled' ? flowWords[campaign.flow].who : campaign.nextScheduledAt ? `Next: ${formatDate(campaign.nextScheduledAt)}` : `${campaign.lastOutcome ? dispositionLabel({disposition:campaign.lastOutcome,reason:campaign.lastSkipReason,count:1}) : campaignStateLabel(campaign.state)}: ${formatDate(campaign.lastOutcomeAt ?? campaign.updatedAt)}`}`} /></small>}
             </div>
           </Link>;
         })}</div>

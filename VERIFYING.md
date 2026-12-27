@@ -79,7 +79,35 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Draft dates on 0.5.56
+
+Use invented drafts on a local copy with sending off. These are release
+checks to run. They establish nothing about hosted Mango or real mail.
+
+```sh
+pnpm run source:check
+pnpm run typecheck
+pnpm run build
+```
+
+By hand, keep a paper diary of drafts in the newsletter time zone: one just
+before midnight, one just after, one with two steps, one in another month, one
+without a date and two in an hour that a clock change repeats. In **Week** and
+**Month** each dated draft must appear once, on the day of its earliest step.
+The undated one must stay in its own list, and the repeated hour must show two
+offsets. Match the revision IDs with **List**. Set the state and channel
+filters and check the notice about hidden drafts. Set **Times shown in** to
+another zone and use a browser in another zone: the days must not change. Move
+a draft across midnight, save and reload. It must change days without a second
+entry. Looking must write nothing.
+
+For the [return to .55](OPERATIONS.md#return-to-v0555) use the same store, one
+version at a time. Compare the drafts, their steps and the migration ledger
+across each switch. .55 is expected to leave the drafts off the calendar.
+
 ## Saved draft previews on 0.5.55
+
+For the historical .55 update only. The return target below was .54.
 
 Use invented drafts on a local copy with sending off. These are release
 checks to run. They establish nothing about hosted Mango or real mail.

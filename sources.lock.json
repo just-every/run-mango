@@ -1032,7 +1032,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d9b1aea54e0567b01f8a72439dd6ce398417bd2c6123edd343d313c2fedcde5f",
+      "sha256": "05cf21cb8cc8a8b131a31c9e547c4085aa56fe00f2b43a6b8b1b7a428e3c7f05",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "docs/approval-and-sending.md": {
-      "sha256": "9a6557c58b6fa6d45bbd57f841c38a04df51ac51185d71cd95b85f691cc9d712",
+      "sha256": "2b14cf864be43ffbee44eb16693dddd0b9e1ce32500735216f000a6dcf5c08ab",
       "executable": false
     },
     "docs/backup-and-export.md": {
@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "4e5688ec023757ea687eeaaf779e1e73ef423c1076bb0bdc2cdb93dcb02b8af7",
+      "sha256": "5eeb116547454d388cc85a78947d0727e2ac7f82eeff2f7a6177820e5d66ce09",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -2016,7 +2016,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "9fb641628313a5e71534091d8fb5d1a9931b0d68734fcb9f94329f5dfde0f3b7",
+      "sha256": "12bec316cacc357260eea2fee2a81a07c405f6960c3f0c41e4c473155823479e",
       "executable": false
     },
     "playwright.config.js": {
@@ -2108,7 +2108,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "13923671dda2246e9ad9eba2f76392079dc238b1d7eda10faa1bb303902b97e7",
+      "sha256": "480528a2f87313b5290f1387c936dfa0c8e165c58874f941acbb11994cac9de1",
       "executable": false
     },
     "RENDERING.md": {
@@ -3056,7 +3056,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "f46294f93ec5ae0125670bba0e1c56161b3291b5a9a6147f3d945e64d8db106a",
+      "sha256": "8c175c71f5085ba9dd0bf92429c43aa3f5e80194ccb9719dfc8cfbb4b5ef8207",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -3312,7 +3312,7 @@
       "executable": false
     },
     "src/core/app/client/styles/pages/campaigns.css": {
-      "sha256": "12933bf78a9d6b47c32b160e1cda2eda07b59d9d8bb664da7f31d6f541ddb746",
+      "sha256": "66dcc52754188930630c77c3745ec89ff6c67d350f5f7dad41b44a363c6009c1",
       "executable": false
     },
     "src/core/app/client/styles/pages/design-generation.css": {
@@ -5220,7 +5220,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-calendar.tsx": {
-      "sha256": "99bb65586e4b84de4edc77774df2f33d8c5ffe599831a18b344cded48917020e",
+      "sha256": "f5ad94e87e4a6086b1c9b24348f727cf4467f28305ad5829df0e0f16dff97637",
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-detail.tsx": {
@@ -5264,7 +5264,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaigns-page.tsx": {
-      "sha256": "e85bcad3fd6cf03ea3e660e07dd886ccac1a57657b88dd0af21df96ee6d42f57",
+      "sha256": "394376f16a100a7c3c3aa6bb4c24c87496dc949b1d69ccd0a4854b6fe1609fa5",
       "executable": false
     },
     "src/core/features/campaigns/ui/catalog-counts.tsx": {
@@ -12760,7 +12760,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "3d2a8b0954b94b6c795ca7546e111cb7edfa8a7059a06240dbb159f93c4743e6",
+      "sha256": "ff263ea1fb646134372407b50dc1aae07fcf2acf251f6d7eab0bac2e7b08be50",
       "executable": false
     },
     "vite.config.ts": {
