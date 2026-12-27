@@ -44,11 +44,12 @@ export async function competingDraftJourney(page: Page, origin: string, sql: (qu
   };
   const persisted = async (saves: number) => {
     const revision = await read();
-    expect(await sql(`SELECT id,name,email_subject,preheader,email_body,email_text,updated_at,
+    expect(await sql(`SELECT id,version,name,email_subject,preheader,email_body,email_text,utm_policy_json,updated_at,
       (SELECT count(*) FROM lifecycle_audit_entries WHERE entity_id=r.id AND action='draft.saved') AS saves
       FROM campaign_revisions r WHERE campaign_id='${id}'`)).toEqual([{
-      id: revisionId, name: revision.name, email_subject: revision.emailSubject, preheader: revision.preheader,
-      email_body: revision.emailBody, email_text: revision.emailText, updated_at: Date.parse(revision.updatedAt), saves,
+      id: revisionId, version: 1, name: revision.name, email_subject: revision.emailSubject, preheader: revision.preheader,
+      email_body: revision.emailBody, email_text: revision.emailText, utm_policy_json: revision.utmPolicyJson,
+      updated_at: Date.parse(revision.updatedAt), saves,
     }]);
     return revision;
   };
@@ -257,4 +258,106 @@ export async function competingDraftJourney(page: Page, origin: string, sql: (qu
   expect(confirmed.preheader).toBe('Meet by the kiln');
   expect(confirmed.emailSubject).toBe(final.emailSubject);
   expect(confirmed.emailText).toBe(final.emailText);
+
+  // A partial caller need not resubmit the body to correct a subject or
+  // change tagging. Old clients can omit the stamp, but cannot supply raw
+  // plain text or quietly replace a separate greeting with a new body.
+  const partial = (data: object) => page.request.patch(origin + '/api/campaign-revisions/' + revisionId, {headers, data});
+  await sql(`UPDATE campaign_revisions SET email_text=replace(email_text,'guest','reader') WHERE id='${revisionId}'`);
+  const reader = confirmed.emailText.replace('guest', 'reader');
+  expect((await partial({emailSubject: 'New class time'})).status()).toBe(200);
+  const renamed = await persisted(11);
+  expect(renamed).toMatchObject({emailSubject: 'New class time', emailBody: confirmed.emailBody, emailText: reader});
+
+  // Two valid tagging writes against the same save time have one winner.
+  const initialPolicy = JSON.parse(renamed.utmPolicyJson!);
+  const policies = ['studio', 'kiln'].map(source => JSON.stringify({...initialPolicy, source}));
+  const answers = await Promise.all(policies.map(utmPolicyJson => partial({savedAt: Date.parse(renamed.updatedAt), utmPolicyJson})));
+  expect(answers.map(answer => answer.status()).sort()).toEqual([200, 409]);
+  const tagged = await persisted(12);
+  expect(tagged.utmPolicyJson).toBe(policies[answers.findIndex(answer => answer.status() === 200)]);
+  expect((await answers.find(answer => answer.status() === 200)!.json()).savedAt).toBe(Date.parse(tagged.updatedAt));
+  expect(await answers.find(answer => answer.status() === 409)!.json()).toMatchObject({error: 'stale_revision'});
+  expect(tagged.emailText).toBe(reader);
+
+  // Historical HTML spelling can settle without changing the source words.
+  // An unstamped writer can still overwrite the policy it supplies.
+  await sql(`UPDATE campaign_revisions SET email_body=replace(email_body,'<p>Welcome','<P>Welcome') WHERE id='${revisionId}'`);
+  const policy = JSON.stringify({...initialPolicy, enabled: false});
+  expect((await partial({utmPolicyJson: policy})).status()).toBe(200);
+  const untagged = await persisted(13);
+  expect(untagged).toMatchObject({utmPolicyJson: policy, emailBody: confirmed.emailBody, emailText: reader});
+  const stamp = Date.parse(untagged.updatedAt);
+  const link = {label: 'Class map', destinationUrl: 'https://shop.example.test/map'};
+  for (const change of [{emailBody: gate('south')}, {links: [link], savedAt: stamp}]) {
+    const denied = await partial(change);
+    expect(denied.status()).toBe(409);
+    expect(await denied.json()).toMatchObject({error: 'separate_plain_text'});
+  }
+  expect((await partial({replacePlainText: true, emailBody: gate('south')})).status()).toBe(409);
+  expect(await persisted(13)).toEqual(untagged);
+  const replace = {savedAt: stamp, replacePlainText: true, emailBody: gate('south'), emailText: 'Ignored caller text'};
+  expect((await partial(replace)).status()).toBe(200);
+  expect((await partial(replace)).status()).toBe(409);
+  expect((await partial({links: [link]})).status()).toBe(200);
+  await reloadPage(page);
+  await expect(page.locator('.preview-plain-fallback')).toContainText('Welcome, visitor');
+  const generated = await persisted(15);
+  expect(generated.emailBody).toContain(gate('south'));
+  expect(generated.emailText).toBe('Welcome, {{displayName | fallback: "visitor"}}\nUse the south gate.\nClass map (https://shop.example.test/map)\n\n{{physical_address}}\nUnsubscribe ({{unsubscribe_url}})');
+  expect(generated.utmPolicyJson).toBe(policy);
+
+  // A change in Settings invalidates the open editor even when all the
+  // words match. Reapply only the subject on the newly loaded draft.
+  const destinations = () => sql(`SELECT label,destination_url AS destinationUrl FROM campaign_revision_links
+    WHERE revision_id='${revisionId}' ORDER BY sequence`);
+  expect(await destinations()).toEqual([link]);
+  const subject = 'South gate class';
+  await field(page, 'Email subject').fill(subject);
+  const workshop = JSON.stringify({...initialPolicy, enabled: true, source: 'workshop'});
+  expect((await partial({savedAt: Date.parse(generated.updatedAt), utmPolicyJson: workshop})).status()).toBe(200);
+  const changed = await persisted(16);
+  expect(changed).toMatchObject({utmPolicyJson: workshop, emailBody: generated.emailBody, emailText: generated.emailText});
+  expect(await submit(page)).toBe(409);
+  await button(page, 'Check saved draft').click();
+  await expect(check).toContainText(subject);
+  await useSaved();
+  await expect(field(page, 'Email subject')).toHaveValue(generated.emailSubject);
+  await expect(page.getByRole('region', {name: 'Earlier edits from this tab'})).toContainText(subject);
+  expect(await persisted(16)).toEqual(changed);
+  await field(page, 'Email subject').fill(subject);
+  await saveFullDraft(page, revisionId);
+  const reconciled = await persisted(17);
+  expect(reconciled).toMatchObject({emailSubject: subject, utmPolicyJson: workshop,
+    emailBody: generated.emailBody, emailText: generated.emailText});
+  expect(Date.parse(reconciled.updatedAt)).toBeGreaterThan(Date.parse(changed.updatedAt));
+  expect(await destinations()).toEqual([link]);
+  await expect(page.locator('.preview-plain-fallback')).toContainText('utm_source=workshop');
+
+  // Removing a destination must survive another metadata edit. The label
+  // stays in the letter as ordinary words, with no URL in either part.
+  await button(page, 'Remove link 1').click();
+  await saveFullDraft(page, revisionId);
+  const removed = await persisted(18);
+  expect(removed.emailBody).toContain('<p>Class map</p>');
+  expect(removed.emailBody).not.toContain(link.destinationUrl);
+  expect(removed.emailText).toBe(generated.emailText.replace(' (' + link.destinationUrl + ')', ''));
+  expect(removed.utmPolicyJson).toBe(workshop);
+  expect(await destinations()).toEqual([]);
+  expect((await partial({savedAt: Date.parse(removed.updatedAt), utmPolicyJson: policy})).status()).toBe(200);
+  await reloadPage(page);
+  await expect(page.locator('.preview-plain-fallback')).not.toContainText(link.destinationUrl);
+  expect(await persisted(19)).toMatchObject({emailSubject: subject, emailBody: removed.emailBody,
+    emailText: removed.emailText, utmPolicyJson: policy});
+  expect(await destinations()).toEqual([]);
+
+  // A supplied body replaces its old anchors even if the caller omits links.
+  expect((await partial({links: [link]})).status()).toBe(200);
+  expect(await destinations()).toEqual([link]);
+  expect((await partial({emailBody: gate('east')})).status()).toBe(200);
+  const replaced = await persisted(21);
+  expect(replaced.emailBody).toContain(gate('east'));
+  expect(replaced.emailBody).not.toContain(link.destinationUrl);
+  expect(replaced.emailText).not.toContain(link.destinationUrl);
+  expect(await destinations()).toEqual([]);
 }

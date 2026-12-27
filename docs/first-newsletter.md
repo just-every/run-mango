@@ -87,7 +87,7 @@ Nothing is saved until you choose **Save full draft**, and approval checks apply
 
 ## The unsubscribe and postal footer
 
-You do not write the footer. When you save, Mango adds a rule, your postal address and an **Unsubscribe** link to the end of the message, once. If you already placed `{{unsubscribe_url}}` or `{{physical_address}}` in the body, Mango adds only what is missing. The plain-text version is generated from the HTML with the real link addresses, and it is shown read-only under **Plain-text email**.
+You do not write the footer. When you save from **Edit draft**, Mango adds a rule, your postal address and an **Unsubscribe** link to the end of the message, once. If you already placed `{{unsubscribe_url}}` or `{{physical_address}}` in the body, Mango adds only what is missing. The plain-text version is generated from the HTML with the real link addresses, and it is shown read-only under **Plain-text email**.
 
 ## Personalization
 
@@ -104,7 +104,7 @@ To reuse conditions, select a **Saved segment** under **Start from a saved segme
 Use **Campaign name** to tell drafts apart in **Campaigns**. To correct the title readers see, edit **Email subject**. In **Edit draft**, the read-only **Plain-text email** follows the body as you type. This is your working copy. The previews keep showing the last save until the next save succeeds.
 
 1. Under **Saved revision content**, check the campaign name, revision and save time. If Mango flags separate plain text above the body, choose **Compare the saved plain text** to jump there. When a name changes the text, compare **With a display name** and **Without a display name**. Two greetings that read “Welcome, Alex Example” can say “Welcome, guest” and “Welcome, reader” when the name is missing.
-2. If the draft has separate wording, open **Saved plain-text source** and compare it with **Plain-text email** in the editor. Mango generates plain text from the body when saving. Even a subject correction or pressing Enter can bring up **Replace separate plain text?** Compare **Saved plain text** and **Plain text after saving**. If the saved greeting says “reader” but the body uses `{{displayName | fallback: "visitor"}}`, choose **Keep editing** and change “visitor” to “reader” in the body to keep “reader” in both versions. Choose **Replace plain text and save** only if you want the new wording. To keep two different greetings, leave that draft unsaved.
+2. If the draft has separate wording, open **Saved plain-text source** and compare it with **Plain-text email** in the editor. Mango generates plain text from the body when saving. Even a subject correction or pressing Enter can bring up **Replace separate plain text?** Compare **Saved plain text** and **Plain text after saving**. If the saved greeting says “reader” but the body uses `{{displayName | fallback: "visitor"}}`, choose **Keep editing** and change “visitor” to “reader” in the body to keep “reader” in both versions. Choose **Replace plain text and save** only if you want the new wording. To keep two different greetings, choose **Keep editing** and leave the full draft unsaved. You can still [change campaign tagging](#change-campaign-tagging) in Settings.
 3. Choose **Save full draft** or **Save changes** at the top. Wait for confirmation and check the refreshed previews. A correction can keep the same revision number. Read the saved subject, switch between **Desktop email** and **Mobile email**, and check **Plain text · saved revision** again. Both widths show the same save, even on a narrow screen. Lists can appear as separate lines without bullets.
 
 Save before stepping away. Mango asks before you leave with unsaved changes. When you reopen a draft, you get the last save. In **Campaigns**, filter **State** to **Draft** and choose the saved campaign name. Check the subject and opening line before editing.
@@ -131,7 +131,21 @@ The preview uses example values. Links are inactive and remote images stay block
 
 **Reopening or handing over.** In **Campaigns**, choose **List**, **Draft** and **All channels**. Check [planned dates in the newsletter time zone](./approval-and-sending.md#find-draft-dates-in-campaigns). Compare creation times and revision IDs, then open the draft and read its saved wording. A title or time alone can fit several drafts. The same revision ID can survive several saves. Pass on the review link and the specific correction to check. Only saved words return after closing the tab.
 
-**Other ways to change a draft.** The comparison and greeting prompt cover **Save changes**, **Save full draft** and Enter in this editor. Even changing **Campaign tagging** in Settings or using an older tool can regenerate plain text without asking. Keep those changes separate, copy out any special wording first and reopen the draft afterwards.
+## Change campaign tagging
+
+1. In **Campaigns**, open the saved draft and note its **Revision ID**. If you have unsaved edits, keep that tab open and use another tab for Settings.
+2. In **Settings → Web analytics tagging**, find **Campaign tagging**. Choose the **Campaign draft**. Two drafts can have the same name and change places. The list shows the end of each ID. Match the full ID below the list before saving. Switching drafts clears an unsaved choice.
+3. Change **Tag this campaign's links** and select **Save campaign tagging**. This keeps the saved wording, including a separate plain greeting. Reopen the draft in **Campaigns** and check **Plain text · saved revision**, including **Without a display name** when shown.
+
+Tagging adds missing UTM parameters to ordinary web links. Values you put in the link stay there even when you turn tagging off. **Track link clicks** is a separate choice in the editor. **Save analytics defaults** changes the starting values for new drafts.
+
+**If someone saved first**, Mango stops your change. Check the latest draft before choosing again. A tagging change also makes an open editor’s copy older. [Compare and load the saved draft](#if-a-draft-reply-goes-missing) before reapplying just your correction. A full save still asks before replacing separate wording. If an old draft needs a link or footer repair that would replace that wording, tagging stops. Compare both versions before deciding whether to replace it.
+
+**If the answer went missing**, reopen Settings and select the same revision to check. A late save can still arrive. The checkbox shows the last check. Someone else can save again while the page loads. If the choice is already right, leave it alone.
+
+**To undo a change**, check the latest choice, switch it back and save once. This cannot bring back earlier words or earlier UTM values. If an older draft had no tagging settings, turning tagging on uses the defaults you loaded. Turning it off again keeps those values with tagging off.
+
+**Other ways to edit.** Older tabs and tools can still overwrite fields they send, including tagging. An older tool repairing missing links or a footer can regenerate plain text. Booking a sponsor, changing a linked block or asking an agent to rewrite the draft can also change the wording without the editor’s prompt. Copy out special wording first and agree on one editor at a time.
 
 ## Publish a web version
 

@@ -459,18 +459,25 @@ List → Draft → All channels** first. A late reply can still arrive.
 Another editor may have corrected the same
 revision since you looked. Agree on the wording, load the newest saved
 copy and reapply just the wanted changes. Check the greeting without a
-display name. A save makes the plain part from the body. Choose **Keep
+display name. A full editor save makes the plain part from the body. Choose **Keep
 editing** to put the wording you want in the body first. Choose **Replace
 plain text and save** only to accept the displayed replacement. To keep
-two different greetings, leave that draft unsaved.
+two different greetings, leave the full draft unsaved.
 
 Tabs in one browser can signal an overlapping save without sharing words.
 Other browsers can still show an older copy. The [draft API](#authored-newsletter-draft-api)
 checks the save time on each editor write. A stale Enter gets HTTP 409.
 Old editor tabs that omit the time on `?review=true` also get 409. **Legacy
 unstamped partial PATCH** requests, including **Campaign tagging** in
-Settings, can still overwrite fields or regenerate plain text without
-asking. Pause these writers and compare both versions before any retry.
+public .57 and older Settings tabs, can still overwrite fields or regenerate
+plain text without asking. Pause these writers and compare both versions
+before any retry.
+
+With the [Campaign tagging change](docs/first-newsletter.md#change-campaign-tagging)
+on top of .57, reopen Settings and match the revision ID. You can change
+tagging separately while keeping both greetings. This advances the save
+time, so an editor opened earlier must compare before saving again.
+If you undo this change, the original .57 warning applies again.
 
 **Outage notice.** Read the count as a snapshot for the affected channel
 from one day before the first failure through the check. A copy with a live
@@ -1951,15 +1958,39 @@ review against it before reporting the saved wording. If the words or stamp
 differ, or a reply is missing, [compare the drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
 Never stamp old fields with a newer time and resubmit them.
 
-**Legacy writes.** The partial PATCH without `review=true` accepts
-`savedAt` and checks it when supplied. Omitting it leaves no check against
-the caller’s earlier copy and no separate-text prompt. An old body can
-overwrite a correction. Even a subject-only change can replace a separate
-greeting. **Campaign tagging** in Settings uses this unstamped path.
-Keep these writers out of a competing edit. Booking a sponsor, editing
-linked reusable blocks and agent drafting have their own write paths and
-do not show the editor’s confirmation. Preserve any separate wording first
-and reopen the latest revision after another writer changes it.
+**Partial draft edits.** Without `review=true`, omit `emailBody`, `links`,
+`emailMobile` and `replacePlainText` to edit metadata. Mango still
+canonicalizes older HTML. If the body reads the same, the saved plain
+part stays intact. A supplied `emailText` cannot set it directly.
+On a stamped edit, a repair that would overwrite separate wording
+returns 409 `separate_plain_text`. A body, link or mobile edit
+that would replace separate wording needs the same explicit choice and
+stamp as the full editor. A valid edit with an out-of-date `savedAt` on
+an existing draft returns 409 `stale_revision`.
+
+To remove a destination, remove its anchor in `emailBody` and omit the
+destination from any supplied `links`. Mango derives links from the body
+and adds missing destinations from the supplied list. An empty list
+alone leaves anchors in the body.
+
+**Campaign tagging** takes the revision `id`, `savedAt` and frozen policy
+together from `GET /api/settings/analytics/campaigns`. It sends only
+`savedAt` and `utmPolicyJson` to the partial PATCH. The reply includes
+the time of that write in `savedAt`. Check the same draft again against
+that time and policy. A conflict or an uncertain answer calls for a fresh
+choice, never an automatic retry. A successful check is a snapshot.
+Another save can finish while the read is in transit. The next write
+still checks its stamp. A draft with a null policy starts
+unchecked. Enabling tagging uses the defaults loaded in Settings.
+Disabling it again leaves an explicit policy with tagging off.
+
+**Older clients.** A partial PATCH can still omit `savedAt`. Such a writer
+can overwrite a newer value for any field it supplies, including a tagging
+policy. If canonicalization must add a missing footer or retained link,
+an unstamped metadata edit can still regenerate plain text. Close older
+tabs and keep these clients out of competing edits. Booking a sponsor,
+editing linked reusable blocks and agent drafting use separate write
+paths without the editor’s confirmation. Preserve separate wording first.
 
 Campaign images (CAMP-012): an authenticated same-origin POST `/api/campaign-assets` takes one JPEG, PNG, GIF or WebP file as the single `file` part of a `multipart/form-data` body. The type is read from the file's own header (the declared type and name are ignored) and a truncated file is refused; byte and pixel limits are `maxCampaignAssetBytes` and `maxCampaignAssetPixelsPerSide` in `seed.json`. The file is stored once in `ASSETS_BUCKET` under `campaign-assets/<sha256>` with a `campaign_assets` record that cannot be changed or deleted (contact erasure can still remove bytes that hold an erased contact's identifier; `/media/` then answers 410); a repeat upload answers 200 with the existing image, a new one 201, and both give its public `url`. GET/HEAD `/media/<sha256>` (also with the stored type's extension, `/media/<sha256>.png`) is a declared public path: no session or cookie, exact type, `nosniff`, immutable cache, and `mediaRequestsPerMinutePerAsset` per image (429 above it). It records nothing about requesters. In HTML mode the email editor's **Insert image** uploads through the same route. Approval verifies these images in D1 and R2 rather than fetching the deployment's own hostname. Every image fetch from an inbox is a Worker request and one D1 row write, which counts toward the Free plan's daily quotas.
 
