@@ -51,7 +51,7 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
 
 ### Update
 
-1. **Read** `agentUpdateInstructions` in `RELEASE.json` and [Recovery for v0.5.57](#recovery-for-v0557). Before a hosted upgrade follow [Hosted Worker recovery](#hosted-worker-recovery).
+1. **Read** `agentUpdateInstructions` in `RELEASE.json` and [Recovery for v0.5.58](#recovery-for-v0558). Before a hosted upgrade follow [Hosted Worker recovery](#hosted-worker-recovery).
 2. **Settle** what waits for the owner at `/agents`. If the owner cannot be asked, leave it unanswered. You may have to ask again after the update. For the forward update, scheduled letters can stay scheduled. With the owner record the revision, audience size, scheduled times, send-by times, extensions, pauses and handoffs. Identify requests for more time separately from new schedules. Never run old and new schedulers or consumers together.
 3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). Keep that copy offline.
 4. **Merge** the release into your checkout and install its tools:
@@ -70,9 +70,9 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
 
 Before a hosted retry, repeat [Hosted Worker recovery](#hosted-worker-recovery) checks. Only retry the same command from the same commit when those checks pass.
 
-**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. Before any switch back, follow [Return to v0.5.56](#return-to-v0556) with the current data and settings. If you cannot preserve them, stay isolated and get help.
+**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. Before any switch back, follow [Return to v0.5.57](#return-to-v0557) with the current data and settings. If you cannot preserve them, stay isolated and get help.
 
-Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.57](#recovery-for-v0557) first. Never deploy an old checkout.
+Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.58](#recovery-for-v0558) first. Never deploy an old checkout.
 
 ### It stopped working
 
@@ -432,9 +432,80 @@ through 0146, including 0093’s unsubscribe field, original receipts and all
 authority and erasure history. Keep signup evidence private and withdraw
 confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements and complete the [withdrawal and epoch
-checks](#recovery-for-v0557) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+checks](#recovery-for-v0558) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+
+### Recovery for v0.5.58
+
+From .57, keep rer 0.2.282 and both migration ledgers through 0146.
+There is no migration or settings change. Keep each version’s Worker,
+assets, Base, restore bridge, manifest, deployment spec, guide and source
+lock together. For earlier starting versions read the intervening
+[release notes](CHANGELOG.md) too. Before any hosted change follow
+[Hosted Worker recovery](#hosted-worker-recovery), including the check
+for the qualified released launcher on the actual job PATH.
+
+**Before switching**, pause other writers. Privately copy the saved version
+of each draft and any edits held only in open tabs. Include the HTML, the
+separate plain text and both greetings, with and without a name. Note the
+revision IDs, save times, links and tagging choices. Record holds and
+uncertain handoffs with the original issue. Follow [Update](#update) for
+the backup, switch, health, minute job and schedule checks. Then reopen
+every Mango tab, including Settings.
+
+**Campaign tagging.** Match the full revision ID before saving, because two
+drafts can share a name. [A tagging change](docs/first-newsletter.md#change-campaign-tagging)
+keeps the saved wording, both greetings and the link rows. It is refused if
+the draft changed after Settings loaded, or if an old draft first needs a
+footer or link repair that would replace separate wording. Without separate
+wording that repair is saved with the change. A save also moves the save
+time, so an editor opened earlier must compare before saving again. If Settings cannot
+confirm the change, reopen it and read the saved choice before choosing
+again. Never repeat a change blindly. A confirmation is a snapshot, and
+someone else can save a moment later.
+
+**What can still change words.** A client that sends no save time can
+overwrite any field it supplies. When it repairs a missing footer or link
+it can regenerate plain text. **Replace plain text and save**, linked
+reusable blocks, sponsor bookings and agent edits can change wording too.
+Keep both versions privately and use one editor at a time.
+
+**Interrupted drafts and outages.** The [.57 advice](#recovery-for-v0557)
+still applies. After an interrupted start check **Campaigns → List → Draft →
+All channels** before retrying. A copy with a live handoff lease is not
+settled. Read the same issue again at `still_open.look_again_at` when given.
+Never replay uncertain mail.
+
+### Return to v0.5.57
+
+The only return target from .58 is public .57, commit
+`c07db89228e7e9d51e4cc2213e3c6e489c39e467`, annotated tag object
+`d68ec9518e8ab01b8f63648587cd6c88c737f34e`. Verify both before use.
+
+1. Pause writers and preserve the words as above. Turn sending off, stop
+   new schedules and extensions and settle decisions with the owner.
+   Reconcile every original handoff. If any attempt or evidence gap remains
+   unresolved, stay isolated on .58 with sending off and repair forward.
+   Never replay mail, reconnect an account or rewind data.
+2. Follow [Undo and return](#undo-and-return) for external isolation, a
+   private backup, withdrawals and full drains. Verify no pending work or
+   live leases remain. Change **code only on the same current stores**.
+   Retain the settings, both ledgers and all history. Run only one version
+   at a time. Hosted, use only the verified adjacent Worker as described in
+   [Hosted Worker recovery](#hosted-worker-recovery).
+3. Still isolated and with sending off, open the drafts read-only. Compare
+   both bodies, links, tagging, save times, IDs and planned steps. Repeat the
+   drains and checks on returning to the matched .58 build, including the
+   [withdrawal and epoch checks](#isolate-delegated-confirmation-reads-and-return-to-v0539)
+   before reopening.
+
+On .57, **Campaign tagging** can again save over a newer tagging choice and
+replace a separate greeting without asking. Leave it alone there. Switching
+code cannot recover lost words.
 
 ### Recovery for v0.5.57
+
+The update and return steps here concern the .57 to .56 pair only. The
+advice on interrupted drafts and outages also applies on .58.
 
 From .56, keep rer 0.2.282 and both migration ledgers through 0146.
 There is no migration or settings change. Keep each version’s Worker,
@@ -459,18 +530,19 @@ List → Draft → All channels** first. A late reply can still arrive.
 Another editor may have corrected the same
 revision since you looked. Agree on the wording, load the newest saved
 copy and reapply just the wanted changes. Check the greeting without a
-display name. A save makes the plain part from the body. Choose **Keep
+display name. A full editor save makes the plain part from the body. Choose **Keep
 editing** to put the wording you want in the body first. Choose **Replace
 plain text and save** only to accept the displayed replacement. To keep
-two different greetings, leave that draft unsaved.
+two different greetings, leave the full draft unsaved.
 
 Tabs in one browser can signal an overlapping save without sharing words.
 Other browsers can still show an older copy. The [draft API](#authored-newsletter-draft-api)
 checks the save time on each editor write. A stale Enter gets HTTP 409.
 Old editor tabs that omit the time on `?review=true` also get 409. **Legacy
 unstamped partial PATCH** requests, including **Campaign tagging** in
-Settings, can still overwrite fields or regenerate plain text without
-asking. Pause these writers and compare both versions before any retry.
+.57 and in Settings tabs opened before .58, can still overwrite fields or
+regenerate plain text without asking. Pause these writers and compare both
+versions before any retry.
 
 **Outage notice.** Read the count as a snapshot for the affected channel
 from one day before the first failure through the check. A copy with a live
@@ -827,7 +899,8 @@ itself. Coming from .50 or older do this with the owner:
 
 ### Undo and return
 
-For .57 use these steps with [Return to v0.5.56](#return-to-v0556).
+For .58 use these steps with [Return to v0.5.57](#return-to-v0557).
+For .57 see [Return to v0.5.56](#return-to-v0556).
 For .56 see [Return to v0.5.55](#return-to-v0555).
 For the historical .55 update the return target was .54, for .54 it was .53,
 for .53 it was .52, and for .52 it was .51.
@@ -968,8 +1041,8 @@ so it changes none. Do this with the owner:
 
 The [comparison read](docs/agents.md#compare-competing-newsletters) adds
 one optional reporting scope and no migration. From v0.5.41 one call
-takes up to five pairs. For an undo use the adjacent .56 build in
-[recovery](#recovery-for-v0557). It has the same limit. Rediscover it
+takes up to five pairs. For an undo use the adjacent .57 build in
+[recovery](#recovery-for-v0558). It has the same limit. Rediscover it
 after every switch.
 Keep the rer version pinned in `package.json`, the corresponding restore bridge, Base copies and audit
 implementation together. Preserve 0093 before 0127. Follow
@@ -989,7 +1062,7 @@ implementation together. Preserve 0093 before 0127. Follow
    Stop, consent, suppressions, erasures, withdrawals and provider facts.
    Never replay an operation or rewind data to undo a read.
 3. Drain that Worker before returning the complete comparison build.
-   Complete [withdrawal and epoch advance](#recovery-for-v0557).
+   Complete [withdrawal and epoch advance](#recovery-for-v0558).
    Verify one serving version, the signed settings and policy heads in
    that order, current native authority, holds, retirements, ledger and
    queue state. Compare the original revision and first attempts with
@@ -1022,7 +1095,7 @@ lists. `0146_shopify_log_retention.sql` adds one empty column to
 `commerce_channels` and replaces the trigger that watches the Shopify browsing
 log. They change no existing row.
 
-Follow [Recovery for v0.5.57](#recovery-for-v0557) first. Never drop them to
+Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop them to
 undo. Released .48 (`befe8356fc9faed6ce14ff53c10dda2c7f12acfc`) ignores the new
 table, column and indexes. It has every agent tool except `mango.outside.list`,
 `mango.stops.read` and `mango.stops.take`, and refuses every own key.
@@ -1095,7 +1168,7 @@ Released in v0.5.46 with three migrations. `0140_reader_requests.sql` adds
 customer send. `0142_agent_import_plans.sql` adds the tables of imports an
 agent prepared. They only add and change no existing row.
 
-Follow [Recovery for v0.5.57](#recovery-for-v0557) first. Never drop the
+Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop the
 tables to undo. **Before the switch** do this:
 
 1. Let every running erasure finish on .46. Erase people there, not on .45:
@@ -1184,7 +1257,7 @@ the same when a restore completes, and can run again without effect. A
 v0.5.43 backup with paid readers was restored into .45 with `rer import`. Its
 paid plans came back to the contacts that exist now.
 
-Follow [Recovery for v0.5.57](#recovery-for-v0557) first. Never drop the
+Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop the
 tables to undo. **Before the switch let every campaign that goes through
 Run Edit Run finish, or cancel it.** Never connect SendGrid or Resend on .44
 while one still waits: .44 does not know who left through Run Edit Run and
@@ -1260,7 +1333,7 @@ From v0.5.44 a request held for a person waits as long as the company policy
 says, not only as long as the credential that asked. No migration, setting or
 binding changes, and the three approval triggers stay.
 
-Follow [Recovery for v0.5.57](#recovery-for-v0557) first. In local runs of
+Follow [Recovery for v0.5.58](#recovery-for-v0558) first. In local runs of
 both built Workers on one synthetic store this was observed.
 
 - At the update a request already waiting kept its short deadline. Within it
@@ -1286,7 +1359,7 @@ existing row. Queued customer messages are ordinary rows in
 `{"action":"confirm-connection"}`. Withdrawing a reason ends its flows for
 good, so it is no part of a return to an earlier Worker.
 
-Follow [Recovery for v0.5.57](#recovery-for-v0557) first. Never drop the
+Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop the
 tables or triggers to undo. Before the switch let due customer messages
 finish, then pause each flow with `mango.flows.pause`. A pause alone does
 not keep a waiting message, because .42 does not read it.
@@ -1321,7 +1394,7 @@ the `switchon_*` tables and `switchon_copy_erased`, a trigger that unlinks
 an address when it is deleted. It alters no existing table. Nothing in them is read by approval, scheduling,
 enrolment, consent or dispatch.
 
-Follow [Recovery for v0.5.57](#recovery-for-v0557) first. Never drop the
+Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop the
 tables or the trigger to undo. Signed .41 runs on a store that has them.
 In a local run on one synthetic store it read the audience, segments and
 a draft made on .42, sent that draft once, took a signup and erased a
@@ -1344,7 +1417,7 @@ Owner decisions use existing lifecycle audit entries separate from segment
 versions. Review the [manager guide](docs/newsletter-segments.md#hand-one-segment-to-another-agent)
 for withdrawal and reversal of one edit.
 
-Follow [Recovery for v0.5.57](#recovery-for-v0557) first. Pause agents,
+Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Pause agents,
 drain requests and reconcile approvals, reviews, private drafts and receipts.
 Withdraw each handover in Settings and withdraw the delegated Business access.
 Record segment IDs, current revisions and outstanding campaign commitments.
@@ -1570,7 +1643,7 @@ even if the read has no matching history.
 For an isolated undo use only the adjacent signed v0.5.39 Worker
 `37149cccc8e576b3987c3b34546200a022b1d40c`. Retain both matched builds
 and the current private backup. Apply the
-[0.5.57 recovery checks](#recovery-for-v0557). Isolate every ingress
+[0.5.58 recovery checks](#recovery-for-v0558). Isolate every ingress
 and origin, including MCP, native delegation, settings, approvals, retries
 and background activity. Drain workers and reconcile pending activity.
 Withdraw selections and affected Business consents, retire access and
@@ -1583,7 +1656,7 @@ every hosted action.
 
 Drain .39 before returning the matched candidate, manifest, deployment
 spec, documentation and source lock together. After every restore or
-return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0557)
+return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0558)
 before admitting traffic or held collections. Keep current data, erasures,
 restrictions, retirements, receipts, queues, schedules, limits, audit and
 Stop. Never rewind or replay. Verify a single serving version, foreign
@@ -1951,15 +2024,39 @@ review against it before reporting the saved wording. If the words or stamp
 differ, or a reply is missing, [compare the drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
 Never stamp old fields with a newer time and resubmit them.
 
-**Legacy writes.** The partial PATCH without `review=true` accepts
-`savedAt` and checks it when supplied. Omitting it leaves no check against
-the caller’s earlier copy and no separate-text prompt. An old body can
-overwrite a correction. Even a subject-only change can replace a separate
-greeting. **Campaign tagging** in Settings uses this unstamped path.
-Keep these writers out of a competing edit. Booking a sponsor, editing
-linked reusable blocks and agent drafting have their own write paths and
-do not show the editor’s confirmation. Preserve any separate wording first
-and reopen the latest revision after another writer changes it.
+**Partial draft edits.** Without `review=true`, omit `emailBody`, `links`,
+`emailMobile` and `replacePlainText` to edit metadata. Mango still
+canonicalizes older HTML. If the body reads the same, the saved plain
+part stays intact. A supplied `emailText` cannot set it directly.
+On a stamped edit, a repair that would overwrite separate wording
+returns 409 `separate_plain_text`. A body, link or mobile edit
+that would replace separate wording needs the same explicit choice and
+stamp as the full editor. A valid edit with an out-of-date `savedAt` on
+an existing draft returns 409 `stale_revision`.
+
+To remove a destination, remove its anchor in `emailBody` and omit the
+destination from any supplied `links`. Mango derives links from the body
+and adds missing destinations from the supplied list. An empty list
+alone leaves anchors in the body.
+
+**Campaign tagging** takes the revision `id`, `savedAt` and frozen policy
+together from `GET /api/settings/analytics/campaigns`. It sends only
+`savedAt` and `utmPolicyJson` to the partial PATCH. The reply includes
+the time of that write in `savedAt`. Check the same draft again against
+that time and policy. A conflict or an uncertain answer calls for a fresh
+choice, never an automatic retry. A successful check is a snapshot.
+Another save can finish while the read is in transit. The next write
+still checks its stamp. A draft with a null policy starts
+unchecked. Enabling tagging uses the defaults loaded in Settings.
+Disabling it again leaves an explicit policy with tagging off.
+
+**Older clients.** A partial PATCH can still omit `savedAt`. Such a writer
+can overwrite a newer value for any field it supplies, including a tagging
+policy. If canonicalization must add a missing footer or retained link,
+an unstamped metadata edit can still regenerate plain text. Close older
+tabs and keep these clients out of competing edits. Booking a sponsor,
+editing linked reusable blocks and agent drafting use separate write
+paths without the editor’s confirmation. Preserve separate wording first.
 
 Campaign images (CAMP-012): an authenticated same-origin POST `/api/campaign-assets` takes one JPEG, PNG, GIF or WebP file as the single `file` part of a `multipart/form-data` body. The type is read from the file's own header (the declared type and name are ignored) and a truncated file is refused; byte and pixel limits are `maxCampaignAssetBytes` and `maxCampaignAssetPixelsPerSide` in `seed.json`. The file is stored once in `ASSETS_BUCKET` under `campaign-assets/<sha256>` with a `campaign_assets` record that cannot be changed or deleted (contact erasure can still remove bytes that hold an erased contact's identifier; `/media/` then answers 410); a repeat upload answers 200 with the existing image, a new one 201, and both give its public `url`. GET/HEAD `/media/<sha256>` (also with the stored type's extension, `/media/<sha256>.png`) is a declared public path: no session or cookie, exact type, `nosniff`, immutable cache, and `mediaRequestsPerMinutePerAsset` per image (429 above it). It records nothing about requesters. In HTML mode the email editor's **Insert image** uploads through the same route. Approval verifies these images in D1 and R2 rather than fetching the deployment's own hostname. Every image fetch from an inbox is a Worker request and one D1 row write, which counts toward the Free plan's daily quotas.
 

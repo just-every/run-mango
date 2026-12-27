@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.58 — 2026-12-27
+
+Turning link tagging on or off for one draft in Settings could change its words. A plain-text greeting that said “reader” could become “guest”, and an old Settings page could undo a colleague’s newer choice. **Campaign tagging** now keeps the saved wording, both greetings and the links. If someone changed the draft after you opened Settings, your change is refused and you choose again from the latest copy. An old draft that lacks its footer or a saved link still gets that repair with the save. If the repair would replace separate wording, Mango stops instead.
+
+- **Pick the right draft.** Two drafts can share a name, so the list now shows the end of each revision ID and the full ID appears below it. Switching drafts clears a choice you have not saved. See [Change campaign tagging](docs/first-newsletter.md#change-campaign-tagging).
+- **If the answer goes missing**, Settings says it could not confirm the change and never repeats it for you. Reopen Settings and check the saved choice. A confirmation shows one moment. Someone else can save right after it.
+- **Partial edits through the API** keep separate plain text when the body reads the same. A body, link or mobile edit that would replace separate wording is refused with 409 `separate_plain_text` unless you confirm the replacement with the current save time. See the [draft API](OPERATIONS.md#authored-newsletter-draft-api).
+- **What can still change words.** Older tabs and tools that send no save time can overwrite the fields they send, and a footer or link repair can regenerate plain text. Choosing to replace the plain text, linked blocks, sponsor bookings and agent edits can change wording too. Pause other writers and copy out both versions first.
+- **Update and undo.** [Update from 0.5.57](OPERATIONS.md#recovery-for-v0558) and reopen Mango tabs after copying your work. There is no migration, settings change or new sending rule. For an [isolated return to 0.5.57](OPERATIONS.md#return-to-v0557), keep sending off, settle every handoff and drain work first, then change code only on the same current stores. The old overwriting comes back with it. Never rewind data or replay mail. Going back cannot recover lost words.
+
+The [checks](VERIFYING.md#campaign-tagging-and-partial-draft-saves) used fictional drafts, local storage and a test relay. Hosted operation and real delivery remain unverified. See `agentUpdateInstructions` in RELEASE.json.
+
 ## 0.5.57 — 2026-12-27
 
 If you correct the subject and a colleague changes “west gate” to “east gate”, saving your older draft could put “west” back. Mango now checks which save you edited, even when you press Enter. An out-of-date save is refused with a 409 and changes nothing. If someone saved first or a reply went missing, you can compare the saved draft with your edits in the same tab. **Use saved draft** checks again before replacing your edits. Loading a draft saves nothing. The editor also asks before a save replaces separate plain text, even for a subject change.

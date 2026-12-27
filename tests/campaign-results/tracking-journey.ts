@@ -1,3 +1,4 @@
+import {campaignTaggingJourney} from './campaign-tagging';
 import { buildFixture } from '../support/build-fixture.mjs';
 import {recipientMethodJourney} from './recipient-method-journey';
 import {expect, type Page, type TestInfo} from '@playwright/test';
@@ -41,9 +42,11 @@ export async function trackingJourney(page: Page, info: TestInfo, prepared: Awai
     const due = new Date(clock.now + 3600000);
     const campaign = await draftCampaign(site, cookie, 'Tracked garden letter', people.slice(0, 2).map(person => person.email), due);
     await json(await site.call('/api/campaign-revisions/' + campaign.revisionId, {method: 'PATCH', cookie, body: {
-      emailBody: `<p><a href="${destination}">Garden collection</a></p><p>${contactAnchors.join(' ')}</p>`, trackingEnabled: true,
+      emailBody: `<p>Welcome, {{displayName | fallback: "guest"}}</p><p><a href="${destination}">Garden collection</a></p><p>${contactAnchors.join(' ')}</p>`, trackingEnabled: true,
     }}), 200);
     const tagged=new URL(destination);tagged.searchParams.set('utm_medium','email');tagged.searchParams.set('utm_campaign','tracked-garden-letter');tagged.searchParams.set('utm_content',campaign.revisionId);
+    await page.context().addCookies([{name: cookie.split('=')[0], value: cookie.split('=')[1], url: site.runtime.url}]);
+    await campaignTaggingJourney(page, site, cookie, campaign, destination, tagged.href);
     await approve(site, cookie, campaign);
     await site.control('/_golive/clock', {advanceMs: 3600001, hold: false});
     const recipients = await dispatch(site, campaign.campaignId, due);
@@ -57,6 +60,7 @@ export async function trackingJourney(page: Page, info: TestInfo, prepared: Awai
       expect(html).not.toContain(`href="${destination}"`);
       // Tracking is on, yet every contact link reaches the recipient exactly as authored.
       const text = String(send.body.content.find((part: any) => part.type === 'text/plain').value);
+      expect(text).toContain(`Garden collection (${link})`);
       for (const [index, href] of contactLinks.entries()) {
         expect(html).toContain(contactAnchors[index]);
         expect(text).toContain(`(${href})`);
@@ -95,8 +99,7 @@ export async function trackingJourney(page: Page, info: TestInfo, prepared: Awai
     // The existing per-revision operator control must persist into delivery.
     const disabledDue = new Date((await site.control('/_golive/clock')).now + 3600000);
     const disabled = await draftCampaign(site, cookie, 'Private garden letter', [people[2].email], disabledDue);
-    await json(await site.call('/api/campaign-revisions/' + disabled.revisionId, {method: 'PATCH', cookie, body: {emailBody: `<p><a href="${destination}">Garden collection</a></p>`, trackingEnabled: true}}), 200);
-    await page.context().addCookies([{name: cookie.split('=')[0], value: cookie.split('=')[1], url: site.runtime.url}]);
+    await json(await site.call('/api/campaign-revisions/' + disabled.revisionId, {method: 'PATCH', cookie, body: {emailBody: `<p>Hello, gardeners.</p><p><a href="${destination}">Garden collection</a></p>`, trackingEnabled: true}}), 200);
     await openPage(page, `${site.runtime.url}/app/campaigns/${disabled.campaignId}/review`);
     for (const width of [1440]) {
       await page.setViewportSize({width, height: 1000});
@@ -111,6 +114,8 @@ export async function trackingJourney(page: Page, info: TestInfo, prepared: Awai
       expect((await json(await site.call(`/api/campaigns/${disabled.campaignId}`, {cookie}), 200)).revision.trackingEnabled).toBe(false);
       await page.screenshot({path: info.outputPath(`tracking-control-${width}.png`), fullPage: true});
     }
+    // Start the Settings edit with a distinct greeting visible even to named recipients.
+    await site.runtime.sql(`UPDATE campaign_revisions SET email_text = replace(email_text, 'Hello, gardeners.', 'Dear garden readers,') WHERE id = '${disabled.revisionId}'`);
     await openPage(page,site.runtime.url+'/app/settings');
     const analyticsPanel=page.getByRole('region',{name:'Web analytics tagging',exact:true});
     await analyticsPanel.getByLabel('Campaign draft',{exact:true}).selectOption(disabled.revisionId);
@@ -130,8 +135,14 @@ export async function trackingJourney(page: Page, info: TestInfo, prepared: Awai
     expect((await dispatch(site, disabled.campaignId, disabledDue))[0].transport_disposition).toBe('accepted');
     const untracked = edge.sends.findLast(send => send.to === people[2].email && send.body.headers?.['List-Unsubscribe'])!;
     const html = String(untracked.body.content.find((part: any) => part.type === 'text/html').value);
+    expect(html).toContain('<p>Hello, gardeners.</p>');
     expect(html).toContain(`href="${destination.replaceAll('&','&amp;')}"`);
     expect(html).not.toContain('/l/');
+    const plain = String(untracked.body.content.find((part: any) => part.type === 'text/plain').value);
+    expect(plain).toContain('Dear garden readers,');
+    expect(plain).not.toContain('Hello, gardeners.');
+    expect(plain).toContain(`Garden collection (${destination})`);
+    expect(plain).not.toContain('/l/');
     const before = await result();
     await page.route(destination.split('#')[0], route => route.fulfill({status: 200, contentType: 'text/html', body: '<p>Garden collection</p>'}));
     await page.goto(destination);

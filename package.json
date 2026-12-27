@@ -1,7 +1,7 @@
 {
   "name": "mango",
   "private": true,
-  "version": "0.5.57",
+  "version": "0.5.58",
   "packageManager": "pnpm@10.12.4",
   "engines": {
     "node": "22.20.0"

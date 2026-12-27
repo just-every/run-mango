@@ -130,20 +130,93 @@ body and plain text needs a fixture edit. Keep the draft unsent throughout.
 | Give the stored plain part “guest” and the body “visitor”. Press Enter on the subject. Cancel, compare, then put “guest” in the body and save. | Cancelling leaves both parts and the time unchanged. A direct editor save without consent to replace the separate text is refused. Reload shows “guest” in both versions. |
 | Choose **Replace plain text and save** on a separate greeting and truncate the real 200. Try the same confirmation after the write. | Both greetings are available during recovery. Loading adds no save. The old confirmation gets 409. |
 
-For an isolated local return check, record the draft IDs, fields, timestamps,
+For the .57 release’s isolated local return check, record the draft IDs, fields, timestamps,
 save counts and migration ledger. Stop the app and close the old tabs.
 Start public .56 (`a77e841c0c35fd2b828dc1afe23e6be2c9874dc1`) over the
 same local state and settings. Read the drafts without saving, then stop
-and return to the candidate. Compare the same records at each stop and
+and return to .57. Compare the same records at each stop and
 after restart. Never restore a snapshot to undo an edit.
 
 The replies precursor (`4bcd6707`) lets the previously checked west
 replace east with a 200 on the fourth save. Both it and .56 can accept
 stale Enter and change a separate “guest” to “visitor” on a subject edit.
 Keep those reproductions on disposable drafts, apart from the read-only
-return check. On the candidate, also try the legacy partial PATCH without
-a stamp on a disposable draft. Its subject-only save still regenerates
-plain text. See the [API limits](OPERATIONS.md#authored-newsletter-draft-api).
+return check.
+
+### Campaign tagging and partial draft saves
+
+Use a disposable local install and the existing isolated transport. Run
+`pnpm run test:campaign-results performance.journeys.ts` and
+`pnpm exec playwright test --config tests/campaign-authoring/config.js canonical-save.spec.ts browser.spec.ts`.
+
+For a before/after check, start with the body fallback “guest”, the
+stored plain fallback “reader” and one ordinary link. Keep this draft
+unsent. Compare D1 with **Without a display name** after reopening.
+These were the local results on separate disposable stores, starting
+with one `draft.saved` entry and revision 1 on each.
+
+| Action | Public .57 (`c07db892`) | With this change |
+| --- | --- | --- |
+| Turn off tagging in Settings | 200, plain “guest”, new link ID, 2 saves | 200, plain “reader”, same link row, 2 saves |
+| Open Settings, have someone set source to `second-editor` while tagging stays off, then try to turn it on from the old page | 200, on with source `mango`, 4 saves | 409, still off with source `second-editor`, 3 saves |
+| Open Settings again, correct the subject elsewhere, then toggle from the old page | 200, 6 saves | 409, 4 saves |
+| Give the plain part “reader” again and change only the subject without a stamp | 200, plain “guest”, 7 saves | 200, plain “reader”, 5 saves |
+
+Check the revision ID and version throughout. The time advances for
+each accepted edit. Neither rejection changes the time, link rows,
+wording, policy or save count.
+
+[The tracking journey](tests/campaign-results/campaign-tagging.ts) also
+switches between two drafts with the same name. Check their revision IDs
+and discard a pending toggle by switching drafts. Delay a successful
+reply until another editor switches tagging off and moves the other draft
+to the top of the list. Settings should stay on the intended revision,
+show the newer choice and withhold the success message. Truncate a separate
+successful reply. Reopening Settings should show the saved choice with
+just one extra audit entry. Drop another reply after a colleague corrects
+the subject. Check for just two writes and keep the correction. Re-enable
+tagging, change only the preheader elsewhere and release the intact reply.
+The check should show tagging on but withhold success because the time
+changed. Reopen the draft and follow the local redirect shared by both
+email parts. Keep the author’s `utm_source=author` and check the medium,
+campaign and content.
+With tagging and click tracking off, the isolated transport should get
+“Hello, gardeners.” in HTML and “Dear garden readers,” in plain text,
+both with the original link.
+
+[The authoring journey](tests/campaign-authoring/competing-draft-journey.ts)
+checks separate wording, refusal, deliberate regeneration and replay.
+Two tagging updates with one `savedAt` must give one 200, one 409 and
+one more `draft.saved` entry. Change tagging while a subject edit is open.
+The older editor must get 409. Load the checked draft, reapply the subject
+and save. Check the colleague’s policy in D1 and its URL in the preview.
+Choose **Remove link 1**, save and change tagging again. The words should
+remain without the destination in HTML, plain text or the link table.
+See the [limits of older clients](OPERATIONS.md#authored-newsletter-draft-api).
+
+Separately, try an old draft missing its footer and a saved link in its
+body. Give the stored plain part a different greeting. A stamped Settings
+change should return 409 and leave both parts alone. An unstamped
+subject-only PATCH can restore the footer and link and lose that greeting.
+Keep this check separate from the return drill.
+
+To undo the switch, reopen Settings, select the same revision and save
+the prior choice. To rehearse undoing this topic, use a separate isolated
+store with no sending, outstanding work or other writers. Preserve unsaved
+words, close the tabs and stop the candidate. Run the matched public .57
+build (`c07db89228e7e9d51e4cc2213e3c6e489c39e467`) read-only on the same
+current stores. Stop it before returning to the candidate. Compare IDs,
+versions, both bodies, policy, links, steps, save times, audit and migration
+ledger at each switch. No migration or settings change is needed. Never
+rewind the store. Public .57 can still lose the separate greeting on a
+tagging save. Switching code cannot recover overwritten wording.
+
+The local drill used two drafts with the same name on one disposable store.
+The tagging change advanced one save time and added one audit entry.
+Both read-only inspections matched the resulting two drafts, two link
+rows, two steps, three saves and 158 local migration entries through 0146.
+There were no approvals, recipients or jobs. This checks local draft data
+only. It establishes nothing about a hosted switch or live delivery.
 
 ### Outage during a subscription check
 

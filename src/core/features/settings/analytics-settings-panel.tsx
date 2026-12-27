@@ -23,17 +23,80 @@ function AnalyticsForm({initial,saved}:{initial:AnalyticsPolicy;saved:()=>Promis
   </form>;
 }
 
-function CampaignAnalyticsSettings({defaults}:{defaults:AnalyticsPolicy}){
-  const {data,error,reload}=useResource<{campaigns:Array<{id:string;name:string;utmPolicyJson:string|null}>}>('/api/settings/analytics/campaigns');
-  const [id,setId]=useState(''),[enabled,setEnabled]=useState<boolean>(),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
-  const campaign=data?.campaigns.find(row=>row.id===id)??data?.campaigns[0];
-  const policy=campaign?.utmPolicyJson?parseAnalyticsPolicy(JSON.parse(campaign.utmPolicyJson)):undefined;
-  return <form className="signup-settings-form" onSubmit={async e=>{e.preventDefault();if(!campaign)return;setBusy(true);setNotice('');try{const result=await requestJson(`/api/campaign-revisions/${campaign.id}`,{method:'PATCH',body:JSON.stringify({utmPolicyJson:JSON.stringify({...(policy??defaults),enabled:enabled??policy?.enabled??false})})});setNotice(result.status<400?'Campaign tagging saved. Review this draft before sending.':'Campaign tagging could not be saved.');await reload();}catch{setNotice('Campaign tagging could not be saved.');}finally{setBusy(false);}}}>
-    <h3>Campaign tagging</h3><p>Change a draft without changing other campaigns or installation defaults.</p>
-    {error?<p role="alert">{error}</p>:!campaign?<p>No campaign drafts.</p>:<>
-      <label>Campaign draft<select aria-label="Campaign draft" value={campaign.id} onChange={e=>{setId(e.target.value);setEnabled(undefined);setNotice('');}}>{data!.campaigns.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-      <label><input type="checkbox" checked={enabled??policy?.enabled??false} onChange={e=>setEnabled(e.target.checked)}/> Tag this campaign's links</label>
-      <button type="submit" className="secondary-action" disabled={busy}>Save campaign tagging</button>
-    </>}{notice?<p role="status">{notice}</p>:null}
+type TaggingDraft = {id: string; name: string; savedAt: number; utmPolicyJson: string | null};
+type TaggingReply = {revision?: {id: string}; savedAt?: number; error?: string};
+
+function CampaignAnalyticsSettings({defaults}: {defaults: AnalyticsPolicy}) {
+  const {data, error, loading, reload} = useResource<{campaigns: TaggingDraft[]}>('/api/settings/analytics/campaigns');
+  const [id, setId] = useState('');
+  const [choice, setChoice] = useState<{draft: TaggingDraft; enabled: boolean}>();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{saved?: boolean; text: string}>();
+  const drafts = data?.campaigns ?? [];
+  const draft = id ? drafts.find(row => row.id === id) : drafts[0];
+  const policy = draft?.utmPolicyJson ? parseAnalyticsPolicy(JSON.parse(draft.utmPolicyJson)) : undefined;
+  const tagged = policy?.enabled ?? false;
+  // Never carry a pending toggle onto another draft or a refreshed save time.
+  const enabled = choice && choice.draft === draft ? choice.enabled : tagged;
+  const stamped = draft && Number.isSafeInteger(draft.savedAt) && draft.savedAt >= 0;
+
+  const save = async () => {
+    if (busy || !draft || !stamped || enabled === tagged) return;
+    setBusy(true);
+    setNotice(undefined);
+    const utmPolicyJson = JSON.stringify({...(policy ?? defaults), enabled});
+    try {
+      const reply = await requestJson<TaggingReply>(`/api/campaign-revisions/${draft.id}`, {
+        method: 'PATCH', body: JSON.stringify({savedAt: draft.savedAt, utmPolicyJson}),
+        signal: AbortSignal.timeout(60_000),
+      }).catch(() => undefined);
+      // Read the same revision, even if another draft has moved to the top.
+      // A late or missing answer must never retry the change on a newer copy.
+      const current = (await reload())?.campaigns?.find(row => row.id === draft.id);
+      setChoice(undefined);
+      if (reply?.status === 409 && reply.data?.error === 'separate_plain_text') {
+        setNotice({text: 'Tagging was not saved. Open this draft in Campaigns and compare its separate plain text first.'});
+      } else if (reply?.status === 409 || reply?.status === 404) {
+        setNotice({text: 'This draft changed. Tagging was not saved. Check the latest draft and choose again.'});
+      } else if (reply?.status === 200 && reply.data?.revision?.id === draft.id && current
+        && reply.data.savedAt === current.savedAt && current.savedAt > draft.savedAt && current.utmPolicyJson === utmPolicyJson) {
+        setNotice({saved: true, text: 'Campaign tagging saved. Review this draft before sending.'});
+      } else if (reply?.status === 400 || reply?.status === 403) {
+        setNotice({text: 'Campaign tagging could not be saved.'});
+      } else {
+        setNotice({text: 'Could not confirm campaign tagging. Check the saved choice before trying again.'});
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <form className="signup-settings-form" aria-busy={busy} onSubmit={event => {event.preventDefault(); void save();}}>
+    <h3>Campaign tagging</h3>
+    <p>Change link tagging for one draft. This keeps its saved wording and leaves the defaults alone.</p>
+    {error || (!loading && !data?.campaigns) ? <p role="alert">Could not load campaign drafts. Reload Settings to check them.</p>
+      : !drafts.length ? <p>{loading ? 'Loading campaign drafts…' : 'No campaign drafts.'}</p> : <>
+        <label>Campaign draft
+          <select aria-label="Campaign draft" aria-describedby={draft ? 'tagging-revision' : undefined}
+            disabled={busy} value={draft?.id ?? ''} onChange={event => {
+              setId(event.target.value);
+              setChoice(undefined);
+              setNotice(undefined);
+            }}>
+            {!draft ? <option disabled value="">Choose another draft</option> : null}
+            {drafts.map(row => <option key={row.id} value={row.id}>{row.name || 'Untitled campaign'} · …{row.id.slice(-6)}</option>)}
+          </select>
+        </label>
+        {draft ? <p id="tagging-revision" className="draft-revision">Revision ID <bdi>{draft.id}</bdi></p> : null}
+        {draft && !stamped ? <p role="alert">Reload Settings to get the latest draft before changing tagging.</p> : null}
+        <label><input type="checkbox" checked={enabled} disabled={busy || !stamped} onChange={event => {
+          if (!draft) return;
+          setId(draft.id);
+          setChoice({draft, enabled: event.target.checked});
+          setNotice(undefined);
+        }}/> Tag this campaign's links</label>
+        <button type="submit" className="secondary-action" disabled={busy || !stamped || enabled === tagged}>Save campaign tagging</button>
+      </>}
+    {notice ? <p role={notice.saved ? 'status' : 'alert'}>{notice.text}</p> : null}
   </form>;
 }
