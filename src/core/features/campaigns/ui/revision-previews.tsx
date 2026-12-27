@@ -129,7 +129,7 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
       {showEmail ? <article className="message-preview message-preview--plain" id={draft ? 'saved-plain-text' : undefined} tabIndex={draft ? -1 : undefined}>
         <p className="eyebrow">Plain text · saved revision</p>
         {savedCopy}
-        {separateText ? <p className="notice-note">The saved body and plain text differ. Any save replaces this plain text with a copy made from the body, even if you only change the subject.</p> : null}
+        {separateText ? <p className="notice-note">The saved body and plain text differ. Saving uses text from the body. Mango will ask before replacing the separate wording, even for a subject change.</p> : null}
         {withoutName !== undefined ? <h4>With a display name</h4> : null}
         <p className="preview-plain-text">{rendered.text}</p>
         {withoutName !== undefined ? <>

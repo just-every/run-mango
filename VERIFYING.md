@@ -109,12 +109,52 @@ revision ID.
 | Damaged reply after a stored correction | Said the draft was not saved | Read the saved correction and its regenerated plain text. Loading it must add no save. |
 
 Try an unreadable check, cancel replacement, then make one deliberate
-correction and reopen. A subject-only save can replace separate plain text.
-Put the earlier words in the body to keep them. Compare the same drafts and
-local migration ledger with the earlier code and again after returning. Run only
-one local version at a time.
+correction and reopen. Compare the same drafts and local migration ledger
+with the earlier code and again after returning. Run only one local
+version at a time.
+
+### Competing corrections in the editor
+
+The existing canonical save journey includes
+[`competingDraftJourney`](tests/campaign-authoring/competing-draft-journey.ts).
+It interrupts browser traffic to the real local API and checks the draft
+and audit count in D1 independently. Only the historical difference between
+body and plain text needs a fixture edit. Keep the draft unsent throughout.
+
+| Exercise | Expected result |
+| --- | --- |
+| Stop the subject save before forwarding it. Compare, then continue with your edits. Lose the next answer after a real 200. | The first check finds the original. Continuing writes nothing. The next check finds the correction once. |
+| Check west, finish saving east elsewhere, then confirm **Use saved draft**. Also hold the confirmation read until the other tab saves a new preheader. | Compare both copies again. Neither the button nor Enter can write the old copy. A failed read keeps the working copy. Loading an unchanged comparison adds no save. |
+| Copy just the corrected subject onto east, save with Enter, then use Enter from the older tab. | The first save keeps east and the new preheader. The second gets 409 and keeps the local edits. |
+| Delay a successful save answer until a second correction has finished. Submit two different corrections against one save time. | The delayed answer leads to comparison. The competing pair has one 200, one 409 and one additional `draft.saved` entry. Only the winner persists. |
+| Give the stored plain part “guest” and the body “visitor”. Press Enter on the subject. Cancel, compare, then put “guest” in the body and save. | Cancelling leaves both parts and the time unchanged. A direct editor save without consent to replace the separate text is refused. Reload shows “guest” in both versions. |
+| Choose **Replace plain text and save** on a separate greeting and truncate the real 200. Try the same confirmation after the write. | Both greetings are available during recovery. Loading adds no save. The old confirmation gets 409. |
+
+For an isolated local return check, record the draft IDs, fields, timestamps,
+save counts and migration ledger. Stop the app and close the old tabs.
+Start public .56 (`a77e841c0c35fd2b828dc1afe23e6be2c9874dc1`) over the
+same local state and settings. Read the drafts without saving, then stop
+and return to the candidate. Compare the same records at each stop and
+after restart. Never restore a snapshot to undo an edit.
+
+In a local Chromium run on `4bcd6707`, the third save stored east.
+Loading the previously checked west and saving without typing returned
+200 and wrote west as save four. A subject-only Enter also silently
+changed a separate “guest” to “visitor”. With the guard, checking and
+loading left the count at three. A deliberate subject correction kept
+east as save four. Stale Enter returned 409 and SQLite still showed four
+saves and the same `updated_at` (1798376202966).
+
+On .56 a reload showed east, but an older editor could still overwrite
+another save with Enter. Keep a single editor and avoid
+saves of drafts with separate wording on .56. A code return cannot undo
+a saved correction. Compare the current draft and reapply wanted wording
+in the guarded editor. The local check establishes no hosted result.
 
 ## Saved draft previews on 0.5.55
+
+This section describes the historical .55 behavior. For the guarded
+editor use [Competing corrections](#competing-corrections-in-the-editor).
 
 Use invented drafts on a local copy with sending off. These are release
 checks to run. They establish nothing about hosted Mango or real mail.

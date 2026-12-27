@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { Modal } from '@/core/app/client/ui/modal';
 import type { Revision } from '@/core/app/client/lib/types';
 import { authoredBody, htmlToText } from '../authoring-content';
-import type { DraftComposition } from './draft-composition';
+import { toDraftComposition, type DraftComposition } from './draft-composition';
+import { proposedPlainText, type DraftReview } from './draft-review';
 import { useDraftTime } from './draft-time';
 
 export type SaveProblem = 'uncertain' | 'changed' | 'refused';
@@ -22,33 +23,87 @@ function DraftSource({label, text, open}: {label: string; text: string; open?: b
   </details>;
 }
 
-export function SavedDraftCheck({problem, previous, working, saved, checking, onCheck, onUse}: {
+function Wording({draft, saved = false, text}: {draft: DraftComposition; saved?: boolean; text: string}) {
+  const body = saved ? draft.emailBody : authoredBody(draft.emailBody);
+  return <>
+    <dl className="checked-draft">
+      <dt>Campaign name</dt><dd>{draft.name || '—'}</dd>
+      <dt>Email subject</dt><dd>{draft.emailSubject || '—'}</dd>
+      <dt>Preheader</dt><dd>{draft.preheader || '—'}</dd>
+    </dl>
+    <DraftSource label={saved ? 'Saved email body (HTML)' : 'Your email body (HTML)'} text={body} />
+    <DraftSource label={saved ? 'Plain text in Mango' : 'Plain text from your body'} text={text} open />
+  </>;
+}
+
+export function EarlierEdits({draft, onDismiss}: {draft: DraftComposition; onDismiss: () => void}) {
+  const text = useMemo(() => proposedPlainText(draft.emailBody, draft.links) ?? htmlToText(draft.emailBody), [draft]);
+  return <section className="panel draft-recovery" aria-label="Earlier edits from this tab">
+    <h2>Earlier edits from this tab</h2>
+    <p>Copy any words you need into Edit draft. This reference goes away when you save or leave this page.</p>
+    <Wording draft={draft} text={text} />
+    {text !== draft.emailText
+      ? <DraftSource label="Earlier plain text from this tab" text={draft.emailText} open /> : null}
+    <button type="button" className="text-link" onClick={onDismiss}>Dismiss earlier edits</button>
+  </section>;
+}
+
+export function ReplacePlainText({previous, next, onCancel, onConfirm}: {
+  previous: string; next: string; onCancel: () => void; onConfirm: () => void;
+}) {
+  return <Modal open onClose={onCancel} title="Replace separate plain text?"
+    description="Saving generates plain text from the email body, even for a subject change. Check both greetings, including the fallback for a missing name.">
+    <div className="draft-recovery">
+      <DraftSource label="Saved plain text" text={previous} open />
+      <DraftSource label="Plain text after saving" text={next} open />
+      <p>To keep the saved wording, choose Keep editing and put it in the body first.</p>
+      <div className="detail-actions">
+        <button type="button" className="secondary-action" onClick={onCancel}>Keep editing</button>
+        <button type="button" className="danger-action--line" onClick={onConfirm}>Replace plain text and save</button>
+      </div>
+    </div>
+  </Modal>;
+}
+
+function settings({name, emailSubject, preheader, emailBody, emailText, ...other}: DraftComposition) {
+  return JSON.stringify(other);
+}
+
+export function SavedDraftCheck({problem, previous, working, saved, checking, onCheck, onUse, onKeep}: {
   problem: SaveProblem;
   previous: Revision;
   working: DraftComposition;
-  saved?: Revision | null;
+  saved?: DraftReview | null;
   checking: boolean;
   onCheck: () => void;
   onUse: () => void;
+  onKeep?: () => void;
 }) {
   const panel = useRef<HTMLElement>(null);
   const [confirming, setConfirming] = useState(false);
-  useEffect(() => { if (problem === 'uncertain') panel.current?.focus(); }, [problem]);
+  useEffect(() => {
+    if (problem !== 'refused' || saved !== undefined) panel.current?.focus();
+  }, [problem, saved]);
   const format = useDraftTime();
-  const separateText = useMemo(() => saved && htmlToText(saved.emailBody) !== saved.emailText, [saved]);
-  const replacedText = useMemo(() => saved && previous.emailText !== saved.emailText
+  const copy = saved && toDraftComposition(saved.revision, saved.links, saved.steps);
+  const workingText = useMemo(() => saved ? proposedPlainText(working.emailBody, working.links) ?? htmlToText(working.emailBody) : '',
+    [saved, working.emailBody, working.links]);
+  const separateText = useMemo(() => saved && htmlToText(saved.revision.emailBody) !== saved.revision.emailText, [saved]);
+  const replacedText = useMemo(() => saved && previous.emailText !== saved.revision.emailText
     && htmlToText(previous.emailBody) !== previous.emailText, [previous, saved]);
-  const differences = saved ? [
-    saved.name !== working.name && 'campaign name',
-    saved.emailSubject !== working.emailSubject && 'subject',
-    saved.preheader !== working.preheader && 'preheader',
-    authoredBody(saved.emailBody) !== authoredBody(working.emailBody) && 'body',
+  const differences = copy ? [
+    copy.name !== working.name && 'campaign name',
+    copy.emailSubject !== working.emailSubject && 'subject',
+    copy.preheader !== working.preheader && 'preheader',
+    authoredBody(copy.emailBody) !== authoredBody(working.emailBody) && 'body',
+    copy.emailText !== workingText && 'plain text',
+    settings(copy) !== settings(working) && 'other draft settings',
   ].filter((field): field is string => Boolean(field)) : [];
 
   return <section className="panel draft-recovery" ref={panel} tabIndex={-1} aria-labelledby="canonical-read-title">
     <h2 id="canonical-read-title">Check the saved draft</h2>
     {problem === 'uncertain' ? <p className="notice-warning" role="alert">We couldn’t confirm the save. Mango may already have your changes. Keep this tab open and compare before saving again.</p>
-      : problem === 'changed' ? <p className="notice-warning">The saved draft changed. Check it before saving again.</p> : null}
+      : problem === 'changed' ? <p className="notice-warning" role="alert">The saved draft changed. Your edits are still here. Compare the words before continuing.</p> : null}
     <p>Checking keeps your edits here. The previews further down still show the earlier copy.</p>
     <div className="detail-actions">
       <button className="secondary-action" type="button" onClick={onCheck} disabled={checking}>
@@ -57,36 +112,35 @@ export function SavedDraftCheck({problem, previous, working, saved, checking, on
       <Link className="text-link" to="/app/campaigns/$id/review" params={{id:previous.campaignId}} target="_blank" rel="noopener">Open saved draft in a new tab</Link>
     </div>
     {saved === null ? <p className="inline-error" role="alert">Couldn’t read this saved revision. Your edits are still here. Check again or open the campaign in a new tab.</p> : null}
-    {saved ? <>
-      <h3>Saved in Mango</h3>
-      <p role="status">Saved <time dateTime={saved.updatedAt} title={saved.updatedAt}>{format(saved.updatedAt)}</time> · Revision ID <bdi>{saved.id}</bdi></p>
-      {saved.updatedAt === previous.updatedAt && problem !== 'refused'
-        ? <p>The save time hasn’t changed. A delayed save could still arrive. Check again before making another change.</p> : null}
-      <p>{differences.length
-        ? <>Your edits differ in the <strong>{new Intl.ListFormat('en').format(differences)}</strong>.</>
-        : 'The name, subject, preheader and body match your editor.'} Check the plain text separately. A revision ID can stay the same across saves.</p>
-      <dl className="checked-draft">
-        <dt>Campaign name</dt><dd>{saved.name || '—'}</dd>
-        <dt>Email subject</dt><dd>{saved.emailSubject || '—'}</dd>
-        <dt>Preheader</dt><dd>{saved.preheader || '—'}</dd>
-      </dl>
-      <DraftSource label="Saved email body (HTML)" text={saved.emailBody} />
-      {separateText ? <p className="notice-warning">This draft has separate plain text. Any save replaces it. Put the words you want to keep in the body first.</p> : null}
-      <DraftSource label="Plain text in Mango" text={saved.emailText} open />
-      {replacedText ? <>
-        <p className="notice-warning">The earlier plain text changed. Copy any wording you still need into the body before you save again.</p>
-        <DraftSource label="Earlier plain text from this tab" text={previous.emailText} open />
-      </> : null}
-      <p>If Mango has everything you need, load this copy without saving again. Otherwise, keep editing below.</p>
+    {saved && copy ? <>
+      <p role="status">Saved <time dateTime={saved.revision.updatedAt} title={saved.revision.updatedAt}>{format(saved.revision.updatedAt)}</time> · Revision ID <bdi>{saved.revision.id}</bdi></p>
+      {saved.revision.updatedAt === previous.updatedAt && problem !== 'refused'
+        ? <p>The save time hasn’t changed. A delayed save could still arrive.</p> : null}
+      <p>{differences.length ? <>The copies differ in the <strong>{new Intl.ListFormat('en').format(differences)}</strong>.</>
+        : 'The saved wording matches your edits.'} A revision ID can stay the same across saves.</p>
+      <div className="draft-comparison">
+        <section>
+          <h3>Saved in Mango</h3>
+          <Wording draft={copy} saved text={copy.emailText} />
+          {separateText ? <p className="notice-warning">The saved plain text differs from the body. Check both greetings before saving.</p> : null}
+        </section>
+        <section>
+          <h3>Your edits in this tab</h3>
+          <Wording draft={working} text={workingText} />
+          {replacedText ? <DraftSource label="Earlier plain text from this tab" text={previous.emailText} open /> : null}
+        </section>
+      </div>
+      <p>Use the saved draft to start from Mango’s copy. You can copy your earlier wording into it. No changes are saved by this choice.</p>
       <div className="detail-actions">
-        <button type="button" className="secondary-action" onClick={() => setConfirming(true)}>Use saved draft</button>
+        <button type="button" className="secondary-action" disabled={checking} onClick={() => setConfirming(true)}>Use saved draft</button>
+        {onKeep ? <button type="button" className="secondary-action" disabled={checking} onClick={onKeep}>Continue with my edits</button> : null}
         <button type="button" className="text-link" onClick={() => document.getElementById('campaign-composer')?.focus()}>Go to my edits</button>
       </div>
       <Modal open={confirming} onClose={() => setConfirming(false)} title="Replace your edits?"
-        description="This loads the copy you just checked. You’ll lose any other edits and earlier plain text in this tab. Copy out any wording you need first.">
+        description="Mango will check again before loading this draft. Your earlier wording stays here for reference until you save or leave. Copy any other settings you need first.">
         <div className="detail-actions">
           <button type="button" className="secondary-action" onClick={() => setConfirming(false)}>Keep editing</button>
-          <button type="button" className="danger-action--line" onClick={onUse}>Replace edits with saved draft</button>
+          <button type="button" className="danger-action--line" onClick={() => {setConfirming(false); onUse();}}>Replace edits with saved draft</button>
         </div>
       </Modal>
     </> : null}

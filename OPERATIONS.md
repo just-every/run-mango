@@ -466,6 +466,13 @@ Copy out the words you need first.
 
 The follow-on [draft recovery controls](docs/first-newsletter.md#if-a-draft-reply-goes-missing)
 let you compare without leaving the editor. They change no stored format.
+The editor asks before replacing separate plain text. After a conflict,
+keep both tabs open, agree on the wording and finish in one editor using
+the newest saved copy. A comparison is a point-in-time read. Tabs in the
+same browser can signal an overlapping save without sharing draft text.
+Other browsers may still show an older copy. Every editor save checks the
+copy it started from in the [draft API](#authored-newsletter-draft-api).
+
 Returning to the earlier code on the same stores removes the controls.
 The earlier reader still shows the saved corrections and any separate plain
 text. A code rollback cannot undo a save or recover words left only in a
@@ -1796,6 +1803,10 @@ An authenticated same-origin POST `/api/campaigns` accepts `{ "composition": <dr
 A mail-only inclusion rule may use `{ "version": 1, "operator": "all", "predicates": [{ "sourceType": "contact", "field": "emailStatus", "comparator": "eq", "value": "subscribed" }] }`. Contact fields are limited to id, email, displayName, emailStatus and smsStatus. These are recorded contact data, not commerce facts. Derived source requirements omit contact fields but continue to require every commerce predicate's real source. Consent, dormancy, suppression, frequency, frozen-candidate and dispatch checks still apply. Source requirements are derived by the server, not trusted from request JSON.
 
 The response supplies `campaignId` and `revisionId`. Read `/api/campaigns/:id`, save with PATCH `/api/campaign-revisions/:revisionId`, recompute via POST `/api/campaigns/:id/checks` with `{revisionId}`, and approve via POST `/api/campaigns/:id/approve` with `{revisionId,idempotencyKey}`. Approval remains fail-closed on missing sender/provider evidence.
+
+**Editing a saved draft.** The editor uses PATCH `/api/campaign-revisions/:revisionId?review=true`. Include `savedAt` in the JSON alongside the edited fields. Use the integer milliseconds from `Date.parse(revision.updatedAt)` on the review you edited. That stamp advances even when the ID and version stay the same. A missing or stale stamp returns 409 `stale_revision`. A save that would replace separate plain text returns 409 `separate_plain_text` unless the operator explicitly chose the new wording and the request includes `replacePlainText: true` for that stamp. All saved text still comes from the body.
+
+The 200 response gives the write’s own `savedAt`. Check a fresh review against it before reporting the saved wording. If the words or stamp differ, or a reply is missing, [compare the drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing). Never stamp old fields with a newer time and resubmit them. The older partial PATCH without `review=true` also accepts `savedAt`. Omitting it there leaves the existing unconditional edit behavior, including regeneration of plain text. Keep those clients out of a competing edit.
 
 Campaign images (CAMP-012): an authenticated same-origin POST `/api/campaign-assets` takes one JPEG, PNG, GIF or WebP file as the single `file` part of a `multipart/form-data` body. The type is read from the file's own header (the declared type and name are ignored) and a truncated file is refused; byte and pixel limits are `maxCampaignAssetBytes` and `maxCampaignAssetPixelsPerSide` in `seed.json`. The file is stored once in `ASSETS_BUCKET` under `campaign-assets/<sha256>` with a `campaign_assets` record that cannot be changed or deleted (contact erasure can still remove bytes that hold an erased contact's identifier; `/media/` then answers 410); a repeat upload answers 200 with the existing image, a new one 201, and both give its public `url`. GET/HEAD `/media/<sha256>` (also with the stored type's extension, `/media/<sha256>.png`) is a declared public path: no session or cookie, exact type, `nosniff`, immutable cache, and `mediaRequestsPerMinutePerAsset` per image (429 above it). It records nothing about requesters. In HTML mode the email editor's **Insert image** uploads through the same route. Approval verifies these images in D1 and R2 rather than fetching the deployment's own hostname. Every image fetch from an inbox is a Worker request and one D1 row write, which counts toward the Free plan's daily quotas.
 

@@ -6,7 +6,7 @@ import { savedEmailSize } from './saved-email-size';
 import type { EmailSizeOptions } from './email-size';
 import {editSchedule} from './edit-schedule';
 import { summarizeAudienceRules, withDerivedAudience } from './audience-summary';
-import { authoredBody, normalizeAuthoredContent } from './authoring-content';
+import { authoredBody, htmlToText, normalizeAuthoredContent } from './authoring-content';
 import { mobileDocument, mobileEnvelope } from './email-mobile';
 import { sponsorBlock, sponsorLink, type BookedSponsor, type SponsorshipBooking } from './sponsorships';
 import { draftLinkLimit } from './draft-composition';
@@ -30,6 +30,7 @@ import {
 } from './campaign-schema';
 
 type MutableRevisionField = Exclude<keyof DraftComposition, 'links' | 'steps' | 'designTemplateKey' | 'emailMobile'>;
+export type DraftSave = { expectedAt: number } & (AgentSave | { editor: true; replacePlainText?: boolean });
 
 const revisionColumns: Record<MutableRevisionField, string> = {
   name: 'name',
@@ -156,7 +157,8 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
     createDraft: (composition: DraftComposition, operatorId: string, save?: AgentSave) => createDraft(database, composition, operatorId, undefined, sizeOptions, undefined, save),
 
     async saveDraft(id: string, composition: DraftComposition, updatedAt: Date, deferRead = false, actorId?: string,
-      sponsorship?: { booking: SponsorshipBooking; actorId: string }, save?: AgentSave & { expectedAt: number }) {
+      sponsorship?: { booking: SponsorshipBooking; actorId: string }, condition?: DraftSave) {
+      const save = condition && !('editor' in condition) ? condition : undefined;
       // Saving uses raw persisted authority, never the display-only claim projection.
       const storedRevision = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,id),
         extras:{
@@ -166,7 +168,9 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
             WHERE campaign_id=(SELECT campaign_id FROM campaign_revisions WHERE id=${id}))`.as('booked_sponsor'),
         }});
       if (!storedRevision) return { kind: 'not_found' as const };
-      if (save && storedRevision.updatedAt.getTime() !== save.expectedAt) return {kind:'stale_revision' as const};
+      // Match the copy actually edited. Every statement below uses this same
+      // stamp in the D1 batch, including the audit and review invalidations.
+      if (condition && storedRevision.updatedAt.getTime() !== condition.expectedAt) return {kind:'stale_revision' as const};
       if (sponsorship && storedRevision.bookedSponsor) return { kind: 'slot_booked' as const };
       if (storedRevision.state !== 'draft') return { kind: 'not_draft' as const };
       const bookingId = sponsorship ? ulid(updatedAt.getTime()) : undefined;
@@ -188,6 +192,10 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       ]);
 
       composition = normalizeAuthoredContent({...composition, emailBody:composition.emailBody ?? storedRevision.emailBody, links:composition.links ?? (composition.emailBody !== undefined ? [] : storedLinks.map(({label,destinationUrl})=>({label,destinationUrl})))});
+      if (condition && 'editor' in condition && !condition.replacePlainText
+        && composition.emailText !== storedRevision.emailText && htmlToText(storedRevision.emailBody) !== storedRevision.emailText) {
+        return { kind: 'separate_plain_text' as const };
+      }
       assertReusableDraft(JSON.parse(storedRevision.reusablePlacements),composition.emailBody!);
       if (sponsor) {
         if (!sponsorLink(composition.emailBody!, sponsor.id, sponsor.name)) return { kind: 'sponsor_link_conflict' as const };
@@ -337,7 +345,9 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       }
 
       // The combined save/check/read path hydrates once, after its live checks.
-      if (deferRead) return {kind: 'written' as const, revision: {id, campaignId: storedRevision.campaignId}};
+      // Report this write's stamp, even if the later review reads another save.
+      if (deferRead) return {kind: 'written' as const, revision: {id, campaignId: storedRevision.campaignId},
+        savedAt: Math.max(storedRevision.updatedAt.getTime() + 1, updatedAt.getTime())};
       const saved = await read(id);
       if (!saved) throw new Error(`Draft revision ${id} disappeared after its composition was saved.`);
       return { kind: 'updated' as const, composition: saved };
