@@ -12,7 +12,74 @@ const statusOf = async (store: Store, n: number) => (await store.rows(`SELECT em
 const people = async (store: Store) => (await store.rows('SELECT count(*) n FROM contacts'))[0].n;
 const code = (answered: any) => JSON.parse(answered.answer.result.content[0].text).code;
 const key = () => ({ idempotency_key: crypto.randomUUID() });
-const start = (store: Store, planId: string, more: object = {}) => store.agent('mango.data.import_apply', { plan_id: planId, ...more, ...key() }, permission);
+const start = async (store: Store, planId: string, more: object = {}) => {
+  const request = key();
+  const response = await store.agent('mango.data.import_apply', { plan_id: planId, ...more, ...request }, permission);
+  return { ...response, ...request };
+};
+
+/** Each page belongs to this plan's one stream. A retry must never write a reader twice. */
+async function expectWrites(store: Store, planId: string, done: number) {
+  expect(await store.rows(`SELECT count(DISTINCT s.id) streams, count(p.target_id) writes, count(DISTINCT p.target_id) readers
+    FROM ik_d1_streams s LEFT JOIN ik_d1_stream_pages g ON g.stream_id=s.id
+    LEFT JOIN ik_provenance p ON p.job_id=g.job_id AND p.target_kind='contact' AND p.reversed=0
+    WHERE s.operation_key='${planId}'`)).toEqual([{ streams: 1, writes: done, readers: done }]);
+}
+
+const audience = (store: Store) => store.rows(`SELECT c.email, c.email_status AS contact, a.email AS address, a.channel_status AS channel,
+    (SELECT count(*) FROM audience_import_observations o WHERE o.contact_id=c.id) AS observations
+  FROM contacts c LEFT JOIN contact_email_addresses a ON a.contact_id=c.id ORDER BY c.email`);
+
+/** Check every address, including opt-outs and the observations retained through an earlier undo. */
+async function expectReaders(store: Store, planId: string, stops: number[], before: Awaited<ReturnType<typeof audience>> = []) {
+  const optedOut = new Set([0, ...range(500, 520), ...stops].map(reader));
+  const prior = new Map<string, number>(before.map(row => [row.email, row.observations]));
+  const expected = range(0, 520).map(reader).sort().map(email => {
+    const state = optedOut.has(email) ? 'unsubscribed' : 'subscribed';
+    return { email, contact: state, address: email, channel: state, observations: (prior.get(email) ?? 0) + 1 };
+  });
+  expect(await audience(store)).toEqual(expected);
+  await expectWrites(store, planId, 520);
+}
+
+/** Match each reply to the decision, usage and saved progress for its own idempotency key. */
+async function checkStart(store: Store, planId: string, call: Awaited<ReturnType<typeof start>>) {
+  const { refused, value, answer: { result }, idempotency_key } = call;
+  expect(result.resultType).toBe('complete');
+  expect(result.isError).toBe(refused);
+  const decision = result._meta['com.runeditrun/decision'];
+  const error = result._meta['com.runeditrun/error'];
+  const db = await store.site.database('DB');
+  const { results } = await db.prepare(`SELECT json_extract(a.row,'$.outcome') outcome, json_extract(a.row,'$.code') code,
+      json_extract(a.row,'$.decision') decision, a.evidence IS NOT NULL policy, u.decision_id IS NOT NULL charged,
+      c.state claim, json_extract(c.outcome,'$.result.records.done') checkpoint
+    FROM agent_door_audit a LEFT JOIN agent_door_usage u ON u.decision_id=a.id
+    LEFT JOIN agent_door_calls c ON c.agent=a.agent AND c.key=json_extract(a.row,'$.idempotency_key')
+    WHERE json_extract(a.row,'$.tool')='mango.data.import_apply' AND json_extract(a.row,'$.idempotency_key')=?`).bind(idempotency_key).all();
+  if (refused) {
+    expect(value).toBeUndefined();
+    // The door can time out before deciding. Only an admitted call can lose Mango's race to start the plan.
+    const busy = decision === null;
+    const expectedCode = busy ? 'decision_busy' : 'import_refused';
+    for (const reply of [error, JSON.parse(result.content[0].text)]) {
+      expect(reply.code).toBe(expectedCode);
+      expect(reply.cause).toBe(busy ? undefined : 'another_call');
+    }
+    if (!busy) expect(decision.disposition).toBe('autonomous');
+    expect(results).toEqual([{ outcome: 'refused', code: expectedCode, decision: busy ? 'none' : 'autonomous',
+      policy: busy ? 0 : 1, charged: 0, claim: null, checkpoint: null }]);
+  } else {
+    expect(error).toBeUndefined();
+    expect(decision.disposition).toBe('autonomous');
+    const checkpoint = value.records.done, complete = checkpoint === 520;
+    expect(Number.isInteger(checkpoint)).toBe(true);
+    expect(checkpoint).toBeGreaterThanOrEqual(0);
+    expect(checkpoint).toBeLessThanOrEqual(520);
+    expect(value).toMatchObject({ plan_id: planId, records: { total: 520 }, state: complete ? 'applied' : 'applying', done: complete });
+    expect(results).toEqual([{ outcome: 'done', code: null, decision: 'autonomous',
+      policy: 1, charged: 1, claim: 'done', checkpoint }]);
+  }
+}
 
 /** An agent imports an audience within the owner's answers, policy and Pause, through a cut-off, an opt-out and an undo. */
 export async function agentImport(page: Page) {
@@ -50,7 +117,8 @@ export async function agentImport(page: Page) {
     expect(held.result.resultType).toBe('input_required');
     expect(await people(store)).toBe(0);
     expect((await site.decide(held)).body.approval.state).toBe('executed');
-    expect((await status(store, first.plan_id)).value.state).toBe('applying');
+    const started = (await status(store, first.plan_id)).value;
+    expect(started).toMatchObject({ state: 'applying', records: { done: await people(store), total: 520 } });
     expect(await people(store)).toBeGreaterThan(0);
     expect(await people(store)).toBeLessThan(520);
     await site.control('/agents/api/pause', { paused: true });
@@ -59,8 +127,11 @@ export async function agentImport(page: Page) {
     await site.policy([{ id: 'all', class: '*', do: 'autonomous' }]);
 
     // Two people press unsubscribe in an old letter: one is in Mango already, one still waits in the import.
-    const inside = Number((await store.rows("SELECT email FROM contacts WHERE email_status='subscribed' LIMIT 1"))[0].email.match(/\d+/)[0]);
-    const written = new Set((await store.rows('SELECT email FROM contacts')).map(row => row.email)), outside = range(1, 500).find(n => !written.has(reader(n)))!;
+    // Leave 7 for the later export and 9 as its subscribed control.
+    const candidates = range(1, 500).filter(n => n !== 7 && n !== 9);
+    const written = new Set((await store.rows("SELECT email FROM contacts WHERE email_status='subscribed'")).map(row => row.email));
+    const inside = candidates.find(n => written.has(reader(n)))!, outside = candidates.find(n => !written.has(reader(n)))!;
+    expect(await statusOf(store, outside)).toBeUndefined();
     for (const n of [inside, outside]) Object.assign(mailchimp.members[n], { status: 'unsubscribed', last_changed: new Date().toISOString() });
     expect((await compare()).status).toBe(201);
     expect(await statusOf(store, inside)).toBe('unsubscribed');
@@ -70,11 +141,16 @@ export async function agentImport(page: Page) {
     await new Promise(done => setTimeout(done, 300));
     await site.reopen();
     await cut;
-    expect((await apply(store, first.plan_id)).value).toMatchObject({ state: 'applied', done: true });
+    const resumed = (await status(store, first.plan_id)).value;
+    expect(resumed.records.done).toBeGreaterThanOrEqual(started.records.done);
+    expect(resumed.records).toEqual({ done: await people(store), total: 520 });
+    await expectWrites(store, first.plan_id, resumed.records.done);
+    expect((await apply(store, first.plan_id)).value).toMatchObject({ state: 'applied', done: true, records: { done: 520, total: 520 } });
     expect(await people(store)).toBe(520);
     expect(await statusOf(store, 0)).toBe('unsubscribed');
     expect([await statusOf(store, inside), await statusOf(store, outside)]).toEqual(['unsubscribed', 'unsubscribed']);
     expect((await store.rows('SELECT count(*) n FROM audience_import_observations'))[0].n).toBe(520);
+    await expectReaders(store, first.plan_id, [inside, outside]);
 
     // A later export that still lists them as readers, before the owner has said a word about it, takes nobody off and signs nobody up.
     const later = (await plan(store, [subscribed([...range(0, 500), ...range(520, 523)].filter(n => n !== 7)), unsubscribed([7])])).value;
@@ -89,23 +165,40 @@ export async function agentImport(page: Page) {
     expect((await apply(store, later.plan_id, true)).value).toMatchObject({ state: 'undone' });
     expect((await apply(store, first.plan_id, true)).value).toMatchObject({ state: 'undone', kept: { changed_by_a_person: 1 } });
     expect(await store.rows('SELECT email,email_status FROM contacts')).toEqual([{ email: reader(inside), email_status: 'unsubscribed' }]);
+    const before = await audience(store);
     const again = (await plan(store, files)).value;
     expect(again.plan_id).not.toBe(first.plan_id);
-    expect(again.counts).toMatchObject({ created: 519, subscribed: 496 });
+    expect(again).toMatchObject({ state: 'planned', counts: { created: 519, updated: 1, duplicates: 2, rejected: 0, subscribed: 496, unsubscribed: 24 } });
+    expect(await audience(store)).toEqual(before);
 
-    // Two calls that overlap at the start write everybody once: the one that comes second is told so, or goes on.
+    // Either start can win, and a second admitted call can also continue the same import.
     const both = await Promise.all([start(store, again.plan_id), start(store, again.plan_id)]);
-    for (const call of both.filter(item => item.refused)) expect(call.answer.result.content[0].text).toContain('another_call');
-    expect(both.some(item => !item.refused)).toBe(true);
-    expect((await apply(store, again.plan_id)).value).toMatchObject({ state: 'applied', done: true });
+    expect(new Set(both.map(call => call.idempotency_key)).size).toBe(2);
+    for (const call of both) await checkStart(store, again.plan_id, call);
+    const accepted = both.filter(call => !call.refused);
+    expect(accepted.length).toBeGreaterThan(0);
+    // Before any continuation, every write must be accounted for by a successful reply.
+    const done = Math.max(...accepted.map(call => call.value.records.done));
+    await expectWrites(store, again.plan_id, done);
+    const prior = before.reduce((sum, row) => sum + row.observations, 0);
+    expect((await store.rows('SELECT count(*) n FROM audience_import_observations'))[0].n).toBe(prior + done);
+    expect((await status(store, again.plan_id)).value).toMatchObject({ records: { done, total: 520 }, holds_now: { people: done } });
+    expect((await apply(store, again.plan_id)).value).toMatchObject({ state: 'applied', done: true, records: { done: 520, total: 520 } });
+    expect((await status(store, again.plan_id)).value).toMatchObject({ state: 'applied', holds_now: { people: 520, subscribed: 496, unsubscribed: 24 } });
     expect(await people(store)).toBe(520);
-    expect((await apply(store, again.plan_id, true)).value).toMatchObject({ state: 'undone' });
+    await expectReaders(store, again.plan_id, [inside, outside, 7], before);
+    expect((await apply(store, again.plan_id, true)).value).toMatchObject({ state: 'undone', done: true });
+    await expectWrites(store, again.plan_id, 0);
+    expect(await audience(store)).toEqual(before);
+    expect(await store.rows("SELECT count(DISTINCT destination_hash) stops FROM surviving_opt_outs WHERE channel='email'")).toEqual([{ stops: 24 }]);
     // Taken back while it is being started: whichever comes first, the undo ends it and nobody new stays.
     const third = (await plan(store, files)).value;
+    expect(third.counts).toMatchObject({ created: 519, updated: 1, subscribed: 496, unsubscribed: 24 });
     await Promise.all([start(store, third.plan_id), new Promise(done => setTimeout(done, 150)).then(() => start(store, third.plan_id, { undo: true }))]);
     expect((await apply(store, third.plan_id, true)).value).toMatchObject({ done: true });
     expect((await status(store, third.plan_id)).value.state).toBe('undone');
     expect(await people(store)).toBe(1);
+    expect(await audience(store)).toEqual(before);
     expect(code(await start(store, third.plan_id))).toBe('import_refused');
     // A plan nobody goes on with loses its files after a week, and says so.
     const forgotten = (await plan(store, files)).value;

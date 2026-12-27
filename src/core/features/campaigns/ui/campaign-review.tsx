@@ -22,7 +22,7 @@ import { ResourceSnapshot } from '@/core/app/client/lib/resource-snapshot';
 import type { SavedSegment } from '@/core/features/audience/segments';
 
 import { requestJson } from '@/core/app/client/lib/api';
-import type { ApprovalBlocker, CampaignDetail, Check, Revision } from '@/core/app/client/lib/types';
+import type { ApprovalBlocker, Check } from '@/core/app/client/lib/types';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { LoadState } from '@/core/app/client/ui/layout';
 import { CampaignStatusPill } from './campaign-status-pill';
@@ -33,20 +33,37 @@ import { CampaignCompositionEditor } from './composition-editor';
 import { DeliveryPlan } from './delivery-plan';
 import { toDraftComposition, type DraftComposition } from './draft-composition';
 import { RevisionPreviews } from './revision-previews';
+import { EarlierEdits, ReplacePlainText, SavedDraftCheck, type SaveProblem } from './saved-draft-check';
+import { useDraftTime } from './draft-time';
 
-type ReviewData = CampaignDetail & { blockers: ApprovalBlocker[]; secondPersonApproval:boolean; approvalRestriction?:string };
+import { isDraftReview, plainTextReplacement, sameDraft, useDraftReads, type DraftReview, type ReviewData, type SaveReply } from './draft-review';
+
 type RecipientLocalReview = {digest: string; checks: ApprovalBlocker[]};
 
 export function CampaignReviewPage() {
-  const {can}=usePermissions();
   const { id } = useParams({ from: '/app/campaigns_/$id_/review' });
+  // Never carry a comparison or a working copy into another campaign.
+  return <CampaignReview key={id} id={id} />;
+}
+
+function CampaignReview({id}: {id: string}) {
+  const {can}=usePermissions();
+  const draftTime = useDraftTime();
   const { modules } = useLoaderData({ from: '/app' });
   const navigate = useNavigate();
   const search = new URLSearchParams(useLocation({select:location => location.searchStr}));
-  const { data, error, loading, reload, replace } = useResource<ReviewData>(`/api/campaigns/${id}/review`);
+  const { data: loaded, error, loading, reload, replace } = useResource<ReviewData>(`/api/campaigns/${id}/review`);
   const audiences = useContext(ResourceSnapshot)['/api/audience/segments'] as { segments: SavedSegment[] } | undefined;
   const testAccess=useResource<TestSendAccess>(`/api/campaigns/${id}/test-sends`);
-  const [draft, setDraft] = useState<DraftComposition | undefined>(() => data?.revision ? toDraftComposition(data.revision, data.links, data.steps) : undefined);
+  // Pin edits to the review they came from. A background or navigation read
+  // must neither reset the form nor advance the stamp under an older edit.
+  const [edits, setEdits] = useState<{base: DraftReview; draft: DraftComposition}>();
+  const data = edits?.base ?? loaded;
+  const [earlierEdits, setEarlierEdits] = useState<DraftComposition>();
+  const [recovered, setRecovered] = useState(false);
+  const [replacement, setReplacement] = useState<string>();
+  const saving = useRef(false);
+  const {readSavedDraft, notifySave} = useDraftReads(id);
   const [notice, setNotice] = useState<string>();
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const [focusRefusal, setFocusRefusal] = useState(false);
@@ -64,8 +81,13 @@ export function CampaignReviewPage() {
   const [validationRequest, setValidationRequest] = useState(0);
   const [testErrors, setTestErrors] = useState<FieldErrors>({});
   const [actionBlockers, setActionBlockers] = useState<ApprovalBlocker[]>();
-  const [busy, setBusy] = useState<'save' | 'approve' | 'test' | 'reload' | 'acknowledge' | 'discard' | undefined>();
-  const [needsCanonicalRead, setNeedsCanonicalRead] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'approve' | 'test' | 'reload' | 'compare' | 'acknowledge' | 'discard' | undefined>();
+  const [saveProblem, setSaveProblem] = useState<SaveProblem>();
+  const [checked, setChecked] = useState<DraftReview | null>();
+  // A later response must not move back behind a copy the operator has already seen.
+  const lastCheckedAt = useRef(0);
+  const needsCanonicalRead = busy === 'save' || Boolean(saveProblem);
+  const comparing = saveProblem === 'uncertain' || saveProblem === 'changed';
   const [testChannel, setTestChannel] = useState<'email' | 'sms'>('email');
   const [testDestination, setTestDestination] = useState('');
   const [confirmingApproval, setConfirmingApproval] = useState(false);
@@ -80,18 +102,18 @@ export function CampaignReviewPage() {
   const savedDraft = data?.revision ? toDraftComposition(data.revision, data.links, data.steps) : undefined;
   const savedComposition = savedDraft && JSON.stringify(savedDraft);
 
-  useEffect(() => {
-    // Repeated reads of the same saved composition must not overwrite edits made while they were in flight.
-    if (savedComposition) setDraft(JSON.parse(savedComposition));
-  }, [data?.revision?.id, savedComposition]);
-
-  const dirty = Boolean(draft && savedComposition && JSON.stringify(draft) !== savedComposition);
-  const navigation = useBlocker({shouldBlockFn: () => dirty, enableBeforeUnload: dirty, withResolver: true});
+  const draft = edits?.draft ?? savedDraft;
+  const dirty = Boolean(edits && JSON.stringify(edits.draft) !== savedComposition);
+  // Comparing is never consent to retry. This guard also runs on form submit.
+  const checkBeforeSaving = comparing || (recovered && !dirty);
+  const protectEdits = dirty || comparing || busy === 'save';
+  const navigation = useBlocker({shouldBlockFn: () => protectEdits, enableBeforeUnload: protectEdits, withResolver: true});
 
   if (loading && !data) return <LoadState />;
   if (!data || !data.revision) return <LoadState error={error ?? 'This review could not find a saved revision.'} />;
   if (!draft || !savedDraft) return <LoadState />;
   const revision = data.revision;
+  const base: DraftReview = {...data, revision};
   const savedAt = Date.parse(revision.updatedAt);
   const linkedRevision = search.get('revisionId'), linkedSave = search.get('savedAt');
   if ((linkedRevision !== null || linkedSave !== null)
@@ -224,63 +246,129 @@ export function CampaignReviewPage() {
     finally {setBusy(undefined);}
   };
 
-  const save = async () => {
-    if (busy) return;
-    setBusy('save');
-    setNoticeKind('error');
-    // A write may change the same revision ID. Local edits/discard cannot re-authorize its old preview.
-    setNeedsCanonicalRead(true);
-    setActionBlockers(undefined);
-    try {
-    setNotice(undefined);
-    const response = await requestJson<{ revision?: Pick<Revision, 'id' | 'campaignId'>; review?: ReviewData; checksRefreshed?: boolean; error?: string; detail?:string; fields?: unknown; fieldErrors?: unknown; issues?: unknown }>(
-      `/api/campaign-revisions/${revision.id}?review=true`,
-      { method: 'PATCH', body: JSON.stringify({...draft,steps:draft.steps.map(({usesDefaultDeadline: _, ...step})=>({...step,scheduledAt:step.scheduledAt||undefined,sendByAt:step.sendByAt||undefined}))}) },
-    );
-    if (response.status < 300 && response.data.revision) {
-      const saved = response.data.review;
-      if (!saved?.revision) {
-        setNotice('Draft saved, but the saved revision could not be reloaded. Reload this campaign before approving.');
+  const save = async (replacePlainText = false) => {
+    if (busy || saving.current || checkBeforeSaving || replacePlainText !== (replacement !== undefined)) return;
+    setEdits({base, draft});
+    if (!replacePlainText) {
+      const next = plainTextReplacement(revision, draft);
+      if (next !== undefined) {
+        setReplacement(next);
         return;
       }
-      replace(saved);
-      // Explicit acknowledgement also reconciles editor-only fields when normalization saved identical bytes.
-      setDraft(toDraftComposition(saved.revision, saved.links, saved.steps));
-      setFieldErrors({});
-      setValidationRequest(request => request + 1);
-      setNeedsCanonicalRead(false);
-      setNoticeKind('saved');
-      setNotice(response.data.checksRefreshed ? 'Draft saved. Preview and checks are up to date.' : 'Full draft saved. Review checks could not be refreshed; approval will check the saved revision again.');
+    }
+    saving.current = true;
+    setReplacement(undefined);
+    setBusy('save');
+    setNoticeKind('error');
+    setNotice(undefined);
+    setChecked(undefined);
+    setSaveProblem(undefined);
+    setActionBlockers(undefined);
+    try {
+      const {status, data: reply} = await requestJson<SaveReply>(`/api/campaign-revisions/${revision.id}?review=true`, {
+        method: 'PATCH', signal: AbortSignal.timeout(60_000),
+        body: JSON.stringify({...draft, savedAt, replacePlainText: replacePlainText || undefined, steps: draft.steps.map(({usesDefaultDeadline: _, ...step}) => ({
+          ...step, scheduledAt: step.scheduledAt || undefined, sendByAt: step.sendByAt || undefined,
+        }))}),
+      }).finally(notifySave);
+      const saved = reply?.review;
+      // The reply can wait in transit while another editor finishes a save.
+      // Compare a new read to the stamp of our write, not just its later review.
+      if (status === 200 && !reply?.error && typeof reply?.checksRefreshed === 'boolean'
+        && reply.revision?.id === revision.id && reply.revision.campaignId === id
+        && typeof reply.savedAt === 'number' && Number.isSafeInteger(reply.savedAt)
+        && reply.savedAt > Math.max(savedAt, lastCheckedAt.current)
+        && isDraftReview(saved, revision, data.campaign) && Date.parse(saved.revision.updatedAt) >= reply.savedAt) {
+        lastCheckedAt.current = Date.parse(saved.revision.updatedAt);
+        const current = await readSavedDraft(base, lastCheckedAt.current);
+        if (!current) {
+          setSaveProblem('uncertain');
+          return;
+        }
+        lastCheckedAt.current = Date.parse(current.revision.updatedAt);
+        if (lastCheckedAt.current !== reply.savedAt || !sameDraft(saved, current)) {
+          setChecked(current);
+          setSaveProblem('changed');
+          return;
+        }
+        replace(current);
+        setEdits(undefined);
+        setEarlierEdits(undefined);
+        setRecovered(false);
+        setFieldErrors({});
+        setValidationRequest(request => request + 1);
+        setNoticeKind('saved');
+        setNotice(reply.checksRefreshed ? 'Draft saved. Preview and checks are up to date.' : 'Full draft saved. Review checks could not be refreshed; approval will check the saved revision again.');
+        return;
+      }
+      if (![400, 404, 409].includes(status) || !reply?.error || typeof reply.error !== 'string'
+        || reply.revision || reply.review || (reply.detail !== undefined && typeof reply.detail !== 'string')) {
+        setSaveProblem('uncertain');
+        return;
+      }
+      if (['stale_revision', 'separate_plain_text', 'revision_not_draft', 'not_found'].includes(reply.error)) {
+        setSaveProblem('changed');
+        return;
+      }
+      setSaveProblem('refused');
+      setFocusRefusal(true);
+      setFieldErrors(compositionFieldErrors(reply.fields ?? reply.fieldErrors, reply.issues, draft));
+      if (reply.detail && ['catalog_unavailable', 'sponsor_link_conflict', 'sponsorship_tracking_required', 'sponsorship_email_required'].includes(reply.error)) {
+        setNotice(reply.detail);
+      } else if (reply.error === 'email_too_large') {
+        setNotice(reply.detail ?? 'Email is too large. Your changes are still here.');
+      } else {
+        setNotice('Draft was not saved. Your changes are still here.');
+      }
+    } catch {
+      setSaveProblem('uncertain');
+    } finally {
+      saving.current = false;
       setBusy(undefined);
-      return;
     }
-    setBusy(undefined);
-    setFocusRefusal(true);
-    setFieldErrors(compositionFieldErrors(response.data.fields ?? response.data.fieldErrors, response.data.issues, draft));
-    if(response.data.error==='catalog_unavailable' && response.data.detail) {setNotice(response.data.detail);return;}
-    if(response.data.error==='email_too_large') {setNotice(response.data.detail ?? 'Email is too large. Your changes are still here.');return;}
-    if (response.data.detail && ['sponsor_link_conflict', 'sponsorship_tracking_required', 'sponsorship_email_required'].includes(response.data.error ?? '')) {
-      setNotice(response.data.detail);
-      return;
-    }
-    if (response.data.error === 'stale_revision') {setNotice('Another operator changed this draft. Your edits are still here. Copy any changes you want to keep, then discard your edits and reload the saved revision before editing again.'); return;}
-    setNotice(response.data.error === 'revision_not_draft' ? 'Only draft revisions can be changed.' : 'Draft was not saved. Your changes are still here.');
-    } catch {setNotice('Save could not be confirmed. Your changes are still here; reload to check the saved revision.');}
-    finally {setBusy(undefined);}
   };
 
-  const recover = async () => {
-    if (busy || dirty) return;
-    setBusy('reload');
+  const canContinue = !!checked && sameDraft(base, checked);
+  const checkSavedDraft = async (choice?: 'use' | 'keep') => {
+    if (busy || saving.current || (choice && !checked) || (choice === 'keep' && !canContinue)) return;
+    saving.current = true;
+    setBusy('compare');
     try {
-      const saved = await reload();
-      if (!saved?.revision) return;
-      setDraft(toDraftComposition(saved.revision, saved.links, saved.steps));
-      setNeedsCanonicalRead(false);
+      const current = await readSavedDraft(base, lastCheckedAt.current);
+      if (!current) {
+        setChecked(null);
+        return;
+      }
+      lastCheckedAt.current = Date.parse(current.revision.updatedAt);
+      // Confirm only the exact copy shown. If it changed, offer a new
+      // comparison without discarding edits or advancing their write stamp.
+      if (!choice || !checked || !sameDraft(checked, current)) {
+        setChecked(current);
+        if (choice || (saveProblem === 'refused' && !sameDraft(base, current))) setSaveProblem('changed');
+        return;
+      }
+      if (choice === 'use') {
+        if (JSON.stringify(draft) !== JSON.stringify(toDraftComposition(current.revision, current.links, current.steps))) {
+          setEarlierEdits(draft);
+        }
+        replace(current);
+        setEdits(undefined);
+      }
+      setChecked(undefined);
+      setFieldErrors({});
+      setSaveProblem(undefined);
       setActionBlockers(undefined);
-      setNoticeKind('success');
-      setNotice('Saved revision reloaded. Review its content and checks before approving or sending a test.');
-    } finally {setBusy(undefined);}
+      setRecovered(true);
+      setNoticeKind('saved');
+      setNotice(choice === 'use' ? 'Saved draft loaded. Review the subject, body and plain text.'
+        : 'Your edits are still here. Review them before saving.');
+      requestAnimationFrame(() => noticeRef.current?.focus());
+    } catch {
+      setChecked(null);
+    } finally {
+      saving.current = false;
+      setBusy(undefined);
+    }
   };
 
   const discard = async () => {
@@ -295,9 +383,9 @@ export function CampaignReviewPage() {
       if (response.data.status !== 'discarded') {
         setNotice(response.data.detail ?? 'Mango could not discard this draft. Reload the campaign before trying again.');
       } else {
-        setDraft(savedDraft);
+        setEdits(undefined);
         replace({...data, campaign: {...data.campaign, state: 'cancelled'}, revision: {...revision, state: 'discarded'}});
-        setNeedsCanonicalRead(false);
+        setSaveProblem(undefined);
         void reload();
       }
     } catch {
@@ -313,7 +401,8 @@ export function CampaignReviewPage() {
       <FollowupParent campaignId={id} />
       <ApprovalRequests key={`${revision.id}:${savedAt}`} campaignId={id} revisionId={revision.id} savedAt={savedAt} editable={editable}
         dirty={dirty||needsCanonicalRead||Boolean(busy)} secondPerson={data.secondPersonApproval} restriction={data.approvalRestriction}/>
-      <Modal open={navigation.status === 'blocked'} onClose={() => {if (navigation.status === 'blocked') navigation.reset();}} title="Leave without saving?" description="Your changes to this draft will be discarded.">
+      <Modal open={navigation.status === 'blocked'} onClose={() => {if (navigation.status === 'blocked') navigation.reset();}} title="Leave without saving?"
+        description={comparing ? 'You’ll lose any wording held only in this tab. Check what Mango saved before leaving.' : 'Your changes to this draft will be discarded.'}>
         <div className="detail-actions"><button className="secondary-action" type="button" onClick={() => {if (navigation.status === 'blocked') navigation.reset();}}>Keep editing</button><button className="danger-action--line" type="button" onClick={() => {if (navigation.status === 'blocked') navigation.proceed();}}>Discard and leave</button></div>
       </Modal>
       <Modal open={confirmingApproval} onClose={() => setConfirmingApproval(false)} title="Approve and schedule?" description={revision.subjectTest
@@ -337,12 +426,15 @@ export function CampaignReviewPage() {
           <p className="eyebrow">Review campaign</p>
           <h1>{revision.name}</h1>
           <p className="page-head__meta review-heading__meta"><span>Revision {revision.version}</span> · <CampaignStatusPill state={data.campaign.state} results={data.results} flow={revision.flow} /></p>
+          {revision.state === 'draft' && data.campaign.state === 'draft' && !revision.flow ? <p className="draft-revision">
+            Created <time dateTime={data.campaign.createdAt} title={data.campaign.createdAt}>{draftTime(data.campaign.createdAt)}</time> · Revision ID <bdi>{revision.id}</bdi>
+          </p> : null}
         </div>
         {<div className="page-head__actions review-heading__actions">
-          <DuplicateCampaign campaignId={id} disabled={dirty||Boolean(busy)}/>
+          <DuplicateCampaign campaignId={id} disabled={dirty||needsCanonicalRead||Boolean(busy)}/>
           {canDiscard ? <button className="danger-action--line" type="button" disabled={Boolean(busy) || needsCanonicalRead} onClick={() => setConfirmingDiscard(true)}>Discard draft</button> : null}
           {editable ? <button className="secondary-action" type="button" disabled={Boolean(busy) || dirty || needsCanonicalRead} onClick={() => void recheck()}>{busy === 'reload' ? 'Checking…' : sourceBlocked ? 'Recheck sources' : 'Refresh audience and checks'}</button> : null}
-          {editable ? <button className="primary-action" type="button" aria-describedby={!dirty && blockingFindings.length ? 'approval-blocked-reason' : undefined} onClick={() => dirty ? (document.getElementById('campaign-composer') as HTMLFormElement | null)?.requestSubmit() : recipientLocal ? void recheck(true) : setConfirmingApproval(true)} disabled={Boolean(busy) || (!dirty && (approvalBlocked || !can('campaign.approve')))}>
+          {editable ? <button className="primary-action" type="button" aria-describedby={!dirty && blockingFindings.length ? 'approval-blocked-reason' : undefined} onClick={() => dirty ? (document.getElementById('campaign-composer') as HTMLFormElement | null)?.requestSubmit() : recipientLocal ? void recheck(true) : setConfirmingApproval(true)} disabled={Boolean(busy) || comparing || (!dirty && (approvalBlocked || !can('campaign.approve')))}>
             {busy === 'save' ? 'Saving…' : busy === 'approve' ? 'Checking…' : dirty ? 'Save changes' : can('campaign.approve') ? 'Approve & schedule' : 'Save changes'}
           </button> : null}
           {data.results ? <Link className="primary-action" to="/app/campaigns/$id/scheduled" params={{id}}>View schedule and results</Link> : null}
@@ -358,14 +450,15 @@ export function CampaignReviewPage() {
         </li>)}</ul>
       </details> : null}
       {editable && blockingFindings.length ? <p id="approval-blocked-reason" className="notice-note" role="status">Approval blocked: {approvalFindingDescription(blockingFindings[0])}{blockingFindings.length > 1 ? ` Review all ${blockingFindings.length} blocking checks below.` : ''}</p> : null}
-      {dirty ? <div className="unsaved-notice" role="status"><span>Unsaved changes. Save before approving.</span><button type="button" className="text-link" disabled={Boolean(busy)} onClick={() => {setDraft(savedDraft); setNotice(undefined);}}>Discard changes</button></div> : null}
+      {dirty && !comparing ? <div className="unsaved-notice" role="status"><span>Unsaved changes. Save before approving.</span><button type="button" className="text-link" disabled={Boolean(busy)} onClick={() => {setEdits(undefined); setNotice(undefined);}}>Discard changes</button></div> : null}
       {notice ? <p ref={noticeRef} tabIndex={-1} className={noticeKind === 'error' ? 'inline-error' : 'action-notice'} role={noticeKind === 'error' ? 'alert' : 'status'}>{notice}</p> : null}
-      {needsCanonicalRead && busy !== 'save' ? <section className="panel" role="region" aria-labelledby="canonical-read-title">
-        <p className="eyebrow" id="canonical-read-title">Saved revision needs reloading</p>
-        <p>The displayed saved preview and checks are out of date. Approval and test sends are unavailable until the saved revision is reloaded.</p>
-        <p>{dirty ? 'Your edits are still here. Save them, or discard them before reloading the saved revision.' : 'Reload the saved revision, then review its content and checks.'}</p>
-        <button className="secondary-action" type="button" onClick={() => void recover()} disabled={Boolean(busy) || dirty}>Reload saved revision</button>
-      </section> : null}
+      {replacement !== undefined ? <ReplacePlainText previous={revision.emailText} next={replacement}
+        onCancel={() => setReplacement(undefined)} onConfirm={() => void save(true)} /> : null}
+      {saveProblem ? <SavedDraftCheck problem={saveProblem} previous={revision} working={draft}
+        saved={checked} checking={busy === 'compare'} onCheck={() => void checkSavedDraft()}
+        onKeep={canContinue && dirty ? () => void checkSavedDraft('keep') : undefined}
+        onUse={() => void checkSavedDraft('use')} /> : null}
+      {earlierEdits ? <EarlierEdits draft={earlierEdits} onDismiss={() => setEarlierEdits(undefined)} /> : null}
       {editable && revision.subjectTest && <SubjectTestSummary test={revision.subjectTest} />}
       {!discarded && <ApprovalCheckList checks={findings} onAcknowledge={can('campaign.approve') ? check => void acknowledge(check) : undefined} acknowledgementDisabled={Boolean(busy) || dirty || needsCanonicalRead} title="Approval checks" eyebrow="Saved revision" emptyMessage="Approval will check this saved revision and current consent." />}
       {!discarded && <BlockedLinkHosts campaignId={id} blockedHosts={data.blockedHosts} findings={findings} links={data.links} canAllow={can('campaign.approve')} disabled={Boolean(busy) || dirty || needsCanonicalRead} onAllowed={async () => {await reload(); setActionBlockers(undefined);}} />}
@@ -379,8 +472,12 @@ export function CampaignReviewPage() {
       <CatalogCounts summary={data.catalogSummary}/>
       <div className="review-layout">
         {editable
-          ? <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} hasSponsorship={revision.hasSponsorship} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)}
-              onChange={next => {setDraft(next); if (noticeKind === 'saved') setNotice(undefined);}}
+          ? <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} hasSponsorship={revision.hasSponsorship} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)} checkBeforeSaving={checkBeforeSaving}
+              onChange={next => {
+                setReplacement(undefined);
+                setEdits(!needsCanonicalRead && JSON.stringify(next) === savedComposition ? undefined : {base, draft: next});
+                if (noticeKind === 'saved') setNotice(undefined);
+              }}
               serverErrors={fieldErrors} validationRequest={validationRequest} onSave={() => void save()} />
           : <RevisionPreviews revision={revision} links={data.links} mediaOrigin={data.mediaOrigin} smsPreview={data.smsPreview} />}
         <div className="review-facts">

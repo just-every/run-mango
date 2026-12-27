@@ -51,7 +51,11 @@ export function RichEmailEditor({value, onChange, busy, designImport, campaignId
   });
   return <fieldset className="composition-fieldset rich-email-fieldset"><legend>Email body (required for approval)</legend>
     {separateText ? <p className="notice-note">
-      This draft has separate plain text. Any save will replace it. <a href="#saved-plain-text">Compare the saved plain text</a> and put any wording you want to keep in the body first.
+      This draft has separate plain text. Mango will ask before replacing it. <a href="#saved-plain-text" onClick={event => {
+        // A hash navigation would trigger the unsaved-changes guard.
+        event.preventDefault();
+        document.getElementById('saved-plain-text')?.focus();
+      }}>Compare the saved plain text</a> and put any wording you want to keep in the body first.
     </p> : null}
     <div className="detail-actions editor-mode">
       <button type="button" className="secondary-action" disabled={htmlOnly} aria-pressed={mode!=='blocks'&&!htmlMode} {...chooseMode('rich')}>Rich text</button>

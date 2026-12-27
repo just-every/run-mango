@@ -11,6 +11,7 @@ import { LoadState } from '@/core/app/client/ui/layout';
 import { CampaignStatusPill } from './campaign-status-pill';
 import { campaignStates, campaignStateLabel } from '../result-model';
 import { useCampaignCollection } from './data';
+import { useDraftTime } from './draft-time';
 import { flowWords } from './flow-letter';
 import { dispositionLabel } from './result-copy';
 import { CampaignCalendarView, DraftRevision, draftTimeFormat, hasPlannedTime, isIssueDraft } from './campaign-calendar';
@@ -24,6 +25,7 @@ export function CampaignsPage() {
   const { data, error, loading } = useCampaignCollection(filters);
   const [starting, setStarting] = useState(false);
   const formatDate = useDateFormatter();
+  const draftTime = useDraftTime();
   if (loading) return <LoadState />;
   if (!data) return <LoadState error={error} />;
   const plannedTime = draftTimeFormat(data.timezone, true);
@@ -35,7 +37,8 @@ export function CampaignsPage() {
       <div className="page-head__actions"><CampaignExport /><Can permission="draft.write"><button type="button" className="primary-action" aria-expanded={starting} aria-controls="campaign-starters" onClick={() => setStarting(!starting)}>New campaign</button></Can></div>
     </header>
     {data.marketingConnectionRequired ? <aside className="panel" role="status"><h2>Connect a newsletter provider</h2><p>Newsletters need your own SendGrid or Resend connection. Add the optional marketing connection in RER Configure, then verify your business sender in Settings. Managed mail handles sign-in and subscription confirmations.</p></aside> : null}
-    <Can permission="draft.write"><NewCampaign open={starting} commerceEnabled={data.commerceEnabled} aiEnabled={data.aiEnabled} /></Can>
+    <Can permission="draft.write"><NewCampaign open={starting} commerceEnabled={data.commerceEnabled} aiEnabled={data.aiEnabled}
+      previousList={!channel && (!state || state === 'draft') ? data.campaigns : undefined} /></Can>
     <Can permission="draft.write"><SponsorshipSlots /></Can>
     <div className="campaign-view-controls" role="group" aria-label="Campaign view">
       <button type="button" className="secondary-action" aria-pressed={!view} onClick={() => show()}>List</button>
@@ -64,6 +67,7 @@ export function CampaignsPage() {
             </div>
             <div className="campaign-row__meta"><CampaignStatusPill state={campaign.state} lastOutcome={campaign.lastOutcome} flow={campaign.flow} />
               {isIssueDraft(campaign) ? <>
+                <small>Created <time dateTime={campaign.createdAt} title={campaign.createdAt}>{draftTime(campaign.createdAt)}</time></small>
                 <small>{hasPlannedTime(campaign)
                   ? <>Planned for <time dateTime={campaign.plannedAt}>{plannedTime.format(new Date(campaign.plannedAt))}</time> ({data.timezone})</>
                   : 'No date yet'}</small>

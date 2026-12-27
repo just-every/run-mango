@@ -1,11 +1,10 @@
-import type { AgentSave } from './draft-receipt';
 import { untimedZone } from '@/core/features/settings/newsletter-zone';
 import type { CampaignFilters } from './result-model';
 import { summarizeAudienceRules, withDerivedAudience } from './audience-summary';
 import { parseStructuredRules } from '@/core/features/lifecycle/rules';
 import type { createStoreService } from '@/core/features/store/service';
 
-import type { createCampaignCompositionRepository } from './composition-repository';
+import type { createCampaignCompositionRepository, DraftSave } from './composition-repository';
 import type { DraftComposition } from './draft-composition';
 import type { createCampaignRepository } from './repository';
 import { proposalReviewSnapshot } from './review-snapshot';
@@ -154,7 +153,7 @@ export function createCampaignService(
       return { ...detail, checks, smsPreview, blockedHosts: blockedHosts ?? [], blockers: blockers.filter(blocker=>required.has(blocker.kind)) };
     },
 
-    updateDraft(id: string, composition: DraftComposition, deferRead: boolean, actorId: string, save?: AgentSave & { expectedAt: number }) {
+    updateDraft(id: string, composition: DraftComposition, deferRead: boolean, actorId: string, save?: DraftSave) {
       return compositionRepository.saveDraft(id, composition, new Date(), deferRead, actorId, undefined, save);
     },
 

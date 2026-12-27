@@ -4,7 +4,7 @@ import { commit, error, fresh, newsletter, sendTime } from './agent-newsletter'
 import { control, enable, limits, preview, report, save, start } from './welcome'
 
 const timeout = 30000
-const day = 86400000
+const minute = 60000, hour = 60*minute, day = 24*hour
 
 // Read the exact predicate shared by both guarded writes on the Worker's
 // persisted steps. A real HTTP round trip can't be timed to one millisecond.
@@ -90,11 +90,14 @@ export async function newsletterFirst() {
   })
 }
 
-// A weekly letter lands the day before a welcome email. The reader still gets
-// the rest of a series as long as the one their old tool sent.
+// A weekly issue and the second welcome straddle Brisbane midnight.
 export async function letterBetween() {
-  await newsletter([],async site=>{
-    const hours = (n: number) => site.advance(n*3600000), reader = 'between@example.test'
+  const earlier = 'before@example.test'
+  await newsletter([earlier],async site=>{
+    const reader = 'between@example.test'
+    const advanceTo = (at: number) => site.advance(at-site.now())
+    const {signup_cohorts} = await site.tool('mango.newsletter.report',{},'reports:read')
+    const {audience_id} = signup_cohorts.rows.find(row=>row.source==='Social')
     await enable(site,{...limits,runDays:120})
     const subjects = ['One','Two','Three','Four','Five','Six','Seven']
     const {revision_id} = await save(site,{messages:subjects.map((subject,index) => ({subject,preheader:'Letter '+subject,
@@ -103,33 +106,111 @@ export async function letterBetween() {
     expect(checked).toMatchObject({blockers:[],lifetime_days:120,maximum_messages:28})
     expect(checked.messages.map(message=>message.subject)).toEqual(subjects)
     expect((await start(site,{...checked.activation,...fresh()})).result.structuredContent.activated).toBe(true)
-    const run = await report(site,revision_id), step = async (index: number) => (await report(site,revision_id)).steps[index]
+    const run = await report(site,revision_id)
     expect(run.ends_at-run.started_at).toBe(120*day)
-    const accepted = async (index: number) => {
+    const step = async (position: number) => (await report(site,revision_id)).steps[position-1]
+    const accepted = async (position: number) => {
       await site.tick()
-      await expect.poll(()=>step(index),{timeout}).toMatchObject({accepted:1})
+      await expect.poll(()=>step(position),{timeout}).toMatchObject({position,accepted:1,queued:0,skipped:0})
     }
+    // 14:26 UTC is 00:26 in Brisbane. Move only after activation because
+    // signup admission uses the database clock, which stays put.
+    const tomorrow = sendTime(site.now()+day).slice(0,10)
+    await advanceTo(Date.parse(tomorrow+'T00:26:00+10:00'))
     await site.signup(reader)
     await site.waitForHandoff()
-    await accepted(0)
-    await hours(47)
+    await accepted(1)
+    const db = await site.database('DB')
+    const copy = (position: number) => db.prepare(`SELECT r.scheduled_at,r.handed_off_at,r.next_attempt_at,r.send_by_at,
+      r.transport_disposition,r.attempt_count,r.last_error_code
+      FROM recipient_steps r JOIN welcome_nodes n ON n.revision_id=r.revision_id
+      WHERE n.flow_id=? AND n.position=? AND r.destination=?`).bind(revision_id,position,reader).first()
+    const first = (await copy(1)).handed_off_at
+    const due = first + 2*day
+    await advanceTo(first+47*hour)
     await site.tick()
-    const issue = await site.draft({send_at:sendTime(site.now())})
-    // The next letter of the series is due in an hour. A reader who gets it first would miss this issue, and the review says so.
-    expect(issue.advisories.find(item => item.check === 'schedule.series')?.says).toContain('1 person on this list also gets a welcome letter')
+    expect(await copy(2)).toMatchObject({scheduled_at:due,send_by_at:due+6*hour,attempt_count:0})
+
+    // The default deadline closes before Two can go first. Extending it past
+    // midnight affects only the reader who joined during the series.
+    const warnings = draft => draft.advisories.filter(item=>item.check==='schedule.series').map(item=>item.says)
+    const warnsForOne = (draft, at: number) => {
+      const advice = warnings(draft)
+      expect(advice).toEqual([expect.stringContaining('1 person on this list also gets a welcome letter')])
+      expect(advice[0]).toContain(sendTime(at).replace('T',' '))
+      expect(advice[0]).toContain('less than 24 hours before this letter is left out')
+    }
+    const now = site.now(), send_at = sendTime(now), send_by = sendTime(now+2*hour)
+    const tonight = await site.draft({send_at})
+    expect(tonight).toMatchObject({ready_to_schedule:true,eligible_recipients:2,
+      local_schedule:{time_zone:'Australia/Brisbane',send_at,send_by:send_at.slice(0,10)+'T23:59'}})
+    expect(Date.parse(tonight.send_by)).toBeLessThan(due)
+    expect(warnings(tonight)).toEqual([])
+    const separate = await site.draft({audience_id,send_at,send_by})
+    expect(separate).toMatchObject({ready_to_schedule:true,eligible_recipients:1})
+    expect(warnings(separate)).toEqual([])
+    const extended = await site.draft({campaign_id:tonight.campaign_id,send_at,send_by})
+    expect(Date.parse(extended.send_by)).toBeGreaterThan(due)
+    expect(extended.eligible_recipients).toBe(2)
+    warnsForOne(extended,due)
+    await site.optOut(earlier)
+    const issue = await site.review(extended.campaign_id)
+    expect(issue).toMatchObject({ready_to_schedule:true,eligible_recipients:1})
+    warnsForOne(issue,due)
     expect((await site.send(commit(issue))).result.structuredContent.recipients).toBe(1)
     await site.tick()
     await expect.poll(async ()=>(await site.report(issue.campaign_id)).results.accepted,{timeout}).toBe(1)
-    await hours(2)
+    const issued = await db.prepare('SELECT handed_off_at FROM recipient_steps WHERE revision_id=? AND destination=?')
+      .bind(issue.revision_id,reader).first('handed_off_at')
+    expect(issued).toBeLessThan(due)
+    await checkBoundary(db,issued,day)
+    await advanceTo(issued+2*hour)
     await site.tick()
-    await expect.poll(async ()=>(await (await site.database('DB')).prepare(`SELECT last_error_code FROM recipient_steps
-      WHERE transport_disposition='queued' AND scheduled_at IS NOT NULL`).first('last_error_code')),{timeout}).toBe('frequency-window')
-    expect(await step(1)).toMatchObject({queued:1,skipped:0,accepted:0})
-    await hours(23)
-    await accepted(1)
-    await hours(49)
+    // Two keeps its original due time and gets six hours after the gap to leave.
+    await expect.poll(()=>copy(2),{timeout}).toMatchObject({transport_disposition:'queued',
+      last_error_code:'frequency-window',attempt_count:0,scheduled_at:due,
+      next_attempt_at:issued+day,send_by_at:issued+day+6*hour})
+    for (const later of (await report(site,revision_id)).steps.slice(2))
+      expect(later).toMatchObject({queued:1,awaiting_prior:1,skipped:0})
+    await advanceTo(issued+day-minute)
+    await site.tick()
+    expect(await step(2)).toMatchObject({queued:1,skipped:0,accepted:0})
+    await advanceTo(issued+day)
     await accepted(2)
-    expect(site.marketing().map(send=>send.body.subject)).toEqual(['One','Winter harvest','Two','Three'])
+
+    // Reverse the order. Three goes first, so an issue an hour later must
+    // skip the reader. An issue a full day after Three needs no warning.
+    const second = (await copy(2)).handed_off_at
+    expect(second).toBeGreaterThanOrEqual(issued+day)
+    const third = second + 2*day
+    await advanceTo(second+47*hour)
+    await site.tick()
+    expect(await copy(3)).toMatchObject({scheduled_at:third,attempt_count:0})
+    const firstClearMinute = Math.ceil((third+day)/minute)*minute
+    warnsForOne(await site.draft({send_at:sendTime(firstClearMinute-minute)}),third)
+    const clear = await site.draft({send_at:sendTime(firstClearMinute)})
+    expect(clear).toMatchObject({ready_to_schedule:true,eligible_recipients:1})
+    expect(warnings(clear)).toEqual([])
+    const later = await site.draft({subject:'Market news',send_at:sendTime(third+hour)})
+    warnsForOne(later,third)
+    expect((await site.send(commit(later))).result.structuredContent.recipients).toBe(1)
+    await advanceTo(third)
+    await accepted(3)
+    expect((await copy(3)).handed_off_at).toBeLessThan(Date.parse(later.scheduled_at))
+    await advanceTo(third+hour)
+    await site.tick()
+    await expect.poll(async ()=>(await site.report(later.campaign_id)).results,{timeout})
+      .toMatchObject({queued:0,skipped:1,accepted:0})
+    expect((await site.owner(later.campaign_id)).results.steps[0].counts)
+      .toEqual([{disposition:'skipped',reason:'frequency-window',count:1}])
+    for (let position=4;position<=subjects.length;position++) {
+      const next = (await copy(position-1)).handed_off_at + 2*day
+      await advanceTo(next)
+      await accepted(position)
+      expect((await copy(position)).scheduled_at).toBe(next)
+    }
+    expect(site.marketing().map(send=>[send.to,send.body.subject]))
+      .toEqual(['One','Winter harvest',...subjects.slice(1)].map(subject=>[reader,subject]))
   },{movableClock:true})
 }
 

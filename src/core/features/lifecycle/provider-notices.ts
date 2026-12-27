@@ -28,8 +28,12 @@ async function dropRelayNotices(db:D1Database,now:number) {
 /** What happened to the letters, in the owner's words. The answers often get lost before the service is seen to be down. */
 async function outageWords(platform:Platform,outage:{channel:string;first_failure_at:number;last_error:string|null}) {
   const refused=/http-4|schema/.test(outage.last_error??'');
-  const unclear=(await platform.database.$client.prepare("SELECT count(*) n FROM recipient_steps WHERE channel=? AND transport_disposition='handoff-unknown' AND handoff_started_at>=?")
-    .bind(outage.channel,outage.first_failure_at-86400000).first<{n:number}>())!.n;
+  // As on the campaign page, a live lease means the handoff is still in progress.
+  // It can still return to the queue. An expired lease leaves the outcome unclear.
+  const unclear=(await platform.database.$client.prepare(`SELECT count(*) n FROM recipient_steps
+    WHERE channel=? AND transport_disposition='handoff-unknown' AND handoff_started_at>=?
+      AND NOT (lease_token IS NOT NULL AND COALESCE(lease_expires_at,0)>?)`)
+    .bind(outage.channel,outage.first_failure_at-86400000,Date.now()).first<{n:number}>())!.n;
   return `Your ${outage.channel==='sms'?'SMS':'mail'} service ${refused?`refused ${productConfig.productName}’s key or gave an answer that ${productConfig.productName} cannot use`:'did not answer'}, so ${productConfig.productName} stopped sending for a while. What had not left waits and goes on by itself while its send-by time lasts. `
     +(unclear?`From the day before until now ${unclear} ${unclear===1?'copy has':'copies have'} no clear answer. ${unclear===1?'It':'Each'} may have arrived and is never sent again. `:'')
     +`Look at the letters that go out now: ${new URL('/app/campaigns',platform.config.publicBaseUrl).href}`;

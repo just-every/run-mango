@@ -34,10 +34,20 @@ function expectedLocalClock(value:string,timeZone:string) {
 export const walk1 = async({page,request})=>{
     await seed(request,'outcomes');await login(page,request);await page.setViewportSize({width,height:900});
     const raw=await seed(request,'counts');
+    // Read the fixed-time API snapshot together. A navigation and accessibility
+    // scan between requests can race the local Worker's idle socket timeout.
+    const campaigns=[];
     for(const [id,state] of [['scheduled','Scheduled'],['sending','Sending'],['mixed','Mixed outcomes'],['missed','Missed'],['partial','Sent'],['cancelled','Cancelled'],['failed','Failed'],['failed-before','Failed'],['closed-partial','Sent'],['closed-fence','Sending'],['dst','Scheduled']]) {
+      const response=await page.request.get(`${runtime.url}/api/campaigns/${id}`);
+      expect(response.ok()).toBe(true);
+      campaigns.push({id,state,detail:await response.json()});
+    }
+    const unapproved=await page.request.get(`${runtime.url}/api/campaigns/unapproved`);
+    expect(unapproved.ok()).toBe(true);
+    const draft=await unapproved.json();
+    for(const {id,state,detail} of campaigns) {
       await openPage(page,`${runtime.url}/app/campaigns/${id}/scheduled`);
       await expect(page.getByRole('heading',{name:`Campaign ${id}`,exact:true})).toBeVisible();
-      const response=await page.request.get(`${runtime.url}/api/campaigns/${id}`);expect(response.ok()).toBe(true);const detail=await response.json();
       expect(detail.results.asOf).toBe(fixedNow.toISOString());
       await expect(page.locator('.step-results > li')).toHaveCount(detail.steps.length);
       expect(await page.locator('.step-results > li').evaluateAll((rows:HTMLElement[])=>rows.map(row=>row.dataset.stepId))).toEqual(detail.steps.map((step:any)=>step.id));
@@ -76,13 +86,14 @@ export const walk1 = async({page,request})=>{
       if(id==='dst') {await expect(page.locator('.step-results')).toContainText('10:00 am');}
       await accessible(page,width);
     }
-    expect(await seed(request,'counts')).toEqual(raw);
     await openPage(page,`${runtime.url}/app/campaigns/unapproved/scheduled`);
     await expect(page.getByText('This revision has not been approved. Its draft steps are not scheduled to send.')).toBeVisible();
     await expect(page.locator('.step-results')).toHaveCount(0);await expect(page.getByRole('link',{name:'Review and approve this draft'})).toHaveAttribute('href','/app/campaigns/unapproved/review');
-    const draft=await (await page.request.get(`${runtime.url}/api/campaigns/unapproved`)).json();expect(draft.results).toBeUndefined();
+    expect(draft.results).toBeUndefined();
     await expect(page.getByLabel('Saved audience rule',{exact:true})).toHaveText(draft.revision.audienceRule);await accessible(page,width);
     for(const id of ['mixed','cancelled','failed']) for(const suffix of ['', '/review']) {await openPage(page,`${runtime.url}/app/campaigns/${id}${suffix}`);await expect(page.getByRole('link',{name:'View schedule and results'})).toHaveAttribute('href',`/app/campaigns/${id}/scheduled`);}
+    // Include the draft and review pages in the read-only check before the next reset.
+    expect(await seed(request,'counts')).toEqual(raw);
     await exerciseCampaignReports(page,request,runtime,width,test.info());
     await exerciseRetention(page,request,runtime,width,test.info());
   };

@@ -26,6 +26,13 @@ import { isCalendarDate } from './calendar';
 import { sponsorshipBookingSchema } from './sponsorships';
 
 const identifier = z.object({ id: z.string().min(1) });
+// Keep the editor's precondition out of the composition used by creation,
+// measurement and other draft clients. An older editor cannot submit blindly.
+const draftPatch = draftCompositionSchema.safeExtend({
+  savedAt: z.number().int().nonnegative().optional(),
+  replacePlainText: z.literal(true).optional(),
+}).refine(({savedAt, replacePlainText, ...fields}) => Object.keys(fields).length > 0,
+  {message: 'At least one draft composition field is required.'});
 const calendarQuery = z.object({
   view: z.enum(['week', 'month']),
   date: z.string().refine(isCalendarDate).optional(),
@@ -200,15 +207,21 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
   routes.patch('/campaign-revisions/:id', async (context) => {
     const params = readParams(context, identifier);
     if ('error' in params) return params.error;
-    const body = await readJson(context, draftCompositionSchema);
+    const body = await readJson(context, draftPatch);
     if ('error' in body) return body.error;
-    const zoneIssues = await authoring.fallbackZoneIssues(body.data.steps, params.data.id);
+    const {savedAt, replacePlainText, ...fields} = body.data;
+    const reviewRequested = context.req.query('review') === 'true';
+    if ((reviewRequested || replacePlainText) && savedAt === undefined) {
+      return context.json({error:'stale_revision', detail:'Open the saved draft and compare your edits before saving.'}, 409);
+    }
+    const zoneIssues = await authoring.fallbackZoneIssues(fields.steps, params.data.id);
     if (zoneIssues.length) return context.json(invalidZone(zoneIssues), 400);
     const started = performance.now();
     // A draft written before the business postal address was saved takes it from Settings on its next save.
     const settingsAddress = authoring.sender().physicalAddress;
-    const composition = body.data.physicalAddress !== undefined && !body.data.physicalAddress.trim() && settingsAddress ? {...body.data, physicalAddress: settingsAddress} : body.data;
-    const update = await settled(service.updateDraft(params.data.id, composition, context.req.query('review') === 'true', context.get('operator').id));
+    const composition = fields.physicalAddress !== undefined && !fields.physicalAddress.trim() && settingsAddress ? {...fields, physicalAddress: settingsAddress} : fields;
+    const update = await settled(service.updateDraft(params.data.id, composition, reviewRequested, context.get('operator').id,
+      savedAt === undefined ? undefined : {editor: true, expectedAt: savedAt, replacePlainText}));
     const written = performance.now();
     context.header('Server-Timing', `draft_write;dur=${(written-started).toFixed(1)}`);
     if ('refused' in update) return context.json(update.refused, 400);
@@ -216,6 +229,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     if (result.kind === 'not_found') return context.json({ error: 'not_found' }, 404);
     if (result.kind === 'not_draft') return context.json({ error: 'revision_not_draft' }, 409);
     if (result.kind === 'stale_revision') return context.json({error:'stale_revision',detail:'This draft changed while saving. Reload it and review your changes before saving again.'},409);
+    if (result.kind === 'separate_plain_text') return context.json({error:result.kind,detail:'Compare the separate plain text before replacing it.'},409);
     if (result.kind === 'sponsor_link_conflict') return context.json({error:result.kind,detail:'Keep the visible sponsor label and use its link only in the sponsor block.'},409);
     if (result.kind === 'sponsorship_tracking_required') return context.json({error:result.kind,detail:'Keep click tracking enabled for this booked sponsorship.'},409);
     if (result.kind === 'sponsorship_email_required') return context.json({error:result.kind,detail:'Keep an email step for this booked sponsorship.'},409);
@@ -227,7 +241,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
       const checked = performance.now();
       const review = await reviewForOperator(revision.campaignId,context.get('operator').id);
       context.header('Server-Timing', `draft_write;dur=${(written-started).toFixed(1)}, draft_checks;dur=${(checked-written).toFixed(1)}, draft_read;dur=${(performance.now()-checked).toFixed(1)}`);
-      return context.json({revision,
+      return context.json({revision, savedAt: result.savedAt,
         checksRefreshed: checks.kind === 'preview', review});
     }
     if (result.kind === 'updated') return context.json({ revision: result.composition.revision, composition: result.composition });

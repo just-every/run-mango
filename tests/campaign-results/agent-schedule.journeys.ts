@@ -26,9 +26,10 @@ test('[SURFACE-005][SEND-001] a scoped agent commits the reviewed issue and foll
     const { signup_cohorts } = await site.tool('mango.newsletter.report', {}, 'reports:read')
     const audience_id = signup_cohorts.rows.find(row => row.source === 'Social').audience_id
     await site.signup('outside@example.test')
-    let due = Math.ceil((Date.now() + 12000) / 60000) * 60000
-    if (sendTime(due).endsWith('23:59')) due += 60000
-    const saved = await site.draft({ audience_id, send_at: sendTime(due) })
+    // These copies need time to leave even when the journey starts just before midnight.
+    const oneHourWindow = (at: number) => ({ send_at: sendTime(at), send_by: sendTime(at + 3600000) })
+    const due = Math.ceil((site.now() + 12000) / 60000) * 60000
+    const saved = await site.draft({ audience_id, ...oneHourWindow(due) })
     const { campaign_id, revision_id } = saved
     const review = await site.review(campaign_id)
     expect(review.ready_to_approve).toBe(true)
@@ -141,20 +142,31 @@ test('[SURFACE-005][SEND-001] a scoped agent commits the reviewed issue and foll
     } }
     // One Worker run has room for a few messages. The next runs send the rest, once each.
     await copy(1000, 1019)
-    const several = await site.draft({ audience_id: 'newsletter' }), sentBefore = site.marketing().length
+    const several = await site.draft({ audience_id: 'newsletter', ...oneHourWindow(site.now()) }), sentBefore = site.marketing().length
     expect((await site.send(commit(several))).result.structuredContent).toMatchObject({ scheduled: true, recipients: 22 })
     await site.tick()
     await expect.poll(async () => (await site.report(several.campaign_id)).results, { timeout: 40000 }).toMatchObject({ accepted: 22, queued: 0, held: 0 })
     const once = site.marketing().slice(sentBefore).map(row => row.to)
     expect([once.length, new Set(once).size]).toEqual([22, 22])
 
-    // A list of hundreds reaches a schedule through the same calls.
+    // A 120/minute limit plus one second per response gives 40 copies
+    // per minute. 620 need 16 whole minutes. The default cutoff leaves 15.
     await copy(1, 620)
-    const large = await site.draft({ audience_id: 'newsletter', send_at: sendTime(Date.now() + 86400000) })
+    const tomorrow = site.now() + 86400000
+    const date = sendTime(tomorrow).slice(0, 10), send_at = date + 'T23:44'
+    const large = await site.draft({ audience_id: 'newsletter', send_at })
+    const short = await site.review(large.campaign_id)
+    expect(short).toMatchObject({ eligible_recipients: 620, ready_to_schedule: false,
+      local_schedule: { time_zone: 'Australia/Brisbane', send_at, send_by: date + 'T23:59' },
+      sending_time: { takes_about: '16 minutes' }, blockers: [{ check: 'schedule.pace' }] })
+    expect((await site.report(large.campaign_id)).state).toBe('draft')
+    const send_by = sendTime(tomorrow + 86400000).slice(0, 10) + 'T00:00'
+    await site.draft({ campaign_id: large.campaign_id, audience_id: 'newsletter', send_at, send_by })
     const checked = await site.review(large.campaign_id)
     expect(checked.blockers).toEqual([])
-    expect(checked.eligible_recipients).toBeGreaterThan(600)
+    expect(checked).toMatchObject({ eligible_recipients: 620, ready_to_schedule: true, local_schedule: { send_at, send_by } })
     expect((await site.send(commit(checked))).result.structuredContent).toMatchObject({ scheduled: true, recipients: checked.eligible_recipients })
+    expect((await site.report(large.campaign_id)).results).toMatchObject({ queued: 620, accepted: 0 })
   })
 })
 

@@ -104,18 +104,34 @@ To reuse conditions, select a **Saved segment** under **Start from a saved segme
 Use **Campaign name** to tell drafts apart in **Campaigns**. To correct the title readers see, edit **Email subject**. In **Edit draft**, the read-only **Plain-text email** follows the body as you type. This is your working copy. The previews keep showing the last save until the next save succeeds.
 
 1. Under **Saved revision content**, check the campaign name, revision and save time. If Mango flags separate plain text above the body, choose **Compare the saved plain text** to jump there. When a name changes the text, compare **With a display name** and **Without a display name**. Two greetings that read “Welcome, Alex Example” can say “Welcome, guest” and “Welcome, reader” when the name is missing.
-2. If the draft has separate wording, open **Saved plain-text source** and copy what you need before saving. Compare the placeholders with **Plain-text email** in the editor. If the body uses `{{displayName | fallback: "visitor"}}`, even a subject-only save replaces “reader” with “visitor” for someone without a name. To keep “reader” in both versions, change the word inside the quotes in the body first. Check the whole greeting in the working copy, especially if it wraps onto another line.
+2. If the draft has separate wording, open **Saved plain-text source** and compare it with **Plain-text email** in the editor. Mango generates plain text from the body when saving. Even a subject correction or pressing Enter can bring up **Replace separate plain text?** Compare **Saved plain text** and **Plain text after saving**. If the saved greeting says “reader” but the body uses `{{displayName | fallback: "visitor"}}`, choose **Keep editing** and change “visitor” to “reader” in the body to keep “reader” in both versions. Choose **Replace plain text and save** only if you want the new wording. To keep two different greetings, leave that draft unsaved.
 3. Choose **Save full draft** or **Save changes** at the top. Wait for confirmation and check the refreshed previews. A correction can keep the same revision number. Read the saved subject, switch between **Desktop email** and **Mobile email**, and check **Plain text · saved revision** again. Both widths show the same save, even on a narrow screen. Lists can appear as separate lines without bullets.
 
 Save before stepping away. Mango asks before you leave with unsaved changes. When you reopen a draft, you get the last save. In **Campaigns**, filter **State** to **Draft** and choose the saved campaign name. Check the subject and opening line before editing.
 
-**Discard changes** restores the last save. **Discard draft** removes the whole draft from the active list. To reverse a saved correction, edit the wording back and save again. Changing a subject back won’t restore earlier plain text. Put any wording you kept into the body.
+**Discard changes** restores the copy you opened. **Discard draft** removes the whole draft from the active list. To reverse a saved correction, reopen the latest draft, put the earlier wording back into the affected fields and save once. Changing a subject back won’t restore earlier plain text. Put any greeting you kept into the body.
 
-If Mango cannot confirm a save, keep a copy of any edits you need before discarding changes and choosing **Reload saved revision**. Recheck all three views. When the connection drops, the page can say that a draft was not saved or created although Mango stored it. Look in **Campaigns** before you create another.
+If the connection drops, [check what Mango kept](#if-a-draft-reply-goes-missing) before starting another draft or saving again.
 
 The preview uses example values. Links are inactive and remote images stay blocked until you choose **Load N remote images**.
 
 > **Tip:** Under **Send a test** you can send the saved draft to your own sign-in address (or any operator's), or to an address on the optional `MANGO_TEST_EMAIL_ALLOWLIST`. The subject is marked "[MANGO TEST — NOT A CAMPAIGN SEND]". It needs a configured mail provider. When Run Edit Run sends your mail, it adds the postal address and the unsubscribe link to each reader's copy, and a test can arrive without them.
+
+## If a draft reply goes missing
+
+**Starting a newsletter.** If Mango confirmed the draft but the editor didn’t open, go Back if necessary and choose **Open saved draft**. If the answer never arrived, choose **Check saved drafts**. This reads the list again without starting anything. It shows additions since the list you saw, or all saved newsletter drafts if your filters could hide drafts. A request can still finish after a check. Choose **Check again** or **View all drafts** before you decide to start another.
+
+**Saving corrections.** If a reply is lost or somebody else saved first, keep this tab open. Choose **Check saved draft** if the comparison isn’t already open. Compare **Saved in Mango** with **Your edits in this tab**, including the subject, preheader, body and plain text. Open the HTML for exact wording. The previews below still show the earlier copy. You can also **Open saved draft in a new tab**. If the check fails, copy out anything you need and **Check again** when connected. A delayed save can still arrive.
+
+- If the starting copy is unchanged, **Continue with my edits** checks again and lets you finish the correction. It saves nothing. Read the words before saving once.
+- To work from the saved copy, choose **Use saved draft**, then **Replace edits with saved draft**. Mango reads the draft again. If it changed, compare the new words and choose again. **Keep editing** cancels the choice. Checking, cancelling and loading add no saves.
+- If another tab saved a new version, start with that saved copy. For example, keep the new east gate directions and copy just your subject from **Earlier edits from this tab** into **Edit draft**. Copy any other settings you need before replacing the edits. Save once and check both previews. If Mango already has the right wording, no further save is needed.
+
+**Go to my edits** lets you read or change your working copy while comparing. Checking alone won’t let a click or Enter overwrite a newer draft. Earlier wording lives only in this tab and goes away when you save, dismiss it or leave. Copy out any words you need before reloading or restarting.
+
+**Reopening or handing over.** In **Campaigns**, choose **List**, **Draft** and **All channels**. Check [planned dates in the newsletter time zone](./approval-and-sending.md#find-draft-dates-in-campaigns). Compare creation times and revision IDs, then open the draft and read its saved wording. A title or time alone can fit several drafts. The same revision ID can survive several saves. Pass on the review link and the specific correction to check. Only saved words return after closing the tab.
+
+**Other ways to change a draft.** The comparison and greeting prompt cover **Save changes**, **Save full draft** and Enter in this editor. Even changing **Campaign tagging** in Settings or using an older tool can regenerate plain text without asking. Keep those changes separate, copy out any special wording first and reopen the draft afterwards.
 
 ## Publish a web version
 
