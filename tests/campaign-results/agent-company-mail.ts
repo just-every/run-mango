@@ -255,25 +255,90 @@ export async function standstillIsHeard() {
     // The mail service takes letters and its answers get lost. After the second in a row the others wait, so they still get theirs.
     await site.advance(2 * 86400000)
     for (const name of readers) relay.lose.set(`${name}@example.test`, 1)
+    site.queues.hold()
     const third = await letter('Figs', 90)
-    await sendUntil('Figs', 2)
-    for (let round = 0; round < 3; round++) { await site.advance(61000); await tick() }
-    expect(await report(third.campaign_id)).toMatchObject({ still_open: { copies_waiting: 4 }, results: { handoff_unknown: 2 } })
+    const attempts = () => relay.requests.filter(request => request.messageKey === `campaign:${third.campaign_id}`)
     const outages = () => relay.mail.filter(mail => mail.body.subject === 'Mango provider outage').map(mail => mail.body.text)
+    // Neither the minute job nor the relay waits for the queue worker to finish.
+    // Wait for it to release each lease before moving the clock past that lease.
+    const db = await site.database('DB')
+    const waitForRelease = (count: number, reason?: string) => {
+      const released = db.prepare(`SELECT count(*) n FROM recipient_steps WHERE revision_id=?1
+        AND lease_token IS NULL AND (?2 IS NULL OR last_error_code=?2)`).bind(third.revision_id, reason ?? null)
+      return expect.poll(() => released.first('n')).toBe(count)
+    }
+    // Lose the replies between minute jobs so neither job can already have sent the notice.
+    for (let lost = 1; lost <= 2; lost++) {
+      if (lost > 1) await site.advance(61000)
+      await tick()
+      site.queues.release()
+      await waitForRelease(lost, 'handoff-unknown')
+      site.queues.hold()
+    }
+    expect(got('Figs')).toHaveLength(2)
+
+    // The queue continues on its own. Hold the next subscription check at the relay
+    // so the minute job writes the notice while this copy is still in flight.
+    const { answer } = edge.relaySubscribers
+    const checking = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>()
+    edge.relaySubscribers.answer = async (...args) => {
+      if (args[0] === 'status') { checking.resolve(); await resume.promise }
+      return answer(...args)
+    }
+    try {
+      await site.advance(61000)
+      site.queues.release()
+      await checking.promise
+      expect(outages()).toHaveLength(0)
+      await tick()
+      expect(outages()).toHaveLength(1)
+      expect(await report(third.campaign_id)).toMatchObject({
+        still_open: { copies_waiting: 3, copies_leaving: 1, copies_unknown: 2 }, results: { handoff_unknown: 3, accepted: 0, delivered: 0 } })
+      expect((await page(third.campaign_id)).results.steps[0]).toMatchObject({ inFlightCount: 1, unclearCount: 2 })
+    } finally {
+      edge.relaySubscribers.answer = answer
+      resume.resolve()
+    }
+
+    for (let round = 1; round <= 3; round++) {
+      if (round > 1) { await site.advance(61000); await tick() }
+      await waitForRelease(round, 'company-mail-relay')
+      expect(attempts().map(request => request.status)).toEqual(['lost', 'lost'])
+      const issue = await report(third.campaign_id)
+      expect(issue).toMatchObject({
+        still_open: { copies_waiting: 4, copies_leaving: 0, copies_unknown: 2, unknown_can_change: 'no' },
+        results: { handoff_unknown: 2, accepted: 0, delivered: 0 } })
+      expect(Date.parse(issue.still_open.look_again_at)).toBeGreaterThan(site.now())
+      expect(issue.still_open.says).toContain('Do not count uncertainty as delivery or refusal. Do not resend.')
+    }
     expect(outages()).toEqual([expect.stringContaining('2 copies have no clear answer. Each may have arrived and is never sent again.')])
     // Then it does not answer at all. Mango stops until it does again. The owner has heard it that day.
     const answers = relay.handle
     relay.lose.clear()
-    relay.handle = async (_path, _body, _request, response) => { response.destroy() }
+    let whileDown = 0
+    relay.handle = async (_path, body, _request, response) => {
+      if (body.subject === 'Figs') whileDown++
+      response.destroy()
+    }
+    try {
+      await site.advance(16 * minute)
+      await tick()
+      expect((await report(third.campaign_id)).still_open.waiting_on).toContainEqual(expect.objectContaining({ code: 'provider-outage' }))
+    } finally { relay.handle = answers }
+    expect(whileDown).toBe(0)
     await site.advance(16 * minute)
-    await tick()
-    relay.handle = answers
-    await site.advance(16 * minute)
+    expect(attempts().map(request => request.status)).toEqual(['lost', 'lost'])
     await tick()
     await sendUntil('Figs', 6)
+    await waitForRelease(6)
     await tick()
     expect(outages()).toHaveLength(1)
     expect(got('Figs')).toEqual(readers.filter(name => name !== gone))
+    // The relay can deduplicate mail, so check every request as well as the copies it kept.
+    expect(attempts().map(request => request.to.split('@')[0]).sort()).toEqual(got('Figs'))
+    expect(await report(third.campaign_id)).toMatchObject({
+      still_open: { copies_waiting: 0, copies_leaving: 0, copies_unknown: 2, rest_finished: true, unknown_can_change: 'no', look_again_at: null },
+      results: { handoff_unknown: 2, accepted: 4, delivered: 0 } })
 
     // This time that wait outlasts the letter. Whoever waits is not given up before the time has come, so the owner can still give more.
     const heldByRelay = async (subject: string) => {

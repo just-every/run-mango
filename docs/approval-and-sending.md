@@ -168,3 +168,16 @@ key), or Mobile Message account balance. The probe sends no recipient message. R
 clears only reachability; account compliance, sender verification, source freshness,
 consent and deadlines still apply. Outage notices are fenced per active operator; an
 uncertain notification acceptance remains visible and is never automatically resent.
+
+## Read an outage notice
+
+The notice counts copies with no clear answer across the affected channel
+since the day before the first failure. In **View schedule and results**,
+check the current figures for each issue. A copy still in progress can go
+back to waiting, for example while Mango checks a subscription.
+
+Suppose just one issue is affected. Of six copies, three are waiting,
+one is in progress and two are unclear. The raw `handoff_unknown` count
+can be three because it includes the live check. The notice counts **two**.
+Never resend an unclear copy. Even if the service later accepts the other
+four, delivery still needs separate evidence.

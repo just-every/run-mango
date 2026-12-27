@@ -79,6 +79,100 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Lost replies while editing an unsent newsletter
+
+Give a reader this problem before showing them the controls. “Three drafts
+are called Clay room pass. Which one now says to use the east gate? Which
+west-gate greeting says ‘guest’ in plain text if the reader has no name?
+Keep the next correction safe and leave every letter unsent.”
+
+Use only invented local drafts. Start from Campaigns in a fresh browser at
+1440 and 390 pixels. Use the same title, subject, preheader and named greeting.
+Give the two older examples separate saved plain text with “guest” and
+“reader” as in [the preview check](#saved-draft-previews-on-0555).
+Keep the answers and IDs out of the reader’s instructions.
+
+For a one-off check, interrupt a real blank start and a real correction at
+the browser. Block each before forwarding, then on separate attempts lose
+the real reply or truncate its JSON after Mango answers. Also interrupt
+the document load after a confirmed start. Compare each attempt with local
+storage independently of the editor. Count campaigns, revisions and
+`draft.saved` entries. Compare the stored name, subject, preheader, HTML,
+plain text and update time. A correction can advance the time on the same
+revision ID.
+
+| Interruption | Public .56 page | Recovery check |
+| --- | --- | --- |
+| No start reached Mango, or its reply was lost or unreadable | Suggested another start in all three cases | Checking the list creates nothing. Expect zero new drafts in the first case and one in each other case. No automatic selection, even for a single addition. |
+| Navigation stopped after creation | Could leave the starter disabled | Reopen the confirmed draft directly or with Back. Count one draft and one revision. |
+| Save never reached Mango, or the reply was lost | Asked for a reload that pending edits blocked | Check in place. Expect the old words or the correction respectively. Keep typing and check again. |
+| Damaged reply after a stored correction | Said the draft was not saved | Read the saved correction and its regenerated plain text. Loading it must add no save. |
+
+Try an unreadable check, cancel replacement, then make one deliberate
+correction and reopen. Compare the same drafts and local migration ledger
+with the earlier code and again after returning. Run only one local
+version at a time.
+
+### Competing corrections in the editor
+
+The canonical save journey includes
+[`competingDraftJourney`](tests/campaign-authoring/competing-draft-journey.ts).
+It interrupts browser traffic to the real local API and checks the draft
+and audit count in D1 independently. Only the historical difference between
+body and plain text needs a fixture edit. Keep the draft unsent throughout.
+
+| Exercise | Expected result |
+| --- | --- |
+| Stop the subject save before forwarding it. Compare, then continue with your edits. Lose the next answer after a real 200. | The first check finds the original. Continuing writes nothing. The next check finds the correction once. |
+| Check west, finish saving east elsewhere, then confirm **Use saved draft**. Also hold the confirmation read until the other tab saves a new preheader. | Compare both copies again. Neither the button nor Enter can write the old copy. A failed read keeps the working copy. Loading an unchanged comparison adds no save. |
+| Copy just the corrected subject onto east, save with Enter, then use Enter from the older tab. | The first save keeps east and the new preheader. The second gets 409 and keeps the local edits. |
+| Delay a successful save answer until a second correction has finished. Submit two different corrections against one save time. | The delayed answer leads to comparison. The competing pair has one 200, one 409 and one additional `draft.saved` entry. Only the winner persists. |
+| Give the stored plain part “guest” and the body “visitor”. Press Enter on the subject. Cancel, compare, then put “guest” in the body and save. | Cancelling leaves both parts and the time unchanged. A direct editor save without consent to replace the separate text is refused. Reload shows “guest” in both versions. |
+| Choose **Replace plain text and save** on a separate greeting and truncate the real 200. Try the same confirmation after the write. | Both greetings are available during recovery. Loading adds no save. The old confirmation gets 409. |
+
+For an isolated local return check, record the draft IDs, fields, timestamps,
+save counts and migration ledger. Stop the app and close the old tabs.
+Start public .56 (`a77e841c0c35fd2b828dc1afe23e6be2c9874dc1`) over the
+same local state and settings. Read the drafts without saving, then stop
+and return to the candidate. Compare the same records at each stop and
+after restart. Never restore a snapshot to undo an edit.
+
+The replies precursor (`4bcd6707`) lets the previously checked west
+replace east with a 200 on the fourth save. Both it and .56 can accept
+stale Enter and change a separate “guest” to “visitor” on a subject edit.
+Keep those reproductions on disposable drafts, apart from the read-only
+return check. On the candidate, also try the legacy partial PATCH without
+a stamp on a disposable draft. Its subject-only save still regenerates
+plain text. See the [API limits](OPERATIONS.md#authored-newsletter-draft-api).
+
+### Outage during a subscription check
+
+Run the built Worker with the existing isolated managed-mail relay.
+
+```sh
+pnpm run build
+pnpm run test:campaign-results welcome-limits.journeys.ts --grep FLOW-008
+```
+
+In [the relay journey](tests/campaign-results/agent-company-mail.ts), lose
+two replies and hold the next subscription check across the minute job.
+For that issue compare the report and campaign page with the single
+channel-wide notice. Here all the unclear copies belong to one issue.
+
+| Checkpoint | Waiting | In progress | Unclear | Raw handoff_unknown | Accepted | Delivered |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Subscription check held | 3 | 1 | 2 | 3 | 0 | 0 |
+| Lease released, service unavailable | 4 | 0 | 2 | 2 | 0 | 0 |
+| Service recovered | 0 | 0 | 2 | 2 | 4 | 0 |
+
+The notice must report two unclear copies while the third is active.
+Running the same held check on the replies precursor (`4bcd6707`)
+produced a notice reporting three even though the page showed two unclear.
+Count every relay request, including ones the relay could deduplicate.
+Require two lost replies, no attempts while down and four more distinct
+recipients on recovery. Neither lost request may recur. A local pass
+does not establish hosted behavior or delivery.
+
 ## Draft dates on 0.5.56
 
 Use invented drafts on a local copy with sending off. These are release

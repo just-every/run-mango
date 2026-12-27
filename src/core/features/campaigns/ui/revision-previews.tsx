@@ -1,6 +1,7 @@
 import {catalogBlocks,type CatalogRenderings} from '../catalog-blocks';
 import {annotatedCatalog,catalogReadAgain,catalogReadAt,catalogStops,type CatalogReading,type CatalogSkip} from '../catalog-notes';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
+import { useDraftTime } from './draft-time';
 import {requestJson} from '@/core/app/client/lib/api';
 import {useDemoOrigin} from '@/core/app/client/lib/demo-origin';
 import {analyticsContext} from '@/core/features/settings/analytics-policy';
@@ -26,6 +27,7 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   smsPreview?: SmsReviewPreview; preflightTools?: boolean; editor?: EditorState;
 }) {
   const formatDate = useDateFormatter();
+  const draftTime = useDraftTime();
   const [width, setWidth] = useState<'desktop' | 'mobile'>('desktop');
   const [appearance, setAppearance] = useState<'light' | 'dark'>('light');
   const [subjectVariant, setSubjectVariant] = useState<number>();
@@ -71,12 +73,12 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   // Approval remounts this preview outside the editor. Supply its complete document on that first render.
   const preview = useMemo(() => sanitizeEmailPreview(rendered.html, loadImages, issues.length === 0, mediaOrigin), [rendered.html, loadImages, issues, mediaOrigin]);
   const draftNotice = editor === 'saving' ? 'Saving… These previews still show the previous save.'
-    : editor === 'reload' ? 'These previews may be out of date. Reload the saved revision to confirm its contents.'
+    : editor === 'reload' ? 'These previews may be out of date. Check the saved draft above to confirm its contents.'
     : editor ? `Unsaved edits${editor.pendingText ? ` (${editor.pendingText})` : ''} are only in Edit draft. Save to update the previews.`
     : undefined;
   // A draft save can change the content without changing the revision number.
   const savedCopy = draft ? <>
-    <p className="muted-copy"><bdi>{revision.name || 'Untitled campaign'}</bdi> · Revision {revision.version} · Saved <time dateTime={revision.updatedAt} title={revision.updatedAt}>{formatDate(revision.updatedAt)}</time></p>
+    <p className="muted-copy"><bdi>{revision.name || 'Untitled campaign'}</bdi> · Revision {revision.version} · Saved <time dateTime={revision.updatedAt} title={revision.updatedAt}>{draftTime(revision.updatedAt)}</time></p>
     {draftNotice ? <p className="notice-note">{draftNotice}</p> : null}
   </> : null;
   const separateText = useMemo(() => draft && showEmail && htmlToText(revision.emailBody) !== revision.emailText,
@@ -127,7 +129,7 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
       {showEmail ? <article className="message-preview message-preview--plain" id={draft ? 'saved-plain-text' : undefined} tabIndex={draft ? -1 : undefined}>
         <p className="eyebrow">Plain text · saved revision</p>
         {savedCopy}
-        {separateText ? <p className="notice-note">The saved body and plain text differ. Any save replaces this plain text with a copy made from the body, even if you only change the subject.</p> : null}
+        {separateText ? <p className="notice-note">The saved body and plain text differ. Saving uses text from the body. Mango will ask before replacing the separate wording, even for a subject change.</p> : null}
         {withoutName !== undefined ? <h4>With a display name</h4> : null}
         <p className="preview-plain-text">{rendered.text}</p>
         {withoutName !== undefined ? <>
