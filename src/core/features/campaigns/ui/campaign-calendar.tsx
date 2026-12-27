@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { usePermissions } from '@/core/features/auth/ui/permissions';
 import { localDateTime } from '@/core/features/lifecycle/schedule';
+import type { CampaignListEntry } from '@/core/app/client/lib/types';
 import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import { LoadState } from '@/core/app/client/ui/layout';
 import { Modal } from '@/core/app/client/ui/modal';
 import { calendarDay, calendarPeriod, campaignCalendarPath, isCalendarDate, type CalendarStep, type CalendarView, type CampaignCalendar } from '../calendar';
+import type { CampaignFilters } from '../result-model';
 import { CampaignStatusPill } from './campaign-status-pill';
 
 const dayHeading = new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -14,7 +16,67 @@ const monthHeading = new Intl.DateTimeFormat('en-AU', { month: 'long', year: 'nu
 const weekHeading = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeZone: 'UTC' });
 const civilDate = (day: string) => new Date(`${day}T00:00:00Z`);
 
-export function CampaignCalendarView({ view, date }: { view: CalendarView; date?: string }) {
+// The collection describes the active revision only. A flow has no fixed issue date.
+export const isIssueDraft = (campaign: CampaignListEntry) => campaign.state === 'draft' && !campaign.flow;
+
+// After a clock change two different proposals can have the same local hour and minute.
+export function draftTimeFormat(timeZone: string, includeDate = false) {
+  return new Intl.DateTimeFormat('en-AU', {
+    timeZone, hour: 'numeric', minute: '2-digit', timeZoneName: 'shortOffset',
+    ...(includeDate && { day: 'numeric', month: 'short', year: 'numeric' } as const),
+  });
+}
+
+export function DraftRevision({ campaign }: { campaign: CampaignListEntry }) {
+  return <small className="draft-revision">{campaign.activeRevisionId
+    ? <>Revision ID <bdi>{campaign.activeRevisionId}</bdi></>
+    : 'Revision unavailable'}</small>;
+}
+
+type DatedDraft = CampaignListEntry & { plannedAt: string };
+
+export function hasPlannedTime(draft: CampaignListEntry): draft is DatedDraft {
+  return Boolean(draft.plannedAt && Number.isFinite(Date.parse(draft.plannedAt)));
+}
+
+function draftPlans(campaigns: CampaignListEntry[], timezone: string, start: string, end: string) {
+  const byDay = new Map<string, DatedDraft[]>();
+  const undated: CampaignListEntry[] = [];
+  let shown = 0, elsewhere = 0;
+  for (const draft of campaigns) {
+    if (!isIssueDraft(draft)) continue;
+    if (!hasPlannedTime(draft)) {
+      undated.push(draft);
+      continue;
+    }
+    const day = localDateTime(draft.plannedAt, timezone).slice(0, 10);
+    if (day < start || day >= end) {
+      elsewhere++;
+    } else {
+      const entries = byDay.get(day) ?? [];
+      entries.push(draft);
+      byDay.set(day, entries);
+      shown++;
+    }
+  }
+  // Keep the collection's order for ties without reordering List itself.
+  for (const entries of byDay.values()) entries.sort((a, b) => Date.parse(a.plannedAt) - Date.parse(b.plannedAt));
+  return { byDay, undated, shown, elsewhere };
+}
+
+function DraftList({ drafts, time }: { drafts: CampaignListEntry[]; time: Intl.DateTimeFormat }) {
+  return <ul className="campaign-calendar__drafts">
+    {drafts.map(draft => <li key={draft.id}>
+      {hasPlannedTime(draft) ? <time dateTime={draft.plannedAt}>{time.format(new Date(draft.plannedAt))}</time> : null}
+      <strong><bdi>{draft.name?.trim() || 'Untitled campaign'}</bdi></strong>
+      <DraftRevision campaign={draft} />
+    </li>)}
+  </ul>;
+}
+
+type CalendarProps = { view: CalendarView; date?: string; campaigns: CampaignListEntry[]; filters: CampaignFilters };
+
+export function CampaignCalendarView({ view, date, campaigns, filters }: CalendarProps) {
   const { data, loading, error, reload } = useResource<CampaignCalendar>(campaignCalendarPath(view, date));
   const { can } = usePermissions();
   const navigate = useNavigate({ from: '/app/campaigns' });
@@ -27,9 +89,12 @@ export function CampaignCalendarView({ view, date }: { view: CalendarView; date?
   if (loading && !data) return <LoadState />;
   if (!data) return <LoadState error={error} />;
   const { start, end, previous, next } = calendarPeriod(view, data.date);
-  const period = view === 'month' ? monthHeading.format(civilDate(data.date))
-    : weekHeading.formatRange(civilDate(start), civilDate(calendarDay(end, -1)));
+  // Some runtimes use thin spaces around a cross-month dash. Keep the server and browser text identical.
+  const range = weekHeading.formatRange(civilDate(start), civilDate(calendarDay(end, -1))).replace(/\s+/g, ' ');
+  const period = view === 'month' ? monthHeading.format(civilDate(data.date)) : range;
   const time = new Intl.DateTimeFormat('en-AU', { timeStyle: 'short', timeZone: data.timezone });
+  const draftTime = draftTimeFormat(data.timezone);
+  const plans = draftPlans(campaigns, data.timezone, start, end);
   const byDay = new Map<string, CalendarStep[]>();
   for (const step of data.steps) {
     const entries = byDay.get(step.day) ?? [];
@@ -88,12 +153,21 @@ export function CampaignCalendarView({ view, date }: { view: CalendarView; date?
     </div>
     {!editing ? moveNotice : null}
     {moving && !editing ? <p role="status">Opening replacement draft…</p> : null}
-    {!data.steps.length ? <p className="muted-copy">No campaign steps in this period.</p> : null}
+    {filters.state && filters.state !== 'draft'
+      ? <p className="muted-copy">The state filter in List hides drafts. Choose All states or Draft to see their plans.</p>
+      : filters.channel ? <p className="muted-copy">List filters limit drafts to {filters.channel === 'email' ? 'Email' : 'SMS'}. Choose All channels in List to see all drafts.</p> : null}
+    {plans.shown || plans.elsewhere || plans.undated.length ? <div className="campaign-calendar__plans">
+      <p><strong>{plans.shown} dated draft{plans.shown === 1 ? '' : 's'} in view</strong>{view === 'month' ? ` (${range})` : ''}
+        {plans.elsewhere ? ` · ${plans.elsewhere} on other dates` : ''}
+        {plans.undated.length ? ` · ${plans.undated.length} without a date` : ''}</p>
+      <p>Drafts need approval. Each dated draft appears once, at its earliest proposed time.</p>
+    </div> : !data.steps.length ? <p className="muted-copy">No campaign steps in this period.</p> : null}
     <div className="campaign-calendar__days" data-view={view}>
       {days.map(day => {
         const entries = byDay.get(day) ?? [];
+        const drafts = plans.byDay.get(day);
         const dropTarget = dragging && !moving && day !== dragging.day && day >= data.today;
-        return <section key={day} className={`campaign-calendar__day${entries.length ? '' : ' campaign-calendar__day--empty'}`}
+        return <section key={day} className={`campaign-calendar__day${entries.length || drafts ? '' : ' campaign-calendar__day--empty'}`}
           data-drop-target={dropTarget || undefined} data-outside-month={(view === 'month' && day.slice(0, 7) !== data.date.slice(0, 7)) || undefined}
           aria-labelledby={`calendar-day-${day}`} onDragOver={event => {
             if (dropTarget) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; }
@@ -118,9 +192,17 @@ export function CampaignCalendarView({ view, date }: { view: CalendarView; date?
               {movable ? <button type="button" className="secondary-action" disabled={moving} onClick={() => selectStep(step)}>Reschedule</button> : null}
             </li>;
           })}</ul> : null}
+          {drafts ? <>
+            <h4>{drafts.length} draft{drafts.length === 1 ? '' : 's'}{day < data.today ? ' · Date passed' : ''}</h4>
+            <DraftList drafts={drafts} time={draftTime} />
+          </> : null}
         </section>;
       })}
     </div>
+    {plans.undated.length ? <section className="campaign-calendar__undated" aria-labelledby="calendar-undated">
+      <h3 id="calendar-undated">Drafts without a date · {plans.undated.length}</h3>
+      <DraftList drafts={plans.undated} time={draftTime} />
+    </section> : null}
     <Modal open={Boolean(editing)} role="dialog" title="Reschedule campaign step"
       description="The new time goes into a draft for approval. The approved schedule stays active until a replacement is approved."
       onClose={() => { if (!moving) { setEditing(undefined); setMoveError(undefined); } }}>

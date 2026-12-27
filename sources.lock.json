@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "docs/approval-and-sending.md": {
-      "sha256": "9a6557c58b6fa6d45bbd57f841c38a04df51ac51185d71cd95b85f691cc9d712",
+      "sha256": "2b14cf864be43ffbee44eb16693dddd0b9e1ce32500735216f000a6dcf5c08ab",
       "executable": false
     },
     "docs/backup-and-export.md": {
@@ -3312,7 +3312,7 @@
       "executable": false
     },
     "src/core/app/client/styles/pages/campaigns.css": {
-      "sha256": "12933bf78a9d6b47c32b160e1cda2eda07b59d9d8bb664da7f31d6f541ddb746",
+      "sha256": "66dcc52754188930630c77c3745ec89ff6c67d350f5f7dad41b44a363c6009c1",
       "executable": false
     },
     "src/core/app/client/styles/pages/design-generation.css": {
@@ -5220,7 +5220,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-calendar.tsx": {
-      "sha256": "99bb65586e4b84de4edc77774df2f33d8c5ffe599831a18b344cded48917020e",
+      "sha256": "f5ad94e87e4a6086b1c9b24348f727cf4467f28305ad5829df0e0f16dff97637",
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-detail.tsx": {
@@ -5264,7 +5264,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaigns-page.tsx": {
-      "sha256": "e85bcad3fd6cf03ea3e660e07dd886ccac1a57657b88dd0af21df96ee6d42f57",
+      "sha256": "394376f16a100a7c3c3aa6bb4c24c87496dc949b1d69ccd0a4854b6fe1609fa5",
       "executable": false
     },
     "src/core/features/campaigns/ui/catalog-counts.tsx": {

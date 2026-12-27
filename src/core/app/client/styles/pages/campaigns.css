@@ -62,6 +62,17 @@
 .campaign-calendar__day .text-link { font-weight: 600; }
 .campaign-calendar__day small { color: var(--ms-muted); }
 .campaign-calendar__day .secondary-action { white-space: normal; padding-inline: var(--sp-2); }
+.campaign-calendar__plans { margin-block: var(--sp-3); font-size: 14px; color: var(--ms-ink-soft); }
+.campaign-calendar__plans p { margin: 0; }
+.campaign-calendar__plans strong { color: var(--ms-ink); }
+.mango-app .campaign-calendar__day h4 { margin: var(--sp-2) 0 0; color: var(--ms-wait); font-size: 13px; }
+.campaign-calendar__drafts time { color: var(--ms-wait); font-weight: 600; font-variant-numeric: tabular-nums; }
+.campaign-calendar__drafts strong { font-weight: 500; line-height: 1.3; }
+.draft-revision { min-width: 0; color: var(--ms-muted); overflow-wrap: anywhere; }
+.campaign-calendar__undated { margin-top: var(--sp-5); }
+.mango-app .campaign-calendar__undated h3 { margin: 0 0 var(--sp-2); }
+.campaign-calendar__undated ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.campaign-calendar__undated li { display: grid; align-content: start; gap: 4px; border-top: 1px solid var(--ms-hairline); padding-top: var(--sp-2); }
 .campaign-calendar__form { display: grid; justify-items: start; gap: var(--sp-3); }
 .campaign-calendar__form label { display: grid; gap: var(--sp-1); }
 
