@@ -9,6 +9,7 @@ import { contactLink } from '../contact-links';
 import type {SmsReviewPreview} from '@/core/features/sms/review-preview';
 import { useEffect, useMemo, useState } from 'react';
 import { renderMessageContent } from '../message-content';
+import { htmlToText } from '../authoring-content';
 import { contactPersonalisation } from '@/core/features/audience/contact-personalisation';
 import { getJson } from '@/core/app/client/lib/api';
 import { inspectEmailHtml } from '../email-html-policy';
@@ -16,8 +17,14 @@ import { sanitizeEmailPreview, previewDocument } from './sanitize-email-preview'
 import type { Channel, Contact, Revision, RevisionLink } from '@/core/app/client/lib/types';
 import { Paper } from '@/core/features/site/paper/Paper';
 
+// Only field labels cross from the working copy. Both previews read the saved revision.
+type EditorState = 'saving' | 'reload' | {pendingText: string};
+
 /** `mediaOrigin` is the deployment's own origin, where its campaign images are served (CAMP-012). */
-export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannels, smsPreview, preflightTools = true }: { revision: Revision; links: RevisionLink[]; mediaOrigin?: string; selectedChannels?: readonly Channel[]; smsPreview?:SmsReviewPreview; preflightTools?:boolean }) {
+export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannels, smsPreview, preflightTools = true, editor }: {
+  revision: Revision; links: RevisionLink[]; mediaOrigin?: string; selectedChannels?: readonly Channel[];
+  smsPreview?: SmsReviewPreview; preflightTools?: boolean; editor?: EditorState;
+}) {
   const formatDate = useDateFormatter();
   const [width, setWidth] = useState<'desktop' | 'mobile'>('desktop');
   const [appearance, setAppearance] = useState<'light' | 'dark'>('light');
@@ -53,14 +60,27 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   useEffect(() => {setLoadImages(false)}, [revision.id, revision.updatedAt]);
   // Approval remounts this preview outside the editor. Supply its complete document on that first render.
   const preview = useMemo(() => sanitizeEmailPreview(rendered.html, loadImages, issues.length === 0, mediaOrigin), [rendered.html, loadImages, issues, mediaOrigin]);
+  const draft = preflightTools && revision.state === 'draft';
+  const draftNotice = editor === 'saving' ? 'Saving… These previews still show the previous save.'
+    : editor === 'reload' ? 'These previews may be out of date. Reload the saved revision to confirm its contents.'
+    : editor ? `Unsaved edits${editor.pendingText ? ` (${editor.pendingText})` : ''} are only in Edit draft. Save to update the previews.`
+    : undefined;
+  // A draft save can change the content without changing the revision number.
+  const savedCopy = draft ? <>
+    <p className="muted-copy"><bdi>{revision.name || 'Untitled campaign'}</bdi> · Revision {revision.version} · Saved <time dateTime={revision.updatedAt} title={revision.updatedAt}>{formatDate(revision.updatedAt)}</time></p>
+    {draftNotice ? <p className="notice-note">{draftNotice}</p> : null}
+  </> : null;
+  const separateText = useMemo(() => draft && showEmail && htmlToText(revision.emailBody) !== revision.emailText,
+    [draft, showEmail, revision.emailBody, revision.emailText]);
   return (
-    <section className="preview-grid" aria-label="Saved revision previews">
+    <section className="preview-grid" aria-label="Saved revision previews" data-draft={draft || undefined}>
       {propertyError?<p role="alert">{propertyError}</p>:contact&&propertyValues?.id!==contact.id?<p role="status">Reading contact property values…</p>:null}
       {catalogReading?.skipped?<p role="alert">{catalogStops[catalogReading.skipped]}</p>:null}
       {needsCatalog?<p role="status">{!catalogReading?'Reading current catalog values…':(catalogRead?'Catalog read at '+formatDate(catalogRead)+'. ':'')+catalogReadAgain}</p>:null}
       {showEmail ? <article className="message-preview message-preview--email">
         <Paper w={640} h={760} seed={41} className="app-sheet email-sheet">
           <p className="eyebrow">Email · saved revision</p>
+          {savedCopy}
           {subjectTest && <label>Preview subject line<select value={previewVariant} onChange={event => setSubjectVariant(Number(event.target.value))}>
             {subjectTest.subjects.map((subject, index) => <option key={subject} value={index}>{subject}{index === subjectTest.defaultVariant ? ' (default)' : ''}</option>)}
           </select></label>}
@@ -97,6 +117,8 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
       : showEmail ? <p className="muted-copy preview-sms-off">Text messages are disabled for this email-only campaign.</p> : null}
       {showEmail ? <article className="message-preview message-preview--plain">
         <p className="eyebrow">Plain text · saved revision</p>
+        {savedCopy}
+        {separateText ? <p className="notice-note">This saved plain text differs from the version generated from the saved body. Saving again will rebuild it, even if you only change the subject.</p> : null}
         <p className="preview-plain-text">{rendered.text}</p>
       </article> : null}
       <article className="message-preview message-preview--links">

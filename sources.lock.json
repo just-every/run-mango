@@ -1120,7 +1120,7 @@
       "executable": false
     },
     "docs/first-newsletter.md": {
-      "sha256": "b330aa5ffe63c1192cd58a7cbb465f73e4742052447795115623640154cdc996",
+      "sha256": "daea4bb86bc4211f0f955f476af73b29beac7581c1e8f09a8d5c539b291f2775",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -3332,7 +3332,7 @@
       "executable": false
     },
     "src/core/app/client/styles/pages/review.css": {
-      "sha256": "6ae550aec8b5d13617ab70d218d4b68e547a33d72f9b83ebfed174a6a5dd5aa5",
+      "sha256": "eae9039909f5e67a7f56ab2f07fb2655fc8971849746cd75d7c8d2853e60fb56",
       "executable": false
     },
     "src/core/app/client/styles/pages/settings.css": {
@@ -5244,7 +5244,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-review.tsx": {
-      "sha256": "37311d2d060d2cee545fde7ec8d93e05d4dff09091a3295877873728c34d15ef",
+      "sha256": "ad6e9b887ba8397b0a4d346aea63cf4002d8570c907deeef060c9a32ed7666cd",
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-scheduled.tsx": {
@@ -5280,7 +5280,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/composition-editor.tsx": {
-      "sha256": "e32be5d128951bf2a8549b19488ad5620e5e5ab1504684719912618fe27a56d3",
+      "sha256": "1796ff68f38e620ffe6752778efe24229f80fe963f0819c279551e0a043f6231",
       "executable": false
     },
     "src/core/features/campaigns/ui/composition-field-errors.ts": {
@@ -5332,7 +5332,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/editor-html.ts": {
-      "sha256": "e493a64a52b441d1b4bfc4cbfbfb27b8be79cb605d7b052256032a3e60b67337",
+      "sha256": "e457976ffbf8ca07e0fe6ae02b41d72aa46c5e059c9a7b5ce500c741edae1568",
       "executable": false
     },
     "src/core/features/campaigns/ui/email-block-editor.tsx": {
@@ -5392,11 +5392,11 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/revision-previews.tsx": {
-      "sha256": "16d08b2bc87c0c4764c37d2bc178f271fcfc372a5b3bce164d042b2c5dc19560",
+      "sha256": "212155b37a2587f5056ac847915e6ebe66c5a794ee75b3bcc1750c6882b73133",
       "executable": false
     },
     "src/core/features/campaigns/ui/rich-email-editor.tsx": {
-      "sha256": "03c37c2aef36397275e0ddad99d3b3e5f02b9c3daaf52511945754cdb288efa9",
+      "sha256": "5fac2192aceebb3c155cd912cbff244aef32d6490d9428e7279638efd5cbb292",
       "executable": false
     },
     "src/core/features/campaigns/ui/sanitize-email-preview.ts": {
@@ -11056,7 +11056,7 @@
       "executable": false
     },
     "tests/campaign-authoring/canonical-save.spec.ts": {
-      "sha256": "8854edc76efc83f3e0c1a23a6883ec51cadf2a162e56e833bbc6607ee42388a2",
+      "sha256": "48f7cbf562123d88250cc9fd220a94413365bf58d65bca0a4a20a4c0986018a3",
       "executable": false
     },
     "tests/campaign-authoring/catalog-guard-journey.ts": {
@@ -11124,11 +11124,15 @@
       "executable": false
     },
     "tests/campaign-authoring/mobile-presentation-journey.ts": {
-      "sha256": "b03a70c6b5f2d9c063a02709a5de07a5acbcc618563f8bc4dd97ae33b388ea46",
+      "sha256": "5637a6481a1b874f5e1b874923e816a944086e03dd518c5b22cc8e3873e15979",
       "executable": false
     },
     "tests/campaign-authoring/reusable-block-journey.ts": {
       "sha256": "d62074ba7d51511f57b63dd76a99bc449a560b20665005089d711159bd7082ca",
+      "executable": false
+    },
+    "tests/campaign-authoring/saved-draft-journey.ts": {
+      "sha256": "9339b1cc79fcdcb2e5524568c058e54b6169d840374b33fb4bd600db83a3df80",
       "executable": false
     },
     "tests/campaign-authoring/serve-built.mjs": {

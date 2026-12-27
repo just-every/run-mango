@@ -2,6 +2,7 @@ import {audienceSizeJourney} from './audience-size-journey';
 import {flowTemplateJourney} from './flow-template-journey';
 import {blockMobileControlsJourney,fullPromotionalEmailJourney} from './block-builder-journey';
 import {mobilePresentationJourney} from './mobile-presentation-journey';
+import { savedDraftJourney } from './saved-draft-journey';
 import { localSessionCookieName } from '../support/local-session';
 import { test, expect } from '@playwright/test';
 import { authoredBody } from '../../src/core/features/campaigns/authoring-content';
@@ -54,6 +55,7 @@ test('[BUILD-010][CAMP-022][MSG-009][MSG-012] saving stores the body as mail cli
     expect(visible).not.toMatch(/display:none|<td/);
     expect(await blockers()).not.toContain('message.content');
     await mobilePresentationJourney(request,page,info,runtime.url,headers);
+    await test.step('[CAMP-002][CAMP-003] correct an unsent draft and reopen its saved previews', () => savedDraftJourney(page, runtime.url));
     await blockMobileControlsJourney(page,info,runtime,headers);
   } finally {
     await runtime.close();

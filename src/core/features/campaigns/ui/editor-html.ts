@@ -26,12 +26,32 @@ export function editorHtml(html: string, demoOrigin?: string) {
   clean(template.content); return tokens.restore(template.innerHTML, escapeHtml);
 }
 
+// Enter in a new contenteditable leaves the first line outside the following
+// <div> or list. Plain text breaks at the end of a block, so give that loose
+// line its own block on the copy. Leave the live selection and undo stack alone.
+function preserveRichLines(copy: HTMLDivElement) {
+  for (const block of copy.querySelectorAll('div, p, ul, ol')) {
+    let start: Node = block;
+    while (start.previousSibling) {
+      const node = start.previousSibling;
+      if (node.nodeType !== Node.TEXT_NODE && !(node instanceof Element && node.matches('a, b, em, i, s, span, strong, u'))) break;
+      start = node;
+    }
+    if (start === block) continue;
+    const line = document.createRange();
+    line.setStartBefore(start);
+    line.setEndBefore(block);
+    if (line.toString().trim()) line.surroundContents(document.createElement('div'));
+  }
+}
+
 /** Serialize tokens from semantic DOM text, while leaving the surrounding HTML escaped.
  * A toolbar may split a token across inline elements. Replace its entire text range
  * on a detached clone so inline formatting cannot become part of its fallback value.
  */
 export function authoredEditorHtml(editor: HTMLElement) {
   const copy = editor.cloneNode(true) as HTMLElement;
+  if (copy instanceof HTMLDivElement) preserveRichLines(copy);
   const walker = document.createTreeWalker(copy instanceof HTMLTemplateElement ? copy.content : copy, NodeFilter.SHOW_TEXT);
   const nodes: {node: Text; start: number; end: number}[] = [];
   let text = '', node: Node | null;

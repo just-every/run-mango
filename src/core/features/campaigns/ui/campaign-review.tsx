@@ -59,7 +59,7 @@ export function CampaignReviewPage() {
     });
     return () => cancelAnimationFrame(frame);
   }, [focusRefusal, notice]);
-  const [noticeKind, setNoticeKind] = useState<'success'|'error'>('error');
+  const [noticeKind, setNoticeKind] = useState<'saved'|'success'|'error'>('error');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [validationRequest, setValidationRequest] = useState(0);
   const [testErrors, setTestErrors] = useState<FieldErrors>({});
@@ -77,19 +77,20 @@ export function CampaignReviewPage() {
     const timer=setTimeout(()=>void testAccess.reload(),Math.min(delay+100,2147483647));
     return ()=>clearTimeout(timer);
   },[testAccess.data?.allowance.resetsAt]);
-  const savedComposition = data?.revision ? JSON.stringify(toDraftComposition(data.revision, data.links, data.steps)) : undefined;
+  const savedDraft = data?.revision ? toDraftComposition(data.revision, data.links, data.steps) : undefined;
+  const savedComposition = savedDraft && JSON.stringify(savedDraft);
 
   useEffect(() => {
     // Repeated reads of the same saved composition must not overwrite edits made while they were in flight.
     if (savedComposition) setDraft(JSON.parse(savedComposition));
   }, [data?.revision?.id, savedComposition]);
 
-  const hasUnsavedChanges = Boolean(data?.revision && draft && JSON.stringify(draft) !== JSON.stringify(toDraftComposition(data.revision, data.links, data.steps)));
-  const navigation = useBlocker({shouldBlockFn: () => hasUnsavedChanges, enableBeforeUnload: hasUnsavedChanges, withResolver: true});
+  const dirty = Boolean(draft && savedComposition && JSON.stringify(draft) !== savedComposition);
+  const navigation = useBlocker({shouldBlockFn: () => dirty, enableBeforeUnload: dirty, withResolver: true});
 
   if (loading && !data) return <LoadState />;
   if (!data || !data.revision) return <LoadState error={error ?? 'This review could not find a saved revision.'} />;
-  if (!draft) return <LoadState />;
+  if (!draft || !savedDraft) return <LoadState />;
   const revision = data.revision;
   const savedAt = Date.parse(revision.updatedAt);
   const linkedRevision = search.get('revisionId'), linkedSave = search.get('savedAt');
@@ -107,8 +108,13 @@ export function CampaignReviewPage() {
     : undefined;
   const discarded = revision.state === 'discarded';
   const canDiscard = editable && data.campaign.state === 'draft' && !revision.hasSponsorship;
-  const savedDraft = toDraftComposition(revision, data.links, data.steps);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft);
+  const pendingText = [
+    draft.name !== savedDraft.name && 'campaign name',
+    draft.emailSubject !== savedDraft.emailSubject && 'subject',
+    draft.preheader !== savedDraft.preheader && 'preheader',
+    draft.emailBody !== savedDraft.emailBody && 'body',
+  ].filter(Boolean).join(', ');
+  const previewState = busy === 'save' ? 'saving' : needsCanonicalRead ? 'reload' : dirty ? {pendingText} : undefined;
   const findings = [...(actionBlockers ?? data.blockers), ...(data.checks ?? [])].filter((check, index, all) =>
     all.findIndex(other => other.kind === check.kind && other.detail === check.detail && other.status === check.status && other.blocking === check.blocking) === index);
   const blockingFindings = findings.filter(check => check.blocking);
@@ -243,7 +249,7 @@ export function CampaignReviewPage() {
       setFieldErrors({});
       setValidationRequest(request => request + 1);
       setNeedsCanonicalRead(false);
-      setNoticeKind('success');
+      setNoticeKind('saved');
       setNotice(response.data.checksRefreshed ? 'Draft saved. Preview and checks are up to date.' : 'Full draft saved. Review checks could not be refreshed; approval will check the saved revision again.');
       setBusy(undefined);
       return;
@@ -353,8 +359,8 @@ export function CampaignReviewPage() {
       </details> : null}
       {editable && blockingFindings.length ? <p id="approval-blocked-reason" className="notice-note" role="status">Approval blocked: {approvalFindingDescription(blockingFindings[0])}{blockingFindings.length > 1 ? ` Review all ${blockingFindings.length} blocking checks below.` : ''}</p> : null}
       {dirty ? <div className="unsaved-notice" role="status"><span>Unsaved changes. Save before approving.</span><button type="button" className="text-link" disabled={Boolean(busy)} onClick={() => {setDraft(savedDraft); setNotice(undefined);}}>Discard changes</button></div> : null}
-      {notice ? <p ref={noticeRef} tabIndex={-1} className={noticeKind === 'success' ? 'action-notice' : 'inline-error'} role={noticeKind === 'success' ? 'status' : 'alert'}>{notice}</p> : null}
-      {needsCanonicalRead ? <section className="panel" role="region" aria-labelledby="canonical-read-title">
+      {notice ? <p ref={noticeRef} tabIndex={-1} className={noticeKind === 'error' ? 'inline-error' : 'action-notice'} role={noticeKind === 'error' ? 'alert' : 'status'}>{notice}</p> : null}
+      {needsCanonicalRead && busy !== 'save' ? <section className="panel" role="region" aria-labelledby="canonical-read-title">
         <p className="eyebrow" id="canonical-read-title">Saved revision needs reloading</p>
         <p>The displayed saved preview and checks are out of date. Approval and test sends are unavailable until the saved revision is reloaded.</p>
         <p>{dirty ? 'Your edits are still here. Save them, or discard them before reloading the saved revision.' : 'Reload the saved revision, then review its content and checks.'}</p>
@@ -373,7 +379,9 @@ export function CampaignReviewPage() {
       <CatalogCounts summary={data.catalogSummary}/>
       <div className="review-layout">
         {editable
-          ? <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} hasSponsorship={revision.hasSponsorship} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)} onChange={setDraft} serverErrors={fieldErrors} validationRequest={validationRequest} onSave={() => void save()} />
+          ? <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} hasSponsorship={revision.hasSponsorship} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)}
+              onChange={next => {setDraft(next); if (noticeKind === 'saved') setNotice(undefined);}}
+              serverErrors={fieldErrors} validationRequest={validationRequest} onSave={() => void save()} />
           : <RevisionPreviews revision={revision} links={data.links} mediaOrigin={data.mediaOrigin} smsPreview={data.smsPreview} />}
         <div className="review-facts">
           {editable ? <section className="review-previews">
@@ -383,7 +391,7 @@ export function CampaignReviewPage() {
                 <h2>Saved revision content</h2>
               </div>
             </div>
-            <RevisionPreviews revision={revision} links={data.links} mediaOrigin={data.mediaOrigin} smsPreview={data.smsPreview} />
+            <RevisionPreviews revision={revision} links={data.links} mediaOrigin={data.mediaOrigin} smsPreview={data.smsPreview} editor={previewState} />
           </section> : null}
           {editable && can('campaign.test') ? <Disclosure className="panel test-send-panel" title="Send a test">
             <p className="muted-copy">{testAccess.data?.canType ? 'Up to five email addresses, separated by commas.' : 'Choose a test destination.'}</p>

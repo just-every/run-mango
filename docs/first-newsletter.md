@@ -101,7 +101,19 @@ To reuse conditions, select a **Saved segment** under **Start from a saved segme
 
 ## Preview and save
 
-Press **Save full draft** (or **Save changes** at the top). Saving refreshes the preview and the approval checks, and it discards any earlier checks. Under "Saved revision content" you can switch between **Desktop email** and **Mobile email**. Links in the preview are inactive, the recipient is an example ("Alex Example"), and remote images stay blocked until you choose **Load N remote images**. Unsaved edits are flagged, and leaving the page asks first.
+Use **Campaign name** to tell drafts apart in **Campaigns**. To correct the title readers see, edit **Email subject**. In **Edit draft**, the read-only **Plain-text email** follows the body as you type. It shows your working copy, even before you save.
+
+1. Choose **Save full draft** or **Save changes** at the top. Wait for the save confirmation. Saving replaces earlier checks and refreshes the previews.
+2. Under **Saved revision content**, check the campaign name, revision and save time. A correction can keep the same revision number. Read the saved subject and switch between **Desktop email** and **Mobile email**. The buttons change the width of the same saved copy, even on a narrow screen.
+3. Read **Plain text · saved revision** below the email. Lists can appear as separate lines without bullets. If Mango flags different plain text on an older draft, compare it with the working copy before saving. Even a title-only save rebuilds plain text from the body.
+
+Save before stepping away. Mango asks before you leave with unsaved changes. When you reopen a draft, you get the last save. In **Campaigns**, filter **State** to **Draft** and choose the saved campaign name. Check the subject and opening line before editing.
+
+**Discard changes** restores the last save. **Discard draft** removes the whole draft from the active list. To reverse a saved correction, edit the wording back and save again.
+
+If Mango cannot confirm a save, keep a copy of any edits you need before discarding changes and choosing **Reload saved revision**. Recheck all three views.
+
+The preview uses example values. Links are inactive and remote images stay blocked until you choose **Load N remote images**.
 
 > **Tip:** Under **Send a test** you can send the saved draft to your own sign-in address (or any operator's), or to an address on the optional `MANGO_TEST_EMAIL_ALLOWLIST`. The subject is marked "[MANGO TEST — NOT A CAMPAIGN SEND]". It needs a configured mail provider. When Run Edit Run sends your mail, it adds the postal address and the unsubscribe link to each reader's copy, and a test can arrive without them.
 
