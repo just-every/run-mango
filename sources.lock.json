@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "0b618c658494760e86de077b616457b893224186890b19536fe3861903684e49",
+      "sha256": "86843e19e70e75626f8c27cd1b950940992e16b28c1d66b66b81f5a187819af5",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {

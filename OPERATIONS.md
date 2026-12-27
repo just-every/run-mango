@@ -106,6 +106,15 @@ npx wrangler d1 execute mango-production-db --remote --command "SELECT s.revisio
 
 **After the mend.** `/health` keeps the outcome of the last run until the next minute. Then compare `mango.newsletter.report` for each letter with the list above.
 
+Pass `campaign_id`, match `issues[0].results.revision_id` to the approved revision and read `issues[0].still_open`.
+
+- `rest_finished` means no email copies are queued (`copies_waiting`) or being handed off (`copies_leaving`) and no texts remain open. Outcomes can still be uncertain.
+- `copies_unknown` counts email copies whose handoff is still unclear. A recorded unknown after a lost reply counts as a result, so `outcomes_complete` can be true. The unknown proves neither delivery nor refusal.
+- `outcome_gaps` can be positive even when `copies_unknown` is zero. It counts email copies whose attempt count differs from the number of retained provider handoff results. Two missing results on one copy count as one gap. `outcomes_complete` requires zero gaps and the approved copy count at every email step.
+- Read again at `look_again_at`. If it’s `null`, stop polling. Unknowns and gaps can remain. Use `unknown_can_change` to decide when to reread the issue. Late provider evidence can change the answer.
+
+Review unknowns and incomplete records with the owner. A copy may have arrived. Leave missing results unknown and never resend to find out. See [Check a scheduled issue](docs/agents.md#check-a-scheduled-issue).
+
 **Letters while it was broken.** Check due letters with the owner before restarting work. If you cannot reach the owner, repair the installation within the existing approvals. A queued step can run even while Cron is down. Cancel unwanted mail. On recovery Mango rechecks permission and each deadline. Check `expired_unsent` for missed windows and the other skip reasons for withdrawals, merges and address problems. A step can have both expired and open copies. Never replay mail by hand. Follow [A lost newsletter or welcome response](#a-lost-newsletter-or-welcome-response) for uncertain outcomes.
 
 **Readers while it was broken.** An unsubscribe click or a sign-up that met an error was not recorded. Mail providers and readers may not try again. Tell the owner from when until when that was.
