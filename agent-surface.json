@@ -96,6 +96,13 @@
       ]
     },
     {
+      "name": "mango.campaigns.read",
+      "scope": "campaigns:read",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["CAMP-001", "CAMP-003", "CAMP-022"]
+    },
+    {
       "name": "mango.issues.review",
       "scope": "campaigns:read",
       "readOnly": true,
@@ -677,6 +684,12 @@
           }
         }
       ]
+    },
+    {
+      "id": "read-draft-text",
+      "tool": "mango.campaigns.read",
+      "args": { "campaign_id": { "$from": "draft-issue", "pointer": "/campaign_id" } },
+      "expect": [{ "class": "standard", "facts": { "measure": 1 } }]
     },
     {
       "id": "review-issue",

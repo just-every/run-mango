@@ -230,6 +230,7 @@ delegated path for an eligible issue.
 | `mango.segments.manage` | `segments:write` | Create, edit, retire or reverse a managed segment | standard | SEG-001, SEG-002, SURFACE-002 |
 | `mango.contacts.tag` | `contacts:tag`, with `emails` also `subscribers:read` | Adds tags to people in Mango or takes them off | standard | CONT-015, SURFACE-002 |
 | `mango.issues.draft` | `campaigns:write` | Saves a draft | standard | CAMP-002, AGENT-007, SURFACE-002 |
+| [`mango.campaigns.read`](#check-the-wording-of-a-saved-draft) | `campaigns:read` | Read only | standard | CAMP-001, CAMP-003, CAMP-022 |
 | `mango.issues.review` | `campaigns:read` | Read only | standard | CAMP-004 |
 | `mango.issues.schedule` | `campaigns:send` | Approves and schedules a reviewed issue | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
 | `mango.issues.delegate` | `campaigns:delegate` | Schedules a saved subject test or an email under explicit owner delegation | commitment, external, live | CAMP-004, SEND-001, SURFACE-002, SURFACE-005, SURFACE-006 |
@@ -1655,6 +1656,30 @@ approval when the zone changes is refused as changed evidence, so propose it
 again. A held `mango.issues.schedule` stays good: its card keeps the time and
 zone it was asked with, and a yes schedules the letter for that same moment.
 
+## Check the wording of a saved draft
+
+For a tone check, take the `campaign_id` from the save or ask the editor
+for it. Two issues can have the same subject. With `campaigns:read`, find
+`mango.campaigns.read` in `tools/list` and pass just that ID.
+
+```json
+{"name":"mango.campaigns.read","arguments":{"campaign_id":"<saved campaign ID>"}}
+```
+
+Use `subject`, `preheader` (the inbox preview line) and `body_text` together.
+The body is the saved plain text, including line breaks and placeholders.
+Leave them intact. Older drafts can have [different wording from the HTML](first-newsletter.md#preview-and-save).
+Saving again can replace it.
+
+Keep `campaign_id`, `revision_id` and `saved_at` with the copy. An edit can
+keep both IDs and change `saved_at`. Read again before handing it to the
+editor. If the save changed, replace all three fields together.
+
+This reads only the current email draft in the `newsletter` category.
+If the tool is unavailable, the draft no longer matches or there is no saved
+plain text, stop and ask the editor. Never reconstruct missing words from HTML.
+Reading the copy runs no approval checks and schedules nothing.
+
 ## Schedule a ready issue
 
 Discover the tools with MCP `tools/list`. Send the following `tools/call`
@@ -2814,7 +2839,9 @@ evidence. Never reapprove, replay or recreate that send.
    - The draft waits on the owner's **Decision Desk** under **Waiting for
      approval**, marked "Drafted by" your agent. Its review page and Activity
      name your agent too.
-4. **Read back the draft and its audience.** The draft's result, and
+4. **Check the draft and its audience.** For the exact subject, preheader
+   and plain text, [check the saved wording](#check-the-wording-of-a-saved-draft).
+   The draft's result, and
    `mango.issues.review` at any later time (its `campaign_id`, or the most
    recently changed draft when left out), run the
    review page's approval checks. They return:

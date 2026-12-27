@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import verifySignupAudience from './agent-signup-audience.mjs'
 import verifyConfirmedOptIns from './agent-confirmed-opt-ins.mjs'
 import eraseStoppedStrangers from './agent-stopped-strangers.mjs'
@@ -136,17 +137,45 @@ export default async function verifyDraftAudience({ request, origin, cookie, too
   assert.equal(receipt.state, 'cancelled')
   assert.equal(receipt.next_send_at, null)
   assert.equal(receipt.results, undefined)
+
+  const copyTool = 'mango.campaigns.read'
+  const closed = await tool(copyTool, campaign)
+  assert.equal(closed.result?._meta?.['com.runeditrun/error']?.code, 'invalid_arguments')
+  const db = await database('DB')
+  async function checkCopy({ campaign_id, revision_id, saved_at }) {
+    const stored = await db.prepare(`SELECT email_subject AS subject, preheader, email_text AS body_text
+      FROM campaign_revisions WHERE campaign_id=? AND id=?`).bind(campaign_id, revision_id).first()
+    assert.ok(stored)
+    const copy = await call(copyTool, { campaign_id })
+    // Compare the entire answer without printing the draft on failure.
+    assert.ok(isDeepStrictEqual(copy, { campaign_id, revision_id, saved_at, ...stored }), 'Expected only the text of this save')
+  }
+
   // Same subject and revision throughout. A retry cannot reinstate an older proposal.
   const first = await call('mango.issues.draft', { ...issueBody, idempotency_key: randomUUID() })
   const target = { campaign_id: first.campaign_id }
-  const changed = { ...target, ...issueBody, body_html: '<p>Private synthetic copy', idempotency_key: randomUUID() }
+  await checkCopy(first)
+  const changed = { ...target, ...issueBody, preheader: 'Revised workshop notes', body_html: '<p>Private synthetic copy', idempotency_key: randomUUID() }
   const second = await call('mango.issues.draft', changed)
+  assert.equal(second.revision_id, first.revision_id)
+  assert.ok(second.saved_at > first.saved_at)
+
+  // Another issue has the same subject and retains plain wording different from its HTML.
+  const other = await call('mango.issues.draft', { ...issueBody, preheader: 'Paper boats', idempotency_key: randomUUID() })
+  assert.notEqual(other.campaign_id, first.campaign_id)
+  const setPlain = text => db.prepare('UPDATE campaign_revisions SET email_text=? WHERE id=?').bind(text, other.revision_id).run()
+  await setPlain('Fold once.\n\nThen  open the sheet.\n')
+  await checkCopy(second)
+  await checkCopy(other)
+  await setPlain('')
+  const empty = await tool(copyTool, { campaign_id: other.campaign_id })
+  assert.equal(empty.result?._meta?.['com.runeditrun/error']?.code, 'invalid_arguments')
+
   const read = async () => (await call('mango.issues.review', target)).draft_receipts
   assert.deepEqual((await read()).map(r => r.status), ['unchanged', 'superseded'])
   const timed = await call('mango.issues.draft', { ...changed, send_at: '2035-06-12T09:00', idempotency_key: randomUUID() })
   assert.equal(timed.revision_id, first.revision_id)
   assert.deepEqual(await call('mango.issues.draft', changed), second)
-  const db = await database('DB')
   const evidence = await db.prepare('SELECT detail_json FROM lifecycle_audit_entries WHERE id=?').bind(second.receipt_id).first()
   assert.doesNotMatch(evidence.detail_json, /Private synthetic|emailStatus|<p>/)
   await db.prepare(`INSERT INTO lifecycle_audit_entries
