@@ -35,7 +35,9 @@ export async function proveResendCompletion({site,cookie,page,campaign,expected,
     return {stepId,counts};
   };
   const {stepId,counts}=await read();
-  const state=completed?'Sent':`Finished, ${expected.filter(row=>row.disposition==='handoff-unknown').length} unclear`;
+  const unclear=expected.filter(row=>row.disposition==='handoff-unknown').length;
+  const state=completed?'Completed':`Open · ${unclear} unclear`;
+  const stepState=completed?'Mixed outcomes':`${unclear} ${unclear===1?'handoff':'handoffs'} unclear`;
   // Leave a live polling page before replacing the session: its poll during the empty
   // cookie jar is answered 401, and that sign-in redirect would abort the page.goto below.
   await page.goto('about:blank');
@@ -51,10 +53,13 @@ export async function proveResendCompletion({site,cookie,page,campaign,expected,
     if(width===1440) {
       await expect(page.locator('.scheduled-head__state')).toHaveText(`State: ${state}`);
       const step=page.locator(`[data-step-id="${stepId}"]`);
-      await expect(step.locator('.step-result-state')).toHaveText(state);
+      await expect(step.locator('.step-result-state')).toHaveText(stepState);
       await expect(step.locator('[data-disposition]')).toHaveCount(counts.length);
       for(const bucket of counts)await expect(step.locator(`[data-disposition="${bucket.disposition}"] dd`)).toHaveText(String(bucket.count));
-      if(!completed)await expect(page.locator('.overall-result')).toContainText('1 of 1 steps finished sending.');
+      const summary=page.locator('.overall-result');
+      if(completed)await expect(summary).toContainText(/1 confirmed delivery.*lookup expired/i);
+      else await expect(summary).toContainText('No copies remain to send in 1 of 1 steps.');
+      await expect(summary).toContainText(/may have arrived.*do not resend.*recheck.*revision/i);
     }
     await page.screenshot({path:test.info().outputPath(`resend-completion-${stage}-${width}.png`),fullPage:true});
     await read();

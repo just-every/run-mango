@@ -2,6 +2,13 @@
 
 Delivery counts show only what Mango recorded or what your mail provider confirmed. Anything Mango works out itself, such as the time it expects to finish sending, open counts or a forecast, is labelled as an estimate or a prediction and never added to them. A message handed to your provider is not the same as a message delivered, and the reports keep the two apart.
 
+## Pick up an interrupted issue
+
+1. In **Campaigns**, choose **Email** and start with **All states**. Open the campaign from the approval and match **Saved revision** before choosing **View schedule and results**. Two editions can have the same title. A replacement can have a different revision under the same campaign. If you have a report or need an earlier revision, [check the campaign and revision IDs](./agents.md#check-a-scheduled-issue).
+2. Check the state first. **Sending** in the list can open as **Open · 1 unclear**. Sending work can stop while the campaign is still open. Keep it open in your handover. A list entry marked **Sent** can open as **Completed** with failures or missing records. Report **Delivered** separately.
+3. Record the campaign, saved revision, time of your check, confirmed deliveries and what remains uncertain. If refresh failed or the counts disagree, reload that revision before deciding. Never combine counts from different visits. If they still disagree, tell the owner.
+4. Leave the next shift a time or a reason to return. If the report gives a time, check again then. Without one, stop routine checks. Reopen the same revision if matching evidence arrives. No check requires another send.
+
 ## The campaign list
 
 **Campaigns** lists every saved campaign with its name, channel, a plain-language summary of its audience, and a status. Each row ends with either "Next:" and the next scheduled time, or its last outcome and when it happened, shown in your newsletter time zone. The **State** filter offers All states, Draft, Scheduled, Sending, Paused, Completed, Cancelled and Failed, each with a count. The **Channel** filter does the same for channels. The filters are kept in the page address, so you can bookmark a filtered view.
@@ -10,18 +17,18 @@ Delivery counts show only what Mango recorded or what your mail provider confirm
 
 Open an approved campaign and choose **View schedule and results**. The page refreshes itself every 20 seconds and shows:
 
-- a one-line summary, such as how many steps have been sent, and any step that missed its window;
+- a summary of progress, confirmed deliveries, any evidence to check and any step that missed its window;
 - the saved audience snapshot: candidates, excluded contacts and eligible contacts, and how many eligible contacts use fallback text;
 - **Every scheduled step**, each with its send time, its state, the time remaining, and when its send window closes.
 
-A step's state is Scheduled, Sending, Sent, Cancelled, Failed, Missed, Paused or Completed. "Sent" means handed to the provider; the page says "Only the Delivered count confirms delivery." "Missed" means the send window closed before dispatch began.
+A step can be Scheduled, Sending, Sent, Cancelled, Failed, Missed, Paused or Completed, or show how many handoffs are unclear. **Sent** means at least one copy was handed to the provider. **Mixed outcomes** means the step also has failures. The page says "Only the Delivered count confirms delivery." "Missed" means the send window closed before dispatch began.
 
 The sending schedule panel shows when the Worker last actually ran, or that no tick has been observed. Before the first tick, sending starts once Cloudflare activates the schedule, usually within an hour. A tick that becomes overdue, a failed tick and a tick blocked by restore or contact erasure are shown separately. Completion means the scheduler finished its checks; it does not confirm provider acceptance or delivery. Send windows still expire while waiting for activation.
 
 Under each step is a list of recipient outcomes, each with a count:
 
 - **Queued**, **Handed off**, **Accepted**, **Delivered**, **Bounced** and **Failed**;
-- **Waiting for confirmation**, for handoffs whose outcome is not yet known;
+- **No clear answer from the mail service**, for handoffs whose outcome is not yet known;
 - **Skipped**, followed by the reason, such as "unsubscribed, suppressed or without confirmed consent", "had another message too recently", "no recent activity", "send window closed" or "campaign cancelled";
 - separate lines for **Complaints** and **Suppressions**;
 - one line for each kind of failure, with its count: a short sentence from Mango that names your mail provider, such as "SendGrid rejected the submission.", and a code. Mango does not show the provider's own words for a refusal; look those up in your provider's dashboard.
@@ -30,7 +37,13 @@ The counts are kept separate. Mango never adds them into a single success figure
 
 ## Uncertain handoffs
 
-If a handoff to SendGrid or Resend times out or the response is unclear, Mango does not guess and does not retry automatically. The campaign page lists those messages under "No clear answer from the mail service" with the address, the provider message ID when there is one, and the detail. You need not decide anything. To find out more, ask the reader or look for the address in your mail provider's own log.
+The campaign page lists uncertain copies under **No clear answer from the mail service**. A copy may have arrived. Review any records from the original mail service with the owner. Keep missing answers unknown. Never send a replacement to find out.
+
+If the original mail account is unavailable, leave the connection to the owner. Check this revision again when the owner confirms that account is back or matching evidence arrives. For the exact next check or a lost relay reply, [read the issue report](./agents.md#leave-a-handover).
+
+Two issues can both have an empty queue, two deliveries and one failure. Read the reason for that failure. A recorded refusal means the provider declined the copy. If the lookup expired (`outcome-unconfirmed`), the failure means Mango ran out of time to establish the outcome. It counts once under **Failed**. It proves neither refusal nor delivery. Recheck that revision if new evidence arrives.
+
+A warning about incomplete handoff records can appear even with a confirmed delivery. Keep the delivery. A gap describes the supporting records and adds no copies or failures. Older approvals and erasures can leave permanent gaps. Keep erased readers anonymous.
 
 An uncertain message may have arrived, so it counts as received for the mailing limit: 24 hours, or the reader's own longer interval. After that the reader can get your later issues. The uncertain message itself is never sent again. A message still unconfirmed when provider lookups end shows as failed and stays on the same list.
 

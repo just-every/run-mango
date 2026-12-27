@@ -76,7 +76,7 @@ export async function ownerTurnsMailOn() {
     await db.prepare(`UPDATE recipient_steps SET outbound_request_json=json_remove(outbound_request_json,'$.content.headers') WHERE ${prepared}`).bind(due.revision_id).run()
     relay.room = Infinity
     await expect.poll(async () => { await site.scheduled({ cron: '* * * * *' }); return (await report()).still_open }, { timeout: 90000, intervals: [2000] }).toMatchObject({ copies_waiting: 0, copies_leaving: 0, copies_unknown: 1,
-      rest_finished: true, unknown_can_change: 'no', look_again_at: null, says: expect.stringMatching(/otherwise finished\..*never sends it again\..*No further reading is needed\.$/) })
+      rest_finished: true, unknown_can_change: 'no', look_again_at: null, says: expect.stringMatching(/still dispatching.*no copies are queued or leaving.*never sends it again.*no later answer.*stop checking for that reply.*owner.*do not resend/i) })
     expect(await report()).toMatchObject({ state: 'dispatching', results: { accepted: 1, handoff_unknown: 1, failure_reasons: [], skip_reasons: [],
       cannot_say: [expect.stringMatching(/does not report what reached an inbox/), expect.stringMatching(/^Clicks were not counted/),
         expect.stringMatching(/never received an order.*do not mean that nobody bought/), expect.stringMatching(/^unsubscribes counts the link/)] } })
