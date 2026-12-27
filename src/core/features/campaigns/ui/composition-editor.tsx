@@ -18,6 +18,7 @@ export function CampaignCompositionEditor({
   hasSponsorship,
   mediaOrigin,
   busy,
+  checkBeforeSaving,
   onChange,
   onSave,
   serverErrors,
@@ -31,6 +32,7 @@ export function CampaignCompositionEditor({
   /** The deployment's own origin, where its campaign images are served (CAMP-012). */
   mediaOrigin: string;
   busy: boolean;
+  checkBeforeSaving: boolean;
   onChange: (draft: DraftComposition) => void;
   onSave: () => void;
   serverErrors?: FieldErrors;
@@ -61,6 +63,7 @@ export function CampaignCompositionEditor({
   return (
     <ValidationForm
       id="campaign-composer"
+      tabIndex={-1}
       serverErrors={serverErrors}
       validationRequest={validationRequest}
       aria-busy={busy}
@@ -84,7 +87,7 @@ export function CampaignCompositionEditor({
       <CompositionStepFields steps={draft.steps} setSteps={steps=>onChange({...draft,steps})} />
       </fieldset>
       <div className="editor-panel__actions">
-        <button className="secondary-action" type="submit" disabled={busy}>
+        <button className="secondary-action" type="submit" disabled={busy || checkBeforeSaving}>
           Save full draft
         </button>
       </div>

@@ -111,11 +111,22 @@ Save before stepping away. Mango asks before you leave with unsaved changes. Whe
 
 **Discard changes** restores the last save. **Discard draft** removes the whole draft from the active list. To reverse a saved correction, edit the wording back and save again. Changing a subject back won’t restore earlier plain text. Put any wording you kept into the body.
 
-If Mango cannot confirm a save, keep a copy of any edits you need before discarding changes and choosing **Reload saved revision**. Recheck all three views. When the connection drops, the page can say that a draft was not saved or created although Mango stored it. Look in **Campaigns** before you create another.
+If the connection drops, [check what Mango kept](#if-a-draft-reply-goes-missing) before starting another draft or saving again.
 
 The preview uses example values. Links are inactive and remote images stay blocked until you choose **Load N remote images**.
 
 > **Tip:** Under **Send a test** you can send the saved draft to your own sign-in address (or any operator's), or to an address on the optional `MANGO_TEST_EMAIL_ALLOWLIST`. The subject is marked "[MANGO TEST — NOT A CAMPAIGN SEND]". It needs a configured mail provider. When Run Edit Run sends your mail, it adds the postal address and the unsubscribe link to each reader's copy, and a test can arrive without them.
+
+## If a draft reply goes missing
+
+**Starting a newsletter.** If Mango confirmed the draft but the editor didn’t open, go Back if necessary and choose **Open saved draft**. If the answer never arrived, choose **Check saved drafts**. This reads the list again without starting anything. It shows additions since the list you saw, or all saved newsletter drafts if your filters could hide drafts. A request can still finish after a check. Choose **Check again** or **View all drafts** before you decide to start another.
+
+**Saving corrections.** Keep the editor tab open and choose **Check saved draft**. Compare your edits with the saved subject, preheader, body and **Plain text in Mango**. The previews below still show the earlier copy. You can also **Open saved draft in a new tab**. If the check fails, keep your words here, copy out anything you need and check again when connected.
+
+- If Mango already has the right words, choose **Use saved draft**. Confirm **Replace edits with saved draft** only when you can let go of the edits and earlier wording in this tab. That loads the copy you checked without another save.
+- Otherwise choose **Go to my edits**. If a save changed separate plain text, copy any words you need from **Earlier plain text from this tab** into the body. Correct the draft and save once when ready.
+
+**Reopening or handing over.** In **Campaigns**, choose **List**, **Draft** and **All channels**. Compare creation times and revision IDs, then open the draft and read its saved wording. A title or time alone can fit several drafts. The same revision ID can survive several saves. Pass on the review link and the specific correction to check. Only saved words return after closing the tab.
 
 ## Publish a web version
 

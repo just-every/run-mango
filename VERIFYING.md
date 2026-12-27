@@ -79,6 +79,41 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Lost replies while editing an unsent newsletter
+
+Give a reader this problem before showing them the controls. “Three drafts
+are called Clay room pass. Which one now says to use the east gate? Which
+west-gate greeting says ‘guest’ in plain text if the reader has no name?
+Keep the next correction safe and leave every letter unsent.”
+
+Use only invented local drafts. Start from Campaigns in a fresh browser at
+1440 and 390 pixels. Use the same title, subject, preheader and named greeting.
+Give the two older examples separate saved plain text with “guest” and
+“reader” as in [the preview check](#saved-draft-previews-on-0555).
+Keep the answers and IDs out of the reader’s instructions.
+
+For a one-off check, interrupt a real blank start and a real correction at
+the browser. Block each before forwarding, then on separate attempts lose
+the real reply or truncate its JSON after Mango answers. Also interrupt
+the document load after a confirmed start. Compare each attempt with local
+storage independently of the editor. Count campaigns, revisions and
+`draft.saved` entries. Compare the stored name, subject, preheader, HTML,
+plain text and update time. A correction can advance the time on the same
+revision ID.
+
+| Interruption | Earlier .55 page | Recovery check |
+| --- | --- | --- |
+| No start reached Mango, or its reply was lost or unreadable | Suggested another start in all three cases | Checking the list creates nothing. Expect zero new drafts in the first case and one in each other case. No automatic selection, even for a single addition. |
+| Navigation stopped after creation | Could leave the starter disabled | Reopen the confirmed draft directly or with Back. Count one draft and one revision. |
+| Save never reached Mango, or the reply was lost | Asked for a reload that pending edits blocked | Check in place. Expect the old words or the correction respectively. Keep typing and check again. |
+| Damaged reply after a stored correction | Said the draft was not saved | Read the saved correction and its regenerated plain text. Loading it must add no save. |
+
+Try an unreadable check, cancel replacement, then make one deliberate
+correction and reopen. A subject-only save can replace separate plain text.
+Put the earlier words in the body to keep them. Compare the same drafts and
+local migration ledger with the earlier code and again after returning. Run only
+one local version at a time.
+
 ## Saved draft previews on 0.5.55
 
 Use invented drafts on a local copy with sending off. These are release

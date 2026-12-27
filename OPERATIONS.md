@@ -458,9 +458,20 @@ Before anyone saves such a draft, copy the words to keep from **Saved
 plain-text source** into the body. See
 [Preview and save](docs/first-newsletter.md#preview-and-save).
 
-**A lost answer.** When the connection drops during a new draft or a save,
-the page can report a failure although Mango stored the change. Check
-**Campaigns** or choose **Reload saved revision** before trying again.
+**A lost answer on .55.** Mango could report a failure after storing the
+draft or correction. With that reader, keep the editing tab open. Use
+**Campaigns** in another tab to check the saved draft before doing more.
+**Reload saved revision** in the old editor requires giving up pending edits.
+Copy out the words you need first.
+
+The follow-on [draft recovery controls](docs/first-newsletter.md#if-a-draft-reply-goes-missing)
+let you compare without leaving the editor. They change no stored format.
+Returning to the earlier code on the same stores removes the controls.
+The earlier reader still shows the saved corrections and any separate plain
+text. A code rollback cannot undo a save or recover words left only in a
+closed tab. To reverse a correction, put the earlier wording back in the
+body and other affected fields, then save and check both versions of the
+message.
 
 After the update also [check delayed copies](#check-delayed-copies) and
 [check each scheduled issue](docs/agents.md#check-a-scheduled-issue).

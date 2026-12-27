@@ -1120,7 +1120,7 @@
       "executable": false
     },
     "docs/first-newsletter.md": {
-      "sha256": "b67c87c7f12b63ebfc50f5a7995095953602ea7543559def034200b80d5c29f7",
+      "sha256": "de491d2ed629ae53b9beb788dcf6b949b39f07aff17a50b340bc98ee14bfbe64",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "4e5688ec023757ea687eeaaf779e1e73ef423c1076bb0bdc2cdb93dcb02b8af7",
+      "sha256": "3d453dcc5717a1e72121cd74121e139dee1f4d557e20a0912c94bd475d4ed17b",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -3312,7 +3312,7 @@
       "executable": false
     },
     "src/core/app/client/styles/pages/campaigns.css": {
-      "sha256": "66dcc52754188930630c77c3745ec89ff6c67d350f5f7dad41b44a363c6009c1",
+      "sha256": "442ae679617497529dbedc145524e74efbbdea9cee8a8a0031a704b6623c2263",
       "executable": false
     },
     "src/core/app/client/styles/pages/design-generation.css": {
@@ -5244,7 +5244,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-review.tsx": {
-      "sha256": "ad6e9b887ba8397b0a4d346aea63cf4002d8570c907deeef060c9a32ed7666cd",
+      "sha256": "0464671386cd0291d34de8416defd01e74055554d8010236b7a5b6a6a7814a71",
       "executable": false
     },
     "src/core/features/campaigns/ui/campaign-scheduled.tsx": {
@@ -5264,7 +5264,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/campaigns-page.tsx": {
-      "sha256": "394376f16a100a7c3c3aa6bb4c24c87496dc949b1d69ccd0a4854b6fe1609fa5",
+      "sha256": "d34820aa03a52f0df0485a6c2f020db6c439cb5ea6745b3ea122c088c8f8e5a6",
       "executable": false
     },
     "src/core/features/campaigns/ui/catalog-counts.tsx": {
@@ -5280,7 +5280,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/composition-editor.tsx": {
-      "sha256": "1796ff68f38e620ffe6752778efe24229f80fe963f0819c279551e0a043f6231",
+      "sha256": "a793051a94f05ab6e72c0abf5797e690cdcc052ea92e9151e9f7eca65541a4fd",
       "executable": false
     },
     "src/core/features/campaigns/ui/composition-field-errors.ts": {
@@ -5331,6 +5331,10 @@
       "sha256": "5462577075d1938241e80fbebbf61ef30f0851def59232ae43f36625381c0350",
       "executable": false
     },
+    "src/core/features/campaigns/ui/draft-time.ts": {
+      "sha256": "806a56580ff9b4a281336b5ff8d1903a020df223518af80536f383f1809634a9",
+      "executable": false
+    },
     "src/core/features/campaigns/ui/editor-html.ts": {
       "sha256": "e457976ffbf8ca07e0fe6ae02b41d72aa46c5e059c9a7b5ce500c741edae1568",
       "executable": false
@@ -5368,7 +5372,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/new-campaign.tsx": {
-      "sha256": "e32141fed08cd425a84790d0f8a835fd68b7dc92aa0d8597aa757da38e3fea15",
+      "sha256": "beac52a073e666d02bd547dc6ca85f5e8572f4a580ad5a279ee951c03570c02f",
       "executable": false
     },
     "src/core/features/campaigns/ui/proposal-detail.tsx": {
@@ -5392,15 +5396,19 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/revision-previews.tsx": {
-      "sha256": "8b1b0be5eed181a0d77c855e97f6af9a7be6bd6fd1c860eb50f04292f4d8fa0d",
+      "sha256": "afb7d283cd49b709278f567df109b7f9d8e3a93b5f668ddbaa29e6e5bf4833a4",
       "executable": false
     },
     "src/core/features/campaigns/ui/rich-email-editor.tsx": {
-      "sha256": "435f692d3d80e4a5979604960619f88136854a8d52a2acd727a86dc74cb4fbf1",
+      "sha256": "9a03224d908412b9e55c13425f42caadee15e3628ce1214f28cfe4a6333cc6c1",
       "executable": false
     },
     "src/core/features/campaigns/ui/sanitize-email-preview.ts": {
       "sha256": "a78e4286547c208c97f04c64a4ba547d65c14da5c408bfc1e60001260796f9fb",
+      "executable": false
+    },
+    "src/core/features/campaigns/ui/saved-draft-check.tsx": {
+      "sha256": "39fccb79ba70a8feef5b77f3003aa0a1764e36fd2a6b5ca7b4b31526e9672ed9",
       "executable": false
     },
     "src/core/features/campaigns/ui/scheduled-envelope-art.tsx": {
@@ -12760,7 +12768,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "3d2a8b0954b94b6c795ca7546e111cb7edfa8a7059a06240dbb159f93c4743e6",
+      "sha256": "aca43ab85ed156880c212c2488db3b710ac65ac0938dfb852900590ccf11c40a",
       "executable": false
     },
     "vite.config.ts": {
