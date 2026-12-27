@@ -1,7 +1,7 @@
 import { SegmentPicker } from './segment-picker';
 import { ValidationForm } from '@/core/app/client/ui/validation-form';
 import type { FieldErrors } from '@/core/app/client/ui/field-errors';
-import { authoredLinks } from '../authoring-content';
+import { authoredBody, authoredLinks } from '../authoring-content';
 import { authoredEditorHtml, authoredHtmlTemplate } from './editor-html';
 import { AudienceRuleEditor } from './audience-rule-editor';
 import type { DraftComposition, DraftLink, DraftScalarField, DraftStep } from './draft-composition';
@@ -41,7 +41,10 @@ export function CampaignCompositionEditor({
     const previous=new Set(authoredLinks(draft.emailBody).map(link=>link.destinationUrl));
     const current=authoredLinks(value),destinations=new Set(current.map(link=>link.destinationUrl));
     const pending=draft.links.filter(link=>!previous.has(link.destinationUrl)&&!destinations.has(link.destinationUrl));
-    onChange({...draft,...(imported?{designTemplateKey:crypto.randomUUID()}:{}),emailBody:value,links:[...current,...pending]});
+    // The editor omits the managed footer. Undoing the last body edit should
+    // restore the actual saved value, including that footer.
+    const emailBody = value === authoredBody(savedEmailBody) ? savedEmailBody : value;
+    onChange({...draft,...(imported?{designTemplateKey:crypto.randomUUID()}:{}),emailBody,links:[...current,...pending]});
   };
   const setLink = (index: number, field: keyof DraftLink, value: string) => {
     const links = draft.links.map((link, itemIndex) =>

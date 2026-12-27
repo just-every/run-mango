@@ -101,7 +101,19 @@ To reuse conditions, select a **Saved segment** under **Start from a saved segme
 
 ## Preview and save
 
-Press **Save full draft** (or **Save changes** at the top). Saving refreshes the preview and the approval checks, and it discards any earlier checks. Under "Saved revision content" you can switch between **Desktop email** and **Mobile email**. Links in the preview are inactive, the recipient is an example ("Alex Example"), and remote images stay blocked until you choose **Load N remote images**. Unsaved edits are flagged, and leaving the page asks first.
+Use **Campaign name** to tell drafts apart in **Campaigns**. To correct the title readers see, edit **Email subject**. In **Edit draft**, the read-only **Plain-text email** follows the body as you type. This is your working copy. The previews keep showing the last save until the next save succeeds.
+
+1. Under **Saved revision content**, check the campaign name, revision and save time. If Mango flags separate plain text above the body, choose **Compare the saved plain text** to jump there. When a name changes the text, compare **With a display name** and **Without a display name**. Two greetings that read “Welcome, Alex Example” can say “Welcome, guest” and “Welcome, reader” when the name is missing.
+2. If the draft has separate wording, open **Saved plain-text source** and copy what you need before saving. Compare the placeholders with **Plain-text email** in the editor. If the body uses `{{displayName | fallback: "visitor"}}`, even a subject-only save replaces “reader” with “visitor” for someone without a name. To keep “reader” in both versions, change the word inside the quotes in the body first. Check the whole greeting in the working copy, especially if it wraps onto another line.
+3. Choose **Save full draft** or **Save changes** at the top. Wait for confirmation and check the refreshed previews. A correction can keep the same revision number. Read the saved subject, switch between **Desktop email** and **Mobile email**, and check **Plain text · saved revision** again. Both widths show the same save, even on a narrow screen. Lists can appear as separate lines without bullets.
+
+Save before stepping away. Mango asks before you leave with unsaved changes. When you reopen a draft, you get the last save. In **Campaigns**, filter **State** to **Draft** and choose the saved campaign name. Check the subject and opening line before editing.
+
+**Discard changes** restores the last save. **Discard draft** removes the whole draft from the active list. To reverse a saved correction, edit the wording back and save again. Changing a subject back won’t restore earlier plain text. Put any wording you kept into the body.
+
+If Mango cannot confirm a save, keep a copy of any edits you need before discarding changes and choosing **Reload saved revision**. Recheck all three views. When the connection drops, the page can say that a draft was not saved or created although Mango stored it. Look in **Campaigns** before you create another.
+
+The preview uses example values. Links are inactive and remote images stay blocked until you choose **Load N remote images**.
 
 > **Tip:** Under **Send a test** you can send the saved draft to your own sign-in address (or any operator's), or to an address on the optional `MANGO_TEST_EMAIL_ALLOWLIST`. The subject is marked "[MANGO TEST — NOT A CAMPAIGN SEND]". It needs a configured mail provider. When Run Edit Run sends your mail, it adds the postal address and the unsubscribe link to each reader's copy, and a test can arrive without them.
 

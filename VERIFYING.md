@@ -79,7 +79,37 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Saved draft previews on 0.5.55
+
+Use invented drafts on a local copy with sending off. These are release
+checks to run. They establish nothing about hosted Mango or real mail.
+
+```sh
+pnpm run source:check
+pnpm run typecheck
+pnpm run build
+pnpm exec playwright test --config tests/campaign-authoring/config.js canonical-save.spec.ts
+```
+
+The Playwright command edits, discards, undoes, saves and reopens a new draft
+and reads the stored revision independently of the page.
+
+By hand, at 1440 and 390 pixels, take two drafts with one body whose fallback
+is “visitor” and stored plain text that says “guest” in one and “reader” in
+the other. Both must read “Welcome, Alex Example” with a display name and
+differ without one, while a pending body edit stays out of the previews.
+Discard and undo must restore the draft without a write. A subject-only save
+must replace the separate wording. Words put in the body first must survive it.
+Cut the answer to a new draft and to a save, then read the store: there must
+be one new draft with one revision, and one saved revision.
+
+For the [return to .54](OPERATIONS.md#return-to-v0554) use the same store, one
+version at a time. Compare the drafts, their stored plain text and the
+migration ledger across each switch. .54 is expected to hide the difference.
+
 ## Interrupted newsletters on 0.5.54
+
+For the historical .54 update only. The return target below was .53.
 
 Use invented readers in isolation and mail captured at the network edge.
 These are release checks to run. They establish nothing about hosted

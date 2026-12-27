@@ -84,6 +84,9 @@
 .rich-email-toolbar + .rich-email-editor { margin-top: calc(-1 * var(--sp-3)); border-top-left-radius: 0; border-top-right-radius: 0; }
 .rich-email-editor { min-height: 220px; padding: var(--sp-4); overflow-wrap: anywhere; }
 .rich-email-editor > :first-child { margin-top: 0; }
+.rich-email-editor :is(ul, ol) { padding-inline-start: 1.5em; }
+.rich-email-editor ul { list-style: disc; }
+.rich-email-editor ol { list-style: decimal; }
 .mango-app .rich-email-editor :is(h1, h2) { font-family: var(--ms-sans); font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
 .rich-email-editor table { max-width: 100%; }
 .rich-email-link__fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: end; gap: var(--sp-3); margin-top: var(--sp-2); }
@@ -128,6 +131,7 @@
    the previews sit on the columns and gutter of the snapshot-and-plan row above them, so the right column runs in one line. */
 .preview-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); grid-template-rows: auto auto 1fr; gap: var(--sp-4) var(--sp-6); align-items: start; }
 .review-layout .preview-grid { grid-template-columns: minmax(0, 1fr); }
+.preview-grid[data-draft] .notice-note { margin: var(--sp-2) 0; padding: 10px 12px; font-size: 14px; }
 .message-preview { min-width: 0; padding: var(--sp-5); border: 1px solid var(--ms-line); border-radius: var(--ms-radius); background: var(--ms-paper); overflow-wrap: anywhere; }
 .message-preview--email { grid-row: span 3; padding: 0; border: 0; background: none; }
 .review-layout .message-preview--email { grid-row: auto; }
@@ -142,11 +146,23 @@
 .email-preview-frame { width: 100%; max-width: 640px; margin: var(--sp-4) auto; overflow: hidden; border: 1px solid var(--ms-line); border-radius: var(--ms-radius); background: #fff; box-shadow: var(--ms-shadow-card); }
 .email-preview-frame--mobile { max-width: 360px; }
 .email-preview-frame iframe { display: block; width: 100%; height: 420px; border: 0; }
+/* Keep the email's media queries on the selected viewport, even when the
+   editor column itself is phone-sized. Fit the result into the same space. */
+.preview-grid[data-draft] .email-preview-frame { container-type: inline-size; overflow-x: auto; --email-width: 640px; }
+.preview-grid[data-draft] .email-preview-frame--mobile { --email-width: 360px; }
+.preview-grid[data-draft] .email-preview-frame iframe {
+  width: var(--email-width);
+  min-height: 420px;
+  --fit: min(1, 100cqi / var(--email-width));
+  zoom: var(--fit);
+  height: calc(420px / var(--fit));
+}
 .email-sheet > .paper-face > .secondary-action { margin-bottom: var(--sp-3); }
 .message-preview--sms { border-color: var(--ms-sun-line); background: var(--ms-sun-wash); color: var(--ms-ink); }
 .message-preview--sms > p:last-child { white-space: pre-wrap; }
 .message-preview--plain { border-color: transparent; background: var(--ms-paper-deep); }
-.preview-plain-text { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-preview--plain h4, .message-preview--plain summary { margin: var(--sp-4) 0 var(--sp-1); font-weight: 600; }
+.preview-plain-text, .preview-plain-fallback, .preview-plain-source { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .preview-sms-off { margin: 0; }
 .saved-links { display: grid; margin: 0; padding: 0; list-style: none; }
 .saved-links li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--ms-hairline); }

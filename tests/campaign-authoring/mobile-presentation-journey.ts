@@ -72,6 +72,16 @@ export async function mobilePresentationJourney(request:APIRequestContext,page:P
     await expect(page.locator('iframe[title="Saved email preview"]')).toBeVisible();
     await expect(page.locator('iframe[title="Saved email preview"]')).toHaveAttribute('sandbox','');
     await expect(page.frameLocator('iframe[title="Saved email preview"]').getByText('Left column',{exact:true})).toBeVisible();
+    // The containing page can be narrower than the saved email's breakpoint.
+    // Check what the reader sees, including when switching back to desktop.
+    const previews = page.getByRole('region', {name: 'Saved revision previews'});
+    const email = previews.frameLocator('iframe[title="Saved email preview"]');
+    for (const mode of ['Mobile', 'Desktop']) {
+      await previews.getByRole('button', {name: `${mode} email`, exact: true}).click();
+      await expect(email.getByText('Hidden on mobile', {exact: true})).toBeVisible({visible: mode === 'Desktop'});
+      await expect(email.getByText('Hidden on desktop', {exact: true})).toBeVisible({visible: mode === 'Mobile'});
+      await expect(previews.locator('.message-preview--plain .preview-plain-text')).toContainText(/Hidden on mobile\nMobile font example\nHidden on desktop/);
+    }
     await expect(page.getByText('Mobile overrides require the generated style block.',{exact:false})).toBeVisible();
     for(const setting of ['hide on mobile','hide on desktop','mobile font size','mobile line height','mobile padding','mobile alignment'])await expect(page.getByRole('region',{name:'Saved revision previews'})).toContainText(setting);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
