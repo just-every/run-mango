@@ -12292,7 +12292,7 @@
       "executable": false
     },
     "tests/move-in/agent-import.flow.ts": {
-      "sha256": "2d6328c642c67b32d591a5e9a532c2e1fa93b777e9de003c08a71d6b2f9d3e7d",
+      "sha256": "d82b1075325ca020e1db965604d21b5f67e0c3bec99eac713dd48ea54667b6e2",
       "executable": false
     },
     "tests/move-in/archive.flow.ts": {
