@@ -161,7 +161,8 @@
 .message-preview--sms { border-color: var(--ms-sun-line); background: var(--ms-sun-wash); color: var(--ms-ink); }
 .message-preview--sms > p:last-child { white-space: pre-wrap; }
 .message-preview--plain { border-color: transparent; background: var(--ms-paper-deep); }
-.preview-plain-text { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-preview--plain h4, .message-preview--plain summary { margin: var(--sp-4) 0 var(--sp-1); font-weight: 600; }
+.preview-plain-text, .preview-plain-fallback, .preview-plain-source { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .preview-sms-off { margin: 0; }
 .saved-links { display: grid; margin: 0; padding: 0; list-style: none; }
 .saved-links li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--ms-hairline); }

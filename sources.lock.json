@@ -1120,7 +1120,7 @@
       "executable": false
     },
     "docs/first-newsletter.md": {
-      "sha256": "daea4bb86bc4211f0f955f476af73b29beac7581c1e8f09a8d5c539b291f2775",
+      "sha256": "abb2848ee8db5bd409d9cb75c7659901205c48873c854d7b60a489bd34f581b3",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -3332,7 +3332,7 @@
       "executable": false
     },
     "src/core/app/client/styles/pages/review.css": {
-      "sha256": "eae9039909f5e67a7f56ab2f07fb2655fc8971849746cd75d7c8d2853e60fb56",
+      "sha256": "5dc7f74a91ff557309c25ac0d0cfc3e0a7b1b881b1903fe5531eb0986a3a7190",
       "executable": false
     },
     "src/core/app/client/styles/pages/settings.css": {
@@ -5276,7 +5276,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/composition-content-fields.tsx": {
-      "sha256": "f9181f9651ac03c3bb3fced426bade527c051c5f5ae4bb0f10c4fbf1ed007294",
+      "sha256": "518ff858ba9aadcde702eb87794d82a8412979b729629beb1a8ef68c32ee671e",
       "executable": false
     },
     "src/core/features/campaigns/ui/composition-editor.tsx": {
@@ -5392,11 +5392,11 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/revision-previews.tsx": {
-      "sha256": "212155b37a2587f5056ac847915e6ebe66c5a794ee75b3bcc1750c6882b73133",
+      "sha256": "8b1b0be5eed181a0d77c855e97f6af9a7be6bd6fd1c860eb50f04292f4d8fa0d",
       "executable": false
     },
     "src/core/features/campaigns/ui/rich-email-editor.tsx": {
-      "sha256": "5fac2192aceebb3c155cd912cbff244aef32d6490d9428e7279638efd5cbb292",
+      "sha256": "435f692d3d80e4a5979604960619f88136854a8d52a2acd727a86dc74cb4fbf1",
       "executable": false
     },
     "src/core/features/campaigns/ui/sanitize-email-preview.ts": {
@@ -11132,7 +11132,7 @@
       "executable": false
     },
     "tests/campaign-authoring/saved-draft-journey.ts": {
-      "sha256": "9339b1cc79fcdcb2e5524568c058e54b6169d840374b33fb4bd600db83a3df80",
+      "sha256": "2c8991117171e9ab28352f6a249fd89edb7c7f70d861445d4c4c8d27765623fa",
       "executable": false
     },
     "tests/campaign-authoring/serve-built.mjs": {

@@ -45,22 +45,31 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
   const emailSubject = subjectTest && previewVariant !== undefined ? subjectTest.subjects[previewVariant] : revision.emailSubject;
   const previewRevision=contact&&propertyError?{...revision,emailSubject:'Contact preview unavailable',emailBody:'<p>Contact preview is unavailable because saved values could not be loaded.</p>',emailText:'Contact preview unavailable.',smsBody:'Contact preview unavailable.'}:needsCatalog&&!catalogValues?{...revision,emailSubject,emailBody:'<p>Catalog preview is unavailable until current values are read.</p>',emailText:'Catalog preview unavailable.'}:{...revision,emailSubject};
 
-  const rendered = useMemo(() => renderMessageContent({...previewRevision, preheader: revision.preheader ?? '', physicalAddress: revision.physicalAddress ?? ''}, {
-    catalog:catalogValues,analytics:analyticsContext(revision),
-    values: contact ? propertyValues?.id===contact.id?propertyValues.values:contactPersonalisation(contact, contact.email ?? '') : {displayName: 'Alex Example'},
-    unsubscribeUrl: 'https://preview.invalid/unsubscribe/example',
-    preferenceUrl: revision.state === 'draft' || revision.preferenceLinkEnabled ? 'https://preview.invalid/preferences/example' : undefined,
-  }), [revision, emailSubject, contact, catalogValues,propertyValues,propertyError]);
+  const draft = preflightTools && revision.state === 'draft';
+  const showEmail = selectedChannels?.includes('email') ?? true;
+  const {rendered, withoutName} = useMemo(() => {
+    const message = {...previewRevision, preheader: revision.preheader ?? '', physicalAddress: revision.physicalAddress ?? ''};
+    const options = {
+      catalog: catalogValues, analytics: analyticsContext(revision),
+      unsubscribeUrl: 'https://preview.invalid/unsubscribe/example',
+      preferenceUrl: revision.state === 'draft' || revision.preferenceLinkEnabled ? 'https://preview.invalid/preferences/example' : undefined,
+    };
+    const values = contact ? propertyValues?.id===contact.id?propertyValues.values:contactPersonalisation(contact, contact.email ?? '') : {displayName: 'Alex Example'};
+    const rendered = renderMessageContent(message, {...options, values});
+    // A populated example hides changes to a fallback. Render the same saved
+    // text without the sample name, including any wording unique to that part.
+    const fallback = draft && showEmail && !contact && message.emailText.includes('displayName')
+      ? renderMessageContent(message, options).text : undefined;
+    return {rendered, withoutName: fallback !== rendered.text ? fallback : undefined};
+  }, [draft, showEmail, revision, emailSubject, contact, catalogValues, propertyValues, propertyError]);
   const responsive=mobileEnvelope(revision.emailBody);
   const dependent=[responsive.settings.some(row=>row.hideOnMobile)?'hide on mobile':'',responsive.settings.some(row=>row.hideOnDesktop)?'hide on desktop':'',responsive.settings.some(row=>row.orientation)?'mobile orientation':'',responsive.settings.some(row=>row.fontSize!==undefined)?'mobile font size':'',responsive.settings.some(row=>row.lineHeight!==undefined)?'mobile line height':'',responsive.settings.some(row=>row.padding!==undefined)?'mobile padding':'',responsive.settings.some(row=>row.alignment)?'mobile alignment':''].filter(Boolean);
-  const showEmail = selectedChannels?.includes('email') ?? true;
   const showSms = selectedChannels?.includes('sms') ?? Boolean(rendered.sms.trim() || revision.smsSender.trim());
   const demoOrigin = useDemoOrigin();
   const issues = useMemo(() => inspectEmailHtml(revision.emailBody, mediaOrigin, demoOrigin).issues, [revision.emailBody, mediaOrigin, demoOrigin]);
   useEffect(() => {setLoadImages(false)}, [revision.id, revision.updatedAt]);
   // Approval remounts this preview outside the editor. Supply its complete document on that first render.
   const preview = useMemo(() => sanitizeEmailPreview(rendered.html, loadImages, issues.length === 0, mediaOrigin), [rendered.html, loadImages, issues, mediaOrigin]);
-  const draft = preflightTools && revision.state === 'draft';
   const draftNotice = editor === 'saving' ? 'Saving… These previews still show the previous save.'
     : editor === 'reload' ? 'These previews may be out of date. Reload the saved revision to confirm its contents.'
     : editor ? `Unsaved edits${editor.pendingText ? ` (${editor.pendingText})` : ''} are only in Edit draft. Save to update the previews.`
@@ -115,11 +124,20 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
         <small>{smsPreview?.detail??'Draft text only. Open review for recipient examples with managed disclosures, tracked links and segment counts.'}</small>
       </article>
       : showEmail ? <p className="muted-copy preview-sms-off">Text messages are disabled for this email-only campaign.</p> : null}
-      {showEmail ? <article className="message-preview message-preview--plain">
+      {showEmail ? <article className="message-preview message-preview--plain" id={draft ? 'saved-plain-text' : undefined} tabIndex={draft ? -1 : undefined}>
         <p className="eyebrow">Plain text · saved revision</p>
         {savedCopy}
-        {separateText ? <p className="notice-note">This saved plain text differs from the version generated from the saved body. Saving again will rebuild it, even if you only change the subject.</p> : null}
+        {separateText ? <p className="notice-note">The saved body and plain text differ. Any save replaces this plain text with a copy made from the body, even if you only change the subject.</p> : null}
+        {withoutName !== undefined ? <h4>With a display name</h4> : null}
         <p className="preview-plain-text">{rendered.text}</p>
+        {withoutName !== undefined ? <>
+          <h4>Without a display name</h4>
+          <p className="preview-plain-fallback">{withoutName}</p>
+        </> : null}
+        {separateText ? <details>
+          <summary>Saved plain-text source</summary>
+          <pre className="preview-plain-source">{revision.emailText}</pre>
+        </details> : null}
       </article> : null}
       <article className="message-preview message-preview--links">
         <p className="eyebrow">Links · saved revision</p>
