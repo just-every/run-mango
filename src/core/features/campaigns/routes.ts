@@ -221,7 +221,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     const settingsAddress = authoring.sender().physicalAddress;
     const composition = fields.physicalAddress !== undefined && !fields.physicalAddress.trim() && settingsAddress ? {...fields, physicalAddress: settingsAddress} : fields;
     const update = await settled(service.updateDraft(params.data.id, composition, reviewRequested, context.get('operator').id,
-      savedAt === undefined ? undefined : {editor: true, expectedAt: savedAt, replacePlainText}));
+      savedAt === undefined ? undefined : {review: reviewRequested, expectedAt: savedAt, replacePlainText}));
     const written = performance.now();
     context.header('Server-Timing', `draft_write;dur=${(written-started).toFixed(1)}`);
     if ('refused' in update) return context.json(update.refused, 400);
@@ -244,7 +244,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
       return context.json({revision, savedAt: result.savedAt,
         checksRefreshed: checks.kind === 'preview', review});
     }
-    if (result.kind === 'updated') return context.json({ revision: result.composition.revision, composition: result.composition });
+    if (result.kind === 'updated') return context.json({ revision: result.composition.revision, composition: result.composition, savedAt: result.savedAt });
     return context.json({ error: result.kind }, 409);
   });
   routes.post('/campaigns/:id/approve', async (context) => {

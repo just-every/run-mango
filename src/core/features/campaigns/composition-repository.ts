@@ -30,7 +30,7 @@ import {
 } from './campaign-schema';
 
 type MutableRevisionField = Exclude<keyof DraftComposition, 'links' | 'steps' | 'designTemplateKey' | 'emailMobile'>;
-export type DraftSave = { expectedAt: number } & (AgentSave | { editor: true; replacePlainText?: boolean });
+export type DraftSave = { expectedAt: number } & (AgentSave | { review: boolean; replacePlainText?: boolean });
 
 const revisionColumns: Record<MutableRevisionField, string> = {
   name: 'name',
@@ -53,6 +53,11 @@ const revisionColumns: Record<MutableRevisionField, string> = {
   trackingEnabled: 'tracking_enabled',
   utmPolicyJson: 'utm_policy_json',
 };
+
+function sameLinks(links: DraftComposition['links'], stored: (typeof campaignRevisionLinks.$inferSelect)[]) {
+  return links?.length === stored.length && links.every((link, i) =>
+    stored[i].sequence === i + 1 && link.label === stored[i].label && link.destinationUrl === stored[i].destinationUrl);
+}
 
 function draftGuard(revisionId: string, savedAt: Date) {
   return `EXISTS (
@@ -158,7 +163,8 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
 
     async saveDraft(id: string, composition: DraftComposition, updatedAt: Date, deferRead = false, actorId?: string,
       sponsorship?: { booking: SponsorshipBooking; actorId: string }, condition?: DraftSave) {
-      const save = condition && !('editor' in condition) ? condition : undefined;
+      const save = condition && !('review' in condition) ? condition : undefined;
+      const edit = condition && 'review' in condition ? condition : undefined;
       // Saving uses raw persisted authority, never the display-only claim projection.
       const storedRevision = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,id),
         extras:{
@@ -191,14 +197,34 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         composition.steps===undefined && !save ? [] : database.select().from(campaignSteps).where(eq(campaignSteps.revisionId,id)).orderBy(asc(campaignSteps.sequence)),
       ]);
 
-      composition = normalizeAuthoredContent({...composition, emailBody:composition.emailBody ?? storedRevision.emailBody, links:composition.links ?? (composition.emailBody !== undefined ? [] : storedLinks.map(({label,destinationUrl})=>({label,destinationUrl})))});
-      if (condition && 'editor' in condition && !condition.replacePlainText
-        && composition.emailText !== storedRevision.emailText && htmlToText(storedRevision.emailBody) !== storedRevision.emailText) {
-        return { kind: 'separate_plain_text' as const };
+      // Remember the caller's intent before filling in HTML and links for
+      // canonicalization. Only the body can supply new plain text.
+      const editsCopy = composition.emailBody !== undefined || composition.links !== undefined || composition.emailMobile !== undefined;
+      composition = normalizeAuthoredContent({
+        ...composition,
+        emailBody: composition.emailBody ?? storedRevision.emailBody,
+        links: composition.links ?? storedLinks.map(({label, destinationUrl}) => ({label, destinationUrl})),
+      });
+      if (!save && !sponsorship && !edit?.replacePlainText) {
+        const previousText = composition.emailBody === storedRevision.emailBody
+          ? composition.emailText : htmlToText(storedRevision.emailBody);
+        // Leave unchanged copy and link rows out of a partial update. The size
+        // check below still measures the actual stored wording. Older HTML can
+        // need a spelling repair without changing what the source says.
+        if (!edit?.review && !editsCopy && composition.emailText === previousText) {
+          delete composition.emailText;
+          if (composition.emailBody === storedRevision.emailBody) delete composition.emailBody;
+          if (sameLinks(composition.links, storedLinks)) delete composition.links;
+        } else if ((edit || editsCopy) && composition.emailText !== storedRevision.emailText && previousText !== storedRevision.emailText) {
+          // The full editor generates text even for a subject correction.
+          // Legacy metadata edits still upgrade missing footers/links (CAMP-022).
+          return { kind: 'separate_plain_text' as const };
+        }
       }
-      assertReusableDraft(JSON.parse(storedRevision.reusablePlacements),composition.emailBody!);
+      const body = composition.emailBody ?? storedRevision.emailBody;
+      assertReusableDraft(JSON.parse(storedRevision.reusablePlacements), body);
       if (sponsor) {
-        if (!sponsorLink(composition.emailBody!, sponsor.id, sponsor.name)) return { kind: 'sponsor_link_conflict' as const };
+        if (!sponsorLink(body, sponsor.id, sponsor.name)) return { kind: 'sponsor_link_conflict' as const };
         if (sponsorship && (composition.links?.length ?? 0) > draftLinkLimit) return { kind: 'sponsor_link_limit' as const };
         if (composition.trackingEnabled === false) return { kind: 'sponsorship_tracking_required' as const };
         if (composition.steps && (composition.steps.length > 0 || storedSteps.some(step => step.channel === 'email')) &&
@@ -344,13 +370,12 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
           : {kind:'stale_revision' as const};
       }
 
-      // The combined save/check/read path hydrates once, after its live checks.
-      // Report this write's stamp, even if the later review reads another save.
-      if (deferRead) return {kind: 'written' as const, revision: {id, campaignId: storedRevision.campaignId},
-        savedAt: Math.max(storedRevision.updatedAt.getTime() + 1, updatedAt.getTime())};
+      // Report this write's stamp, even if the later read sees another save.
+      const savedAt = Math.max(storedRevision.updatedAt.getTime() + 1, updatedAt.getTime());
+      if (deferRead) return {kind: 'written' as const, revision: {id, campaignId: storedRevision.campaignId}, savedAt};
       const saved = await read(id);
       if (!saved) throw new Error(`Draft revision ${id} disappeared after its composition was saved.`);
-      return { kind: 'updated' as const, composition: saved };
+      return { kind: 'updated' as const, composition: saved, savedAt };
     },
   };
 }

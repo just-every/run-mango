@@ -441,8 +441,10 @@ wording](docs/first-newsletter.md#if-a-draft-reply-goes-missing) before
 trying another start or save. Another editor may have corrected the same
 revision since you looked. Agree on the wording, load the newest saved
 copy and reapply just the wanted changes. Check the greeting without a
-display name. A save makes the plain part from the body. To keep two
-different greetings, leave that draft unsaved.
+display name. A full editor save makes the plain part from the body.
+To keep two different greetings, leave the full draft unsaved.
+[Campaign tagging](docs/first-newsletter.md#change-campaign-tagging) can
+be changed separately in Settings.
 
 Close older editors after copying out pending work. Tabs in one browser
 can signal an overlapping save without sharing words. Other browsers can
@@ -1912,15 +1914,28 @@ review against it before reporting the saved wording. If the words or stamp
 differ, or a reply is missing, [compare the drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
 Never stamp old fields with a newer time and resubmit them.
 
-**Legacy writes.** The partial PATCH without `review=true` accepts
-`savedAt` and checks it when supplied. Omitting it leaves no check against
-the caller’s earlier copy and no separate-text prompt. An old body can
-overwrite a correction. Even a subject-only change can replace a separate
-greeting. **Campaign tagging** in Settings uses this unstamped path.
-Keep these writers out of a competing edit. Booking a sponsor, editing
-linked reusable blocks and agent drafting have their own write paths and
-do not show the editor’s confirmation. Preserve any separate wording first
-and reopen the latest revision after another writer changes it.
+**Partial draft edits.** Without `review=true`, omit `emailBody`, `links`
+and `emailMobile` to leave the copy alone. Mango still canonicalizes
+older HTML. If the body reads the same, the saved plain part stays intact.
+A supplied `emailText` cannot set it directly. A body, link or mobile edit
+that would replace separate wording needs the same explicit choice and
+stamp as the full editor. A valid edit with an out-of-date `savedAt` on
+an existing draft returns 409 `stale_revision`.
+
+**Campaign tagging** takes the revision `id`, `savedAt` and frozen policy
+together from `GET /api/settings/analytics/campaigns`. It sends only
+`savedAt` and `utmPolicyJson` to the partial PATCH. The reply includes
+the time of that write in `savedAt`. Check the same draft again against
+that time and policy. A conflict or an uncertain answer calls for a fresh
+choice, never an automatic retry.
+
+**Older clients.** A partial PATCH can still omit `savedAt`. Such a writer
+can overwrite a newer value for any field it supplies, including a tagging
+policy. If canonicalization must add a missing footer or retained link,
+an unstamped metadata edit can still regenerate plain text. Close older
+tabs and keep these clients out of competing edits. Booking a sponsor,
+editing linked reusable blocks and agent drafting use separate write
+paths without the editor’s confirmation. Preserve separate wording first.
 
 Campaign images (CAMP-012): an authenticated same-origin POST `/api/campaign-assets` takes one JPEG, PNG, GIF or WebP file as the single `file` part of a `multipart/form-data` body. The type is read from the file's own header (the declared type and name are ignored) and a truncated file is refused; byte and pixel limits are `maxCampaignAssetBytes` and `maxCampaignAssetPixelsPerSide` in `seed.json`. The file is stored once in `ASSETS_BUCKET` under `campaign-assets/<sha256>` with a `campaign_assets` record that cannot be changed or deleted (contact erasure can still remove bytes that hold an erased contact's identifier; `/media/` then answers 410); a repeat upload answers 200 with the existing image, a new one 201, and both give its public `url`. GET/HEAD `/media/<sha256>` (also with the stored type's extension, `/media/<sha256>.png`) is a declared public path: no session or cookie, exact type, `nosniff`, immutable cache, and `mediaRequestsPerMinutePerAsset` per image (429 above it). It records nothing about requesters. In HTML mode the email editor's **Insert image** uploads through the same route. Approval verifies these images in D1 and R2 rather than fetching the deployment's own hostname. Every image fetch from an inbox is a Worker request and one D1 row write, which counts toward the Free plan's daily quotas.
 

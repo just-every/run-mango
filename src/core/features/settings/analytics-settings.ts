@@ -12,7 +12,10 @@ export async function loadAnalyticsPolicy(db:D1Database){
 export function analyticsSettingsRoutes(platform:Platform){
   const routes=new Hono<{Variables:AuthVariables}>(),db=platform.database.$client;
   routes.get('/settings/analytics',async c=>c.json(await loadAnalyticsPolicy(db)));
-  routes.get('/settings/analytics/campaigns',async c=>c.json({campaigns:(await db.prepare("SELECT id,name,utm_policy_json AS utmPolicyJson FROM campaign_revisions WHERE state='draft' ORDER BY updated_at DESC").all()).results}));
+  routes.get('/settings/analytics/campaigns', async c => c.json({
+    campaigns: (await db.prepare(`SELECT id, name, utm_policy_json AS utmPolicyJson, updated_at AS savedAt
+      FROM campaign_revisions WHERE state = 'draft' ORDER BY updated_at DESC, id`).all()).results,
+  }));
   routes.put('/settings/analytics',async c=>{
     if(!['owner','admin'].includes(c.get('operator').role))return c.json({error:'analytics_owner_or_admin_required'},403);
     let policy;try{policy=parseAnalyticsPolicy(await c.req.json());}catch{return c.json({error:'invalid_analytics_policy'},400);}

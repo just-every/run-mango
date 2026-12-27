@@ -141,9 +141,49 @@ The replies precursor (`4bcd6707`) lets the previously checked west
 replace east with a 200 on the fourth save. Both it and .56 can accept
 stale Enter and change a separate “guest” to “visitor” on a subject edit.
 Keep those reproductions on disposable drafts, apart from the read-only
-return check. On the candidate, also try the legacy partial PATCH without
-a stamp on a disposable draft. Its subject-only save still regenerates
-plain text. See the [API limits](OPERATIONS.md#authored-newsletter-draft-api).
+return check.
+
+### Campaign tagging and partial draft saves
+
+Use a disposable local install and the existing isolated transport. Run
+`pnpm test:campaign-results performance.journeys.ts` and
+`pnpm exec playwright test --config tests/campaign-authoring/config.js canonical-save.spec.ts browser.spec.ts`.
+
+For a before/after check, start with the body fallback “guest” and the
+stored plain fallback “reader”. Keep this draft unsent. Compare the same
+revision in D1 and **Without a display name** after reopening. These were
+the local results, starting with ten `draft.saved` entries in each run.
+
+| Action | aa695553 | With this change |
+| --- | --- | --- |
+| Turn off tagging in Settings | 200, plain “guest”, 11 saves | 200, plain “reader”, 11 saves |
+| Open Settings, have someone set source to `second-editor` while tagging stays off, then try to turn it on from the old page | 200, on with source `mango`, 13 saves | 409, still off with source `second-editor`, 12 saves |
+| Open Settings again, correct the subject elsewhere, then toggle from the old page | 200, 15 saves | 409, 13 saves |
+| Give the plain part “reader” again and change only the subject without a stamp | 200, plain “guest”, 16 saves | 200, plain “reader”, 14 saves |
+
+[The tracking journey](tests/campaign-results/campaign-tagging.ts) also
+delays a successful reply until another editor switches tagging off.
+Check that Settings shows the newer choice and withholds the success
+message. Truncate a separate successful reply. Reopening Settings should
+show the saved choice with just one extra audit entry. Re-enable tagging
+and follow the local redirect shared by both email parts. Keep the
+author’s `utm_source=author` and check the medium, campaign and content.
+With tagging and click tracking off, the isolated transport should get
+“Hello, gardeners.” in HTML and “Dear garden readers,” in plain text,
+both with the original link.
+
+[The authoring journey](tests/campaign-authoring/competing-draft-journey.ts)
+checks separate wording, refusal, deliberate regeneration and replay.
+Two tagging updates with one `savedAt` must give one 200, one 409 and
+one more `draft.saved` entry.
+See the [limits of older clients](OPERATIONS.md#authored-newsletter-draft-api).
+
+To undo a tagging change, reopen Settings, select the same draft and
+restore the prior choice. To undo the code change, close editing tabs,
+stop the candidate and revert the topic commit over the same current
+stores. No migration or settings change is needed. Reopen read-only and
+compare the revision, both bodies, policy, save time and audit count.
+Returning to the earlier code cannot recover overwritten wording.
 
 ### Outage during a subscription check
 

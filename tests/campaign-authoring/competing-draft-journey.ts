@@ -257,4 +257,50 @@ export async function competingDraftJourney(page: Page, origin: string, sql: (qu
   expect(confirmed.preheader).toBe('Meet by the kiln');
   expect(confirmed.emailSubject).toBe(final.emailSubject);
   expect(confirmed.emailText).toBe(final.emailText);
+
+  // A partial caller need not resubmit the body to correct a subject or
+  // change tagging. Old clients can omit the stamp, but cannot supply raw
+  // plain text or quietly replace a separate greeting with a new body.
+  const partial = (data: object) => page.request.patch(origin + '/api/campaign-revisions/' + revisionId, {headers, data});
+  await sql(`UPDATE campaign_revisions SET email_text=replace(email_text,'guest','reader') WHERE id='${revisionId}'`);
+  const reader = confirmed.emailText.replace('guest', 'reader');
+  expect((await partial({emailSubject: 'New class time'})).status()).toBe(200);
+  const renamed = await persisted(11);
+  expect(renamed).toMatchObject({emailSubject: 'New class time', emailBody: confirmed.emailBody, emailText: reader});
+
+  // Two valid tagging writes against the same save time have one winner.
+  const initialPolicy = JSON.parse(renamed.utmPolicyJson!);
+  const policies = ['studio', 'kiln'].map(source => JSON.stringify({...initialPolicy, source}));
+  const answers = await Promise.all(policies.map(utmPolicyJson => partial({savedAt: Date.parse(renamed.updatedAt), utmPolicyJson})));
+  expect(answers.map(answer => answer.status()).sort()).toEqual([200, 409]);
+  const tagged = await persisted(12);
+  expect(tagged.utmPolicyJson).toBe(policies[answers.findIndex(answer => answer.status() === 200)]);
+  expect(tagged.emailText).toBe(reader);
+
+  // Historical HTML spelling can settle without changing the source words.
+  // An unstamped writer can still overwrite the policy it supplies.
+  await sql(`UPDATE campaign_revisions SET email_body=replace(email_body,'<p>Welcome','<P>Welcome') WHERE id='${revisionId}'`);
+  const policy = JSON.stringify({...initialPolicy, enabled: false});
+  expect((await partial({utmPolicyJson: policy})).status()).toBe(200);
+  const untagged = await persisted(13);
+  expect(untagged).toMatchObject({utmPolicyJson: policy, emailBody: confirmed.emailBody, emailText: reader});
+  const stamp = Date.parse(untagged.updatedAt);
+  const link = {label: 'Class map', destinationUrl: 'https://shop.example.test/map'};
+  for (const change of [{emailBody: gate('south')}, {links: [link], savedAt: stamp}]) {
+    const denied = await partial(change);
+    expect(denied.status()).toBe(409);
+    expect(await denied.json()).toMatchObject({error: 'separate_plain_text'});
+  }
+  expect((await partial({replacePlainText: true, emailBody: gate('south')})).status()).toBe(409);
+  expect(await persisted(13)).toEqual(untagged);
+  const replace = {savedAt: stamp, replacePlainText: true, emailBody: gate('south'), emailText: 'Ignored caller text'};
+  expect((await partial(replace)).status()).toBe(200);
+  expect((await partial(replace)).status()).toBe(409);
+  expect((await partial({links: [link]})).status()).toBe(200);
+  await reloadPage(page);
+  await expect(page.locator('.preview-plain-fallback')).toContainText('Welcome, visitor');
+  const generated = await persisted(15);
+  expect(generated.emailBody).toContain(gate('south'));
+  expect(generated.emailText).toBe('Welcome, {{displayName | fallback: "visitor"}}\nUse the south gate.\nClass map (https://shop.example.test/map)\n\n{{physical_address}}\nUnsubscribe ({{unsubscribe_url}})');
+  expect(generated.utmPolicyJson).toBe(policy);
 }
