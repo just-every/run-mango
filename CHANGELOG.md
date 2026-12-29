@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.61 — 2026-12-30
+
+**Separate lines stay separate in plain text.** Some mail apps show only the plain-text part of an email. If loose text stood right before a paragraph, list or table, the two ran together there: “Room 3Carry the amber kite.” Saving a draft now starts each on its own line, as in the HTML. Table cells on one row get a space between them.
+
+- **Approved mail is left alone.** An email approved, scheduled or sent on 0.5.60 keeps its approved text, stays valid and goes out once. A yes you were asked for on 0.5.60 still counts after the update.
+- **Drafts change when you save them.** Opening a draft changes nothing. The next full save or block insert writes the new lines, without asking you to compare the old lines with the new ones. Any other difference, even one space, still counts as [separate plain text](docs/first-newsletter.md#preview-and-save) that you compare first.
+- **Flows.** A flow you already saved keeps its text. A flow email whose **Plain text** field is empty also keeps the old joined lines, so a running flow and its approval stay valid. To separate them, save a new flow draft with plain text filled in and approve that. When a flow has plain text of its own, the approval card shows the words of its HTML in the old lines too.
+- **Still open.** When Run Edit Run adds the address and unsubscribe link, plain text that was written separately can lose words on the same line as your own footer. An older client that sends part of a draft without `savedAt` can overwrite newer words. After a conflict, the comparison can list plain text as different when only its line breaks moved.
+- **Update and return.** [Pause writers and agents](OPERATIONS.md#recovery-for-v0561) first. No migration, dependency or permission changes. On [signed 0.5.60](OPERATIONS.md#return-to-v0560), a draft corrected on 0.5.61 gets 409 `separate_plain_text` when saved, and company mail written on 0.5.61 can lose words that share a line with your own footer. Return there only to read, in isolation, on the same current stores. Never rewind data or replay mail.
+
+Checks used fictional data on isolated installations. Hosted behavior and real delivery remain unverified. See `agentUpdateInstructions` in RELEASE.json.
+
 ## 0.5.60 — 2026-12-29
 
 **Keep a colleague’s correction when inserting a block.** If someone saves “Room 3” while you’re still editing “Room 2”, **Insert reusable block** now stops before it can put the old room back. Choose **Check saved draft**, compare the words, then **Use saved draft** and confirm. Copy back just the changes you want. [How to compare drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing).

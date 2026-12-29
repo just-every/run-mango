@@ -1032,7 +1032,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "350a941d4a8103c63dcad505365523511c6ee836b25bcace076ae5833e3b3333",
+      "sha256": "4e93e1f6a700170c19b6854104d26e6a8de6770ff233b76049740fa5a91f187f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1120,7 +1120,7 @@
       "executable": false
     },
     "docs/first-newsletter.md": {
-      "sha256": "cdc9877df8bab52d42eaba13ef19e31c508847525db5270f1ebbd2745c112db8",
+      "sha256": "9889d47e4c417d2d0f7176049300ab6b4b03a3d5e84ae35bae895266ac90cc0f",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "df298b4ab0f053cc7239d1bceeaeafbd640384005bb48c1ccfb0235fdad8a360",
+      "sha256": "8dccc033f5869af763e1b7d1f178f4db79af1a4c08004f11374078be40c66268",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {
@@ -2016,7 +2016,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d2b5bdbc10a59b01b1ba42bcfcfe16dd1d5291578c823b374cae1161f0ad27ad",
+      "sha256": "6f09e624f0874fa111cc6339a1784eb159ea67e2914ee11b496682922abe595c",
       "executable": false
     },
     "playwright.config.js": {
@@ -2108,7 +2108,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2814c35dcbe11aa4d356c58c1c60201264c3882fc167c7bd1d4cbaa3f836c61f",
+      "sha256": "0bc3c1600cb1e951799aabc05f25e2c7080f2bd7669868207ba262eb861b5c93",
       "executable": false
     },
     "RENDERING.md": {
@@ -3056,7 +3056,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "a6fd9f1fbd6283f5d7374eef5fd8c6bd85466fcefe2c90731ab52dd4921dc1e5",
+      "sha256": "26c255837230a8e8003f4b1ca5be462f11740a8071b8f10d5ea2342b8e16f86f",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -3456,7 +3456,7 @@
       "executable": false
     },
     "src/core/features/agent-door/card-text.ts": {
-      "sha256": "00ce42387e5f5f42078d75f8bf94fc7a3513dde2f962ea5f8db294b5ed649635",
+      "sha256": "8ea412b2e88b10ad0f2d3df24d296122674044c33000bb39077125094ad8d3d7",
       "executable": false
     },
     "src/core/features/agent-door/company-stops.ts": {
@@ -12792,7 +12792,7 @@
       "executable": false
     },
     "VERIFYING.md": {
-      "sha256": "a20d94e1bae71cf3273597b3f88663ae5a69281f9428b0dde1ee99cd1672a5bb",
+      "sha256": "ad6771c6f5c95dd814caf24ee0b2965689c407627892ef2751e81bfeedd983bc",
       "executable": false
     },
     "vite.config.ts": {

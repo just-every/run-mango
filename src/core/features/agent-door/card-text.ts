@@ -4,9 +4,10 @@ import { mobileOverrides } from '../campaigns/email-mobile'
 import { htmlToText } from '../campaigns/authoring-content'
 
 /** What a flow email says. Its plain-text part is written separately in the flow editor and most readers never see it,
- * so the words come from the HTML part, with the plain-text part after them when it says something else. */
+ * so the words come from the HTML part, with the plain-text part after them when it says something else.
+ * A yes can come days after the question and holds only while this card reads the same, so its lines stay as they were. */
 export function messageText({ html, text }: { html: string; text: string }) {
-  const read = htmlToText(html), words = (value: string) => value.replace(/\s+/g, '')
+  const read = htmlToText(html, 'legacy'), words = (value: string) => value.replace(/\s+/g, '')
   return words(read) === words(text) ? text : `${read}\n\nThe plain-text version says something else:\n\n${text}`
 }
 

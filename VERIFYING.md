@@ -152,6 +152,19 @@ saved wording, timestamp, contact statuses, draft saves and migration ledger
 at each stop. An older build may hide an untimed estimate. Never restore
 an earlier copy of the contacts to reverse a code change.
 
+## Separate lines in plain text
+
+On an isolated copy with sending off, save this as the body of a draft:
+`<div>Room 3<p>Carry the amber kite.</p></div>`.
+
+| Try this | What must hold |
+| --- | --- |
+| Compare both saved previews at desktop and phone width. | “Room 3” and “Carry the amber kite.” are on separate lines in both parts. |
+| Save the same draft on .60, update and open it. | The stored text keeps the joined line and nothing asks for a comparison. The next full save separates it. |
+| Store “Room 3 Carry the amber kite.” in a synthetic draft and save. | One added space counts as separate wording. The save and a block insert get 409 `separate_plain_text`. |
+| Approve an email on .60, hold its queue, update and release it. | The approved text leaves once. A lost reply gets no second attempt. |
+| Ask for a flow approval on .60 and answer it after the update. | The card reads the same and the answer is accepted. |
+
 ## Insert a reusable block while another editor is working
 
 Run [the placement journey](tests/campaign-authoring/reusable-placement-journey.ts)
