@@ -95,6 +95,10 @@ Text may include a name token with a mandatory fallback, for example `{{displayN
 
 ## Who receives it
 
+You can check a newsletter before choosing a send time. Under **Saved audience**, choose **Current estimate** to see who qualifies under the conditions in the editor. With no steps, Mango estimates email readers only. When the counts have changed, you can compare them with the last check here. Choose **Last check and exclusions** for the saved counts, reasons and how many eligible readers would see fallback text.
+
+If someone joined or unsubscribed since the last check, choose **Refresh audience and checks** on the saved draft. This updates the counts without saving new wording or scheduling anything. If a required source is unavailable, the count is unknown. Resolve the source problem and choose **Recheck sources**.
+
 Under **Who should receive this?** the default is "Email subscription status is subscribed". You can add inclusion conditions and exclusions, such as an email address that contains a domain. Options that mention products, carts or orders need the optional store module and block approval without it. Consent, suppression and frequency protections always apply. A live line shows candidates, eligible contacts and excluded contacts. Contacts with no consent change or other activity in the last 12 months are excluded as "dormant". A contact who received a marketing email in the last 24 hours is excluded as "frequency-window". Approval freezes the list, so an issue approved within a day of the previous one leaves those people out even when it is planned for next week. The checks say how many and when to approve instead.
 
 To reuse conditions, select a **Saved segment** under **Start from a saved segment**, then choose **Copy segment into draft**. This replaces the draft's inclusion and exclusion conditions. Review the live counts and save the draft. Later edits or deletion of the segment cannot change that saved or approved revision. Create and manage segments in [Audience](./signup-and-consent.md#saved-segments).

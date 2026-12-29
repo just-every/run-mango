@@ -8,6 +8,7 @@ import type { createCampaignCompositionRepository, DraftSave } from './compositi
 import type { DraftComposition } from './draft-composition';
 import type { createCampaignRepository } from './repository';
 import { proposalReviewSnapshot } from './review-snapshot';
+import { uncheckedAudience } from './approval-finding-words';
 import { authoringSourceCheck, authoringSourceStatus } from './authoring-source-status';
 import { persistedProposalClaims, projectExclusionClaims, unavailableProposalClaims } from './persisted-proposal-claims';
 import type { LateLetter } from '@/core/features/lifecycle/late-copies';
@@ -59,9 +60,17 @@ export function createCampaignService(
       repository.attribution(id,composition.revision.id),
       repository.flow(composition.revision.id),
     ]);
-    const checks=savedChecks.map(check=>authoringSourceCheck(check.kind==='audience.structured-rule'
-      ? {...check,detail:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson,flow)}
-      : check,rules.ok?rules.sourceTypes:[]));
+    // Older drafts counted an empty set of channels. Keep every blocker,
+    // but don't present that check's zeroes as evidence about the readers.
+    const unmeasured = composition.revision.state === 'draft' && !flow && !composition.steps.length && !composition.audience;
+    const checks = savedChecks.flatMap(check => {
+      if (unmeasured && check.status === 'passed' && !check.blocking &&
+          ['audience.resolution', 'audience.exclusions', 'audience.recheck'].includes(check.kind)) return [];
+      if (unmeasured && check.kind === 'audience.eligible') return [{...check, detail: uncheckedAudience}];
+      if (check.kind === 'audience.structured-rule') return [{...check,
+        detail: summarizeAudienceRules(composition.revision.inclusionRuleJson, composition.revision.exclusionRulesJson, flow)}];
+      return [authoringSourceCheck(check, rules.ok ? rules.sourceTypes : [])];
+    });
     return { campaign, ...composition, catalogSummary:composition.revision.emailBody.includes('data-mango-catalog')?await options.catalogSummary?.(id):undefined,
       scheduler,
       revision: {...composition.revision, stepSettings:composition.revision.stepSettings.map(step => ({...step, timezone:untimedZone(zoneRead.value, step.timezone)})), audienceRule:summarizeAudienceRules(composition.revision.inclusionRuleJson,composition.revision.exclusionRulesJson,flow), flow},

@@ -76,7 +76,7 @@ export function CampaignDetailPage() {
       <SaveCampaignTemplate revisionId={data.revision.id} name={data.revision.name} disabled={false}/>
       <CampaignRecurrence campaignId={id} revision={data.revision} steps={data.steps} />
       <div className="two-column-detail">
-        <AudienceSnapshot revision={data.revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
+        <AudienceSnapshot revision={data.revision} steps={data.steps} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
         <DeliveryPlan steps={data.steps} flow={data.revision.flow} />
       </div>
       <CatalogCounts summary={data.catalogSummary}/>

@@ -1,3 +1,4 @@
+import { flowMessage } from './flow-revisions';
 import { emailFrequencyConflict } from './marketing-history';
 import {savedSenderRevisionGuard} from '../settings/sender-persistence';
 import {approvalPolicyEnabled, campaignDraftForReview, separateCampaignApprover} from '../auth/campaign-approval-policy';
@@ -137,6 +138,16 @@ export function createCampaignLifecycleRepository(database: Database) {
   return {
     ...createApprovalAuthorityRepository(database),
     readRevisionSnapshot,
+
+    // A reused issue can have channels but no times yet. A blank newsletter
+    // starts with an email estimate. Flow membership has its own rules.
+    async draftEstimateChannels(revisionId: string): Promise<Channel[]> {
+      const row = await client.prepare(`SELECT (SELECT settings_json FROM campaign_draft_step_settings WHERE revision_id = ?1) settings
+        WHERE NOT ${flowMessage('?1')}`).bind(revisionId).first<{settings: string | null}>();
+      if (!row) return [];
+      const pending: {channel: Channel}[] = row.settings ? JSON.parse(row.settings) : [];
+      return pending.length ? pending.map(step => step.channel) : ['email'];
+    },
 
     async approvedRevision(campaignId: string, revisionId: string) {
       const row = await client.prepare(

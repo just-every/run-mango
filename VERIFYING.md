@@ -79,6 +79,71 @@ pages and printed email sign-in links are not verification entry points. Provide
 test network edge. A local pass establishes these local journeys, not live
 provider acceptance, hosted restore, deployment or release-tag completion.
 
+## Review a newsletter before choosing a send time
+
+Start at **Campaigns** in a fresh 390-pixel browser. Find **Fir workshop offer**,
+check who qualifies now and what changed since the last check, then compare
+the greeting for someone with no name in the saved email and plain text.
+Leave the draft unsent.
+
+[The draft audience journey](tests/campaign-authoring/draft-audience-journey.ts)
+uses invented, subscribed addresses at `fir.example.test`. Include addresses
+containing `@fir.example.test` so the rule still matches people who opt out.
+
+| Change | What to check |
+| --- | --- |
+| Save Bea, an unnamed reader and Perry in scope, without a step. | Three candidates and three eligible. One uses fallback text. There are no planned messages. |
+| Opt Perry out. Reimport Perry with June twice, changing the case of her address. | Four candidates and three eligible on return. One email unsubscribe. The last check still shows the original three candidates. |
+| Import Luc while Review stays open. Refresh the audience and checks. | Five candidates, four eligible, the same unsubscribe and one fallback. No change to the saved revision or its timestamp. |
+| Compare separate plain text, cancel a save and put its greeting in the body. | The unnamed reader first sees “guest” in HTML and “neighbour” in plain text. After saving and reopening both say “neighbour”. |
+| Match only Perry, then try an exclusion using missing cart data. | Zero eligible for Perry. No counts for unknown cart evidence. Removing the exclusion restores the count for the whole domain. |
+
+To run just the audience step of the campaign authoring journey, use the
+following from the seed root with Chromium installed. `CHROMIUM_EXECUTABLE`
+can select a local Chromium binary. Keep the scratch directory outside the
+checkout and remove it after inspecting the result.
+
+```sh
+work=$(mktemp -d "$HOME/mango-audience.XXXXXXXX")
+export MANGO_TEST_WORK_DIR="$work"
+ln -s "$PWD/node_modules" "$work/node_modules"
+printf '%s\n' '{"type":"module"}' > "$work/package.json"
+cat > "$work/audience.spec.ts" <<EOF
+import { test } from '@playwright/test';
+import { audienceExclusionsJourney } from '$PWD/tests/campaign-authoring/audience-exclusions-journey';
+test('review the saved audience', async ({page}, info) => audienceExclusionsJourney(page, info));
+EOF
+cat > "$work/playwright.config.mjs" <<'EOF'
+export default {
+  timeout: 600000, workers: 1, testMatch: 'audience.spec.ts',
+  outputDir: process.env.MANGO_TEST_WORK_DIR + '/evidence/phone',
+  use: {viewport: {width: 1440, height: 1000}, actionTimeout: 15000,
+    launchOptions: {executablePath: process.env.CHROMIUM_EXECUTABLE}},
+};
+EOF
+nice -n 15 pnpm exec playwright test --config "$work/playwright.config.mjs"
+```
+
+For a manual check of a source changing during a count, use the local
+authoring fixture's four exclusion contacts and recorded order. Import 125
+more subscribed contacts named `synthetic-mango-20-subscriber-0` through
+`synthetic-mango-20-subscriber-124`. Match names containing
+`synthetic-mango-20` and exclude orders over 90. Expect 129 candidates and
+127 eligible, with one order exclusion and one unsubscribe. In the same
+test worker, run the fixture's 25-hour order sync timestamp change alongside
+the real checks request, after about 20 successive D1 reads of that timestamp.
+Timing varies. A blocked `audience.recheck` confirms the source changed
+between reads. Both estimates must withhold counts and show a source blocker.
+Record a fresh order again and choose **Recheck sources** to recover 127
+eligible readers without changing the newsletter.
+
+For a retained-data check, close the browser and stop the local server.
+Use the same current state directory with the prior code, then with the
+candidate again. Read without saving on the prior code. Compare the latest
+saved wording, timestamp, contact statuses, draft saves and migration ledger
+at each stop. An older build may hide an untimed estimate. Never restore
+an earlier copy of the contacts to reverse a code change.
+
 ## Lost replies while editing an unsent newsletter
 
 Give a reader this problem before showing them the controls. “Three drafts

@@ -18,7 +18,7 @@ import type { createStoreService } from '@/core/features/store/service';
 import { createCampaignCompositionRepository } from './composition-repository';
 import { adoptProposal } from './adopt-proposal';
 import type { DraftComposition } from './draft-composition';
-import { authoringSourceIssues } from './authoring-source-status';
+import { audienceForPreview, authoringSourceIssues } from './authoring-source-status';
 import { ProposalAudienceUnavailable } from '@/core/features/proposals/unavailable';
 
 export function createAuthoringService(platform: Platform, runtime: LifecycleRuntime, store: ReturnType<typeof createStoreService>) {
@@ -72,14 +72,11 @@ export function createAuthoringService(platform: Platform, runtime: LifecycleRun
       const saved=draft.campaignId?(await composition.editable(draft.campaignId))?.revision:undefined;
       const dormancyPolicyJson=draft.dormancyPolicyJson??saved?.dormancyPolicyJson??JSON.stringify(await installationDormancyPolicy(platform.database.$client));
       const result=await evaluateAudience(runtime,createLifecycleRepository(platform.database),{...draft,dormancyPolicyJson,channels},new Date());
-      const {audience,candidates,exclusionCounts,blockingEligibility}=result;
+      const {candidates,exclusionCounts}=result;
+      const audience = audienceForPreview(result);
       if(audience.status!=='ok') return {status:audience.status,...unavailableCounts,detail:'sourceIssues' in audience && audience.sourceIssues?.length
         ? authoringSourceIssues(audience.sourceIssues)
         : audience.sourceTypes.length?authoringSourceIssues(audience.sourceTypes.map(sourceType=>({sourceType,reason:audience.status==='stale'?'source-not-current':'source-unavailable'}))):audience.detail};
-      if(blockingEligibility.size && result.parsedRules.ok) {
-        const reason=[...blockingEligibility][0];
-        return {status:reason==='source-unavailable'?'unavailable':'stale',...unavailableCounts,detail:authoringSourceIssues(result.parsedRules.sourceTypes.map(sourceType=>({sourceType,reason})))};
-      }
       const candidateCount=audience.candidateCount??audience.candidates.length;
       return {status:'ok',asOf:audience.asOf,candidateCount,excludedCount:candidateCount-candidates.length,eligibleCount:candidates.length,
         ...(includeConsentScope && draft.senderName && draft.messageCategory ? {

@@ -478,6 +478,10 @@ function CampaignReview({id}: {id: string}) {
         <strong>Saved audience:</strong>{' '}
         {sourceSegment && <>Copied from <strong><bdi>{sourceSegment.name}</bdi></strong>.<br /></>}
         {revision.audienceMasked ? 'Audience conditions are restricted by your role.' : summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson, revision.flow)}
+        {editable && !revision.flow ? <><br />
+          <a className="text-link" href="#current-audience">Current estimate</a>
+          {data.audience ? <> · <a className="text-link" href="#saved-audience">Last check and exclusions</a></> : null}
+        </> : null}
       </p>
       <SaveCampaignTemplate key={revision.id} revisionId={revision.id} name={revision.name} disabled={dirty||needsCanonicalRead||Boolean(busy)}/>
       <CampaignRecurrence campaignId={id} revision={revision} steps={data.steps} disabled={dirty||needsCanonicalRead||Boolean(busy)} />
@@ -485,7 +489,8 @@ function CampaignReview({id}: {id: string}) {
       <div className="review-layout">
         {editable
           ? <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} hasSponsorship={revision.hasSponsorship} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)} checkBeforeSaving={checkBeforeSaving}
-              rechecking={busy === 'reload'}
+              rechecking={busy === 'reload' || (busy === 'save' && !revision.flow && !draft.steps.length)}
+              newsletter={revision.flow ? undefined : {lastCheck: data.audience}}
               onChange={next => {
                 setReplacement(undefined);
                 setEdits(!needsCanonicalRead && JSON.stringify(next) === savedComposition ? undefined : {base, draft: next});
@@ -520,7 +525,7 @@ function CampaignReview({id}: {id: string}) {
             <TestSendHistory tests={testAccess.data?.tests??[]} />
           </Disclosure> : null}
           {data.campaign.state==='draft'&&can('campaign.approve')?<DormancyControls campaignId={id} revisionId={revision.id} policyJson={revision.dormancyPolicyJson} disabled={Boolean(busy)||dirty||needsCanonicalRead} onSaved={async()=>{await reload();setActionBlockers(undefined);}}/>:null}
-          <AudienceSnapshot draft={editable} revision={revision} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
+          <AudienceSnapshot revision={revision} steps={data.steps} audience={data.audience} channelCounts={data.audienceChannelCounts} {...savedAudienceExclusions(data.audience)} />
           <DeliveryPlan steps={data.steps} flow={revision.flow} />
         </div>
       </div>

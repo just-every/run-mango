@@ -1,4 +1,5 @@
 import {expect,type Page,type Response,type TestInfo} from '@playwright/test';
+import {draftAudienceJourney} from './draft-audience-journey';
 import {authoringRuntime} from './browser-runtime.mjs';
 import {localSessionCookieName} from '../support/local-session';
 import {openPage,reloadPage} from '../support/navigation';
@@ -233,6 +234,8 @@ export async function audienceExclusionsJourney(page:Page,info:TestInfo) {
     expect(unsubscribed.audience.eligibleCount).toBe(0);
     expect(unsubscribed.checks.find((check:any)=>check.kind==='message.email-size').detail).toContain(`${fitting.textBytes} bytes`);
     expect(unsubscribed.checks.find((check:any)=>check.kind==='message.email-size-advisory').findingIdentity).toBeTruthy();
+    await noAuthority();
+    await draftAudienceJourney(page,runtime.url,runtime.sql);
     await noAuthority();
   } finally {await runtime.close();}
 }

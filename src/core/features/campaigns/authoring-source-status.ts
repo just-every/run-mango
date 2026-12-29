@@ -1,4 +1,19 @@
 import type { createStoreService } from '@/core/features/store/service';
+import type { evaluateAudience } from '../lifecycle/evaluate-audience';
+
+/** A source can change between matching and the last eligibility read.
+ * Both live and saved draft counts then have unknown totals, even though
+ * the initial match succeeded. The approval decision keeps its own gate. */
+export function audienceForPreview({audience, parsedRules, blockingEligibility}: Awaited<ReturnType<typeof evaluateAudience>>) {
+  if (audience.status !== 'ok' || !parsedRules.ok || !blockingEligibility.size) return audience;
+  const [reason] = blockingEligibility;
+  return {
+    status: reason === 'source-unavailable' ? 'unavailable' as const : 'stale' as const,
+    sourceTypes: parsedRules.sourceTypes,
+    sourceIssues: parsedRules.sourceTypes.map(sourceType => ({sourceType, reason})),
+    detail: 'Source data changed during the audience check. Refresh the audience again.',
+  };
+}
 
 const sourceLabels: Record<string, string> = {
   customer: 'Customer', product: 'Product', variant: 'Variant', inventory: 'Inventory',
@@ -15,6 +30,7 @@ export function authoringSourceIssues(issues: readonly {sourceType: string; reas
     if (issue.reason === 'source-sync-queued') return `${source} source sync is queued. Wait for it to complete before continuing.`;
     if (issue.reason === 'source-sync-running') return `${source} source sync is in progress. Wait for it to complete before continuing.`;
     if (issue.reason === 'source-stale') return `${source} source is out of date. Sync it before continuing.`;
+    if (issue.reason === 'source-authority-changed') return `${source} data changed while counting readers. Check again for current counts.`;
     if (issue.reason === 'source-not-current') return `${source} source is not current or its sync failed. Check commerce settings and sync it successfully before continuing.`;
     return `${source} evidence could not be verified. Check commerce settings and sync it before continuing.`;
   }))].join(' ');

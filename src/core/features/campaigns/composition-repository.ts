@@ -129,12 +129,13 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
     const displayedSteps = steps.map(step=>projection && step.timingOrigin!=='operator' && !persistedClaimIsGrounded(step.whyThisTime,projection.evidence)
       ? {...step,whyThisTime:'',claimsUnavailable:unavailableTimingClaim} : step);
 
+    const stepSettings = pending ? JSON.parse(pending.settingsJson) as import('./reuse-service').UnscheduledStep[] : [];
     return {
-      revision: withDerivedAudience({...revision,hasSponsorship: Boolean(revision.hasSponsorship),stepSettings: pending ? JSON.parse(pending.settingsJson) as import('./reuse-service').UnscheduledStep[] : [],exclusionRulesJson:projection?.exclusionRulesJson??revision.exclusionRulesJson}),
+      revision: withDerivedAudience({...revision,hasSponsorship: Boolean(revision.hasSponsorship),stepSettings,exclusionRulesJson:projection?.exclusionRulesJson??revision.exclusionRulesJson}),
       ...(receipts ? { draftReceipts: await compareReceipts(receipts, revision, steps, pending?.settingsJson ?? null) } : {}),
       steps: displayedSteps,
       links,
-      ...campaignReviewSnapshot(revision, steps, audience&&projection?{...audience,exclusions:projection.exclusionsJson(audience.exclusions)}:audience, audienceChannelCounts),
+      ...campaignReviewSnapshot(revision, steps, audience&&projection?{...audience,exclusions:projection.exclusionsJson(audience.exclusions)}:audience, audienceChannelCounts, stepSettings),
     };
   }
 

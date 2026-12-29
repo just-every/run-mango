@@ -3,7 +3,8 @@ import { titleCase } from '@/core/app/client/lib/format';
 import { plainServiceText } from '@/core/app/client/ui/product-copy';
 
 /** The words the review page and the agent door use for one approval finding. */
-export function readableKind(kind:string) {
+export function readableKind(kind:string, detail = '') {
+  if (kind === 'audience.eligible' && detail === untimedAudience) return 'Audience before scheduling';
   if(kind==='schedule.recipient-local-fallback')return 'Newsletter time zone fallback';
   if(kind==='schedule.recipient-local-cutoff')return 'Recipient-local approval cutoff';
   if(kind.startsWith('schedule.recipient-local-'))return 'Recipient-local send time';
@@ -38,7 +39,7 @@ function leftOutDetail(detail:string) {
 }
 
 export function approvalFindingDescription(finding: {kind: string; detail: string}) {
-  return `${readableKind(finding.kind)}: ${readableDetail(finding.detail)}`;
+  return `${readableKind(finding.kind, finding.detail)}: ${readableDetail(finding.detail)}`;
 }
 
 const tooRecent = 'messaged too recently';
@@ -61,8 +62,14 @@ export function frequencyNextStep(detail: string) {
   if (detail.includes(tooRecent)) return 'Wait until the time shown, then check again. The limit is measured at each check, so choosing a later send time does not clear it.';
 }
 
+export const untimedAudience = 'This draft has no saved send time. Its audience is an estimate.';
+export const uncheckedAudience = 'The previous check had no delivery channel to measure.';
+
 /** What the owner does next about a blocking finding. */
 export function findingNextStep(kind: string, detail = '') {
+  if (kind === 'audience.recheck') return 'Recheck the audience once the current source data is available.';
+  if (kind === 'audience.eligible' && detail === untimedAudience) return 'Review the estimate and exclusions. Add a send time when the draft is ready.';
+  if (kind === 'audience.eligible' && detail === uncheckedAudience) return 'Refresh the audience and checks to see who qualifies now.';
   const held = kind === 'audience.eligible' && frequencyNextStep(detail);
   if (held) return held;
   // The same check covers the letter's own words and the sender's identity. Only the identity is kept in Settings.
