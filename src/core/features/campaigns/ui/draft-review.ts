@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { ApprovalBlocker, CampaignDetail, Revision } from '@/core/app/client/lib/types';
 import { requestJson } from '@/core/app/client/lib/api';
 import { toDraftComposition, type DraftComposition } from './draft-composition';
-import { htmlToText, normalizeAuthoredContent } from '../authoring-content';
+import { derivedTextLayout, normalizeAuthoredContent } from '../authoring-content';
 
 export type ReviewData = CampaignDetail & { blockers: ApprovalBlocker[]; secondPersonApproval:boolean; approvalRestriction?:string };
 export type DraftReview = ReviewData & { revision: Revision };
@@ -97,7 +97,7 @@ export function proposedPlainText(emailBody: string, links: DraftComposition['li
 }
 
 export function plainTextReplacement(previous: Revision, draft: DraftComposition) {
-  if (htmlToText(previous.emailBody) === previous.emailText) return;
+  if (derivedTextLayout(previous.emailBody, previous.emailText)) return;
   const next = proposedPlainText(draft.emailBody, draft.links);
   return next !== previous.emailText ? next : undefined;
 }

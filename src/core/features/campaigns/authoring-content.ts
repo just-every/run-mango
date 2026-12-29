@@ -14,21 +14,63 @@ export function authoredBody(html: string) {
   return mobileDocument(body,envelope.style);
 }
 const lineEnds = new Set(['p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'tr']);
-/** The plain-text part, read from the same tree as the HTML part: each link's text with its address, a line break
- * for each line break, rule and closed block. Personalisation tokens stay as written. */
-export function htmlToText(html: string) {
-  const text = (nodes: EmailNode[]): string => nodes.map(node => {
-    if (node.kind !== 'element') return node.kind === 'text' ? node.text : '';
-    const catalog=node.attributes.get('data-mango-catalog');
-    if(catalog&&decodeCatalogBlock(catalog))return catalogTextMarker(catalog)+'\n';
-    if (node.tag === 'br' || node.tag === 'hr') return '\n';
-    if(node.tag==='img')return node.attributes.get('alt')??'';
-    const inner = text(node.children);
-    if (node.tag === 'a' && node.attributes.has('href')) return `${inner} (${node.attributes.get('href')})`;
-    return lineEnds.has(node.tag) ? `${inner}\n` : inner;
-  }).join('');
-  return text(parseEmailHtml(html).nodes).replaceAll(' ', ' ').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+const tableStructure = new Set(['table', 'thead', 'tbody', 'tfoot', 'tr']);
+type TextLayout = 'blocks' | 'legacy';
+
+/** Read the recipient tree in order. A block can start after loose text even
+ * inside a wrapper. Inline markup never starts a new line of its own. */
+function plainText(nodes: EmailNode[], layout: TextLayout) {
+  const parts: string[] = [];
+  const separateBlocks = layout === 'blocks';
+  let lineOpen = false, nextCell = false;
+  function write(value: string) {
+    if (!value) return;
+    if (nextCell && /^\S/.test(value)) parts.push(' ');
+    nextCell = false;
+    parts.push(value);
+    if (!separateBlocks) return;
+    const lastBreak = value.lastIndexOf('\n');
+    if (lastBreak >= 0) lineOpen = false;
+    lineOpen ||= /\S/.test(value.slice(lastBreak + 1));
+  }
+  function visit(node: EmailNode) {
+    if (node.kind === 'text') return write(node.text);
+    if (node.kind !== 'element') return;
+    const {tag, attributes} = node;
+    const catalog = attributes.get('data-mango-catalog');
+    const marker = catalog && decodeCatalogBlock(catalog) ? catalogTextMarker(catalog) : undefined;
+    const end = lineEnds.has(tag);
+    const block = separateBlocks && (end || tag === 'ul' || tag === 'ol' || tag === 'table' || !!marker);
+    if (block && lineOpen) write('\n');
+    if (marker) return write(marker + '\n');
+    if (tag === 'br' || tag === 'hr') return write('\n');
+    if (tag === 'img') return write(attributes.get('alt') ?? '');
+    // Defer the space until the cell contributes text. It may start with a block.
+    if (separateBlocks && (tag === 'td' || tag === 'th')) nextCell = /\S$/.test(parts.at(-1) ?? '');
+    for (const child of node.children) {
+      // Indentation between rows or cells isn't part of the cell contents.
+      if (separateBlocks && child.kind === 'text' && tableStructure.has(tag) && !child.text.trim()) continue;
+      visit(child);
+    }
+    if (tag === 'a' && attributes.has('href')) write(` (${attributes.get('href')})`);
+    if (end || (block && lineOpen)) write('\n');
+  }
+  nodes.forEach(visit);
+  return parts.join('').replaceAll(' ', ' ').replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+
+export function htmlToText(html: string, layout: TextLayout = 'blocks') {
+  return plainText(parseEmailHtml(html).nodes, layout);
+}
+
+/** Stored parts have no layout stamp. Only an exact derivation is safe to
+ * replace. Prefer the old layout on a tie when stripping an approved footer. */
+export function derivedTextLayout(html: string, saved: string): TextLayout | undefined {
+  const {nodes} = parseEmailHtml(html);
+  if (plainText(nodes, 'legacy') === saved) return 'legacy';
+  if (plainText(nodes, 'blocks') === saved) return 'blocks';
+}
+
 export function authoredLinks(html:string) {
   return [...new Map(inspectEmailHtml(html).anchors.filter(anchor=>anchor.href !== '{{unsubscribe_url}}' && anchor.href).map(anchor=>[anchor.href,{label:anchor.label,destinationUrl:anchor.href}])).values()];
 }

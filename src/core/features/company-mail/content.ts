@@ -1,5 +1,5 @@
 import type { AppConfig } from '@/core/shared/platform';
-import { authoredBody, htmlToText } from '@/core/features/campaigns/authoring-content';
+import { authoredBody, derivedTextLayout, htmlToText } from '@/core/features/campaigns/authoring-content';
 import { companyMailRelay } from './connection';
 
 /** The relay adds the company's postal address and unsubscribe link to this mail, so Mango leaves its own out. */
@@ -13,7 +13,10 @@ const emptied = /<(p|div)\b[^>]*>(?:\s|&nbsp;|\u0000)*\u0000(?:\s|&nbsp;|\u0000)
 export function withoutFooter(revision: { emailBody: string; emailText: string }) {
   const emailBody = authoredBody(revision.emailBody).replace(unsubscribeAnchor, gone).replaceAll('{{physical_address}}', gone)
     .replace(emptied, '').replaceAll(gone, '');
-  const emailText = revision.emailText === htmlToText(revision.emailBody) ? htmlToText(emailBody)
+  // Removing whole lines from a previously generated part could lose words
+  // that shared a line with a footer token. Keep the saved layout instead.
+  const layout = derivedTextLayout(revision.emailBody, revision.emailText);
+  const emailText = layout ? htmlToText(emailBody, layout)
     : revision.emailText.split('\n').filter(line => !/\{\{(?:unsubscribe_url|physical_address)\}\}/.test(line)).join('\n').trim();
   return { emailBody, emailText };
 }

@@ -1,5 +1,5 @@
 import type { Platform } from '@/core/shared/platform'
-import { normalizeAuthoredContent } from '../campaigns/authoring-content'
+import { htmlToText, normalizeAuthoredContent } from '../campaigns/authoring-content'
 import { newsletterInclusionRuleJson } from '../campaigns/create-draft'
 import { messageRendererVersion } from '../campaigns/message-content'
 import { campaignApprovalPolicy } from '../auth/campaign-approval-policy'
@@ -51,8 +51,10 @@ export function emails(graph: FlowGraph, footer?: string) {
     if (/[\r\n]/.test(subject + preheader) || preheader.length > 250 || html.includes('data-mango-catalog')) return
     const content = normalizeAuthoredContent({ emailBody: html })
     if ((content.links?.length ?? 0) > 20) return
+    // An empty text field leaves no saved part to identify its layout. Its
+    // fallback is part of the activation digest checked on resume.
     const plain = text.trim() ? text + (text.includes('{{physical_address}}') ? '' : '\n\n{{physical_address}}')
-      + (text.includes('{{unsubscribe_url}}') ? '' : '\nUnsubscribe ({{unsubscribe_url}})') : content.emailText!
+      + (text.includes('{{unsubscribe_url}}') ? '' : '\nUnsubscribe ({{unsubscribe_url}})') : htmlToText(content.emailBody!, 'legacy')
     result.push({ delay, subject, preheader: preheader || subject,
       html: content.emailBody!, text: plain, links: content.links ?? [] })
     if (node.next.length === 1 && nodes.get(node.next[0])?.kind === 'exit') return result

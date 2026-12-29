@@ -3,7 +3,7 @@ import { Field } from '@/core/app/client/ui/validation-form';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MessageLinkTool } from './message-link-tool';
 import { requiresHtmlEditing } from '../email-presentation';
-import { authoredBody, htmlToText } from '../authoring-content';
+import { authoredBody, derivedTextLayout, htmlToText } from '../authoring-content';
 import { authoredEditorHtml, editorHtml } from './editor-html';
 import { InsertImage } from '@/core/features/campaign-assets/ui/insert-image';
 import { useDemoOrigin } from '@/core/app/client/lib/demo-origin';
@@ -19,7 +19,7 @@ export function RichEmailEditor({value, onChange, busy, designImport, campaignId
   const body = authoredBody(value);
   // Body edits only change the working HTML. The stored plain part stays
   // separate until save, even when the editor's wording now matches it.
-  const separateText = useMemo(() => htmlToText(savedEmailBody) !== savedEmailText, [savedEmailBody, savedEmailText]);
+  const separateText = useMemo(() => !derivedTextLayout(savedEmailBody, savedEmailText), [savedEmailBody, savedEmailText]);
   const htmlOnly = requiresHtmlEditing(body);
   const htmlMode = mode==='html' || htmlOnly;
   useEffect(() => { if (editor.current && authoredEditorHtml(editor.current) !== body) editor.current.innerHTML = editorHtml(body, demoOrigin); }, [body,mode,demoOrigin]);

@@ -1,6 +1,6 @@
 import {graphSchema} from '../flows/graph';
 import type {Platform} from '@/core/shared/platform';
-import {authoredBody,htmlToText,normalizeAuthoredContent} from './authoring-content';
+import {authoredBody,derivedTextLayout,normalizeAuthoredContent} from './authoring-content';
 import {readEmailBlocks,writeEmailBlocks} from './email-blocks';
 import {draftPlacementPositions, draftPlacementWrites} from './reusable-block-draft-guard';
 import {blockKey,reusableBlock,replacePlacedBlocks,ReusableBlockError,type PlacementTarget,type ReusableBlock} from './reusable-block-model';
@@ -42,7 +42,7 @@ export function reusableBlockService(platform:Platform){
       const operation = crypto.randomUUID(), guard = tokenGuard(id, operation);
       const moves: D1PreparedStatement[] = [];
       if (target.kind === 'campaign') {
-        if (content.emailText !== value.row.email_text && htmlToText(value.body) !== value.row.email_text) {
+        if (content.emailText !== value.row.email_text && !derivedTextLayout(value.body, value.row.email_text)) {
           return {error: 'separate_plain_text', detail: 'This draft has separate plain text. Compare it and save the full draft before inserting a block.'};
         }
         // Don't validate old HTML against a concurrent writer's new links.

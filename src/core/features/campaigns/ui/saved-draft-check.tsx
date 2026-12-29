@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Modal } from '@/core/app/client/ui/modal';
 import type { Revision } from '@/core/app/client/lib/types';
-import { authoredBody, htmlToText } from '../authoring-content';
+import { authoredBody, derivedTextLayout, htmlToText } from '../authoring-content';
 import { toDraftComposition, type DraftComposition } from './draft-composition';
 import type { BlockChoice } from './draft-placement';
 import { proposedPlainText, type DraftReview } from './draft-review';
@@ -109,9 +109,9 @@ export function SavedDraftCheck({problem, previous, working, saved, checking, bl
   const before = block && previous.reusableBlockIds?.filter(id => id === block.id).length;
   const workingText = useMemo(() => saved ? proposedPlainText(working.emailBody, working.links) ?? htmlToText(working.emailBody) : '',
     [saved, working.emailBody, working.links]);
-  const separateText = useMemo(() => saved && htmlToText(saved.revision.emailBody) !== saved.revision.emailText, [saved]);
+  const separateText = useMemo(() => saved && !derivedTextLayout(saved.revision.emailBody, saved.revision.emailText), [saved]);
   const replacedText = useMemo(() => saved && previous.emailText !== saved.revision.emailText
-    && htmlToText(previous.emailBody) !== previous.emailText, [previous, saved]);
+    && !derivedTextLayout(previous.emailBody, previous.emailText), [previous, saved]);
   const differences = copy ? [
     copy.name !== working.name && 'campaign name',
     copy.emailSubject !== working.emailSubject && 'subject',

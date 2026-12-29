@@ -6,7 +6,7 @@ import { savedEmailSize } from './saved-email-size';
 import type { EmailSizeOptions } from './email-size';
 import {editSchedule} from './edit-schedule';
 import { summarizeAudienceRules, withDerivedAudience } from './audience-summary';
-import { authoredBody, htmlToText, normalizeAuthoredContent } from './authoring-content';
+import { authoredBody, derivedTextLayout, htmlToText, normalizeAuthoredContent } from './authoring-content';
 import { mobileDocument, mobileEnvelope } from './email-mobile';
 import { sponsorBlock, sponsorLink, type BookedSponsor, type SponsorshipBooking } from './sponsorships';
 import { draftLinkLimit } from './draft-composition';
@@ -214,16 +214,16 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         links: composition.links ?? storedLinks.map(({label, destinationUrl}) => ({label, destinationUrl})),
       });
       if (!save && !sponsorship && !edit?.replacePlainText) {
-        const previousText = composition.emailBody === storedRevision.emailBody
-          ? composition.emailText : htmlToText(storedRevision.emailBody);
         // Leave unchanged copy and link rows out of a partial update. The size
         // check below still measures the actual stored wording. Older HTML can
         // need a spelling repair without changing what the source says.
-        if (!edit?.review && !editsCopy && composition.emailText === previousText) {
+        if (!edit?.review && !editsCopy && (composition.emailBody === storedRevision.emailBody
+          || composition.emailText === htmlToText(storedRevision.emailBody))) {
           delete composition.emailText;
           if (composition.emailBody === storedRevision.emailBody) delete composition.emailBody;
           if (sameLinks(composition.links, storedLinks)) delete composition.links;
-        } else if ((edit || editsCopy) && composition.emailText !== storedRevision.emailText && previousText !== storedRevision.emailText) {
+        } else if ((edit || editsCopy) && composition.emailText !== storedRevision.emailText
+          && !derivedTextLayout(storedRevision.emailBody, storedRevision.emailText)) {
           // The full editor generates text even for a subject correction.
           // Legacy metadata edits still upgrade missing footers/links (CAMP-022).
           return { kind: 'separate_plain_text' as const };

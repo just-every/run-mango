@@ -10,7 +10,7 @@ import { contactLink } from '../contact-links';
 import type {SmsReviewPreview} from '@/core/features/sms/review-preview';
 import { useEffect, useMemo, useState } from 'react';
 import { renderMessageContent } from '../message-content';
-import { htmlToText } from '../authoring-content';
+import { derivedTextLayout } from '../authoring-content';
 import { contactPersonalisation } from '@/core/features/audience/contact-personalisation';
 import { getJson } from '@/core/app/client/lib/api';
 import { inspectEmailHtml } from '../email-html-policy';
@@ -81,7 +81,7 @@ export function RevisionPreviews({ revision, links, mediaOrigin, selectedChannel
     <p className="muted-copy"><bdi>{revision.name || 'Untitled campaign'}</bdi> · Revision {revision.version} · Saved <time dateTime={revision.updatedAt} title={revision.updatedAt}>{draftTime(revision.updatedAt)}</time></p>
     {draftNotice ? <p className="notice-note">{draftNotice}</p> : null}
   </> : null;
-  const separateText = useMemo(() => draft && showEmail && htmlToText(revision.emailBody) !== revision.emailText,
+  const separateText = useMemo(() => draft && showEmail && !derivedTextLayout(revision.emailBody, revision.emailText),
     [draft, showEmail, revision.emailBody, revision.emailText]);
   return (
     <section className="preview-grid" aria-label="Saved revision previews" data-draft={draft || undefined}>

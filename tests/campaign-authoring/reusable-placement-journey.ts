@@ -280,6 +280,51 @@ export async function reusablePlacementJourney(page: Page, runtime: {
       await previews(page, ['Room 3.', 'Tea at three.', 'Bring a scarf.'], saved.updatedAt);
     });
 
+    await test.step('a reusable paragraph starts a new line after loose text', async () => {
+      const room = 'Room 3', note = 'Carry the amber kite.';
+      const kite = await create(library, {name: 'Kite', block: {html: `<p>${note}</p>`}});
+      const letter = await startDraft('Kite club', 'Where to meet', '');
+      await openPage(page, letter.path);
+      await body(page).click();
+      await page.keyboard.insertText(room);
+      await saveFullDraft(page, letter.revisionId);
+      await choose(kite.id);
+      const [placed] = await Promise.all([page.waitForResponse(origin + library + '/' + kite.id + '/place'), insert.click()]);
+      expect(placed.status()).toBe(200);
+      const saved = await letter.persisted(room + kite.block.html, [kite.id], 1);
+      const preview = page.getByRole('region', {name: 'Saved revision previews'});
+      const html = preview.frameLocator('iframe[title="Saved email preview"]').locator('body');
+      const plain = preview.locator('.message-preview--plain .preview-plain-text');
+      await expect(html).toContainText(note, {useInnerText: true});
+      // String assertions collapse whitespace. Compare actual lines in both parts.
+      expect((await html.innerText()).split(/\n+/).slice(0, 2)).toEqual([room, note]);
+      expect(saved.emailText.split('\n').slice(0, 2)).toEqual([room, note]);
+      expect((await plain.innerText()).split('\n').slice(0, 2)).toEqual([room, note]);
+      await reloadPage(page);
+      await previews(page, [room, note], saved.updatedAt);
+
+      // Arrange a draft saved by the previous converter. Reopening must show
+      // its original text, while a deliberate full save can update it.
+      await sql(`UPDATE campaign_revisions SET email_text=replace(email_text,'${room}' || char(10),'${room}')
+        WHERE id='${letter.revisionId}'`);
+      await reloadPage(page);
+      await expect(plain).toContainText(room + note);
+      await button(page, 'HTML mode').click();
+      const directions = '<div>Meet <strong>upstairs</strong> or <a href="mailto:kites@example.test">write</a> today.'
+        + '<h2>Doors</h2>Turn<blockquote>Left</blockquote>Pack<ul><li>Hat</li><li>Water</li></ul>'
+        + 'Times<table><tbody><tr><th>Tue</th><td>3 pm</td></tr>\n<tr><th>Wed</th>\n<td>4 pm</td></tr></tbody></table>'
+        + room + '</div>';
+      const lines = ['Meet upstairs or write (mailto:kites@example.test) today.', 'Doors', 'Turn', 'Left',
+        'Pack', 'Hat', 'Water', 'Times', 'Tue 3 pm', 'Wed 4 pm', room, note];
+      await body(page).fill(directions + kite.block.html);
+      await expect(field(page, 'Plain-text email')).toHaveValue(lines.join('\n'));
+      await saveFullDraft(page, letter.revisionId);
+      const edited = await letter.persisted(directions + kite.block.html, [kite.id], 1);
+      expect(edited.emailText.split('\n').slice(0, lines.length)).toEqual(lines);
+      await reloadPage(page);
+      expect((await plain.innerText()).split('\n').slice(0, lines.length)).toEqual(lines);
+    });
+
     await test.step('a full save moves the existing links with the paragraphs', async () => {
       const title = '<p>Supplies.</p>';
       const supplies = await startDraft('Packing list', 'What to pack', title);
