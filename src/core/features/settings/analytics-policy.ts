@@ -12,6 +12,9 @@ export function parseAnalyticsPolicy(value:unknown):AnalyticsPolicy {
   return {enabled:policy.enabled,source:policy.source,emailMedium:policy.emailMedium,smsMedium:policy.smsMedium,campaign:policy.campaign,content:policy.content} as AnalyticsPolicy;
 }
 export type AnalyticsContext={policy:AnalyticsPolicy;campaignName:string;message:string};
+export class AnalyticsCampaignNameError extends Error {
+  constructor() { super('campaign_analytics_name_requires_static_default'); }
+}
 export function analyticsContext(revision:{utmPolicyJson?:string|null;name?:string;id?:string}):AnalyticsContext|undefined {
   if(revision.utmPolicyJson==null)return undefined; // Issued and historical revisions retain their original URLs.
   return {policy:parseAnalyticsPolicy(JSON.parse(revision.utmPolicyJson)),campaignName:revision.name??'',message:revision.id??''};
@@ -23,7 +26,7 @@ export function analyticsUrl(destination:string,context:AnalyticsContext|undefin
   if(!['http:','https:'].includes(url.protocol)||url.username||url.password||managedPath.test(url.pathname))return destination;
   const policy=context.policy;
   const campaign=policy.campaign||context.campaignName.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,64);
-  if(!policy.campaign&&/[@{}]/u.test(context.campaignName))throw new Error('campaign_analytics_name_requires_static_default');
+  if(!policy.campaign&&/[@{}]/u.test(context.campaignName))throw new AnalyticsCampaignNameError();
   const values={utm_source:policy.source,utm_medium:channel==='email'?policy.emailMedium:policy.smsMedium,utm_campaign:campaign,utm_content:policy.content||context.message.slice(0,64)};
   for(const [key,value] of Object.entries(values))if(!url.searchParams.has(key)&&value)url.searchParams.set(key,value);
   return url.href;

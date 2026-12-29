@@ -2,6 +2,7 @@ import {expect,type Page,type Response,type TestInfo} from '@playwright/test';
 import {authoringRuntime} from './browser-runtime.mjs';
 import {localSessionCookieName} from '../support/local-session';
 import {openPage,reloadPage} from '../support/navigation';
+import {saveFullDraft} from '../support/save-full-draft';
 
 /** Native contacts and recorded orders drive the operator's live draft counts. */
 export async function audienceExclusionsJourney(page:Page,info:TestInfo) {
@@ -120,9 +121,51 @@ export async function audienceExclusionsJourney(page:Page,info:TestInfo) {
     // Editing the threshold requests the now-current evidence without replacing it with a fake response.
     const current={...orderExclusion,predicate:{...orderExclusion.predicate,value:95}};
     response=audienceResponse([current]);await field('Exclude 1 value').fill('95');await counts(await response,2,2);
+
+    // Only the reader with the recorded 100 order can supply a name. Moving
+    // the exclusion across that amount must change both personalized parts.
+    await page.setViewportSize({width:390,height:844});
+    await field('Include 1 value').fill('synthetic-mango-201');
+    await page.getByRole('button',{name:'HTML mode',exact:true}).click();
+    const greeting='<p>Hello {{displayName | fallback: friend}}</p>';
+    const meter=page.getByRole('status',{name:'Email sent size'});
+    const measure=async(threshold:number,edit:()=>Promise<void>)=>{
+      const result=page.waitForResponse(response=>{
+        if(response.url()!==runtime.url+'/api/campaign-authoring/email-size'||response.request().method()!=='POST')return false;
+        const draft=response.request().postDataJSON();
+        return draft.emailBody.includes(greeting)&&draft.inclusionRuleJson===JSON.stringify(narrow)
+          &&JSON.parse(draft.exclusionRulesJson)[0]?.predicate.value===threshold;
+      });
+      await edit();
+      const reply=await result;
+      expect(reply.status()).toBe(200);
+      const {htmlBytes,textBytes}=await reply.json();
+      await expect(meter).toContainText(String(htmlBytes));
+      await expect(meter).toContainText(String(textBytes));
+      return {htmlBytes,textBytes};
+    };
+    const fallback=await measure(95,()=>field('Email body').fill(greeting));
+    const selected=await measure(105,()=>field('Exclude 1 value').fill('105'));
+    const growth=Buffer.byteLength('synthetic-mango-201')-Buffer.byteLength('friend');
+    expect(selected).toEqual({htmlBytes:fallback.htmlBytes+growth,textBytes:fallback.textBytes+growth});
+    await saveFullDraft(page,revisionId);
+    const stored=(await read()).revision;
+    expect(stored.emailBody).toContain(greeting);
+    expect(JSON.parse(stored.inclusionRuleJson)).toEqual(narrow);
+    expect(JSON.parse(stored.exclusionRulesJson)).toEqual([{...current,predicate:{...current.predicate,value:105}}]);
+    await reloadPage(page);
+    await expect(meter).toContainText(String(selected.htmlBytes));
+    await expect(meter).toContainText(String(selected.textBytes));
+    expect((await read()).revision).toEqual(stored);
+    await field('Include 1 value').fill('synthetic-mango-20');
+    await page.setViewportSize({width:1440,height:1000});
+
     await control('/_authoring/exclusion-source-stale');
     response=audienceResponse([orderExclusion]);await field('Exclude 1 value').fill('90');
     expect(await (await response).json()).toMatchObject({status:'stale',candidateCount:null,eligibleCount:null,excludedCount:null,channelCounts:null});
     await expect(estimate).toContainText('Counts unavailable.');await noAuthority();
+    // A stale order cannot prove that the only possible reader is excluded.
+    expect(await measure(90,()=>field('Include 1 value').fill('synthetic-mango-201'))).toEqual(selected);
+    expect((await read()).revision).toEqual(stored);
   } finally {await runtime.close();}
 }

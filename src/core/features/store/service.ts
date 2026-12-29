@@ -49,7 +49,8 @@ export type LocalDemoProvider = {
   detail: string;
 };
 
-export function createStoreService(repository: ReturnType<typeof createStoreRepository>, catalogChanged:()=>Promise<void>) {
+/** Read the same recorded facts and coverage for sizing and audience review. */
+export function createStoreReader(repository: ReturnType<typeof createStoreRepository>) {
   async function freshness(sourceTypes: CommerceSourceType[], now: Date) {
     const uniqueTypes = [...new Set(sourceTypes)];
     const [capabilities, syncs] = await Promise.all([
@@ -80,6 +81,46 @@ export function createStoreService(repository: ReturnType<typeof createStoreRepo
   }
 
   return {
+    freshness,
+
+    async intervalCoverage(types: CommerceSourceType[], from: Date, now: Date): Promise<SourceFreshnessIssue[]> {
+      const issues = await freshness(types,now);
+      const coverage = await repository.intervalCoverageRows(types);
+      for (const sourceType of [...new Set(types)]) {
+        const proof=coverage.find(row=>row.source_type===sourceType);
+        if (!proof || proof.mode!=='snapshot' || !proof.exhaustive || (proof.from_at!==null && from.getTime()<proof.from_at)) {
+          issues.push({sourceType,reason:'source-unavailable',detail:'A completed exhaustive source snapshot with verified historical access is required for this interval.'});
+        }
+      }
+      return issues;
+    },
+
+    async observationCoverage(sourceType: 'cart' | 'browsing-event', from: Date, purpose: 'positive' | 'absence'): Promise<SourceFreshnessIssue[]> {
+      if (purpose === 'absence') return [{sourceType,reason:'source-unavailable',detail:'Browser and cart observations cannot prove absence or abandonment.'}];
+      const proof=(await repository.intervalCoverageRows([sourceType]))[0];
+      if (!proof || proof.mode!=='observations' || !proof.channel_id) return [{sourceType,reason:'source-not-synced',detail:'This observation source has no completed verified replay range.'}];
+      const channels = (await repository.channelStatus()).filter(channel=>channel.id===proof.channel_id);
+      if (!channels.length || channels.some(channel => channel.last_error || Number(channel.healthy_at) < Date.now()-3600000)) return [{sourceType,reason:'source-unavailable',detail:'Observation installation or channel health is unverified, failed or expired.'}];
+      if (channels.some(channel => from.getTime() < Math.max(Number(channel.coverage_start), Number(channel.evidence_start ?? 0)))) return [{sourceType,reason:'source-not-synced',detail:'The requested observation interval precedes coverage or contains events cleared before Mango read them.'}];
+      return [];
+    },
+
+    sourceActivitiesFor: (contactIds: string[]) => repository.listSourceActivitiesFor(contactIds),
+    sourceRecordsFor: (contactIds: string[]) => repository.listSourceRecordsFor(contactIds),
+
+    sourceActivities(contactId: string) {
+      return repository.listSourceActivities(contactId);
+    },
+
+    sourceRecords(contactId: string) {
+      return repository.listSourceRecords(contactId);
+    },
+  };
+}
+
+export function createStoreService(repository: ReturnType<typeof createStoreRepository>, catalogChanged:()=>Promise<void>) {
+  return {
+    ...createStoreReader(repository),
     syncRuns: repository.syncRuns,
     async importLocalDemo(
       providers: LocalDemoProvider[],
@@ -141,30 +182,6 @@ export function createStoreService(repository: ReturnType<typeof createStoreRepo
       }
     },
 
-    freshness,
-
-    async intervalCoverage(types: CommerceSourceType[], from: Date, now: Date): Promise<SourceFreshnessIssue[]> {
-      const issues = await freshness(types,now);
-      const coverage = await repository.intervalCoverageRows(types);
-      for (const sourceType of [...new Set(types)]) {
-        const proof=coverage.find(row=>row.source_type===sourceType);
-        if (!proof || proof.mode!=='snapshot' || !proof.exhaustive || (proof.from_at!==null && from.getTime()<proof.from_at)) {
-          issues.push({sourceType,reason:'source-unavailable',detail:'A completed exhaustive source snapshot with verified historical access is required for this interval.'});
-        }
-      }
-      return issues;
-    },
-
-    async observationCoverage(sourceType: 'cart' | 'browsing-event', from: Date, purpose: 'positive' | 'absence'): Promise<SourceFreshnessIssue[]> {
-      if (purpose === 'absence') return [{sourceType,reason:'source-unavailable',detail:'Browser and cart observations cannot prove absence or abandonment.'}];
-      const proof=(await repository.intervalCoverageRows([sourceType]))[0];
-      if (!proof || proof.mode!=='observations' || !proof.channel_id) return [{sourceType,reason:'source-not-synced',detail:'This observation source has no completed verified replay range.'}];
-      const channels = (await repository.channelStatus()).filter(channel=>channel.id===proof.channel_id);
-      if (!channels.length || channels.some(channel => channel.last_error || Number(channel.healthy_at) < Date.now()-3600000)) return [{sourceType,reason:'source-unavailable',detail:'Observation installation or channel health is unverified, failed or expired.'}];
-      if (channels.some(channel => from.getTime() < Math.max(Number(channel.coverage_start), Number(channel.evidence_start ?? 0)))) return [{sourceType,reason:'source-not-synced',detail:'The requested observation interval precedes coverage or contains events cleared before Mango read them.'}];
-      return [];
-    },
-
     async ingestSuccessfulCommerceBatch(
       provider: string,
       records: NormalizedCommerceRecord[],
@@ -204,17 +221,6 @@ export function createStoreService(repository: ReturnType<typeof createStoreRepo
       for (const sourceType of [...new Set(sourceTypes)]) {
         await repository.recordSyncFailure(sourceType, ulid(occurredAt.getTime()), error, occurredAt);
       }
-    },
-
-    sourceActivitiesFor: (contactIds: string[]) => repository.listSourceActivitiesFor(contactIds),
-    sourceRecordsFor: (contactIds: string[]) => repository.listSourceRecordsFor(contactIds),
-
-    sourceActivities(contactId: string) {
-      return repository.listSourceActivities(contactId);
-    },
-
-    sourceRecords(contactId: string) {
-      return repository.listSourceRecords(contactId);
     },
 
     sourceRecord(provider: string, sourceType: CommerceSourceType, providerSourceId: string) {

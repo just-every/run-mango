@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Response } from '@playwright/test';
 import type { CampaignCollection, CampaignDetail } from '../../src/core/app/client/lib/types';
 import { hydrated, openPage, reloadPage } from '../support/navigation';
 import { saveFullDraft } from '../support/save-full-draft';
@@ -99,4 +99,65 @@ export async function savedDraftJourney(page: Page, origin: string) {
   await expect(field('Email subject')).toHaveValue('Folded planes');
   await saved('Folded planes', 'North room.');
   await expect(field('Plain-text email')).toHaveValue('North room.\nPlaster studies.');
+
+  // A destination added outside the body becomes part of both messages on save.
+  const sizeUrl = origin + '/api/campaign-authoring/email-size';
+  const meter = page.getByRole('status', {name: 'Email sent size'});
+  const measurement = () => page.waitForResponse(response =>
+    response.url() === sizeUrl && response.request().method() === 'POST', {timeout: 15_000});
+  const displayed = async (response: Response) => {
+    expect(response.status()).toBe(200);
+    const {htmlBytes, textBytes} = await response.json();
+    await expect(meter).toContainText(String(htmlBytes));
+    await expect(meter).toContainText(String(textBytes));
+    return {htmlBytes, textBytes};
+  };
+  const title = field('Campaign name');
+  const [withoutLink] = await Promise.all([measurement(), title.fill('Gallery @ noon')]);
+  const originalSize = await displayed(withoutLink);
+  const destination = 'https://gallery.example.test/hours';
+  await button('Add destination link').click();
+  await field('Link 1 label').fill('Opening hours');
+  const [blocked] = await Promise.all([measurement(), field('Link 1 destination').fill(destination)]);
+  expect(blocked.status()).toBe(400);
+  const {fields} = await blocked.json();
+  expect(fields.name).toMatch(/\S/);
+  await expect(meter).toContainText(fields.name);
+  const [refusal] = await Promise.all([
+    page.waitForResponse(response => response.url() === origin + '/api/campaign-revisions/' + revisionId + '?review=true'
+      && response.request().method() === 'PATCH'),
+    button('Save full draft').click(),
+  ]);
+  expect(refusal.status()).toBe(400);
+  await expect(title).toHaveAttribute('aria-invalid', 'true');
+  await expect(title).toHaveValue('Gallery @ noon');
+  await expect(field('Link 1 destination')).toHaveValue(destination);
+  expect(await readSaved()).toEqual(north);
+
+  // Truncate a real success at the browser. No stale or invented byte counts.
+  await page.route(sizeUrl, async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, body: (await response.text()).slice(0, -1)});
+  }, {times: 1});
+  const [damaged] = await Promise.all([measurement(), title.fill(name)]);
+  expect(damaged.status()).toBe(200);
+  await expect(meter).toHaveAttribute('aria-busy', 'false');
+  await expect(meter).toHaveText(/\S/);
+  await expect(meter).not.toContainText(/\d|NaN|undefined/);
+  await expect(meter).not.toContainText(fields.name);
+
+  // Clearing the postal address uses the configured address, just as Save does.
+  const [corrected] = await Promise.all([measurement(), field('Physical postal address').fill('')]);
+  const size = await displayed(corrected);
+  expect(size.htmlBytes).toBeGreaterThan(originalSize.htmlBytes);
+  expect(size.textBytes).toBeGreaterThan(originalSize.textBytes);
+  expect(await readSaved()).toEqual(north);
+  await saveFullDraft(page, revisionId);
+  const linked = await readSaved();
+  expect(linked.emailBody).toContain(destination);
+  expect(linked.emailText).toContain(destination);
+  await reloadPage(page);
+  await expect(meter).toContainText(String(size.htmlBytes));
+  await expect(meter).toContainText(String(size.textBytes));
+  expect(await readSaved()).toEqual(linked);
 }

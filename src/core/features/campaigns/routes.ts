@@ -7,6 +7,7 @@ import type { CampaignResults } from './result-model';
 import { hasPermission } from '@/core/features/auth/permissions';
 import { campaignReportCsvResponse } from '@/core/features/insights/campaign-recipient-csv';
 import { EmailTooLargeError } from './email-size';
+import { AnalyticsCampaignNameError } from '@/core/features/settings/analytics-policy';
 import { createCampaignReuseRoutes } from './reuse-routes';
 import type { createAuthoringService } from './authoring-service';
 import { createDraftSchema } from './create-draft';
@@ -50,6 +51,10 @@ const settled = async <T,>(save: Promise<T>) => {
     if (error instanceof CatalogUnavailable) return {refused:{error:'catalog_unavailable',detail:error.message,fields:{emailBody:error.message}}};
     if (error instanceof ReusableBlockError) return {refused:{error:'reusable_block_conflict',detail:error.message,fields:{emailBody:error.message}}};
     if (error instanceof EmailTooLargeError) return {refused:{error:'email_too_large',detail:error.message,fields:{emailBody:error.message},size:error.size}};
+    if (error instanceof AnalyticsCampaignNameError) {
+      const detail = 'Remove @ and curly braces from the campaign name so Mango can tag web links.';
+      return {refused: {error: error.message, detail, fields: {name: detail}}};
+    }
     if (error instanceof MobileEmailError) return {refused:{error:"invalid_mobile_email",detail:error.message}};
     if (error instanceof UnsettledEmailBodyError) return { refused: { error: 'invalid_email_body', detail: error.message } };
     throw error;
@@ -60,6 +65,12 @@ const settled = async <T,>(save: Promise<T>) => {
 export function createCampaignRoutes(service: ReturnType<typeof createCampaignService>, authoring: ReturnType<typeof createAuthoringService>, mediaOrigin: string,
   db: D1Database, refreshChecks: (campaignId: string, revisionId: string) => Promise<{kind: string}>) {
   const routes = new Hono<{Variables:AuthVariables}>();
+  // An explicitly blank address takes the configured value on save. Size the same footer.
+  function withSenderAddress(draft: DraftComposition) {
+    const address = authoring.sender().physicalAddress;
+    return draft.physicalAddress !== undefined && !draft.physicalAddress.trim() && address
+      ? {...draft, physicalAddress: address} : draft;
+  }
   function subjectTestReport<T extends {campaign: unknown; results?: CampaignResults}>(detail: T, canReadReports: boolean) {
     if (canReadReports || !detail.results?.steps.some(step => step.subjectTestResult)) return detail;
     return {...detail, results: {...detail.results,
@@ -105,7 +116,8 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
   routes.post('/campaign-authoring/email-size',async context=>{
     const body=await readJson(context,draftCompositionSchema.extend({campaignId:z.string().min(1).max(200).optional()}));
     if('error' in body)return body.error;
-    const result=await settled(authoring.emailSize(body.data,body.data.campaignId));
+    const draft = body.data.campaignId ? withSenderAddress(body.data) : body.data;
+    const result=await settled(authoring.emailSize(draft,body.data.campaignId));
     return 'refused' in result?context.json(result.refused,400):result.saved?context.json(result.saved):context.json({error:'campaign_draft_unavailable'},404);
   });
   routes.post('/proposals/generate', async context => {
@@ -217,9 +229,7 @@ export function createCampaignRoutes(service: ReturnType<typeof createCampaignSe
     const zoneIssues = await authoring.fallbackZoneIssues(fields.steps, params.data.id);
     if (zoneIssues.length) return context.json(invalidZone(zoneIssues), 400);
     const started = performance.now();
-    // A draft written before the business postal address was saved takes it from Settings on its next save.
-    const settingsAddress = authoring.sender().physicalAddress;
-    const composition = fields.physicalAddress !== undefined && !fields.physicalAddress.trim() && settingsAddress ? {...fields, physicalAddress: settingsAddress} : fields;
+    const composition = withSenderAddress(fields);
     const update = await settled(service.updateDraft(params.data.id, composition, reviewRequested, context.get('operator').id,
       savedAt === undefined ? undefined : {review: reviewRequested, expectedAt: savedAt, replacePlainText}));
     const written = performance.now();
