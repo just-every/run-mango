@@ -9,24 +9,51 @@ on a copy that runs on the owner's computer and on a hosted one.
    On their own computer that is the private `RER_OPEN` link of `rer dev`, then
    for example `http://127.0.0.1:8787/agents/keys`. On a hosted copy `rer signin`
    prints a sign-in link without mail.
-2. They name the agent, choose **Look only** or **Look and work**, and make the key.
-   The page shows it once, with the line for Claude Code and the lines for Codex.
-3. The agent connects to `/mcp` at that address with `Authorization: Bearer rerk_…`
-   and starts with `mango.setup.status`. A local copy answers only on that computer,
-   while it runs.
+2. Name the agent, choose the least access it needs and make the key. Mango
+   shows it once. **Each new key creates a different agent**, even if the name
+   is the same. If rules apply to a particular agent, pause agents first.
+   Check the new agent ID and set its rules before letting it work.
+3. Choose one client below. Keep the page, clipboard, settings and backups
+   private. Never paste a key into a chat, command line or shared file.
+   If the connection page still puts a key in a Claude command, stop that
+   key in Mango, update Mango and reload the page before making another.
+
+**Claude Code.** Check that `claude mcp add-json --help` offers `-` for
+standard input. Update the client first if necessary. In an interactive
+Bash or zsh terminal with `stty`, run the entire **Claude Code** block.
+Wait for **Paste key (hidden)**. Only then copy **Key** separately, paste
+it at that prompt and press Enter. Nothing should appear as you paste.
+Press Ctrl+C to cancel. If the prompt is missing, do not paste. If the key
+appears, **Stop** it in Mango immediately. Claude Code stores the key in
+plain text in your user settings, available across projects.
+
+**Codex.** The whole Codex block contains the key. Add it only to your
+private `~/.codex/config.toml`. Protect any copies of that file too.
+
+Choose **I have saved it** to reload **Keys**. If the reply went missing or
+you cancelled, reload and stop any unused key. Match the agent ID, maker,
+access and creation time. Stop the previous key when changing over. A new
+key leaves earlier keys active. Stop cannot recall work already under way.
+
+Remove the old client entry separately. Match the installation address,
+profile, scope and actual name to your records first. Mango shows a
+suggested name. An older entry may be called `mango` or have a custom
+name. For a confirmed Claude user entry run `claude mcp remove --scope user NAME`
+with that name. For Codex remove only the matching server section.
+Leave uncertain entries alone. Removing an entry never revokes access.
+
+Check the rules before resuming. Start with `mango.setup.status` on the
+intended connection. A local copy answers only on that computer while
+Mango runs.
 
 | Key | Scopes |
 | --- | --- |
 | Look only | `setup:read`, `reports:read`, `reports:eligibility`, `reports:comparison`, `campaigns:read`, `segments:read`, `forms:read`, `flows:read`, `subscribers:read`, `events:read`, `stops:read`. Every tool behind them only reads. |
 | Look and work | Also `campaigns:write`, `settings:write`, `subscribers:write`, `preferences:write`, `stops:write`. |
 
-Any other client sends the same header:
-
-```sh
-curl -s http://127.0.0.1:8787/mcp -H "Authorization: Bearer $MANGO_KEY" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"mango.setup.status","arguments":{}}}'
-```
+For another MCP client, use the displayed address ending in `/mcp` and
+its private bearer-token setting. Keep the authorization header out of
+logs and process arguments.
 
 A change needs an `idempotency_key` among its arguments. A write with a **Look only** key
 answers HTTP 403 `insufficient_scope`: ask the owner for a **Look and work** key.

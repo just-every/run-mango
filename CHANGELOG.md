@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.59 — 2026-12-29
+
+**Did staff get the deadline warning?** Earlier versions could say “Told staff” even when the mail service refused a notice or gave no clear answer. [Activity](docs/team-and-settings.md#activity-log) now distinguishes waiting, accepted, rejected and unknown. Acceptance alone cannot confirm inbox delivery. Filter by `send-by-notice` and compare the CSV or `/api/activity?action=send-by-notice`. Never resend a notice or a newsletter to find out.
+
+- **Save a personalized draft.** A store rule such as **Viewed product ID** could prevent saving. If Mango cannot check that source, it now allows for the longest name on file. **Recheck sources** updates the editor and the saved review. With the same draft and audience facts, Review and Save agree. At 102,401 HTML bytes, shorten the message. At 102,400 it fits if the plain text fits too. Approval still waits for the source.
+- **Connect your own agent.** Reload [Your own agent](docs/agents.md#let-the-agent-on-your-own-computer-in). Never run a command containing a key. Run the whole Claude Code block in interactive Bash or zsh, wait for **Paste key (hidden)**, then copy and paste **Key** separately. Stop exposed keys immediately. A new key creates a new agent. Check its rules, stop the prior key and remove only a verified old client entry. Protect the Codex block, clipboard, settings and backups.
+- After making a key, the list can still say “No key works now”. Choose **I have saved it** to reload Keys before checking access.
+- **When two people edit**, the comparison can group audience changes under “other draft settings”. Keep both copies and check the saved audience separately. Older tools and linked blocks can still overwrite words.
+- **Update and undo.** [Update from 0.5.58](OPERATIONS.md#recovery-for-v0559) with writers paused, drafts preserved, tabs closed and handoffs reconciled. There are no new migrations, dependencies or sending permissions. For an [isolated return to 0.5.58](OPERATIONS.md#return-to-v0558), keep sending off, drain work and settle every lease. Switch the matched code and assets together on the same current stores and settings. The old Activity claim, draft failures and inline key command return. Avoid that command and those saves. Never rewind data or replay mail.
+
+Checks used fictional records on isolated installations. Hosted behavior and real delivery remain unverified. See `agentUpdateInstructions` in RELEASE.json.
+
 ## 0.5.58 — 2026-12-27
 
 Turning link tagging on or off for one draft in Settings could change its words. A plain-text greeting that said “reader” could become “guest”, and an old Settings page could undo a colleague’s newer choice. **Campaign tagging** now keeps the saved wording, both greetings and the links. If someone changed the draft after you opened Settings, your change is refused and you choose again from the latest copy. An old draft that lacks its footer or a saved link still gets that repair with the save. If the repair would replace separate wording, Mango stops instead.

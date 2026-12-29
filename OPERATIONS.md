@@ -51,7 +51,7 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
 
 ### Update
 
-1. **Read** `agentUpdateInstructions` in `RELEASE.json` and [Recovery for v0.5.58](#recovery-for-v0558). Before a hosted upgrade follow [Hosted Worker recovery](#hosted-worker-recovery).
+1. **Read** `agentUpdateInstructions` in `RELEASE.json` and [Recovery for v0.5.59](#recovery-for-v0559). Before a hosted upgrade follow [Hosted Worker recovery](#hosted-worker-recovery).
 2. **Settle** what waits for the owner at `/agents`. If the owner cannot be asked, leave it unanswered. You may have to ask again after the update. For the forward update, scheduled letters can stay scheduled. With the owner record the revision, audience size, scheduled times, send-by times, extensions, pauses and handoffs. Identify requests for more time separately from new schedules. Never run old and new schedulers or consumers together.
 3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). Keep that copy offline.
 4. **Merge** the release into your checkout and install its tools:
@@ -70,9 +70,9 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
 
 Before a hosted retry, repeat [Hosted Worker recovery](#hosted-worker-recovery) checks. Only retry the same command from the same commit when those checks pass.
 
-**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. Before any switch back, follow [Return to v0.5.57](#return-to-v0557) with the current data and settings. If you cannot preserve them, stay isolated and get help.
+**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. Before any switch back, follow [Return to v0.5.58](#return-to-v0558) with the current data and settings. If you cannot preserve them, stay isolated and get help.
 
-Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.58](#recovery-for-v0558) first. Never deploy an old checkout.
+Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.59](#recovery-for-v0559) first. Never deploy an old checkout.
 
 ### It stopped working
 
@@ -432,7 +432,84 @@ through 0146, including 0093’s unsubscribe field, original receipts and all
 authority and erasure history. Keep signup evidence private and withdraw
 confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements and complete the [withdrawal and epoch
-checks](#recovery-for-v0558) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+checks](#recovery-for-v0559) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+
+### Recovery for v0.5.59
+
+From .58 keep rer 0.2.282, both migration ledgers through 0146 and the
+current stores. No migration, setup change or new permission is required.
+Read each intervening [release](CHANGELOG.md) if starting earlier. Before
+any hosted change follow [Hosted Worker recovery](#hosted-worker-recovery)
+and check the qualified released launcher on the actual job PATH.
+
+1. Pause writers, including agents. Preserve saved drafts and any unsaved
+   edits privately before closing every tab. Include HTML, separate plain
+   text, greetings with and without names, links, tagging, audience rules,
+   revision IDs, save times and proposed steps. The [.58 limits on partial
+   edits](#recovery-for-v0558) still apply. For a comparison that says
+   “other draft settings”, inspect the saved audience in a separate view.
+2. Keep sending off during the switch. Record schedules, holds, decisions,
+   deadlines and original attempts. A live lease still has work in progress.
+   Let leases settle. Read the original issue at `still_open.look_again_at`
+   when given. A missing time ends timed checks only. Never replay unclear
+   mail. Follow [Update](#update) for the private backup after erasures,
+   switch, health, minute job and schedule checks. Never run two schedulers.
+3. Reopen Mango, including Settings. In [Activity](docs/team-and-settings.md#activity-log)
+   filter by `send-by-notice`. Compare the same revision, time and operator
+   against the CSV Detail or `GET /api/activity?action=send-by-notice`.
+   `pending` is waiting. `rejected` is a refusal. `accepted` confirms only
+   that the service took the notice. Treat `handoff-unknown`, `uncertain`
+   and missing evidence as unknown. Check newsletter copies separately.
+4. Recheck the saved draft after any change to contacts or source data.
+   **Recheck sources** or **Refresh audience and checks** updates the
+   audience estimate and size meter. Without trustworthy source data,
+   Mango allows for names across the list. A longer name can take either
+   part over 102,400 bytes. An oversize refusal keeps the saved copy.
+   Shorten the draft, compare both parts and save again. A fit gives no
+   permission to send. Approval still requires current source evidence.
+   If a save reply is missing, [compare before editing again](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
+5. Follow [Your own agent](docs/agents.md#let-the-agent-on-your-own-computer-in).
+   Stop exposed keys now, including any used in an inline command. Keep
+   agents paused while checking the rules for each new agent ID. A new
+   key neither retires an old one nor inherits its agent-specific rules.
+   Stop the prior key in Mango and remove only its verified client entry
+   separately. Protect the creation response, clipboard, plaintext client
+   settings and backups. Never paste a key at a shell prompt.
+
+**For maintainers.** The Claude Code block comes from
+[Base 48c3e06b](https://github.com/runeditrun/base/tree/48c3e06b3fc3ba5992758112be25fda97fd38ad4/modules/agent-door).
+Keep `own-key-connection.ts`, the ID handoff in `own-keys.ts` and the
+instructions and suggested names in `own-keys-page.ts` together. The
+directory retains its 0.2.282 comparison baseline in `base-copies.json`.
+No key renewal or policy change is included.
+
+### Return to v0.5.58
+
+Only the adjacent signed .58 is a return target from .59. Verify tag
+object `71b045f2ae6b5a934b9de55352cc616a7b6dcc01` and peeled commit
+`a89ffcdb4fd7d10f2706e01f9c96cec01ab1517b`.
+
+1. Pause writers, preserve both copies of each draft and close tabs as
+   above. Stop exposed keys and keep agents and sending off. Settle
+   decisions, original attempts, all leases and handoffs. Stop new
+   schedules and extensions. If anything remains uncertain, stay isolated
+   on .59 and repair forward.
+2. Complete [Undo and return](#undo-and-return), including external
+   isolation, withdrawals, a current private backup and full drains.
+   Change code only on the same current D1 and R2. Switch the Worker,
+   assets, Base copies, restore bridge, manifest, deployment spec, guide
+   and source lock as one matched version. Preserve drafts, suppressions,
+   erasures, grants, revocations, approvals, schedules, delivery records,
+   audit, ledgers and private settings. Never rewind, reconnect or replay.
+3. Allow only isolated read-only inspection on .58. Compare saved work
+   and stops. Check the CSV or API because “Told staff” can be wrong.
+   Store-based sizing and saving can fail again. **Do not create keys or
+   run the old Claude command.** Switching code cannot revoke a key or
+   remove a client entry. Keep current client settings private.
+4. Drain again before returning the complete .59 build. Repeat the
+   [withdrawal and epoch checks](#isolate-delegated-confirmation-reads-and-return-to-v0539),
+   verify refusals, schedules, policy, drafts and authority before any
+   reopening, and reload all tabs. Leave unresolved work isolated.
 
 ### Recovery for v0.5.58
 
@@ -899,7 +976,8 @@ itself. Coming from .50 or older do this with the owner:
 
 ### Undo and return
 
-For .58 use these steps with [Return to v0.5.57](#return-to-v0557).
+For .59 use these steps with [Return to v0.5.58](#return-to-v0558).
+For .58 see [Return to v0.5.57](#return-to-v0557).
 For .57 see [Return to v0.5.56](#return-to-v0556).
 For .56 see [Return to v0.5.55](#return-to-v0555).
 For the historical .55 update the return target was .54, for .54 it was .53,
@@ -1041,8 +1119,8 @@ so it changes none. Do this with the owner:
 
 The [comparison read](docs/agents.md#compare-competing-newsletters) adds
 one optional reporting scope and no migration. From v0.5.41 one call
-takes up to five pairs. For an undo use the adjacent .57 build in
-[recovery](#recovery-for-v0558). It has the same limit. Rediscover it
+takes up to five pairs. For an undo use the adjacent .58 build in
+[recovery](#recovery-for-v0559). It has the same limit. Rediscover it
 after every switch.
 Keep the rer version pinned in `package.json`, the corresponding restore bridge, Base copies and audit
 implementation together. Preserve 0093 before 0127. Follow
@@ -1062,7 +1140,7 @@ implementation together. Preserve 0093 before 0127. Follow
    Stop, consent, suppressions, erasures, withdrawals and provider facts.
    Never replay an operation or rewind data to undo a read.
 3. Drain that Worker before returning the complete comparison build.
-   Complete [withdrawal and epoch advance](#recovery-for-v0558).
+   Complete [withdrawal and epoch advance](#recovery-for-v0559).
    Verify one serving version, the signed settings and policy heads in
    that order, current native authority, holds, retirements, ledger and
    queue state. Compare the original revision and first attempts with
@@ -1095,7 +1173,7 @@ lists. `0146_shopify_log_retention.sql` adds one empty column to
 `commerce_channels` and replaces the trigger that watches the Shopify browsing
 log. They change no existing row.
 
-Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop them to
+Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop them to
 undo. Released .48 (`befe8356fc9faed6ce14ff53c10dda2c7f12acfc`) ignores the new
 table, column and indexes. It has every agent tool except `mango.outside.list`,
 `mango.stops.read` and `mango.stops.take`, and refuses every own key.
@@ -1168,7 +1246,7 @@ Released in v0.5.46 with three migrations. `0140_reader_requests.sql` adds
 customer send. `0142_agent_import_plans.sql` adds the tables of imports an
 agent prepared. They only add and change no existing row.
 
-Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop the
+Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop the
 tables to undo. **Before the switch** do this:
 
 1. Let every running erasure finish on .46. Erase people there, not on .45:
@@ -1257,7 +1335,7 @@ the same when a restore completes, and can run again without effect. A
 v0.5.43 backup with paid readers was restored into .45 with `rer import`. Its
 paid plans came back to the contacts that exist now.
 
-Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop the
+Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop the
 tables to undo. **Before the switch let every campaign that goes through
 Run Edit Run finish, or cancel it.** Never connect SendGrid or Resend on .44
 while one still waits: .44 does not know who left through Run Edit Run and
@@ -1333,7 +1411,7 @@ From v0.5.44 a request held for a person waits as long as the company policy
 says, not only as long as the credential that asked. No migration, setting or
 binding changes, and the three approval triggers stay.
 
-Follow [Recovery for v0.5.58](#recovery-for-v0558) first. In local runs of
+Follow [Recovery for v0.5.59](#recovery-for-v0559) first. In local runs of
 both built Workers on one synthetic store this was observed.
 
 - At the update a request already waiting kept its short deadline. Within it
@@ -1359,7 +1437,7 @@ existing row. Queued customer messages are ordinary rows in
 `{"action":"confirm-connection"}`. Withdrawing a reason ends its flows for
 good, so it is no part of a return to an earlier Worker.
 
-Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop the
+Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop the
 tables or triggers to undo. Before the switch let due customer messages
 finish, then pause each flow with `mango.flows.pause`. A pause alone does
 not keep a waiting message, because .42 does not read it.
@@ -1394,7 +1472,7 @@ the `switchon_*` tables and `switchon_copy_erased`, a trigger that unlinks
 an address when it is deleted. It alters no existing table. Nothing in them is read by approval, scheduling,
 enrolment, consent or dispatch.
 
-Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Never drop the
+Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop the
 tables or the trigger to undo. Signed .41 runs on a store that has them.
 In a local run on one synthetic store it read the audience, segments and
 a draft made on .42, sent that draft once, took a signup and erased a
@@ -1417,7 +1495,7 @@ Owner decisions use existing lifecycle audit entries separate from segment
 versions. Review the [manager guide](docs/newsletter-segments.md#hand-one-segment-to-another-agent)
 for withdrawal and reversal of one edit.
 
-Follow [Recovery for v0.5.58](#recovery-for-v0558) first. Pause agents,
+Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Pause agents,
 drain requests and reconcile approvals, reviews, private drafts and receipts.
 Withdraw each handover in Settings and withdraw the delegated Business access.
 Record segment IDs, current revisions and outstanding campaign commitments.
@@ -1643,7 +1721,7 @@ even if the read has no matching history.
 For an isolated undo use only the adjacent signed v0.5.39 Worker
 `37149cccc8e576b3987c3b34546200a022b1d40c`. Retain both matched builds
 and the current private backup. Apply the
-[0.5.58 recovery checks](#recovery-for-v0558). Isolate every ingress
+[0.5.59 recovery checks](#recovery-for-v0559). Isolate every ingress
 and origin, including MCP, native delegation, settings, approvals, retries
 and background activity. Drain workers and reconcile pending activity.
 Withdraw selections and affected Business consents, retire access and
@@ -1656,7 +1734,7 @@ every hosted action.
 
 Drain .39 before returning the matched candidate, manifest, deployment
 spec, documentation and source lock together. After every restore or
-return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0558)
+return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0559)
 before admitting traffic or held collections. Keep current data, erasures,
 restrictions, retirements, receipts, queues, schedules, limits, audit and
 Stop. Never rewind or replay. Verify a single serving version, foreign
