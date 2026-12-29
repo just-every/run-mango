@@ -32,6 +32,7 @@ import { AudienceSnapshot, savedAudienceExclusions } from './audience-snapshot';
 import { CampaignCompositionEditor } from './composition-editor';
 import { DeliveryPlan } from './delivery-plan';
 import { toDraftComposition, type DraftComposition } from './draft-composition';
+import { DraftPlacement, hasPlacementList, placeDraftBlock, withSavedBody, type BlockChoice } from './draft-placement';
 import { RevisionPreviews } from './revision-previews';
 import { EarlierEdits, ReplacePlainText, SavedDraftCheck, type SaveProblem } from './saved-draft-check';
 import { useDraftTime } from './draft-time';
@@ -83,6 +84,7 @@ function CampaignReview({id}: {id: string}) {
   const [actionBlockers, setActionBlockers] = useState<ApprovalBlocker[]>();
   const [busy, setBusy] = useState<'save' | 'approve' | 'test' | 'reload' | 'compare' | 'acknowledge' | 'discard' | undefined>();
   const [saveProblem, setSaveProblem] = useState<SaveProblem>();
+  const [blockToCheck, setBlockToCheck] = useState<BlockChoice>();
   const [checked, setChecked] = useState<DraftReview | null>();
   // A later response must not move back behind a copy the operator has already seen.
   const lastCheckedAt = useRef(0);
@@ -328,21 +330,82 @@ function CampaignReview({id}: {id: string}) {
     }
   };
 
-  const canContinue = !!checked && sameDraft(base, checked);
+  const loadDraft = (current: DraftReview, working?: DraftComposition) => {
+    const saved = toDraftComposition(current.revision, current.links, current.steps);
+    replace(current);
+    setEdits(working && JSON.stringify(working) !== JSON.stringify(saved) ? {base: current, draft: working} : undefined);
+  };
+
+  const insertBlock = async (block: BlockChoice) => {
+    if (busy || saving.current || comparing || replacement !== undefined) return;
+    // Pin the working copy even for an insert with no other pending edits.
+    setEdits({base, draft});
+    saving.current = true;
+    setBusy('save');
+    setNotice(undefined);
+    setChecked(undefined);
+    setSaveProblem(undefined);
+    const compare = (problem: 'changed' | 'uncertain') => {
+      setBlockToCheck(block);
+      setSaveProblem(problem);
+    };
+    try {
+      const reply = await placeDraftBlock(block, revision, draft.emailBody).finally(notifySave);
+      if (reply.kind === 'refused') {
+        if (!dirty) setEdits(undefined);
+        return {error: reply.detail};
+      }
+      if (reply.kind !== 'written') {
+        compare(reply.kind);
+        return;
+      }
+      // A 200 can arrive after another edit. Confirm both the exact write
+      // and its link before updating either the preview or the editor's base.
+      lastCheckedAt.current = Math.max(reply.savedAt, lastCheckedAt.current);
+      const current = await readSavedDraft(base, lastCheckedAt.current);
+      if (!current || !hasPlacementList(current)) {
+        compare('uncertain');
+        return;
+      }
+      lastCheckedAt.current = Date.parse(current.revision.updatedAt);
+      const next = withSavedBody(savedDraft, draft, current);
+      if (!next || lastCheckedAt.current !== reply.savedAt || current.revision.emailBody !== reply.emailBody
+          || current.revision.reusableBlockIds?.at(-1) !== block.id) {
+        setChecked(current);
+        compare('changed');
+        return;
+      }
+      loadDraft(current, next);
+      setActionBlockers(undefined);
+      setFieldErrors({});
+      setRecovered(false);
+      return {saved: true as const};
+    } catch {
+      compare('uncertain');
+    } finally {
+      saving.current = false;
+      setBusy(undefined);
+    }
+  };
+
+  const sameCopy = (left: DraftReview, right: DraftReview) => sameDraft(left, right)
+    && (!blockToCheck || JSON.stringify(left.revision.reusableBlockIds) === JSON.stringify(right.revision.reusableBlockIds));
+  const canContinue = !!checked && sameCopy(base, checked);
+  const checkedBody = blockToCheck && checked ? withSavedBody(savedDraft, draft, checked) : undefined;
   const checkSavedDraft = async (choice?: 'use' | 'keep') => {
     if (busy || saving.current || (choice && !checked) || (choice === 'keep' && !canContinue)) return;
     saving.current = true;
     setBusy('compare');
     try {
       const current = await readSavedDraft(base, lastCheckedAt.current);
-      if (!current) {
+      if (!current || (blockToCheck && !hasPlacementList(current))) {
         setChecked(null);
         return;
       }
       lastCheckedAt.current = Date.parse(current.revision.updatedAt);
       // Confirm only the exact copy shown. If it changed, offer a new
       // comparison without discarding edits or advancing their write stamp.
-      if (!choice || !checked || !sameDraft(checked, current)) {
+      if (!choice || !checked || !sameCopy(checked, current)) {
         setChecked(current);
         if (choice || (saveProblem === 'refused' && !sameDraft(base, current))) setSaveProblem('changed');
         return;
@@ -351,10 +414,10 @@ function CampaignReview({id}: {id: string}) {
         if (JSON.stringify(draft) !== JSON.stringify(toDraftComposition(current.revision, current.links, current.steps))) {
           setEarlierEdits(draft);
         }
-        replace(current);
-        setEdits(undefined);
+        loadDraft(current, checkedBody);
       }
       setChecked(undefined);
+      setBlockToCheck(undefined);
       setFieldErrors({});
       setSaveProblem(undefined);
       setActionBlockers(undefined);
@@ -455,6 +518,7 @@ function CampaignReview({id}: {id: string}) {
       {replacement !== undefined ? <ReplacePlainText previous={revision.emailText} next={replacement}
         onCancel={() => setReplacement(undefined)} onConfirm={() => void save(true)} /> : null}
       {saveProblem ? <SavedDraftCheck problem={saveProblem} previous={revision} working={draft}
+        block={blockToCheck} keepOtherEdits={!!checkedBody}
         saved={checked} checking={busy === 'compare'} onCheck={() => void checkSavedDraft()}
         onKeep={canContinue && dirty ? () => void checkSavedDraft('keep') : undefined}
         onUse={() => void checkSavedDraft('use')} /> : null}
@@ -472,13 +536,15 @@ function CampaignReview({id}: {id: string}) {
       <CatalogCounts summary={data.catalogSummary}/>
       <div className="review-layout">
         {editable
-          ? <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} hasSponsorship={revision.hasSponsorship} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)} checkBeforeSaving={checkBeforeSaving}
+          ? <DraftPlacement.Provider value={{blocked: comparing, insert: insertBlock}}>
+            <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} hasSponsorship={revision.hasSponsorship} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)} checkBeforeSaving={checkBeforeSaving}
               onChange={next => {
                 setReplacement(undefined);
                 setEdits(!needsCanonicalRead && JSON.stringify(next) === savedComposition ? undefined : {base, draft: next});
                 if (noticeKind === 'saved') setNotice(undefined);
               }}
               serverErrors={fieldErrors} validationRequest={validationRequest} onSave={() => void save()} />
+            </DraftPlacement.Provider>
           : <RevisionPreviews revision={revision} links={data.links} mediaOrigin={data.mediaOrigin} smsPreview={data.smsPreview} />}
         <div className="review-facts">
           {editable ? <section className="review-previews">

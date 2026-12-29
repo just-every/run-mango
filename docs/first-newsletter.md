@@ -129,6 +129,8 @@ The preview uses example values. Links are inactive and remote images stay block
 
 **Go to my edits** lets you read or change your working copy while comparing. Checking alone won’t let a click or Enter overwrite a newer draft. Earlier wording lives only in this tab and goes away when you save, dismiss it or leave. Copy out any words you need before reloading or restarting.
 
+**Inserting a reusable block.** In **Block builder**, **Insert reusable block** saves the body and its links. Use **Save full draft** for other edits. If someone saved first or the reply went missing, choose **Check saved draft**. Compare the paragraphs and the number of linked copies. If the block is already there, load the saved draft and leave that copy in place. Otherwise, choose **Use saved draft**, confirm, then copy just your correction from **Earlier edits from this tab**. Insert once and check the saved previews.
+
 **Reopening or handing over.** In **Campaigns**, choose **List**, **Draft** and **All channels**. Check [planned dates in the newsletter time zone](./approval-and-sending.md#find-draft-dates-in-campaigns). Compare creation times and revision IDs, then open the draft and read its saved wording. A title or time alone can fit several drafts. The same revision ID can survive several saves. Pass on the review link and the specific correction to check. Only saved words return after closing the tab.
 
 ## Change campaign tagging

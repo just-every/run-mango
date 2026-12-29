@@ -96,6 +96,11 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       database.batch([
         database.select({
           ...getTableColumns(campaignRevisions),
+          // Read linked copies with the draft itself. Matching HTML alone
+          // cannot tell an editor whether a lost placement reply committed.
+          ...(review ? {reusableBlockIds: sql`(SELECT json_group_array(p.block_id ORDER BY p.position)
+            FROM reusable_email_block_placements p WHERE p.target_kind='campaign' AND p.target_id=${revisionId})`
+            .mapWith((value: string) => JSON.parse(value) as string[]).as('reusable_block_ids')} : {}),
           hasSponsorship: sql<number>`EXISTS (
             SELECT 1 FROM newsletter_sponsorships WHERE campaign_id = ${campaignRevisions.campaignId}
           )`.as('has_sponsorship'),

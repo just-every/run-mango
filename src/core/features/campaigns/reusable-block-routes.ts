@@ -38,8 +38,14 @@ export function reusableBlockRoutes(platform:Platform){
     return c.json(await service.update(c.req.param('id'),body.data.version,body.data.name,body.data.block,c.get('operator').id));
   });
   routes.post('/reusable-email-blocks/:id/place',async c=>{
-    const body=await readJson(c,z.object({version:z.number().int().positive(),target:placementTargetSchema,emailBody:z.string().max(500000).optional()}).strict());if('error'in body)return body.error;
-    return c.json(await service.place(c.req.param('id'),body.data.version,body.data.target,c.get('operator').id,body.data.emailBody));
+    const body = await readJson(c, z.object({
+      version: z.number().int().positive(), target: placementTargetSchema,
+      emailBody: z.string().max(500000).optional(), savedAt: z.number().int().nonnegative().optional(),
+    }).strict());
+    if ('error' in body) return body.error;
+    const {version, target, emailBody, savedAt} = body.data;
+    const result = await service.place(c.req.param('id'), version, target, c.get('operator').id, emailBody, savedAt);
+    return 'error' in result ? c.json(result, 409) : c.json(result);
   });
   routes.delete('/reusable-email-blocks/:id/placements',async c=>{
     const body=await readJson(c,z.object({target:placementTargetSchema}).strict());if('error'in body)return body.error;

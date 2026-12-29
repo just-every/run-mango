@@ -2024,6 +2024,17 @@ review against it before reporting the saved wording. If the words or stamp
 differ, or a reply is missing, [compare the drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
 Never stamp old fields with a newer time and resubmit them.
 
+**Inserting a reusable block.** For a campaign, send
+`target: {kind: 'campaign', id: revision.id}` and
+`savedAt: Date.parse(revision.updatedAt)` from the review you edited
+alongside the block's `version` and your working `emailBody` to
+`POST /api/reusable-email-blocks/:id/place`. An editor body without that
+stamp or with an old one gets 409 `stale_revision`. Omitting the body
+appends to the stored copy. Resolve separate plain text in the full editor
+first. After a missing reply, read the review again and compare the body
+and `revision.reusableBlockIds` (one source ID per linked copy). Check a
+successful answer against its own `savedAt` too. Never retry automatically.
+
 **Partial draft edits.** Without `review=true`, omit `emailBody`, `links`,
 `emailMobile` and `replacePlainText` to edit metadata. Mango still
 canonicalizes older HTML. If the body reads the same, the saved plain

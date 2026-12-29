@@ -1,7 +1,8 @@
 import {graphSchema} from '../flows/graph';
 import type {Platform} from '@/core/shared/platform';
-import {authoredBody,normalizeAuthoredContent} from './authoring-content';
+import {authoredBody,htmlToText,normalizeAuthoredContent} from './authoring-content';
 import {readEmailBlocks,writeEmailBlocks} from './email-blocks';
+import {draftPlacementPositions} from './reusable-block-draft-guard';
 import {blockKey,reusableBlock,replacePlacedBlocks,ReusableBlockError,type PlacementTarget,type ReusableBlock} from './reusable-block-model';
 import {checkReusableSize,readReusableTarget,targetSnapshot,targetSnapshotGuard,targetWrites,type ReusableTarget} from './reusable-block-targets';
 import {copyReusableRevision} from './reusable-block-copy';
@@ -22,18 +23,64 @@ export function reusableBlockService(platform:Platform){
         db.prepare("INSERT INTO lifecycle_audit_entries(id,operation_key,entity_type,entity_id,action,actor_type,actor_id,detail_json,occurred_at,created_at) VALUES(?,?,'reusable-email-block',?,'reusable-block.created','operator',?,'{}',?,?)").bind(crypto.randomUUID(),crypto.randomUUID(),id,actor,now,now)]);
       return entry((await read(id))!);
     },
-    async place(id:string,version:number,target:PlacementTarget,actor:string,body?:string){
-      const source=await read(id);if(!source||source.version!==version)throw new ReusableBlockError('This reusable block changed. Reload the library before placing it.');
-      const value=await readReusableTarget(platform,target);
-      if(target.kind==='campaign'&&value.row.state!=='draft')throw new ReusableBlockError('Approved revisions are immutable. Open a draft before placing a reusable block.');
-      const blocks=readEmailBlocks(authoredBody(body??value.body)),position=blocks.length;
-      blocks.push({id:crypto.randomUUID(),...JSON.parse(source.block_json)});
-      const content=normalizeAuthoredContent({emailBody:writeEmailBlocks(blocks)});await checkReusableSize(platform,value,content);
-      const operation=crypto.randomUUID(),guard=tokenGuard(id,operation),now=Date.now();
-      const writes=[db.prepare(`UPDATE reusable_email_blocks SET edit_token=? WHERE id=? AND version=? AND ${targetSnapshotGuard}`).bind(operation,id,version,JSON.stringify([targetSnapshot(value)])),...targetWrites(platform,value,content,guard,actor,now),
-        db.prepare(`INSERT INTO reusable_email_block_placements(id,block_id,target_kind,target_id,node_id,position,block_json) SELECT ?,?,?,?,?,?,? WHERE ${guard}`).bind(crypto.randomUUID(),id,target.kind,target.id,target.nodeId,position,source.block_json)];
-      const result=await db.batch(writes);if(!result[0].meta.changes)throw new ReusableBlockError('The draft or reusable block changed. Reload before placing it.');
-      return {emailBody:content.emailBody!,target};
+    async place(id: string, version: number, target: PlacementTarget, actor: string, body?: string, savedAt?: number) {
+      const source = await read(id);
+      if (!source || source.version !== version) throw new ReusableBlockError('This reusable block changed. Reload the library before placing it.');
+      const value = await readReusableTarget(platform, target);
+      // Appending to the stored body needs no editor snapshot. A supplied
+      // body must be based on this exact save, even on the same revision ID.
+      const stale = {error: 'stale_revision', detail: 'The saved draft changed. Compare your edits before inserting the block.'};
+      if (target.kind === 'campaign') {
+        if ((body !== undefined || savedAt !== undefined) && (savedAt !== value.stamp || value.row.state !== 'draft')) return stale;
+        if (value.row.state !== 'draft') throw new ReusableBlockError('Approved revisions are immutable. Open a draft before placing a reusable block.');
+      }
+
+      const blocks = readEmailBlocks(authoredBody(body ?? value.body));
+      let position = blocks.length;
+      blocks.push({id: crypto.randomUUID(), ...JSON.parse(source.block_json)});
+      const content = normalizeAuthoredContent({emailBody: writeEmailBlocks(blocks)});
+      const operation = crypto.randomUUID(), guard = tokenGuard(id, operation);
+      const moves: D1PreparedStatement[] = [];
+      if (target.kind === 'campaign') {
+        if (content.emailText !== value.row.email_text && htmlToText(value.body) !== value.row.email_text) {
+          return {error: 'separate_plain_text', detail: 'This draft has separate plain text. Compare it and save the full draft before inserting a block.'};
+        }
+        // Don't validate old HTML against a concurrent writer's new links.
+        // The batch below will refuse a changed revision before any writes.
+        const {results: uses} = await db.prepare(`SELECT p.id,p.position,p.block_json FROM reusable_email_block_placements p
+          JOIN campaign_revisions r ON r.id=p.target_id
+          WHERE p.target_kind='campaign' AND r.id=? AND r.updated_at=? ORDER BY p.position`)
+          .bind(target.id, value.stamp).all<Pick<Use, 'id' | 'position' | 'block_json'>>();
+        const placement = draftPlacementPositions(uses, content.emailBody!, position, source.block_json);
+        position = placement.position;
+        if (placement.moves.length) {
+          // Move out of the unique position range first, including for swaps.
+          const offset = Math.max(position, uses.at(-1)!.position) + 1;
+          const json = JSON.stringify(placement.moves);
+          moves.push(db.prepare(`UPDATE reusable_email_block_placements SET position=position+?
+            WHERE id IN (SELECT json_extract(value,'$.id') FROM json_each(?)) AND ${guard}`).bind(offset, json),
+            db.prepare(`UPDATE reusable_email_block_placements AS p SET position=json_extract(m.value,'$.position')
+              FROM json_each(?) AS m WHERE p.id=json_extract(m.value,'$.id') AND ${guard}`).bind(json));
+        }
+      }
+
+      await checkReusableSize(platform, value, content);
+      const now = Date.now();
+      const result = await db.batch([
+        db.prepare(`UPDATE reusable_email_blocks SET edit_token=? WHERE id=? AND version=? AND ${targetSnapshotGuard}`)
+          .bind(operation, id, version, JSON.stringify([targetSnapshot(value)])),
+        ...targetWrites(platform, value, content, guard, actor, now),
+        ...moves,
+        db.prepare(`INSERT INTO reusable_email_block_placements(id,block_id,target_kind,target_id,node_id,position,block_json)
+          SELECT ?,?,?,?,?,?,? WHERE ${guard}`).bind(crypto.randomUUID(), id, target.kind, target.id, target.nodeId, position, source.block_json),
+      ]);
+      if (!result[0].meta.changes) {
+        if (target.kind === 'campaign' && savedAt !== undefined) return stale;
+        throw new ReusableBlockError('The draft or reusable block changed. Reload before placing it.');
+      }
+      // Match targetWrites' MAX(updated_at+1, ?) without a later, racy read.
+      return {emailBody: content.emailBody!, target,
+        ...(target.kind === 'campaign' ? {savedAt: Math.max(Number(value.stamp) + 1, now)} : {})};
     },
     async detach(id:string,target:PlacementTarget,actor:string){
       if(target.kind==='campaign'){
