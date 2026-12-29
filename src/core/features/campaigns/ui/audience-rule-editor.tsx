@@ -8,7 +8,7 @@ import { requestJson } from '@/core/app/client/lib/api';
 import type { InclusionRule, ExclusionRule } from '@/core/features/lifecycle/rules';
 export type AudienceRuleDraft = {messageCategory?:string;senderName?:string;inclusionRuleJson:string;exclusionRulesJson:string;steps:{channel:'email'|'sms'}[]};
 
-export function AudienceRuleEditor<T extends AudienceRuleDraft>({draft,onChange,campaignId}: {draft:T;onChange:(draft:T)=>void;campaignId?:string}) {
+export function AudienceRuleEditor<T extends AudienceRuleDraft>({draft,onChange,campaignId,rechecking}: {draft:T;onChange:(draft:T)=>void;campaignId?:string;rechecking?:boolean}) {
   const rules = parseEditableRules(draft.inclusionRuleJson,draft.exclusionRulesJson);
   const channels = [...new Set(draft.steps.map(step=>step.channel))];
   const stepCounts = {email:draft.steps.filter(step=>step.channel==='email').length,sms:draft.steps.filter(step=>step.channel==='sms').length};
@@ -17,10 +17,11 @@ export function AudienceRuleEditor<T extends AudienceRuleDraft>({draft,onChange,
   const [live,setLive] = useState<{key:string;status:string;candidateCount:number|null;eligibleCount:number|null;excludedCount?:number|null;detail?:string;channelCounts?:{channel:'email'|'sms';stepCount:number;eligibleContactCount:number;recipientStepCount:number}[]|null;exclusions?:{reason:string;count:number}[]}>();
   useEffect(()=>{
     let active=true;
+    if (rechecking) {setLive(undefined);return;}
     if (!channels.length) {setLive({key,status:'unavailable',candidateCount:null,eligibleCount:null,detail:'Add a channel step to review its audience.'});return;}
     const timer=setTimeout(()=>{void requestJson<Omit<NonNullable<typeof live>,'key'>>('/api/campaign-authoring/audience',{method:'POST',body:key}).then(result=>{if(active)setLive(result.status<300?{...result.data,key}:{key,status:'unavailable',candidateCount:null,eligibleCount:null,detail:'Audience could not be checked. Try again after saving.'});}).catch(()=>{if(active)setLive({key,status:'unavailable',candidateCount:null,eligibleCount:null,detail:'Audience could not be checked. Try again after saving.'});});},200);
     return ()=>{active=false;clearTimeout(timer);};
-  },[key]);
+  },[key,rechecking]);
   const changeRules = (inclusion:InclusionRule,exclusions:ExclusionRule[])=>onChange({...draft,inclusionRuleJson:JSON.stringify(inclusion),exclusionRulesJson:JSON.stringify(exclusions)});
   return <fieldset className="composition-fieldset"><legend>Who should receive this?</legend>
     <p className="muted-copy">Consent, suppression and frequency protections always apply. These controls change the actual audience.</p>

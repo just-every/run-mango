@@ -76,7 +76,8 @@ function CampaignReview({id}: {id: string}) {
     });
     return () => cancelAnimationFrame(frame);
   }, [focusRefusal, notice]);
-  const [noticeKind, setNoticeKind] = useState<'saved'|'success'|'error'>('error');
+  const [noticeKind, setNoticeKind] = useState<'saved'|'success'|'error'|'oversize'>('error');
+  const errorNotice = noticeKind === 'error' || noticeKind === 'oversize';
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [validationRequest, setValidationRequest] = useState(0);
   const [testErrors, setTestErrors] = useState<FieldErrors>({});
@@ -142,6 +143,16 @@ function CampaignReview({id}: {id: string}) {
   const blockingFindings = findings.filter(check => check.blocking);
   const approvalBlocked = needsCanonicalRead || Boolean(data.approvalRestriction) || blockingFindings.length > 0;
   const sourceBlocked = blockingFindings.some(check => check.kind === 'audience.source-freshness');
+
+  const clearDraftNotice = () => {
+    // A size refusal describes the submitted copy. Keep the recovery guard
+    // when the operator edits or discards that copy, but retire its byte counts.
+    if (noticeKind === 'oversize') {
+      setFieldErrors({});
+      setNoticeKind('error');
+    }
+    setNotice(undefined);
+  };
 
   const recipientLocal = data.steps.some(step => step.scheduleMode === 'recipient-local');
   const recheck = async (confirm = false) => {
@@ -316,6 +327,7 @@ function CampaignReview({id}: {id: string}) {
       if (reply.detail && ['catalog_unavailable', 'sponsor_link_conflict', 'sponsorship_tracking_required', 'sponsorship_email_required'].includes(reply.error)) {
         setNotice(reply.detail);
       } else if (reply.error === 'email_too_large') {
+        setNoticeKind('oversize');
         setNotice(reply.detail ?? 'Email is too large. Your changes are still here.');
       } else {
         setNotice('Draft was not saved. Your changes are still here.');
@@ -450,8 +462,8 @@ function CampaignReview({id}: {id: string}) {
         </li>)}</ul>
       </details> : null}
       {editable && blockingFindings.length ? <p id="approval-blocked-reason" className="notice-note" role="status">Approval blocked: {approvalFindingDescription(blockingFindings[0])}{blockingFindings.length > 1 ? ` Review all ${blockingFindings.length} blocking checks below.` : ''}</p> : null}
-      {dirty && !comparing ? <div className="unsaved-notice" role="status"><span>Unsaved changes. Save before approving.</span><button type="button" className="text-link" disabled={Boolean(busy)} onClick={() => {setEdits(undefined); setNotice(undefined);}}>Discard changes</button></div> : null}
-      {notice ? <p ref={noticeRef} tabIndex={-1} className={noticeKind === 'error' ? 'inline-error' : 'action-notice'} role={noticeKind === 'error' ? 'alert' : 'status'}>{notice}</p> : null}
+      {dirty && !comparing ? <div className="unsaved-notice" role="status"><span>Unsaved changes. Save before approving.</span><button type="button" className="text-link" disabled={Boolean(busy)} onClick={() => {setEdits(undefined); clearDraftNotice();}}>Discard changes</button></div> : null}
+      {notice ? <p ref={noticeRef} tabIndex={-1} className={errorNotice ? 'inline-error' : 'action-notice'} role={errorNotice ? 'alert' : 'status'}>{notice}</p> : null}
       {replacement !== undefined ? <ReplacePlainText previous={revision.emailText} next={replacement}
         onCancel={() => setReplacement(undefined)} onConfirm={() => void save(true)} /> : null}
       {saveProblem ? <SavedDraftCheck problem={saveProblem} previous={revision} working={draft}
@@ -473,10 +485,11 @@ function CampaignReview({id}: {id: string}) {
       <div className="review-layout">
         {editable
           ? <CampaignCompositionEditor campaignId={id} draft={draft} savedEmailBody={revision.emailBody} hasSponsorship={revision.hasSponsorship} mediaOrigin={data.mediaOrigin} busy={Boolean(busy)} checkBeforeSaving={checkBeforeSaving}
+              rechecking={busy === 'reload'}
               onChange={next => {
                 setReplacement(undefined);
                 setEdits(!needsCanonicalRead && JSON.stringify(next) === savedComposition ? undefined : {base, draft: next});
-                if (noticeKind === 'saved') setNotice(undefined);
+                if (noticeKind === 'saved' || noticeKind === 'oversize') clearDraftNotice();
               }}
               serverErrors={fieldErrors} validationRequest={validationRequest} onSave={() => void save()} />
           : <RevisionPreviews revision={revision} links={data.links} mediaOrigin={data.mediaOrigin} smsPreview={data.smsPreview} />}

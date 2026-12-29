@@ -69,6 +69,7 @@ export async function audienceSizeJourney(page:Page,info:TestInfo){
       await page.getByRole('button',{name:'Discard changes',exact:true}).click();
       expect(await (await restoredMeter).json()).toMatchObject({htmlBytes:measured.htmlBytes,exceedsLimit:false});
       await expect(page.getByRole('textbox',{name:'Email body',exact:true})).toHaveValue(authoredBody(before.emailBody));
+      await expect(page.getByRole('alert').filter({hasText:`${retained.size.htmlBytes} bytes`})).toHaveCount(0);
 
     }
     expect(errors).toEqual([]);

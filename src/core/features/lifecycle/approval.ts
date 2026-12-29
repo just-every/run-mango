@@ -26,7 +26,7 @@ export function createApprovalService(runtime: LifecycleRuntime, repository: Lif
       const snapshot = await repository.readRevisionSnapshot(input.campaignId, input.revisionId);
       if (!snapshot) return {kind: 'not_found' as const};
       if (snapshot.revision.state !== 'draft' || input.savedAt !== undefined && snapshot.revision.updatedAt.getTime() !== input.savedAt) return {kind: 'conflict' as const};
-      const {candidates, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now);
+      const {candidates, scheduleChecks, checkResult, audience, exclusionCounts, personalisationUsage} = await evaluateApproval(runtime, repository, snapshot, now, 'preview');
       const incumbentHeldCount=await incumbentReliance(runtime.platform.database.$client,candidates,now);
       const channelCounts = personalisationUsage.map(usage => ({...usage, recipientStepCount: snapshot.steps.filter(step => step.channel === usage.channel).length * candidates.filter(candidate => candidate.channels[usage.channel]).length}));
       const exclusions = [...exclusionCounts].map(([reason, count]) => ({reason, count}));

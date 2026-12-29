@@ -10,7 +10,7 @@ import { prepareApprovalChecks } from './checks-preparation';
 import type { LifecycleRepository } from './repository';
 import type { LifecycleRuntime, CampaignRevisionSnapshot } from './types';
 
-export async function evaluateApproval(runtime: LifecycleRuntime, repository: LifecycleRepository, snapshot: CampaignRevisionSnapshot, now: Date) {
+export async function evaluateApproval(runtime: LifecycleRuntime, repository: LifecycleRepository, snapshot: CampaignRevisionSnapshot, now: Date, purpose: 'preview' | 'approval' = 'approval') {
       const [audienceResult, preparation] = await Promise.allSettled([
         evaluateAudience(runtime,repository,{...snapshot.revision,channels:snapshot.steps.map(step=>step.channel),recipientLocal:snapshot.steps.some(step=>step.scheduleMode === 'recipient-local')},now),
         prepareApprovalChecks(snapshot, runtime.platform),
@@ -20,7 +20,10 @@ export async function evaluateApproval(runtime: LifecycleRuntime, repository: Li
       if (preparation.status === 'rejected') throw preparation.reason;
       snapshot.revision.sourceTypesJson = JSON.stringify(parsedRules.ok ? parsedRules.sourceTypes : []);
       const {checks: scheduleChecks, schedule} = planRecipientLocalSteps(audience.status === 'ok' ? snapshot.steps : [], candidates, now);
-      const checkResult = await runApprovalChecks({ snapshot, candidates, recipientLocalSchedule: schedule, platform: runtime.platform, repository, now, prepared: preparation.value });
+      const checkResult = await runApprovalChecks({
+        snapshot, candidates, recipientLocalSchedule: schedule, platform: runtime.platform, repository, now, prepared: preparation.value,
+        sizeForSave: purpose === 'preview' || audience.status !== 'ok' || blockingEligibility.size > 0,
+      });
       checkResult.checks.push(...scheduleChecks);
       // Sender-only reapproval preserves the original experiment and frozen audience.
       if (snapshot.revision.state === 'draft' && snapshot.revision.subjectTest) {

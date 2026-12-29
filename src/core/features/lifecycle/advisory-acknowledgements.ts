@@ -29,8 +29,13 @@ async function currentFindings(database: Database, snapshot: NonNullable<Awaited
   const findings=[emailSubjectAdvisory(revision.emailSubject),...emailContentAdvisories(revision)];
   if(includeSize){
     const {resolveAudience,...measurement}=sizeOptions;
-    const audienceContactIds=resolveAudience?await resolveAudience(revision):measurement.audienceContactIds;
-    const current=resolveAudience&&audienceContactIds===undefined?{...revision,inclusionRuleJson:undefined}:revision;
+    // Revalidate the same bound that produced the finding. A draft can include
+    // selected contacts who are not currently eligible for email.
+    const eligible = row.state === 'draft' ? undefined : resolveAudience;
+    const audienceContactIds = eligible ? await eligible(revision) : measurement.audienceContactIds;
+    const current = eligible && audienceContactIds === undefined
+      ? {...revision, inclusionRuleJson: undefined}
+      : {...revision, campaignId: String(row.campaign_id)};
     findings.push(emailSizeAdvisory(await savedEmailSize(database,current,{...measurement,audienceContactIds},false)));
   }
   return findings.filter((finding):finding is NonNullable<typeof finding>=>Boolean(finding));

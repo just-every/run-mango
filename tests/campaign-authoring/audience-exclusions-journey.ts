@@ -3,6 +3,7 @@ import {authoringRuntime} from './browser-runtime.mjs';
 import {localSessionCookieName} from '../support/local-session';
 import {openPage,reloadPage} from '../support/navigation';
 import {saveFullDraft} from '../support/save-full-draft';
+import {emailByteLimit} from '../../src/core/features/campaigns/email-size';
 
 /** Native contacts and recorded orders drive the operator's live draft counts. */
 export async function audienceExclusionsJourney(page:Page,info:TestInfo) {
@@ -167,5 +168,71 @@ export async function audienceExclusionsJourney(page:Page,info:TestInfo) {
     // A stale order cannot prove that the only possible reader is excluded.
     expect(await measure(90,()=>field('Include 1 value').fill('synthetic-mango-201'))).toEqual(selected);
     expect((await read()).revision).toEqual(stored);
+
+    // A current order rules this reader out. If the order goes stale, Save
+    // must allow for the name again, even with no keystroke in the editor.
+    await page.setViewportSize({width:390,height:844});
+    await control('/_authoring/exclusion-source');
+    await page.getByRole('button',{name:'HTML mode',exact:true}).click();
+    const padding=emailByteLimit-fallback.htmlBytes-Buffer.byteLength('<p>.</p>');
+    const letter=(length:number)=>greeting+'<p>'+''.padEnd(length,'Garden tasks. ')+'.</p>';
+    const fitting=await measure(90,()=>field('Email body').fill(letter(padding)));
+    expect(fitting.htmlBytes).toBe(emailByteLimit);
+    await saveFullDraft(page,revisionId);
+    const original=(await read()).revision;
+    const refresh=async(name:string)=>{
+      const [response]=await Promise.all([
+        page.waitForResponse(r=>r.url()===runtime.url+'/api/campaigns/'+campaignId+'/checks'&&r.request().method()==='POST'),
+        page.getByRole('button',{name,exact:true}).click(),
+      ]);
+      expect(response.status()).toBe(200);
+      const saved=await read();
+      const size=saved.checks.find((check:any)=>check.kind==='message.email-size');
+      expect((await response.json()).checks).toContainEqual(expect.objectContaining({kind:size.kind,detail:size.detail,blocking:size.blocking}));
+      return size;
+    };
+    await control('/_authoring/exclusion-source-stale');
+    const over=await refresh('Refresh audience and checks');
+    expect(over.blocking).toBe(true);
+    expect(over.detail).toContain(`${fitting.htmlBytes+growth} bytes`);
+    expect(over.detail).toContain(`${fitting.textBytes+growth} bytes`);
+    await expect(estimate).toContainText('Counts unavailable.');
+    await expect(meter).toContainText(`${fitting.htmlBytes+growth} bytes`);
+    await expect(meter).toContainText(`${fitting.textBytes+growth} bytes`);
+    await expect(page.getByRole('button',{name:'Approve & schedule',exact:true})).toBeDisabled();
+    const [refusal]=await Promise.all([
+      page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url()===runtime.url+'/api/campaign-revisions/'+revisionId+'?review=true'),
+      page.getByRole('button',{name:'Save full draft',exact:true}).click(),
+    ]);
+    expect(refusal.status()).toBe(400);
+    expect(await refusal.json()).toMatchObject({error:'email_too_large',size:{htmlBytes:fitting.htmlBytes+growth,textBytes:fitting.textBytes+growth}});
+    expect((await read()).revision).toEqual(original);
+    await expect(field('Email body')).toHaveValue(letter(padding));
+    await field('Email body').fill(letter(padding-growth));
+    await expect(meter).toContainText(`${fitting.htmlBytes} bytes`);
+    await expect(meter).toContainText(`${fitting.textBytes} bytes`);
+    await expect(page.getByRole('alert').filter({hasText:`${fitting.htmlBytes+growth} bytes`})).toHaveCount(0);
+    await saveFullDraft(page,revisionId);
+    const corrected=(await read()).revision;
+    await reloadPage(page);
+    await expect(meter).toContainText(`${fitting.htmlBytes} bytes`);
+    await control('/_authoring/exclusion-source');
+    const within=await refresh('Recheck sources');
+    expect(within.blocking).toBe(false);
+    expect(within.detail).toContain(`${fitting.htmlBytes-growth} bytes`);
+    await expect(estimate).toContainText('1 candidate · 0 eligible contacts · 1 excluded contact');
+    await expect(meter).toContainText(`${fitting.htmlBytes-growth} bytes`);
+    await expect(meter).toContainText(`${fitting.textBytes-growth} bytes`);
+    expect((await read()).revision).toEqual(corrected);
+
+    // A matching unsubscribed contact still counts for Save, never for delivery.
+    await field('Include 1 value').fill('synthetic-mango-204');
+    await expect(meter).toContainText(`${fitting.textBytes} bytes`);
+    await saveFullDraft(page,revisionId);
+    const unsubscribed=await read();
+    expect(unsubscribed.audience.eligibleCount).toBe(0);
+    expect(unsubscribed.checks.find((check:any)=>check.kind==='message.email-size').detail).toContain(`${fitting.textBytes} bytes`);
+    expect(unsubscribed.checks.find((check:any)=>check.kind==='message.email-size-advisory').findingIdentity).toBeTruthy();
+    await noAuthority();
   } finally {await runtime.close();}
 }

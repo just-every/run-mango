@@ -158,6 +158,7 @@ export async function runApprovalChecks(input: {
   platform: LifecyclePlatform;
   repository: LifecycleRepository;
   now: Date;
+  sizeForSave?: boolean;
   prepared?: Awaited<ReturnType<typeof prepareApprovalChecks>>;
 }) {
   const { snapshot, platform, now } = input;
@@ -207,15 +208,23 @@ export async function runApprovalChecks(input: {
     blockedHosts: blockedLinkHosts(blockedDestinations)});
   const configured = platform.config.mailSender;
   if (selected.has('email')) {
-    let measured:EmailSize|undefined;
-    try{
-    const size=measured=await savedEmailSize(platform.database,snapshot.revision,{publicBaseUrl:platform.config.publicBaseUrl.toString(),openTrackingEnabled:true,
-      includePreferenceLink:snapshot.revision.state==='draft'||snapshot.revision.preferenceLinkEnabled,
-      audienceContactIds:input.candidates.filter(candidate=>candidate.channels.email).map(candidate=>candidate.contactId)},false);
-    checks.push(check('message.email-size',!size.exceedsLimit,formatEmailSize(size)));
-    const sizeAdvisory=emailSizeAdvisory(size);
-    if(sizeAdvisory)checks.push(sizeAdvisory);
-    }catch(error){if(error instanceof CatalogUnavailable)checks.push(check('message.catalog',false,error.message));else throw error;}
+    let measured: EmailSize | undefined;
+    try {
+      // Save bounds the whole selection and falls back to all names when sources
+      // are unavailable. Only approval can narrow it to eligible email readers.
+      measured = await savedEmailSize(platform.database, snapshot.revision, {
+        publicBaseUrl: platform.config.publicBaseUrl.toString(), openTrackingEnabled: true,
+        includePreferenceLink: snapshot.revision.state === 'draft' || snapshot.revision.preferenceLinkEnabled,
+        audienceContactIds: input.sizeForSave ? undefined
+          : input.candidates.filter(candidate => candidate.channels.email).map(candidate => candidate.contactId),
+      }, false);
+      checks.push(check('message.email-size', !measured.exceedsLimit, formatEmailSize(measured)));
+      const sizeAdvisory = emailSizeAdvisory(measured);
+      if (sizeAdvisory) checks.push(sizeAdvisory);
+    } catch (error) {
+      if (!(error instanceof CatalogUnavailable)) throw error;
+      checks.push(check('message.catalog', false, error.message));
+    }
     const inspection = mailInspection!;
     checks.push(...adapterChecks('email', mailCapabilities, requiredWindow('email')));
     // The shortest window decides. A letter approved after its send time has only what is left of it.

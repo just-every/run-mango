@@ -19,7 +19,15 @@ function hasTotals(value: SizeReply | null): value is Totals {
     && exceedsLimit === (htmlBytes > limitBytes || textBytes > limitBytes);
 }
 
-export function EmailSizeMeter({draft,campaignId}:{draft:DraftComposition;campaignId?:string}) {
+function describeSize({htmlBytes, textBytes, limitBytes, exceedsLimit}: Totals) {
+  const parts = `Email size: up to ${(htmlBytes / 1024).toFixed(1)} KB HTML (${htmlBytes} bytes) · ${(textBytes / 1024).toFixed(1)} KB plain text (${textBytes} bytes).`;
+  const limit = `${(limitBytes / 1024).toFixed(0)} KB`;
+  if (!exceedsLimit) return `${parts} Both parts fit the ${limit} limit.`;
+  const excess = Math.max(htmlBytes, textBytes) - limitBytes;
+  return `${parts} Limit ${limit} per part. Reduce the email by at least ${excess} ${excess === 1 ? 'byte' : 'bytes'} before saving.`;
+}
+
+export function EmailSizeMeter({draft, campaignId, busy}: {draft: DraftComposition; campaignId?: string; busy: boolean}) {
   const [reading, setReading] = useState<{input: string; report?: Totals; error?: string}>();
   const demoOrigin = useDemoOrigin();
   const {name, emailSubject, emailBody, preheader, physicalAddress, trackingEnabled, inclusionRuleJson, exclusionRulesJson, links} = draft;
@@ -28,8 +36,10 @@ export function EmailSizeMeter({draft,campaignId}:{draft:DraftComposition;campai
     ? JSON.stringify({campaignId, name, emailSubject, emailBody, preheader, physicalAddress, trackingEnabled, inclusionRuleJson, exclusionRulesJson, links})
     : undefined;
   useEffect(() => {
+    // A save or source recheck can change the bound without changing any field.
+    // Retire the old request while the editor is busy and measure again afterwards.
     setReading(undefined);
-    if (!input) return;
+    if (!input || busy) return;
     let current = true;
     const timer = setTimeout(async () => {
       try {
@@ -46,12 +56,11 @@ export function EmailSizeMeter({draft,campaignId}:{draft:DraftComposition;campai
       }
     }, 400);
     return () => { current = false; clearTimeout(timer); };
-  }, [input]);
-  const result = reading?.input === input ? reading : undefined;
+  }, [input, busy]);
+  const result = !busy && reading?.input === input ? reading : undefined;
   const report = result?.report;
   return <p className={report?.exceedsLimit?'inline-error':'muted-copy'} role="status" aria-label="Email sent size" aria-busy={!!input && !result}>
-    {!input ? 'Complete each saved link to measure the email.' : report
-      ? `Email size: ${(report.htmlBytes/1024).toFixed(1)} KB HTML (${report.htmlBytes} bytes) · ${(report.textBytes/1024).toFixed(1)} KB plain text (${report.textBytes} bytes) · limit ${(report.limitBytes/1024).toFixed(0)} KB each. ${report.exceedsLimit?'Reduce the email before saving.':''}`
+    {!input ? 'Complete each saved link to measure the email.' : report ? describeSize(report)
       : result?.error ?? 'Measuring email size…'}
   </p>;
 }
