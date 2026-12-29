@@ -1080,7 +1080,7 @@
       "executable": false
     },
     "docs/approval-and-sending.md": {
-      "sha256": "0e334509779bcb017769a340b5d89f1fd938244a8cbd18fa17803ac74740b060",
+      "sha256": "985aac243318a4805186c0a052cdd8e24baa15ed0c4e106798ec6bcd5e1f7915",
       "executable": false
     },
     "docs/backup-and-export.md": {
@@ -1164,7 +1164,7 @@
       "executable": false
     },
     "docs/team-and-settings.md": {
-      "sha256": "cfc3f90a089d0a9b6fd4937817d805eaecb4088323cc4d8b1e33f9d83e9f6175",
+      "sha256": "60e314022919862bf962a9cc36b085c84e8816223a44ad0ec0213006fcb803e1",
       "executable": false
     },
     "drizzle.config.ts": {
@@ -3356,7 +3356,7 @@
       "executable": false
     },
     "src/core/app/client/styles/tables.css": {
-      "sha256": "2b7bde981987877f783ebf7346755f9846ea741f7d031fa873550965c7f2779d",
+      "sha256": "a4a5fb8bbfa60e10c977c3dc12c43e3283378b9e17640046d13af5c28a1b5a33",
       "executable": false
     },
     "src/core/app/client/ui/disclosure.tsx": {
@@ -4780,11 +4780,11 @@
       "executable": false
     },
     "src/core/features/auth/ui/activity-page.tsx": {
-      "sha256": "402591941a546dfe5c6c8e398c5bb502dcda57151b45035dbbe8834af1331e6b",
+      "sha256": "75c8849b541b37530dcee751cfd6a6785b1269922ab45aafaf7c4c5eca1d7178",
       "executable": false
     },
     "src/core/features/auth/ui/activity-wording.ts": {
-      "sha256": "39e1c4ba241b8a160babc1d78e4281f88a672305a4900daf53c83d7216eb88f0",
+      "sha256": "4b945382ee4295797a15a46aa9e385366addb83de82da41a3599be0f135254d6",
       "executable": false
     },
     "src/core/features/auth/ui/approval-inbox.tsx": {
@@ -11168,7 +11168,7 @@
       "executable": false
     },
     "tests/campaign-results/agent-company-mail.ts": {
-      "sha256": "cd4143f53b85b458247a72312ff8a125f2a0454c3986c77d57bb3777f856382e",
+      "sha256": "7ce765911a155848e12d06d692ed8dc102cc62c7eee438e3aff3b0d4e22fcc17",
       "executable": false
     },
     "tests/campaign-results/agent-comparison.journeys.ts": {
@@ -11544,7 +11544,7 @@
       "executable": false
     },
     "tests/campaign-results/welcome-limits.journeys.ts": {
-      "sha256": "68534ea34b2425ace09f9ba07f926d7be5a33ae04a137a4280f15a9aa1939a01",
+      "sha256": "bb4e1154a0b12767cc70b382a7c3a18e79c613d76da957f1f4653b49de28d948",
       "executable": false
     },
     "tests/campaign-results/welcome-policy.journeys.ts": {

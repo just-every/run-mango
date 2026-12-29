@@ -26,9 +26,12 @@
 
 @media (max-width: 680px) {
   .responsive-table { min-width: 38rem; }
+  .activity-page .responsive-table :is(th, td) { min-width: 4rem; padding-right: var(--sp-2); }
+  .activity-page .responsive-table :is(th, td):last-child { padding-right: 0; }
   .kv-list > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 
 /* OPER-007 activity log: filters in a wrapping grid; detail never widens the page. */
 .activity-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--sp-4); align-items: end; }
 .activity-filters .detail-actions { grid-column: 1 / -1; }
+.activity-page .responsive-table { min-width: 0; overflow-wrap: anywhere; }

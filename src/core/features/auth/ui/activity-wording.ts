@@ -13,7 +13,7 @@ const known: Record<string, string> = {
   'campaign.approval-requested': 'Asked for approval',
   approved: 'Approved a campaign',
   'later-send-by-allowed': 'Allowed a later send-by time',
-  'send-by-notice': 'Told staff that a letter cannot reach everybody in time',
+  'send-by-notice': 'Staff email about a letter’s deadline',
   cancelled: 'Cancelled a campaign',
   'test-send': 'Sent a test',
   'consent.entered': 'Recorded permission by hand',
@@ -42,6 +42,18 @@ export function activityWords(action: string, actorType?: string) {
   // An agent only schedules. Whose yes it carried stands beside it.
   const text = action === 'approved' && actorType === 'agent' ? 'Scheduled a campaign' : known[action] ?? action.replace(/[._-]+/g, ' ').trim();
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The notice is recorded before the handoff. Even an acceptance receipt cannot confirm delivery. */
+export function sendByNotice(detail: unknown) {
+  const state = detail && typeof detail === 'object' && 'state' in detail ? detail.state : undefined;
+  switch (state) {
+    case 'pending': return {state, text: 'Waiting to send.'};
+    case 'accepted': return {state, text: 'The mail service accepted it. Delivery is unconfirmed.'};
+    case 'rejected': return {state, text: 'The mail service rejected it.'};
+    // Both a lost reply (uncertain) and an unfinished handoff (handoff-unknown) lack a definite answer.
+    default: return {state: 'unknown', text: 'Mango can’t tell if the mail service accepted it.'};
+  }
 }
 
 const refusals: Record<string, string> = {denied: 'Refused', rate_limited: 'Slowed down', error: 'Failed'};

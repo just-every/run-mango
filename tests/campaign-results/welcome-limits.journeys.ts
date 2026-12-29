@@ -7,10 +7,10 @@ import { competingJobs, letterBetween, newsletterFirst } from './welcome-frequen
 import { ownerTurnsMailOn, standstillIsHeard } from './agent-company-mail'
 import { missingOnNewInstallation, nextDayCustomerYes } from './customer-flows'
 
-test('[FLOW-008] native drafts stay inert and spending needs an explicit owner decision',async ()=>{
+test('[FLOW-008] native drafts stay inert and spending needs an explicit owner decision',async ({page})=>{
   await test.step('a new installation hears what is missing',missingOnNewInstallation)
   await test.step('mail through the company waits for the owner, who is asked once',ownerTurnsMailOn)
-  await test.step('a letter that cannot reach everybody in time is heard of in time',standstillIsHeard)
+  await test.step('a letter that cannot reach everybody in time is heard of in time',()=>standstillIsHeard(page))
   await test.step('a customer flow is approved the next day',nextDayCustomerYes)
   await newsletter([],async site=>{
     const {starters} = await site.api('/api/flow-drafts/starters')

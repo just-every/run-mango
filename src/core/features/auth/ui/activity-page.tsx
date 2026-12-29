@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, getJson } from '@/core/app/client/lib/api';
 import { LoadState } from '@/core/app/client/ui/layout';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
-import { activityDetail, activityWords } from './activity-wording';
+import { activityDetail, activityWords, sendByNotice } from './activity-wording';
 
 type Entry = {id: string; operatorId: string; operatorName: string | null; actorType: string; action: string; objectType: string; objectId: string; detail: unknown; occurredAt: number};
 type Page = {entries: Entry[]; nextCursor: string | null};
@@ -21,6 +21,15 @@ function actor(entry: Entry) {
   if (entry.actorType === 'integration') return entry.operatorName ? `${entry.operatorName} (integration)` : 'An integration';
   const agent = (entry.detail as {agent?: unknown} | null)?.agent;
   return entry.actorType === 'system' ? 'Mango' : typeof agent === 'string' && agent ? `${agent} (agent)` : 'An agent';
+}
+
+function entryDetail(entry: Entry) {
+  if (entry.action === 'send-by-notice') {
+    const notice = sendByNotice(entry.detail);
+    return <small><data value={notice.state}>{notice.text}</data></small>;
+  }
+  const text = activityDetail(entry.detail);
+  return text ? <small>{text}</small> : null;
 }
 
 /** OPER-007: Owner and Admin read, filter and export every recorded action. */
@@ -65,7 +74,7 @@ export function ActivityPage() {
           <tbody>{entries.map(entry => <tr key={entry.id}>
             <td data-label="When"><time dateTime={new Date(entry.occurredAt).toISOString()}>{formatDate(entry.occurredAt)}</time></td>
             <td data-label="Who">{actor(entry)}</td>
-            <td data-label="What">{activityWords(entry.action, entry.actorType)}{activityDetail(entry.detail) ? <small>{activityDetail(entry.detail)}</small> : null}</td>
+            <td data-label="What">{activityWords(entry.action, entry.actorType)}{entryDetail(entry)}</td>
           </tr>)}</tbody>
         </table>
       </div> : <p className="muted-copy">{loading ? 'Loading activity…' : Object.values(applied).some(Boolean) ? 'No activity matches these filters.' : 'Nothing has been done yet.'}</p>}

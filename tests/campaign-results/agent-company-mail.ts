@@ -1,11 +1,14 @@
 import { setTimeout as wait } from 'node:timers/promises'
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import { parseCsv } from '../../src/core/features/audience/csv'
 import { providerEdge } from '../go-live/edge'
 import { eventSigner } from '../go-live/sendgrid-events'
 import { sender } from '../go-live/harness'
 import { consentEvidence } from '../move-in/support'
+import { openPage } from '../support/navigation'
 import { agentInstallation } from './agent-installation.mjs'
 import { commit, error, fresh, schedule, sendScope, sendTime } from './agent-newsletter'
+import { ownerBrowser } from './welcome'
 
 const place = 'Business > Settings > Domain, "Mail to customers and prospects"'
 
@@ -107,7 +110,7 @@ export async function ownerTurnsMailOn() {
 
 /** The minute job stands still while a letter leaves. Owner and agent hear in time who would miss it, and after the old
  * send-by time only copies with a new yes leave, once each. */
-export async function standstillIsHeard() {
+export async function standstillIsHeard(activity: Page) {
   const edge = await providerEdge({ companyMail: true }), relay = edge.company!, minute = 60000
   relay.outside = 'on'
   let site
@@ -179,7 +182,9 @@ export async function standstillIsHeard() {
     const { late: [missed] } = await page(first.campaign_id)
     expect(missed).toMatchObject({ waiting: 6, wouldMiss: 2, later: { at: still_open.send_by_too_early.feasible_send_by } })
     expect(await site.api('/api/campaigns')).toMatchObject({ late: [missed], scheduler: { state: 'overdue' } })
-    // The job runs again: the owner hears it by email, once.
+    // The relay takes the staff notice but its answer is lost. The next tick must not send it again.
+    const { operator } = await site.api('/api/operator')
+    relay.lose.set(operator.email, 1)
     await tick(); await tick()
     expect(notices()).toEqual([expect.stringMatching(/^Quinces: 2 of 6 waiting copies cannot leave[\s\S]*allow a later one[\s\S]*\/scheduled$/)])
     expect((await site.call(schedule, { ...still_open.send_by_too_early.ask_for_more_time, ...fresh() }, sendScope)).result.resultType).toBe('input_required')
@@ -251,6 +256,30 @@ export async function standstillIsHeard() {
     expect(recovered.result.structuredContent).toMatchObject({ copies: 5, send_by: short.feasible_send_by })
     const { entries } = await site.api('/api/activity?action=later-send-by-allowed')
     expect(entries.map(entry => [entry.actorType, entry.detail.copies])).toEqual([['operator', 3], ['agent', 5]])
+
+    // After restart the second notice has an acceptance receipt and the first still has no answer.
+    const expected = [[second.revision_id, 'accepted'], [first.revision_id, 'uncertain']]
+    const log = await site.api('/api/activity?action=send-by-notice')
+    expect(log.entries.map(entry => [entry.objectId, entry.detail.state])).toEqual(expected)
+    await ownerBrowser(activity, site)
+    await openPage(activity, site.origin + '/app/settings/activity')
+    const rows = activity.locator('tbody tr'), states = rows.locator('data:visible')
+    await expect(states).toHaveCount(2)
+    const descriptions = await states.allInnerTexts()
+    expect(descriptions.every(text => text.trim().length > 0)).toBe(true)
+    expect(new Set(descriptions).size).toBe(2)
+    await activity.getByLabel('Action', { exact: true }).fill('send-by-notice')
+    await activity.getByRole('button', { name: 'Apply filters' }).click()
+    await expect(rows).toHaveCount(2)
+    await expect(states.first()).toHaveAttribute('value', 'accepted')
+    await expect(states.last()).toHaveAttribute('value', 'unknown')
+    await expect(states).toHaveText(descriptions)
+    expect((await rows.allInnerTexts()).some(text => text.includes(operator.email) || text.includes(operator.id))).toBe(false)
+    const csv = await site.read(await activity.locator('a[download]').getAttribute('href'))
+    expect(csv.status).toBe(200)
+    expect(parseCsv(await csv.text()).map(row => [row.object, JSON.parse(row.detail).state])).toEqual(expected)
+    await activity.close()
+    expect(relay.calls.filter(call => call.body.messageKey?.startsWith('send-by-notice:')).length).toBe(2)
 
     // The mail service takes letters and its answers get lost. After the second in a row the others wait, so they still get theirs.
     await site.advance(2 * 86400000)
