@@ -1,6 +1,6 @@
 import { compareReceipts, receiptInsert, receiptQuery, type AgentSave } from './draft-receipt';
 import { draftStepSettings } from './reuse-schema';
-import {assertReusableDraft} from './reusable-block-draft-guard';
+import { draftPlacementPositions, draftPlacementWrites } from './reusable-block-draft-guard';
 import { ulid } from '@/core/shared/ids';
 import { savedEmailSize } from './saved-email-size';
 import type { EmailSizeOptions } from './email-size';
@@ -96,6 +96,11 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       database.batch([
         database.select({
           ...getTableColumns(campaignRevisions),
+          // Read linked copies with the draft itself. Matching HTML alone
+          // cannot tell an editor whether a lost placement reply committed.
+          ...(review ? {reusableBlockIds: sql`(SELECT json_group_array(p.block_id ORDER BY p.position)
+            FROM reusable_email_block_placements p WHERE p.target_kind='campaign' AND p.target_id=${revisionId})`
+            .mapWith((value: string) => JSON.parse(value) as string[]).as('reusable_block_ids')} : {}),
           hasSponsorship: sql<number>`EXISTS (
             SELECT 1 FROM newsletter_sponsorships WHERE campaign_id = ${campaignRevisions.campaignId}
           )`.as('has_sponsorship'),
@@ -129,12 +134,13 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
     const displayedSteps = steps.map(step=>projection && step.timingOrigin!=='operator' && !persistedClaimIsGrounded(step.whyThisTime,projection.evidence)
       ? {...step,whyThisTime:'',claimsUnavailable:unavailableTimingClaim} : step);
 
+    const stepSettings = pending ? JSON.parse(pending.settingsJson) as import('./reuse-service').UnscheduledStep[] : [];
     return {
-      revision: withDerivedAudience({...revision,hasSponsorship: Boolean(revision.hasSponsorship),stepSettings: pending ? JSON.parse(pending.settingsJson) as import('./reuse-service').UnscheduledStep[] : [],exclusionRulesJson:projection?.exclusionRulesJson??revision.exclusionRulesJson}),
+      revision: withDerivedAudience({...revision,hasSponsorship: Boolean(revision.hasSponsorship),stepSettings,exclusionRulesJson:projection?.exclusionRulesJson??revision.exclusionRulesJson}),
       ...(receipts ? { draftReceipts: await compareReceipts(receipts, revision, steps, pending?.settingsJson ?? null) } : {}),
       steps: displayedSteps,
       links,
-      ...campaignReviewSnapshot(revision, steps, audience&&projection?{...audience,exclusions:projection.exclusionsJson(audience.exclusions)}:audience, audienceChannelCounts),
+      ...campaignReviewSnapshot(revision, steps, audience&&projection?{...audience,exclusions:projection.exclusionsJson(audience.exclusions)}:audience, audienceChannelCounts, stepSettings),
     };
   }
 
@@ -169,7 +175,9 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
       const storedRevision = await database.query.campaignRevisions.findFirst({where:eq(campaignRevisions.id,id),
         extras:{
           pending:sql<string|null>`(SELECT settings_json FROM campaign_draft_step_settings WHERE revision_id=${id})`.as('pending'),
-          reusablePlacements:sql<string>`(SELECT COALESCE(json_group_array(json_object('position',u.position,'block_json',u.block_json)),'[]') FROM reusable_email_block_placements u WHERE u.target_kind='campaign' AND u.target_id=${id})`.as('reusable_placements'),
+          reusablePlacements: sql<string>`(SELECT json_group_array(json_object(
+            'id',u.id,'position',u.position,'block_json',u.block_json) ORDER BY u.position)
+            FROM reusable_email_block_placements u WHERE u.target_kind='campaign' AND u.target_id=${id})`.as('reusable_placements'),
           bookedSponsor:sql<string | null>`(SELECT json_object('id', id, 'name', sponsor_name) FROM newsletter_sponsorships
             WHERE campaign_id=(SELECT campaign_id FROM campaign_revisions WHERE id=${id}))`.as('booked_sponsor'),
         }});
@@ -222,7 +230,7 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
         }
       }
       const body = composition.emailBody ?? storedRevision.emailBody;
-      assertReusableDraft(JSON.parse(storedRevision.reusablePlacements), body);
+      const placements = draftPlacementPositions(JSON.parse(storedRevision.reusablePlacements), body);
       if (sponsor) {
         if (!sponsorLink(body, sponsor.id, sponsor.name)) return { kind: 'sponsor_link_conflict' as const };
         if (sponsorship && (composition.links?.length ?? 0) > draftLinkLimit) return { kind: 'sponsor_link_limit' as const };
@@ -252,7 +260,7 @@ export function createCampaignCompositionRepository(database: Database, sizeOpti
           AND NOT EXISTS (SELECT 1 FROM newsletter_sponsorships WHERE campaign_id = c.id)
       )` : '';
       const guard = draftGuard(id, storedRevision.updatedAt) + bookingGuard;
-      const statements: D1PreparedStatement[] = [];
+      const statements = draftPlacementWrites(database.$client, guard, placements);
       const prepare = (query: string, ...values: unknown[]) =>
         statements.push(database.$client.prepare(query).bind(...values));
 

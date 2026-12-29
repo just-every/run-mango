@@ -63,6 +63,8 @@ export type Revision = {
   trackingEnabled?: boolean;
   preferenceLinkEnabled?: boolean;
   hasSponsorship?: boolean;
+  /** Draft reviews list one source ID per linked copy, in placement order. */
+  reusableBlockIds?: string[];
   stepSettings?: Array<{channel:'email'|'sms';timezone:string;whyThisTime:string}>;
   inclusionRuleJson: string;
   exclusionRulesJson: string;

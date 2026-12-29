@@ -3,7 +3,7 @@ import { ValidationForm } from '@/core/app/client/ui/validation-form';
 import type { FieldErrors } from '@/core/app/client/ui/field-errors';
 import { authoredBody, authoredLinks } from '../authoring-content';
 import { authoredEditorHtml, authoredHtmlTemplate } from './editor-html';
-import { AudienceRuleEditor } from './audience-rule-editor';
+import { AudienceRuleEditor, type NewsletterAudience } from './audience-rule-editor';
 import type { DraftComposition, DraftLink, DraftScalarField, DraftStep } from './draft-composition';
 
 import { CompositionContentFields } from './composition-content-fields';
@@ -19,6 +19,7 @@ export function CampaignCompositionEditor({
   mediaOrigin,
   busy,
   rechecking,
+  newsletter,
   checkBeforeSaving,
   onChange,
   onSave,
@@ -34,6 +35,7 @@ export function CampaignCompositionEditor({
   mediaOrigin: string;
   busy: boolean;
   rechecking: boolean;
+  newsletter?: NewsletterAudience;
   checkBeforeSaving: boolean;
   onChange: (draft: DraftComposition) => void;
   onSave: () => void;
@@ -84,7 +86,7 @@ export function CampaignCompositionEditor({
       {hasSponsorship ? <p className="muted-copy">This issue’s sponsor report requires click tracking and an email step.</p> : null}
       <SubjectTestFields test={draft.subjectTest} subject={draft.emailSubject} onChange={subjectTest => onChange({...draft, subjectTest})} />
       <SegmentPicker draft={draft} onChange={onChange} />
-      <AudienceRuleEditor draft={draft} onChange={onChange} campaignId={campaignId} rechecking={rechecking} />
+      <AudienceRuleEditor draft={draft} onChange={onChange} campaignId={campaignId} rechecking={rechecking} newsletter={newsletter} />
       <CompositionLinkFields links={draft.links} setLink={setLink} busy={busy} addLink={() => onChange({...draft, links: [...draft.links, {label: '', destinationUrl: ''}]})} removeLink={index => {const template=authoredHtmlTemplate(draft.emailBody);for(const anchor of template.content.querySelectorAll('a')) if(anchor.getAttribute('href')===draft.links[index].destinationUrl) anchor.replaceWith(document.createTextNode(anchor.textContent??''));onChange({...draft,emailBody:authoredEditorHtml(template), links: draft.links.filter((_link, itemIndex) => itemIndex !== index)});}} />
       <CompositionStepFields steps={draft.steps} setSteps={steps=>onChange({...draft,steps})} />
       </fieldset>

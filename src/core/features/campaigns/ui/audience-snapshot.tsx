@@ -5,13 +5,12 @@ import { titleCase } from '@/core/app/client/lib/format';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
 import { KeepTogether } from '@/core/features/site/BodyText';
 import type { FlowKind } from '@/core/features/lifecycle/flow-revisions';
-import type { Audience, CampaignAudience, AudienceChannelCount, Exclusion } from '@/core/app/client/lib/types';
+import type { Audience, CampaignAudience, AudienceChannelCount, Exclusion, Step } from '@/core/app/client/lib/types';
 
 type AudienceSnapshotProps = {
   audience?: Audience;
-  /** The draft can still change. Its approval checks count again, so these counts can be older than those. */
-  draft?: boolean;
-  revision?: {inclusionRuleJson: string; exclusionRulesJson: string;audienceMasked?:boolean;flow?:FlowKind|null};
+  revision?: {state: string; inclusionRuleJson: string; exclusionRulesJson: string;audienceMasked?:boolean;flow?:FlowKind|null};
+  steps?: readonly Step[];
   channelCounts: AudienceChannelCount[];
   exclusions?: Exclusion[];
   exclusionNotice?: string;
@@ -26,8 +25,10 @@ export function savedAudienceExclusions(audience: CampaignAudience | undefined):
   return {exclusions:rows.map(row => ({...row,id:row.reason}))};
 }
 
-export function AudienceSnapshot({ audience, draft, revision, channelCounts, exclusions = [], exclusionNotice }: AudienceSnapshotProps) {
+export function AudienceSnapshot({ audience, revision, steps, channelCounts, exclusions = [], exclusionNotice }: AudienceSnapshotProps) {
   const formatDate = useDateFormatter();
+  const draft = revision?.state === 'draft';
+  const untimed = draft && !revision.flow && steps?.length === 0;
   if (!audience) {
     return (
       <section className="panel audience-snapshot" aria-labelledby="audience-snapshot-title">
@@ -44,18 +45,18 @@ export function AudienceSnapshot({ audience, draft, revision, channelCounts, exc
   }
 
   return (
-    <section className="panel audience-snapshot" aria-labelledby="audience-snapshot-title">
+    <section className="panel audience-snapshot" id={draft ? 'saved-audience' : undefined} tabIndex={draft ? -1 : undefined} aria-labelledby="audience-snapshot-title">
       <div className="section-heading">
         <div>
           <p className="eyebrow">Audience snapshot</p>
-          <h2 id="audience-snapshot-title"><KeepTogether text={`Saved ${formatDate(audience.asOfAt)}`} /></h2>
+          <h2 id="audience-snapshot-title"><KeepTogether text={`${untimed ? 'Checked' : 'Saved'} ${formatDate(audience.asOfAt)}`} /></h2>
         </div>
         <Link className="text-link" to="/app/audience">
           View audience
         </Link>
       </div>
       {revision ? <p aria-label="Saved audience rule">{revision.audienceMasked?'Audience conditions are restricted by your role.':summarizeAudienceRules(revision.inclusionRuleJson, revision.exclusionRulesJson, revision.flow)}</p> : null}
-      {draft ? <p>These numbers are from the last save. Since then people may have joined or left. Approval checks count again, and that newer number is the one that goes out.</p> : null}
+      {draft ? <p>These counts are from the last audience check. People may have joined or left since then. Approval checks eligibility again.</p> : null}
       <dl className="metric-row">
         <div>
           <dt>Candidates</dt>
@@ -70,6 +71,7 @@ export function AudienceSnapshot({ audience, draft, revision, channelCounts, exc
           <dd>{audience.eligibleCount}</dd>
         </div>
       </dl>
+      {untimed ? <p className="muted-copy">Estimated readers for this draft. No send time is saved, so 0 messages are planned.</p> :
       <div className="channel-counts" aria-label="Saved channel step counts">
         <p className="channel-counts__title">Saved channel step counts</p>
         {channelCounts.length ? (
@@ -82,7 +84,7 @@ export function AudienceSnapshot({ audience, draft, revision, channelCounts, exc
         ) : (
           <p className="muted-copy">No message counts were saved with this audience.</p>
         )}
-      </div>
+      </div>}
       <div className="fallback-counts" aria-label="Personalisation fallback counts">
         {channelCounts.filter(count => count.eligibleContactCount != null && count.fallbackContactCount != null).map(count => (
           <p key={count.id}>{count.channel === 'sms' ? 'SMS' : titleCase(count.channel)}: <strong>{count.fallbackContactCount} of {count.eligibleContactCount}</strong> eligible {count.eligibleContactCount === 1 ? 'contact uses' : 'contacts use'} fallback text.</p>

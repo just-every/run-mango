@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.60 — 2026-12-29
+
+**Keep a colleague’s correction when inserting a block.** If someone saves “Room 3” while you’re still editing “Room 2”, **Insert reusable block** now stops before it can put the old room back. Choose **Check saved draft**, compare the words, then **Use saved draft** and confirm. Copy back just the changes you want. [How to compare drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
+
+- **Interrupted twice?** Each replacement keeps your earlier wording in that tab. Inserting a block keeps those copies. Dismissing one removes just that copy. A confirmed full save or leaving the page clears them all. Copy anything you need somewhere private before saving, reloading or leaving.
+- **Missing reply?** Compare the saved wording and linked copy count before inserting again. The first insert may have worked. After reordering linked blocks, save the full draft and check both previews. The links now move with their paragraphs.
+- **Who qualifies?** A newsletter without a send time can have eligible readers and zero messages planned. Compare the [current estimate](docs/first-newsletter.md#who-receives-it) with the last check before choosing **Refresh audience and checks**. If totals are missing, recheck the source.
+- **Older clients.** Reload Mango tabs after saving your work separately. [Campaign inserts](OPERATIONS.md#authored-newsletter-draft-api) that supply a body now need the original `savedAt`. A missing or stale stamp gets 409. Older partial edits without a stamp can still overwrite fields. Check the audience separately when a comparison groups it under other draft settings.
+- **Keys.** The list can lag after creation. Choose **I have saved it** to reload Keys. Never run a command containing a key. For Claude Code, paste the key separately at the hidden prompt.
+- **Update and return.** [Pause writers and agents](OPERATIONS.md#recovery-for-v0560), keep sending off and settle decisions, leases and handoffs. No migration, dependency or permission changes. For [isolated read-only inspection on signed 0.5.59](OPERATIONS.md#return-to-v0559), switch code and assets together on the same current stores, including suppression and delivery records. The overwrite risk returns. Never rewind data or replay mail.
+
+Checks used fictional data on isolated installations. Hosted behavior and real delivery remain unverified. See `agentUpdateInstructions` in RELEASE.json.
+
 ## 0.5.59 — 2026-12-29
 
 **Did staff get the deadline warning?** Earlier versions could say “Told staff” even when the mail service refused a notice or gave no clear answer. [Activity](docs/team-and-settings.md#activity-log) now distinguishes waiting, accepted, rejected and unknown. Acceptance alone cannot confirm inbox delivery. Filter by `send-by-notice` and compare the CSV or `/api/activity?action=send-by-notice`. Never resend a notice or a newsletter to find out.

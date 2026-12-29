@@ -3,6 +3,7 @@ import { parseStructuredRules } from '../lifecycle/rules';
 export type ReviewSnapshotState = 'saved' | 'needs_recomputation';
 
 type CampaignRevisionForReview = {
+  state: string;
   name: string;
   audienceRule: string;
   inclusionRuleJson: string;
@@ -66,20 +67,27 @@ function exposeCompleteSnapshot<TAudience, TCount extends ChannelCount>(
   return { audience: undefined, audienceChannelCounts: [], audienceState: 'needs_recomputation' };
 }
 
-export function campaignReviewSnapshot<TAudience, TCount extends ChannelCount>(
+export function campaignReviewSnapshot<TAudience, TCount extends ChannelCount & {recipientStepCount: number}>(
   revision: CampaignRevisionForReview,
   steps: ReadonlyArray<CampaignStepForReview>,
   audience: TAudience | undefined,
   audienceChannelCounts: TCount[],
+  pending: ReadonlyArray<{channel: string}> = [],
 ): ReviewSnapshot<TAudience, TCount> {
   const rules = parseStructuredRules(revision.inclusionRuleJson, revision.exclusionRulesJson);
   const validRules = rules.ok;
+  // A draft estimate has channel evidence but no recipient steps. Older
+  // zero-channel checks cannot establish how many people qualify.
+  const selection = !steps.length && revision.state === 'draft'
+    ? pending.length ? pending : [{channel: 'email'}]
+    : steps;
   const complete =
     hasText(revision.name) && validRules &&
     (!steps.some(step => step.channel === 'email') || ['emailSubject', 'emailBody', 'emailText', 'senderName', 'fromEmail', 'replyToEmail'].every(field => hasText(revision[field as keyof CampaignRevisionForReview]))) &&
     (!steps.some(step => step.channel === 'sms') || (hasText(revision.smsBody) && hasText(revision.smsSender))) &&
     steps.every((step) => hasText(step.whyThisTime)) &&
-    hasCompleteChannelCounts(steps, audienceChannelCounts);
+    (steps.length > 0 || audienceChannelCounts.every(count => count.recipientStepCount === 0)) &&
+    hasCompleteChannelCounts(selection, audienceChannelCounts);
   return exposeCompleteSnapshot(complete, audience, audienceChannelCounts);
 }
 

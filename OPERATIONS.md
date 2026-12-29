@@ -51,7 +51,7 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
 
 ### Update
 
-1. **Read** `agentUpdateInstructions` in `RELEASE.json` and [Recovery for v0.5.59](#recovery-for-v0559). Before a hosted upgrade follow [Hosted Worker recovery](#hosted-worker-recovery).
+1. **Read** `agentUpdateInstructions` in `RELEASE.json` and [Recovery for v0.5.60](#recovery-for-v0560). Before a hosted upgrade follow [Hosted Worker recovery](#hosted-worker-recovery).
 2. **Settle** what waits for the owner at `/agents`. If the owner cannot be asked, leave it unanswered. You may have to ask again after the update. For the forward update, scheduled letters can stay scheduled. With the owner record the revision, audience size, scheduled times, send-by times, extensions, pauses and handoffs. Identify requests for more time separately from new schedules. Never run old and new schedulers or consumers together.
 3. **Back up** as above. Write down the version you leave. Local: with `rer dev` stopped, also copy the whole folder (`cp -a mango mango-before-update`). Keep that copy offline.
 4. **Merge** the release into your checkout and install its tools:
@@ -70,9 +70,9 @@ Make this backup at a quiet hour. Mango does not answer at all while its databas
 
 Before a hosted retry, repeat [Hosted Worker recovery](#hosted-worker-recovery) checks. Only retry the same command from the same commit when those checks pass.
 
-**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. Before any switch back, follow [Return to v0.5.58](#return-to-v0558) with the current data and settings. If you cannot preserve them, stay isolated and get help.
+**The way back.** Prefer a repaired forward update. A rollback changes the code on the same current stores. Never start the pre-update folder or import a backup to undo an update. Before any switch back, follow [Return to v0.5.59](#return-to-v0559) with the current data and settings. If you cannot preserve them, stay isolated and get help.
 
-Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.59](#recovery-for-v0559) first. Never deploy an old checkout.
+Hosted: `rer deploy --environment production --put-back VERSION_ID`, with the ID of the Worker version that the deployment replaced. It puts the earlier Worker over the same database and undoes no migration. Use it only for the release directly before, and read [Hosted Worker recovery](#hosted-worker-recovery) and [Recovery for v0.5.60](#recovery-for-v0560) first. Never deploy an old checkout.
 
 ### It stopped working
 
@@ -432,7 +432,77 @@ through 0146, including 0093’s unsubscribe field, original receipts and all
 authority and erasure history. Keep signup evidence private and withdraw
 confirmation access before undo. Stop alone cannot isolate an older build.
 Recheck the ledger and retirements and complete the [withdrawal and epoch
-checks](#recovery-for-v0559) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+checks](#recovery-for-v0560) on the matched return build before reopening. Never replay, expand scope or rewind storage.
+
+### Recovery for v0.5.60
+
+From .59 keep rer 0.2.282, both migration ledgers through 0146 and the
+current D1 and R2 stores. There is no migration or new permission.
+Read each intervening [release](CHANGELOG.md) when starting earlier.
+Before a hosted change follow [Hosted Worker recovery](#hosted-worker-recovery)
+and verify the qualified released launcher on the actual job PATH.
+
+1. Pause writers and agents. Preserve the saved draft, the working draft
+   and **each earlier copy** separately in private storage. Include both
+   greetings, separate plain text, HTML, subject, links, tagging, audience
+   rules, proposed steps, revision ID and save time. Record linked blocks
+   and their order. Check the audience separately if the comparison says
+   “other draft settings”. Close every tab only after preserving the work.
+2. Keep sending off. Record holds, schedules, deadlines and original
+   attempts. Settle decisions with the owner and let active leases finish.
+   Read the original issue again at `still_open.look_again_at` when given.
+   A missing time ends timed checks only. Reconcile unclear handoffs
+   without resending. Follow [Update](#update) for the private backup after
+   erasures, switch, health, minute job and schedule checks. Run one
+   matched version at a time.
+3. Reload all editors. Update [placement clients](#authored-newsletter-draft-api)
+   before resuming writes. A campaign body now requires the original
+   `savedAt`. Older tabs can get a refusal and older partial edits without
+   a stamp can still overwrite fields. After 409 or a lost answer,
+   [compare the saved draft](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
+   Check the saved words, linked count and order before another insert.
+   A block insert leaves earlier copies in the tab. Each stays until
+   dismissed, a confirmed full save or departure. Check every copy first.
+4. Compare the saved email and plain text. Refresh the audience and
+   checks after inserting a block. An untimed newsletter can have eligible
+   readers with zero messages planned. If totals are missing, check the
+   source and choose **Recheck sources**. Approval still needs current
+   evidence and a schedule. Keep the [.59 sizing and Activity checks](#recovery-for-v0559).
+   Acceptance alone cannot confirm delivery.
+5. Reload [Keys](docs/agents.md#let-the-agent-on-your-own-computer-in).
+   After creation, choose **I have saved it** to refresh the list. The key
+   can already work. Never run an inline key command. Run the whole Claude
+   Code block in interactive Bash or zsh and paste **Key** separately only
+   at **Paste key (hidden)**. Stop exposed keys immediately. Each new key
+   creates a distinct agent. Check its rules and retire prior access.
+
+### Return to v0.5.59
+
+Only for isolated read-only inspection, use the adjacent signed .59.
+Verify tag object `cfc1ae6ae5b2d1ed80637153a62e55561e1ef574` and commit
+`77aef6846cbbea0dcc6666014b714addd758baea`.
+
+1. Pause writers, preserve each unsaved copy separately and close tabs as
+   above. Keep agents and sending off. Stop new schedules and extensions.
+   Settle decisions, leases, original attempts and handoffs. If anything
+   is uncertain, stay isolated on .60 and repair forward.
+2. Follow [Undo and return](#undo-and-return) for external isolation,
+   a current private backup, withdrawals and full drains. Switch the
+   Worker, assets, Base copies, restore bridge, manifest, deployment spec,
+   guide and source lock together. Keep the same current stores and
+   private settings, including drafts, linked placements, suppressions,
+   erasures, grants, revocations, holds, approvals, schedules, delivery
+   records, audit and ledgers. Never rewind, reconnect or replay.
+3. On .59 read only. A stale insert can overwrite wording again and a
+   repeat comparison can lose a correction. Linked order and untimed
+   counts can be misleading. Compare the stored words and stops. An
+   older build cannot restore lost edits. Do not save, insert, approve,
+   make keys or send.
+4. Drain again and return the complete .60 build. Repeat the
+   [withdrawal and epoch checks](#isolate-delegated-confirmation-reads-and-return-to-v0539).
+   Verify refusals, policy, authority and schedules. Reopen the draft,
+   check the linked order and both previews, then check sources before
+   relying on any count. Keep unresolved work isolated.
 
 ### Recovery for v0.5.59
 
@@ -976,7 +1046,8 @@ itself. Coming from .50 or older do this with the owner:
 
 ### Undo and return
 
-For .59 use these steps with [Return to v0.5.58](#return-to-v0558).
+For .60 use these steps with [Return to v0.5.59](#return-to-v0559).
+For .59 see [Return to v0.5.58](#return-to-v0558).
 For .58 see [Return to v0.5.57](#return-to-v0557).
 For .57 see [Return to v0.5.56](#return-to-v0556).
 For .56 see [Return to v0.5.55](#return-to-v0555).
@@ -1119,8 +1190,8 @@ so it changes none. Do this with the owner:
 
 The [comparison read](docs/agents.md#compare-competing-newsletters) adds
 one optional reporting scope and no migration. From v0.5.41 one call
-takes up to five pairs. For an undo use the adjacent .58 build in
-[recovery](#recovery-for-v0559). It has the same limit. Rediscover it
+takes up to five pairs. For an undo use the adjacent .59 build in
+[recovery](#recovery-for-v0560). It has the same limit. Rediscover it
 after every switch.
 Keep the rer version pinned in `package.json`, the corresponding restore bridge, Base copies and audit
 implementation together. Preserve 0093 before 0127. Follow
@@ -1140,7 +1211,7 @@ implementation together. Preserve 0093 before 0127. Follow
    Stop, consent, suppressions, erasures, withdrawals and provider facts.
    Never replay an operation or rewind data to undo a read.
 3. Drain that Worker before returning the complete comparison build.
-   Complete [withdrawal and epoch advance](#recovery-for-v0559).
+   Complete [withdrawal and epoch advance](#recovery-for-v0560).
    Verify one serving version, the signed settings and policy heads in
    that order, current native authority, holds, retirements, ledger and
    queue state. Compare the original revision and first attempts with
@@ -1173,7 +1244,7 @@ lists. `0146_shopify_log_retention.sql` adds one empty column to
 `commerce_channels` and replaces the trigger that watches the Shopify browsing
 log. They change no existing row.
 
-Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop them to
+Follow [Recovery for v0.5.60](#recovery-for-v0560) first. Never drop them to
 undo. Released .48 (`befe8356fc9faed6ce14ff53c10dda2c7f12acfc`) ignores the new
 table, column and indexes. It has every agent tool except `mango.outside.list`,
 `mango.stops.read` and `mango.stops.take`, and refuses every own key.
@@ -1246,7 +1317,7 @@ Released in v0.5.46 with three migrations. `0140_reader_requests.sql` adds
 customer send. `0142_agent_import_plans.sql` adds the tables of imports an
 agent prepared. They only add and change no existing row.
 
-Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop the
+Follow [Recovery for v0.5.60](#recovery-for-v0560) first. Never drop the
 tables to undo. **Before the switch** do this:
 
 1. Let every running erasure finish on .46. Erase people there, not on .45:
@@ -1335,7 +1406,7 @@ the same when a restore completes, and can run again without effect. A
 v0.5.43 backup with paid readers was restored into .45 with `rer import`. Its
 paid plans came back to the contacts that exist now.
 
-Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop the
+Follow [Recovery for v0.5.60](#recovery-for-v0560) first. Never drop the
 tables to undo. **Before the switch let every campaign that goes through
 Run Edit Run finish, or cancel it.** Never connect SendGrid or Resend on .44
 while one still waits: .44 does not know who left through Run Edit Run and
@@ -1411,7 +1482,7 @@ From v0.5.44 a request held for a person waits as long as the company policy
 says, not only as long as the credential that asked. No migration, setting or
 binding changes, and the three approval triggers stay.
 
-Follow [Recovery for v0.5.59](#recovery-for-v0559) first. In local runs of
+Follow [Recovery for v0.5.60](#recovery-for-v0560) first. In local runs of
 both built Workers on one synthetic store this was observed.
 
 - At the update a request already waiting kept its short deadline. Within it
@@ -1437,7 +1508,7 @@ existing row. Queued customer messages are ordinary rows in
 `{"action":"confirm-connection"}`. Withdrawing a reason ends its flows for
 good, so it is no part of a return to an earlier Worker.
 
-Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop the
+Follow [Recovery for v0.5.60](#recovery-for-v0560) first. Never drop the
 tables or triggers to undo. Before the switch let due customer messages
 finish, then pause each flow with `mango.flows.pause`. A pause alone does
 not keep a waiting message, because .42 does not read it.
@@ -1472,7 +1543,7 @@ the `switchon_*` tables and `switchon_copy_erased`, a trigger that unlinks
 an address when it is deleted. It alters no existing table. Nothing in them is read by approval, scheduling,
 enrolment, consent or dispatch.
 
-Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Never drop the
+Follow [Recovery for v0.5.60](#recovery-for-v0560) first. Never drop the
 tables or the trigger to undo. Signed .41 runs on a store that has them.
 In a local run on one synthetic store it read the audience, segments and
 a draft made on .42, sent that draft once, took a signup and erased a
@@ -1495,7 +1566,7 @@ Owner decisions use existing lifecycle audit entries separate from segment
 versions. Review the [manager guide](docs/newsletter-segments.md#hand-one-segment-to-another-agent)
 for withdrawal and reversal of one edit.
 
-Follow [Recovery for v0.5.59](#recovery-for-v0559) first. Pause agents,
+Follow [Recovery for v0.5.60](#recovery-for-v0560) first. Pause agents,
 drain requests and reconcile approvals, reviews, private drafts and receipts.
 Withdraw each handover in Settings and withdraw the delegated Business access.
 Record segment IDs, current revisions and outstanding campaign commitments.
@@ -1721,7 +1792,7 @@ even if the read has no matching history.
 For an isolated undo use only the adjacent signed v0.5.39 Worker
 `37149cccc8e576b3987c3b34546200a022b1d40c`. Retain both matched builds
 and the current private backup. Apply the
-[0.5.59 recovery checks](#recovery-for-v0559). Isolate every ingress
+[0.5.60 recovery checks](#recovery-for-v0560). Isolate every ingress
 and origin, including MCP, native delegation, settings, approvals, retries
 and background activity. Drain workers and reconcile pending activity.
 Withdraw selections and affected Business consents, retire access and
@@ -1734,7 +1805,7 @@ every hosted action.
 
 Drain .39 before returning the matched candidate, manifest, deployment
 spec, documentation and source lock together. After every restore or
-return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0559)
+return, repeat withdrawal and the [trace epoch procedure](#recovery-for-v0560)
 before admitting traffic or held collections. Keep current data, erasures,
 restrictions, retirements, receipts, queues, schedules, limits, audit and
 Stop. Never rewind or replay. Verify a single serving version, foreign
@@ -2081,6 +2152,18 @@ An old receipt is historical even after the scheduling Worker returns.
 
 ## Authored newsletter draft API
 
+For a blank newsletter, send `{"mode":"blank"}` to `POST /api/campaigns`.
+You can save it without a step. To match the editor’s estimate before
+choosing a time, send `campaignId`, the draft’s `inclusionRuleJson`,
+`exclusionRulesJson`, `senderName` and `messageCategory`, plus
+`channels: ["email"]` and `readersOnly: true` to
+`POST /api/campaign-authoring/audience`. Omit `stepCounts` in this case.
+Omitting both `readersOnly` and `stepCounts` assumes one step per channel.
+An untimed newsletter can have eligible readers with zero recipient steps.
+After a source change during the check, totals can be null and the review
+can lack a snapshot. Check the sources and refresh the saved draft’s checks.
+Never treat a missing count as zero.
+
 An authenticated same-origin POST `/api/campaigns` accepts `{ "composition": <draft fields> }`. Required fields are name, email subject/body/text, sender name/from/reply-to/address, message category, audience description, structured inclusion rule and one or more timezone-resolved steps. Links and exclusions are optional. All content, steps and the operator attribution are inserted atomically in draft state; this request cannot approve, schedule or send.
 
 A mail-only inclusion rule may use `{ "version": 1, "operator": "all", "predicates": [{ "sourceType": "contact", "field": "emailStatus", "comparator": "eq", "value": "subscribed" }] }`. Contact fields are limited to id, email, displayName, emailStatus and smsStatus. These are recorded contact data, not commerce facts. Derived source requirements omit contact fields but continue to require every commerce predicate's real source. Consent, dormancy, suppression, frequency, frozen-candidate and dispatch checks still apply. Source requirements are derived by the server, not trusted from request JSON.
@@ -2101,6 +2184,33 @@ The editor’s 200 response gives the write’s own `savedAt`. Check a fresh
 review against it before reporting the saved wording. If the words or stamp
 differ, or a reply is missing, [compare the drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
 Never stamp old fields with a newer time and resubmit them.
+
+**Inserting a reusable block.** For a campaign, send
+`target: {kind: 'campaign', id: revision.id}` and
+`savedAt: Date.parse(revision.updatedAt)` from the review you edited
+alongside the block's `version` and your working `emailBody` to
+`POST /api/reusable-email-blocks/:id/place`. An editor body without that
+stamp or with an old one gets 409 `stale_revision`. Omitting the body
+appends to the stored copy. An insert that would replace separate wording
+gets 409 `separate_plain_text`. Compare both versions in the full editor
+before deciding whether to change them.
+
+After a conflict or missing reply, read the review again. Compare the body
+and `revision.reusableBlockIds` (one source ID per linked copy in placement
+order) with the earlier review. Check a successful answer against its own
+`savedAt` too. A late reply can hide a later edit. Never retry automatically.
+The insert saves the body and embedded links and clears the previous checks.
+Save any remaining edits separately or refresh the checks for the saved draft.
+When a full draft save reorders linked blocks, it moves their placements in
+the same write. Compare both saved parts and the ordered IDs on reopening.
+Identical paragraphs alone cannot tell you which source was linked.
+
+Each confirmed replacement keeps the earlier wording in the editing tab.
+If another conflict interrupts a correction, check every earlier copy before
+saving the full draft. Inserting a block leaves those references available.
+Dismiss a copy to remove just that one. A confirmed full save clears the
+references. Preserve any needed words privately before closing the tab,
+reloading or switching versions.
 
 **Partial draft edits.** Without `review=true`, omit `emailBody`, `links`,
 `emailMobile` and `replacePlainText` to edit metadata. Mango still

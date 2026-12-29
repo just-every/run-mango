@@ -123,12 +123,18 @@ export async function savedDraftJourney(page: Page, origin: string) {
   const {fields} = await blocked.json();
   expect(fields.name).toMatch(/\S/);
   await expect(meter).toContainText(fields.name);
-  const [refusal] = await Promise.all([
+  // Finishing a save also remeasures the current draft. Observe that
+  // refusal before interrupting the next, corrected measurement.
+  const [refusal, remeasured] = await Promise.all([
     page.waitForResponse(response => response.url() === origin + '/api/campaign-revisions/' + revisionId + '?review=true'
       && response.request().method() === 'PATCH'),
+    measurement(),
     button('Save full draft').click(),
   ]);
   expect(refusal.status()).toBe(400);
+  expect(remeasured.status()).toBe(400);
+  expect((await remeasured.json()).fields.name).toBe(fields.name);
+  await expect(meter).toContainText(fields.name);
   await expect(title).toHaveAttribute('aria-invalid', 'true');
   await expect(title).toHaveValue('Gallery @ noon');
   await expect(field('Link 1 destination')).toHaveValue(destination);
@@ -140,6 +146,7 @@ export async function savedDraftJourney(page: Page, origin: string) {
     await route.fulfill({response, body: (await response.text()).slice(0, -1)});
   }, {times: 1});
   const [damaged] = await Promise.all([measurement(), title.fill(name)]);
+  expect(damaged.request().postDataJSON().name).toBe(name);
   expect(damaged.status()).toBe(200);
   await expect(meter).toHaveAttribute('aria-busy', 'false');
   await expect(meter).toHaveText(/\S/);
