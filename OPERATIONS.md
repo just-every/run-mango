@@ -2003,6 +2003,18 @@ An old receipt is historical even after the scheduling Worker returns.
 
 ## Authored newsletter draft API
 
+For a blank newsletter, send `{"mode":"blank"}` to `POST /api/campaigns`.
+You can save it without a step. To match the editor’s estimate before
+choosing a time, send `campaignId`, the draft’s `inclusionRuleJson`,
+`exclusionRulesJson`, `senderName` and `messageCategory`, plus
+`channels: ["email"]` and `readersOnly: true` to
+`POST /api/campaign-authoring/audience`. Omit `stepCounts` in this case.
+Omitting both `readersOnly` and `stepCounts` assumes one step per channel.
+An untimed newsletter can have eligible readers with zero recipient steps.
+After a source change during the check, totals can be null and the review
+can lack a snapshot. Check the sources and refresh the saved draft’s checks.
+Never treat a missing count as zero.
+
 An authenticated same-origin POST `/api/campaigns` accepts `{ "composition": <draft fields> }`. Required fields are name, email subject/body/text, sender name/from/reply-to/address, message category, audience description, structured inclusion rule and one or more timezone-resolved steps. Links and exclusions are optional. All content, steps and the operator attribution are inserted atomically in draft state; this request cannot approve, schedule or send.
 
 A mail-only inclusion rule may use `{ "version": 1, "operator": "all", "predicates": [{ "sourceType": "contact", "field": "emailStatus", "comparator": "eq", "value": "subscribed" }] }`. Contact fields are limited to id, email, displayName, emailStatus and smsStatus. These are recorded contact data, not commerce facts. Derived source requirements omit contact fields but continue to require every commerce predicate's real source. Consent, dormancy, suppression, frequency, frozen-candidate and dispatch checks still apply. Source requirements are derived by the server, not trusted from request JSON.
@@ -2023,6 +2035,33 @@ The editor’s 200 response gives the write’s own `savedAt`. Check a fresh
 review against it before reporting the saved wording. If the words or stamp
 differ, or a reply is missing, [compare the drafts](docs/first-newsletter.md#if-a-draft-reply-goes-missing).
 Never stamp old fields with a newer time and resubmit them.
+
+**Inserting a reusable block.** For a campaign, send
+`target: {kind: 'campaign', id: revision.id}` and
+`savedAt: Date.parse(revision.updatedAt)` from the review you edited
+alongside the block's `version` and your working `emailBody` to
+`POST /api/reusable-email-blocks/:id/place`. An editor body without that
+stamp or with an old one gets 409 `stale_revision`. Omitting the body
+appends to the stored copy. An insert that would replace separate wording
+gets 409 `separate_plain_text`. Compare both versions in the full editor
+before deciding whether to change them.
+
+After a conflict or missing reply, read the review again. Compare the body
+and `revision.reusableBlockIds` (one source ID per linked copy in placement
+order) with the earlier review. Check a successful answer against its own
+`savedAt` too. A late reply can hide a later edit. Never retry automatically.
+The insert saves the body and embedded links and clears the previous checks.
+Save any remaining edits separately or refresh the checks for the saved draft.
+When a full draft save reorders linked blocks, it moves their placements in
+the same write. Compare both saved parts and the ordered IDs on reopening.
+Identical paragraphs alone cannot tell you which source was linked.
+
+Each confirmed replacement keeps the earlier wording in the editing tab.
+If another conflict interrupts a correction, check every earlier copy before
+saving the full draft. Inserting a block leaves those references available.
+Dismiss a copy to remove just that one. A confirmed full save clears the
+references. Preserve any needed words privately before closing the tab,
+reloading or switching versions.
 
 **Partial draft edits.** Without `review=true`, omit `emailBody`, `links`,
 `emailMobile` and `replacePlainText` to edit metadata. Mango still

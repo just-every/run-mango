@@ -71,7 +71,7 @@ export function AudienceSnapshot({ audience, revision, steps, channelCounts, exc
           <dd>{audience.eligibleCount}</dd>
         </div>
       </dl>
-      {untimed ? <p className="muted-copy">Estimated readers for this draft. No send time is saved.</p> :
+      {untimed ? <p className="muted-copy">Estimated readers for this draft. No send time is saved, so 0 messages are planned.</p> :
       <div className="channel-counts" aria-label="Saved channel step counts">
         <p className="channel-counts__title">Saved channel step counts</p>
         {channelCounts.length ? (

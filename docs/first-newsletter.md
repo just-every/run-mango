@@ -95,9 +95,9 @@ Text may include a name token with a mandatory fallback, for example `{{displayN
 
 ## Who receives it
 
-You can check a newsletter before choosing a send time. Under **Saved audience**, choose **Current estimate** to see who qualifies under the conditions in the editor. With no steps, Mango estimates email readers only. When the counts have changed, you can compare them with the last check here. Choose **Last check and exclusions** for the saved counts, reasons and how many eligible readers would see fallback text.
+Under **Saved audience**, choose **Current estimate** to see who qualifies under the conditions in the editor. A blank newsletter can have eligible email readers with **0 messages planned**. You can save it before choosing a send time. When the counts change, compare them with the last check. Choose **Last check and exclusions** when available for the saved counts, reasons and how many eligible readers would see fallback text.
 
-If someone joined or unsubscribed since the last check, choose **Refresh audience and checks** on the saved draft. This updates the counts without saving new wording or scheduling anything. If a required source is unavailable, the count is unknown. Resolve the source problem and choose **Recheck sources**.
+If someone joined or unsubscribed since the last check, choose **Refresh audience and checks** on the saved draft. This updates the counts without saving new wording or scheduling anything. A missing source or a change to the source during a check can leave the count unknown. Resolve the source problem and choose **Recheck sources**.
 
 Under **Who should receive this?** the default is "Email subscription status is subscribed". You can add inclusion conditions and exclusions, such as an email address that contains a domain. Options that mention products, carts or orders need the optional store module and block approval without it. Consent, suppression and frequency protections always apply. A live line shows candidates, eligible contacts and excluded contacts. Contacts with no consent change or other activity in the last 12 months are excluded as "dormant". A contact who received a marketing email in the last 24 hours is excluded as "frequency-window". Approval freezes the list, so an issue approved within a day of the previous one leaves those people out even when it is planned for next week. The checks say how many and when to approve instead.
 
@@ -131,7 +131,17 @@ The preview uses example values. Links are inactive and remote images stay block
 - To work from the saved copy, choose **Use saved draft**, then **Replace edits with saved draft**. Mango reads the draft again. If it changed, compare the new words and choose again. **Keep editing** cancels the choice. Checking, cancelling and loading add no saves.
 - If another tab saved a new version, start with that saved copy. For example, keep the new east gate directions and copy just your subject from **Earlier edits from this tab** into **Edit draft**. Copy any other settings you need before replacing the edits. Save once and check both previews. If Mango already has the right wording, no further save is needed.
 
-**Go to my edits** lets you read or change your working copy while comparing. Checking alone won’t let a click or Enter overwrite a newer draft. Earlier wording lives only in this tab and goes away when you save, dismiss it or leave. Copy out any words you need before reloading or restarting.
+**Go to my edits** lets you read or change your working copy while comparing. Checking alone won’t let a click or Enter overwrite a newer draft.
+
+If someone saves again while you’re copying back corrections, compare again. **Earlier edits from this tab** keeps the copies in order. For example, if you’ve put back the new tea time but haven’t yet copied the reminder to bring a scarf, you can still find both in the first copy. Keep the latest room number and copy only the words you need. Dismissing one copy leaves the others here.
+
+These copies live only in this tab. Inserting a block keeps them available. A successful full save clears them all, even if you copied back only some words. Check every copy before saving. Copy out anything you need before leaving, reloading or restarting.
+
+**Inserting a reusable block.** In **Block builder**, **Insert reusable block** saves the body and the links in it. If the draft has separate plain text, [compare both greetings](#preview-and-save) first. Keep the draft as it is if you need the two versions to stay different.
+
+If someone saved first or the reply went missing, choose **Check saved draft**. Compare the paragraphs and the number of linked copies before and after the attempt. A matching paragraph alone might be an independent copy. Choose **Use saved draft** and confirm. Keep a colleague’s correction, such as Saturday in place of Friday, and copy just your own change from **Earlier edits from this tab**. If the new copy is already linked, leave it in place. If the answer is still unclear, check again before inserting.
+
+Check both saved previews. Other edits, such as a new subject, can still be unsaved. Use **Save full draft** to keep them. If you reorder linked blocks, save the full draft and check the order in both previews. The links move with the blocks. An insert clears the previous audience check. With no edits waiting, choose **Refresh audience and checks** to see the new counts.
 
 **Reopening or handing over.** In **Campaigns**, choose **List**, **Draft** and **All channels**. Check [planned dates in the newsletter time zone](./approval-and-sending.md#find-draft-dates-in-campaigns). Compare creation times and revision IDs, then open the draft and read its saved wording. A title or time alone can fit several drafts. The same revision ID can survive several saves. Pass on the review link and the specific correction to check. Only saved words return after closing the tab.
 

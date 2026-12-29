@@ -4,11 +4,17 @@ import {blockMobileControlsJourney,fullPromotionalEmailJourney} from './block-bu
 import {mobilePresentationJourney} from './mobile-presentation-journey';
 import { competingDraftJourney } from './competing-draft-journey';
 import { savedDraftJourney } from './saved-draft-journey';
+import { reusablePlacementJourney } from './reusable-placement-journey';
 import { localSessionCookieName } from '../support/local-session';
 import { test, expect } from '@playwright/test';
 import { authoredBody } from '../../src/core/features/campaigns/authoring-content';
 import { authoringRuntime } from './browser-runtime.mjs';
 import { canonicalContentJourney } from './canonical-content-journey';
+
+// Run the same draft-only assertions once in either suite. Routine verification
+// shares the migrated fixture with the other competing-editor steps.
+const focusedAuthoring = process.env.MANGO_FOCUSED_AUTHORING === '1';
+const placementTitle = '[CAMP-002][CAMP-003][BUILD-004] reusable placement respects competing edits and recovers a lost reply on a draft';
 
 // The reported bypass (MSG-012) in all six spellings: a tag walker read each as closing the white span; mail
 // clients read a comment or text and keep the span open over the claim.
@@ -58,6 +64,7 @@ test('[BUILD-010][CAMP-022][MSG-009][MSG-012] saving stores the body as mail cli
     await mobilePresentationJourney(request,page,info,runtime.url,headers);
     await test.step('[CAMP-002][CAMP-003] correct an unsent draft and reopen its saved previews', () => savedDraftJourney(page, runtime.url));
     await test.step('[CAMP-002][CAMP-003] reconcile competing saves without losing either greeting', () => competingDraftJourney(page, runtime.url, runtime.sql));
+    if (!focusedAuthoring) await test.step(placementTitle, () => reusablePlacementJourney(page, runtime));
     await blockMobileControlsJourney(page,info,runtime,headers);
   } finally {
     await runtime.close();
@@ -159,4 +166,18 @@ test('[CAMP-022][MSG-009] a saved body saves to the same bytes, whether saved as
     await runtime.close();
   }
   await audienceSizeJourney(page,info);
+});
+
+if (focusedAuthoring) test(placementTitle, async ({page}) => {
+  test.setTimeout(240_000);
+  const runtime = await authoringRuntime({suite: 'authoring-reusable-placement'});
+  try {
+    const headers = {'X-Test-Token': runtime.token};
+    const open = await page.request.post(runtime.url + '/_authoring/open', {headers});
+    expect(open.status()).toBe(200);
+    await page.context().addCookies([{name: localSessionCookieName(runtime.url), value: (await open.json()).token, url: runtime.url}]);
+    await reusablePlacementJourney(page, runtime);
+  } finally {
+    await runtime.close();
+  }
 });

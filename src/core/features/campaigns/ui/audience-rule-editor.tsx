@@ -75,7 +75,7 @@ export function AudienceRuleEditor<T extends AudienceRuleDraft>({draft, onChange
       {rechecking || live?.key !== key ? <p>Checking current audience…</p> : live.status === 'ok' ? <>
         {newsletter ? <strong>{emailEstimate ? 'Current email estimate' : 'Current estimate'}</strong> : null}
         <p>{totals(live)}</p>
-        {emailEstimate ? <p>Add an email step to plan messages.</p> : live.channelCounts?.map(count =>
+        {emailEstimate ? <p>0 messages planned. Add an email step to choose a send time.</p> : live.channelCounts?.map(count =>
           <p key={count.channel}>{count.channel==='email'?'Email':'SMS'}: {count.eligibleContactCount} eligible contact{count.eligibleContactCount === 1 ? '' : 's'} · {count.recipientStepCount} message{count.recipientStepCount === 1 ? '' : 's'} across {count.stepCount} {count.stepCount===1?'step':'steps'}</p>)}
         {live.exclusions?.map(item => <p key={item.reason}>{titleCase(item.reason)} · {item.count} excluded</p>)}
         {changed ? <p className="muted-copy"><a className="text-link" href="#saved-audience">Last check of the saved draft</a><br />{totals(previous)}</p> : null}

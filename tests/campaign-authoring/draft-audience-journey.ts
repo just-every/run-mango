@@ -1,9 +1,9 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import { openPage, reloadPage } from '../support/navigation';
 import { saveFullDraft } from '../support/save-full-draft';
 
 // A colleague must be able to check the audience before deciding on a date.
-export async function draftAudienceJourney(page: Page, origin: string, sql: (query: string) => Promise<unknown>) {
+export async function draftAudienceJourney(page: Page, origin: string, sql: (query: string) => Promise<unknown>, info: TestInfo) {
   const viewport = page.viewportSize();
   const post = async (path: string, data: object, status = 200) => {
     const response = await page.request.post(origin + '/api' + path, {headers: {Origin: origin}, data});
@@ -93,6 +93,7 @@ export async function draftAudienceJourney(page: Page, origin: string, sql: (que
   const count = (label: string) => snapshot.locator('dl > div').filter({has: page.getByText(label, {exact: true})}).locator('dd');
   const previous = live.locator('a[href="#saved-audience"]');
   await expect(live).toContainText(/3 candidates.*3 eligible.*0 excluded/);
+  await live.screenshot({path: info.outputPath('draft-audience-return-390.png')});
   await previous.click();
   await expect(snapshot).toBeInViewport();
   await expect(count('Candidates')).toHaveText('3');
@@ -129,6 +130,7 @@ export async function draftAudienceJourney(page: Page, origin: string, sql: (que
   expect(reread.audience.asOfAt).toBe(checked.asOf);
   expect(JSON.parse(reread.audience.exclusions)).toEqual(checked.exclusions);
   expect(reread.audienceChannelCounts).toMatchObject(checked.channelCounts);
+  await snapshot.screenshot({path: info.outputPath('draft-audience-checked-390.png')});
 
   await button('Mobile email').click();
   const html = page.frameLocator('iframe[title="Saved email preview"]').locator('body');
@@ -144,6 +146,21 @@ export async function draftAudienceJourney(page: Page, origin: string, sql: (que
   };
   await asReader();
   await expect(html).toContainText('Hello guest.');
+  // Keep the selected reader, then bring the actual frame into view so
+  // Chromium paints the greeting even on a short phone screen.
+  await page.locator('summary').filter({hasText: 'Preview as a contact'}).click();
+  await page.locator('iframe[title="Saved email preview"]').scrollIntoViewIfNeeded();
+  await expect(html.getByText('Hello guest.')).toBeInViewport();
+  await page.screenshot({path: info.outputPath('draft-greeting-html-390.png')});
+  await page.locator('.message-preview--plain').screenshot({path: info.outputPath('draft-greeting-text-390.png')});
+  // Even a current insert must not silently regenerate this reader's plain greeting.
+  const block = await post('/reusable-email-blocks', {name: 'Workshop doors', block: {html: '<p>Doors open at noon.</p>'}}, 201);
+  const refused = await post(`/reusable-email-blocks/${block.id}/place`, {
+    target: {kind: 'campaign', id: revisionId}, version: block.version,
+    savedAt: Date.parse(prior.updatedAt), emailBody: letter,
+  }, 409);
+  expect(refused.error).toBe('separate_plain_text');
+  expect((await review()).revision).toEqual(prior);
   await field('Email preheader').fill('Use the east door.');
   await button('Save changes').click();
   await button('Keep editing').click();
@@ -182,6 +199,8 @@ export async function draftAudienceJourney(page: Page, origin: string, sql: (que
     expect(unavailable.checks).not.toContainEqual(expect.objectContaining({kind, status: 'passed'}));
   }
   await expect(snapshot.locator('dd')).toHaveCount(0);
+  await expect(live.getByRole('alert')).toContainText(/cart/i);
+  await live.screenshot({path: info.outputPath('draft-audience-unavailable-390.png')});
   await button('Remove exclusion 1').click();
   await saveFullDraft(page, revisionId);
   await expect(count('Eligible contacts')).toHaveText('4');

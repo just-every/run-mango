@@ -201,22 +201,36 @@ export async function audienceExclusionsJourney(page:Page,info:TestInfo) {
     await expect(meter).toContainText(`${fitting.htmlBytes+growth} bytes`);
     await expect(meter).toContainText(`${fitting.textBytes+growth} bytes`);
     await expect(page.getByRole('button',{name:'Approve & schedule',exact:true})).toBeDisabled();
-    const [refusal]=await Promise.all([
-      page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url()===runtime.url+'/api/campaign-revisions/'+revisionId+'?review=true'),
-      page.getByRole('button',{name:'Save full draft',exact:true}).click(),
-    ]);
-    expect(refusal.status()).toBe(400);
-    expect(await refusal.json()).toMatchObject({error:'email_too_large',size:{htmlBytes:fitting.htmlBytes+growth,textBytes:fitting.textBytes+growth}});
-    expect((await read()).revision).toEqual(original);
-    await expect(field('Email body')).toHaveValue(letter(padding));
+    const expectRefusal=async(extra:number)=>{
+      const [refusal]=await Promise.all([
+        page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url()===runtime.url+'/api/campaign-revisions/'+revisionId+'?review=true'),
+        page.getByRole('button',{name:'Save full draft',exact:true}).click(),
+      ]);
+      expect(refusal.status()).toBe(400);
+      expect(await refusal.json()).toMatchObject({error:'email_too_large',size:{
+        htmlBytes:fitting.htmlBytes+extra,textBytes:fitting.textBytes+extra,limitBytes:emailByteLimit,
+      }});
+      expect((await read()).revision).toEqual(original);
+      await expect(field('Email body')).toHaveValue(letter(padding-growth+extra));
+    };
+    await expectRefusal(growth);
+    // Even one extra byte must be refused without losing the editor or the saved copy.
+    await field('Email body').fill(letter(padding-growth+1));
+    await expect(meter).toContainText(`${emailByteLimit+1} bytes`);
+    await expect(page.getByRole('alert').filter({hasText:`${fitting.htmlBytes+growth} bytes`})).toHaveCount(0);
+    await expectRefusal(1);
+    await expect(meter).toContainText(`${emailByteLimit+1} bytes`);
+    await meter.screenshot({path:info.outputPath('draft-size-over-390.png')});
     await field('Email body').fill(letter(padding-growth));
     await expect(meter).toContainText(`${fitting.htmlBytes} bytes`);
     await expect(meter).toContainText(`${fitting.textBytes} bytes`);
     await expect(page.getByRole('alert').filter({hasText:`${fitting.htmlBytes+growth} bytes`})).toHaveCount(0);
+    await expect(page.getByRole('alert').filter({hasText:`${emailByteLimit+1} bytes`})).toHaveCount(0);
     await saveFullDraft(page,revisionId);
     const corrected=(await read()).revision;
     await reloadPage(page);
     await expect(meter).toContainText(`${fitting.htmlBytes} bytes`);
+    await meter.screenshot({path:info.outputPath('draft-size-saved-390.png')});
     await control('/_authoring/exclusion-source');
     const within=await refresh('Recheck sources');
     expect(within.blocking).toBe(false);
@@ -235,7 +249,7 @@ export async function audienceExclusionsJourney(page:Page,info:TestInfo) {
     expect(unsubscribed.checks.find((check:any)=>check.kind==='message.email-size').detail).toContain(`${fitting.textBytes} bytes`);
     expect(unsubscribed.checks.find((check:any)=>check.kind==='message.email-size-advisory').findingIdentity).toBeTruthy();
     await noAuthority();
-    await draftAudienceJourney(page,runtime.url,runtime.sql);
+    await draftAudienceJourney(page,runtime.url,runtime.sql,info);
     await noAuthority();
   } finally {await runtime.close();}
 }

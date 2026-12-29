@@ -95,8 +95,16 @@ containing `@fir.example.test` so the rule still matches people who opt out.
 | Save Bea, an unnamed reader and Perry in scope, without a step. | Three candidates and three eligible. One uses fallback text. There are no planned messages. |
 | Opt Perry out. Reimport Perry with June twice, changing the case of her address. | Four candidates and three eligible on return. One email unsubscribe. The last check still shows the original three candidates. |
 | Import Luc while Review stays open. Refresh the audience and checks. | Five candidates, four eligible, the same unsubscribe and one fallback. No change to the saved revision or its timestamp. |
+| Try to insert a block while the two greetings still differ. | The current save time is valid, but the insert gets 409 `separate_plain_text`. Both greetings and the save time stay intact. |
 | Compare separate plain text, cancel a save and put its greeting in the body. | The unnamed reader first sees “guest” in HTML and “neighbour” in plain text. After saving and reopening both say “neighbour”. |
 | Match only Perry, then try an exclusion using missing cart data. | Zero eligible for Perry. No counts for unknown cart evidence. Removing the exclusion restores the count for the whole domain. |
+
+The same journey ages the order source while a personalized draft is open.
+Check that a one-byte excess is refused, the working copy stays in the
+editor and the saved draft stays unchanged. Remove one byte, save and
+reopen at the limit. The external Playwright evidence directory holds
+390-pixel views of the size meter, counts, separate greetings and missing
+source.
 
 To run just the audience step of the campaign authoring journey, use the
 following from the seed root with Chromium installed. `CHROMIUM_EXECUTABLE`
@@ -143,6 +151,48 @@ candidate again. Read without saving on the prior code. Compare the latest
 saved wording, timestamp, contact statuses, draft saves and migration ledger
 at each stop. An older build may hide an untimed estimate. Never restore
 an earlier copy of the contacts to reverse a code change.
+
+## Insert a reusable block while another editor is working
+
+Run [the placement journey](tests/campaign-authoring/reusable-placement-journey.ts)
+on its own with Chromium installed. Set `MANGO_CHROMIUM_EXECUTABLE` to use
+a local binary. Routine verification runs the same assertions as part of
+the canonical save journey.
+
+```sh
+nice -n 15 pnpm exec playwright test --config tests/campaign-authoring/config.js --grep 'reusable placement'
+```
+
+Open the same blank newsletter twice. The 390-pixel editor saves Saturday
+in place of Friday. Check one eligible subscriber and zero planned messages.
+In the other tab, correct the destination and subject and try to insert the
+lantern block. Expect 409 `stale_revision`. Check that Saturday is still saved
+and the local wording is available for comparison.
+
+Load the saved draft, keep Saturday, reapply only the destination change
+and insert once. The subject should still be waiting for a full save.
+After saving it, check both the linked copy and the untimed audience.
+Move that copy down a paragraph and lose the reply to a second insert
+after the local Worker writes it. One failed read followed by a good one
+should find the new linked copy. Loading and refreshing the checks must
+leave the two placements, save time and both saved previews intact.
+Count the insert requests independently of the stored copies. Expect one
+request for the second block and no jobs, recipients or approvals.
+
+Open the room directions in two tabs. Save Room 2 in one and change the
+tea time and scarf reminder in the other. After the refused insert, load
+the saved draft and reapply only the tea time. Save Room 3 in the first
+tab and repeat the insert and comparison in the second. Expect two 409s,
+both references still readable and no writes by the second editor. Check
+the saved previews and audit count before dismissing just the second copy.
+Put both corrections into Room 3 and save once.
+
+Link Lamp then Rope after the first paragraph of another draft. Move block
+3 up and save the full draft. Verify Rope then Lamp in the HTML, plain text
+and ordered review IDs. Check the original D1 placement rows at positions
+1 and 2 in the new order. A stale full save must leave that order intact.
+For the retained-store check, stop the Worker and browser, start fresh ones
+on the same state and repeat those reads before making any further edits.
 
 ## Lost replies while editing an unsent newsletter
 
