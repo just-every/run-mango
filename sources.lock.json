@@ -4904,7 +4904,7 @@
       "executable": false
     },
     "src/core/features/campaigns/authoring-tokens.ts": {
-      "sha256": "4d36e99a87213697f7b9b0eb20b8b3ff6bfd8290177a10ece9f2cd3402ce2c71",
+      "sha256": "6260f61c94269a5eae97520807b5efc2c20b8d427f036591edfa266e4d7c4922",
       "executable": false
     },
     "src/core/features/campaigns/bestsellers.ts": {

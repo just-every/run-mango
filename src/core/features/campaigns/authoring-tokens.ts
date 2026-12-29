@@ -7,7 +7,13 @@ export function protectAuthoringTokens(source:string, keepManaged=false) {
     if(keepManaged&&['unsubscribe_url','physical_address'].includes(inner.trim()))return token;
     const index=tokens.push(token)-1;return `${prefix}${index}\uE001`;
   });
-  return {html,restore:(text:string,encode:(token:string)=>string=token=>token)=>tokens.reduce((result,token,index)=>result.replaceAll(`${prefix}${index}\uE001`,()=>encode(token)),text)};
+  function restore(text: string, encode: (token: string) => string = token => token) {
+    // The parser restores every tag, attribute and text node. Most contain no placeholders.
+    if (!tokens.length || !text.includes(prefix)) return text;
+    return tokens.reduce((result, token, index) =>
+      result.replaceAll(`${prefix}${index}\uE001`, () => encode(token)), text);
+  }
+  return {html, restore};
 }
 /** One `{{…}}` token's inner text: a managed token, a personalisation key with its fallback, or undefined when invalid. */
 export function parsePersonalisationToken(source: string) {
