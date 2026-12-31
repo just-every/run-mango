@@ -3404,7 +3404,7 @@
       "executable": false
     },
     "src/core/app/loaders.ts": {
-      "sha256": "2319032288b89ac5382e6211580416ecd581313a8bb180bc945c4aaea3e515bb",
+      "sha256": "94098d23094d0f33f54ea09e307e7cded30bdc6221c0d2fc18bd7a6121ee4103",
       "executable": false
     },
     "src/core/app/local-app.ts": {
@@ -4532,7 +4532,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/audience-signup-tools.tsx": {
-      "sha256": "93a33216cf874c5898f58fe74315d822ca73f330556d84948362955fdb81885e",
+      "sha256": "fe1def910a71580a364b7e479baafd7430e5ee25a3bfe823e774c0ab15d8cc27",
       "executable": false
     },
     "src/core/features/audience/ui/contact-address-change.tsx": {
@@ -4548,7 +4548,7 @@
       "executable": false
     },
     "src/core/features/audience/ui/contact-detail.tsx": {
-      "sha256": "c365cd9fd8b2d90f88e9afa1ecb466cb1a85a84ea5cd6df03a86efde7913af8d",
+      "sha256": "198ec2bb3634f80e3b00cb2fda1fc040dbf3224a1a7d3ef281a6c31c39e0c24a",
       "executable": false
     },
     "src/core/features/audience/ui/contact-email-time-zone.tsx": {
@@ -5184,7 +5184,7 @@
       "executable": false
     },
     "src/core/features/campaigns/ui/approval-check-list.tsx": {
-      "sha256": "cb9b40d6270c0692107676814778afb5dd0a5f1fa45447a8750b47c6a8190eab",
+      "sha256": "b5e30368a458609fce3cdd1f53fc5fdd3c2ad1939c8c592c285f43ba4c13afd1",
       "executable": false
     },
     "src/core/features/campaigns/ui/approval-field-errors.ts": {

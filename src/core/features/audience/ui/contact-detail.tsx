@@ -8,7 +8,7 @@ import {ContactDelete,ContactErasureReceipt} from './contact-delete';
 import type {ErasureReceipt} from '../erasure/types';
 import { ContactMerge } from './contact-merge';
 import { ContactAddressChange, type AddressChangeRequest } from './contact-address-change';
-import { Link, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useLoaderData, useParams, useSearch } from '@tanstack/react-router';
 
 import { titleCase } from '@/core/app/client/lib/format';
 import { ContactRetention } from '@/core/features/insights/ui/retention-report';
@@ -43,6 +43,7 @@ function ReceiptPage({reference}:{reference:string}){
   return data?<ContactErasureReceipt initial={data.receipt}/>:<LoadState error={error??'Receipt was not found.'}/>;
 }
 function ContactPage() {
+  const { confirmationEmailOff } = useLoaderData({ from: '/app' });
   const formatDate = useDateFormatter();
   const [receipt,setReceipt]=useState<ErasureReceipt>();
   const [visibleEvents,setVisibleEvents]=useState(40);
@@ -52,6 +53,7 @@ function ContactPage() {
   if (loading && !data) return <LoadState />;
   if (!data) return <LoadState error={error ?? 'This contact was not found.'} />;
 
+  const pendingWithoutEmail = data.contact.emailStatus === 'pending' && confirmationEmailOff;
   return (
     <div className="page-flow contact-page">
       <header className="page-head contact-head">
@@ -69,7 +71,12 @@ function ContactPage() {
         <div className="page-head__actions"><ContactMerge key={data.contact.id} contact={data.contact}/><ContactDelete id={data.contact.id} onReceipt={setReceipt}/></div>
       </header>
       <section className="contact-status-grid">
-        <article className="contact-status-tile"><p className="contact-status-tile__label">Email</p><StatusPill value={data.contact.emailStatus} /><p>Updated {formatDate(data.contact.updatedAt)}</p></article>
+        <article className="contact-status-tile">
+          <p className="contact-status-tile__label">Email</p>
+          <StatusPill value={data.contact.emailStatus} />
+          {pendingWithoutEmail ? <p>Sending is off, so Mango can’t send a confirmation email.</p> : null}
+          <p>Updated {formatDate(data.contact.updatedAt)}</p>
+        </article>
         <article className="contact-status-tile"><p className="contact-status-tile__label">SMS</p><StatusPill value={data.contact.smsStatus} />{data.phones.map(phone=><p key={phone.id}>{phone.phoneE164} · {titleCase(phone.channelStatus)}</p>)}<p>Updated {formatDate(data.contact.updatedAt)}</p></article>
         <article className="contact-status-tile"><p className="contact-status-tile__label">Last activity</p><h2>{formatDate(data.contact.lastActivityAt)}</h2><p>Only recorded facts appear in this history.</p></article>
       </section>
@@ -92,7 +99,7 @@ function ContactPage() {
               {data.timeline.slice(0,visibleEvents).map((event) => (
                 <article key={event.id} className="timeline__event" data-timeline-id={event.id} data-timeline-kind={event.kind} style={{minWidth:0,overflowWrap:'anywhere'}}>
                   <span aria-hidden="true" />
-                  <div><strong>{titleCase(event.kind)}</strong><p>{event.detail}</p><small>Source: {event.source}</small>{event.campaignId?<p><Link className="text-link" to="/app/campaigns/$id" params={{id:event.campaignId}}>View campaign</Link></p>:null}</div>
+                  <div>{activityDescription(event, pendingWithoutEmail, formatDate)}<small>Source: {event.source}</small>{event.campaignId?<p><Link className="text-link" to="/app/campaigns/$id" params={{id:event.campaignId}}>View campaign</Link></p>:null}</div>
                   <time dateTime={event.occurredAt} title={event.occurredAt}>{formatDate(event.occurredAt)}</time>
                 </article>
               ))}
@@ -103,6 +110,15 @@ function ContactPage() {
       </div>
     </div>
   );
+}
+
+function activityDescription(event: ContactTimelineEntry, pendingWithoutEmail: boolean, formatDate: ReturnType<typeof useDateFormatter>) {
+  // The local mailer accepts the request without sending. Today's settings can't establish a past outcome.
+  if (pendingWithoutEmail && event.kind === 'confirmation-handed-off') {
+    const handoff = /^email confirmation handed to the mail provider; expires (.+)\.$/.exec(event.detail);
+    if (handoff) return <><strong>Confirmation request recorded</strong><p>This record doesn’t show whether an email went out. The link expires {formatDate(handoff[1])}.</p></>;
+  }
+  return <><strong>{titleCase(event.kind)}</strong><p>{event.detail}</p></>;
 }
 
 function ContactProfilePanels({data,reload}:{data:ContactDetail;reload:()=>Promise<unknown>}) {

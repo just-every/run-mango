@@ -1,5 +1,5 @@
 import {useDateFormatter} from '@/core/app/client/lib/use-date-formatter';
-import {Link} from '@tanstack/react-router';
+import {Link, useLoaderData} from '@tanstack/react-router';
 import { Disclosure } from '@/core/app/client/ui/disclosure';
 import { useId, useState } from 'react';
 import { titleCase } from '@/core/app/client/lib/format';
@@ -33,17 +33,23 @@ export function ApprovalCheckList({
   eyebrow?: string;
   emptyMessage?: string;
 }) {
+  const { confirmationEmailOff } = useLoaderData({ from: '/app' });
   const dateTime=useDateFormatter();
   const titleId = useId();
   const [expanded, setExpanded] = useState(true);
   const findings = checks ?? [];
   const attention = findings.filter(check => check.blocking || check.status !== 'passed');
+  const mailBlocker = attention.find(check => check.blocking && check.kind === 'mail.sender.v1.configured')
+    ?? attention.find(check => check.blocking && check.kind === 'mail.sender.v1');
   const fallback = findings.filter(check => check.kind === 'schedule.recipient-local-fallback');
   const passed = findings.filter(check => !check.blocking && check.status === 'passed' && !fallback.includes(check));
   const renderFindings = (items: ApprovalFinding[]) => items.map((check, index) => (
     <p key={findingKey(check, index)} className={`check-list__item check-list__item--${check.status}`}>
       <strong>{readableKind(check.kind, check.detail)}</strong>
-      <span><b aria-label={`Status: ${findingLabel(check)}`}>{findingLabel(check)}</b>{readableDetail(check.detail)}{check.blocking ? <small className="check-next-step">Next step: {findingNextStep(check.kind, check.detail)}</small> : null}
+      <span><b aria-label={`Status: ${findingLabel(check)}`}>{findingLabel(check)}</b>{readableDetail(check.detail)}
+        {confirmationEmailOff && check === mailBlocker
+          ? ' Mango can’t send confirmation emails while sending is off. Pending addresses stay out of email campaigns.' : null}
+        {check.blocking ? <small className="check-next-step">Next step: {findingNextStep(check.kind, check.detail)}</small> : null}
         {check.blocking && check.kind === 'audience.source-freshness' ? <Link className="text-link" to="/app/store">Manage source sync</Link> : null}
         {'id' in check && check.acknowledgement ? <small className="check-next-step">Acknowledged by {check.acknowledgement.operatorId} · <time dateTime={check.acknowledgement.acknowledgedAt}>{dateTime(check.acknowledgement.acknowledgedAt)}</time></small>
           : onAcknowledge && 'id' in check && check.findingIdentity && check.status === 'advisory' && !check.blocking
