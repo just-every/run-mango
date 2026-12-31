@@ -1,4 +1,5 @@
 import { importCompletionKeys } from '../move-in/brevo-completion';
+import { plainVersion } from '../move-in/incumbent-policy';
 import { mergePreferenceStatements } from './preference-eligibility';
 import {preparePropertyMerge} from './properties/merge';
 import {settleMergeStatus} from './merge-status';
@@ -288,10 +289,19 @@ export function createAudienceRepository(database: Database) {
     async listConsentFor(contactIds: string[]) {
       const [evidence,links]=await Promise.all([
         database.select().from(consentEvidence).where(listed(consentEvidence.contactId, contactIds)).orderBy(desc(consentEvidence.occurredAt)),
-        database.$client.prepare('SELECT l.id,l.attestation_id,l.evidence_at,l.time_quality,a.revoked_at FROM incumbent_consent_links l JOIN consent_attestations a ON a.id=l.attestation_id WHERE l.contact_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(contactIds)).all<{id:string;attestation_id:string;evidence_at:number;time_quality:string;revoked_at:number|null}>(),
+        database.$client.prepare(`SELECT l.id,l.attestation_id,l.evidence_at,l.time_quality,a.revoked_at,a.created_at,
+          CASE WHEN a.wording_version=? THEN json_extract(l.source_facts_json,'$.SOURCE_METHOD') END AS original_method
+          FROM incumbent_consent_links l JOIN consent_attestations a ON a.id=l.attestation_id
+          WHERE l.contact_id IN (SELECT value FROM json_each(?))`).bind(plainVersion,JSON.stringify(contactIds))
+          .all<{id:string;attestation_id:string;evidence_at:number;time_quality:string;revoked_at:number|null;created_at:number;original_method:string|null}>(),
       ]);
       const linked=new Map(links.results.map(link=>[link.id,link]));
-      return evidence.map(row=>{const link=linked.get(row.id);return {...row,attestationId:link?.attestation_id,evidenceKind:link?'incumbent-held':undefined,timeQuality:link?.time_quality,incumbentAt:link&&link.revoked_at===null?new Date(link.evidence_at):undefined};});
+      return evidence.map(row=>{
+        const link=linked.get(row.id);
+        return {...row,attestationId:link?.attestation_id,evidenceKind:link?.original_method?'owner-attested':link?'incumbent-held':undefined,
+          ...(link?.original_method?{originalCaptureMethod:link.original_method,attestedAt:new Date(link.created_at),revokedAt:link.revoked_at===null?null:new Date(link.revoked_at)}:{}),
+          timeQuality:link?.time_quality,incumbentAt:link&&link.revoked_at===null?new Date(link.evidence_at):undefined};
+      });
     },
 
     async createConfirmation(values: typeof consentConfirmations.$inferInsert) {

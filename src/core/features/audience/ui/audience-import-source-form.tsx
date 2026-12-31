@@ -4,6 +4,8 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { maxContactImportRows } from '../import-limits';
 import { archiveLimits } from '@/core/features/move-in/archive-limits';
 import { klaviyoConsentFields, klaviyoListPreset } from '../../move-in/klaviyo-list';
+import { plainPreset } from '../../move-in/incumbent-policy';
+import { plainScopeColumns } from '../import-mapping';
 
 import { ImportConsentFields } from './import-consent-fields';
 import type { ImportConsent, ImportField, ImportPreset, ImportPreview } from './audience-import-types';
@@ -161,17 +163,20 @@ export function AudienceImportSourceForm({
               <h2 id="import-mapping-title">Field mapping</h2>
             </div>
           </div>
-          <p className="muted-copy">Map email, phone, or both. A row without its original consent evidence stays unsubscribed.</p>
+          <p className="muted-copy">Map email, phone, or both. Only people with recorded permission can be subscribed.</p>
           <div className="audience-import-mappings">
             {mappingColumns.map((column) => {
               const preset = files.find((file) => file.name === column.name)?.preset;
               const brevo = Boolean(preset && isBrevoPreset(preset));
-              const fields = brevo ? importFields.filter((field) => brevoColumnCanMap(field.id)) : importFields;
+              const fields = brevo ? importFields.filter((field) => brevoColumnCanMap(field.id)) : preset === plainPreset
+                ? [...importFields, ...Object.keys(plainScopeColumns).map(id => ({id, label:id}))] : importFields;
               const mapping = {...column.mapping, ...mappings[column.name]};
               const destinationError = () => mapping.email || mapping.phone ? undefined : 'Map an email or E.164 phone column.';
               return (
                 <fieldset className="audience-import-mapping-file" key={column.name}>
                   <legend>{column.name}</legend>
+                  {preset === plainPreset ? <p className="quiet-caption">Map the affirmative email status, original opt-in date (Occurred At) and Capture Method. Use Confirmed At only for a separate confirmation event. Check any wording or scope columns against the details below.</p> : null}
+                  {preset === plainPreset && mapping.occurred_at && mapping.confirmed_at === mapping.occurred_at ? <p className="notice-warning">One column cannot prove two events. Mango will ignore this confirmation.</p> : null}
                   {brevo && <p className="quiet-caption">Brevo uses EMAIL as the address and imports email campaign status with the selected preset. Other fields are preserved as contact attributes.</p>}
                   {preset === 'mango' ? (
                     <p className="quiet-caption">Mango exports use their lossless consent-ledger mapping.</p>
@@ -209,7 +214,7 @@ export function AudienceImportSourceForm({
             <h2 id="import-consent-title">Email consent evidence</h2>
           </div>
         </div>
-        <p className="muted-copy">These must match what each person saw when they opted in.</p>
+        <p className="muted-copy">These must match what each person saw when they opted in. {files.some(file => file.preset === plainPreset) ? 'For your own list, enter all six details. Preview to review your statement, then refresh the preview after answering. Import different scopes separately.' : ''}</p>
         <ImportConsentFields consent={consent} categories={messageCategories} disabled={busy} onChange={onConsentChange} />
       </section>
 

@@ -1,5 +1,6 @@
 import { titleCase } from '@/core/app/client/lib/format';
 import { useDateFormatter } from '@/core/app/client/lib/use-date-formatter';
+import { attestationKeys, type AttestationInput, type AttestationKey } from '../../move-in/incumbent-policy';
 
 export type ContactConsentEvidence = {
   id: string;
@@ -11,6 +12,11 @@ export type ContactConsentEvidence = {
   frequencyDisclosure: string;
   destinationJurisdiction: string;
   captureMethod: string;
+  evidenceKind?: string;
+  originalCaptureMethod?: string;
+  attestedAt?: string;
+  revokedAt?: string | null;
+  ownerStatement?: { role: string; statements: Record<AttestationKey,string>; answers: AttestationInput['answers'] };
   captureSource: string;
   consentText: string;
   consentVersion: string;
@@ -36,7 +42,8 @@ export type ContactImportObservation = {
 };
 
 function ConfirmationState({ evidence }: { evidence: ContactConsentEvidence }) {
-  const value = evidence.captureMethod==='incumbent-held'?'From your previous provider':!evidence.confirmationRequired ? (evidence.captureMethod==='operator-recorded'?'Operator-recorded single opt-in':'Single opt-in') : evidence.confirmedAt
+  const value = evidence.evidenceKind==='owner-attested' ? evidence.revokedAt ? 'Attestation withdrawn' : 'Owner-attested opt-in'
+    : evidence.captureMethod==='incumbent-held'?'From your previous provider':!evidence.confirmationRequired ? (evidence.captureMethod==='operator-recorded'?'Operator-recorded single opt-in':'Single opt-in') : evidence.confirmedAt
     ? 'Confirmed'
     : evidence.confirmationRequired ? 'Awaiting confirmation' : 'Confirmation not required';
   const style = evidence.confirmedAt ? 'good' : evidence.confirmationRequired ? 'pending' : 'neutral';
@@ -66,18 +73,27 @@ export function ContactConsentEvidencePanel({ consent, observations, restricted=
                   <ConfirmationState evidence={evidence} />
                 </div>
                 <dl className="contact-evidence-fields">
-                  <div><dt>{evidence.captureMethod==='incumbent-held'?'Source evidence time':'Captured'}</dt><dd>{formatDate(evidence.occurredAt)}</dd></div>
-                  <div><dt>{evidence.captureMethod==='incumbent-held'?'Mango confirmation':evidence.confirmationRequired?'Confirmed':'Consent effective'}</dt><dd>{formatDate(evidence.confirmedAt)}</dd></div>
+                  <div><dt>{evidence.evidenceKind==='owner-attested'?'Original opt-in':evidence.captureMethod==='incumbent-held'?'Source evidence time':'Captured'}</dt><dd>{formatDate(evidence.occurredAt)}</dd></div>
+                  {evidence.evidenceKind==='owner-attested' ? <div><dt>Separate confirmation</dt><dd>None recorded</dd></div>
+                    : <div><dt>{evidence.captureMethod==='incumbent-held'?'Mango confirmation':evidence.confirmationRequired?'Confirmed':'Consent effective'}</dt><dd>{formatDate(evidence.confirmedAt)}</dd></div>}
                   <div><dt>Destination</dt><dd>{evidence.destination}</dd></div>
                   {evidence.channel==='sms'?<div><dt>SMS programme</dt><dd>{evidence.smsProgram || 'Not recorded'}</dd></div>:null}
                   <div><dt>Destination jurisdiction</dt><dd>{evidence.destinationJurisdiction}</dd></div>
                   <div><dt>Consent version</dt><dd>{evidence.consentVersion}</dd></div>
-                  <div><dt>Capture method</dt><dd>{evidence.captureMethod}</dd></div>
+                  <div><dt>Capture method</dt><dd>{evidence.originalCaptureMethod ?? evidence.captureMethod}</dd></div>
+                  {evidence.attestedAt ? <div><dt>Owner attested</dt><dd>{formatDate(evidence.attestedAt)}</dd></div> : null}
+                  {evidence.revokedAt ? <div><dt>Attestation withdrawn</dt><dd>{formatDate(evidence.revokedAt)}</dd></div> : null}
                   <div><dt>Capture source</dt><dd>{evidence.captureSource}</dd></div>
                   <div><dt>Capture IP</dt><dd>{restricted?'Restricted':evidence.captureIp || 'Not recorded'}</dd></div>
                   <div><dt>Confirmation IP</dt><dd>{restricted?'Restricted':evidence.confirmationIp || 'Not recorded'}</dd></div>
                   <div className="contact-evidence-fields__wide"><dt>Affirmative text</dt><dd>{evidence.consentText}</dd></div>
                 </dl>
+                {evidence.ownerStatement && !restricted ? <details>
+                  <summary>View the {evidence.ownerStatement.role}’s recorded statement</summary>
+                  <ul>{attestationKeys.map(key => <li key={key}>
+                    {evidence.ownerStatement!.statements[key]} <strong>{evidence.ownerStatement!.answers[key] === 'yes' ? 'I attest' : evidence.ownerStatement!.answers[key]}</strong>
+                  </li>)}</ul>
+                </details> : null}
               </article>
             ))}
           </div>

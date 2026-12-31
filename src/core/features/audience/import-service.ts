@@ -7,7 +7,7 @@ import {reportMangoPropertyColumns} from './properties/import';
 import {exportedPropertyColumns} from './import-mapping';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
-import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations} from '../move-in/csv-review';
+import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations,previewRows,checkOwnerStatements} from '../move-in/csv-review';
 import {asksOwner,csvAttestations,sourceIdentity} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import {settleAgentImport} from './agent-import/settle';
@@ -21,7 +21,7 @@ import {audiencePreviewBudget} from './import-query-budget';
 import {audienceImportActor,sharedAudienceImport} from './import-authority';
 import {createAudienceStream,isAudienceStream,audienceStreamActions} from './import-stream';
 import {discardAudiencePlan,mayStart,readAudiencePlan,saveAudiencePlan,withdrawAudiencePlan} from './import-plans';
-import type {IncumbentFile} from '../move-in/incumbent-policy';
+import {plainPreset,plainVersion,type IncumbentFile} from '../move-in/incumbent-policy';
 import {readImportState} from './import-state';
 import {useHeldSpelling} from './import-address';
 import { Buffer } from 'node:buffer';
@@ -169,7 +169,8 @@ export function createAudienceImportService(platform: Platform) {
       // A later export often holds one file unchanged beside files that did change. Each reviewed set of
       // files, scope and answers names its own rows, so that file never collides with its earlier import.
       const {attestations:_nonces,...reviewed}=sourceReplayInput(input,normalized.columns,sourceIdentity);
-      const origin=options.agent?.planId??input.origin??(listFiles.size?await sha256(canonicalJson({...reviewed,files:input.files.map(({csv:_csv,...file},index)=>({...file,sha256:artifacts[index].sha256})),answers:(input.attestations??[]).map(({nonce:_nonce,...answer})=>answer)})):undefined);
+      const plain = input.files.some(file => file.preset === plainPreset);
+      const origin=options.agent?.planId??input.origin??(listFiles.size||plain?await sha256(canonicalJson({...reviewed,files:(plain?reviewed:input).files.map(({csv:_csv,...file},index)=>({...file,sha256:artifacts[index].sha256})),answers:(input.attestations??[]).map(({nonce:_nonce,...answer})=>answer)})):undefined);
       for (const [index,row] of normalized.rows.entries()) {
         const sourceId = `${origin?`${origin}:`:''}${artifacts.find(artifact=>artifact.name===row.file)!.sha256}:${index}:${row.file}:${row.row}`;
         // An opt-out-only line takes no contact effect: the import writes it when it starts (import-start).
@@ -235,7 +236,12 @@ export function createAudienceImportService(platform: Platform) {
           return answer;
         }),
       } : replayInput;
-      const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,...(definitions?{propertyDefinitions:definitions}:{})}));
+      const sourceDigest=await sha256(canonicalJson({input:reviewInput,incumbentSources:options.incumbentSources??null,
+        ...(input.files.some(file=>file.preset===plainPreset)?{plainVersion}:{}),...(definitions?{propertyDefinitions:definitions}:{})}));
+      const preview=(retained:ImportPlan)=>{
+        const rows=previewRows(retained);
+        return {...csvReview(retained),fingerprint:retained.fingerprint,counts:csvCounts(retained),columns:normalized.columns,rows,warnings:rows.flatMap(row=>row.warnings)};
+      };
       const existing=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(existing){
         // Reuse a review while every row still targets the same contact revision, or
@@ -248,19 +254,22 @@ export function createAudienceImportService(platform: Platform) {
         const users=await previewDb.prepare("SELECT j.state FROM ik_jobs j WHERE j.destination=? AND j.principal_id=? AND (j.operation_key=? OR j.id IN (SELECT p.job_id FROM ik_d1_stream_pages p JOIN ik_d1_streams s ON s.id=p.stream_id WHERE s.destination=? AND s.principal_id=? AND s.operation_key=?))").bind(context.destination,context.authorization.principalId,existing.fingerprint,context.destination,context.authorization.principalId,existing.fingerprint).all<{state:string}>();
         const used=users.results.length>0,reversed=used&&users.results.every(row=>['rolled_back','undone'].includes(row.state));
         if(reversed)await previewDb.prepare("UPDATE audience_import_plans SET source_digest=source_digest||':reversed:'||fingerprint WHERE fingerprint=?").bind(existing.fingerprint).run();
-        else if(current||used){const rows=cached.entries.map(entry=>entry.source.payload as unknown as typeof normalized.rows[number]);return {...csvReview(cached),fingerprint:cached.fingerprint,counts:csvCounts(cached),columns:normalized.columns,rows:rows.map(({values,ledger,optOuts,...row})=>({...row,...(optOuts?{optOut:true}:{})})),warnings:rows.flatMap(row=>row.warnings)};}
+        else if(current||used){
+          await checkOwnerStatements(previewDb, cached);
+          return preview(cached);
+        }
         else await discardAudiencePlan(previewDb,existing.fingerprint);
       }
       await saveAudiencePlan(previewDb,plan,context.authorization.principalId,sourceDigest,now,budget);
       const saved=await previewDb.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE source_digest=? AND principal_id=?').bind(sourceDigest,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
-      const retained=await readAudiencePlan(previewDb,saved!);const retainedRows=retained.entries.map(entry=>entry.source.payload as unknown as typeof normalized.rows[number]);
-      return {...csvReview(retained),fingerprint:retained.fingerprint,counts:csvCounts(retained),columns:normalized.columns,rows:retainedRows.map(({values,ledger,optOuts,...row})=>({...row,...(optOuts?{optOut:true}:{})})),warnings:retainedRows.flatMap(row=>row.warnings)};
+      return preview(await readAudiencePlan(previewDb,saved!));
     },
     async create(fingerprint: string, context: D1ImportContext, actor?:{operator:{id:string;role:string};request:Request}) {
       const row=await db.prepare('SELECT fingerprint,plan_json FROM audience_import_plans WHERE fingerprint=? AND principal_id=?').bind(fingerprint,context.authorization.principalId).first<{fingerprint:string;plan_json:string}>();
       if(!row) throw new Error('Review this import before applying it.');
       const plan=await readAudiencePlan(db,row);
       context=mayStart(context,fingerprint);
+      await checkOwnerStatements(db, plan);
       if(plan.entries.some(e=>(e.source.payload as unknown as {sourceAttestation?:unknown}).sourceAttestation)){if(!actor)throw new Error('Source attestation requires the applying operator.');await recordCsvAttestations(db,plan,actor.operator,actor.request,platform.config.local===true);}
       await applyStartRestrictions(db,platform.config.contactHashSalt,plan);
       // One job rereads its whole plan for every ten contacts, so its time grows with the square of
@@ -322,7 +331,10 @@ export function createAudienceImportService(platform: Platform) {
         const snapshot=await portableAudienceSnapshot(target.value as unknown as AudienceSnapshot); const contact=snapshot.tables.contacts[0];
         const evidence=snapshot.tables.consent_evidence.filter(row=>row.channel==='email').sort((a,b)=>Number(b.occurred_at)-Number(a.occurred_at))[0];
         const metadata=snapshot.tables.consent_capture_metadata.find(row=>row.id===evidence?.id);
-        return [contact.email,snapshot.tables.contact_phones[0]?.phone_e164,contact.display_name,contact.email_status,contact.sms_status,evidence?.capture_source,evidence?.occurred_at == null ? null : new Date(Number(evidence.occurred_at)).toISOString(),evidence?.capture_method,metadata?.capture_ip,evidence?.confirmed_at == null ? null : new Date(Number(evidence.confirmed_at)).toISOString(),metadata?.confirmation_ip,canonicalJson(snapshot),...columns.map(column=>propertyValues?.[target.targetId]?.[column.key]),...profile.row(target.targetId)];
+        const link = snapshot.tables.incumbent_consent_links.find(row => row.id === evidence?.id);
+        const facts = link ? JSON.parse(String(link.source_facts_json)) : null;
+        const method = facts?.EVIDENCE_KIND === 'owner-attested' ? facts.SOURCE_METHOD : evidence?.capture_method;
+        return [contact.email,snapshot.tables.contact_phones[0]?.phone_e164,contact.display_name,contact.email_status,contact.sms_status,evidence?.capture_source,evidence?.occurred_at == null ? null : new Date(Number(evidence.occurred_at)).toISOString(),method,metadata?.capture_ip,evidence?.confirmed_at == null ? null : new Date(Number(evidence.confirmed_at)).toISOString(),metadata?.confirmation_ip,canonicalJson(snapshot),...columns.map(column=>propertyValues?.[target.targetId]?.[column.key]),...profile.row(target.targetId)];
       })),...(await optOutLines(db,carried)).map(line=>[...optOutCsvRow(line),...columns.map(()=>''),...profile.header.map(()=>'')])]);
     },
   };

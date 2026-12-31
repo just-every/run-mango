@@ -22,6 +22,7 @@ import { readJson } from '@/core/api/input';
 import type { createAudienceService } from './service';
 import { welcomeReaderLimit } from './welcome-readers';
 import { readContactTimeline } from './contact-timeline';
+import { plainVersion } from '../move-in/incumbent-policy';
 import { isIanaTimeZone } from '@/core/features/lifecycle/schedule';
 import { recordActivity } from '@/core/features/auth/activity-record';
 import { hasPermission } from '@/core/features/auth/permissions';
@@ -116,7 +117,12 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
 
     const detail = await service.detail(parsed.data.id);
     if (!detail) return context.json({ error: 'not_found' }, 404);
-    const metadata = (await database.prepare('SELECT id,capture_ip,confirmation_ip FROM consent_capture_metadata WHERE contact_id=?').bind(parsed.data.id).all<{id:string;capture_ip:string|null;confirmation_ip:string|null}>()).results;
+    const metadata = (await database.prepare(`SELECT m.id,m.capture_ip,m.confirmation_ip,
+        a.operator_role, a.wording_json, a.answers_json FROM consent_capture_metadata m
+      LEFT JOIN incumbent_consent_links l ON l.id=m.id AND l.contact_id=m.contact_id
+      LEFT JOIN consent_attestations a ON a.id=l.attestation_id AND a.wording_version=? AND ? IN ('owner','admin')
+      WHERE m.contact_id=?`).bind(plainVersion,context.get('operator').role,parsed.data.id)
+      .all<{id:string;capture_ip:string|null;confirmation_ip:string|null;operator_role:string|null;wording_json:string|null;answers_json:string|null}>()).results;
     const importObservations=(await database.prepare('SELECT * FROM audience_import_observations WHERE contact_id=? ORDER BY created_at').bind(parsed.data.id).all()).results;
     const campaignHistory=(await database.prepare(`WITH RECURSIVE identities(id) AS (SELECT ? UNION SELECT m.merged_contact_id FROM contact_merges m JOIN identities i ON m.survivor_contact_id=i.id) SELECT r.id,r.campaign_id AS campaignId,v.name,r.channel,r.transport_disposition AS disposition,r.skip_reason AS skipReason,r.created_at AS createdAt FROM recipient_steps r JOIN campaign_revisions v ON v.id=r.revision_id WHERE r.contact_id IN (SELECT id FROM identities) ORDER BY r.created_at DESC`).bind(parsed.data.id).all()).results;
     const smsServices=(await database.prepare('SELECT id,purpose,state,reason,provider_message_id,created_at,updated_at FROM sms_service_messages WHERE contact_id=? ORDER BY created_at DESC LIMIT 100').bind(parsed.data.id).all()).results;
@@ -125,7 +131,14 @@ export function createAudienceRoutes(service: ReturnType<typeof createAudienceSe
     const change=await service.addressChanges.latest(parsed.data.id);
     const addressChange=change?.state==='owner'?{id:change.id,from:change.from_email,to:change.to_email,reason:change.reason,requestedAt:change.requested_at,
       ...(await service.addressChanges.confirmed(change.to_email)?{}:await confirmationMail(platform).then(mail=>mail.byForm||mail.ask_owner)?{signUpFirst:`${platform.config.publicBaseUrl.origin}/subscribe`}:{})}:null;
-    return context.json({...detail,profile,addressChange,timeline,campaignHistory,importObservations,smsServices,consent:detail.consent.map(evidence=>({...evidence,captureIp:metadata.find(row=>row.id===evidence.id)?.capture_ip ?? null,confirmationIp:metadata.find(row=>row.id===evidence.id)?.confirmation_ip ?? null}))});
+    const consent = detail.consent.map(evidence => {
+      const row = metadata.find(item => item.id === evidence.id);
+      return { ...evidence, captureIp: row?.capture_ip ?? null, confirmationIp: row?.confirmation_ip ?? null,
+        ...(row?.wording_json && row.answers_json ? { ownerStatement: {
+          role: row.operator_role, statements: JSON.parse(row.wording_json).statements, answers: JSON.parse(row.answers_json),
+        } } : {}) };
+    });
+    return context.json({...detail,profile,addressChange,timeline,campaignHistory,importObservations,smsServices,consent});
   });
   routes.get('/audience/sms-services',async context=>context.json({messages:(await database.prepare('SELECT id,contact_id,purpose,state,reason,provider_message_id,expires_at,next_at,created_at,updated_at FROM sms_service_messages ORDER BY created_at DESC LIMIT 100').all()).results}));
   routes.post('/contacts/consent', async (context) => {

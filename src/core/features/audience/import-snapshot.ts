@@ -3,7 +3,7 @@ import {canonicalJson} from '@/vendor/base/import-kit/src/d1/index';
 import type {ImportState} from './import-state';
 import { sha256, ulid } from '@/core/shared/ids';
 import { ownedTables, validateSnapshot } from './import-target';
-import { restrictiveRank, timestamp, type NormalizedImportRow } from './import-normalize';
+import { timestamp, type NormalizedImportRow } from './import-normalize';
 import type { AudienceSnapshot, ImportInput } from './import-types';
 import { applyImportedChannel } from './import-channel';
 import { addImportedPhone } from './import-phone';
@@ -21,11 +21,10 @@ export async function importSnapshot(state: ImportState, row: NormalizedImportRo
   const owner=ownerId?{id:ownerId}:undefined;
   const before = owner ? state.snapshots.get(owner.id) : undefined;
   const hash = await sha256(`${salt}:${row.email}`);
-  const optOuts = state.optOuts.filter(item=>item.destination_hash===hash&&item.channel==='email'), existingOptOut = optOuts[0];
-  const externalBlocks = state.suppressions.filter(item=>item.destination_hash===hash&&item.channel==='email');
   const id = owner?.id ?? row.ledger?.tables.contacts[0]?.id as string | undefined ?? ulid(now);
   if(state.existingIds.has(id) && id!==owner?.id)throw new Error('Export contact ID is owned by a different canonical identity.');
   let snapshot: AudienceSnapshot;
+  let newEmailEvidence: string | undefined;
   if (row.ledger) {
     validateSnapshot(row.ledger);
     for(const link of row.ledger.tables.incumbent_consent_links){const original=state.incumbentLinks.get(String(link.id));if(!original||canonicalJson(original)!==canonicalJson(link))throw new Error('Incumbent evidence needs its original attestation and row link. Restore its DATA-001 archive instead.');}
@@ -63,22 +62,35 @@ export async function importSnapshot(state: ImportState, row: NormalizedImportRo
     const confirmed = row.status==='subscribed'&&!row.incumbent ? timestamp(row.values.confirmed_at) : null;
     if (row.email && occurred && input.consent && row.status === 'subscribed') {
       const scope = input.consent; const evidenceId=ulid(now);
-      if(row.incumbent?.timeQuality!=='time-unknown'){
-        snapshot.tables.contacts[0].last_activity_at=Math.max(Number(snapshot.tables.contacts[0].last_activity_at ?? 0),occurred);
-      }
+      newEmailEvidence = evidenceId;
       snapshot.tables.consent_evidence.push({id:evidenceId,contact_id:id,channel:'email',destination:row.email,brand_or_legal_sender:scope.brandOrLegalSender,sms_program:null,message_category:scope.messageCategory,frequency_disclosure:scope.frequencyDisclosure,destination_jurisdiction:scope.destinationJurisdiction,capture_method:row.incumbent?'incumbent-held':row.values.capture_method || 'csv-import',capture_source:row.incumbent?.source||row.values.capture_source || `CSV import: ${row.file}`,consent_text:scope.consentText||(row.incumbent?'Original wording held by the named source; unavailable.':''),consent_version:scope.consentVersion||(row.incumbent?'incumbent-held.v1':''),occurred_at:occurred,confirmation_required:row.incumbent?0:1,confirmed_at:confirmed,created_at:now,updated_at:now});
       if(row.incumbent)snapshot.tables.incumbent_consent_links.push({id:evidenceId,contact_id:id,attestation_id:row.incumbent.id,evidence_at:row.incumbent.evidenceAt,time_quality:row.incumbent.timeQuality,source_facts_json:JSON.stringify(row.incumbent.facts)});
-      snapshot.tables.consent_capture_metadata.push({id:evidenceId,contact_id:id,capture_ip:row.values.capture_ip || null,confirmation_ip:row.values.confirmation_ip || null,created_at:now,updated_at:now});
+      snapshot.tables.consent_capture_metadata.push({id:evidenceId,contact_id:id,capture_ip:row.values.capture_ip || null,confirmation_ip:row.emailEvidence==='owner-attested'?null:row.values.confirmation_ip || null,created_at:now,updated_at:now});
     }
     appendImportProperties(snapshot,row,state.definitions,state.propertyOpening.get(id)??{},identity,now);
     const sourceName=row.sourceDisplayName??row.displayName;
     snapshot.tables.audience_import_observations.push({id:ulid(now),contact_id:id,source_file:row.file,source_row:row.row,source_status:row.values.source_status,...(sourceName?{source_display_name:sourceName}:{}),capture_method:captureMethod,capture_source:`CSV import: ${row.file}`,optin_time:row.values.occurred_at || null,confirm_time:row.values.confirmed_at || null,capture_ip:row.values.capture_ip || null,confirmation_ip:row.values.confirmation_ip || null,created_at:now,updated_at:now});
-    snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'audience-import',detail:`${row.file} row ${row.row}: ${row.status}`,occurred_at:now,created_at:now,updated_at:now});
   }
   // A subscription the owner has not confirmed says nothing about somebody Mango already holds.
   const unsaid={email:row.unconfirmed?.email&&row.status==='non-subscribed',sms:row.unconfirmed?.sms&&row.smsStatus==='non-subscribed'};
   const membershipOnly=Boolean(before&&row.values.source_topics_json&&JSON.parse(row.values.source_topics_json).length&&row.values.source_status==='source-status-missing'&&row.status==='non-subscribed');
   const emailResult = membershipOnly||before&&unsaid.email?{status:String(before!.tables.contacts[0].email_status)}:row.email ? applyImportedChannel(state,snapshot,before,'email',row.email,hash,row.status,Boolean(row.optedOut?.includes('email')),Boolean(row.ledger),now,identity,id) : {status:'non-subscribed'};
+  // A prior stop can win only after matching the contact. Keep the source observation,
+  // without turning that row into new usable evidence or refreshing its activity date.
+  if (newEmailEvidence && row.emailEvidence && emailResult.status !== 'subscribed') {
+    for (const table of ['consent_evidence', 'consent_capture_metadata', 'incumbent_consent_links'])
+      snapshot.tables[table] = snapshot.tables[table].filter(item => item.id !== newEmailEvidence);
+    delete row.incumbent;
+    delete row.emailEvidence;
+  } else if (newEmailEvidence && row.incumbent?.timeQuality !== 'time-unknown') {
+    const evidence = snapshot.tables.consent_evidence.find(item => item.id === newEmailEvidence)!;
+    snapshot.tables.contacts[0].last_activity_at = Math.max(Number(snapshot.tables.contacts[0].last_activity_at ?? 0), Number(evidence.occurred_at));
+  }
+  if (emailResult.status === 'subscribed' && row.status !== 'subscribed') row.emailEvidence = 'kept';
+  if (!row.ledger) {
+    const evidence = row.emailEvidence ? ` (${row.emailEvidence})` : '';
+    snapshot.tables.contact_history.push({id:ulid(now),contact_id:id,kind:'audience-import',detail:`${row.file} row ${row.row}: ${emailResult.status}${evidence}`,occurred_at:now,created_at:now,updated_at:now});
+  }
   if(row.phone) await addImportedPhone(state,snapshot,before,row,salt,now,identity,id,unsaid.sms||membershipOnly&&row.smsStatus==='non-subscribed'&&!row.values.sms_status);
   const {status,kept}=emailResult;
   if(!before)for(const identity of snapshot.identities){

@@ -1,7 +1,10 @@
+import { timestamp } from './import-time';
+export { timestamp } from './import-time';
 import type {SourceExtras} from '../move-in/source-api';
 import {csvSourceRow,sourcePresets} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
-import {attestedCountryMatches,type IncumbentFile} from '../move-in/incumbent-policy';
+import {attestedCountryMatches,plainPreset,type IncumbentFile} from '../move-in/incumbent-policy';
+import { plainPermission, plainStatus, plainStatuses } from './plain-email';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRowError, csvRows, parseCsv } from './csv';
 import { brevoColumnCanMap, campaignStatusKeys, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
@@ -22,6 +25,7 @@ export type NormalizedImportRow = {
   values: Record<string, string>; propertyColumns?:Record<string,string>; ledger?: AudienceSnapshot;
   sourceExtras?:SourceExtras;
   sourceAttestation?:PlannedAttestation;
+  emailEvidence?: 'confirmed' | 'owner-attested' | 'kept';
   /** Subscribed in Mango now, and no longer once this import is applied, though the person did not opt out. */
   stopsMail?:boolean;
   incumbent?: {id:string;evidenceAt:number;timeQuality:string;source:string;facts:Record<string,string>};
@@ -43,15 +47,6 @@ export type NormalizedImportRow = {
   /** And the owner has not confirmed it: on these channels the row neither subscribes nor lowers anyone. */
   unconfirmed?: { email: boolean; sms: boolean };
 };
-export function timestamp(value: string | undefined) {
-  if (!value?.trim()) return null;
-  value=value.trim();
-  // Treat timezone-less CSV timestamps as UTC, never in the server timezone.
-  const normalized = /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/.test(value) ? value.replace(' ', 'T') + 'Z' : value;
-  const time = Date.parse(normalized);
-  if (!Number.isFinite(time)) throw new Error(`Invalid timestamp: ${value}`);
-  return time;
-}
 /** affirmed: set for files an agent sent, and names those whose consent the owner has confirmed. */
 export function normalizeImport(input: ImportInput, incumbentSources:Record<string,IncumbentFile> = {}, affirmed?: ReadonlySet<string>) {
   if (!Array.isArray(input.files) || !input.files.length || input.files.length > 10) throw new Error('Choose between one and ten CSV files.');
@@ -59,11 +54,14 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
   const rows: NormalizedImportRow[] = []; const columns: Array<{name:string;headers:string[];mapping:Record<string,string>}> = [];
   if (input.files.reduce((sum, file) => sum + new TextEncoder().encode(file.csv).length, 0) > 10_000_000) throw new Error('Audience import is limited to 10 MB.');
   for (const file of input.files) {
-    if (!(file.preset in presetStatuses)) throw new Error(`Unknown CSV preset: ${file.preset}`);
+    if (!Object.hasOwn(presetStatuses,file.preset)) throw new Error(`Unknown CSV preset: ${file.preset}`);
     const brevo = isBrevoPreset(file.preset) ? readBrevoCsv(file.csv) : undefined;
     const headers = brevo?.headers ?? csvRows(file.csv)[0] ?? [];
     const isKlaviyoList = file.preset === klaviyoListPreset;
     const mapping = file.preset === 'mango' ? {} : resolveHeaderMapping(headers, file.mapping, file.preset);
+    const plain = file.preset === plainPreset;
+    const generic = plain || keepsOff.has(file.preset);
+    const reused = plain && mapping.occurred_at && mapping.occurred_at === mapping.confirmed_at;
     if (brevo) {
       for (const field of Object.keys(mapping)) if (!brevoColumnCanMap(field)) delete mapping[field];
       mapping.email = headers.find(header => header.trim().toLowerCase() === 'email')!;
@@ -88,6 +86,11 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
       try {
         const parseError = original[csvRowError];
         if (parseError) throw new Error(parseError);
+        if (reused) {
+          values.confirmed_at = '';
+          values.confirmation_ip = '';
+          row.warnings.push('The opt-in column cannot also prove confirmation. Map a separate confirmation column or leave Confirmed At unmapped.');
+        }
         if (file.preset !== 'mango' && original.ledger_json && mangoEncoding) {
           throw new Error('Choose the Mango audience export preset to retain the consent ledger and restrictions.');
         }
@@ -171,13 +174,17 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
           if(values.sms_time_zone)new Intl.DateTimeFormat('en', {timeZone:values.sms_time_zone});
           // A row with no name leaves the contact's name as it is (import-snapshot).
           row.displayName = values.display_name || [values.first_name,values.last_name].filter(Boolean).join(' ');
-          const sourceStatuses = [values.email_status, values.status,
+          const permission = generic ? plainStatuses(original, mapping) : undefined;
+          const sourceStatuses = permission?.statuses ?? [values.email_status, values.status,
             ...Object.entries(original).filter(([header]) => isStatusHeader(header)).map(([, value]) => value),
           ].filter(Boolean).map(value => value.trim().toLowerCase().replace(/[_\s]+/g, '-'));
           // A mapping never hides another source column's opt-out or suppression.
+          const restrictions = file.preset === 'mango' ? [] : columnRestrictions(original, values.status, generic);
           for (const rawStatus of sourceRow?[]:sourceStatuses) {
-            const mapped = statusAliases[rawStatus] ?? rawStatus;
+            const mapped = (generic && plainStatus(rawStatus) || statusAliases[rawStatus]) ?? rawStatus;
             if (!Object.hasOwn(restrictiveRank, mapped)) {
+              if (plain && (restrictions.length || sourceStatuses.some(value =>
+                ['non-subscribed','unsubscribed','suppressed'].includes(plainStatus(value) ?? statusAliases[value] ?? value)))) continue;
               // A file of people to keep off keeps them off, whatever word its own status column still holds, such as a tool's "active".
               if (!keepsOff.has(file.preset)) throw new Error(`Unknown source email status: ${rawStatus}`);
               const kept = `Status "${rawStatus}" is not one Mango knows; the row keeps the file's own state, ${presetStatuses[file.preset]}.`;
@@ -186,20 +193,20 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
             }
             if (restrictiveRank[mapped] > restrictiveRank[row.status]) row.status = mapped;
           }
-          values.source_status=sourceRow?.values.source_status??(sourceStatuses.join('; ') || file.preset.replace('csv-',''));
-          const restrictions = file.preset === 'mango' ? [] : columnRestrictions(original, values.status);
+          values.source_status=sourceRow?.values.source_status??(sourceStatuses.join('; ') || (plain?'source-status-missing':file.preset.replace('csv-','')));
           // The file's own status is the person's word only where no status column says otherwise.
-          const unsubscribed = restrictions.includes('unsubscribed') || sourceStatuses.includes('unsubscribed')
+          const unsubscribed = restrictions.includes('unsubscribed') || sourceStatuses.includes('unsubscribed') || generic && sourceStatuses.some(value => plainStatus(value)==='unsubscribed')
             || row.status === 'unsubscribed' && (Boolean(sourceRow) || !sourceStatuses.length);
           for (const state of restrictions) if (restrictiveRank[state] > restrictiveRank[row.status]) row.status = state;
           if (file.preset !== 'mango') values.source_status = wordOf(values.source_status, row.status);
           if (unsubscribed || row.smsStatus === 'unsubscribed') row.optedOut = [...(unsubscribed ? ['email' as const] : []), ...(row.smsStatus === 'unsubscribed' ? ['sms' as const] : [])];
-          if (affirmed) gateConsent(row, file.preset, affirmed.has(file.name));
+          if (plain && permission) plainPermission(row, original, permission, incumbentSources[file.name], input.consent, Boolean(affirmed));
+          if (affirmed) gateConsent(row, file.preset, affirmed.has(file.name), input.consent);
           if (file.preset === 'mango') {
             if (!values.ledger_json) throw new Error('Mango exports require the lossless ledger_json column.');
             // An observation without a name carries no name key, as Mango reads it (import-read).
             for (const observation of row.ledger?.tables?.audience_import_observations ?? []) if (observation.source_display_name === null) delete observation.source_display_name;
-          } else if (incumbentSources[file.name]) {
+          } else if (!plain && Object.hasOwn(incumbentSources,file.name)) {
             const source=incumbentSources[file.name];
             if(row.status==='subscribed')row.asksConsent=true;
             if(!source.accepted&&row.smsStatus==='subscribed'){row.smsStatus='non-subscribed';row.warnings.push(source.reason??'attestation-not-affirmed');}
@@ -224,11 +231,6 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
               }
               else row.incumbent={id:source.id,evidenceAt:at!,timeQuality:selected?selected[0]:'time-unknown',source:`${source.sourceName}; attestation ${source.id}`,facts:{...Object.fromEntries(choices.map(([name,value])=>[name,value??''])),SOURCE_METHOD:values.capture_method??''}};
             }
-          } else if (row.status === 'subscribed') {
-            const evidence = ['brandOrLegalSender','messageCategory','frequencyDisclosure','destinationJurisdiction','consentText','consentVersion'];
-            if (!timestamp(values.occurred_at) || !timestamp(values.confirmed_at) || evidence.some(field => !input.consent?.[field]?.trim())) {
-              row.status = 'non-subscribed'; row.warnings.push('Original consent scope, opt-in time and confirmation time are required before this contact can receive marketing.');
-            } else if (timestamp(values.confirmed_at)! < timestamp(values.occurred_at)!) throw new Error('Confirmation precedes opt-in.');
           }
           if (selection) {
             const emailStatus = row.email ? row.status : 'non-subscribed';
@@ -269,11 +271,21 @@ const refusals = new Set(['false', 'f', '0', 'no', 'n', 'null', 'none', 'never',
 /** Every restriction a row's own columns state: a status word, a flag or a time. It outranks the preset and
  * the mapping. A blank or unfamiliar value states nothing, and a column named only "status" may describe a
  * customer, so there only an unsubscribe or a block counts. */
-function columnRestrictions(original: Record<string, string>, mappedStatus = '') {
+const plainStops = new Set([
+  'stop', 'stopped', 'requestedstop', 'optout', 'optedout', 'optoutat', 'optedoutat', 'emailoptout', 'emailoptedout',
+  'emailoptedoutat', 'emailunsubscribe', 'emailunsubscribedat', 'unsubscribe', 'unsubscribeat', 'withdrawn', 'withdrawnat',
+  'consentwithdrawn', 'consentwithdrawnat', 'consentrevoked', 'consentrevokedat', 'donotemail', 'donotcontact',
+]);
+const plainBlocks = new Set(['emailsuppressed', 'suppressedat', 'emailsuppressedat', 'suppression', 'emailblocked', 'emailbounced']);
+function columnRestrictions(original: Record<string, string>, mappedStatus = '', plain = false) {
   const states: string[] = [];
   for (const [name, raw] of [...Object.entries(original).map(([header, value]) => [header.replace(/[\s_-]/g, ''), value]), ['emailstatus', mappedStatus]]) {
     const word = raw.trim().toLowerCase().replace(/[_\s]+/g, '-');
     if (!word) continue;
+    if (plain && !refusals.has(word)) {
+      if (plainStops.has(name)) states.push('unsubscribed');
+      if (plainBlocks.has(name)) states.push('suppressed');
+    }
     if (Object.hasOwn(restrictionColumns, name)) { if (!refusals.has(word)) states.push(restrictionColumns[name]); continue; }
     if (name !== 'status' && !emailStatusColumns.has(name)) continue;
     const state = refusals.has(word) ? 'non-subscribed' : statusAliases[word] ?? word;

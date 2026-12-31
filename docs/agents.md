@@ -66,8 +66,9 @@ later ones, and [take a lasting yes back](#take-back-a-lasting-yes). Under **Age
 same arguments and the same `idempotency_key` to get the result. **Pause agents** stops
 every agent. **Stop** beside a key ends that key at once, and the others go on.
 
-A key does not send, schedule, publish or start a flow, and it does not tag people, save
-segments or import a list. Those writes check a Business's decision. Without a
+On a standalone Mango, **Look and work** can [prepare and apply a list](#import-an-audience).
+The owner reviews each plan on Mango’s Import page. **Look only** cannot use these tools.
+A key does not send, schedule, publish or start a flow, tag people or save segments. Those writes check a Business's decision. Without a
 Business, prepare the draft and leave the step to the owner in Mango.
 
 On a Mango connected to a Business, the owner makes keys and gives a yes only in a session
@@ -101,8 +102,7 @@ Begin with [Start here](./moving-in.md#start-here) in the move-in guide, whichev
 comes from, then follow its section for that product, such as
 [Mailchimp](./moving-in.md#move-from-mailchimp), [Kit](./moving-in.md#move-from-kit) (formerly
 ConvertKit) or [beehiiv](./moving-in.md#move-from-beehiiv). It lists what to ask
-the owner for, which steps are theirs, and when the old product can stop. With `data:import`
-you [import the audience yourself](#import-an-audience), but for the owner's answers about consent.
+the owner for, which steps are theirs, and when the old product can stop. You can [import the audience](#import-an-audience) with the owner’s answers about consent.
 Afterwards check the counts with `mango.audiences.list`, preview groups with
 `mango.segments.preview`, and read the old product's letters with `{"imported_only":true}` on
 `mango.newsletter.report`. Its `source_figures` are the old product's own numbers. Add `search`
@@ -111,14 +111,19 @@ holds its message, which you can check, bring up to date and pass to `mango.issu
 
 ## Import an audience
 
-Three tools behind one permission of their own, `data:import`. The owner grants it; no other
-scope includes it. Sending files also needs `subscribers:read`, because the counts show which of the
-addresses Mango already knows. Without it a preview answers `insufficient_scope` and reads nothing.
+On standalone Mango, use the owner’s existing **Look and work** access. These tools
+require subscriber read and write access and work only for that agent’s own imports.
+On a Business installation the owner grants `data:import` separately. Sending files
+also needs `subscribers:read`, because the counts show who is already on the list.
+Agent policy and any approval it requires still apply.
 
 1. **Plan.** Send every file of the export in one `mango.data.import_plan` call, each with its
    `name`, its `source` and its content. Mailchimp and Brevo give one file per status
    (`mailchimp-subscribed`, `mailchimp-unsubscribed` and so on). `kit`, `beehiiv`, `omnisend`,
    `customerio` and `activecampaign` read each person's status in the file.
+   For [a shop’s own list](./importing-contacts.md#how-consent-is-kept) use `csv-subscribed`.
+   Map `email`, `status`, `occurred_at`, `capture_method` and any `consent_text` and
+   `consent_version`. A separate confirmation needs its own `confirmed_at` column.
    Nobody is written. You get counts, the rows Mango leaves out with the reason and row numbers,
    tags, how each column is read, and the owner's open questions. `stops_mail` appears when people who
    get mail now would stop getting it, though they did not opt out. Tell the owner before you apply.
@@ -130,7 +135,9 @@ addresses Mango already knows. Without it a preview answers `insufficient_scope`
    names them once the import has started; you read no address. Mango keeps every opt-out and writes
    to none of them, and only the person can join again, on Mango's own sign-up page. The finished
    `import_apply` and `import_status` repeat the counts.
-2. **Ask the owner.** Pass on `owner_questions` word for word with the `answer_at` link. The owner
+2. **Ask the owner.** Give them `owner_questions.answer_at` and the questions.
+   The link opens these files and mappings. When `review_required` is true, wait for
+   **Save answers for your agent** or **Allow this import**, even with zero questions. The owner
    answers there, signed in, once for each group. You cannot answer. **No**, **Not sure** and no answer
    all keep those people not subscribed. Where a file holds no sign-up time, one question asks
    when the export was made. Give the owner the date and the clock time in UTC. After the owner
@@ -144,7 +151,11 @@ addresses Mango already knows. Without it a preview answers `insufficient_scope`
    Read the notes and tags of the export before you plan. Mango takes a tag such as `do-not-mail` as
    a tag and never as an opt-out. Put everybody who left only in a note or a tag into one more file
    as `csv-unsubscribed`, and those whose mail bounces as `csv-cleaned`.
-3. **Plan again** with only the `plan_id`. Mango reads the same files with the answers.
+3. **Plan again** with `mango.data.import_plan`, the same `plan_id` and a fresh
+   `idempotency_key`. Follow this step again if `answered_since` appears or apply
+   returns `answers_changed`. Check `evidence` alongside the new counts. An
+   `owner-attested` opt-in has no second event. Reader status calls this
+   `owner_attested` and leaves `confirmed_at` empty.
 4. **Apply.** Show the owner the new numbers first and wait for a yes. Call `mango.data.import_apply` with the `plan_id` until `done` is true, each time with
    a new `idempotency_key`. The first call prepares a long list and can answer with nobody written yet;
    each later one writes about 400 people. A list of 9,000 took about 25 calls and three minutes in a
@@ -169,7 +180,7 @@ An opt-out in any file wins, in this import and in every later one, and so does 
 while the import runs. For a later export send all files again: new people come in, changed people are
 updated and the rest is left alone. The owner's earlier answers do not count for new files, so ask
 again; until then nobody already subscribed is taken off. Somebody who never confirmed can change from
-pending to not subscribed; neither gets a letter. Keep each file's name the same apart from its date: the page then shows the last answers, and the owner takes them over with **Use these answers**,
+pending to not subscribed; neither gets a letter. On named exports, keep each file’s name the same apart from its date. The page can then show the last answers. The owner takes them over with **Use these answers**,
 types the source name and gives the new export time.
 
 To take an import back, call `mango.data.import_apply` with `"undo": true` until `done` is true.
@@ -181,8 +192,7 @@ waiting plan too, on the Import page. `import_apply` then answers `import_refuse
 
 An import sends no mail and starts no welcome series or flow. No answer holds an address. Mango
 deletes what you sent when the import starts, when it is taken back, or after seven days without a
-start. If the Business policy holds a `standard` call for approval, a plan cannot wait, because Mango
-does not keep its files: ask the owner to allow it. Starting an import is `sensitive` and taking one back
+start. If policy holds a file upload for approval, Mango discards the files. The owner can import them directly on the Import page. Starting an import is `sensitive` and taking one back
 `destructive`, each decided once with the number of people in it.
 
 Read `newsletter_time_zone` in `mango.setup.status` before you give a letter a time. The move

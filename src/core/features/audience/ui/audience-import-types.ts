@@ -53,6 +53,12 @@ export type ImportPreview = {
     smsStatus: string;
     displayName: string;
     status: string;
+    emailEvidence?: 'owner-attested' | 'confirmed' | 'kept';
+    originalEmail?: {
+      status: string; method: string; occurredAt: string; confirmedAt: string; wording: string; version: string;
+      brand: string; category: string; frequency: string; jurisdiction: string;
+    };
+    skipped?: string;
     reason?: string;
     /** An opt-out for an address no contact holds, named only by its portable identity. */
     optOut?: boolean;

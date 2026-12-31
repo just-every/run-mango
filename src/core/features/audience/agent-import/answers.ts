@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { agentAttestations } from '../../move-in/csv-sources';
 import { attestationStatements } from '../../move-in/incumbent-attestation';
-import { attestationKeys, attestationsSchema, attestationWording, type AttestationScope } from '../../move-in/incumbent-policy';
+import { attestationKeys, attestationsSchema, attestationWording, plainPreset, type AttestationScope } from '../../move-in/incumbent-policy';
 import type { NormalizedImportRow } from '../import-normalize';
-import type { AgentPlan, ConsentGroup, OwnerAnswers } from './manifest';
+import { onlyIfWritten, unsettled, type AgentPlan, type ConsentGroup, type OwnerAnswers } from './manifest';
 import type { AgentReview } from './review';
 
 /** What the statements are about. The owner types these on the Import page; its labels are the same. */
@@ -21,7 +21,8 @@ const empty: AttestationScope = { brandOrLegalSender: '', messageCategory: '', f
 
 /** The questions of one group, word for word as the owner reads them. */
 export function groupQuestions(group: ConsentGroup, answers?: OwnerAnswers) {
-  const wording = attestationWording({ ...empty, ...answers?.consent }, group.sourceName.split(' — ')[0]), given = answers?.attestations.find(item => item.sourceKey === group.sourceKey);
+  const given = answers?.attestations.find(item => item.sourceKey === group.sourceKey);
+  const wording = attestationWording({ ...empty, ...answers?.consent }, group.sourceName.split(' — ')[0], group.sourceKey.startsWith(plainPreset+':'), given?.requireConfirmation);
   return [...attestationKeys.map(key => ({ statement: wording[key], answer: given?.answers[key]?.replace('-', ' ') || 'no answer' })),
     ...(group.undated ? [{ statement: `Export creation time (UTC), with the clock time, such as 2026-01-31 09:00. ${group.undated} ${group.undated === 1 ? 'person has' : 'people have'} no recorded time, so nobody of them is subscribed without it.`, answer: given?.exportCreatedAt ?? 'no answer' }] : [])];
 }
@@ -36,11 +37,14 @@ export async function saveAnswers(db: D1Database, plan: AgentPlan, input: z.infe
   const files = plan.manifest.files.filter(file => groups.has(`${file.preset}:${file.name}`));
   const records = await agentAttestations(files, plan.manifest.content, input, db);
   if (records.some(record => record.reason === 'attestation-record-changed')) throw new AnswersRefused('These answers were already recorded in other words. Answer again.');
-  const answers: OwnerAnswers = { ...input, by: owner.id, at: now };
-  const [, saved] = await db.batch([guard,
-    db.prepare("UPDATE agent_import_plans SET plan_json=json_set(plan_json,'$.answers',json(?)) WHERE fingerprint=?").bind(JSON.stringify(answers), plan.id),
+  const answers: OwnerAnswers = { ...input, id: crypto.randomUUID(), by: owner.id, at: now };
+  // Standalone review is permission for this one waiting import. It ends at start or withdrawal.
+  const waiting = plan.manifest.standalone ? ` AND ${unsettled} AND json_extract(plan_json,'$.startedAt') IS NULL AND json_extract(plan_json,'$.chunks') IS NOT NULL`
+    : " AND json_extract(plan_json,'$.settled.withdrawnBy') IS NULL";
+  await db.batch([guard,
+    db.prepare(`UPDATE agent_import_plans SET plan_json=json_set(plan_json,'$.answers',json(?)) WHERE fingerprint=? AND principal_id=?${waiting}`).bind(JSON.stringify(answers), plan.id, owner.id),
+    onlyIfWritten(db),
     ...attestationStatements(db, records, 'csv:' + plan.id, owner, request, local, {}, now)]);
-  if (!saved.meta.changes) throw new AnswersRefused('This plan is gone.');
   return records.map(record => ({ sourceKey: record.sourceKey, accepted: record.accepted, reason: record.reason }));
 }
 
@@ -49,7 +53,7 @@ export function attestationsApplied(db: D1Database, planId: string, { plan, proo
   const covered = new Map<string, number>();
   for (const entry of plan.entries) {
     const row = entry.source.payload as unknown as NormalizedImportRow;
-    if (!entry.effects.length || row.status !== 'subscribed' && row.smsStatus !== 'subscribed') continue;
+    if (!entry.effects.length || (row.status !== 'subscribed' || row.emailEvidence==='kept') && row.smsStatus !== 'subscribed') continue;
     const id = row.incumbent?.id ?? proof.find(item => item.accepted && item.sourceKey.slice(item.sourceKey.indexOf(':') + 1) === row.file)?.id;
     if (id) covered.set(id, (covered.get(id) ?? 0) + 1);
   }

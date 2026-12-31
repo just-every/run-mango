@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { useLocation } from '@tanstack/react-router';
 
 import { requestJson } from '@/core/app/client/lib/api';
 import { useResource } from '@/core/app/client/lib/use-resource';
 import type { AttestationInput, LastAnswers } from '../../move-in/incumbent-policy';
-import type { ImportConsent } from './audience-import-types';
+import type { ImportConsent, ImportPreview } from './audience-import-types';
+import { AudienceImportPreview } from './audience-import-preview';
 import { ImportConsentFields } from './import-consent-fields';
 import { IncumbentAttestations, StopsMail } from './incumbent-attestations';
 
@@ -11,7 +13,8 @@ type Plan = {
   id: string; agent: string; state: 'planned' | 'applying' | 'applied' | 'undoing' | 'undone' | 'cancelled'; done: number; total: number;
   files: string[]; counts: Record<string, number>; readAgain: boolean; canWithdraw: boolean; withdrawnBy: 'owner' | 'agent' | null;
   groups: Array<{ sourceKey: string; sourceName: string; people: number; accepted: boolean; reason?: string; undated?: number; waiting?: number; last?: LastAnswers }>; stopsMail?: number;
-  answers: { consent: ImportConsent; attestations: AttestationInput[] } | null;
+  answers: { id?: string; consent: ImportConsent; attestations: AttestationInput[] } | null;
+  standalone?: boolean; canInspect: boolean; evidence?: Record<string, number>;
 };
 
 const none: ImportConsent = { brandOrLegalSender: '', messageCategory: '', frequencyDisclosure: '', destinationJurisdiction: '', consentText: '', consentVersion: '' };
@@ -51,13 +54,23 @@ function standing(plan: Plan) {
 
 /** An import the owner's agent prepared through the agent door. Consent is the owner's word, so it is asked here. */
 export function AgentImports({ categories }: { categories: string[] }) {
-  const { data, reload } = useResource<{ plans: Plan[] }>('/api/audience/import-plans');
-  return data?.plans.map(plan => <AgentImport key={`${plan.id}:${plan.answers ? 'answered' : 'open'}`} plan={plan} categories={categories} onSaved={reload} />) ?? null;
+  const selected = new URLSearchParams(useLocation({ select: location => location.searchStr })).get('plan');
+  const { data, reload, loading, error } = useResource<{ plans: Plan[] }>('/api/audience/import-plans' + (selected === null ? '' : '?plan=' + encodeURIComponent(selected)));
+  if (selected !== null && !loading && (error || !data?.plans.length)) return <p role="alert">This import could not be found for this owner. Check you are signed in as the owner and ask your agent for the current review link.</p>;
+  return data?.plans.map(plan => <AgentImport key={`${plan.id}:${plan.answers?.id ?? plan.state}`} plan={plan} categories={categories} onSaved={reload} />) ?? null;
+}
+
+function PreparedRows({ id }: { id: string }) {
+  const { data, error } = useResource<ImportPreview>(`/api/audience/import-plans/${id}/preview`);
+  if (!data) return <p>{error ? 'These files are no longer available. Ask your agent to prepare them again.' : 'Reading the files…'}</p>;
+  return <><p>This preview uses your last saved answers. Save any changes to review their effect.</p>
+    <AudienceImportPreview preview={data} isCurrent /></>;
 }
 
 function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: string[]; onSaved: () => Promise<unknown> }) {
   const [consent, setConsent] = useState<ImportConsent>(plan.answers?.consent ?? none), [attestations, setAttestations] = useState<AttestationInput[]>(plan.answers?.attestations ?? []);
   const [busy, setBusy] = useState(false), [error, setError] = useState<string>(), [confirming, setConfirming] = useState(false);
+  const [inspect, setInspect] = useState(false), [dirty, setDirty] = useState(false);
   const withdraw = async () => {
     setBusy(true); setError(undefined);
     const response = await requestJson<{ detail?: string }>(`/api/audience/import-plans/${plan.id}/withdraw`, { method: 'POST' }).catch(() => undefined);
@@ -65,7 +78,14 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
     if (response?.status !== 200) setError(response?.data.detail ?? 'The import could not be withdrawn. Reload the page and try again.');
     await onSaved();
   };
-  const asks = plan.groups.length > 0 && (plan.state === 'planned' || plan.state === 'applied' && plan.groups.some(group => !group.accepted));
+  const canAnswer = plan.standalone ? plan.canInspect
+    : plan.state === 'planned' || plan.state === 'applied' && plan.groups.some(group => !group.accepted);
+  const asks = plan.groups.length > 0 && canAnswer;
+  const canSave = asks || plan.standalone && plan.canInspect && !plan.answers;
+  const changeScope = (value: ImportConsent) => {
+    if (Object.entries(value).every(([field, next]) => consent[field as keyof ImportConsent] === next)) return;
+    setConsent(value); setAttestations([]); setDirty(true);
+  };
   const save = async () => {
     setBusy(true); setError(undefined);
     // Each save is one statement by the owner, with its own reference.
@@ -80,18 +100,26 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       <p className="eyebrow">Prepared by your agent</p>
       <h2>{plan.agent} read {plan.files.length === 1 ? 'one file' : `${plan.files.length} files`}</h2>
       <p className="muted-copy">{plan.files.join(', ')}</p>
+      <p className="muted-copy">Plan {plan.id.slice(0, 12)} · Last read by {plan.agent}</p>
       <p>{number(plan.counts.created)} new people, {number(plan.counts.updated)} already in Mango and updated, {number(plan.counts.unchanged)} unchanged, {number(plan.counts.rejected)} rows left out. {number(plan.counts.unsubscribed)} unsubscribed and {number(plan.counts.suppressed)} suppressed addresses stay that way.</p>
       {plan.state === 'planned' && !plan.readAgain ? <StopsMail people={plan.stopsMail} /> : null}
-      <p role="status">{standing(plan)}</p>
+      <p role="status">{dirty ? 'These changes are not saved yet. Save them before asking your agent to continue.' : standing(plan)}</p>
+      {plan.canInspect ? <>
+        <p>Check the files and columns before you decide. Saving lets {plan.agent} use these answers for this import only. Nobody is mailed by an import.</p>
+        {plan.answers && !dirty ? <p>Ask {plan.agent} to read this plan again with <code>mango.data.import_plan</code> and the same <code>plan_id</code>. Compare the new counts before continuing with <code>mango.data.import_apply</code>.</p> : null}
+        {!plan.readAgain && plan.evidence ? <p>{Object.entries(plan.evidence).map(([kind, total]) => number(total) + ' ' + kind.replaceAll('-', ' ')).join(' · ')}</p> : null}
+        <button className="secondary-action" type="button" aria-expanded={inspect} onClick={() => setInspect(!inspect)}>{inspect ? 'Hide rows and mapping' : 'Review rows and mapping'}</button>
+        {inspect ? <PreparedRows id={plan.id} /> : null}
+      </> : null}
       {asks ? <>
-        <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers they come in as not subscribed. Nobody is mailed by an import.</p>
-        <ImportConsentFields held={!plan.groups.some(plain)} consent={consent} categories={categories} disabled={busy} onChange={(field, value) => setConsent(current => ({ ...current, [field]: value }))} />
-        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, waiting: undefined, accepted: false, reason: untimed(plan).includes(group) ? timeFault(savedFor(plan, group)) : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} onScope={setConsent} then="save your answers" after={plan.readAgain && !untimed(plan).length ? 'Ask your agent to go on.' : 'Save your answers, then ask your agent to go on.'}
-          onChange={value => setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value])} />
+        <p>Your agent cannot answer for you. {plan.groups.map(group => `${group.sourceName}: ${number(group.people)} people`).join('; ')}. Without your answers these rows grant no email permission.</p>
+        <ImportConsentFields held={!plan.groups.some(plain)} consent={consent} categories={categories} disabled={busy} onChange={(field, value) => changeScope({ ...consent, [field]: value })} />
+        <IncumbentAttestations id={`attest-${plan.id}`} title="Your word about their consent" sources={plan.readAgain ? plan.groups.map(group => ({ ...group, waiting: undefined, accepted: false, reason: untimed(plan).includes(group) ? timeFault(savedFor(plan, group)) : 'your saved answers wait until your agent reads the files again' })) : plan.groups} scope={consent} values={attestations} disabled={busy} onScope={changeScope} then="save your answers" after={plan.readAgain && !untimed(plan).length ? 'Ask your agent to go on.' : 'Save your answers, then ask your agent to go on.'}
+          onChange={value => { setDirty(true); setAttestations(rows => [...rows.filter(row => row.sourceKey !== value.sourceKey), value]); }} />
       </> : null}
       {error ? <p className="inline-error" role="alert">{error}</p> : null}
-      {asks || plan.canWithdraw && !confirming ? <div className="audience-import-job__actions">
-        {asks ? <button className="primary-action" type="button" onClick={() => void save()} disabled={busy}>{busy && !confirming ? 'Saving…' : 'Save answers for your agent'}</button> : null}
+      {canSave || plan.canWithdraw && !confirming ? <div className="audience-import-job__actions">
+        {canSave ? <button className="primary-action" type="button" onClick={() => void save()} disabled={busy}>{busy && !confirming ? 'Saving…' : asks ? 'Save answers for your agent' : 'Allow this import'}</button> : null}
         {plan.canWithdraw && !confirming ? <button className="danger-action--line" type="button" onClick={() => setConfirming(true)} disabled={busy}>Withdraw import</button> : null}
       </div> : null}
       {plan.canWithdraw && confirming ? <div className="audience-import-undo-confirm notice-warning" role="group" aria-label={`Confirm withdrawal of the import prepared by ${plan.agent}`}>

@@ -4,7 +4,7 @@ import type { ImportPlan, SourceBundle, TargetEffect } from '@/vendor/base/impor
 import type { Platform } from '@/core/shared/platform';
 import { agentAttestations, consentGroup, heldConsent } from '../../move-in/csv-sources';
 import type { PlannedAttestation } from '../../move-in/incumbent-attestation';
-import { csvCounts } from '../../move-in/csv-review';
+import { csvCounts, emailEvidenceCounts } from '../../move-in/csv-review';
 import { exportTimeAhead, exportTimeMissing, ownerWord } from '../../move-in/owner-word';
 import type { NormalizedImportRow } from '../import-normalize';
 import { createAudienceImportService } from '../import-service';
@@ -46,6 +46,8 @@ export function tagCounts(tags: string[][]) {
 const notAnswered: Record<string, string> = {
   'attestation-missing': 'not answered yet', 'attestation-not-affirmed': 'not every statement is answered', 'attestation-not-sure': 'the owner is not sure', 'attestation-answered-no': 'the owner answered no',
   'attestation-scope-missing': 'the sender, category, frequency or jurisdiction is missing', 'attestation-source-name-mismatch': 'the source name was not typed as shown', 'attestation-revoked': 'the owner withdrew this answer',
+  'attestation-wording-missing': 'the original consent text or its version is missing. A plain CSV needs both',
+  'attestation-record-changed': 'the statement or scope changed. The owner must review it again',
   [exportTimeMissing]: 'the export creation time is missing', [exportTimeAhead]: 'the export creation time is later than now; it is asked for in UTC',
 };
 
@@ -86,11 +88,9 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
   const groups: ConsentGroup[] = files.flatMap(file => {
     const named = consentGroup(file.preset, file.name), record = proof.find(item => item.sourceKey === named.sourceKey)!;
     const { people, undated, waiting, timeProblem } = ownerWord(rows, file.name);
-    // No old tool holds the wording of a plain CSV, so its people need it from the owner.
-    const wordingMissing = file.preset === 'csv-subscribed' && !(input.consent.consentText?.trim() && input.consent.consentVersion?.trim());
-    const accepted = record.accepted && !timeProblem && !wordingMissing;
+    const accepted = record.accepted && !timeProblem;
     return people ? [{ ...named, file: file.name, people, accepted, ...(undated && heldConsent(file.preset) ? { undated } : {}), waiting,
-      ...(accepted ? {} : { reason: notAnswered[timeProblem ?? record.reason ?? ''] ?? (wordingMissing ? 'the original consent text or its version is missing; a plain CSV needs both' : 'not confirmed') }) }] : [];
+      ...(accepted ? {} : { reason: notAnswered[timeProblem ?? record.reason ?? ''] ?? 'not confirmed' }) }] : [];
   });
   // One stated status shows that its column was read. A file that never needs a status is not asked for one.
   const statusUnread = files.filter(file => heldConsent(file.preset)).map(file => file.name).filter(name => {
@@ -98,8 +98,9 @@ export async function reviewAgentFiles(platform: Platform, planId: string, conte
     return read.length > 0 && read.every(row => row.values.source_status === 'source-status-missing');
   });
   const review: Review = {
+    ...(answers?.id ? { answerId: answers.id } : {}),
     // Written also when it is 0 or empty: a newer reading replaces the one before.
-    counts: total, groups, statusUnread, stopsMail: rows.filter(row => row.stopsMail).length, listed: listedCounts(rows),
+    counts: total, evidenceKinds: emailEvidenceCounts(plan), groups, statusUnread, stopsMail: rows.filter(row => row.stopsMail).length, listed: listedCounts(rows),
     rejected: reasons(rows.flatMap(row => row.reason ? [{ row, reason: row.reason }] : [])),
     notes: reasons(rows.flatMap(row => [...new Set(row.warnings)].map(reason => ({ row, reason })))),
     tags: tagCounts(written.map(row => JSON.parse(row.values.source_tags_json || '[]') as string[])),
