@@ -24,10 +24,14 @@ type SignupToolsData = {
 function publicHttpUrl(value: string) {
   try {
     const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : undefined;
+    return ['http:', 'https:'].includes(url.protocol) ? url : undefined;
   } catch {
     return undefined;
   }
+}
+
+function isLoopback({ hostname }: URL) {
+  return hostname === 'localhost' || hostname === 'localhost.' || hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(hostname);
 }
 
 export function AudienceSignupTools() {
@@ -42,6 +46,7 @@ export function AudienceSignupTools() {
 
   const url = publicHttpUrl(data.url);
   if (!url || !data.embed) return <section className="panel audience-signup-tools" role="alert"><p className="eyebrow">Public sign-up</p><h2>Hosted form and embed</h2><p>The server did not return a valid public form URL and embed snippet.</p></section>;
+  const localOnly = isLoopback(url);
   const popupEmbed = data.popupEmbed;
 
   const copySnippet = async (value: string, field: HTMLTextAreaElement | null, setMessage: (message?: string) => void) => {
@@ -62,23 +67,28 @@ export function AudienceSignupTools() {
       <div className="section-heading">
         <div>
           <p className="eyebrow">Public sign-up</p>
-          <h2 id="signup-tools-title">Hosted form and embed</h2>
+          <h2 id="signup-tools-title">{localOnly ? 'Local form and embed' : 'Hosted form and embed'}</h2>
         </div>
-        <a className="secondary-action" href={url} target="_blank" rel="noreferrer">Open hosted form</a>
+        <a className="secondary-action" href={url.href} target="_blank" rel="noreferrer">{localOnly ? 'Open local form' : 'Open hosted form'}</a>
       </div>
-      <p className="muted-copy audience-signup-tools__note">The hosted form records affirmative consent. Guide signups and returning unsubscribers always require email confirmation. Other hosted email signups follow your opt-in setting.</p>
+      <p className="muted-copy audience-signup-tools__note">This form records affirmative consent. Guide signups and returning unsubscribers always require email confirmation. Other email signups on this form follow your opt-in setting.</p>
       <div className="audience-signup-grid">
         <dl className="audience-signup-details">
-          <div><dt>Public form URL</dt><dd className="audience-signup-url"><a href={url} target="_blank" rel="noreferrer">{url}</a></dd></div>
+          <div><dt>{localOnly ? 'Local form URL' : 'Public form URL'}</dt><dd className="audience-signup-url"><a href={url.href} target="_blank" rel="noreferrer">{url.href}</a></dd></div>
           <div><dt>Consent text shown on the form</dt><dd><blockquote className="audience-signup-quote">{data.consentText}</blockquote></dd></div>
         </dl>
         <div className="audience-signup-embed">
+          {localOnly ? <p id="local-embed-note" className="notice-note">
+            <strong>This address works only on this computer.</strong> For real visitors, <a href="https://run-mango.com/docs/hosting" target="_blank" rel="noreferrer">put Mango online</a>, then copy the embed snippet from the hosted Audience page.
+          </p> : null}
           <label className="audience-signup-snippet">
             <span>Embed snippet</span>
-            <textarea ref={snippet} readOnly rows={3} value={data.embed} aria-label="Hosted signup iframe embed snippet" onFocus={(event) => event.currentTarget.select()} />
+            <textarea ref={snippet} readOnly rows={3} value={data.embed}
+              aria-label={localOnly ? 'Local signup iframe embed snippet' : 'Hosted signup iframe embed snippet'}
+              aria-describedby={localOnly ? 'local-embed-note' : undefined} onFocus={(event) => event.currentTarget.select()} />
           </label>
           <div className="audience-signup-actions">
-            <button className="secondary-action" type="button" onClick={() => void copySnippet(data.embed, snippet.current, setCopyMessage)}>Copy embed snippet</button>
+            <button className="secondary-action" type="button" aria-describedby={localOnly ? 'local-embed-note' : undefined} onClick={() => void copySnippet(data.embed, snippet.current, setCopyMessage)}>Copy embed snippet</button>
             {copyMessage ? <p role="status" aria-live="polite">{copyMessage}</p> : null}
           </div>
         </div>
