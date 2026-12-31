@@ -123,6 +123,7 @@ export function AudienceImportPage() {
   };
 
   const removeFile = (fileName: string) => {
+    setAttestations([]);
     setFiles((current) => current.filter((entry) => entry.name !== fileName));
     setPreview((current) => current ? {...current, columns: current.columns.filter((column) => column.name !== fileName)} : current);
     setMappings((current) => {
@@ -134,11 +135,14 @@ export function AudienceImportPage() {
   };
 
   const changePreset = (fileName: string, preset: string) => {
+    setAttestations([]);
+    setMappings(current => Object.fromEntries(Object.entries(current).filter(([name]) => name !== fileName)));
     setFiles((current) => current.map((entry) => entry.name === fileName ? { ...entry, preset } : entry));
     markPreviewStale();
   };
 
   const changeMapping = (fileName: string, field: string, header: string) => {
+    setAttestations([]);
     setMappings((current) => ({
       ...current,
       [fileName]: { ...current[fileName], [field]: header },
@@ -353,7 +357,7 @@ export function AudienceImportPage() {
           </button>
         </section>
       ) : null}
-      {!archive.archive&&preview?.attestationSources?.length?<IncumbentAttestations title="Source-held consent" sources={preview.attestationSources} scope={consent} values={attestations} onChange={value=>{setAttestations(rows=>[...rows.filter(r=>r.sourceKey!==value.sourceKey),value]);markPreviewStale();}} onScope={takeScope} disabled={owner.busy}/>:null}
+      {!archive.archive&&preview?.attestationSources?.length?<IncumbentAttestations title={preview.attestationSources.some(source=>source.sourceKey.startsWith('csv-subscribed:'))?'Your statement about email permission':'Source-held consent'} sources={preview.attestationSources} scope={consent} values={attestations} onChange={value=>{setAttestations(rows=>[...rows.filter(r=>r.sourceKey!==value.sourceKey),value]);markPreviewStale();}} onScope={takeScope} disabled={owner.busy||Boolean(busy)}/>:null}
       {!archive.archive && preview && startedFingerprint !== preview.fingerprint ? <LeftButListed id="left-in-preview-title" title="In these files: people who left and are subscribed there" signup={left.data?.signup}
         people={preview.rows.flatMap(row => row.listed ? [{ ...row.listed, email: row.email }] : [])} /> : null}
       {!archive.archive && preview ? <AudienceImportPreview preview={preview} isCurrent={previewIsCurrent} /> : null}

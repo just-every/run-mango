@@ -4,18 +4,20 @@ import { createAudienceImportTarget } from '../audience/import-target'
 import { actingAgent } from '../audience/import-authority'
 import { maxContactImportRows } from '../audience/import-limits'
 import { FileProblem, maxFileBytes, unpackFiles, type SentFile } from '../audience/agent-import/files'
-import { audienceImports, listAgentPlans, readAgentPlan, type AgentPlan } from '../audience/agent-import/manifest'
+import { answersChanged, audienceImports, listAgentPlans, readAgentPlan, type AgentPlan } from '../audience/agent-import/manifest'
 import { groupQuestions, scopeQuestions } from '../audience/agent-import/answers'
 import { planAgain, planAgentFiles } from '../audience/agent-import/plan'
 import { withoutPeople } from '../audience/agent-import/review'
 import { AgentImportRefusal, applyAgentPlan, standing, takenBackWords, undoAgentPlan, type Caller, type Standing } from '../audience/agent-import/run'
 import { importedNow, keptByUndo } from '../audience/agent-import/readback'
 import { presetStatuses } from '../audience/import-types'
+import { plainPreset } from '../move-in/incumbent-policy'
 import { requireListRead } from './list-knowledge'
 import { nativeBatch } from './native-batch'
-import { segmentAuthority, segmentInstallation, whileAllowed } from './segment-authority'
+import { whileAllowed } from './segment-authority'
+import { importAuthority, importScope } from './import-authority'
 
-const scope = 'data:import', clauses = ['CONT-004', 'CONT-010', 'CONT-038', 'SURFACE-002']
+const clauses = ['CONT-004', 'CONT-010', 'CONT-038', 'SURFACE-002']
 const maxArgument = 3_600_000
 
 export const importAnswers: Record<string, AnswerEntry> = {
@@ -36,17 +38,14 @@ const file = {
     source: { enum: Object.keys(presetStatuses), description: 'What the file is. Mailchimp and Brevo give one file per status. kit, beehiiv, omnisend, customerio and activecampaign read each person’s status in the file. csv-subscribed, csv-unsubscribed, csv-cleaned and csv-non-subscribed are for any other tool; mango is Mango’s own audience export.' },
     text: { type: 'string', minLength: 1, maxLength: maxArgument, description: 'The CSV as it is, UTF-8.' },
     gzip: { type: 'string', minLength: 1, maxLength: maxArgument, description: 'The CSV compressed with gzip, in base64. Send it from a script: a list of thousands is too long to write out.' },
-    columns: { type: 'object', additionalProperties: { type: 'string', maxLength: 300 }, description: 'Only where Mango reads a column wrongly or not at all: its field to the file’s own column name, such as { "status": "Subscriber State" }. The plan shows under columns which names it used. Fields are among others email, status, first_name, last_name and country.' },
+    columns: { type: 'object', additionalProperties: { type: 'string', maxLength: 300 }, description: 'Only where Mango reads a column wrongly or not at all: its field to the file’s own column name, such as { "status": "Subscriber State" }. The plan shows under columns which names it used. For csv-subscribed map email, affirmative status, occurred_at, capture_method and any consent_text and consent_version. Only a separate column can serve as confirmed_at.' },
   },
 }
 
 async function caller(platform: Platform, ctx: ToolContext, tool: 'mango.data.import_plan' | 'mango.data.import_apply' | null): Promise<Caller> {
-  const paired = await segmentInstallation(platform)
-  if (!paired) throw new ToolRefusal('unauthenticated', 'This installation is not connected to its business yet.')
-  // A read needs the owner only; a write needs the very call the door let through, still running and not paused.
-  const authority = segmentAuthority(platform, tool ? ctx : { ...ctx, agent: null } as never, paired.business, undefined, tool ?? undefined), { sql, bindings } = authority
+  const authority = await importAuthority(platform, ctx, tool), { sql, bindings } = authority
   return {
-    platform, principalId: ctx.person.id, agent: { id: ctx.agent.id, name: ctx.agent.name }, now: ctx.now,
+    platform, standalone: !platform.agentInstallation, reviewOrigin: origins(platform, ctx), principalId: ctx.person.id, agent: { id: ctx.agent.id, name: ctx.agent.name }, now: ctx.now,
     context: actingAgent({ ...audienceImports,
       storage: { database: platform.database.$client, targets: createAudienceImportTarget(platform.config.contactHashSalt) },
       authorization: { principalId: ctx.person.id, predicate: () => ({ sql, params: bindings }) } }, ctx.agent.id),
@@ -54,20 +53,37 @@ async function caller(platform: Platform, ctx: ToolContext, tool: 'mango.data.im
   }
 }
 
-async function named(platform: Platform, ctx: ToolContext, args: Record<string, unknown>) {
+const available = (platform: Platform, ctx: ToolContext, { manifest }: AgentPlan) => platform.agentInstallation
+  ? !manifest.standalone : manifest.standalone && manifest.agent.id === ctx.agent.id
+
+async function findPlan(platform: Platform, ctx: ToolContext, args: Record<string, unknown>) {
   const plan = await readAgentPlan(platform.database.$client, ctx.person.id, String(args.plan_id))
+  return plan && available(platform, ctx, plan) ? plan : undefined
+}
+
+async function named(platform: Platform, ctx: ToolContext, args: Record<string, unknown>) {
+  const plan = await findPlan(platform, ctx, args)
   if (!plan) throw new ToolRefusal('import_refused', 'Mango holds no such plan for this owner.', { cause: 'plan_not_found', next: 'Read mango.data.import_status for the plans it holds, or send the files to mango.data.import_plan.' })
   return plan
 }
 
 /** The owner’s questions, word for word, with what is answered. Only the owner answers, on the Import page. */
-function ownerQuestions({ manifest }: AgentPlan, origin: string) {
-  const { review, answers, plannedAt } = manifest, open = review.groups.filter(group => !group.accepted)
+function ownerQuestions({ id, manifest }: AgentPlan, origin: string) {
+  const { review, answers } = manifest, open = review.groups.filter(group => !group.accepted)
   return {
-    open: open.length, people_waiting: open.reduce((sum, group) => sum + (group.waiting ?? group.people), 0), answer_at: `${origin}/app/audience/import`,
+    open: open.length, people_waiting: open.reduce((sum, group) => sum + (group.waiting ?? group.people), 0), answer_at: `${origin}/app/audience/import?plan=${id}`,
+    review_required: Boolean(manifest.standalone && !answers && !manifest.settled),
     about: Object.entries(scopeQuestions).map(([field, label]) => ({ asks_for: label, answer: answers?.consent[field] || null })),
-    groups: review.groups.map(group => ({ group: group.sourceName, people: group.people, confirmed: group.accepted, ...(group.reason ? { because: group.reason } : {}), statements: groupQuestions(group, answers) })),
-    ...(answers && answers.at > plannedAt ? { answered_since: true } : {}),
+    groups: review.groups.map(group => ({
+      group: group.sourceName, people: group.people, attested: group.accepted, waiting: group.waiting,
+      // Older exports call this answer "confirmed". A CSV attestation never claims a second event.
+      ...(group.sourceKey.startsWith(plainPreset + ':') ? {
+        ...(!group.accepted ? { confirmed: false } : {}),
+        require_confirmation: answers?.attestations.find(item => item.sourceKey === group.sourceKey)?.requireConfirmation ?? false,
+      } : { confirmed: group.accepted }),
+      ...(group.reason ? { because: group.reason } : {}), statements: groupQuestions(group, answers),
+    })),
+    ...(answersChanged(manifest) ? { answered_since: true } : {}),
   }
 }
 
@@ -91,10 +107,11 @@ function planned(plan: AgentPlan, state: Standing['state'], origin: string) {
     : state === 'undone' ? takenBackWords(manifest).join(' ')
     : state !== 'planned' ? 'This import has started. Go on with mango.data.import_apply and this plan_id.'
       : statusUnread?.length ? `Nobody is written yet, and do not apply this plan. Mango read no status in ${statusUnread.join(', ')}, so it does not know who left there. Look in columns for the column that says who is subscribed. Send every file again with a new idempotency_key and name that column under columns of its file, such as { "status": "Subscriber State" }. If the file has none, export it again with the status.`
-      : questions.people_waiting ? `Nobody is written yet. Ask the owner the questions in owner_questions, word for word, to answer at ${questions.answer_at}. You cannot answer them. Afterwards call mango.data.import_plan with only this plan_id. Applying before that is allowed: those people arrive not subscribed.`
-        : 'Nobody is written yet. Compare the counts with the old tool and tell the owner what is rejected. Then call mango.data.import_apply with this plan_id.'
+      : questions.answered_since ? 'The owner saved answers. Call mango.data.import_plan again with this plan_id and a new idempotency_key before applying.'
+      : questions.review_required || questions.open && !manifest.answers ? `Nobody is written yet. Ask the owner to review these files and save their answers in Mango at ${questions.answer_at}. Only the owner can attest. Then call mango.data.import_plan with this plan_id and a new idempotency_key.`
+        : `Nobody is written yet. ${questions.people_waiting ? 'The owner did not affirm all permissions. Those people stay off the list. ' : ''}Compare the counts and evidence with the owner. After they agree, call mango.data.import_apply with this plan_id and a new idempotency_key.`
   return { plan_id: plan.id, state, already_applied: state === 'applied', files: manifest.files.map(({ name, preset }) => ({ name, source: preset })), counts, ...(stopsMail ? { stops_mail: { people: stopsMail, meaning: 'They get mail now and would not after this import, though they did not opt out. Tell the owner before you apply.' } } : {}), ...(statusUnread?.length ? { status_unread: statusUnread } : {}), ...leftButListed(plan, state, origin),
-    owner_questions: questions, rejected, notes, tags, columns, next }
+    owner_questions: questions, evidence: manifest.review.evidenceKinds, rejected, notes, tags, columns, next }
 }
 
 const origins = (platform: Platform, ctx: ToolContext) => platform.config.local ? ctx.origin : platform.config.publicBaseUrl.origin
@@ -104,8 +121,8 @@ export const importPlan = (platform: Platform) => {
   const contents = new WeakMap<object, SentFile[]>()
   return defineTool({
     name: 'mango.data.import_plan', title: 'Preview an audience import',
-    description: `Read a newsletter audience exported from another tool and say what importing it would do. Nobody is written and nobody is mailed. Send every file of the export in one call: up to 10 files, ${maxFileBytes / 1_000_000} MB unpacked and ${maxContactImportRows.toLocaleString('en-US')} rows. An opt-out in any file wins over every other file. Sending files also needs subscribers:read, because the counts show who is on the list already. You get counts, reasons with row numbers, and the consent questions only the owner can answer; no addresses. left_but_subscribed_there counts people who left and are subscribed in these files, among them those who signed up again in the old tool: tell the owner. The same files give the same plan_id. Call it with only plan_id to read the same files again after the owner has answered.`,
-    scope, readOnly: false, untrusted: true, classes: ['standard'], clauses,
+    description: `Read a newsletter audience exported from another tool and say what importing it would do. Nobody is written and nobody is mailed. Send every file of the export in one call: up to 10 files, ${maxFileBytes / 1_000_000} MB unpacked and ${maxContactImportRows.toLocaleString('en-US')} rows. An opt-out in any file wins over every other file. Sending files also needs subscribers:read, because the counts show who is on the list already. You get counts, reasons with row numbers, and the consent questions only the owner can answer; no addresses. left_but_subscribed_there counts people who left and are subscribed in these files, among them those who signed up again in the old tool: tell the owner. Give the owner owner_questions.answer_at for this plan. If review_required, wait for their review even if there are no questions. After they save, call again with that plan_id and a fresh idempotency_key, compare counts, then use mango.data.import_apply.`,
+    scope: importScope(platform), readOnly: false, untrusted: true, classes: ['standard'], clauses,
     inputSchema: { type: 'object', additionalProperties: false, properties: { files: { type: 'array', minItems: 1, maxItems: 10, items: file }, plan_id: planId } },
     outputSchema: { type: 'object' },
     classify(args, ctx) {
@@ -120,7 +137,7 @@ export const importPlan = (platform: Platform) => {
     async run(args, ctx) {
       if ((args.files === undefined) === (args.plan_id === undefined)) throw wrong('files', 'Send files, or the plan_id of a plan to read again: one of the two.')
       const files = contents.get(args)
-      if (args.files && !files) throw new ToolRefusal('import_refused', 'This preview waited for an approval, and Mango does not keep the files of a waiting call.', { cause: 'files_not_kept', next: 'Ask the owner to let this agent do standard work without approval in the Business policy, then send the files again with a new idempotency_key.' })
+      if (args.files && !files) throw new ToolRefusal('import_refused', 'This preview waited for an approval, and Mango does not keep the files of a waiting call.', { cause: 'files_not_kept', next: 'The owner can import these files directly in Mango under Audience → Import contacts. No files were kept.' })
       const by = await caller(platform, ctx, 'mango.data.import_plan')
       let plan: AgentPlan
       try { plan = files ? await planAgentFiles(by, await unpackFiles(files)) : await planAgain(by, await named(platform, ctx, args)) }
@@ -138,13 +155,13 @@ export const importPlan = (platform: Platform) => {
 export const importApply = (platform: Platform) => defineTool({
   name: 'mango.data.import_apply', title: 'Apply or take back an audience import',
   description: 'Write the people of a plan into the audience, or take the import back with undo true. A long import takes several calls: repeat with the same plan_id and a new idempotency_key until done is true. Each part is written whole or not at all, and repeating a call writes nobody twice. Consent answers, opt-outs and suppressions hold as the plan says. No mail is sent, and no welcome series or flow starts. Undo removes the people the import added, restores those it changed, and keeps every opt-out.',
-  scope, readOnly: false, classes: ['standard', 'sensitive', 'destructive'], clauses,
+  scope: importScope(platform), readOnly: false, classes: ['standard', 'sensitive', 'destructive'], clauses,
   inputSchema: { type: 'object', additionalProperties: false, required: ['plan_id'], properties: { plan_id: planId, undo: { type: 'boolean', description: 'True takes the import back instead.' } } },
   outputSchema: { type: 'object' },
   // The whole import is decided once, on the call that starts it or its undo, with everyone counted.
   async classify(args, ctx, completed) {
     if (completed) return [...completed]
-    const plan = await readAgentPlan(platform.database.$client, ctx.person.id, String(args.plan_id)), routine = { class: 'standard' as const, facts: { measure: 1 } }
+    const plan = await findPlan(platform, ctx, args), routine = { class: 'standard' as const, facts: { measure: 1 } }
     // Nothing to decide about a plan Mango does not hold: the call says so.
     if (!plan) return [routine]
     const { startedAt, settled, undoAt } = plan.manifest
@@ -154,12 +171,12 @@ export const importApply = (platform: Platform) => defineTool({
     return startedAt || settled?.state === 'undone' ? [routine] : [routine, { class: 'sensitive', facts: whole }]
   },
   async summary(args, ctx) {
-    const plan = await readAgentPlan(platform.database.$client, ctx.person.id, String(args.plan_id))
+    const plan = await findPlan(platform, ctx, args)
     if (!plan) return { items: ['An audience import Mango does not hold. Nothing would change.'] }
     const { counts, groups, stopsMail } = plan.manifest.review
     return { target: { id: plan.id, name: args.undo === true ? `Take back an audience import of ${people(plan)} people` : `Import ${counts.created} new and ${counts.updated} changed people into the audience` },
       items: [`Files: ${plan.manifest.files.map(item => item.name).join(', ')}`, ...(stopsMail && args.undo !== true ? [`Stops mail for ${stopsMail} ${stopsMail === 1 ? 'person who gets' : 'people who get'} it now and did not opt out`] : []), ...Object.entries(counts).map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`),
-        ...groups.map(group => `${group.sourceName}: ${group.people} people, ${group.accepted ? 'consent confirmed by you' : 'not confirmed, so they arrive not subscribed'}`)] }
+        ...groups.map(group => `${group.sourceName}: ${group.people} people, ${group.accepted ? 'you attested to the scope' : 'no new permission from this file'}`)] }
   },
   async run(args, ctx) {
     const by = await caller(platform, ctx, 'mango.data.import_apply'), undo = args.undo === true
@@ -179,14 +196,14 @@ export const importApply = (platform: Platform) => defineTool({
 export const importStatus = (platform: Platform) => defineTool({
   name: 'mango.data.import_status', title: 'Read an audience import back',
   description: 'Where an import stands, and what Mango holds now of the people it wrote: counts by whether they can be mailed, and by tag. Without plan_id, the latest imports made this way. No addresses.',
-  scope, readOnly: true, untrusted: true, classes: ['standard'], clauses: ['CONT-010', 'CONT-038', 'SURFACE-007'],
+  scope: importScope(platform), readOnly: true, untrusted: true, classes: ['standard'], clauses: ['CONT-010', 'CONT-038', 'SURFACE-007'],
   inputSchema: { type: 'object', additionalProperties: false, properties: { plan_id: planId } }, outputSchema: { type: 'object' },
   classify: () => [{ class: 'standard', facts: { measure: 1 } }],
   summary: () => ({ items: ['Read an audience import back'] }),
   async run(args, ctx) {
     const by = await caller(platform, ctx, null), db = platform.database.$client, origin = origins(platform, ctx)
     if (args.plan_id === undefined) {
-      const plans = await listAgentPlans(db, ctx.person.id)
+      const plans = (await listAgentPlans(db, ctx.person.id)).filter(plan => available(platform, ctx, plan))
       return { result: { imports: await Promise.all(plans.map(async plan => {
         const { state, done, total } = await standing(by, plan), { manifest } = plan
         return { plan_id: plan.id, state, records: { done, total }, files: manifest.files.map(item => item.name), counts: manifest.review.counts,
@@ -195,7 +212,7 @@ export const importStatus = (platform: Platform) => defineTool({
     }
     const plan = await named(platform, ctx, args), { state, done, total } = await standing(by, plan), review = planned(plan, state, origin)
     return { result: { ...review, records: { done, total }, holds_now: state === 'planned' ? null : await importedNow(platform.database, ctx.person.id, plan.id),
-      next: state === 'applied' ? review.owner_questions.people_waiting ? `Applied. ${review.owner_questions.people_waiting} people are not subscribed because the owner has not confirmed their consent. Once the owner answers at ${review.owner_questions.answer_at}, send the same files to mango.data.import_plan again.` : 'Applied. Compare holds_now with the old tool.'
+      next: state === 'applied' ? !plan.manifest.standalone && review.owner_questions.people_waiting ? `Applied. ${review.owner_questions.people_waiting} people are not subscribed because the owner has not confirmed their consent. Once the owner answers at ${review.owner_questions.answer_at}, send the same files to mango.data.import_plan again.` : 'Applied. Compare holds_now with the old tool.'
         : state === 'undoing' ? 'Go on with mango.data.import_apply and undo true until done is true.' : review.next } }
   },
 })

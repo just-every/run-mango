@@ -20,7 +20,7 @@ Every move takes the same five steps in this order. A section below says only wh
 
 ### Who does what
 
-An agent with the `data:import` and `subscribers:read` permissions can [import the CSV files of any tool itself](./agents.md#import-an-audience). Signing in to the old tool, answering for consent, entering keys, DNS records and importing a ZIP are the owner's.
+Your standalone **Look and work** agent or a Business agent with `data:import` and `subscribers:read` can [import the CSV files](./agents.md#import-an-audience). Open its review link as the owner and check the files and scope before it continues. Signing in to the old tool, answering for consent, entering keys, DNS records and importing a ZIP are the owner's.
 
 ### What needs a person
 
@@ -471,11 +471,11 @@ The sample archive is built by `tests/move-in/archive.ts` from sample files unde
 
 ## Keep permission intact
 
-A subscribed candidate needs valid original opt-in and confirmation timestamps, with confirmation at or after opt-in, and the six original scope fields: brand or legal sender, message category, disclosed frequency, destination jurisdiction, original consent text and consent version. Supply only evidence you actually hold. Capture IPs are provenance; they cannot replace timestamps or scope. Record creation dates are never suggested as consent timestamps.
+For [your own CSV](./importing-contacts.md#how-consent-is-kept), enter the original sender, message category, frequency, jurisdiction, wording and version. You may attest to explicit email opt-ins with their date and method, or require a separate confirmation. Use the opt-in column only once. A capture IP or a record creation date cannot establish permission.
 
 Across presets, status columns and duplicate rows, the most restrictive state wins: **suppressed → unsubscribed → non-subscribed → pending → subscribed**. Cleaned, bounced, hard-bounce, complained and blocked become suppressed; transactional becomes non-subscribed; unconfirmed and pending confirmation become pending. Unknown status words reject the row for review. Existing opt-outs remain opted out, including when the address has an erasure opt-out record.
 
-Only contacts with confirmed consent can enter a send. Campaign review excludes opted-out contacts, and dispatch checks their status again. Importing a file or choosing a preset never grants permission to send.
+Email requires permission for the original scope. Withdrawing an attestation removes the permission it supplied. Campaign review excludes opted-out contacts, and dispatch checks their status again. Importing a file or choosing a preset never grants permission to send.
 
 When duplicate rows are joined, the reconciliation report flags rows whose profile fields stay only in the source file. Lists and segments are kept as `importedTopics` for review; membership alone grants no consent. Starting a contact import creates no campaign, flow or delivery.
 

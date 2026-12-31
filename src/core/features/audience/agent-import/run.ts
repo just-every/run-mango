@@ -9,17 +9,18 @@ import { applyStartRestrictions } from '../import-start';
 import { audienceStreamActions, createAudienceStream } from '../import-stream';
 import { attestationsApplied } from './answers';
 import { storedFiles } from './files';
-import { agentStream, onlyIfWritten, open, readAgentPlan, unsettled, type AgentPlan } from './manifest';
+import { agentStream, answersChanged, onlyIfWritten, open, readAgentPlan, unsettled, type AgentPlan } from './manifest';
 import { reviewAgentFiles, type AgentReview } from './review';
 import { dropFiles, settleAgentImport, withdrawal } from './settle';
 import { contactsToMeet, contactsToRestore, readTogether } from './targets';
 
 export type Caller = {
+  standalone: boolean; reviewOrigin: string;
   platform: Platform; principalId: string; agent: { id: string; name: string }; context: D1ImportContext; now: () => number;
   /** The first write of a call: it commits only while the agent may still make it. */
   first: (primary: D1PreparedStatement, rest?: D1PreparedStatement[]) => Promise<unknown>;
 };
-export type Refused = 'plan_not_found' | 'files_gone' | 'answers_changed' | 'import_taken_back' | 'another_call' | 'contact_changed' | 'later_import' | 'deletion_pending';
+export type Refused = 'plan_not_found' | 'files_gone' | 'owner_review_required' | 'answers_changed' | 'import_taken_back' | 'another_call' | 'contact_changed' | 'later_import' | 'deletion_pending';
 export class AgentImportRefusal extends Error {
   constructor(readonly refused: Refused, message: string, readonly next: string) { super(message); }
 }
@@ -69,14 +70,18 @@ async function overtaken(caller: Caller, plan: AgentPlan, startedAt: number | un
   const db = caller.platform.database.$client, now = (await readAgentPlan(db, caller.principalId, plan.id))?.manifest;
   if (!now) return new AgentImportRefusal('plan_not_found', 'Mango no longer holds this plan.', 'Send the files to mango.data.import_plan again.');
   if (now.undoAt || now.settled?.state === 'undone') return takenBackAlready(now);
-  if (now.answers?.at !== plan.manifest.answers?.at) return answeredSince();
+  if (now.answers?.id !== plan.manifest.answers?.id || now.answers?.at !== plan.manifest.answers?.at) return answeredSince();
   if (now.settled || now.startedAt !== startedAt || await agentStream(db, caller.principalId, plan.id)) return new AgentImportRefusal('another_call', 'Another call is working on this import.', 'Call again in half a minute with the same plan_id and a new idempotency_key.');
   return undefined;
 }
 
 async function start(caller: Caller, plan: AgentPlan) {
   const { manifest } = plan, startedAt = caller.now();
-  if (!manifest.startedAt && manifest.answers && manifest.answers.at > manifest.plannedAt) throw answeredSince();
+  if (caller.standalone && (!manifest.answers?.id || manifest.answers.by !== caller.principalId)) {
+    throw new AgentImportRefusal('owner_review_required', 'The owner must review these files in Mango before you can apply them.',
+      `Ask the owner to review and save at ${caller.reviewOrigin}/app/audience/import?plan=${plan.id}. Then call mango.data.import_plan with this plan_id and a new idempotency_key.`);
+  }
+  if (answersChanged(manifest)) throw answeredSince();
   try { return await startAs(caller, plan, startedAt); }
   catch (error) {
     if (error instanceof AgentImportRefusal) throw error;
@@ -92,7 +97,8 @@ async function startAs(caller: Caller, plan: AgentPlan, startedAt: number) {
   const review = await reviewAgentFiles(platform, id, manifest.content, files, manifest.answers, context), changes = changesOf(review, id);
   const contacts = changes.entries.map(entry => ({ id: entry.effects[0].targetId, email: (entry.source.payload as { email?: string }).email ?? '' }));
   await caller.first(db.prepare(`UPDATE agent_import_plans SET plan_json=json_set(plan_json,'$.startedAt',?,'$.review',json(?)) WHERE fingerprint=? AND ${unsettled}
-      AND json_extract(plan_json,'$.startedAt') IS ? AND json_extract(plan_json,'$.answers.at') IS ?`).bind(startedAt, JSON.stringify(review.review), id, manifest.startedAt ?? null, manifest.answers?.at ?? null), [
+      AND json_extract(plan_json,'$.startedAt') IS ? AND json_extract(plan_json,'$.answers.at') IS ?
+      AND json_extract(plan_json,'$.answers.id') IS ?`).bind(startedAt, JSON.stringify(review.review), id, manifest.startedAt ?? null, manifest.answers?.at ?? null, manifest.answers?.id ?? null), [
     onlyIfWritten(db),
     db.prepare("DELETE FROM agent_import_plan_contacts WHERE fingerprint=? AND contact_id<>''").bind(id),
     ...Array.from({ length: Math.ceil(contacts.length / 2000) }, (_, page) => db.prepare("INSERT INTO agent_import_plan_contacts(fingerprint,contact_id,email) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.email') FROM json_each(?) WHERE true ON CONFLICT DO NOTHING")

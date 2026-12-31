@@ -14,11 +14,13 @@ function namedPeople(rows: AgentReview['rows']) {
 async function save(caller: Caller, id: string, manifest: Manifest, chunks: string[], people: string[]) {
   const db = caller.platform.database.$client, pages = Math.ceil(people.length / 2000);
   const kept = caller.first(db.prepare(`INSERT INTO agent_import_plans(fingerprint,principal_id,plan_json,source_digest,created_at) VALUES(?,?,?,?,?)
-    ON CONFLICT(fingerprint) DO UPDATE SET plan_json=json_patch(plan_json,?) WHERE ${unsettled}`)
+    ON CONFLICT(fingerprint) DO UPDATE SET plan_json=json_set(json_remove(plan_json,'$.startedAt'),
+      '$.plannedAt',?,'$.review',json(?),'$.chunks',?,'$.agent',json(?)) WHERE ${unsettled}`)
     .bind(id, caller.principalId, JSON.stringify(manifest), contentKey(manifest.content, manifest.attempt), manifest.plannedAt,
       // The owner may answer while the files are read: their answers are never written over from here.
       // A start that published nothing gives way to the newer reading.
-      JSON.stringify({ plannedAt: manifest.plannedAt, review: manifest.review, chunks: manifest.chunks, agent: manifest.agent, startedAt: null })), [
+      // Replace the whole review so an evidence count that fell to zero disappears.
+      manifest.plannedAt, JSON.stringify(manifest.review), chunks.length, JSON.stringify(manifest.agent)), [
     onlyIfWritten(db),
     db.prepare('DELETE FROM agent_import_plan_chunks WHERE fingerprint=?').bind(id),
     db.prepare('DELETE FROM agent_import_plan_contacts WHERE fingerprint=?').bind(id),
@@ -34,9 +36,10 @@ async function save(caller: Caller, id: string, manifest: Manifest, chunks: stri
 }
 
 async function prepare(caller: Caller, content: string, files: ImportFile[], prior: AgentPlan | undefined, attempt: number): Promise<AgentPlan> {
-  const id = await sha256(`${content}:${attempt}`), answers = prior?.manifest.answers, plannedAt = caller.now();
+  const id = await sha256(`${content}:${attempt}`), plannedAt = caller.now();
+  const answers = prior?.manifest.settled?.withdrawnBy || caller.standalone && prior?.id !== id ? undefined : prior?.manifest.answers;
   const { review, rows } = await reviewAgentFiles(caller.platform, id, content, files, answers, caller.context), chunks = fileChunks(files);
-  const manifest: Manifest = { content, attempt, files: files.map(({ name, preset }) => ({ name, preset })), agent: caller.agent, plannedAt, review, chunks: chunks.length, ...(answers ? { answers } : {}) };
+  const manifest: Manifest = { content, attempt, files: files.map(({ name, preset }) => ({ name, preset })), agent: caller.agent, plannedAt, review, chunks: chunks.length, ...(answers ? { answers } : {}), ...(caller.standalone ? { standalone: true } : {}) };
   if (await save(caller, id, manifest, chunks, namedPeople(rows))) return { id, manifest };
   return (await readAgentPlan(caller.platform.database.$client, caller.principalId, id))!;
 }
@@ -44,7 +47,7 @@ async function prepare(caller: Caller, content: string, files: ImportFile[], pri
 /** Reads files and keeps them for the apply. The same files are the same plan until that plan is
  * applied or taken back; answers the owner gave after an import make the same files a new one. */
 export async function planAgentFiles(caller: Caller, files: ImportFile[]) {
-  const content = await sha256(stableJson({ owner: caller.principalId, files: await Promise.all(files.map(async ({ csv, ...file }) => ({ ...file, sha256: await sha256(csv) }))) }));
+  const content = await sha256(stableJson({ owner: caller.principalId, ...(caller.standalone ? { worker: caller.agent.id } : {}), files: await Promise.all(files.map(async ({ csv, ...file }) => ({ ...file, sha256: await sha256(csv) }))) }));
   const prior = await latestAttempt(caller.platform.database.$client, caller.principalId, content);
   if (!prior) return prepare(caller, content, files, undefined, 1);
   const { settled, startedAt, answers, attempt } = prior.manifest;

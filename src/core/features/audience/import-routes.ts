@@ -45,6 +45,10 @@ export function createAudienceImportRoutes(platform: Platform) {
       UNION SELECT TRIM(json_extract(scope_json,'$.messageCategory')) FROM consent_attestations WHERE TRIM(json_extract(scope_json,'$.messageCategory')) <> ''
       ORDER BY category`).all<{category:string}>();
     return context.json({messageCategories:categories.results.map(row=>row.category),presets:Object.entries(presetStatuses).map(([id,status])=>{
+      if (id === 'csv-subscribed') return {
+        id, status, label: 'CSV: subscribed',
+        description: 'Your own email list. You can attest to explicit, dated opt-ins with their original capture method and wording, or require a separate confirmation. A preset alone gives nobody permission.',
+      };
       if (id === klaviyoListPreset) return {
         id, status, label: 'Klaviyo list or segment CSV',
         description: 'Include Email Marketing Consent, Email Marketing Consent Timestamp and Email Suppressions. Eligible subscribed rows require your source attestation.',
@@ -61,7 +65,7 @@ export function createAudienceImportRoutes(platform: Platform) {
       return {id,status,label:id==='klaviyo'?'Klaviyo API export':sourcePresets[id]?`${sourcePresets[id]} CSV export`:id==='mango'?'Mango audience export':id.replace('csv-','CSV: '),description:sourcePresets[id]?'Original source statuses and attributes are retained. Active rows need your source attestation; every opt-out and suppression stays restricted.':id==='mango'?'Lossless Mango consent ledger':'Choose the status this CSV represents. Preview import then shows how its columns map, and you can change them. Restrictive row statuses always take precedence.'};
     }),
     // SMS columns are offered only where text messages are enabled.
-    fields:[...Object.keys(defaultMapping),'display_name'].filter(id=>platform.sms||!id.startsWith('sms_')).map(id=>({id,label:id.replaceAll('_',' ')})).concat((await propertyDefinitions(platform.database.$client)).map(d=>({id:'property:'+d.key,label:`${d.label} (${d.type==='money'?'USD money':d.type})` })))});
+    fields:Object.keys(defaultMapping).filter(id=>platform.sms||!id.startsWith('sms_')).map(id=>({id,label:id.replaceAll('_',' ')})).concat((await propertyDefinitions(platform.database.$client)).map(d=>({id:'property:'+d.key,label:`${d.label} (${d.type==='money'?'USD money':d.type})` })))});
   });
   routes.get('/audience/signup/refusals',async context=>{
     const [report, settings] = await Promise.all([readSignupRefusals(platform.database.$client), loadSignupSettings(platform)]);

@@ -11,13 +11,16 @@ export type Counts = Record<'rows' | 'created' | 'updated' | 'unchanged' | 'dupl
 export type ConsentGroup = { sourceKey: string; sourceName: string; file: string; people: number; accepted: boolean; reason?: string; undated?: number; waiting?: number };
 export type Review = {
   counts: Counts; groups: ConsentGroup[]; rejected: Reasons; notes: Reasons;
+  evidenceKinds?: Record<string, number>;
+  /** The saved answers used to compute these counts, even if the owner edits them during planning. */
+  answerId?: string;
   /** People who get mail now and would not after this import, though they did not opt out. */ stopsMail?: number;
   /** Who left and is subscribed in these files, by what the files show (listed-elsewhere). */ listed?: Record<ListedGroup, number>;
   tags: { total: number; items: Array<{ tag: string; people: number }> };
   columns: Array<{ file: string; columns: string[]; used: Record<string, string> }>;
   /** Exports in which Mango read no status for anybody: whoever left there would only arrive as not subscribed. */ statusUnread?: string[];
 };
-export type OwnerAnswers = { consent: Record<string, string>; attestations: AttestationInput[]; by: string; at: number };
+export type OwnerAnswers = { consent: Record<string, string>; attestations: AttestationInput[]; by: string; at: number; id?: string };
 /** An import an agent sent through the agent door, in agent_import_plans. Its files wait in
  * agent_import_plan_chunks only until the import has started; this record of counts and answers is
  * what stays, and it names nobody. */
@@ -25,12 +28,16 @@ export type Manifest = {
   content: string; attempt: number;
   files: Array<{ name: string; preset: string }>;
   agent: { id: string; name: string };
+  standalone?: boolean;
   plannedAt: number; review: Review;
   chunks?: number; answers?: OwnerAnswers; startedAt?: number; undoAt?: number;
   /** withdrawnBy: taken back before it wrote anybody, and by whom. */
   settled?: { state: 'applied' | 'undone'; at: number; withdrawnBy?: 'owner' | 'agent' };
 };
 export type AgentPlan = { id: string; manifest: Manifest };
+
+export const answersChanged = ({ answers, review, plannedAt }: Manifest) =>
+  Boolean(answers && (answers.id ? answers.id !== review.answerId : answers.at > plannedAt));
 
 type Row = { fingerprint: string; plan_json: string };
 const plan = (row: Row): AgentPlan => ({ id: row.fingerprint, manifest: JSON.parse(row.plan_json) });
@@ -73,7 +80,8 @@ export function agentImportReport({ manifest }: AgentPlan) {
   const { review } = manifest;
   return ['# Import reconciliation', '', `Prepared by the agent ${cell(manifest.agent.name)}. Its files were deleted when the import started.`, 'No campaign or flow was scheduled or activated.', '',
     '| Count | People or rows |', '| --- | ---: |', ...Object.entries(review.counts).map(([name, total]) => `| ${name.replaceAll('_', ' ')} | ${total} |`), '',
-    '## Consent', '', ...review.groups.map(group => `${group.sourceName}: ${group.accepted ? 'confirmed by the owner' : group.reason ?? 'not confirmed'} (${group.people} people)`), '',
+    '## Consent', '', ...review.groups.map(group => `${group.sourceName}: ${group.accepted ? 'attested by the owner' : group.reason ?? 'not attested'} (${group.people} people)`), '',
+    ...Object.entries(review.evidenceKinds ?? {}).map(([kind, count]) => `${kind}: ${count}`), '',
     '## Rows and reasons', '', '| Reason | Rows | First rows |', '| --- | ---: | --- |',
     ...[...review.rejected.items, ...review.notes.items].map(item => `| ${cell(item.reason)} | ${item.total} | ${cell(numbers(item.rows))} |`)].join('\n') + '\n';
 }

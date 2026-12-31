@@ -1,4 +1,5 @@
 import { defineTool } from '../../../vendor/base/agent-door/index.ts'
+import { plainVersion } from '../move-in/incumbent-policy'
 import type { Platform } from '@/core/shared/platform'
 import { sha256 } from '@/core/shared/ids'
 import { canonicalEmail } from '../audience/identity'
@@ -145,18 +146,24 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
     : 'Mango has no reader at this address. The reader may have used another one. Ask them which address the newsletter goes to.' }
 
   const consent = await db.prepare(`SELECT max(e.confirmed_at) last,max(CASE WHEN e.brand_or_legal_sender=?2 THEN COALESCE(e.confirmed_at,l.evidence_at) END) this_sender,
-      count(l.id) carried,(SELECT count(*) FROM consent_evidence w JOIN consent_confirmations p ON p.consent_evidence_id=w.id
+      count(l.id) carried,count(CASE WHEN t.wording_version=?4 THEN 1 END) attested,(SELECT count(*) FROM consent_evidence w JOIN consent_confirmations p ON p.consent_evidence_id=w.id
         WHERE w.destination=?1 AND w.channel='email' AND w.confirmed_at IS NULL AND p.expires_at>?3) open
-    FROM consent_evidence e LEFT JOIN incumbent_consent_links l ON l.id=e.id WHERE e.channel='email' AND e.destination=?1 AND (e.confirmed_at IS NOT NULL OR l.id IS NOT NULL)`)
-    .bind(email, sender.displayName, now).first<{ last: number | null; this_sender: number | null; carried: number; open: number }>()
+    FROM consent_evidence e LEFT JOIN incumbent_consent_links l ON l.id=e.id LEFT JOIN consent_attestations t ON t.id=l.attestation_id
+    WHERE e.channel='email' AND e.destination=?1 AND (e.confirmed_at IS NOT NULL OR (t.id IS NOT NULL AND t.revoked_at IS NULL AND l.evidence_at<=?3))`)
+    .bind(email, sender.displayName, now, plainVersion).first<{ last: number | null; this_sender: number | null; carried: number; attested: number; open: number }>()
   const receiving = found.contact_status === 'subscribed' && found.status === 'subscribed'
   const movedAway = !receiving && found.contact_status === 'subscribed' && found.primary_email !== email
   const state = receiving ? 'subscribed' : said_stop ? 'stopped' : movedAway ? 'moved_to_another_address'
     : consent!.open ? 'waiting_for_confirmation' : undeliverable || blocked ? 'not_receiving' : 'not_subscribed'
   const history = marketingHistory((await db.prepare(`SELECT ${marketingHistorySql} FROM recipient_steps WHERE contact_id=? AND channel='email'`).bind(found.id).first<MarketingHistoryRow>())!)
   const window = marketingFrequencyWindowMs('email', platform.config)
-  const latest = await db.prepare(`SELECT message_category category FROM consent_evidence WHERE channel='email' AND destination=? AND brand_or_legal_sender=? AND confirmed_at IS NOT NULL
-    ORDER BY message_category='newsletter' DESC,confirmed_at DESC LIMIT 1`).bind(email, sender.displayName).first<{ category: string }>()
+  // Check preferences for the list the person actually joined, including an attested list.
+  const latest = await db.prepare(`SELECT e.message_category category FROM consent_evidence e
+    LEFT JOIN incumbent_consent_links l ON l.id=e.id LEFT JOIN consent_attestations t ON t.id=l.attestation_id
+    WHERE e.channel='email' AND e.destination=? AND e.brand_or_legal_sender=?
+      AND (e.confirmed_at IS NOT NULL OR (t.id IS NOT NULL AND t.revoked_at IS NULL AND l.evidence_at<=?))
+    ORDER BY e.message_category='newsletter' DESC,COALESCE(e.confirmed_at,l.evidence_at) DESC LIMIT 1`)
+    .bind(email, sender.displayName, now).first<{ category: string }>()
   // An imported reader never pressed a link here. Mango holds them from the import on.
   const joined = receiving && (consent!.last || consent!.carried) ? Math.min(consent!.last ?? found.at ?? 0, found.at ?? Infinity) : consent!.last
   const check = await audienceService.recheckHandoffEligibility({ contactId: found.id, channel: 'email', sourceTypes: [], now: new Date(now),
@@ -171,7 +178,7 @@ async function standing(desk: NewsletterDesk, platform: Platform, email: string,
   return {
     on_list: true,
     subscription: { state, since: iso(receiving || said_stop ? found.at ?? found.contact_at : found.at),
-      permission: consent!.last ? 'confirmed' : consent!.carried ? 'carried_over_from_an_earlier_tool' : 'none', confirmed_at: iso(consent!.last) },
+      permission: consent!.last ? 'confirmed' : consent!.attested ? 'owner_attested' : consent!.carried ? 'carried_over_from_an_earlier_tool' : 'none', confirmed_at: iso(consent!.last) },
     ...problems,
     ...joinAgain,
     paid_access: await paidAccess(db, found.id, page.kind === 'ready' ? page.topics.filter(topic => topic.checked).map(topic => topic.name) : []),
@@ -197,6 +204,7 @@ export const readerStatus = (desk: () => NewsletterDesk, platform: Platform) => 
   title: 'See how one reader stands',
   description: 'Answer a reader who asks "why do I still get this?" or "why did my issue not come?". Pass the address they wrote about. '
     + 'Says whether that address is subscribed and since when, whether paid access is on, what became of the last five issues, what stops the next one and until when, and the choices the reader has. '
+    + 'An owner_attested opt-in records the owner’s statement about an earlier sign-up. It has no confirmation time. '
     + 'said_stop, mail_failed, blocked and a missing permission are four different things. Never report one as another. An unclear or unknown outcome stays unknown. '
     + 'With said_stop comes signup_url: if that reader asks to join again, send them this page. '
     + 'A missed issue is never sent twice. When read_online is set, give the reader that page. The answer holds no address.',

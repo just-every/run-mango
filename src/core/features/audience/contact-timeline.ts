@@ -12,7 +12,7 @@ export type ContactTimelineEntry = {
 };
 type Detail = {
   history: Array<{id:string;kind:string;detail:string;occurredAt:RecordedTime}>;
-  consent: Array<{id:string;channel:string;captureMethod:string;captureSource:string;messageCategory:string;occurredAt:RecordedTime;confirmedAt:RecordedTime|null}>;
+  consent: Array<{id:string;channel:string;captureMethod:string;captureSource:string;messageCategory:string;occurredAt:RecordedTime;confirmedAt:RecordedTime|null;originalCaptureMethod?:string;attestedAt?:RecordedTime;revokedAt?:RecordedTime|null}>;
   suppressions: Array<{id:string;channel:string;cause:string;occurredAt:RecordedTime}>;
 };
 type Fact = Omit<ContactTimelineEntry, 'occurredAt'> & {occurredAt:number};
@@ -160,7 +160,9 @@ export async function readContactTimeline(db:D1Database, contactId:string, detai
     add({id:`history:${row.id}`,kind:row.kind,detail:row.detail,source:'Contact ledger'},row.occurredAt);
   }
   for(const row of detail.consent) {
-    const source=`${row.captureMethod} · ${captureSource(row.captureSource)}`;
+    const source=`${row.originalCaptureMethod ?? row.captureMethod} · ${captureSource(row.captureSource)}`;
+    if(row.attestedAt)add({id:`attestation:${row.id}`,kind:'owner-attested',detail:`Email · ${row.messageCategory}`,source},row.attestedAt);
+    if(row.revokedAt)add({id:`revocation:${row.id}`,kind:'attestation-withdrawn',detail:`Email · ${row.messageCategory}`,source},row.revokedAt);
     if(['hosted-signup-form','kiosk','embedded-signup-form','exit-intent-popup'].includes(row.captureMethod))add({id:`form:${row.id}`,kind:'form-submitted',detail:`${row.channel} · ${row.messageCategory}`,source},row.occurredAt);
     add({id:`consent:${row.id}`,kind:'consent-captured',detail:`${row.channel} · ${row.messageCategory}`,source},row.occurredAt);
     if(row.confirmedAt)add({id:`confirmation:${row.id}`,kind:'consent-confirmed',detail:`${row.channel} · ${row.messageCategory}`,source},row.confirmedAt);
