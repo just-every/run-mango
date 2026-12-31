@@ -1136,7 +1136,7 @@
       "executable": false
     },
     "docs/install.md": {
-      "sha256": "19b2f257a26cf89e15e7598d1636b61d7c5ec53d09ea79f19cdd11cb9107fe77",
+      "sha256": "c3f9ef6cb7c9e5d3224deca9692d69574c9d517fb79b434240f330133be0ed9c",
       "executable": false
     },
     "docs/integrations.md": {
@@ -1888,7 +1888,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "8dccc033f5869af763e1b7d1f178f4db79af1a4c08004f11374078be40c66268",
+      "sha256": "d7ed69071c8b0f421c831675b2404a88b86b02fe2bfe2ff5059b5572c42799ca",
       "executable": false
     },
     "operations/agent-comparison.test.mjs": {

@@ -33,14 +33,17 @@ To run Mango's own checks, install the headless browser its tests use with `pnpm
 
 To deploy it yourself, you need a Cloudflare account, its account ID, an API token scoped for the work, and an account with SendGrid or Resend.
 
-First, set `organizationName` and `landingSummary` in `src/ext/config.ts`. The newsletter's time zone needs no edit here: Mango asks the owner for it at first set-up, and it can be changed later in Settings. Commit that configuration edit locally before running either deploy command; no push is needed:
+First, set `organizationName` and `landingSummary` in `src/ext/config.ts`. The newsletter's time zone needs no edit here: Mango asks the owner for it at first set-up, and it can be changed later in Settings. If you use [declared mail loop inspection](#declared-mail-loop-inspection) with Resend, stage that edit too. Commit the configuration locally before deploying. No push is needed.
 
 ```sh
 git add src/ext/config.ts
+pnpm run source:lock
+pnpm run source:check
+git add sources.lock.json
 git commit -m "Configure Mango installation"
 ```
 
-Deploy refuses uncommitted tracked changes. Commit any other intentional source or `deploy.json` edits too; keep private input files untracked.
+Deploy refuses uncommitted tracked changes. Keep private inputs out of Git.
 
 Create `.rer/hosted.env` once from the repository root. This refuses to overwrite an existing file and gives it private permissions:
 
@@ -51,30 +54,38 @@ import { randomBytes } from 'node:crypto';
 mkdirSync('.rer', { recursive: true, mode: 0o700 });
 const values = { MANGO_DEPLOY_ENV: 'production', ...Object.fromEntries(['SESSION_SECRET', 'SETUP_TOKEN', 'CONTACT_HASH_SALT'].map(name => [name, randomBytes(32).toString('hex')])) };
 const deployment = JSON.parse(readFileSync('deploy.json', 'utf8'));
-for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', ...deployment.secrets.map(input => input.environment)]) values[name] ??= '';
-// Deployment and sender verification read product settings directly from deployment.vars.
+for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'MAIL_PROVIDER', ...deployment.secrets.map(input => input.environment)]) values[name] ??= '';
 writeFileSync('.rer/hosted.env', Object.entries(values).map(([name, value]) => `${name}='${value}'`).join('\n') + '\n', { flag: 'wx', mode: 0o600 });
 NODE
 ```
 
-Fill it privately with your account credentials, owner email and mail settings; choose `MANGO_DEPLOY_ENV` for this installation. Link hosts default to your app’s own host; change them later in Mango Settings, or optionally initialize them with `MANGO_ALLOWED_LINK_HOSTS`. Keep the independent generated session, setup and contact keys with your backups. Generate them for a new installation only: with another `CONTACT_HASH_SALT`, Mango no longer recognises the people who unsubscribed. Mango never reads Wrangler credential files.
+Keep this owned file at mode 0600. Fill in the Cloudflare account ID and scoped API token, `OWNER_EMAIL` and the business postal address (`MAIL_PHYSICAL_ADDRESS`, unless supplied at setup). Choose `MANGO_DEPLOY_ENV` and one mail connection below. Link hosts default to your app’s own host; change them later in Mango Settings, or optionally initialize them with `MANGO_ALLOWED_LINK_HOSTS`. Keep the independent generated session, setup and contact keys with your backups. Generate them for a new installation only: with another `CONTACT_HASH_SALT`, Mango no longer recognises the people who unsubscribed. Mango never reads Wrangler credential files.
 
-Product settings, including `MAIL_PROVIDER`, app version, timing and rate limits, live in `deploy.json` `vars`. Change those settings there and deploy the change.
+### Choose one mail connection
 
-Managed hosting includes sign-in and subscription-confirmation mail without a provider account or your own mail key. RER supplies the transactional relay connection during Configure. A Business tool’s mail key, given with `MAIL_SUBSCRIBE_SITE_KEY`, sends newsletters and campaigns as the company’s own domain too. People who confirmed through Run Edit Run get them straight away. For everyone else, the owner turns on **Mail to customers and prospects** once in the Business, under **Settings > Domain**. Otherwise, for newsletters, separately configure your own SendGrid or Resend connection with `MARKETING_MAIL_PROVIDER` and private `MARKETING_MAIL_API_KEY`. With SendGrid, `MARKETING_MAIL_WEBHOOK_SECRET` is optional; with Resend, both `MARKETING_MAIL_WEBHOOK_SECRET` and `MARKETING_MAIL_WEBHOOK_ID` are required. The saved verified business sender, reply-to and unsubscribe requirements still apply. Without either, newsletter approval stays blocked; the RER relay remains responsible for sign-in and subscription confirmations.
+**Direct mail (Free or Assisted).** In `.rer/hosted.env`, set the verified sender in `MAIL_AUTH_FROM` and the provider key in `MAIL_PROVIDER_API_KEY`. Configure’s `MAIL_FROM` and `MAIL_API_KEY` are alternatives and take precedence if filled. Use one pair for sign-in, signup confirmations and newsletters. Leave **all** `MARKETING_MAIL_*` inputs empty or startup fails.
 
-For Free and Assisted hosting, SendGrid needs only its API key (`MAIL_PROVIDER_API_KEY`) and a verified sign-in sender (`MAIL_AUTH_FROM`). Configure uses the shared names `MAIL_API_KEY` and `MAIL_FROM`; existing deployments can keep the legacy names in the recipe above. Leave `MAIL_WEBHOOK_SECRET` and `MAIL_WEBHOOK_ID` empty if you have no signed Event Webhook: Mango deploys and sends, and each send shows **Accepted** (SendGrid took it). To see **Delivered**, bounces and complaints, add a webhook later; see [Add a SendGrid event webhook](#add-a-sendgrid-event-webhook). Resend needs both: `MAIL_WEBHOOK_SECRET` is its Svix signing secret and `MAIL_WEBHOOK_ID` its webhook ID.
+- **Resend** requires `MAIL_PROVIDER=resend`, `MAIL_WEBHOOK_SECRET` (the Svix signing secret) and `MAIL_WEBHOOK_ID` (the same webhook’s ID) for `/webhooks/mail/resend`. The provider key must let Mango send mail and read the domain list and details. Skip Connect in Settings. This route needs no webhook management or extra permissions for optional message lookup.
+- **SendGrid** uses `MAIL_PROVIDER=sendgrid`. Leave both webhook fields empty unless you want [signed delivery reports](#add-a-sendgrid-event-webhook). Without them, sends show **Accepted**.
+
+On first deploy, the private `MAIL_PROVIDER` overrides the checkout’s SendGrid default. Leave `deploy.json` and Wrangler vars alone. A plain redeploy keeps existing secrets. Use `--set-secret` with the private file for deliberate changes.
+
+**Managed relay.** Run Edit Run supplies `MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL` and private `MAIL_API_KEY` for sign-in and confirmations. With a Business tool’s mail key and `MAIL_SUBSCRIBE_SITE_KEY`, newsletters can use the relay too. People who confirmed through Run Edit Run qualify directly. For others the owner turns on **Mail to customers and prospects** in Business → Settings → Domain.
+
+Only `MAIL_PROVIDER=rer` supports a separate `MARKETING_MAIL_*` connection for newsletters. Keep the relay inputs and add `MARKETING_MAIL_PROVIDER=sendgrid` or `resend` and private `MARKETING_MAIL_API_KEY`. SendGrid’s `MARKETING_MAIL_WEBHOOK_SECRET` is optional. Resend needs both `MARKETING_MAIL_WEBHOOK_SECRET` (Svix signing secret) and `MARKETING_MAIL_WEBHOOK_ID`. Otherwise leave the whole group empty. Without either route, newsletter approval stays blocked. Your saved sender, reply-to and unsubscribe requirements still apply.
+
+#### Declared mail loop inspection
+
+Base checks the `transactional-mail` loop in `OPERATIONS.json` separately from deployment. A provider mismatch fails inspection. SendGrid is already declared. For direct Resend inspection, set that loop’s `provider` to `resend` in your copy and rename `SENDGRID_API_KEY` to `RESEND_API_KEY` under `environmentSources`. Stage `OPERATIONS.json` before the [lock and commit steps](#deploy-to-your-cloudflare-account) above. Give the inspector the matching `MAIL_PROVIDER` and supply the same `MAIL_PROVIDER_API_KEY` privately as `RESEND_API_KEY` for Resend or `SENDGRID_API_KEY` for SendGrid. Neither alias is needed for deployment. Never put credentials in the descriptor.
 
 ### Check, then deploy
 
-From the repository root, with your configuration edits committed:
+From the committed checkout, pass the private file directly in a shell without exported Cloudflare credentials. Do not source it first. Set the environment name to match `MANGO_DEPLOY_ENV` in the file.
 
 ```bash
-set -a
-. ./.rer/hosted.env
-set +a
-rer deploy --environment "$MANGO_DEPLOY_ENV" --dry-run
-rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
+MANGO_DEPLOY_ENV=production
+rer deploy --environment "$MANGO_DEPLOY_ENV" --env-file .rer/hosted.env --dry-run
+rer deploy --environment "$MANGO_DEPLOY_ENV" --env-file .rer/hosted.env --owner-name "Your name"
 ```
 
 - `--dry-run` validates the local declaration and build without a provider request. It does not prove account permissions, hosted provisioning, owner claim, token retirement or mail delivery.
@@ -85,14 +96,14 @@ rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
 
 ### Update the same installation
 
-Back up first, then follow [Update](https://github.com/just-every/run-mango/blob/main/OPERATIONS.md#update), which has the steps in order, the checks and the way back. Keep your private inputs and deployment receipt, and load `.rer/hosted.env` as above. In short, with `vX.Y.Z` as the new release:
+Back up first, then follow [Update](https://github.com/just-every/run-mango/blob/main/OPERATIONS.md#update), which has the steps in order, the checks and the way back. Keep your private inputs and deployment receipt, and set `MANGO_DEPLOY_ENV` to the original environment as above. In short, with `vX.Y.Z` as the new release:
 
 ```bash
 git fetch https://github.com/just-every/run-mango.git refs/tags/vX.Y.Z
 git merge FETCH_HEAD
 rer install
 rer build
-rer deploy --environment "$MANGO_DEPLOY_ENV" --owner-name "Your name"
+rer deploy --environment "$MANGO_DEPLOY_ENV" --env-file .rer/hosted.env --owner-name "Your name"
 ```
 
 `git pull --ff-only` refuses once setup has saved your company's answers as a commit. Use the merge.
@@ -103,17 +114,17 @@ Use the same environment as the first deployment. rer installs updated locked de
 
 ### Remove a deployment
 
-To delete a deployment and everything rer created for it (the Worker, D1 database, R2 bucket and Queue), load `.rer/hosted.env` as above and run:
+To delete a deployment and everything rer created for it (the Worker, D1 database, R2 bucket and Queue), set `MANGO_DEPLOY_ENV` to the original environment and use the same private file.
 
 ```bash
-rer deploy --environment "$MANGO_DEPLOY_ENV" --remove --yes
+rer deploy --environment "$MANGO_DEPLOY_ENV" --env-file .rer/hosted.env --remove --yes
 ```
 
 rer reads back that each resource is gone and touches nothing else in your account. Export your data first if you want to keep it; removal deletes it.
 
 ### If sign-in email does not arrive
 
-Check the deployment’s mail connection in Configure. For Managed hosting, sign-in uses the RER transactional relay; your separate newsletter provider does not replace it. For Free and Assisted hosting, check the configured provider credential, verified sign-in sender and provider errors. Correct the connection, deploy the changes if needed, then request a fresh email from `/signin`. Local access uses `rer dev` and its private `RER_OPEN` development entry without email.
+Check the deployment’s mail connection in the private file or Managed Configure. For Managed hosting, sign-in uses the RER transactional relay; your separate newsletter provider does not replace it. For Free and Assisted hosting, check the configured provider credential, verified sign-in sender and provider errors. Correct the connection, deploy the changes if needed, then request a fresh email from `/signin`. Local access uses `rer dev` and its private `RER_OPEN` development entry without email.
 
 ### Verify your sender
 
@@ -123,17 +134,19 @@ Approval needs evidence that your sender works. After you sign in and save your 
 2. Press **Send the check to** *your sign-in address*. Mango sends one email from your From address through the provider to the address you sign in with.
 3. Open that email. If it is in your inbox (not spam), follow its link and press **Yes, it reached my inbox**.
 
-Settings then shows the sender as confirmed, and campaigns can be approved. The confirmation lasts 30 days, or until the provider or DNS records change; Mango still checks the provider and DNS fresh at every approval and every send. No command-line step is needed.
+A successful deployment, a sign-in email, provider/DNS checks and even a signed **Delivered** event cannot prove inbox placement. Confirm the sender check itself. This evidence lasts at most 30 days and can expire sooner if the connection or DNS changes. Mango checks the provider and DNS again at approval and send time. The usual check needs no extra test addresses, connector or command-line step.
 
 #### Optional: a trusted receipt connector
 
-Instead of confirming from your inbox, an installation can trust a receipt connector that reads the receiving mailbox's own SPF, DKIM and DMARC results. If you configure the trusted receiver, supply both its authenticated URL and diagnostic recipient privately in `.rer/hosted.env`, and include that recipient in `MANGO_TEST_EMAIL_ALLOWLIST`. The URL must use the trusted connector's public DNS host in the form `https://<public-receiver-host>/receipts?token=<private capability>`, with no other query parameters, port, fragment or user information. URL-encode the nonempty capability and keep the entire URL private. The connector must implement the Cloudflare Email Routing receipt semantics described in the repository's `OPERATIONS.md`; a generic mailbox API is insufficient. After completing sender setup, the same loaded `.rer/hosted.env` supports:
+**Use Settings for direct Resend on this checkout.** The optional runner loads `deploy.json` vars over the shell, so it sees `sendgrid` even when you export `MAIL_PROVIDER=resend`. The blank `MAIL_FROM` also overrides the shell. Run it only when the effective provider, sender and credentials match the Worker.
+
+A trusted connector can supply the receiving mailbox’s SPF, DKIM and DMARC results for sender verification. These results alone do not show which folder received the message. If you configure the trusted receiver, supply both `MAILBOX_RECEIPT_URL` and `MAILBOX_RECEIPT_RECIPIENT` privately in `.rer/hosted.env`, and include that recipient in `MANGO_TEST_EMAIL_ALLOWLIST`. The URL must use the trusted connector's public DNS host in the form `https://<public-receiver-host>/receipts?token=<private capability>`, with no other query parameters, port, fragment or user information. URL-encode the nonempty capability and keep the entire URL private. The connector must implement the Cloudflare Email Routing receipt semantics described in the repository's `OPERATIONS.md`; a generic mailbox API is insufficient. After completing sender setup, load the private file for this runner.
 
 ```bash
-node scripts/sender-verification.mjs inspect
+node --env-file=.rer/hosted.env scripts/sender-verification.mjs inspect
 ```
 
-The runner reads `deploy.json` variables and the selected deployment's validated origin and owned D1 target. Missing inputs name themselves before any remote requests. A conflicting shell origin is refused. `inspect` checks authority without sending mail; run `node scripts/sender-verification.mjs prepare` to approve the diagnostic body shown in `scripts/sender-verification-entry.ts`, then use its returned ID with `node scripts/sender-verification.mjs send <id>` and `node scripts/sender-verification.mjs observe <id>`. Inspect again before approving a campaign. Provider/DNS checks alone do not grant sender authority.
+The runner reads the validated origin and owned D1 target from the selected deployment receipt. Missing inputs name themselves before any remote requests. A conflicting shell origin is refused. `inspect` checks authority without sending mail. With the same command, replace `inspect` with `prepare` to approve the diagnostic body in `scripts/sender-verification-entry.ts`, then use its returned ID with `send <id>` and `observe <id>`. Inspect again before approving a campaign. Provider/DNS checks alone do not grant sender authority.
 
 ### Optional: email design with 12ui
 
@@ -169,10 +182,10 @@ Delivery status reads **Accepted** until SendGrid's signed Event Webhook reports
 
 1. In SendGrid, open **Settings → Mail Settings → Event Webhooks**, create a webhook with the URL `https://<your-deployment>/webhooks/mail/sendgrid`, select the delivery, bounce, dropped, deferred, spam report and unsubscribe events, and turn on **Signed Event Webhook**.
 2. Copy its **verification key** (the public key) into `MAIL_WEBHOOK_SECRET` in `.rer/hosted.env`, or `MARKETING_MAIL_WEBHOOK_SECRET` for the separate Managed newsletter connection.
-3. Load `.rer/hosted.env` and set the secret on the running Worker without a rebuild:
+3. Pass the private file and set the secret on the running Worker without a rebuild.
 
 ```bash
-rer deploy --environment "$MANGO_DEPLOY_ENV" --set-secret MAIL_WEBHOOK_SECRET
+rer deploy --environment "$MANGO_DEPLOY_ENV" --env-file .rer/hosted.env --set-secret MAIL_WEBHOOK_SECRET
 ```
 
 For the separate Managed marketing connection, set `MARKETING_MAIL_WEBHOOK_SECRET` in that command instead. New sends then show **Delivered**, bounced and complained separately. A SendGrid account has a limited number of webhooks; if they are all in use, see the next section to reuse one.
@@ -195,4 +208,4 @@ An Owner can review a SendGrid key in Settings → Sending. Mango reads the key 
 
 Mango creates its webhook disabled, enables signing and reads its verification key before enabling event delivery. If signing or key read-back fails, it deletes the webhook it created. It changes only its saved webhook id, preserves other webhooks and reuses its own on reconnect. A provider account with every enabled-webhook slot occupied is refused before a create call. Use the existing signed forwarding route in this guide when no slot is free; Mango never disables another webhook to make room.
 
-Campaign approval and flow activation remain blocked by `delivery-events-missing` until the Owner sender check has a verified signed delivered event. A provider test event, unrelated signed delivery or replay does not establish that proof. Disconnecting does not resume deployment-input sending.
+For a connection made in Settings, campaign approval and flow activation remain blocked by `delivery-events-missing` until the Owner sender check has a verified signed delivered event. A provider test event, unrelated signed delivery or replay does not establish that proof. Disconnecting does not resume deployment-input sending.
