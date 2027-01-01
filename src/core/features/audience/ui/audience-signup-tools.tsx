@@ -3,6 +3,7 @@ import { SignupGuideForm } from './signup-guide-form';
 import { useRef, useState } from 'react';
 
 import { useResource } from '@/core/app/client/lib/use-resource';
+import { isLoopbackHost } from '@/vendor/base/operator-auth/loopback.mjs';
 
 type SignupToolsData = {
   url: string;
@@ -30,10 +31,6 @@ function publicHttpUrl(value: string) {
   }
 }
 
-function isLoopback({ hostname }: URL) {
-  return hostname === 'localhost' || hostname === 'localhost.' || hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(hostname);
-}
-
 export function AudienceSignupTools() {
   const { data, error, loading, reload } = useResource<SignupToolsData>('/api/audience/signup');
   const snippet = useRef<HTMLTextAreaElement>(null);
@@ -46,7 +43,7 @@ export function AudienceSignupTools() {
 
   const url = publicHttpUrl(data.url);
   if (!url || !data.embed) return <section className="panel audience-signup-tools" role="alert"><p className="eyebrow">Public sign-up</p><h2>Hosted form and embed</h2><p>The server did not return a valid public form URL and embed snippet.</p></section>;
-  const localOnly = isLoopback(url);
+  const localOnly = isLoopbackHost(url.hostname);
   const popupEmbed = data.popupEmbed;
 
   const copySnippet = async (value: string, field: HTMLTextAreaElement | null, setMessage: (message?: string) => void) => {

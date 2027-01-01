@@ -152,6 +152,21 @@ saved wording, timestamp, contact statuses, draft saves and migration ledger
 at each stop. An older build may hide an untimed estimate. Never restore
 an earlier copy of the contacts to reverse a code change.
 
+## Bring your own list
+
+On an isolated copy with sending off, import a CSV of four synthetic
+addresses with `status`, `optin_time` and `capture_method`.
+
+| Try this | What must hold |
+| --- | --- |
+| Preview as **CSV: subscribed** without answers, then with them. | Nobody is subscribed before the statement. Then four owner-attested people, no confirmation time. |
+| Map `optin_time` as **Confirmed At** too. | The preview warns, and nobody counts as confirmed. |
+| Fill `opt_out_date` for one person and `accepts_marketing` with `no` for another. | The first is unsubscribed, the second not subscribed. |
+| Prepare the list with a **Look and work** key and apply it at once. Save the answers and apply again. | Both are refused. After the same plan is read again, it applies. |
+| Use a **Look only** key. | Every import call is refused. |
+| Unsubscribe one person, then import the list again. Withdraw the statement. | The person stays unsubscribed. Withdrawal leaves nobody eligible. |
+| Prepare a list with a reused date on .61 and start it after the update. | 409 `import_conflict`. Nobody is written. |
+
 ## Separate lines in plain text
 
 On an isolated copy with sending off, save this as the body of a draft:

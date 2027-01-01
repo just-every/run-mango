@@ -60,6 +60,16 @@ export function emailEvidenceCounts(plan:ImportPlan) {
   }
   return evidenceKinds;
 }
+/** A review made before 0.5.62 could take one opt-in column for the confirmation too, and it is stored as
+ * it was read. Such a review is made again. An import that has already started is left to finish. */
+export async function checkReadingRules(db:D1Database, plan:ImportPlan) {
+  const earlier = plan.entries.some(entry => {
+    const row = entry.source.payload as unknown as NormalizedImportRow;
+    return entry.effects.length > 0 && row.status === 'subscribed' && !row.ledger && !row.incumbent && !row.emailEvidence && Boolean(row.values.confirmed_at?.trim());
+  });
+  if (!earlier || await db.prepare('SELECT 1 FROM ik_jobs WHERE operation_key=?1 UNION ALL SELECT 1 FROM ik_d1_streams WHERE operation_key=?1').bind(plan.fingerprint).first()) return;
+  throw new Error('This list was previewed before Mango was updated, so nobody was imported. Preview it again: a separate confirmation is now read more strictly.');
+}
 /** Never present a cached review with a withdrawn owner statement as current permission. */
 export async function checkOwnerStatements(db:D1Database, plan:ImportPlan) {
   const expected = new Map(plan.entries.flatMap(entry => {

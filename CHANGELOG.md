@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.62 — 2027-01-01
+
+**Bring the mailing list you already have permission for.** If your own CSV has each person’s opt-in date and how they signed up, you can now [state that the list is yours](docs/importing-contacts.md#how-consent-is-kept) and import it. Until now those people came in as not subscribed, because Mango wanted a second, confirmed date. Mango keeps the original date, method and wording, and records your statement next to them. It never shows a confirmation that didn’t happen.
+
+- **With your own agent.** A **Look and work** key can prepare the import on a standalone Mango. Your agent gives you a link, you check the files and answer, and the agent continues. It can’t answer for you, and a **Look only** key can’t import. See [Import an audience](docs/agents.md#import-an-audience).
+- **One date is one event.** Choosing the opt-in column again as **Confirmed At** used to count as a confirmation. It no longer does.
+- **People who stopped stay off.** A filled opt-out, unsubscribe, bounce or complaint column in your list now wins over “subscribed”. So does a “no” under a column such as `accepts_marketing`. If one line for an address has a status Mango can’t read, no other line subscribes that address.
+- **Check earlier imports.** This update does not correct contacts an earlier version took as confirmed from a reused column. [Here is how to find and fix them](docs/importing-contacts.md#check-a-list-imported-before-0562).
+- **On your own computer**, Audience now says when a sign-up form works only there, including addresses ending in `.localhost`. A pending contact’s page explains when no confirmation email can be sent.
+- **Connect Resend directly.** The install and operations guides now give [one way to do it](OPERATIONS.md#where-mail-settings-go), with the same settings for sign-in, confirmations and newsletters.
+- **Still open.** If your policy holds an agent’s file upload for approval, Mango drops the files. Import them on the Import page instead. When mail is off or an address is suppressed locally, a ledger entry is no proof that anything was delivered. Undoing an import keeps every opt-out and suppression. An SMS confirmation mapped to the SMS opt-in column still counts as confirmed, so map only a real second date. An older client that sends part of a draft without `savedAt` can still overwrite newer words.
+- **Update and return.** [Pause writers and agents](OPERATIONS.md#recovery-for-v0562) first. No migration or dependency changes. Existing **Look and work** keys gain the import tools, and you still review every list. An import previewed on 0.5.61 that relied on a confirmation must be previewed again. Return to [signed 0.5.61](OPERATIONS.md#return-to-v0561) only to read, in isolation, on the same current stores. Never rewind data or replay mail.
+
+Checks used fictional data on isolated installations. Hosted behavior and real delivery remain unverified. See `agentUpdateInstructions` in RELEASE.json.
+
 ## 0.5.61 — 2026-12-30
 
 **Separate lines stay separate in plain text.** Some mail apps show only the plain-text part of an email. If loose text stood right before a paragraph, list or table, the two ran together there: “Room 3Carry the amber kite.” Saving a draft now starts each on its own line, as in the HTML. Table cells on one row get a space between them.

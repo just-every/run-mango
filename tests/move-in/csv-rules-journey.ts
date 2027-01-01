@@ -76,6 +76,14 @@ async function restrictionSignals(site:Installation,cookie:string) {
   // beehiiv calls a reader who unsubscribed Inactive. In Omnisend's export the word says nothing of the kind.
   await apply(site,cookie,{files:[file('beehiiv.csv','beehiiv','email,status',`${email(611)},Inactive`,`${email(612)},Pending`),file('omnisend.csv','omnisend','email,status',`${email(613)},inactive`)]});
   await check([[611,'unsubscribed',['email import-unsubscribed']],[612,'non-subscribed',[]],[613,'non-subscribed',[]]]);
+  // A shop's own list: the owner attests to recorded opt-ins. A stop, a refusal or an unreadable status in the row wins, and one date used twice is no confirmation.
+  const own=file('own.csv','csv-subscribed','email,status,optin_time,capture_method,opt_out_date,accepts_marketing',...[[621,'subscribed','',''],[622,'subscribed',confirmed,''],[623,'subscribed','','no'],[624,'subscribed','',''],[624,'please remove me','','']].map(([n,status,stop,accepts])=>[email(Number(n)),status,at,'store form',stop,accepts].join()));
+  const twice={...own,mapping:{confirmed_at:'optin_time'}},statement={nonce:crypto.randomUUID(),sourceKey:'csv-subscribed:own.csv',typedSource:'CSV — own.csv',answers:{brand:'yes',category:'yes',frequency:'yes',jurisdiction:'yes',wording:'yes',notPurchased:'yes'}} as const;
+  const unanswered=await json(await site.call('/api/audience/import-preview',{method:'POST',cookie,body:{consent:consentEvidence,files:[twice]}}),200);
+  expect(unanswered.rows.filter((row:any)=>!row.reason&&row.status==='subscribed')).toEqual([]);
+  await apply(site,cookie,{consent:consentEvidence,files:[twice],attestations:[statement]});
+  await check([[621,'subscribed',[]],[622,'unsubscribed',['email import-unsubscribed']],[623,'non-subscribed',[]],[624,'non-subscribed',[]]]);
+  expect((await detail(site,cookie,email(621))).consent).toMatchObject([{channel:'email',occurredAt:new Date(at).toISOString(),confirmedAt:null}]);
 }
 
 /** Mailchimp's own audience files, large enough for the stepped path, then a later export with one file unchanged. */

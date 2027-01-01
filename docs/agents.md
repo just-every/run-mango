@@ -151,6 +151,8 @@ Agent policy and any approval it requires still apply.
    Read the notes and tags of the export before you plan. Mango takes a tag such as `do-not-mail` as
    a tag and never as an opt-out. Put everybody who left only in a note or a tag into one more file
    as `csv-unsubscribed`, and those whose mail bounces as `csv-cleaned`.
+   In a shop’s own list, Mango reads [columns such as `opt_out_date`](./importing-contacts.md#columns-in-your-own-list-that-say-stop)
+   as a stop. Tell the owner about any other column that looks like one.
 3. **Plan again** with `mango.data.import_plan`, the same `plan_id` and a fresh
    `idempotency_key`. Follow this step again if `answered_since` appears or apply
    returns `answers_changed`. Check `evidence` alongside the new counts. An

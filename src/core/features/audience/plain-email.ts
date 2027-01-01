@@ -1,5 +1,5 @@
 import { attestedCountryMatches, type IncumbentFile } from '../move-in/incumbent-policy';
-import { isPlainStatusHeader, plainScopeHeader } from './import-mapping';
+import { isPlainStatusHeader, plainKey, plainScopeHeader } from './import-mapping';
 import type { NormalizedImportRow } from './import-normalize';
 import { timestamp } from './import-time';
 
@@ -26,6 +26,22 @@ export function plainStatuses(original: Record<string, string>, mapping: Record<
     (name === selected || isPlainStatusHeader(name)) && !(name === date && /^\d{4}-\d\d-\d\d/.test(value.trim())));
   const statuses = [...new Set(fields.map(([, value]) => word(value)).filter(Boolean))];
   return { statuses, explicit: statuses.some(value => affirmative.has(value)), hasColumn: fields.length > 0 };
+}
+
+// Every shop names these columns its own way, so the words around the stop are read too: opt_out_date, has_opted_out.
+// A channel of its own (sms_opt_out) and a link (unsubscribe_url) are no email stop.
+const around = 'is|has|was|date|time|email|marketing|newsletter|consent|permission|user|contact|customer|subscriber|list|mailing';
+const after = 'at|on|by|date|time|timestamp|utc|status|state|flag|requested|marketing|email|emails|newsletter';
+const stopColumn = new RegExp(`^(?:${around})*(?:unsub|unsubscribed?|optout|optedout|withdraw|withdrawn|withdrawal|withdrew|revoked|donot(?:e?mail|contact|send|market)|requestedstop|stop|stopped)(?:${after}|reason)*$`);
+const blockColumn = new RegExp(`^(?:${around}|hard|spam|abuse)*(?:bounced?|suppressed|suppression|blocked|blocklisted|blacklisted|complaint|complained)(?:${after})*$`);
+const stillMailed = new Set(['subscribed', 'still-subscribed', 'opted-in', 'opt-in', 'active', 'not-unsubscribed', 'soft']);
+
+/** What a filled-in column of the shop's own list says against mailing this person. */
+export function plainRestriction(header: string, value: string) {
+  if (stillMailed.has(value)) return;
+  const name = plainKey(header);
+  if (stopColumn.test(name)) return 'unsubscribed';
+  if (blockColumn.test(name)) return 'suppressed';
 }
 
 const scopeFields: Record<string, string> = {
@@ -88,4 +104,20 @@ export function plainPermission(row: NormalizedImportRow, original: Record<strin
     id: source.id, evidenceAt: at, timeQuality: 'OPTIN_TIME', source: `Owner-attested CSV: ${row.file} row ${row.row}`,
     facts: { EVIDENCE_KIND: 'owner-attested', OPTIN_TIME: values.occurred_at, SOURCE_METHOD: values.capture_method, SOURCE_STATUS: values.source_status },
   };
+}
+
+export const unknownStatus = 'Unknown source email status';
+/** A row whose status Mango cannot read may be this person's refusal. Until somebody has read it,
+ * no other row of the owner's own list subscribes the same address. */
+export function holdUnclear(rows: NormalizedImportRow[], plainFiles: ReadonlySet<string>) {
+  const unclear = new Set(rows.filter(row => row.email && row.reason?.startsWith(unknownStatus)).map(row => row.email));
+  for (const row of rows) {
+    if (row.reason || row.status !== 'subscribed' || !plainFiles.has(row.file) || !unclear.has(row.email)) continue;
+    row.status = 'non-subscribed';
+    row.warnings.push('Another row for this address has a status Mango cannot read. Check that row before this person is subscribed.');
+    row.unconfirmed = { email: true, sms: false };
+    delete row.incumbent;
+    delete row.emailEvidence;
+    delete row.asksConsent;
+  }
 }

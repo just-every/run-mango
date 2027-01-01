@@ -7,7 +7,7 @@ import {reportMangoPropertyColumns} from './properties/import';
 import {exportedPropertyColumns} from './import-mapping';
 import { apiImageReport } from '../move-in/incumbent-images';
 import {applySourceExtras,undoSourceExtras} from '../move-in/source-extras';
-import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations,previewRows,checkOwnerStatements} from '../move-in/csv-review';
+import {csvReview,csvCounts,csvReconciliation,recordCsvAttestations,previewRows,checkOwnerStatements,checkReadingRules} from '../move-in/csv-review';
 import {asksOwner,csvAttestations,sourceIdentity} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import {settleAgentImport} from './agent-import/settle';
@@ -269,6 +269,7 @@ export function createAudienceImportService(platform: Platform) {
       if(!row) throw new Error('Review this import before applying it.');
       const plan=await readAudiencePlan(db,row);
       context=mayStart(context,fingerprint);
+      await checkReadingRules(db, plan);
       await checkOwnerStatements(db, plan);
       if(plan.entries.some(e=>(e.source.payload as unknown as {sourceAttestation?:unknown}).sourceAttestation)){if(!actor)throw new Error('Source attestation requires the applying operator.');await recordCsvAttestations(db,plan,actor.operator,actor.request,platform.config.local===true);}
       await applyStartRestrictions(db,platform.config.contactHashSalt,plan);

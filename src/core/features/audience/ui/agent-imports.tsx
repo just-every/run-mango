@@ -107,7 +107,7 @@ function AgentImport({ plan, categories, onSaved }: { plan: Plan; categories: st
       {plan.canInspect ? <>
         <p>Check the files and columns before you decide. Saving lets {plan.agent} use these answers for this import only. Nobody is mailed by an import.</p>
         {plan.answers && !dirty ? <p>Ask {plan.agent} to read this plan again with <code>mango.data.import_plan</code> and the same <code>plan_id</code>. Compare the new counts before continuing with <code>mango.data.import_apply</code>.</p> : null}
-        {!plan.readAgain && plan.evidence ? <p>{Object.entries(plan.evidence).map(([kind, total]) => number(total) + ' ' + kind.replaceAll('-', ' ')).join(' · ')}</p> : null}
+        {!plan.readAgain && plan.evidence ? <p>{Object.entries(plan.evidence).map(([kind, total]) => number(total) + ' ' + (kind === 'none' ? 'no new permission' : kind.replaceAll('-', ' '))).join(' · ')}</p> : null}
         <button className="secondary-action" type="button" aria-expanded={inspect} onClick={() => setInspect(!inspect)}>{inspect ? 'Hide rows and mapping' : 'Review rows and mapping'}</button>
         {inspect ? <PreparedRows id={plan.id} /> : null}
       </> : null}

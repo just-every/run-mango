@@ -21,13 +21,15 @@ const plainMapping: Record<string, readonly string[]> = {
   status: ['email_consent', 'email_consent_status', 'email_marketing_consent', 'marketing_consent', 'email_opt_in', 'opted_in', 'opt_in',
     'marketing_opt_in', 'email_marketing_opt_in', 'consented', 'consent',
     'opt_in_status', 'email_opt_in_status', 'consent_given', 'permission', 'permission_status', 'consent_status', 'email_permission',
-    'subscribed', 'subscription_status', 'subscription_state'],
+    'subscribed', 'subscription_status', 'subscription_state', 'is_subscribed', 'email_subscribed', 'newsletter_subscribed',
+    'accepts_marketing', 'accepts_email_marketing', 'newsletter_opt_in', 'newsletter_consent', 'marketing_permission', 'email_marketing_permission'],
   capture_method: ['method', 'opt_in_method', 'signup_method', 'email_opt_in_method'],
   occurred_at: ['opt_in_at', 'opt_in_date', 'opted_in_at', 'opt_in_timestamp', 'email_opt_in_time', 'consent_date', 'consent_at', 'consent_timestamp', 'email_consent_timestamp', 'subscribed_at'],
   confirmed_at: ['confirmation_timestamp', 'confirmation_time'],
 };
 
-const plainKey = (header: string) => headerKey(header).replaceAll('-', '');
+/** A header by its letters and digits alone, so "Opt-in?" reads as opt_in does. */
+export const plainKey = (header: string) => header.toLowerCase().replace(/[^a-z0-9]/g, '');
 const plainStatuses = new Set([...plainMapping.status, ...defaultMapping.status].map(plainKey));
 export const isPlainStatusHeader = (header: string) => plainStatuses.has(plainKey(header));
 const scopeKeys = new Map(Object.entries(plainScopeColumns).flatMap(([field, aliases]) => aliases.map(alias => [plainKey(alias), field] as const)));

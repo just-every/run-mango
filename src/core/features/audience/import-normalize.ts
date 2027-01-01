@@ -4,7 +4,7 @@ import type {SourceExtras} from '../move-in/source-api';
 import {csvSourceRow,sourcePresets} from '../move-in/csv-sources';
 import type {PlannedAttestation} from '../move-in/incumbent-attestation';
 import {attestedCountryMatches,plainPreset,type IncumbentFile} from '../move-in/incumbent-policy';
-import { plainPermission, plainStatus, plainStatuses } from './plain-email';
+import { holdUnclear, plainPermission, plainRestriction, plainStatus, plainStatuses, unknownStatus } from './plain-email';
 import {klaviyoListPreset} from '../move-in/klaviyo-list';
 import { csvRowError, csvRows, parseCsv } from './csv';
 import { brevoColumnCanMap, campaignStatusKeys, isBrevoPreset, readBrevoCsv } from '../move-in/brevo-contacts';
@@ -186,7 +186,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
               if (plain && (restrictions.length || sourceStatuses.some(value =>
                 ['non-subscribed','unsubscribed','suppressed'].includes(plainStatus(value) ?? statusAliases[value] ?? value)))) continue;
               // A file of people to keep off keeps them off, whatever word its own status column still holds, such as a tool's "active".
-              if (!keepsOff.has(file.preset)) throw new Error(`Unknown source email status: ${rawStatus}`);
+              if (!keepsOff.has(file.preset)) throw new Error(`${unknownStatus}: ${rawStatus}`);
               const kept = `Status "${rawStatus}" is not one Mango knows; the row keeps the file's own state, ${presetStatuses[file.preset]}.`;
               if (!row.warnings.includes(kept)) row.warnings.push(kept);
               continue;
@@ -249,6 +249,7 @@ export function normalizeImport(input: ImportInput, incumbentSources:Record<stri
     }
   }
   if (!rows.length) throw new Error('Choose at least one export containing contact rows.');
+  holdUnclear(rows, new Set(input.files.filter(file => file.preset === plainPreset).map(file => file.name)));
   return { rows, columns };
 }
 export const restrictiveRank: Record<string,number> = {subscribed:0,pending:1,'non-subscribed':2,unsubscribed:3,suppressed:4};
@@ -271,21 +272,14 @@ const refusals = new Set(['false', 'f', '0', 'no', 'n', 'null', 'none', 'never',
 /** Every restriction a row's own columns state: a status word, a flag or a time. It outranks the preset and
  * the mapping. A blank or unfamiliar value states nothing, and a column named only "status" may describe a
  * customer, so there only an unsubscribe or a block counts. */
-const plainStops = new Set([
-  'stop', 'stopped', 'requestedstop', 'optout', 'optedout', 'optoutat', 'optedoutat', 'emailoptout', 'emailoptedout',
-  'emailoptedoutat', 'emailunsubscribe', 'emailunsubscribedat', 'unsubscribe', 'unsubscribeat', 'withdrawn', 'withdrawnat',
-  'consentwithdrawn', 'consentwithdrawnat', 'consentrevoked', 'consentrevokedat', 'donotemail', 'donotcontact',
-]);
-const plainBlocks = new Set(['emailsuppressed', 'suppressedat', 'emailsuppressedat', 'suppression', 'emailblocked', 'emailbounced']);
 function columnRestrictions(original: Record<string, string>, mappedStatus = '', plain = false) {
   const states: string[] = [];
-  for (const [name, raw] of [...Object.entries(original).map(([header, value]) => [header.replace(/[\s_-]/g, ''), value]), ['emailstatus', mappedStatus]]) {
+  for (const [header, raw] of [...Object.entries(original), ['emailstatus', mappedStatus]]) {
+    const name = header.replace(/[\s_-]/g, '');
     const word = raw.trim().toLowerCase().replace(/[_\s]+/g, '-');
     if (!word) continue;
-    if (plain && !refusals.has(word)) {
-      if (plainStops.has(name)) states.push('unsubscribed');
-      if (plainBlocks.has(name)) states.push('suppressed');
-    }
+    const stated = plain && !refusals.has(word) && plainRestriction(header, word);
+    if (stated) states.push(stated);
     if (Object.hasOwn(restrictionColumns, name)) { if (!refusals.has(word)) states.push(restrictionColumns[name]); continue; }
     if (name !== 'status' && !emailStatusColumns.has(name)) continue;
     const state = refusals.has(word) ? 'non-subscribed' : statusAliases[word] ?? word;

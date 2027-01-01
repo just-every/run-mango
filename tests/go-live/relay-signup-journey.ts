@@ -126,7 +126,9 @@ export async function relaySignup(builtWorker: string) {
     // Mango's own limit is the same wall for everybody, and somebody Mango knows uses it up like anybody else.
     const office = '2001:db8:0:ffff::1';
     await expect.poll(async () => (await site.rows("SELECT 3600-CAST(strftime('%s','now') AS INTEGER)%3600 AS left"))[0].left, {timeout: 60_000, intervals: [1000]}).toBeGreaterThan(30);
-    const used = async () => (await site.rows("SELECT COALESCE(SUM(count),0) AS n FROM oa_limits WHERE key='signup-global'"))[0].n;
+    // The pool's row keeps the last hour's count until the next signup, so both readings name the database's own hour.
+    const {hour} = (await site.rows("SELECT CAST(strftime('%s','now') AS INTEGER)/3600 AS hour"))[0];
+    const used = async () => (await site.rows(`SELECT COALESCE(SUM(count),0) AS n FROM oa_limits WHERE key='signup-global' AND window=${hour}`))[0].n;
     const spent = await used();
     for (const name of ['known-0', 'known-0', 'pending-0', ...Array.from({length: 28}, (_, index) => `office-${index}`)])
       expect((await signup(name, undefined, office)).seen.status, name).toBe(202);
